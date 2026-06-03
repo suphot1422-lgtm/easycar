@@ -1,0 +1,471 @@
+﻿รหัสหลัก
+ค้นหา
+รหัสหลัก
+คำอธิบายภาษาไทย
+คำอธิบายภาษาอังกฤษ
+สถานะ
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+IS
+ชนิดสินค้าย่อย      
+Item Sub Material      
+Active
+IT
+ประเภทสินค้า        
+Item Class             
+Active
+MM
+ชื่อเดือน           
+Month Name             
+Active
+MV
+รหัสการเคลื่อนไหว   
+Movement Code          
+Active
+NA
+สัญชาติ             
+Nationality            
+Active
+NB
+หมายเลขเอกสาร       
+Number Of Document     
+Active
+NT
+เชื้อชาติ           
+Native                 
+Active
+OB
+วัตถุประสงค์การใช้รถ   
+Objective To Use Car   
+Active
+OC
+อาชีพ               
+Occupation             
+Active
+PE
+คำนำหน้าชื่อ        
+Pre Name               
+Active
+PS
+ตำแหน่ง             
+Position               
+Active
+PT
+ประเภทเงินได้ที่จ่าย   
+Type of Payment        
+Active
+QS
+โค้วต้า             
+Quota Status           
+Active
+QU
+ระดับการศึกษา       
+Qualification          
+Active
+RC
+เส้นทางการขนส่ง     
+Routine Code           
+Active
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+  เพิ่ม/แก้ไข รหัสย่อย    
+ปิดโปรแกรม
+PGM - 00001/1
+  เพิ่ม/แก้ไข รหัสหลัก
+   ลบ รหัสหลัก
+รหัสหลัก
+ค้นหา
+รหัสหลัก
+คำอธิบายภาษาไทย
+คำอธิบายภาษาอังกฤษ
+สถานะ
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+IS
+ชนิดสินค้าย่อย      
+Item Sub Material      
+Active
+IT
+ประเภทสินค้า        
+Item Class             
+Active
+MM
+ชื่อเดือน           
+Month Name             
+Active
+MV
+รหัสการเคลื่อนไหว   
+Movement Code          
+Active
+NA
+   รหัสหลัก   รหัสหลัก        PT        PTสัญชาติ             
+   รหัสหลัก
+   รหัสหลัก
+        PT
+        PT
+Nationality            
+Active
+NB
+หมายเลขเอกสาร       
+Number Of Document     
+Active
+NT
+ประเภทเงินได้ที่จ่าย   ประเภทเงินได้ที่จ่าย   เชื้อชาติ           
+ประเภทเงินได้ที่จ่าย   
+ประเภทเงินได้ที่จ่าย   
+Native                 
+Active
+OB
+   คำอธิบายภาษาไทย   คำอธิบายภาษาไทยวัตถุประสงค์การใช้รถ   
+   คำอธิบายภาษาไทย
+   คำอธิบายภาษาไทย
+Objective To Use Car   
+Active
+OC
+Type of Payment        Type of Payment        อาชีพ               
+Type of Payment        
+Type of Payment        
+Occupation             
+Active
+PE
+คำอธิบายภาษาอังกฤษคำอธิบายภาษาอังกฤษาคำอธิบายภาษาอังกฤษคำอธิบายภาษาอังกฤษาคำนำหน้าชื่อ        
+คำอธิบายภาษาอังกฤษคำอธิบายภาษาอังกฤษา
+คำอธิบายภาษาอังกฤษคำอธิบายภาษาอังกฤษา
+Pre Name               
+Active
+PS
+ตำแหน่ง             
+Position               
+Active
+PT
+ประเภทเงินได้ที่จ่าย   
+Type of Payment        
+Active
+QS
+โค้วต้า             
+Quota Status           
+Active
+QU
+ระดับการศึกษา       
+Qualification          
+Active
+RC
+เส้นทางการขนส่ง     
+Routine Code           
+Active
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+ยกเลิก
+ยืนยัน
+PGM - 00001/2
+รหัสหลัก
+ค้นหา
+รหัสหลัก
+คำอธิบายภาษาไทย
+คำอธิบายภาษาอังกฤษ
+สถานะ
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+IS
+ชนิดสินค้าย่อย      
+Item Sub Material      
+Active
+IT
+ประเภทสินค้า        
+Item Class             
+Active
+MM
+ชื่อเดือน           
+Month Name             
+Active
+MV
+รหัสการเคลื่อนไหว   
+Movement Code          
+Active
+NA
+สัญชาติ             
+Nationality            
+Active
+NB
+หมายเลขเอกสาร       
+Number Of Document     
+Active
+NT
+เชื้อชาติ           
+Native                 
+Active
+OB
+วัตถุประสงค์การใช้รถ   
+Objective To Use Car   
+Active
+OC
+อาชีพ               
+Occupation             
+Active
+PE
+คำนำหน้าชื่อ        
+Pre Name               
+Active
+PS
+ตำแหน่ง             
+Position               
+Active
+PT
+ประเภทเงินได้ที่จ่าย   
+Type of Payment        
+Active
+QS
+โค้วต้า             
+Quota Status           
+Active
+QU
+ระดับการศึกษา       
+Qualification          
+Active
+RC
+เส้นทางการขนส่ง     
+Routine Code           
+Active
+IM
+ประเภทวัสดุ         
+Item Material          
+Active
+ลบ รหัสหลัก
+ เพิ่ม/แก้ไข รหัสย่อย
+ ปิดโปรแกรม
+  เพิ่ม/แก้ไข รหัสหลัก
+PGM - 00001/3
+รหัสหลัก
+PT
+ประเภทเงินได้ที่จ่าย   
+Type of Payment        
+ค้นหา
+รหัสย่อย
+คำอธิบายภาษาไทย
+คำอธิบายภาษาอังกฤษ
+ไม่มีทศนิยม
+ทศนิยม        3 ตำแหน่ง
+วันที่
+รหัสบัญชี
+อักษรย่อ
+สถานะ
+01
+ค่าจ้าง               
+HIRING          
+ 3.0000 
+Active
+02
+ค่าบริการ             
+SERVICE CHARGE  
+ 3.0000 
+Active
+03
+ค่าเช่า               
+RENTAL CHARGE   
+ 5.0000 
+Active
+04
+ค่าโฆษณา              
+ADVERTISING     
+ 2.0000 
+Active
+05
+ค่าเบี้ยประกัน        
+INSURANCE       
+ 1.0000 
+Active
+06
+ค่านายหน้า            
+COMMISSION      
+ 5.0000 
+Active
+07
+ค่าขนส่ง              
+TRANSPORTATION  
+ 1.0000 
+Active
+08
+ค่าธรรมเนียม          
+FEE             
+ 3.0000 
+Active
+09
+ค่าดอกเบี้ย           
+INTEREST        
+ 1.0000 
+Active
+10
+ค่าการแสดง            
+Music           
+ 5.0000 
+Active
+11
+ค่าลิขสิทธิ์          
+COPYRIGHT       
+ 3.0000 
+Active
+12
+ค่าจ้างทำของ          
+LABOUR FEE      
+ 3.0000 
+Active
+13
+ส่วนงานราชการ   
+GOVERNMENT SECTOR 
+ 1.0000 
+Active
+14
+ค่าของรางวัล-ชิงโชค
+PRIZE             
+ 5.0000 
+Active
+15
+ค่าส่งเสริมการขาย  
+SALES PROMOTION   
+ 3.0000 
+Active
+   เพิ่ม/แก้ไข รหัสย่อย
+ลบ รหัสย่อย
+PGM - 00001/4
+รหัสหลัก
+PT
+ประเภทเงินได้ที่จ่าย   
+Type of Payment        
+ค้นหา
+รหัสย่อย
+คำอธิบายภาษาไทย
+คำอธิบายภาษาอังกฤษ
+ไม่มีทศนิยม
+ทสนิยม       3 ตำแหน่ง
+วันที่
+รหัสบัญชี
+อักษรย่อ
+สถานะ
+01
+ค่าจ้าง               
+HIRING          
+ 3.0000 
+Active
+02
+ค่าบริการ             
+SERVICE CHARGE  
+   6 
+ 3.0000 
+Active
+03
+รหัสย่อยรหัสย่อยค่าเช่า               
+รหัสย่อย
+รหัสย่อย
+RENTAL CHARGE   
+   5 
+ 5.0000 
+Active
+04
+ค่าโฆษณา              
+ค่าบริการค่าบริการADVERTISING     
+ค่าบริการ
+ค่าบริการ
+   5 
+ 2.0000 
+Active
+05
+ค่าเบี้ยประกัน        
+SERVICE CHARGE  SERVICE CHARGE  คำอธิบายภาษาไทยคำอธิบายภาษาไทยINSURANCE       
+SERVICE CHARGE  
+SERVICE CHARGE  
+คำอธิบายภาษาไทย
+คำอธิบายภาษาไทย
+   6 
+ 1.0000 
+Active
+06
+ค่านายหน้า            
+คำอธิบายภาษาอังกฤษคำอธิบายภาษาอังกฤษCOMMISSION      
+คำอธิบายภาษาอังกฤษ
+คำอธิบายภาษาอังกฤษ
+   2 
+ 5.0000 
+Active
+07
+ไม่มีทศนิยมไม่มีทศนิยมค่าขนส่ง              
+ไม่มีทศนิยม
+ไม่มีทศนิยม
+TRANSPORTATION  
+ทศนิยม 3 ตำแหน่งตำแหน่งศนิยม 3ตทศนิยม 3 ตำแหน่งตำแหน่งศนิยม 3ต   6 
+ทศนิยม 3 ตำแหน่งตำแหน่งศนิยม 3ต
+ทศนิยม 3 ตำแหน่งตำแหน่งศนิยม 3ต
+ 1.0000 
+3.00003.0000
+3.0000
+3.0000
+Active
+08
+ค่าธรรมเนียม          
+FEE             
+   2 
+ 3.0000 
+Active
+09
+วันที่วันที่ค่าดอกเบี้ย           
+วันที่
+วันที่
+INTEREST        
+   4 
+ 1.0000 
+Active
+10
+ค่าการแสดง            
+รหัสบัญขีรหัสบัญขีMusic           
+รหัสบัญขี
+รหัสบัญขี
+   5 
+ 5.0000 
+Active
+11
+ค่าลิขสิทธิ์          
+COPYRIGHT       
+   3 
+ 3.0000 
+0202
+02
+02
+Active
+12
+ค่าจ้างทำของ          
+      อักษรย่อ      อักษรย่อLABOUR FEE      
+      อักษรย่อ
+      อักษรย่อ
+   5 
+ 3.0000 
+Active
+13
+ส่วนงานราชการ   
+GOVERNMENT SECTOR 
+1
+ 1.0000 
+Active
+14
+ค่าของรางวัล-ชิงโชค
+PRIZE             
+5
+ 5.0000 
+Active
+15
+ค่าส่งเสริมการขาย  
+SALES PROMOTION   
+ 3.0000 
+Active
+PGM - 00001/5
+        ยืนยัน
+ยกเลิก
+

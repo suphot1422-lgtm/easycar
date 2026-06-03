@@ -1,0 +1,795 @@
+Main Codes in System:
+- 21: อาคาร (Building)
+  Subcodes (count: 24):
+    * ALAA: Thai=อาคาร-โชว์รูม, Eng=BUILDING-SHOWROOM, VA1=1, VA2=20, DT1=2012-06-01, AC1=1, ABB=x, STS=A
+    * ALAB: Thai=อาคาร-ศูนย์บริการ, Eng=BUILDING-SERVICE, VA1=1, VA2=20, DT1=None, AC1=1, ABB=, STS=A
+    * CTAA: Thai=อาคาร-โชว์รูม, Eng=BUILDING-SHOWROOM, VA1=0, VA2=20, DT1=None, AC1=0, ABB=, STS=A
+    * CTAB: Thai=อาคาร-ศูนย์บริการ, Eng=BUILDING-SERVICE, VA1=0, VA2=20, DT1=None, AC1=0, ABB=, STS=A
+    * KBAA: Thai=อาคาร-โชว์รูม, Eng=BUILDING-SHOWROOM, VA1=0, VA2=0, DT1=2012-06-25, AC1=0, ABB=k, STS=A
+
+- 22: สิ่งก่อสร้าง (Structure)
+  Subcodes (count: 348):
+    * ALAA: Thai=ห้องคอมพิวเตอร์, Eng=ห้องคอมพิวเตอร์, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+    * ALAB: Thai=ห้องบัญชี, Eng=ห้องบัญชี, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+    * ALAC: Thai=ห้องเก็บของ, Eng=ห้องเก็บของ, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+    * ALAD: Thai=ห้องพักช่าง, Eng=ห้องพักช่าง, VA1=1, VA2=5, DT1=None, AC1=1, ABB=, STS=A
+    * ALAE: Thai=ห้องรับรองลูกค้า, Eng=ห้องรับรองลูกค้า, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+
+- 23: เครื่องมือและอุปกรณ์ (Machinary And Equipment)
+  Subcodes (count: 199):
+    * ALAC: Thai=ระบบแรงดันลม, Eng=AIR COMPRESSOR & AIR LINE, VA1=38, VA2=5, DT1=None, AC1=38, ABB=, STS=A
+    * ALAE: Thai=ใช้ลม-ใช้ไฟฟ้า, Eng=AIR & ELECTRIC TOOLS, VA1=29, VA2=5, DT1=None, AC1=29, ABB=, STS=A
+    * ALDE: Thai=ทดสอบ, Eng=DIESEL ENGINE SERVICE, VA1=11, VA2=5, DT1=None, AC1=11, ABB=, STS=A
+    * ALER: Thai=วัดขนาด-หาค่า, Eng=ENGINE RECONDITIONING, VA1=16, VA2=5, DT1=None, AC1=16, ABB=, STS=A
+    * ALET: Thai=ระบบชาร์จ-เพิ่มเติม, Eng=ENGINE TURN-UP EQUIPMENT, VA1=7, VA2=5, DT1=None, AC1=7, ABB=, STS=A
+
+- 24: Vehicle (Vehicle)
+  Subcodes (count: 242):
+    * ALAA: Thai=Office Car-Pick Up, Eng=Office Car-Pick Up, VA1=8, VA2=5, DT1=None, AC1=8, ABB=, STS=A
+    * ALAB: Thai=Office Car-Cab4, Eng=Office Car-Cab4, VA1=1, VA2=5, DT1=None, AC1=1, ABB=, STS=A
+    * ALAC: Thai=Office Car-SUV, Eng=Office Car-SUV, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+    * ALAD: Thai=OFFICE CAR-TRUCK, Eng=OFFICE CAR-TRUCK, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+    * ALAE: Thai=Office VAN, Eng=Office VAN, VA1=0, VA2=5, DT1=None, AC1=0, ABB=, STS=A
+
+- 25: Furnitures/Fixtures (Furnitures/Fixtures)
+  Subcodes (count: 1290):
+    * ALAA: Thai=Desk-Staff Desk, Eng=Desk-Staff Desk, VA1=72, VA2=5, DT1=None, AC1=72, ABB=, STS=A
+    * ALAB: Thai=Desk-Computer/Printer, Eng=Desk-Computer/Printer, VA1=28, VA2=5, DT1=None, AC1=28, ABB=, STS=A
+    * ALAC: Thai=Desk-Typewriter/Facsimile Desk, Eng=Desk-Typewriter/Facsimile, VA1=2, VA2=5, DT1=None, AC1=2, ABB=, STS=A
+    * ALAD: Thai=Desk-Meeting Desk, Eng=Desk-Meeting Desk, VA1=12, VA2=5, DT1=None, AC1=12, ABB=, STS=A
+    * ALAE: Thai=Desk-Customer Or Guest Desk, Eng=Desk-Customer Or Guest, VA1=21, VA2=5, DT1=None, AC1=21, ABB=, STS=A
+
+- 26: ที่ดิน (Land)
+  Subcodes (count: 9):
+    * ALAA: Thai=ที่ดิน, Eng=LAND, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KBAA: Thai=ที่ดิน, Eng=LAND, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KKAA: Thai=ที่ดิน, Eng=LAND, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KTAA: Thai=ที่ดิน, Eng=LAND, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KWAA: Thai=ที่ดิน, Eng=LAND, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+
+- 27: ส่วนปรับปรุงที่ดิน (Land Improvement)
+  Subcodes (count: 11):
+    * ALAA: Thai=ส่วนปรับปรุงที่ดิน, Eng=LAND IMPROVEMENT, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KBAA: Thai=ส่วนปรับปรุงที่ดิน, Eng=LAND IMPROVEMENT, VA1=2, VA2=0, DT1=None, AC1=2, ABB=, STS=A
+    * KTAA: Thai=ส่วนปรับปรุงที่ดิน, Eng=LAND IMPROVEMENT, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * KWAA: Thai=ส่วนปรับปรุงที่ดิน, Eng=LAND IMPROVEMENT, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+    * TGAA: Thai=ส่วนปรับปรุงที่ดิน, Eng=LAND IMPROVEMENT, VA1=1, VA2=0, DT1=None, AC1=1, ABB=, STS=A
+
+- 28: รหัสประเภทของทรัพย์สิน (Type Of Asset)
+  No subcodes found
+
+- 29: รหัสประเภทของทรัพย์สิน (Type Of Asset)
+  No subcodes found
+
+- 30: รหัสประเภทของทรัพย์สิน (Type Of Asset)
+  No subcodes found
+
+- 31: ค่าลิขสิทธิ์ (Licenses)
+  Subcodes (count: 11):
+    * ALAA: Thai=LICENSES, Eng=LICENSES, VA1=0, VA2=10, DT1=None, AC1=0, ABB=, STS=A
+    * CTAA: Thai=ค่าลิขสิทธิ์, Eng=LICENSES, VA1=884, VA2=10, DT1=None, AC1=884, ABB=, STS=A
+    * HYAA: Thai=LICENSES OFFICE, Eng=LICENSES OFFICE, VA1=1, VA2=10, DT1=None, AC1=1, ABB=, STS=A
+    * KBAA: Thai=LICENSES, Eng=LICENSES, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * KWAA: Thai=ค่าลิขสิทธิ์, Eng=LICENSES, VA1=1, VA2=10, DT1=None, AC1=1, ABB=, STS=A
+
+- 32: ค่าลิขสิทธิ์คอมพิวเตอร์ (Software Licenses)
+  Subcodes (count: 2):
+    * C: Thai=ค่าลิขสิทธิ์คอมพิวเตอร์, Eng=SOFTWARE LICENSES, VA1=0, VA2=0, DT1=None, AC1=0, ABB=OVE, STS=A
+    * CTAA: Thai=ค่าลิขสิทธิ์คอมพิวเตอร์, Eng=SOFTWARE LICENSE, VA1=11, VA2=10, DT1=None, AC1=11, ABB=, STS=A
+
+- 33: ค่าสมาชิก (Membership Right)
+  Subcodes (count: 1):
+    * CTAA: Thai=ค่าสมาชิก, Eng=MEMBERSHIP RIGHT, VA1=1, VA2=10, DT1=2012-06-25, AC1=1, ABB=, STS=A
+
+- AC: จังหวัด (Province)
+  Subcodes (count: 78):
+    * 02: Thai=จันทบุรี, Eng=Chanthaburi, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 10: Thai=กรุงเทพมหานคร, Eng=Bangkok, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 11: Thai=นนทบุรี, Eng=Nonthaburi, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 12: Thai=ปทุมธานี, Eng=Pathum Thani, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 13: Thai=พระนครศรีอยุธยา, Eng=Phra Nakhon Si Ayutthaya, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- AM: เกียร์ (Gear)
+  Subcodes (count: 2):
+    * A: Thai=AUTO, Eng=AUTO, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * M: Thai=MANUAL, Eng=MANUAL, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- AP: Approved Person Name (Approved Person Name)
+  Subcodes (count: 4):
+    * I: Thai=ผู้จัดทำ, Eng=Incharge, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * T: Thai=ผู้จัดการสาขา, Eng=Branch Manager, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * USR6: Thai=คุณไพศาล ตรีพิษจักร, Eng=Paisarn Tripischak, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * USR7: Thai=คุณเสนาะ สนธิพันธ์, Eng=Sanoh Sontiphan, VA1=0, VA2=0, DT1=None, AC1=0, ABB=aaa, STS=A
+
+- AR: เขตการซื้อ/ขาย (Area Code)
+  Subcodes (count: 5):
+    * 1: Thai=อำเภอลาดกระบัง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=ทวีปยุโรป, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 3: Thai=ทวีปอเมริกา, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 4: Thai=ทวีปอเมริกาเหนือ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 5: Thai=ทวีปออสเตรเลีย, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- AT: ประเภทการซื้อ/ขาย (Account Type)
+  Subcodes (count: 14):
+    * 9900: Thai=แผนกส่วนกลาง, Eng=Common, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9901: Thai=แผนกรถยนต์, Eng=Vehicles, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9902: Thai=แผนกอะไหล่, Eng=Parts, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9903: Thai=แผนกบริการ, Eng=Service, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9904: Thai=แผนกรถใหญ่, Eng=BIG CAR, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- AV: รหัสบัญชีภาษีมูลค่าเพิ่ม (V.A.T. Account)
+  Subcodes (count: 16):
+    * 0: Thai=ภาษีซื้อที่ยังไม่ครบกำหนด, Eng=Undued Purchasing V.A.T, VA1=93000, VA2=0, DT1=None, AC1=093000, ABB=, STS=A
+    * 1: Thai=ภาษีซื้อ, Eng=VAT Purchase Tax, VA1=541000, VA2=0, DT1=None, AC1=541000, ABB=, STS=A
+    * 10: Thai=กำไรเบ็ดเตลิด-ไฟแนนซ์-คอมมิ, Eng=Miscellneous Profit Comm., VA1=860400, VA2=0, DT1=None, AC1=860400, ABB=, STS=A
+    * 11: Thai=ขาดทุนเบ็ดเตลิด-อื่นๆ, Eng=Miscellneous Profit-Loss, VA1=960900, VA2=0, DT1=None, AC1=960900, ABB=, STS=A
+    * 2: Thai=ภาษีซื้อ-ต้องห้าม, Eng=Pur.Tax Acct.Type 2, VA1=1170120, VA2=0, DT1=None, AC1=1170120, ABB=, STS=I
+
+- BAK: รหัสธนาคารทั้งหมด (Bank Code)
+  Subcodes (count: 1):
+    * 01: Thai=ธนาคารแห่งประเทศไทย, Eng=Bank Of Thailand, VA1=0, VA2=0, DT1=None, AC1=0, ABB=BAK, STS=A
+
+- BC: พนักงานเก็บเงิน (Bill Collection)
+  No subcodes found
+
+- BD: Brand Code (Brand Code)
+  Subcodes (count: 3):
+    * 11: Thai=อุปกรณ์ตกแต่ง-ของแถม(ภายใน), Eng=ACCESSORY-PREMIUM(INTERNA, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 12: Thai=อุปกรณ์ตกแต่ง-ของแถม(ร้านนอก), Eng=ACCESSORY-PREMIUM(EXTERNA, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * TT: Thai=โตโยต้า, Eng=Toyota, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- BK: รหัสธนาคาร (Bank Code)
+  Subcodes (count: 127):
+    * 002: Thai=เช็คในมือ, Eng=Cheque On Hand, VA1=0, VA2=0, DT1=None, AC1=123456, ABB=, STS=A
+    * CB0: Thai=กระแสรายวัน-กรุงเทพ-ส่วนกลาง, Eng=CIB-Current-BBL-Centre, VA1=21100, VA2=2.11, DT1=None, AC1=021100, ABB=CHQ, STS=A
+    * CB1: Thai=กระแสรายวัน-กรุงเทพ-เกาะแก้ว, Eng=CIB-Current-BBL-Koh Kaew, VA1=21100, VA2=2.11, DT1=None, AC1=21100, ABB=CHQ, STS=A
+    * CB2: Thai=กระแสรายวัน-กรุงเทพ-ภูเก็ต, Eng=CIB-Current-BBL-Phuket, VA1=21100, VA2=2.11, DT1=None, AC1=21100, ABB=CHQ, STS=A
+    * CB3: Thai=กระแสรายวัน-กรุงเทพ-อ่าวลึก, Eng=CIB-Current-BBL-Aow Luek, VA1=21100, VA2=2.11, DT1=None, AC1=21100, ABB=CHQ, STS=A
+
+- BN: รหัสสาขา (Branch Code)
+  Subcodes (count: 18):
+    * 0100: Thai=สำนักงานใหญ่, Eng=Head Office, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HO, STS=I
+    * 9900: Thai=ส่วนกลาง (เกาะแก้ว), Eng=Centre Koh Kaew, VA1=0, VA2=0, DT1=None, AC1=0, ABB=CT, STS=A
+    * 9901: Thai=สาขาเกาะแก้ว, Eng=Koh Kaew Branch, VA1=0, VA2=0, DT1=None, AC1=0, ABB=KW, STS=A
+    * 9902: Thai=สาขาภูเก็ต, Eng=Phuket Branch, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PK, STS=A
+    * 9903: Thai=สาขาอ่าวลึก, Eng=Aow Luek Branch, VA1=0, VA2=0, DT1=None, AC1=0, ABB=AL, STS=A
+
+- BR: รหัสผู้นำพา (Broker Code)
+  Subcodes (count: 1):
+    * 9000: Thai=ผู้นำพา, Eng=Broker Code, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- BU: ประเภทธุรกิจ (Business Line)
+  Subcodes (count: 7):
+    * 01: Thai=รถยนต์, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=โรงแรม, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=ขายปลีก, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=ขายส่ง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 05: Thai=โรงงานผลิต, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- CA: Campaign Type (Campaign Type)
+  Subcodes (count: 25):
+    * 15G: Thai=แคมเปญส่วนลดเงินสด TIS, Eng=CAMPAIGN CASH DISC., VA1=51515, VA2=86.0615, DT1=None, AC1=51515, ABB=15G, STS=A
+    * 15I: Thai=แคมเปญส่วนลดเงินสด TIS-15,000, Eng=CAMPAIGN CASH DISC. TIS, VA1=51515, VA2=86.0615, DT1=None, AC1=51515, ABB=15I, STS=A
+    * 30K: Thai=แคมเปญส่วนลดเงินสด TIS, Eng=CAMPAIGN CASH DISC., VA1=51515, VA2=86.0615, DT1=None, AC1=51515, ABB=30K, STS=A
+    * C12: Thai=แคมเปญส่วนลดเงินสด TIS-12,000, Eng=Campaign Cash Disc. TIS, VA1=51515, VA2=86.0615, DT1=None, AC1=51515, ABB=C12, STS=A
+    * F05: Thai=แคมเปญน้ำมัน-5,000, Eng=Campaign Fuel-5,000, VA1=51511, VA2=86.0611, DT1=None, AC1=51511, ABB=FO5, STS=A
+
+- CM: รหัสบริษัท (Company Code)
+  Subcodes (count: 2):
+    * 01: Thai=บริษัท อีซูซุ อันดามัน จำกัด, Eng=ISUZU AUNDAMAN CO.,LTD., VA1=0, VA2=0, DT1=None, AC1=0, ABB=BKK, STS=A
+    * 99: Thai=บ.อีซูซุอันดามันเซลส์ จก., Eng=ISUZU ANDAMAN SALES CO.,L, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- CO: Contract Type (Contract Type)
+  Subcodes (count: 2):
+    * H: Thai=Hire Purchase, Eng=, VA1=201, VA2=0, DT1=None, AC1=201, ABB=, STS=A
+    * L: Thai=Loaning, Eng=, VA1=202, VA2=0, DT1=None, AC1=202, ABB=, STS=A
+
+- CP: เจ้าหน้าที่ผู้ติดต่อ (Contact Person)
+  Subcodes (count: 2):
+    * 1001: Thai=นายอำนาจ, Eng=Amnart, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 1002: Thai=นายเกรียงไกร, Eng=Krangkai, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+
+- CPW: สถานภาพการทำงาน (Work Status)
+  Subcodes (count: 2):
+    * 1: Thai=ทำงาน, Eng=WORK, VA1=0, VA2=0, DT1=None, AC1=0, ABB=CPW, STS=A
+    * 2: Thai=ไม่ทำงาน, Eng=No WORK, VA1=0, VA2=0, DT1=None, AC1=0, ABB=CPW, STS=A
+
+- CR: รหัสบัตรประจำตัว (Card Code)
+  Subcodes (count: 3):
+    * 001: Thai=บัตรประจำตัวประชาชน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 002: Thai=บัตรประจำตัวผู้เสียภาษี, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 003: Thai=บัตรประกันสังคม, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- CT: ประเภทลูกค้า (Customer Type)
+  Subcodes (count: 28):
+    * 11: Thai=รถยนต์-ทั่วไป, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 12: Thai=รถยนต์-บ.ไฟแนนท์, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 13: Thai=รถยนต์-บ.ทีทีทีแอล ลีสซิ่ง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 14: Thai=รถยนต์-โตโยต้าอุบลฯ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=I
+    * 15: Thai=รถยนต์-ธนาคาร, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- CU: การปริวรรตเงินตรา (Currency Exchange)
+  Subcodes (count: 9):
+    * BHT: Thai=บาท, Eng=Baht, VA1=0, VA2=1, DT1=None, AC1=0, ABB=BHT, STS=A
+    * GBP: Thai=ปอนด์ อังกฤษ, Eng=British Pound Stering, VA1=0, VA2=65, DT1=None, AC1=0, ABB=GBP, STS=A
+    * HK$: Thai=ดอลลาร์ ฮ่องกง, Eng=Hongkong Dollar, VA1=0, VA2=4.8, DT1=None, AC1=0, ABB=HK$, STS=A
+    * HKD: Thai=ดอลลาร์ ฮ่องกง, Eng=Hongkong Dollar, VA1=0, VA2=4.6, DT1=None, AC1=0, ABB=HK$, STS=A
+    * SG$: Thai=ดอลลาร์สิงคโปร์, Eng=Singapore Dollar, VA1=0, VA2=24, DT1=None, AC1=0, ABB=SG$, STS=A
+
+- DA: กำหนดวันใส่ข้อมูล (Lock Entry Date)
+  Subcodes (count: 14):
+    * 102: Thai=ระบบขายรถยนต์, Eng=Lock Date - Car Sales, VA1=150612, VA2=0, DT1=None, AC1=150612, ABB=, STS=A
+    * 112: Thai=ระบบขายทั่วไป, Eng=Lock Date - Oth.Sales, VA1=150612, VA2=0, DT1=None, AC1=150612, ABB=, STS=A
+    * 211: Thai=ระบบสินค้าคงคลัง, Eng=Lock Date - Stock, VA1=150612, VA2=0, DT1=None, AC1=150612, ABB=, STS=A
+    * 401: Thai=ระบบรับเงิน, Eng=Lock Date - Received, VA1=150612, VA2=0, DT1=None, AC1=150612, ABB=, STS=A
+    * 402: Thai=ระบบจ่ายเงิน, Eng=Lock Date - Payment, VA1=80612, VA2=0, DT1=None, AC1=80612, ABB=, STS=A
+
+- DAT: วันที่ระบบ (system date)
+  No subcodes found
+
+- DC: ประเภทเอกสาร (Document Code)
+  Subcodes (count: 204):
+    * 101: Thai=เอกสารคำสั่งซื้อลูกค้า, Eng=Customer Order, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ORD, STS=A
+    * 102: Thai=เอกสารคำขอซื้อรถยนต์, Eng=Car Sales-Cust.Order #, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 111: Thai=ใบส่งสินค้าขายเงินสด, Eng=Cash Sales Invoice, VA1=0, VA2=0, DT1=None, AC1=0, ABB=INV, STS=A
+    * 112: Thai=ใบส่งสินค้า, Eng=Credit Sales Invoice, VA1=0, VA2=0, DT1=None, AC1=0, ABB=INV, STS=A
+    * 113: Thai=ใบส่งสินค้า (SETUP), Eng=Setup Sales Invoice, VA1=0, VA2=0, DT1=None, AC1=0, ABB=INV, STS=A
+
+- DCD: รหัสเอกสาร สำหรับเจ้าหนี้ (Document Code)
+  Subcodes (count: 2):
+    * 251: Thai=ใบเครดิตโน๊ต, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=DCD, STS=A
+    * 602: Thai=ใบกำกับภาษี, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=DCD, STS=A
+
+- DE: รหัสการคิดค่าเสื่อม (Depreciate Calculate Code)
+  Subcodes (count: 3):
+    * 100: Thai=ไม่คิดค่าเสื่อม, Eng=No Depreciate, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 101: Thai=คิดค่าเสื่อมแบบเส้นตรง, Eng=Straight Line Method, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 201: Thai=คิดค่าเสื่อมเสันตรงต้นทุน, Eng=คิดค่าเสื่อมเสันตรงต้นทุน, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- DF: ทางเดินเอกสาร (Document Flow)
+  Subcodes (count: 8):
+    * 101: Thai=แผนกขาย -> ธุรการขาย, Eng=, VA1=12, VA2=0, DT1=None, AC1=12, ABB=, STS=A
+    * 106: Thai=แผนกกฎหมาย -> บัญชี, Eng=, VA1=10, VA2=0, DT1=None, AC1=10, ABB=, STS=A
+    * 110: Thai=แผนกบัญชี -> ทะเบียน, Eng=, VA1=8, VA2=0, DT1=None, AC1=8, ABB=, STS=A
+    * 112: Thai=แผนกธุรการขาย->กฎหมาย, Eng=, VA1=6, VA2=0, DT1=None, AC1=6, ABB=, STS=A
+    * 301: Thai=แผนกขาย->ธุรการขาย, Eng=, VA1=12, VA2=0, DT1=None, AC1=12, ABB=, STS=A
+
+- DP: รหัสแผนก (Department Code)
+  Subcodes (count: 15):
+    * 00: Thai=ส่วนกลาง, Eng=Common, VA1=0, VA2=0, DT1=None, AC1=0, ABB=CMN, STS=A
+    * 01: Thai=รถยนต์, Eng=Vehicles, VA1=0, VA2=0, DT1=None, AC1=0, ABB=VHC, STS=A
+    * 02: Thai=อะไหล่, Eng=Parts, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PRT, STS=A
+    * 03: Thai=บริการ, Eng=Service, VA1=0, VA2=0, DT1=None, AC1=0, ABB=SVC, STS=A
+    * 04: Thai=รถใหญ่, Eng=BIG TRUCK, VA1=0, VA2=0, DT1=None, AC1=0, ABB=BIG, STS=A
+
+- DS: ชนิดส่วนลด (Discount Code)
+  No subcodes found
+
+- DT: รหัสพนักงานขาย (Salesman Code)
+  Subcodes (count: 2):
+    * 1001: Thai=นาย กรพจน์ อัศวินวิจิตร, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 1002: Thai=นายประวิตร จิตรนราพงศ์, Eng=, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+
+- EP: รายการรับชำระ (Receive Type)
+  Subcodes (count: 5):
+    * 0: Thai=ค่ารถ, Eng=Car, VA1=0, VA2=0, DT1=None, AC1=0, ABB=EP, STS=A
+    * 1: Thai=ค่าประกัน, Eng=Insurance, VA1=0, VA2=0, DT1=None, AC1=0, ABB=EP, STS=A
+    * 2: Thai=ค่าทะเบียน, Eng=Register, VA1=0, VA2=0, DT1=None, AC1=0, ABB=EP, STS=A
+    * 3: Thai=ค่างวดแรก, Eng=First Install Amt, VA1=0, VA2=0, DT1=None, AC1=0, ABB=EP, STS=A
+    * 4: Thai=ค่าทะเบียนป้ายแดง, Eng=Red Card, VA1=91700, VA2=91710, DT1=None, AC1=091700, ABB=EP, STS=A
+
+- ESD: ชำระค่างวดทุก ๆวันที่ (Installment due day)
+  Subcodes (count: 31):
+    * 01: Thai=วันที่  1, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ESD, STS=A
+    * 02: Thai=วันที่  2, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ESD, STS=A
+    * 03: Thai=วันที่  3, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ESD, STS=A
+    * 04: Thai=วันที่  4, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ESD, STS=A
+    * 05: Thai=วันที่  5, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ESD, STS=A
+
+- ET: ประเภทค่าใช้จ่าย (Expense Type)
+  Subcodes (count: 19):
+    * 000: Thai=ค่ารถ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 001: Thai=ค่าขนส่ง, Eng=, VA1=934510, VA2=0, DT1=None, AC1=934510, ABB=, STS=A
+    * 002: Thai=ค่าทะเบียน, Eng=, VA1=934100, VA2=0, DT1=None, AC1=934100, ABB=, STS=A
+    * 003: Thai=ค่า พ.ร.บ., Eng=, VA1=1130410, VA2=0, DT1=None, AC1=1130410, ABB=, STS=I
+    * 004: Thai=ค่าประกันภัย(ลูกค้าจ่าย), Eng=, VA1=583000, VA2=5.012, DT1=None, AC1=583000, ABB=, STS=A
+
+- EV: ประเภทค่าใช้จ่าย(เจ้าหนี้) (Expense Type)
+  Subcodes (count: 4):
+    * 001: Thai=ค่าขนส่ง, Eng=, VA1=2170120, VA2=217.012, DT1=None, AC1=2170120, ABB=, STS=I
+    * 002: Thai=ค่าทะเบียน, Eng=, VA1=2170160, VA2=217.016, DT1=None, AC1=2170160, ABB=, STS=I
+    * 003: Thai=ค่า พ.ร.บ., Eng=, VA1=2170140, VA2=217.014, DT1=None, AC1=2170140, ABB=, STS=I
+    * 004: Thai=ค่าประกัน, Eng=, VA1=2170110, VA2=217.011, DT1=None, AC1=2170110, ABB=, STS=I
+
+- GC: กลุ่มลูกค้า (Group Customer)
+  Subcodes (count: 3):
+    * A: Thai=A-CARD, Eng=A-CARD, VA1=0, VA2=0, DT1=None, AC1=0, ABB=GC, STS=A
+    * C: Thai=ลูกค้า, Eng=Customer, VA1=0, VA2=0, DT1=None, AC1=0, ABB=GC, STS=A
+    * G: Thai=ผู้ค้ำ, Eng=Guarentor, VA1=0, VA2=0, DT1=None, AC1=0, ABB=GC, STS=A
+
+- HD: สำนักงานใหญ่ (Head Office)
+  Subcodes (count: 153):
+    * 000: Thai=เงินสดในมือ, Eng=Cash On Hand, VA1=10000, VA2=1, DT1=None, AC1=10000, ABB=, STS=I
+    * 001: Thai=เงินสดย่อย, Eng=Petty Cash, VA1=11000, VA2=1.1, DT1=None, AC1=11000, ABB=, STS=I
+    * 002: Thai=เช็คในมือ, Eng=Cheque On Hand, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 010: Thai=เงินฝากธ.กรุงเทพ ออมทรัพย์, Eng=Cash In Banks-Saving-BBL, VA1=20000, VA2=2, DT1=None, AC1=20000, ABB=, STS=I
+    * 01H: Thai=บัญชีออมทรัพย์-กรุงเทพ-สนง.ใหญ, Eng=CIB-Saving-BBL-H.Q., VA1=20100, VA2=2.01, DT1=None, AC1=20100, ABB=, STS=I
+
+- HH: ชัวโมง (Time)
+  No subcodes found
+
+- HN: มี ไม่ (Yes No)
+  Subcodes (count: 2):
+    * N: Thai=ไม่มี, Eng=No, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HN, STS=A
+    * Y: Thai=มี, Eng=Yes, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HN, STS=A
+
+- HTP: ประเภทการจ้าง (Work Type)
+  Subcodes (count: 3):
+    * C: Thai=สัญญา, Eng=CONTRACT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HTP, STS=A
+    * P: Thai=ประจำ, Eng=FULL TIME, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HTP, STS=A
+    * T: Thai=ชั่วคราว, Eng=PART TIIME, VA1=0, VA2=0, DT1=None, AC1=0, ABB=HTP, STS=A
+
+- IC: สี (Color)
+  Subcodes (count: 10):
+    * 1C0: Thai=บอร์น - เงิน, Eng=, VA1=0, VA2=None, DT1=None, AC1=None, ABB=IC, STS=A
+    * 1E9: Thai=บอร์น - เทา, Eng=, VA1=0, VA2=None, DT1=None, AC1=None, ABB=IC, STS=A
+    * 1H2: Thai=น้ำเงินเข้ม, Eng=, VA1=0, VA2=0, DT1=None, AC1=, ABB=IC, STS=A
+    * 209: Thai=ดำ, Eng=, VA1=0, VA2=0, DT1=None, AC1=, ABB=IC, STS=A
+    * 3P0: Thai=บอร์น - แดง, Eng=, VA1=0, VA2=None, DT1=None, AC1=None, ABB=IC, STS=A
+
+- IF: รุ่นรถ (Item Series)
+  Subcodes (count: 17):
+    * 10: Thai=CAMRY, Eng=CAMRY, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+    * 11: Thai=COROLLA, Eng=COROLLA, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+    * 12: Thai=SOLUNA, Eng=SOLUNA, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+    * 13: Thai=YARIS, Eng=YARIS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+    * 14: Thai=AVANZA, Eng=AVANZA, VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+
+- IM: Item Material (Item Material)
+  No subcodes found
+
+- IS: ชนิดสินค้าย่อย (Item Sub Material)
+  No subcodes found
+
+- IT: Item Class (Item Class)
+  Subcodes (count: 8):
+    * 0: Thai=ของแถม, Eng=Premium, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 1: Thai=รถเก่ง, Eng=Pick Up, VA1=0, VA2=0, DT1=None, AC1=0, ABB=COG, STS=A
+    * 2: Thai=รถกระบะ, Eng=Medium Truck, VA1=0, VA2=0, DT1=None, AC1=0, ABB=COG, STS=A
+    * 3: Thai=เชิงพาณิชย์, Eng=Big Truck, VA1=0, VA2=0, DT1=None, AC1=0, ABB=COG, STS=A
+    * E: Thai=ค่าใช้จ่าย, Eng=, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+
+- LKC: ที่อยู่ลูกค้า (Address Link Customer)
+  Subcodes (count: 4):
+    * 1: Thai=ที่อยู่ตามทะเบียนบ้าน, Eng=home, VA1=0, VA2=0, DT1=None, AC1=0, ABB=LKC, STS=A
+    * 2: Thai=ที่อยู่ปัจจุบัน, Eng=Now, VA1=0, VA2=0, DT1=None, AC1=0, ABB=LKC, STS=A
+    * 3: Thai=ที่อยู่ที่ทำงาน, Eng=Work, VA1=0, VA2=0, DT1=None, AC1=0, ABB=LKC, STS=A
+    * 4: Thai=ที่อยู่อื่น ๆ, Eng=Other, VA1=0, VA2=0, DT1=None, AC1=0, ABB=LKC, STS=A
+
+- LNK: ที่อยู่เจ้าหนี้และลูกหนี้ (Address Link)
+  Subcodes (count: 4):
+    * 1: Thai=ที่อยู่ตามทะเบียนการค้า, Eng=REGISTATION, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ADR, STS=A
+    * 2: Thai=ที่อยู่ปัจจุบัน, Eng=NOW, VA1=0, VA2=0, DT1=None, AC1=0, ABB=ADR, STS=A
+    * 3: Thai=ที่อยู่ (อื่น ๆ 1), Eng=Address Other 1, VA1=1, VA2=1, DT1=None, AC1=1, ABB=LNK, STS=A
+    * 4: Thai=ที่อยู่ (อื่น ๆ 2), Eng=Address Other 2, VA1=1, VA2=1, DT1=None, AC1=1, ABB=LNK, STS=A
+
+- MM: ชื่อเดือน (Month Name)
+  Subcodes (count: 12):
+    * 01: Thai=มกราคม, Eng=January, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=กุมภาพันธ์, Eng=February, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=มีนาคม, Eng=March, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=เมษายน, Eng=April, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 05: Thai=พฤษภาคม, Eng=May, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- MS: สถานภาพสมรส (Married status)
+  Subcodes (count: 1):
+    * M: Thai=แต่งงาน, Eng=Married, VA1=0, VA2=0, DT1=None, AC1=0, ABB=MS, STS=A
+
+- MV: รหัสการเคลื่อนไหว (Movement Code)
+  Subcodes (count: 22):
+    * 00: Thai=ยอดยกมาต้นงวด, Eng=Balance Forward, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 01: Thai=โอนออกย้ายสินค้าจากคลัง, Eng=ISS-Transfer Warehouse, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=โอนรับสินค้าเข้าคลัง, Eng=REC-Transfer Warehouse, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=โอนออกย้ายสินค้าจากคลัง, Eng=ISS-Transfer Frame No, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=โอนรับสินค้าเข้าคลัง, Eng=REC-Transfer Frame No., VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- NA: สัญชาติ (Nationality)
+  Subcodes (count: 6):
+    * AMR: Thai=อเมริกัน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * ENG: Thai=อังกฤษ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * JAP: Thai=ญี่ปุ่น, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * KOR: Thai=เกาหลี, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * TAW: Thai=ไต้หวัน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- NB: หมายเลขเอกสาร (Number Of Document)
+  Subcodes (count: 5):
+    * 0215: Thai=เอกสารการสั่งซื้อ, Eng=Basic Des.Sample Order No, VA1=0, VA2=0, DT1=None, AC1=0, ABB=DES, STS=A
+    * 0261: Thai=เอกสารการรับสินค้า(Fabric), Eng=Credit Receipt Voucher, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9910: Thai=เอกสารคำสั่งซื้อลูกค้า, Eng=Customer Order, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 9960: Thai=เอกสารซื้อทรัพย์สิน, Eng=Received Asset, VA1=6867, VA2=0, DT1=None, AC1=6867, ABB=, STS=A
+    * 9990: Thai=เอกสารคำสั่งผลิตเสื้อตัวอย่าง, Eng=Basic Design Sample, VA1=3, VA2=0, DT1=None, AC1=3, ABB=, STS=A
+
+- NT: เชื้อชาติ (Native)
+  Subcodes (count: 1):
+    * THA: Thai=ไทย, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- OB: วัตถุประสงค์การใช้รถ (Objective To Use Car)
+  Subcodes (count: 4):
+    * 01: Thai=ใช้ส่วนตัว, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=รถรับจ้าง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=บรรทุกขนสินค้า, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=รถบริการโรงแรม, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- OC: อาชีพ (Occupation)
+  Subcodes (count: 16):
+    * 01: Thai=รับจ้าง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=รับราชการ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=ธุรกิจส่วนตัว, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=รับเหมาก่อสร้าง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 05: Thai=เกษตรกร, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- OTP: ติดต่อผ่าน (Contact By)
+  Subcodes (count: 2):
+    * B: Thai=กระดาษ, Eng=BOOK, VA1=0, VA2=0, DT1=None, AC1=0, ABB=OTP, STS=A
+    * E: Thai=อีเมล, Eng=EMAIL, VA1=0, VA2=0, DT1=None, AC1=0, ABB=OTP, STS=A
+
+- PE: คำนำหน้าชื่อ (Pre Name)
+  Subcodes (count: 17):
+    * 1: Thai=นาย, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=นาง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 3: Thai=น.ส., Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 4: Thai=MR., Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 5: Thai=MRS., Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- PIN: เช็คต่างสาขา/ในสาขา (Status Cheue)
+  Subcodes (count: 2):
+    * L: Thai=ในสาขา, Eng=Local, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PIN, STS=A
+    * U: Thai=ต่างสาขา, Eng=Other, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PIN, STS=A
+
+- PM: พนักงานจัดซื้อ (Employee)
+  Subcodes (count: 2):
+    * 100000: Thai=นายประจักร  นามดี, Eng=Prajak  Namdee, VA1=1, VA2=1, DT1=None, AC1=1, ABB=pm, STS=A
+    * 200000: Thai=นายประจำ  นาดี, Eng=Mr.Prajam  Nadee, VA1=0, VA2=0, DT1=None, AC1=0, ABB=Pm, STS=A
+
+- PS: ตำแหน่ง (Position)
+  Subcodes (count: 13):
+    * 001: Thai=กรรมการผู้จัดการ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 002: Thai=รองกรรมการผู้จัดการ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 003: Thai=ผู้จัดการทั่วไป, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 004: Thai=ผู้ช่วยผู้จัดการ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 005: Thai=หัวหน้างาน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- PSR: ผู้รับแจ้ง (Persons)
+  Subcodes (count: 1):
+    * 101: Thai=นายรับแจ้ง  ประกัน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PSR, STS=A
+
+- PT: ประเภทเงินได้ที่จ่าย (Income Type)
+  Subcodes (count: 19):
+    * 01: Thai=ค่าจ้าง, Eng=Wage, VA1=1, VA2=3, DT1=None, AC1=1, ABB=, STS=A
+    * 02: Thai=ค่าบริการ, Eng=Service, VA1=6, VA2=3, DT1=None, AC1=6, ABB=, STS=A
+    * 03: Thai=ค่าเช่า, Eng=Rental, VA1=5, VA2=5, DT1=None, AC1=5, ABB=, STS=A
+    * 04: Thai=ค่าโฆษณา, Eng=Advertising, VA1=5, VA2=2, DT1=None, AC1=5, ABB=, STS=A
+    * 05: Thai=ค่าเบี้ยประกัน, Eng=Insurance, VA1=6, VA2=1, DT1=None, AC1=6, ABB=, STS=A
+
+- PTP: ประเภทการจ่า่ย (Payment Type)
+  Subcodes (count: 2):
+    * L: Thai=เงินสด, Eng=Cash, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PTP, STS=A
+    * P: Thai=เช็ค, Eng=Cheque, VA1=0, VA2=0, DT1=None, AC1=0, ABB=PTP, STS=A
+
+- QS: โค้วต้า (Quota Status)
+  Subcodes (count: 4):
+    * 1: Thai=Basic Quota, Eng=Basic Quota, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=Supplementary Quota, Eng=Supplementary Quota, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 3: Thai=Transfer Quota, Eng=Transfer Quota, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 4: Thai=โควต้าฟรี, Eng=Free Quota, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- QU: ระดับการศึกษา (Qualification)
+  Subcodes (count: 9):
+    * 001: Thai=มัธยมศึกษาตอนต้น, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 002: Thai=มัธยมศึกษาตอนปลาย, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 003: Thai=ปวช., Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 004: Thai=ปวส., Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 005: Thai=ปริญญาตรี, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RC: เส้นทางการขนส่ง (Routine Code)
+  Subcodes (count: 17):
+    * 01: Thai=เรือ, Eng=Sea, VA1=0, VA2=0, DT1=None, AC1=0, ABB=SEA, STS=A
+    * 02: Thai=อากาศ, Eng=Air, VA1=0, VA2=0, DT1=None, AC1=0, ABB=AIR, STS=A
+    * 03: Thai=รถบรรทุก, Eng=Truck, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TRK, STS=A
+    * 05: Thai=สิงค์โปร์, Eng=Singapore, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 06: Thai=กวม, Eng=Guam, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RG: รหัสภาค (Region Code)
+  Subcodes (count: 2):
+    * 1: Thai=จังหวัดกรุงเทพฯ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=ต่างประเทศ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RL: ศาสนา (Region)
+  Subcodes (count: 3):
+    * 001: Thai=พุทธ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 002: Thai=คริสต์, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 003: Thai=อิสลาม, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RP: รายงานตรวจสอบขายรถยนต์/บัญชี (Listing Cross Check Sales)
+  Subcodes (count: 37):
+    * 01: Thai=เงินฝาก-ออมทรัพย์ (ธ.กรุงเทพฯ), Eng=020100, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 011: Thai=เงินฝาก-ออมทรัพย์ (ธ.กรุงไทย), Eng=020200, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 012: Thai=เงินฝาก-ออมทรัพย์ (ค่าจดทะเบีย, Eng=020102, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 013: Thai=เงินฝาก-ออมทรัพย์ (ค่าจดทะเบีย, Eng=020202, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=ค่าส่งเสริมการขาย-รถยนต์, Eng=9311, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RS: สาเหตุการปรับปรุง (Adjust Reason)
+  Subcodes (count: 3):
+    * 01: Thai=Over Credit Limited, Eng=Over Credit Limited, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=Short Raw Material, Eng=Short Raw Material, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=Capacity Evaluate, Eng=Capacity Evaluate, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- RT: ความสัมพันธ์ (Relation)
+  Subcodes (count: 6):
+    * 01: Thai=บิดา/มารดา, Eng=Father/Mother, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=พี่น้อง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=ญาติผู้ใหญ่, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=เพื่อน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 05: Thai=หัวหน้างาน, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- S10: CAMRY (CAMRY)
+  Subcodes (count: 7):
+    * 10100: Thai=2.0 G, Eng=2.0 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+    * 10110: Thai=2.5 G, Eng=2.5 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+    * 10120: Thai=2.5 V, Eng=2.5 V, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+    * 10130: Thai=2.5 V DVD, Eng=2.5 V DVD, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+    * 10140: Thai=2.5 V DVD NAVIGATOR, Eng=2.5 V DVD NAVIGATOR, VA1=0, VA2=0, DT1=None, AC1=0, ABB=10, STS=A
+
+- S11: COROLLA (COROLLA)
+  Subcodes (count: 12):
+    * 11100: Thai=2.0 V Navi, Eng=2.0 V Navi, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+    * 11110: Thai=2.0 V, Eng=2.0 V, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+    * 11120: Thai=2.0 G, Eng=2.0 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+    * 11130: Thai=1.8 G, Eng=1.8 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+    * 11140: Thai=1.8 E, Eng=1.8 E, VA1=0, VA2=0, DT1=None, AC1=0, ABB=11, STS=A
+
+- S12: SOLUNA (SOLUNA)
+  Subcodes (count: 14):
+    * 12100: Thai=1.5 G Limited Ivory, Eng=1.5 G Limited Ivory, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+    * 12110: Thai=1.5 G Limited, Eng=1.5 G Limited, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+    * 12120: Thai=1.5 G A/T Ivory, Eng=1.5 G A/T Ivory, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+    * 12130: Thai=1.5 G A/T, Eng=1.5 G A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+    * 12140: Thai=1.5 E Safety Ivory, Eng=1.5 E Safety Ivory, VA1=0, VA2=0, DT1=None, AC1=0, ABB=12, STS=A
+
+- S13: YARIS (YARIS)
+  Subcodes (count: 7):
+    * 13100: Thai=1.5 S  A/T, Eng=1.5 S  A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+    * 13110: Thai=1.5 G  A/T, Eng=1.5 G  A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+    * 13120: Thai=1.5 E  A/T, Eng=1.5 E  A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+    * 13130: Thai=1.5 E  M/T, Eng=1.5 E  M/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+    * 13140: Thai=1.5 J  A/T, Eng=1.5 J  A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=13, STS=A
+
+- S14: AVANZA (AVANZA)
+  Subcodes (count: 9):
+    * 14100: Thai=1.5 S  A/T White (W09), Eng=1.5 S  A/T White (W09), VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+    * 14110: Thai=1.5 S  A/T Silver (1E7), Eng=1.5 S  A/T Silver (1E7), VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+    * 14120: Thai=1.5 S  A/T Black (X12), Eng=1.5 S  A/T Black (X12), VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+    * 14130: Thai=1.5 G  A/T White (W09), Eng=1.5 G  A/T White (W09), VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+    * 14140: Thai=1.5 G  A/T Silver (1E7), Eng=1.5 G  A/T Silver (1E7), VA1=0, VA2=0, DT1=None, AC1=0, ABB=14, STS=A
+
+- S15: INNOVA (INNOVA)
+  Subcodes (count: 3):
+    * 151: Thai=TGN40R-GKPNKT, Eng=TGN40R-GKPNKT, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 152: Thai=TGN40R-GKPDKT, Eng=TGN40R-GKPDKT, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 153: Thai=TGN40R-GKMRKT, Eng=TGN40R-GKMRKT, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+
+- S16: PRIUS (PRIUS)
+  Subcodes (count: 3):
+    * 16100: Thai=1.8 L Top, Eng=1.8 L Top, VA1=0, VA2=0, DT1=None, AC1=0, ABB=16, STS=A
+    * 16110: Thai=1.8 L Standard, Eng=1.8 L Standard, VA1=0, VA2=0, DT1=None, AC1=0, ABB=16, STS=A
+    * 16120: Thai=1.8 AERO PACKAGE, Eng=1.8 AERO PACKAGE, VA1=0, VA2=0, DT1=None, AC1=0, ABB=16, STS=A
+
+- S17: ALPHARD (ALPHARD)
+  Subcodes (count: 6):
+    * 17100: Thai=3.5 V (White Pearl), Eng=3.5 V (White Pearl), VA1=0, VA2=0, DT1=None, AC1=0, ABB=17, STS=A
+    * 17110: Thai=3.5 V (Silver MM), Eng=3.5 V (Silver MM), VA1=0, VA2=0, DT1=None, AC1=0, ABB=17, STS=A
+    * 17120: Thai=3.5 V (Black), Eng=3.5 V (Black), VA1=0, VA2=0, DT1=None, AC1=0, ABB=17, STS=A
+    * 17130: Thai=2.4 V (White Pearl), Eng=2.4 V (White Pearl), VA1=0, VA2=0, DT1=None, AC1=0, ABB=17, STS=A
+    * 17140: Thai=2.4 V (Silver MM), Eng=2.4 V (Silver MM), VA1=0, VA2=0, DT1=None, AC1=0, ABB=17, STS=A
+
+- S18: B-CAB (B-CAB)
+  Subcodes (count: 4):
+    * 18100: Thai=2.5 J W/O PS, Eng=2.5 J W/O PS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=18, STS=A
+    * 18110: Thai=2.5 J PS, Eng=2.5 J PS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=18, STS=A
+    * 18120: Thai=2.7 J PS, Eng=2.7 J PS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=18, STS=A
+    * 18130: Thai=3.0 J PS, Eng=3.0 J PS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=18, STS=A
+
+- S19: C-CAB 4X2 (C-CAB 4X2)
+  Subcodes (count: 6):
+    * 19100: Thai=2.5 J PS, Eng=2.5 J PS, VA1=0, VA2=0, DT1=None, AC1=0, ABB=19, STS=A
+    * 19110: Thai=2.7 J, Eng=2.7 J, VA1=0, VA2=0, DT1=None, AC1=0, ABB=19, STS=A
+    * 19120: Thai=2.5 J, Eng=2.5 J, VA1=0, VA2=0, DT1=None, AC1=0, ABB=19, STS=A
+    * 19130: Thai=2.5 E, Eng=2.5 E, VA1=0, VA2=0, DT1=None, AC1=0, ABB=19, STS=A
+    * 19140: Thai=2.5 G, Eng=2.5 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=19, STS=A
+
+- S20: C-CAB PREUNNER (C-CAB PREUNNER)
+  Subcodes (count: 5):
+    * 20100: Thai=2.5 E IC Pre-Runner, Eng=2.5 E IC Pre-Runner, VA1=0, VA2=0, DT1=None, AC1=0, ABB=20, STS=A
+    * 20110: Thai=2.5 E Pre-Runner VNT, Eng=2.5 E Pre-Runner VNT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=20, STS=A
+    * 20120: Thai=2.5 E Pre-Runner VN 50 th สีเมทัลลิก, Eng=2.5 E Pre-Runner VN 50 th สีเมทัลลิก, VA1=0, VA2=0, DT1=None, AC1=0, ABB=20, STS=A
+    * 20130: Thai=2.5 E Pre-Runner VN 50 th, Eng=2.5 E Pre-Runner VN 50 th, VA1=0, VA2=0, DT1=None, AC1=0, ABB=20, STS=A
+    * 20140: Thai=3.0 G Pre-Runner, Eng=3.0 G Pre-Runner, VA1=0, VA2=0, DT1=None, AC1=0, ABB=20, STS=A
+
+- S21: C-CAB 4X4 (C-CAB 4X4)
+  Subcodes (count: 2):
+    * 21100: Thai=2.5 E VNT, Eng=2.5 E VNT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=21, STS=A
+    * 21110: Thai=3.0 G, Eng=3.0 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=21, STS=A
+
+- S22: D-CAB 4X2 (D-CAB 4X2)
+  Subcodes (count: 5):
+    * 22100: Thai=2.5 J, Eng=2.5 J, VA1=0, VA2=0, DT1=None, AC1=0, ABB=22, STS=A
+    * 22110: Thai=2.5 E VNT, Eng=2.5 E VNT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=22, STS=A
+    * 22120: Thai=2.5 G VNT, Eng=2.5 G VNT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=22, STS=A
+    * 22130: Thai=2.5 G A/T, Eng=2.5 G A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=22, STS=A
+    * 22140: Thai=3.0 G A/T, Eng=3.0 G A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=22, STS=A
+
+- S23: D-CAB 2X4 (D-CAB 2X4)
+  Subcodes (count: 4):
+    * 23100: Thai=2.5 E IC Pre-Runner, Eng=2.5 E IC Pre-Runner, VA1=0, VA2=0, DT1=None, AC1=0, ABB=23, STS=A
+    * 23110: Thai=2.5 E VNT Pre-Runner, Eng=2.5 E VNT Pre-Runner, VA1=0, VA2=0, DT1=None, AC1=0, ABB=23, STS=A
+    * 23120: Thai=3.0 G Pre-Runner, Eng=3.0 G Pre-Runner, VA1=0, VA2=0, DT1=None, AC1=0, ABB=23, STS=A
+    * 23130: Thai=3.0 G Pre-Runner A/T, Eng=3.0 G Pre-Runner A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=23, STS=A
+
+- S24: D-CAB 4X4 (D-CAB 4X4)
+  Subcodes (count: 3):
+    * 24100: Thai=2.5 E VNT, Eng=2.5 E VNT, VA1=0, VA2=0, DT1=None, AC1=0, ABB=24, STS=A
+    * 24110: Thai=3.0 G, Eng=3.0 G, VA1=0, VA2=0, DT1=None, AC1=0, ABB=24, STS=A
+    * 24120: Thai=3.0 G A/T, Eng=3.0 G A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=24, STS=A
+
+- S25: FORJUNER (FORJUNER)
+  Subcodes (count: 5):
+    * 25100: Thai=3.0 V A/T, Eng=3.0 V A/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=25, STS=A
+    * 25110: Thai=3.0 V A/T (Navi), Eng=3.0 V A/T (Navi), VA1=0, VA2=0, DT1=None, AC1=0, ABB=25, STS=A
+    * 25120: Thai=2.5 G M/T, Eng=2.5 G M/T, VA1=0, VA2=0, DT1=None, AC1=0, ABB=25, STS=A
+    * 25130: Thai=3.0 V 2x4, Eng=3.0 V 2x4, VA1=0, VA2=0, DT1=None, AC1=0, ABB=25, STS=A
+    * 25140: Thai=2.7 V A/T Benzene, Eng=2.7 V A/T Benzene, VA1=0, VA2=0, DT1=None, AC1=0, ABB=25, STS=A
+
+- S26: HIACE (HIACE)
+  Subcodes (count: 1):
+    * 26100: Thai=ตู้คอมมิวเตอร์, Eng=ตู้คอมมิวเตอร์, VA1=0, VA2=0, DT1=None, AC1=0, ABB=26, STS=A
+
+- SA: เขตการซื้อ/ขาย-ย่อย (Sub-Area Code)
+  Subcodes (count: 20):
+    * 11: Thai=ตำบลคลองสามประเวศ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 12: Thai=ฮ่องกง, Eng=Hong Kong, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 13: Thai=จีน, Eng=China, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 14: Thai=ไต้หวัน, Eng=Taiwan, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 15: Thai=ญี่ปุ่น, Eng=Japan, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- SEX: เพศ (Sex)
+  Subcodes (count: 2):
+    * F: Thai=หญิง, Eng=WOMEN, VA1=0, VA2=0, DT1=None, AC1=0, ABB=SEX, STS=A
+    * M: Thai=ชาย, Eng=MEN, VA1=0, VA2=0, DT1=None, AC1=0, ABB=SEX, STS=A
+
+- SM: พนักงานขาย (Salesman Code)
+  Subcodes (count: 5):
+    * 1001: Thai=สมชาย  กันทารัฐ, Eng=Somchai  Kantarut, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 1002: Thai=นางสาวศิวภา ด้วงปันตา, Eng=Srivapa Duangpanta, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 1003: Thai=นายบุญพาท พัฒแก้ว, Eng=Bunpart Patkaew, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 1004: Thai=นางราตรี บุญเชิด, Eng=Ratri Boonshird, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+    * 1005: Thai=นายนิพัทร์ ญาณไพศาล, Eng=Nipat Yarnprisarn, VA1=0, VA2=0, DT1=None, AC1=, ABB=, STS=A
+
+- ST: สถานะลูกค้า (Customer Status)
+  Subcodes (count: 4):
+    * 01: Thai=ปกติ, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 02: Thai=ติดตาม, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=ฟ้องร้อง, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 04: Thai=ชดใช้, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- STP: ประเภทการขาย (Sale Type)
+  Subcodes (count: 3):
+    * F: Thai=ผ่านบริษัทไฟแนนซ์, Eng=Finance company, VA1=0, VA2=0, DT1=None, AC1=0, ABB=STP, STS=A
+    * H: Thai=เช่าซื้อ, Eng=Hirpurchase, VA1=0, VA2=0, DT1=None, AC1=0, ABB=STP, STS=A
+    * S: Thai=เงินสด, Eng=Cash, VA1=0, VA2=0, DT1=None, AC1=0, ABB=STP, STS=A
+
+- STS: สถานะ (STATUS)
+  Subcodes (count: 2):
+    * A: Thai=ใช้งาน, Eng=Activate, VA1=0, VA2=0, DT1=None, AC1=0, ABB=STS, STS=A
+    * I: Thai=ไม่ใช้, Eng=Inactivate, VA1=0, VA2=0, DT1=None, AC1=0, ABB=STS, STS=A
+
+- TC: ประเภทพาหนะ (Transportation Code)
+  Subcodes (count: 3):
+    * 01: Thai=เรือ, Eng=Vessel, VA1=0, VA2=0, DT1=None, AC1=0, ABB=VES, STS=A
+    * 02: Thai=อากาศ, Eng=Air, VA1=0, VA2=0, DT1=None, AC1=0, ABB=AIR, STS=A
+    * 03: Thai=รถบรรทุก, Eng=Truck, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TRK, STS=A
+
+- TDS: ส่วนลดจาก (Discount from)
+  Subcodes (count: 4):
+    * 1: Thai=พนักงานขาย, Eng=saler, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TDS, STS=A
+    * 2: Thai=ผจก.ขาย, Eng=Manager sale, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TDS, STS=A
+    * 3: Thai=พิเศษ(VIP), Eng=VIP, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TDS, STS=A
+    * 4: Thai=TM, Eng=TM, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TDS, STS=A
+
+- TPC: ผู้รับผิดชอบตามเก็บ (Collector)
+  Subcodes (count: 3):
+    * 1: Thai=บริษัท, Eng=Company, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPC, STS=A
+    * 2: Thai=ไฟแนนซ์, Eng=Finance, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPC, STS=A
+    * 3: Thai=TM, Eng=TM, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPC, STS=A
+
+- TPP: ผู้ออกค่าใช้จ่าย (Who is payment)
+  Subcodes (count: 4):
+    * 1: Thai=ลูกค้า, Eng=customer, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPP, STS=A
+    * 2: Thai=บริษัท, Eng=company, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPP, STS=A
+    * 3: Thai=TM, Eng=TM, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPP, STS=A
+    * 4: Thai=ไฟแนนซ์, Eng=Finance, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TPP, STS=A
+
+- TR: ประเภทรับเงินแทนล่วงหน้า (Type Of Advance Receipt)
+  Subcodes (count: 42):
+    * 00: Thai=ค่ารถ, Eng=Car, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 01: Thai=เงินจอง, Eng=RESERVATION, VA1=581000, VA2=0, DT1=None, AC1=581000, ABB=, STS=A
+    * 02: Thai=เงินดาวน์, Eng=Down Payment, VA1=571000, VA2=5.013, DT1=None, AC1=571000, ABB=, STS=A
+    * 03: Thai=ค่าประกันภัย(เก็บจากลูกค้า), Eng=Insurance (Customer), VA1=583000, VA2=5.014, DT1=None, AC1=583000, ABB=, STS=A
+    * 04: Thai=ค่าทะเบียน(รับแทนผู้ให้บริการ), Eng=Registration Fee, VA1=582000, VA2=0, DT1=None, AC1=582000, ABB=, STS=A
+
+- TTX: ประเภทภาษี (Tax Type)
+  Subcodes (count: 2):
+    * 3: Thai=ภงด. 3, Eng=TAX TYPE 3, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TTX, STS=A
+    * 53: Thai=ภงด. 53, Eng=TAX TYPE 53, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TTX, STS=A
+
+- TY: ประเภทลูกหนี้ (Customer Type)
+  Subcodes (count: 2):
+    * 1: Thai=นิติบุคคล, Eng=Juristic, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=บุคคลธรรมดา, Eng=Personal, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- TYP: ผู้จ่าย (Who is payment)
+  Subcodes (count: 2):
+    * 1: Thai=บริษัทจ่าย, Eng=company, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TYP, STS=A
+    * 2: Thai=ลูกค้าจ่าย, Eng=customer, VA1=0, VA2=0, DT1=None, AC1=0, ABB=TYP, STS=A
+
+- UC: รหัสหน่วยวัตถุดิบ(คืนอากร) (Custom Item Unit)
+  Subcodes (count: 5):
+    * 01: Thai=ชิ้น, Eng=Pcs., VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 03: Thai=ก.ก, Eng=KG., VA1=0, VA2=0, DT1=None, AC1=0, ABB=KG, STS=A
+    * 22: Thai=หลา, Eng=Yard, VA1=0, VA2=0, DT1=None, AC1=0, ABB=YD., STS=A
+    * 36: Thai=ชุด, Eng=Set, VA1=0, VA2=0, DT1=None, AC1=0, ABB=SET, STS=A
+    * 50: Thai=ชิ้น, Eng=Pcs., VA1=0, VA2=0, DT1=None, AC1=0, ABB=PCS, STS=A
+
+- USE: สภาพรถ (Product)
+  Subcodes (count: 2):
+    * N: Thai=ใหม่, Eng=New, VA1=0, VA2=0, DT1=None, AC1=0, ABB=USE, STS=A
+    * O: Thai=เก่า, Eng=Old, VA1=0, VA2=0, DT1=None, AC1=0, ABB=USE, STS=A
+
+- VA: ชนิดภาษีมูลค่าเพิ่ม (Value Add Tax Type)
+  Subcodes (count: 7):
+    * 0: Thai=ภาษีรอตั้งพัก, Eng=Advance VAT., VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 1: Thai=ภาษีซื้อขอคืนได้, Eng=Refund Pur.Vat., VA1=0, VA2=7, DT1=None, AC1=0, ABB=NML, STS=A
+    * 2: Thai=ภาษีซื้อต้องห้าม, Eng=Ban Pur.Vat., VA1=0, VA2=7, DT1=None, AC1=0, ABB=BAN, STS=A
+    * 3: Thai=ภาษีซื้อไม่ขอคืน, Eng=Not Refund Pur.Vat., VA1=0, VA2=7, DT1=None, AC1=0, ABB=NO, STS=A
+    * 4: Thai=ภาษีขาย อัตรา 0 %, Eng=Vat Sales 0 % Rate, VA1=0, VA2=7, DT1=None, AC1=0, ABB=, STS=A
+
+- VI: ขนส่งสินค้าทาง (Via)
+  Subcodes (count: 2):
+    * C: Thai=รถยนต์, Eng=CAR, VA1=0, VA2=0, DT1=None, AC1=0, ABB=VI, STS=A
+    * P: Thai=เครื่องบิน, Eng=PLAN, VA1=0, VA2=0, DT1=None, AC1=0, ABB=VI, STS=A
+
+- VT: ประเภทเจ้าหนี้ (Vendor Type)
+  Subcodes (count: 23):
+    * 01: Thai=รถยนต์, Eng=Vehicle, VA1=530100, VA2=53.01, DT1=None, AC1=530100, ABB=VHC, STS=A
+    * 02: Thai=อะไหล่, Eng=Part, VA1=530200, VA2=53.02, DT1=None, AC1=530200, ABB=PRT, STS=A
+    * 03: Thai=ผู้รับเหมาช่วง, Eng=Subcontractor, VA1=530300, VA2=53.03, DT1=None, AC1=530300, ABB=SCT, STS=A
+    * 04: Thai=ต้นทุนต่อเติม, Eng=Additional Cost, VA1=530110, VA2=53.011, DT1=None, AC1=530110, ABB=ADC, STS=A
+    * 05: Thai=ค่าขนส่งรถใหม่ (รถใหญ่), Eng=NEW VHC-TRANS.(BIG TRUCK), VA1=530105, VA2=53.0105, DT1=None, AC1=530105, ABB=TRN, STS=A
+
+- WH: รหัสโกดัง (Warehouse Code)
+  Subcodes (count: 15):
+    * GD1: Thai=บจก.ชีว่า ลอจีสติกส์, Eng=Cheva Logistic Co.,Ltd., VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * W00: Thai=ส่วนกลาง, Eng=Centre (Koh Kaew), VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * W01: Thai=เกาะแก้ว, Eng=Koh Kaew, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * W02: Thai=ภูเก็ต, Eng=Phuket, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * W03: Thai=อ่าวลึก, Eng=Aow Luek, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- WT: ประเภทการหัก ณ ที่จ่าย (Withholding Tax)
+  Subcodes (count: 2):
+    * 1: Thai=ภ.ง.ด.3, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * 2: Thai=ภ.ง.ด.53, Eng=, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+
+- YN: ใช่ ไม่ใช่ (Yes, No)
+  Subcodes (count: 2):
+    * N: Thai=ไม่, Eng=No, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+    * Y: Thai=ใช่, Eng=Yes, VA1=0, VA2=0, DT1=None, AC1=0, ABB=, STS=A
+

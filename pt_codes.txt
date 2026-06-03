@@ -1,0 +1,22 @@
+Columns: STSCDE, FMTCDE, CIDCDE, CNOCDE, TNMCDE, ENMCDE, ABBCDE, VA1CDE, VA2CDE, DT1CDE, DT2CDE, AC1CDE, AC2CDE, DESCDE, ENTUSR, ENTDTE, EDTUSR, EDTDTE
+
+SubCode  (Format 0): Thai=ประเภทเงินได้ที่จ่าย, Eng=Income Type, VA1=0, VA2=0, DT1=None, AC1=0, AC2=, ABB=, STS=A
+SubCode 01 (Format 1): Thai=ค่าจ้าง, Eng=Wage, VA1=1, VA2=3, DT1=None, AC1=1, AC2=None, ABB=, STS=A
+SubCode 02 (Format 1): Thai=ค่าบริการ, Eng=Service, VA1=6, VA2=3, DT1=None, AC1=6, AC2=None, ABB=, STS=A
+SubCode 03 (Format 1): Thai=ค่าเช่า, Eng=Rental, VA1=5, VA2=5, DT1=None, AC1=5, AC2=None, ABB=, STS=A
+SubCode 04 (Format 1): Thai=ค่าโฆษณา, Eng=Advertising, VA1=5, VA2=2, DT1=None, AC1=5, AC2=None, ABB=, STS=A
+SubCode 05 (Format 1): Thai=ค่าเบี้ยประกัน, Eng=Insurance, VA1=6, VA2=1, DT1=None, AC1=6, AC2=None, ABB=, STS=A
+SubCode 06 (Format 1): Thai=ค่านายหน้า, Eng=Commission, VA1=2, VA2=3, DT1=None, AC1=2, AC2=None, ABB=, STS=A
+SubCode 07 (Format 1): Thai=ค่าขนส่ง, Eng=Transportation, VA1=6, VA2=1, DT1=None, AC1=6, AC2=None, ABB=, STS=A
+SubCode 08 (Format 1): Thai=ค่าธรรมเนียม, Eng=Fee, VA1=2, VA2=3, DT1=None, AC1=2, AC2=None, ABB=, STS=A
+SubCode 09 (Format 1): Thai=ค่าดอกเบี้ย, Eng=Interest, VA1=4, VA2=1, DT1=None, AC1=4, AC2=None, ABB=, STS=A
+SubCode 10 (Format 1): Thai=ค่าการแสดง, Eng=Music, VA1=5, VA2=5, DT1=None, AC1=5, AC2=None, ABB=, STS=A
+SubCode 11 (Format 1): Thai=ค่าลิขสิทธิ์, Eng=Copyright, VA1=3, VA2=3, DT1=None, AC1=3, AC2=None, ABB=, STS=A
+SubCode 12 (Format 1): Thai=ค่าวิชาชีพอิสระ, Eng=, VA1=5, VA2=3, DT1=None, AC1=5, AC2=None, ABB=, STS=A
+SubCode 13 (Format 1): Thai=ส่วนงานราชการ, Eng=, VA1=0, VA2=1, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 14 (Format 1): Thai=ค่าของรางวัล-ชิงโชค, Eng=, VA1=0, VA2=5, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 15 (Format 1): Thai=ค่าส่งเสริมการขาย, Eng=, VA1=0, VA2=3, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 16 (Format 1): Thai=มูลนิธิและสมาคม, Eng=, VA1=0, VA2=10, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 17 (Format 1): Thai=เงินปันผล, Eng=, VA1=0, VA2=10, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 18 (Format 1): Thai=ค่าจ้างขนส่ง, Eng=, VA1=0, VA2=3, DT1=None, AC1=0, AC2=None, ABB=, STS=A
+SubCode 99 (Format 1): Thai=ไม่มีหัก ณ.ที่จ่าย, Eng=No Withholding Tax, VA1=0, VA2=0, DT1=None, AC1=0, AC2=None, ABB=, STS=A

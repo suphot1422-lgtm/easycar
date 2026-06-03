@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --color-background: hsl(220 20% 98%);
+  --color-foreground: hsl(220 30% 10%);
+  --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(220 30% 10%);
+  --color-primary: hsl(220 65% 50%);
+  --color-primary-foreground: hsl(0 0% 100%);
+  --color-secondary: hsl(220 15% 94%);
+  --color-secondary-foreground: hsl(220 30% 20%);
+  --color-muted: hsl(220 15% 94%);
+  --color-muted-foreground: hsl(220 15% 50%);
+  --color-accent: hsl(220 20% 92%);
+  --color-accent-foreground: hsl(220 30% 15%);
+  --color-destructive: hsl(0 72% 51%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+  --color-border: hsl(220 15% 88%);
+  --color-input: hsl(220 15% 88%);
+  --color-ring: hsl(220 65% 50%);
+}
+
+:root {
+  /* Sidebar tokens */
+  --sidebar-bg:        hsl(220 30% 12%);
+  --sidebar-fg:        hsl(220 15% 85%);
+  --sidebar-accent:    hsl(220 25% 18%);
+  --sidebar-accent-fg: hsl(220 15% 95%);
+  --sidebar-muted:     hsl(220 15% 55%);
+  --sidebar-border:    hsl(220 20% 20%);
+  --sidebar-brand:     hsl(220 65% 55%);
+
+  /* Layout */
+  --sidebar-width: 260px;
+  --topbar-height: 52px;
+  --radius: 0.5rem;
+}
+
+/* Semantic CSS vars (for components using var()) */
+:root {
+  --background:           hsl(220 20% 98%);
+  --foreground:           hsl(220 30% 10%);
+  --card:                 hsl(0 0% 100%);
+  --card-foreground:      hsl(220 30% 10%);
+  --primary:              hsl(220 65% 50%);
+  --primary-foreground:   hsl(0 0% 100%);
+  --secondary:            hsl(220 15% 94%);
+  --secondary-foreground: hsl(220 30% 20%);
+  --muted:                hsl(220 15% 94%);
+  --muted-foreground:     hsl(220 15% 50%);
+  --accent:               hsl(220 20% 92%);
+  --accent-foreground:    hsl(220 30% 15%);
+  --destructive:          hsl(0 72% 51%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border:               hsl(220 15% 88%);
+  --input:                hsl(220 15% 88%);
+  --ring:                 hsl(220 65% 50%);
+}
+
+/* ── Base Styles ──────────────────────────────── */
+*, *::before, *::after {
+  border-color: var(--border);
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Custom Scrollbar ────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(220 15% 80%); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(220 15% 65%); }
+
+/* ── Sidebar ────────────────────────────────── */
+.sidebar {
+  background: var(--sidebar-bg);
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  border-right: 1px solid var(--sidebar-border);
+}
+
+/* ── Card ────────────────────────────────────── */
+.bg-card { background-color: var(--card); }
+.bg-background { background-color: var(--background); }
+.bg-muted { background-color: var(--muted); }
+.bg-primary { background-color: var(--primary); }
+.bg-secondary { background-color: var(--secondary); }
+.bg-accent { background-color: var(--accent); }
+.bg-destructive { background-color: var(--destructive); }
+
+.text-foreground { color: var(--foreground); }
+.text-muted-foreground { color: var(--muted-foreground); }
+.text-primary { color: var(--primary); }
+.text-primary-foreground { color: var(--primary-foreground); }
+.text-secondary-foreground { color: var(--secondary-foreground); }
+.text-accent-foreground { color: var(--accent-foreground); }
+.text-destructive { color: var(--destructive); }
+.text-destructive-foreground { color: var(--destructive-foreground); }
+.text-card-foreground { color: var(--card-foreground); }
+
+.border-border { border-color: var(--border); }
+.border-input { border-color: var(--input); }
+.ring-ring { --tw-ring-color: var(--ring); }
+
+/* ── Animations ─────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fadeIn 0.2s ease-out; }
+.animate-spin { animation: spin 1s linear infinite; }
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .5; }
+}
+
+/* ── Data-state animations (Radix UI) ─────── */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes zoom-in-95 { from { transform: scale(0.95); } to { transform: scale(1); } }
+@keyframes zoom-out-95 { from { transform: scale(1); } to { transform: scale(0.95); } }
+@keyframes slide-in-from-left-half { from { transform: translateX(-50%); } to { transform: translateX(-50%); } }
+@keyframes slide-in-from-top-48 { from { transform: translate(-50%, -48%); } to { transform: translate(-50%, -50%); } }
+@keyframes slide-out-to-left-half { from { transform: translate(-50%, -50%); } to { transform: translateX(-50%); } }
+
+[data-state=open].animate-in { animation-name: fade-in; animation-duration: 0.15s; }
+[data-state=closed].animate-out { animation-name: fade-out; animation-duration: 0.1s; }
+[data-state=open].zoom-in-95 { animation-name: zoom-in-95; animation-duration: 0.15s; }
+[data-state=closed].zoom-out-95 { animation-name: zoom-out-95; animation-duration: 0.1s; }
