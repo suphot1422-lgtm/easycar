@@ -51,3 +51,7 @@ env/
 .pytest_cache/
 .mypy_cache/
 
+# Local documents not for GitHub
+/README.md
+
+
