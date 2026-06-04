@@ -45,7 +45,11 @@ def import_red_plates():
                 
             comp = clean_str(data.get('CMPRM1'))
             brn = clean_str(data.get('BRNRM1'))
-            plate_no = clean_str(data.get('REGRM1'))
+            
+            # Combined plate_no (Prefix + Running Number, e.g. "สท 1031")
+            reg = clean_str(data.get('REGRM1'))
+            rgn = clean_str(data.get('RGNRM1'))
+            plate_no = f"{reg} {rgn}".strip()
             
             if not comp or not plate_no:
                 continue
@@ -60,7 +64,7 @@ def import_red_plates():
                 avl = "Y"
             
             province = clean_str(data.get('PRVRM1'))
-            region = clean_str(data.get('RGNRM1'))
+            region = rgn # Keep running number here as well (from RGNRM1)
             book_no = clean_str(data.get('PDTRM1'))
             plate_status = clean_str(data.get('PATRM1'))
             memo = clean_str(data.get('NARRM1'))
