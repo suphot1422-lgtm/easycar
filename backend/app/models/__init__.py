@@ -349,3 +349,37 @@ class SetupCustomer(Base):
     def __repr__(self) -> str:
         return f"<SetupCustomer comp={self.company!r} branch={self.branch!r} cust_no={self.cust_no!r} name={self.cust_name_th!r}>"
 
+
+class SetupRedPlate(Base):
+    """
+    Registry for Dealer's Red License Plates (MT_ERPRM1 equivalent).
+    Primary Key: company + branch + plate_no
+    """
+    __tablename__ = "setup_red_plates"
+
+    company: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Company code (CMPRM1)")
+    branch: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Branch code (BRNRM1)")
+    plate_no: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Red Plate Number (REGRM1)")
+
+    province: Mapped[str | None] = mapped_column(String(100), comment="Province (PRVRM1)")
+    region: Mapped[str | None] = mapped_column(String(50), comment="Region (RGNRM1)")
+    book_no: Mapped[str | None] = mapped_column(String(50), comment="Book Number (PDTRM1)")
+    plate_status: Mapped[str | None] = mapped_column(String(20), comment="Plate status details (PATRM1)")
+    
+    # Available: Y/N
+    available: Mapped[str] = mapped_column(String(1), default="Y", index=True, comment="Available Y/N (AVLRM1)")
+    memo: Mapped[str | None] = mapped_column(String(500), comment="Memo/Narrative (NARRM1)")
+    
+    # Status: A=Active, I=Inactive
+    status: Mapped[str] = mapped_column(String(1), default="A", index=True, comment="Status A/I (STSRM1)")
+
+    # Audit fields
+    created_by: Mapped[str | None] = mapped_column(String(20))
+    created_date: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
+    modified_by: Mapped[str | None] = mapped_column(String(20))
+    modified_date: Mapped[datetime | None] = mapped_column(DateTime, onupdate=func.now())
+
+    def __repr__(self) -> str:
+        return f"<SetupRedPlate comp={self.company!r} brn={self.branch!r} plate={self.plate_no!r} available={self.available!r}>"
+
+

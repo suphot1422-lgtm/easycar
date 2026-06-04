@@ -152,3 +152,48 @@ class SetupDocumentNumberListResponse(BaseModel):
     page_size: int
     items: list[SetupDocumentNumberResponse]
 
+
+# ──────────────────── Setup Red Plate ────────────────────
+class SetupRedPlateBase(BaseModel):
+    company: str = Field(..., max_length=20, description="รหัสบริษัท")
+    branch: str = Field(..., max_length=20, description="รหัสสาขา")
+    plate_no: str = Field(..., max_length=20, description="เลขทะเบียนป้ายแดง")
+    province: Optional[str] = Field(None, max_length=100, description="จังหวัด")
+    region: Optional[str] = Field(None, max_length=50, description="ภูมิภาค")
+    book_no: Optional[str] = Field(None, max_length=50, description="เลขที่สมุดคุม")
+    plate_status: Optional[str] = Field(None, max_length=20, description="สถานะของป้ายแดง")
+    available: str = Field("Y", pattern="^[YN]$", description="ความว่างของป้าย Y=ว่าง, N=ไม่ว่าง")
+    memo: Optional[str] = Field(None, max_length=500, description="บันทึกช่วยจำ")
+    status: str = Field("A", pattern="^[AI]$", description="สถานะข้อมูล A=Active, I=Inactive")
+
+
+class SetupRedPlateCreate(SetupRedPlateBase):
+    pass
+
+
+class SetupRedPlateUpdate(BaseModel):
+    province: Optional[str] = Field(None, max_length=100)
+    region: Optional[str] = Field(None, max_length=50)
+    book_no: Optional[str] = Field(None, max_length=50)
+    plate_status: Optional[str] = Field(None, max_length=20)
+    available: Optional[str] = Field(None, pattern="^[YN]$")
+    memo: Optional[str] = Field(None, max_length=500)
+    status: Optional[str] = Field(None, pattern="^[AI]$")
+
+
+class SetupRedPlateResponse(SetupRedPlateBase):
+    created_by: Optional[str] = None
+    created_date: Optional[datetime] = None
+    modified_by: Optional[str] = None
+    modified_date: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+class SetupRedPlateListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[SetupRedPlateResponse]
+
+

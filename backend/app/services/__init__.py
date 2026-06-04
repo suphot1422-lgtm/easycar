@@ -244,3 +244,97 @@ def delete_doc_number(
     db.commit()
     return True
 
+
+# ─────────────────── Setup Red Plate CRUD ───────────────────
+from app.models import SetupRedPlate
+from app.schemas import SetupRedPlateCreate, SetupRedPlateUpdate
+
+def get_all_red_plates(
+    db: Session,
+    search: str | None = None,
+    company: str | None = None,
+    branch: str | None = None,
+    available: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[int, list[SetupRedPlate]]:
+    stmt = select(SetupRedPlate)
+
+    if search:
+        stmt = stmt.where(
+            or_(
+                SetupRedPlate.plate_no.ilike(f"%{search}%"),
+                SetupRedPlate.book_no.ilike(f"%{search}%"),
+                SetupRedPlate.province.ilike(f"%{search}%"),
+            )
+        )
+    if company:
+        stmt = stmt.where(SetupRedPlate.company == company)
+    if branch:
+        stmt = stmt.where(SetupRedPlate.branch == branch)
+    if available:
+        stmt = stmt.where(SetupRedPlate.available == available)
+
+    count_stmt = select(func.count()).select_from(stmt.subquery())
+    total = db.scalar(count_stmt) or 0
+
+    stmt = stmt.order_by(
+        SetupRedPlate.company,
+        SetupRedPlate.branch,
+        SetupRedPlate.plate_no
+    )
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+
+    items = list(db.scalars(stmt).all())
+    return total, items
+
+
+def get_red_plate(
+    db: Session, company: str, branch: str, plate_no: str
+) -> SetupRedPlate | None:
+    return db.get(SetupRedPlate, (company, branch, plate_no))
+
+
+def create_red_plate(
+    db: Session, data: SetupRedPlateCreate, user: str = "SYSTEM"
+) -> SetupRedPlate:
+    obj = SetupRedPlate(
+        **data.model_dump(),
+        created_by=user,
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def update_red_plate(
+    db: Session,
+    company: str,
+    branch: str,
+    plate_no: str,
+    data: SetupRedPlateUpdate,
+    user: str = "SYSTEM",
+) -> SetupRedPlate | None:
+    obj = db.get(SetupRedPlate, (company, branch, plate_no))
+    if not obj:
+        return None
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(obj, key, value)
+    obj.modified_by = user
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def delete_red_plate(
+    db: Session, company: str, branch: str, plate_no: str
+) -> bool:
+    obj = db.get(SetupRedPlate, (company, branch, plate_no))
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
+
+
