@@ -290,9 +290,9 @@ def get_all_red_plates(
 
 
 def get_red_plate(
-    db: Session, company: str, branch: str, plate_no: str
+    db: Session, company: str, branch: str, plate_no: str, province: str
 ) -> SetupRedPlate | None:
-    return db.get(SetupRedPlate, (company, branch, plate_no))
+    return db.get(SetupRedPlate, (company, branch, plate_no, province))
 
 
 def create_red_plate(
@@ -313,10 +313,11 @@ def update_red_plate(
     company: str,
     branch: str,
     plate_no: str,
+    province: str,
     data: SetupRedPlateUpdate,
     user: str = "SYSTEM",
 ) -> SetupRedPlate | None:
-    obj = db.get(SetupRedPlate, (company, branch, plate_no))
+    obj = db.get(SetupRedPlate, (company, branch, plate_no, province))
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -328,9 +329,9 @@ def update_red_plate(
 
 
 def delete_red_plate(
-    db: Session, company: str, branch: str, plate_no: str
+    db: Session, company: str, branch: str, plate_no: str, province: str
 ) -> bool:
-    obj = db.get(SetupRedPlate, (company, branch, plate_no))
+    obj = db.get(SetupRedPlate, (company, branch, plate_no, province))
     if not obj:
         return False
     db.delete(obj)

@@ -158,7 +158,7 @@ class SetupRedPlateBase(BaseModel):
     company: str = Field(..., max_length=20, description="รหัสบริษัท")
     branch: str = Field(..., max_length=20, description="รหัสสาขา")
     plate_no: str = Field(..., max_length=20, description="เลขทะเบียนป้ายแดง")
-    province: Optional[str] = Field(None, max_length=100, description="จังหวัด")
+    province: str = Field(..., max_length=100, description="จังหวัด")
     region: Optional[str] = Field(None, max_length=50, description="ภูมิภาค")
     book_no: Optional[str] = Field(None, max_length=50, description="เลขที่สมุดคุม")
     plate_status: Optional[str] = Field(None, max_length=20, description="สถานะของป้ายแดง")

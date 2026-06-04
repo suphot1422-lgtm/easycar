@@ -37,27 +37,33 @@ def import_red_plates():
         for row in legacy_rows:
             data = dict(zip(cols, row))
             
-            comp = data['CMPRM1'].strip() if data['CMPRM1'] else ""
-            brn = data['BRNRM1'].strip() if data['BRNRM1'] else ""
-            plate_no = data['REGRM1'].strip() if data['REGRM1'] else ""
+            # Helper to safely convert to string and strip
+            def clean_str(val) -> str:
+                if val is None:
+                    return ""
+                return str(val).strip()
+                
+            comp = clean_str(data.get('CMPRM1'))
+            brn = clean_str(data.get('BRNRM1'))
+            plate_no = clean_str(data.get('REGRM1'))
             
             if not comp or not plate_no:
                 continue
                 
-            legacy_status = data['STSRM1'].strip() if data['STSRM1'] else "A"
+            legacy_status = clean_str(data.get('STSRM1'))
             status_val = "I" if legacy_status in ("2", "I") else "A"
             
-            # available field AVLRM1 (can be Y/N, check status and map)
-            avl = data['AVLRM1'].strip().upper() if data['AVLRM1'] else "Y"
-            if avl not in ("Y", "N"):
+            avl = clean_str(data.get('AVLRM1')).upper()
+            if not avl:
+                avl = "Y"
+            elif avl not in ("Y", "N"):
                 avl = "Y"
             
-            # Decode/clean string fields (Thai encoding is tis620, connection decode takes care of it, but ensure utf-8 strings)
-            province = data['PRVRM1'].strip() if data['PRVRM1'] else ""
-            region = data['RGNRM1'].strip() if data['RGNRM1'] else ""
-            book_no = data['PDTRM1'].strip() if data['PDTRM1'] else ""
-            plate_status = data['PATRM1'].strip() if data['PATRM1'] else ""
-            memo = data['NARRM1'].strip() if data['NARRM1'] else ""
+            province = clean_str(data.get('PRVRM1'))
+            region = clean_str(data.get('RGNRM1'))
+            book_no = clean_str(data.get('PDTRM1'))
+            plate_status = clean_str(data.get('PATRM1'))
+            memo = clean_str(data.get('NARRM1'))
             
             # UTF-8 clean utility
             def clean_utf8(val: str) -> str:
@@ -90,7 +96,6 @@ def import_red_plates():
             db.commit()
             
             print(f"Inserting {len(items_to_insert)} red plates into PostgreSQL...")
-            # We can use bulk insert or simple add since there are only 1,472 records
             for item in items_to_insert:
                 db.add(SetupRedPlate(**item))
                 

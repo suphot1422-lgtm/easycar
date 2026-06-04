@@ -28,15 +28,15 @@ def list_red_plates(
     return {"total": total, "page": page, "page_size": page_size, "items": items}
 
 
-@router.get("/{company}/{branch}/{plate_no}", response_model=SetupRedPlateResponse, summary="ดูรายละเอียดทะเบียนป้ายแดง")
+@router.get("/{company}/{branch}/{plate_no}/{province}", response_model=SetupRedPlateResponse, summary="ดูรายละเอียดทะเบียนป้ายแดง")
 def get_single_red_plate(
-    company: str, branch: str, plate_no: str, db: Session = Depends(get_db)
+    company: str, branch: str, plate_no: str, province: str, db: Session = Depends(get_db)
 ):
-    obj = get_red_plate(db, company.upper(), branch.upper(), plate_no.upper())
+    obj = get_red_plate(db, company.upper(), branch.upper(), plate_no.upper(), province.upper())
     if not obj:
         raise HTTPException(
             status_code=404, 
-            detail=f"Red plate configuration not found for {company}/{branch}/{plate_no}"
+            detail=f"Red plate configuration not found for {company}/{branch}/{plate_no}/{province}"
         )
     return obj
 
@@ -44,44 +44,46 @@ def get_single_red_plate(
 @router.post("/", response_model=SetupRedPlateResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มทะเบียนป้ายแดงใหม่")
 def add_red_plate(data: SetupRedPlateCreate, db: Session = Depends(get_db)):
     existing = get_red_plate(
-        db, data.company.upper(), data.branch.upper(), data.plate_no.upper()
+        db, data.company.upper(), data.branch.upper(), data.plate_no.upper(), data.province.upper()
     )
     if existing:
         raise HTTPException(
             status_code=409, 
-            detail=f"Red plate already exists for {data.company}/{data.branch}/{data.plate_no}"
+            detail=f"Red plate already exists for {data.company}/{data.branch}/{data.plate_no}/{data.province}"
         )
     data.company = data.company.upper()
     data.branch = data.branch.upper()
     data.plate_no = data.plate_no.upper()
+    data.province = data.province.upper()
     return create_red_plate(db, data)
 
 
-@router.put("/{company}/{branch}/{plate_no}", response_model=SetupRedPlateResponse, summary="แก้ไขทะเบียนป้ายแดง")
+@router.put("/{company}/{branch}/{plate_no}/{province}", response_model=SetupRedPlateResponse, summary="แก้ไขทะเบียนป้ายแดง")
 def edit_red_plate(
     company: str,
     branch: str,
     plate_no: str,
+    province: str,
     data: SetupRedPlateUpdate,
     db: Session = Depends(get_db),
 ):
     obj = update_red_plate(
-        db, company.upper(), branch.upper(), plate_no.upper(), data
+        db, company.upper(), branch.upper(), plate_no.upper(), province.upper(), data
     )
     if not obj:
         raise HTTPException(
             status_code=404, 
-            detail=f"Red plate not found for {company}/{branch}/{plate_no}"
+            detail=f"Red plate not found for {company}/{branch}/{plate_no}/{province}"
         )
     return obj
 
 
-@router.delete("/{company}/{branch}/{plate_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบทะเบียนป้ายแดง")
+@router.delete("/{company}/{branch}/{plate_no}/{province}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบทะเบียนป้ายแดง")
 def remove_red_plate(
-    company: str, branch: str, plate_no: str, db: Session = Depends(get_db)
+    company: str, branch: str, plate_no: str, province: str, db: Session = Depends(get_db)
 ):
-    if not delete_red_plate(db, company.upper(), branch.upper(), plate_no.upper()):
+    if not delete_red_plate(db, company.upper(), branch.upper(), plate_no.upper(), province.upper()):
         raise HTTPException(
             status_code=404, 
-            detail=f"Red plate not found for {company}/{branch}/{plate_no}"
+            detail=f"Red plate not found for {company}/{branch}/{plate_no}/{province}"
         )

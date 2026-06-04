@@ -360,8 +360,7 @@ class SetupRedPlate(Base):
     company: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Company code (CMPRM1)")
     branch: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Branch code (BRNRM1)")
     plate_no: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Red Plate Number (REGRM1)")
-
-    province: Mapped[str | None] = mapped_column(String(100), comment="Province (PRVRM1)")
+    province: Mapped[str] = mapped_column(String(100), primary_key=True, comment="Province (PRVRM1)")
     region: Mapped[str | None] = mapped_column(String(50), comment="Region (RGNRM1)")
     book_no: Mapped[str | None] = mapped_column(String(50), comment="Book Number (PDTRM1)")
     plate_status: Mapped[str | None] = mapped_column(String(20), comment="Plate status details (PATRM1)")
