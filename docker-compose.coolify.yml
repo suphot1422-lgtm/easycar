@@ -16,6 +16,7 @@ services:
       CORS_ORIGINS: '["https://opensoft.aimar.cloud","http://localhost:3000"]'
     labels:
       - traefik.enable=true
+      - traefik.docker.network=coolify
       # HTTPS router — /api routes to backend (higher priority)
       - traefik.http.routers.opensoft-backend.rule=Host(`opensoft.aimar.cloud`) && PathPrefix(`/api`)
       - traefik.http.routers.opensoft-backend.entrypoints=https
@@ -44,6 +45,7 @@ services:
       - opensoft-backend
     labels:
       - traefik.enable=true
+      - traefik.docker.network=coolify
       # HTTPS router — catch-all for this domain (lower priority)
       - traefik.http.routers.opensoft-frontend.rule=Host(`opensoft.aimar.cloud`)
       - traefik.http.routers.opensoft-frontend.entrypoints=https
