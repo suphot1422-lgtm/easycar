@@ -71,7 +71,7 @@ export default function DashboardLayout({
             <div className="hidden lg:flex items-center gap-1.5 text-foreground/80 font-medium">
               <Building2 className="h-3.5 w-3.5 text-slate-400" />
               <span className="text-muted-foreground">บริษัท:</span>
-              <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-border">99,99 สำนักงานใหญ่</span>
+              <span className="bg-white dark:bg-white text-slate-900 dark:text-slate-900 px-2 py-0.5 rounded border border-border shadow-sm">99,99 สำนักงานใหญ่</span>
             </div>
 
             <div className="h-4 w-[1px] bg-border" />
