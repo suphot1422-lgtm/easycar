@@ -1,5 +1,9 @@
-// API client for OpSoft Backend
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+const getApiBase = () => {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL
+  if (!envUrl) return "http://localhost:8000/api/v1"
+  return envUrl.endsWith("/api/v1") ? envUrl : `${envUrl}/api/v1`
+}
+const API_BASE = getApiBase()
 
 async function fetchAPI<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
