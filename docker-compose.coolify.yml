@@ -22,12 +22,12 @@ services:
       - traefik.http.routers.opensoft-backend.entrypoints=https
       - traefik.http.routers.opensoft-backend.tls=true
       - traefik.http.routers.opensoft-backend.tls.certresolver=letsencrypt
-      - traefik.http.routers.opensoft-backend.priority=10
+      - traefik.http.routers.opensoft-backend.priority=100
       - traefik.http.services.opensoft-backend.loadbalancer.server.port=8000
       # HTTP router (redirect handled globally by Coolify)
       - traefik.http.routers.opensoft-backend-http.rule=Host(`opensoft.aimar.cloud`) && PathPrefix(`/api`)
       - traefik.http.routers.opensoft-backend-http.entrypoints=http
-      - traefik.http.routers.opensoft-backend-http.priority=10
+      - traefik.http.routers.opensoft-backend-http.priority=100
     networks:
       - coolify
 
