@@ -59,7 +59,7 @@ export function Sidebar() {
         { label: "รหัส Frame No.", href: "/dashboard?open=frame_no" },
         { label: "ตารางค่านำส่งรถใหม่", href: "/dashboard?open=shipping_rates" },
         { label: "ตารางค่าจดทะเบียนรุ่นรถยนต์", href: "/dashboard?open=reg_fees" },
-        { label: "ทะเบียนป้ายแดง", href: "/dashboard?open=red_plates" },
+        { label: "ทะเบียนป้ายแดง", href: "/red-plates", badge: "RM" },
         { label: "รหัสและชื่อที่อยู่บริษัท ตามทะเบียนผู้เสียภาษี", href: "/dashboard?open=company_tax" },
         { label: "ยอดค้างชำระเจ้าหนี้", href: "/dashboard?open=ap_balances" },
         { label: "ยอดค้างชำระลูกหนี้", href: "/dashboard?open=ar_balances" }

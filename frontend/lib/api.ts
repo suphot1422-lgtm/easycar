@@ -571,3 +571,98 @@ export async function deleteCustomer(
     method: "DELETE",
   })
 }
+
+// ─── Red License Plates ───────────────────────────────────────
+
+export interface SetupRedPlate {
+  company: string
+  branch: string
+  plate_no: string
+  province: string
+  region: string | null
+  book_no: string | null
+  plate_status: string | null
+  available: "Y" | "N"
+  memo: string | null
+  status: "A" | "I"
+
+  created_by?: string | null
+  created_date?: string | null
+  modified_by?: string | null
+  modified_date?: string | null
+}
+
+export interface SetupRedPlateListResponse {
+  total: number
+  page: number
+  page_size: number
+  items: SetupRedPlate[]
+}
+
+export async function getRedPlates(params?: {
+  search?: string
+  company?: string
+  branch?: string
+  available?: string
+  page?: number
+  page_size?: number
+}): Promise<SetupRedPlateListResponse> {
+  const q = new URLSearchParams()
+  if (params?.search) q.set("search", params.search)
+  if (params?.company) q.set("company", params.company)
+  if (params?.branch) q.set("branch", params.branch)
+  if (params?.available) q.set("available", params.available)
+  if (params?.page) q.set("page", String(params.page))
+  if (params?.page_size) q.set("page_size", String(params.page_size))
+  const qs = q.toString() ? `?${q.toString()}` : ""
+  return fetchAPI(`/red-plates/${qs}`)
+}
+
+export async function getRedPlate(
+  company: string,
+  branch: string,
+  plate_no: string,
+  province: string
+): Promise<SetupRedPlate> {
+  return fetchAPI(
+    `/red-plates/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(plate_no)}/${encodeURIComponent(province)}`
+  )
+}
+
+export async function createRedPlate(data: Partial<SetupRedPlate>): Promise<SetupRedPlate> {
+  return fetchAPI(`/red-plates/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function updateRedPlate(
+  company: string,
+  branch: string,
+  plate_no: string,
+  province: string,
+  data: Partial<SetupRedPlate>
+): Promise<SetupRedPlate> {
+  return fetchAPI(
+    `/red-plates/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(plate_no)}/${encodeURIComponent(province)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }
+  )
+}
+
+export async function deleteRedPlate(
+  company: string,
+  branch: string,
+  plate_no: string,
+  province: string
+): Promise<void> {
+  await fetchAPI(
+    `/red-plates/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(plate_no)}/${encodeURIComponent(province)}`,
+    {
+      method: "DELETE",
+    }
+  )
+}
+
