@@ -1,0 +1,63 @@
+# OpSoft - Docker Compose for Coolify Deployment
+# Domain: opensoft.aimar.cloud
+# Frontend: / (Next.js)
+# Backend: /api (FastAPI)
+
+services:
+  opensoft-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://opsoft:opsoft@72.61.148.36:5432/opsoft_db}
+      APP_NAME: "OpSoft Backend API"
+      DEBUG: "false"
+      CORS_ORIGINS: '["https://opensoft.aimar.cloud","http://localhost:3000"]'
+    labels:
+      - traefik.enable=true
+      # HTTPS router — /api routes to backend (higher priority)
+      - traefik.http.routers.opensoft-backend.rule=Host(`opensoft.aimar.cloud`) && PathPrefix(`/api`)
+      - traefik.http.routers.opensoft-backend.entrypoints=https
+      - traefik.http.routers.opensoft-backend.tls=true
+      - traefik.http.routers.opensoft-backend.tls.certresolver=letsencrypt
+      - traefik.http.routers.opensoft-backend.priority=10
+      - traefik.http.services.opensoft-backend.loadbalancer.server.port=8000
+      # HTTP router (redirect handled globally by Coolify)
+      - traefik.http.routers.opensoft-backend-http.rule=Host(`opensoft.aimar.cloud`) && PathPrefix(`/api`)
+      - traefik.http.routers.opensoft-backend-http.entrypoints=http
+      - traefik.http.routers.opensoft-backend-http.priority=10
+    networks:
+      - coolify
+
+  opensoft-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://opensoft.aimar.cloud
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://opensoft.aimar.cloud
+    depends_on:
+      - opensoft-backend
+    labels:
+      - traefik.enable=true
+      # HTTPS router — catch-all for this domain (lower priority)
+      - traefik.http.routers.opensoft-frontend.rule=Host(`opensoft.aimar.cloud`)
+      - traefik.http.routers.opensoft-frontend.entrypoints=https
+      - traefik.http.routers.opensoft-frontend.tls=true
+      - traefik.http.routers.opensoft-frontend.tls.certresolver=letsencrypt
+      - traefik.http.routers.opensoft-frontend.priority=1
+      - traefik.http.services.opensoft-frontend.loadbalancer.server.port=3000
+      # HTTP router
+      - traefik.http.routers.opensoft-frontend-http.rule=Host(`opensoft.aimar.cloud`)
+      - traefik.http.routers.opensoft-frontend-http.entrypoints=http
+      - traefik.http.routers.opensoft-frontend-http.priority=1
+    networks:
+      - coolify
+
+networks:
+  coolify:
+    external: true
