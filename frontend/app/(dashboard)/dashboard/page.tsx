@@ -374,10 +374,10 @@ function DashboardContent() {
       {/* Main Action Grid */}
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+          <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
             เมนู/ระบบทั้งหมดตามต้นฉบับ
           </h3>
-          <span className="text-[10px] text-muted-foreground font-medium bg-muted px-2 py-0.5 rounded border">
+          <span className="text-[10px] text-slate-700 dark:text-slate-300 font-medium bg-slate-200/50 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-300/50 dark:border-slate-700">
             พบ {filteredActions.length} รายการเมนู
           </span>
         </div>
