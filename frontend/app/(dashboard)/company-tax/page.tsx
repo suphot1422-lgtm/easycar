@@ -247,22 +247,22 @@ export default function CompanyTaxPage() {
                     const rowKey = `${item.company}-${item.branch}`
                     return (
                       <TableRow key={rowKey} className="hover:bg-muted/30 transition-colors border-b">
-                        <TableCell className="font-mono font-medium text-xs text-slate-600">
+                        <TableCell className="font-mono font-medium text-xs text-slate-700">
                           {item.company}
                         </TableCell>
-                        <TableCell className="font-mono font-semibold text-xs text-slate-600">
+                        <TableCell className="font-mono font-semibold text-xs text-slate-700">
                           {item.branch}
                         </TableCell>
-                        <TableCell className="text-xs py-3 font-medium text-slate-900 dark:text-slate-100">
+                        <TableCell className="text-xs py-3 font-semibold text-slate-950">
                           <div>{item.company_name_th}</div>
-                          <div className="text-[10px] text-muted-foreground">{item.company_name_en}</div>
+                          <div className="text-[10px] text-slate-500 font-medium">{item.company_name_en}</div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-200">
-                          {item.tax_id || <span className="text-muted-foreground/30">-</span>}
+                        <TableCell className="font-mono text-xs text-slate-900 font-medium">
+                          {item.tax_id || <span className="text-slate-300">-</span>}
                         </TableCell>
-                        <TableCell className="text-[11px] text-slate-600 dark:text-slate-400 max-w-sm truncate">
+                        <TableCell className="text-[11px] text-slate-800 max-w-sm truncate">
                           <div>{item.tax_addr1}</div>
-                          <div className="text-[10px] text-muted-foreground">{item.tax_addr2}</div>
+                          <div className="text-[10px] text-slate-500">{item.tax_addr2}</div>
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge
