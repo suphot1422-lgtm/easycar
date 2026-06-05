@@ -53,7 +53,8 @@ function DashboardContent() {
       icon: <FileText className="h-5 w-5" />,
       color: "text-blue-600 dark:text-blue-400",
       bgColor: "bg-blue-500/10",
-      status: "in_progress",
+      status: "ready",
+      link: "/doc-numbers",
       legacyCode: "CT_DOCNUM"
     },
     {
@@ -64,7 +65,8 @@ function DashboardContent() {
       icon: <Users className="h-5 w-5" />,
       color: "text-emerald-600 dark:text-emerald-400",
       bgColor: "bg-emerald-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/creditors",
       legacyCode: "CT_VNDMAS"
     },
     {
@@ -75,7 +77,8 @@ function DashboardContent() {
       icon: <UserCheck className="h-5 w-5" />,
       color: "text-violet-600 dark:text-violet-400",
       bgColor: "bg-violet-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/debtors",
       legacyCode: "CT_CUSTMAS"
     },
     {
@@ -86,7 +89,8 @@ function DashboardContent() {
       icon: <Car className="h-5 w-5" />,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/items",
       legacyCode: "CT_ITMMAS"
     },
     {
@@ -321,10 +325,14 @@ function DashboardContent() {
         (a) => a.id === openId || a.id.toLowerCase().includes(openId.toLowerCase())
       )
       if (found) {
-        setSelectedAction(found)
+        if (found.status === "ready" && found.link) {
+          router.push(found.link)
+        } else {
+          setSelectedAction(found)
+        }
       }
     }
-  }, [searchParams])
+  }, [searchParams, router])
 
   const filteredActions = actions.filter(
     (action) =>
