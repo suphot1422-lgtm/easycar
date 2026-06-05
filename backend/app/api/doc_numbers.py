@@ -12,7 +12,7 @@ from app.services import (
 router = APIRouter(prefix="/doc-numbers", tags=["Document Numbers"])
 
 
-@router.get("/", response_model=SetupDocumentNumberListResponse, summary="รายการการรันเลขที่เอกสารทั้งหมด")
+@router.get("", response_model=SetupDocumentNumberListResponse, summary="รายการการรันเลขที่เอกสารทั้งหมด")
 def list_doc_numbers(
     search: str | None = Query(None, description="ค้นหาด้วยรหัสประเภทเอกสาร หรือ Prefix"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -40,7 +40,7 @@ def get_single_doc_number(
     return obj
 
 
-@router.post("/", response_model=SetupDocumentNumberResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มการรันเลขที่เอกสารใหม่")
+@router.post("", response_model=SetupDocumentNumberResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มการรันเลขที่เอกสารใหม่")
 def add_doc_number(data: SetupDocumentNumberCreate, db: Session = Depends(get_db)):
     existing = get_doc_number(
         db, data.company.upper(), data.branch.upper(), data.doc_code.upper(), data.year

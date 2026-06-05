@@ -12,7 +12,7 @@ from app.services import (
 router = APIRouter(prefix="/red-plates", tags=["Red Plates"])
 
 
-@router.get("/", response_model=SetupRedPlateListResponse, summary="รายการทะเบียนป้ายแดงทั้งหมด")
+@router.get("", response_model=SetupRedPlateListResponse, summary="รายการทะเบียนป้ายแดงทั้งหมด")
 def list_red_plates(
     search: str | None = Query(None, description="ค้นหาด้วยเลขทะเบียน, สมุดคุม หรือจังหวัด"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -41,7 +41,7 @@ def get_single_red_plate(
     return obj
 
 
-@router.post("/", response_model=SetupRedPlateResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มทะเบียนป้ายแดงใหม่")
+@router.post("", response_model=SetupRedPlateResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มทะเบียนป้ายแดงใหม่")
 def add_red_plate(data: SetupRedPlateCreate, db: Session = Depends(get_db)):
     existing = get_red_plate(
         db, data.company.upper(), data.branch.upper(), data.plate_no.upper(), data.province.upper()

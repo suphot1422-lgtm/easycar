@@ -10,7 +10,7 @@ from app.services.products import (
 
 router = APIRouter(prefix="/products", tags=["Product Master"])
 
-@router.get("/", response_model=SetupProductListResponse, summary="รายการรหัสสินค้าทั้งหมด")
+@router.get("", response_model=SetupProductListResponse, summary="รายการรหัสสินค้าทั้งหมด")
 def list_products(
     search: str | None = Query(None, description="ค้นหาด้วยรหัสสินค้า หรือชื่อภาษาไทย/อังกฤษ"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -36,7 +36,7 @@ def get_single_product(
         )
     return obj
 
-@router.post("/", response_model=SetupProductResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มสินค้าใหม่")
+@router.post("", response_model=SetupProductResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มสินค้าใหม่")
 def add_product(data: SetupProductCreate, db: Session = Depends(get_db)):
     existing = get_product(db, data.company.upper(), data.item_no.upper())
     if existing:

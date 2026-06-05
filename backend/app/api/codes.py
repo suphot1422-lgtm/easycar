@@ -20,7 +20,7 @@ router = APIRouter(prefix="/codes", tags=["Setup Codes"])
 
 # ─────────────────── Main Code Categories ───────────────────
 
-@router.get("/", response_model=MainCodeListResponse, summary="รายการรหัสหลักทั้งหมด")
+@router.get("", response_model=MainCodeListResponse, summary="รายการรหัสหลักทั้งหมด")
 def list_main_codes(
     search: str | None = Query(None, description="ค้นหาด้วยรหัสหรือชื่อ"),
     db: Session = Depends(get_db),
@@ -58,7 +58,7 @@ def get_main_code_with_subs(
     }
 
 
-@router.post("/", response_model=MainCodeCategoryResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มรหัสหลักใหม่")
+@router.post("", response_model=MainCodeCategoryResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มรหัสหลักใหม่")
 def add_main_code(data: MainCodeCategoryCreate, db: Session = Depends(get_db)):
     existing = get_main_code(db, data.main_code.upper())
     if existing:

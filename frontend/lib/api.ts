@@ -33,7 +33,7 @@ export interface MainCodeListResponse {
 
 export async function getMainCodes(search?: string): Promise<MainCodeListResponse> {
   const params = search ? `?search=${encodeURIComponent(search)}` : ""
-  return fetchAPI(`/codes/${params}`)
+  return fetchAPI(`/codes${params}`)
 }
 
 // ─── Sub Codes ──────────────────────────────────────────────
@@ -106,7 +106,7 @@ export async function deleteSubCode(mainCode: string, subCode: string): Promise<
 }
 
 export async function createMainCode(data: Partial<MainCodeCategory>): Promise<MainCodeCategory> {
-  return fetchAPI(`/codes/`, {
+  return fetchAPI(`/codes`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -175,7 +175,7 @@ export async function getDocNumbers(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/doc-numbers/${qs}`)
+  return fetchAPI(`/doc-numbers${qs}`)
 }
 
 export async function getDocNumber(
@@ -188,7 +188,7 @@ export async function getDocNumber(
 }
 
 export async function createDocNumber(data: Partial<SetupDocumentNumber>): Promise<SetupDocumentNumber> {
-  return fetchAPI(`/doc-numbers/`, {
+  return fetchAPI(`/doc-numbers`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -298,7 +298,7 @@ export async function getProducts(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/products/${qs}`)
+  return fetchAPI(`/products${qs}`)
 }
 
 export async function getProduct(
@@ -309,7 +309,7 @@ export async function getProduct(
 }
 
 export async function createProduct(data: Partial<SetupProduct>): Promise<SetupProduct> {
-  return fetchAPI(`/products/`, {
+  return fetchAPI(`/products`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -413,7 +413,7 @@ export async function getVendors(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/vendors/${qs}`)
+  return fetchAPI(`/vendors${qs}`)
 }
 
 export async function getVendor(
@@ -425,7 +425,7 @@ export async function getVendor(
 }
 
 export async function createVendor(data: Partial<SetupVendor>): Promise<SetupVendor> {
-  return fetchAPI(`/vendors/`, {
+  return fetchAPI(`/vendors`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -532,7 +532,7 @@ export async function getCustomers(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/customers/${qs}`)
+  return fetchAPI(`/customers${qs}`)
 }
 
 export async function getCustomer(
@@ -544,7 +544,7 @@ export async function getCustomer(
 }
 
 export async function createCustomer(data: Partial<SetupCustomer>): Promise<SetupCustomer> {
-  return fetchAPI(`/customers/`, {
+  return fetchAPI(`/customers`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -615,7 +615,7 @@ export async function getRedPlates(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/red-plates/${qs}`)
+  return fetchAPI(`/red-plates${qs}`)
 }
 
 export async function getRedPlate(
@@ -630,7 +630,7 @@ export async function getRedPlate(
 }
 
 export async function createRedPlate(data: Partial<SetupRedPlate>): Promise<SetupRedPlate> {
-  return fetchAPI(`/red-plates/`, {
+  return fetchAPI(`/red-plates`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -705,7 +705,7 @@ export async function getCompanyTaxes(params?: {
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/company-tax/${qs}`)
+  return fetchAPI(`/company-tax${qs}`)
 }
 
 export async function getCompanyTax(
@@ -718,7 +718,7 @@ export async function getCompanyTax(
 }
 
 export async function createCompanyTax(data: Partial<SetupCompanyTax>): Promise<SetupCompanyTax> {
-  return fetchAPI(`/company-tax/`, {
+  return fetchAPI(`/company-tax`, {
     method: "POST",
     body: JSON.stringify(data),
   })

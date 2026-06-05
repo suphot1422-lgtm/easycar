@@ -12,7 +12,7 @@ from app.services import (
 router = APIRouter(prefix="/company-tax", tags=["Company Tax"])
 
 
-@router.get("/", response_model=SetupCompanyTaxListResponse, summary="รายการที่อยู่บริษัทตามทะเบียนผู้เสียภาษีทั้งหมด")
+@router.get("", response_model=SetupCompanyTaxListResponse, summary="รายการที่อยู่บริษัทตามทะเบียนผู้เสียภาษีทั้งหมด")
 def list_company_taxes(
     search: str | None = Query(None, description="ค้นหาด้วยรหัส, ชื่อ หรือเลขผู้เสียภาษี"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -40,7 +40,7 @@ def get_single_company_tax(
     return obj
 
 
-@router.post("/", response_model=SetupCompanyTaxResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มที่อยู่บริษัทตามทะเบียนผู้เสียภาษีใหม่")
+@router.post("", response_model=SetupCompanyTaxResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มที่อยู่บริษัทตามทะเบียนผู้เสียภาษีใหม่")
 def add_company_tax(data: SetupCompanyTaxCreate, db: Session = Depends(get_db)):
     existing = get_company_tax(db, data.company.upper(), data.branch.upper())
     if existing:
