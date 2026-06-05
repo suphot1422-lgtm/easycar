@@ -14,7 +14,7 @@ router = APIRouter(tags=["Partners Master"])
 
 # ─── Setup Vendor Endpoints ───────────────────────────────────
 
-@router.get("/vendors/", response_model=SetupVendorListResponse, summary="รายการผู้ขาย/เจ้าหนี้ทั้งหมด")
+@router.get("/vendors", response_model=SetupVendorListResponse, summary="รายการผู้ขาย/เจ้าหนี้ทั้งหมด")
 def list_vendors(
     search: str | None = Query(None, description="ค้นหาด้วยรหัส ชื่อผู้ขาย"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -40,7 +40,7 @@ def get_single_vendor(
         )
     return obj
 
-@router.post("/vendors/", response_model=SetupVendorResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มผู้ขายใหม่")
+@router.post("/vendors", response_model=SetupVendorResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มผู้ขายใหม่")
 def add_vendor(data: SetupVendorCreate, db: Session = Depends(get_db)):
     existing = get_vendor(db, data.company.upper(), data.branch.upper(), data.vend_no.upper())
     if existing:
@@ -82,7 +82,7 @@ def remove_vendor(
 
 # ─── Setup Customer Endpoints ─────────────────────────────────
 
-@router.get("/customers/", response_model=SetupCustomerListResponse, summary="รายการลูกค้า/ลูกหนี้ทั้งหมด")
+@router.get("/customers", response_model=SetupCustomerListResponse, summary="รายการลูกค้า/ลูกหนี้ทั้งหมด")
 def list_customers(
     search: str | None = Query(None, description="ค้นหาด้วยรหัส หรือชื่อลูกค้า"),
     company: str | None = Query(None, description="กรองด้วยรหัสบริษัท"),
@@ -108,7 +108,7 @@ def get_single_customer(
         )
     return obj
 
-@router.post("/customers/", response_model=SetupCustomerResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มลูกค้าใหม่")
+@router.post("/customers", response_model=SetupCustomerResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มลูกค้าใหม่")
 def add_customer(data: SetupCustomerCreate, db: Session = Depends(get_db)):
     existing = get_customer(db, data.company.upper(), data.branch.upper(), data.cust_no.upper())
     if existing:
