@@ -339,3 +339,94 @@ def delete_red_plate(
     return True
 
 
+# ─────────────────── Setup Company Tax CRUD ───────────────────
+from app.models import SetupCompanyTax
+from app.schemas import SetupCompanyTaxCreate, SetupCompanyTaxUpdate
+
+def get_all_company_taxes(
+    db: Session,
+    search: str | None = None,
+    company: str | None = None,
+    branch: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[int, list[SetupCompanyTax]]:
+    stmt = select(SetupCompanyTax)
+
+    if search:
+        stmt = stmt.where(
+            or_(
+                SetupCompanyTax.company.ilike(f"%{search}%"),
+                SetupCompanyTax.branch.ilike(f"%{search}%"),
+                SetupCompanyTax.company_name_th.ilike(f"%{search}%"),
+                SetupCompanyTax.company_name_en.ilike(f"%{search}%"),
+                SetupCompanyTax.tax_id.ilike(f"%{search}%"),
+            )
+        )
+    if company:
+        stmt = stmt.where(SetupCompanyTax.company == company)
+    if branch:
+        stmt = stmt.where(SetupCompanyTax.branch == branch)
+
+    count_stmt = select(func.count()).select_from(stmt.subquery())
+    total = db.scalar(count_stmt) or 0
+
+    stmt = stmt.order_by(
+        SetupCompanyTax.company,
+        SetupCompanyTax.branch
+    )
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+
+    items = list(db.scalars(stmt).all())
+    return total, items
+
+
+def get_company_tax(
+    db: Session, company: str, branch: str
+) -> SetupCompanyTax | None:
+    return db.get(SetupCompanyTax, (company, branch))
+
+
+def create_company_tax(
+    db: Session, data: SetupCompanyTaxCreate, user: str = "SYSTEM"
+) -> SetupCompanyTax:
+    obj = SetupCompanyTax(
+        **data.model_dump(),
+        created_by=user,
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def update_company_tax(
+    db: Session,
+    company: str,
+    branch: str,
+    data: SetupCompanyTaxUpdate,
+    user: str = "SYSTEM",
+) -> SetupCompanyTax | None:
+    obj = db.get(SetupCompanyTax, (company, branch))
+    if not obj:
+        return None
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(obj, key, value)
+    obj.modified_by = user
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def delete_company_tax(
+    db: Session, company: str, branch: str
+) -> bool:
+    obj = db.get(SetupCompanyTax, (company, branch))
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
+
+
+

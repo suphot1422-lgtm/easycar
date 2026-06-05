@@ -60,7 +60,7 @@ export function Sidebar() {
         { label: "ตารางค่านำส่งรถใหม่", href: "/dashboard?open=shipping_rates" },
         { label: "ตารางค่าจดทะเบียนรุ่นรถยนต์", href: "/dashboard?open=reg_fees" },
         { label: "ทะเบียนป้ายแดง", href: "/red-plates", badge: "RM" },
-        { label: "รหัสและชื่อที่อยู่บริษัท ตามทะเบียนผู้เสียภาษี", href: "/dashboard?open=company_tax" },
+        { label: "รหัสและชื่อที่อยู่บริษัท ตามทะเบียนผู้เสียภาษี", href: "/company-tax", badge: "CM3" },
         { label: "ยอดค้างชำระเจ้าหนี้", href: "/dashboard?open=ap_balances" },
         { label: "ยอดค้างชำระลูกหนี้", href: "/dashboard?open=ar_balances" }
       ]

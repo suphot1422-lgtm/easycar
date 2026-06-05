@@ -197,3 +197,45 @@ class SetupRedPlateListResponse(BaseModel):
     items: list[SetupRedPlateResponse]
 
 
+# ──────────────────── Setup Company Tax ────────────────────
+class SetupCompanyTaxBase(BaseModel):
+    company: str = Field(..., max_length=20, description="รหัสบริษัท")
+    branch: str = Field(..., max_length=20, description="รหัสสาขา")
+    company_name_th: Optional[str] = Field(None, max_length=255, description="ชื่อบริษัทภาษาไทย")
+    company_name_en: Optional[str] = Field(None, max_length=255, description="ชื่อบริษัทภาษาอังกฤษ")
+    tax_addr1: Optional[str] = Field(None, max_length=255, description="ที่อยู่ออกใบกำกับภาษี บรรทัดที่ 1")
+    tax_addr2: Optional[str] = Field(None, max_length=255, description="ที่อยู่ออกใบกำกับภาษี บรรทัดที่ 2")
+    tax_id: Optional[str] = Field(None, max_length=20, description="เลขประจำตัวผู้เสียภาษี 13 หลัก")
+    status: str = Field("A", pattern="^[AI]$", description="สถานะข้อมูล A=Active, I=Inactive")
+
+
+class SetupCompanyTaxCreate(SetupCompanyTaxBase):
+    pass
+
+
+class SetupCompanyTaxUpdate(BaseModel):
+    company_name_th: Optional[str] = Field(None, max_length=255)
+    company_name_en: Optional[str] = Field(None, max_length=255)
+    tax_addr1: Optional[str] = Field(None, max_length=255)
+    tax_addr2: Optional[str] = Field(None, max_length=255)
+    tax_id: Optional[str] = Field(None, max_length=20)
+    status: Optional[str] = Field(None, pattern="^[AI]$")
+
+
+class SetupCompanyTaxResponse(SetupCompanyTaxBase):
+    created_by: Optional[str] = None
+    created_date: Optional[datetime] = None
+    modified_by: Optional[str] = None
+    modified_date: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+class SetupCompanyTaxListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[SetupCompanyTaxResponse]
+
+
+

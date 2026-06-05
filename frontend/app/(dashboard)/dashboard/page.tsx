@@ -163,7 +163,8 @@ function DashboardContent() {
       icon: <ShieldAlert className="h-5 w-5" />,
       color: "text-rose-600 dark:text-rose-400",
       bgColor: "bg-rose-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/red-plates",
       legacyCode: "CT_REDPLATE"
     },
     {
@@ -174,7 +175,8 @@ function DashboardContent() {
       icon: <Building className="h-5 w-5" />,
       color: "text-sky-600 dark:text-sky-400",
       bgColor: "bg-sky-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/company-tax",
       legacyCode: "CT_COMPTAX"
     },
     {

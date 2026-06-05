@@ -382,3 +382,35 @@ class SetupRedPlate(Base):
         return f"<SetupRedPlate comp={self.company!r} brn={self.branch!r} plate={self.plate_no!r} available={self.available!r}>"
 
 
+class SetupCompanyTax(Base):
+    """
+    Company Tax Registry (MT_ERPCM3 equivalent).
+    Primary Key: company + branch
+    """
+    __tablename__ = "setup_company_tax"
+
+    company: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Company code (CMPCM3)")
+    branch: Mapped[str] = mapped_column(String(20), primary_key=True, index=True, comment="Branch code (BRNCM3)")
+
+    company_name_th: Mapped[str | None] = mapped_column(String(255), comment="Company name Thai (TNMCM3)")
+    company_name_en: Mapped[str | None] = mapped_column(String(255), comment="Company name English (ENMCM3)")
+
+    tax_addr1: Mapped[str | None] = mapped_column(String(255), comment="Tax Address Line 1 (TA1CM3)")
+    tax_addr2: Mapped[str | None] = mapped_column(String(255), comment="Tax Address Line 2 (TA2CM3)")
+
+    tax_id: Mapped[str | None] = mapped_column(String(20), comment="Tax Identification Number (TIDCM3)")
+
+    # Status: A=Active, I=Inactive
+    status: Mapped[str] = mapped_column(String(1), default="A", index=True, comment="Status A/I (STSCM3)")
+
+    # Audit fields
+    created_by: Mapped[str | None] = mapped_column(String(20))
+    created_date: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now())
+    modified_by: Mapped[str | None] = mapped_column(String(20))
+    modified_date: Mapped[datetime | None] = mapped_column(DateTime, onupdate=func.now())
+
+    def __repr__(self) -> str:
+        return f"<SetupCompanyTax comp={self.company!r} brn={self.branch!r} name={self.company_name_th!r}>"
+
+
+

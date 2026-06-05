@@ -666,3 +666,88 @@ export async function deleteRedPlate(
   )
 }
 
+// ─── Company Tax Registry ────────────────────────────────────
+
+export interface SetupCompanyTax {
+  company: string
+  branch: string
+  company_name_th: string | null
+  company_name_en: string | null
+  tax_addr1: string | null
+  tax_addr2: string | null
+  tax_id: string | null
+  status: "A" | "I"
+
+  created_by?: string | null
+  created_date?: string | null
+  modified_by?: string | null
+  modified_date?: string | null
+}
+
+export interface SetupCompanyTaxListResponse {
+  total: number
+  page: number
+  page_size: number
+  items: SetupCompanyTax[]
+}
+
+export async function getCompanyTaxes(params?: {
+  search?: string
+  company?: string
+  branch?: string
+  page?: number
+  page_size?: number
+}): Promise<SetupCompanyTaxListResponse> {
+  const q = new URLSearchParams()
+  if (params?.search) q.set("search", params.search)
+  if (params?.company) q.set("company", params.company)
+  if (params?.branch) q.set("branch", params.branch)
+  if (params?.page) q.set("page", String(params.page))
+  if (params?.page_size) q.set("page_size", String(params.page_size))
+  const qs = q.toString() ? `?${q.toString()}` : ""
+  return fetchAPI(`/company-tax/${qs}`)
+}
+
+export async function getCompanyTax(
+  company: string,
+  branch: string
+): Promise<SetupCompanyTax> {
+  return fetchAPI(
+    `/company-tax/${encodeURIComponent(company)}/${encodeURIComponent(branch)}`
+  )
+}
+
+export async function createCompanyTax(data: Partial<SetupCompanyTax>): Promise<SetupCompanyTax> {
+  return fetchAPI(`/company-tax/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function updateCompanyTax(
+  company: string,
+  branch: string,
+  data: Partial<SetupCompanyTax>
+): Promise<SetupCompanyTax> {
+  return fetchAPI(
+    `/company-tax/${encodeURIComponent(company)}/${encodeURIComponent(branch)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }
+  )
+}
+
+export async function deleteCompanyTax(
+  company: string,
+  branch: string
+): Promise<void> {
+  await fetchAPI(
+    `/company-tax/${encodeURIComponent(company)}/${encodeURIComponent(branch)}`,
+    {
+      method: "DELETE",
+    }
+  )
+}
+
+
