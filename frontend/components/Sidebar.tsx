@@ -61,7 +61,6 @@ export function Sidebar() {
         { label: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้", href: "/setup1/ssm220", badge: "AP" },
         { label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้", href: "/setup1/ssm230", badge: "AP" },
         { label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ", href: "/setup1/ssm250", badge: "TX" },
-        { label: "กำหนดวันที่บันทึกข้อมูล", href: "/setup1/ssm110", badge: "DT" },
         { label: "พิมพ์รายงานการตั้งค่าระบบ", href: "/setup1/ssm260", badge: "RP" },
         { label: "ตารางค่านำส่งรถใหม่", href: "/dashboard?open=shipping_rates" },
         { label: "ตารางค่าจดทะเบียนรุ่นรถยนต์", href: "/dashboard?open=reg_fees" },

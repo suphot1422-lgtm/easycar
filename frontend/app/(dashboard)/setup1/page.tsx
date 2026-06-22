@@ -181,18 +181,6 @@ const menuItems: SetupMenuItem[] = [
   },
   {
     no: 14,
-    label: "กำหนดวันที่บันทึกข้อมูล",
-    labelEn: "Set Data Entry Date",
-    code: "SSM110B",
-    href: "/setup1/ssm110",
-    icon: <Settings className="h-5 w-5" />,
-    color: "text-slate-400",
-    bgColor: "bg-slate-500/10 border-slate-500/20",
-    status: "active",
-    description: "กำหนดวันที่ปัจจุบันสำหรับบันทึกข้อมูลในระบบ"
-  },
-  {
-    no: 15,
     label: "ไปหน้าจอพิมพ์รายงาน",
     labelEn: "Reports",
     code: "SSM260",
