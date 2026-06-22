@@ -45,6 +45,9 @@ class SetupProductBase(BaseModel):
     sub_item_class: Optional[str] = Field(None, max_length=2)
     item_series: Optional[str] = Field(None, max_length=3)
     acc_code: Optional[str] = Field(None, max_length=7)
+    frame_format: Optional[str] = Field(None, max_length=50)
+    model_group: Optional[str] = Field(None, max_length=10)
+    item_type: Optional[str] = Field("V", max_length=1)
 
     lot_process: str = Field("N", pattern="^[YN]$")
     lot_calculation_method: str = Field("1", pattern="^[123]$")
@@ -98,6 +101,9 @@ class SetupProductUpdate(BaseModel):
     sub_item_class: Optional[str] = Field(None, max_length=2)
     item_series: Optional[str] = Field(None, max_length=3)
     acc_code: Optional[str] = Field(None, max_length=7)
+    frame_format: Optional[str] = Field(None, max_length=50)
+    model_group: Optional[str] = Field(None, max_length=10)
+    item_type: Optional[str] = Field(None, max_length=1)
 
     lot_process: Optional[str] = Field(None, pattern="^[YN]$")
     lot_calculation_method: Optional[str] = Field(None, pattern="^[123]$")
