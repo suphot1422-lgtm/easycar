@@ -33,6 +33,8 @@ class SubCodeUpdate(SubCodeBase):
 class SubCodeResponse(SubCodeBase):
     main_code: str
     sub_code: str
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None
@@ -98,9 +100,8 @@ class SetupDocumentNumberBase(BaseModel):
     branch: str = Field(..., max_length=20, description="รหัสสาขา")
     doc_code: str = Field(..., max_length=20, description="รหัสเอกสาร")
     year: int = Field(..., description="ปีภาษี/ปีปฏิทิน")
-    prefix1: Optional[str] = Field(None, max_length=50, description="คำนำหน้า 1")
-    prefix2: Optional[str] = Field(None, max_length=50, description="คำนำหน้า 2")
-    status: str = Field("A", pattern="^[AI]$", description="สถานะ A=Active, I=Inactive")
+    # No pattern here — Response allows any value (AS/400 migration may have non-standard status)
+    status: str = Field("A", description="สถานะ A=Active, I=Inactive")
     n01: int = Field(0, description="รันนิ่งเดือน มกราคม")
     n02: int = Field(0, description="รันนิ่งเดือน กุมภาพันธ์")
     n03: int = Field(0, description="รันนิ่งเดือน มีนาคม")
@@ -116,12 +117,12 @@ class SetupDocumentNumberBase(BaseModel):
 
 
 class SetupDocumentNumberCreate(SetupDocumentNumberBase):
-    pass
+    # Override status with strict pattern for user input
+    status: str = Field("A", pattern="^[AI]$", description="สถานะ A=Active, I=Inactive")
 
 
 class SetupDocumentNumberUpdate(BaseModel):
-    prefix1: Optional[str] = Field(None, max_length=50)
-    prefix2: Optional[str] = Field(None, max_length=50)
+    # Strict pattern for user update only
     status: Optional[str] = Field(None, pattern="^[AI]$")
     n01: Optional[int] = None
     n02: Optional[int] = None
@@ -182,6 +183,9 @@ class SetupRedPlateUpdate(BaseModel):
 
 
 class SetupRedPlateResponse(SetupRedPlateBase):
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
+    available: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None
@@ -223,6 +227,8 @@ class SetupCompanyTaxUpdate(BaseModel):
 
 
 class SetupCompanyTaxResponse(SetupCompanyTaxBase):
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None

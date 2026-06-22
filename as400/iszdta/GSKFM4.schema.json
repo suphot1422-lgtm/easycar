@@ -1,0 +1,162 @@
+[
+  {
+    "column_name": "STSFM4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YARFM4",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "ORGFM4",
+    "data_type": "CHAR",
+    "length": 8,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(8)"
+  },
+  {
+    "column_name": "RCDFM4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RLNFM4",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "LAYFM4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "REFFM4",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "VALFM4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "FMUFM4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CATFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "LATFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "CVAFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "CPCFM4",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "YATFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "LYAFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "YVAFM4",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "YPCFM4",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "SUBFM4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CPYFM4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RNDFM4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  }
+]

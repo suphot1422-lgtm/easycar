@@ -1,0 +1,122 @@
+[
+  {
+    "column_name": "STSRM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPRM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNRM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "DEPRM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "WHSRM1",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "REGRM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RGNRM1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "PRVRM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "PDTRM1",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "PATRM1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "OATRM1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "AVLRM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "NARRM1",
+    "data_type": "CHAR",
+    "length": 60,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(60)"
+  },
+  {
+    "column_name": "PMNRM1",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "PMDRM1",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  }
+]

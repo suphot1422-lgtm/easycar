@@ -1,0 +1,60 @@
+     A*  LINE PER PAGE 66, SIZE 132, LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'Acc.Pay      - Ssr230'
+     A                                    50'Isuzu Andaman Sales Co.,Ltd.'
+     A                                   115'Page'
+     A                                   126PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    45'Listing AP Movement Information-
+     A                                       Run Book'
+     A                                   115'Proc.Date'
+     A                                   123DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   115'Time'
+     A                                   123TIME
+     A                                      SPACEA(2)
+     A                                     1'St'
+     A                                     4'Yr'
+     A                                     7'Cmp'
+     A                                    11'Brn'
+     A                                    15'Type'
+     A                                    20'Voucher No'
+     A                                    32'Date'
+     A                                    42'Creditor'
+     A                                    51'Amount'
+     A                                    63'Note'
+     A                                    93'Pay Type'
+     A                                      SPACEA(1)
+     A                                     1'--'
+     A                                     4'--'
+     A                                     7'---'
+     A                                    11'---'
+     A                                    15'----'
+     A                                    20'----------'
+     A                                    32'--------'
+     A                                    42'--------'
+     A                                    51'----------'
+     A                                    63'------------------------------'
+     A                                    93'--------'
+     A                                      SPACEA(1)
+     A          R DET                       SPACEA(1)
+     A            STSOM3    R              1REFFLD(STSOM3 GMKKREF)
+     A            YAROM3    R              4REFFLD(YAROM3 GMKKREF)
+     A            CMPOM3    R              7REFFLD(CMPOM3 GMKKREF)
+     A            BRNOM3    R             11REFFLD(BRNOM3 GMKKREF)
+     A            DCDOM3    R             15REFFLD(DCDOM3 GMKKREF)
+     A            ORDOM3    R             20REFFLD(ORDOM3 GMKKREF)
+     A            ODTOM3    R             32REFFLD(ODTOM3 GMKKREF)
+     A            VNOOM3    R             42REFFLD(VNOOM3 GMKKREF)
+     A            UC1OM3    R             51REFFLD(UC1OM3 GMKKREF)
+     A            NTEOM3    R             63REFFLD(NTEOM3 GMKKREF)
+     A            VTPOM3    R             93REFFLD(VTPOM3 GMKKREF)
+     A          R TOT                       SPACEB(2)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,199 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,30131.0,H                                                                    ICR310
+2.0,940701.0,FBIKIM102IP  E           K        DISK
+3.0,940701.0,FBIKCDE03IF  E           K        DISK
+4.0,940701.0,FBIKPM101IF  E           K        DISK
+5.0,940701.0,FBIKSTY01IF  E           K        DISK
+6.0,30131.0,FICR310P O   E             81     PRINTER
+7.0,891113.0,I*
+8.0,940704.0,IRIM1        01
+9.0,30131.0,I                                              CMPIM1L4
+10.0,41011.0,I*                                             ITCIM1L3
+11.0,30131.0,I                                              ITNIM1L2
+12.0,940824.0,I                                              SERIM1L1
+13.0,940704.0,I*
+14.0,940701.0,I           IDS
+15.0,940701.0,I                                        1   60ACPDTE
+16.0,940701.0,I                                        1   20ACPDD
+17.0,940701.0,I                                        3   40ACPMM
+18.0,940701.0,I                                        5   60ACPYY
+19.0,891113.0,I*
+20.0,940701.0,I                                        7  120SYSDTE
+21.0,940701.0,I                                        7   80SYSYY
+22.0,940701.0,I                                        9  100SYSMM
+23.0,940701.0,I                                       11  120SYSDD
+24.0,30131.0,I           UDS
+25.0,30131.0,I                                        1   2 CMP#
+26.0,30131.0,I                                        3   60DATE#
+27.0,30131.0,I                                        7   7 PRD#
+28.0,30131.0,I                                        8  10 WHS#
+29.0,940701.0,ISDS        SDS
+30.0,940701.0,I                                      244 253 WSID
+31.0,940701.0,I                                      254 263 USERID
+32.0,950904.0,I                                     *PROGRAM PGM
+33.0,940701.0,I           IDS
+34.0,940701.0,I                                        1  19 ITN@
+35.0,41011.0,I*                                       1   1 CLS@
+36.0,41011.0,I*                                       2   8 MAT@
+37.0,41011.0,I*                                       9  12 COL@
+38.0,41011.0,I*                                      13  16 WEG@
+39.0,41011.0,I*                                      17  19 WID@
+40.0,940701.0,I*
+41.0,41011.0,I                                       20  39 ITNIM1
+42.0,41011.0,I*                                      21  26 MATIM1
+43.0,41011.0,I*                                      27  29 CLRIM1
+44.0,41011.0,I*                                      30  32 WEGIM1
+45.0,41011.0,I*                                      33  34 WIDIM1
+46.0,941201.0,I*
+47.0,41011.0,I                                       40  59 IM1ITN
+48.0,41011.0,I*                                      41  46 IM1MAT
+49.0,41011.0,I*                                      47  49 IM1CLR
+50.0,41011.0,I*                                      50  52 IM1WEG
+51.0,41011.0,I*                                      53  54 IM1WID
+52.0,940701.0,C*           ************
+53.0,940701.0,C*           * MAIN PRG *
+54.0,940701.0,C*           ************
+55.0,940701.0,C*
+56.0,940701.0,C           KRCDE     KLIST
+57.0,940701.0,C                     KFLD           KFMT    1
+58.0,891113.0,C                     KFLD           KCID    2
+59.0,900119.0,C                     KFLD           KCNO    5
+60.0,940701.0,C           KRPM1     KLIST
+61.0,41011.0,C*                    KFLD           KITC    1
+62.0,41011.0,C                     KFLD           KITN   20
+63.0,950905.0,C           CHKGET    IFEQ *BLANKS                    <-----+
+64.0,30131.0,C                     MOVE 'Y'       CHKGET  1              |
+65.0,30131.0,C           CHKERR    PLIST                                 |
+66.0,30131.0,C                     PARM           EERR    1              |
+67.0,30131.0,C                     PARM           PGM    10              |
+68.0,30131.0,C                     CALL 'GETPGM'  CHKERR                 |
+69.0,30131.0,C           EERR      IFEQ '1'                        <--+  |
+70.0,30131.0,C                     MOVEL*BLANKS   EERR                |  |
+71.0,30131.0,C                     SETON                     LR       |  |
+72.0,30131.0,C                     GOTO EXIT                          |  |
+73.0,30131.0,C                     ENDIF                           <--+  |
+74.0,950905.0,C                     ENDIF                           <-----+
+75.0,30131.0,C           CMP#      IFNE *BLANKS                    <--+
+76.0,30131.0,C           CMPIM1    ANDNECMP#                          |
+77.0,30131.0,C                     GOTO EXIT                          |
+78.0,30131.0,C                     END                             <--+
+79.0,30131.0,C           PRD#      IFNE *BLANKS                    <--+
+80.0,30131.0,C           ITCIM1    ANDNEPRD#                          |
+81.0,30131.0,C                     GOTO EXIT                          |
+82.0,30131.0,C                     END                             <--+
+83.0,51223.0,C           WHS#      IFNE *BLANKS                    <--+
+84.0,51223.0,C           WHSIM1    ANDNEWHS#                          |
+85.0,51223.0,C                     GOTO EXIT                          |
+86.0,51223.0,C                     END                             <--+
+87.0,51223.0,C           QT1IM1    IFEQ *ZEROS                     <--+
+88.0,51223.0,C           QT2IM1    ANDEQ*ZEROS                        |
+89.0,30131.0,C                     GOTO EXIT                          |
+90.0,30131.0,C                     END                             <--+
+91.0,940701.0,C*
+92.0,940701.0,C*                 +-------------------+
+93.0,940701.0,C*                 ¦   PRINT  DETAIL1  ¦
+94.0,940701.0,C*                 +-------------------+
+95.0,41011.0,C                     MOVELITNIM1    ITN@
+96.0,41011.0,C*                    MOVE ITCIM1    CLS@
+97.0,41011.0,C*                    MOVEL'-'       MAT@
+98.0,41011.0,C*                    MOVE MATIM1    MAT@
+99.0,41011.0,C*                    MOVEL'-'       COL@
+100.0,41011.0,C*                    MOVE CLRIM1    COL@
+101.0,41011.0,C*                    MOVEL'-'       WEG@
+102.0,41011.0,C*                    MOVE WEGIM1    WEG@
+103.0,41011.0,C*                    MOVEL'-'       WID@
+104.0,41011.0,C*                    MOVE WIDIM1    WID@
+105.0,41011.0,C*                    MOVE ITNIM1    IM1ITN
+106.0,41011.0,C*                    MOVE *BLANKS   IM1CLR
+107.0,41011.0,C*                    MOVE *BLANKS   IM1WEG
+108.0,41011.0,C*                    MOVE *BLANKS   IM1WID
+109.0,941201.0,C*
+110.0,940701.0,C                     MOVE *BLANKS   KITN
+111.0,41011.0,C*                    MOVE ITCIM1    KITC
+112.0,41011.0,C                     MOVELITNIM1    KITN
+113.0,940701.0,C           KRPM1     CHAINRPM1                 51
+114.0,940701.0,C           *IN51     IFEQ '1'                        <--+
+115.0,30131.0,C                     MOVE *BLANKS   TN1PM1              |
+116.0,30131.0,C                     ENDIF                           <--+
+117.0,30131.0,C                     MOVELTN1PM1    PRDNM3
+118.0,940701.0,C                     MOVE *BLANKS   KCNO
+119.0,940701.0,C                     MOVE '1'       KFMT
+120.0,940701.0,C                     MOVE 'IC'      KCID
+121.0,961225.0,C                     MOVE *BLANKS   KCNO
+122.0,41011.0,C                     MOVE COLIM1    COL     4
+123.0,961225.0,C                     MOVELCOL       KCNO
+124.0,940701.0,C           KRCDE     CHAINRCDE                 51
+125.0,940701.0,C           *IN51     IFEQ '1'                        <--+
+126.0,30131.0,C                     MOVE *BLANKS   TNMCDE              |
+127.0,30131.0,C                     ENDIF                           <--+
+128.0,50626.0,C*                    MOVELUT1PM1    UT13@
+129.0,50626.0,C*                    MOVELUT2PM1    UT23@
+130.0,940824.0,C                     MOVELSERIM1    SERSTY
+131.0,940824.0,C           SERSTY    CHAINRSTY                 51
+132.0,940701.0,C           *IN51     IFEQ '1'                        <--+
+133.0,50626.0,C                     MOVE *BLANKS   TATSTY              |
+134.0,50626.0,C                     MOVE *BLANKS   STYSNO              |
+135.0,50626.0,C                     ELSE                             *-+
+136.0,50626.0,C                     MOVELSNOSTY    STYSNO              |
+137.0,30131.0,C                     ENDIF                           <--+
+138.0,940704.0,C           *IN71     IFEQ '0'                        <--+
+139.0,30131.0,C           *IN81     OREQ '1'                           |
+140.0,30131.0,C                     EXSR PRTHDR                        |
+141.0,30131.0,C                     ENDIF                           <--+
+142.0,30131.0,C           *INL4     IFEQ '1'                        <----+
+143.0,30131.0,C           *IN71     IFEQ '1'                        <--+ |
+144.0,30131.0,C                     EXSR PRTHDR                        | |
+145.0,30131.0,C                     ENDIF                           <--+ |
+146.0,30131.0,C                     SETON                     71         |
+147.0,30131.0,C                     END                             <----+
+148.0,51223.0,C*
+149.0,51223.0,C                     ADD  QT1IM1    TPDQT1
+150.0,51223.0,C                     ADD  QT2IM1    TPDQT2
+151.0,51223.0,C                     ADD  QT1IM1    TCMQT1
+152.0,51223.0,C                     ADD  QT2IM1    TCMQT2
+153.0,51223.0,C*
+154.0,41011.0,C           ITNIM1    IFNE WITN                       <----+
+155.0,41011.0,C                     MOVELITNIM1    WITN   20             |
+156.0,41011.0,C*          ITCIM1    IFNE WITC                            |
+157.0,41011.0,C*          ITNIM1    ORNE WITN                            |
+158.0,41011.0,C*                    MOVELITCIM1    WITC    1             |
+159.0,41011.0,C*                    MOVELITNIM1    WITN   14             |
+160.0,30131.0,C                     WRITEDET1                            |
+161.0,30131.0,C                     SETON                     71         |
+162.0,30131.0,C                     GOTO EXIT                            |
+163.0,30131.0,C                     END                             <----+
+164.0,30131.0,C           SERIM1    IFNE WSER                       <----+
+165.0,30131.0,C                     MOVELSERIM1    WSER   10             |
+166.0,30131.0,C                     WRITEDET2                            |
+167.0,30131.0,C                     SETON                     71         |
+168.0,30131.0,C                     GOTO EXIT                            |
+169.0,30131.0,C                     END                             <----+
+170.0,30131.0,C*
+171.0,30131.0,C                     WRITEDET3
+172.0,51223.0,C                     SETON                     71
+173.0,30131.0,C           EXIT      TAG
+174.0,891113.0,C*
+175.0,51223.0,CL2         TPDQT1    IFNE *ZEROS
+176.0,51223.0,CL2         TPDQT2    ORNE *ZEROS
+177.0,51223.0,CL2                   WRITETOTPRD
+178.0,51223.0,CL2                   Z-ADD*ZEROS    TPDQT1
+179.0,51223.0,CL2                   Z-ADD*ZEROS    TPDQT2
+180.0,51223.0,CL2                   END
+181.0,51223.0,CLR                   WRITETOTCM
+182.0,940701.0,CLR                   WRITETOT3
+183.0,940704.0,C*                 +------------------+
+184.0,940704.0,C*                 ¦   PRINT  HEADER  ¦
+185.0,940704.0,C*                 +------------------+
+186.0,940704.0,C           PRTHDR    BEGSR
+187.0,940704.0,C                     MOVE *BLANKS   KCNO
+188.0,940704.0,C                     MOVE '1'       KFMT
+189.0,940704.0,C                     MOVE 'CM'      KCID
+190.0,940704.0,C                     MOVELCMPIM1    KCNO
+191.0,940704.0,C           KRCDE     CHAINRCDE                 51
+192.0,940704.0,C           *IN51     IFEQ '1'                        <--+
+193.0,940704.0,C                     MOVE *BLANKS   TNMCDE              ¦
+194.0,940704.0,C                     ENDIF                           ---+
+195.0,941129.0,C                     MOVELTNMCDE    CMPNM3
+196.0,940704.0,C                     WRITEHDR
+197.0,940704.0,C                     SETOF                     81
+198.0,940704.0,C                     ENDSR

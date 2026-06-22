@@ -1,0 +1,74 @@
+[
+  {
+    "column_name": "STSFQT",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "FMTFQT",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "PRDFQT",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "SEQFQT",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "FPDFQT",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "FQ1FQT",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "FQ2FQT",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "FU1FQT",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "FU2FQT",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 3,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,3)"
+  }
+]

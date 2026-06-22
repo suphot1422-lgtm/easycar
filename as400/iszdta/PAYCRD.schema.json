@@ -1,0 +1,10 @@
+[
+  {
+    "column_name": "F1",
+    "data_type": "CHAR",
+    "length": 23,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(23)"
+  }
+]

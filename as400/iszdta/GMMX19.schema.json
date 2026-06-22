@@ -1,0 +1,242 @@
+[
+  {
+    "column_name": "STSGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YARGMM",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "CMPGMM",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNGMM",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "PRDGMM",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "DCDGMM",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "DNOGMM",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SEQGMM",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "BATGMM",
+    "data_type": "DECIMAL",
+    "length": 13,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(13,2)"
+  },
+  {
+    "column_name": "NARGMM",
+    "data_type": "CHAR",
+    "length": 60,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(60)"
+  },
+  {
+    "column_name": "RVCGMM",
+    "data_type": "CHAR",
+    "length": 7,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(7)"
+  },
+  {
+    "column_name": "RCDGMM",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "RNOGMM",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "RSQGMM",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "RDTGMM",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "AGPGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "ASGGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "ATPGMM",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ARNGMM",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "DDTGMM",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "PFXGMM",
+    "data_type": "CHAR",
+    "length": 6,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(6)"
+  },
+  {
+    "column_name": "DCRGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "AMTGMM",
+    "data_type": "DECIMAL",
+    "length": 13,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(13,2)"
+  },
+  {
+    "column_name": "CHQGMM",
+    "data_type": "CHAR",
+    "length": 12,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(12)"
+  },
+  {
+    "column_name": "BNOGMM",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "VATGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "LNKGMM",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "USRGMM",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "UDTGMM",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "TIMGMM",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  }
+]

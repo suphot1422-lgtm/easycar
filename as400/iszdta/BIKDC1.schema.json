@@ -1,0 +1,186 @@
+[
+  {
+    "column_name": "STSDC1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPDC1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNDC1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "DEPDC1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "CUSDC1",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "FRMDC1",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "PRDDC1",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "SEQDC1",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "COLDC1",
+    "data_type": "CHAR",
+    "length": 4,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(4)"
+  },
+  {
+    "column_name": "DTEDC1",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SALDC1",
+    "data_type": "CHAR",
+    "length": 6,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(6)"
+  },
+  {
+    "column_name": "STTDC1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "RCVDC1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "DNMDC1",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "DTPDC1",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "TMEDC1",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "APPDC1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "NTEDC1",
+    "data_type": "CHAR",
+    "length": 25,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(25)"
+  },
+  {
+    "column_name": "DISDC1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "CM1DC1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "CM2DC1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "ASPDC1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "TDPDC1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "column_name": "STSR11",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "REPR11",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RLNR11",
+    "data_type": "NUMERIC",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "LAYR11",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ENMR11",
+    "data_type": "CHAR",
+    "length": 45,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(45)"
+  },
+  {
+    "column_name": "TNMR11",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "REFR11",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BLNR11",
+    "data_type": "NUMERIC",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "SUBR11",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CPYR11",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  }
+]

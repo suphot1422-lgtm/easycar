@@ -1,0 +1,34 @@
+[
+  {
+    "column_name": "TMEDNO",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "TMEIDT",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "TMETIM",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4,2)"
+  },
+  {
+    "column_name": "TMEMCH",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  }
+]

@@ -1,0 +1,870 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,951026.0,A*%%TS  SD  19951026  150512  SUPHOT      REL-V2R2M0  5738-PW1
+2.0,951026.0,A*%%EC
+3.0,951026.0,A                                      DSPSIZ(24 80 *DS4)
+4.0,951026.0,A                                      REF(*LIBL/GMKKREF)
+5.0,951026.0,A                                      CHGINPDFT(CS)
+6.0,951026.0,A                                      PRINT
+7.0,950427.0,A          R SCRN01
+8.0,950427.0,A                                      OVERLAY
+9.0,950427.0,A                                      CLRL(*END)
+10.0,950427.0,A                                  1  2DATE
+11.0,950427.0,A                                      EDTCDE(Y)
+12.0,950427.0,A                                      DSPATR(HI)
+13.0,950427.0,A                                  1 24' Inquiry A/P Information By Vendor-
+14.0,950427.0,A                                       '
+15.0,950427.0,A                                      DSPATR(RI)
+16.0,950427.0,A                                  1 74'APQ110'
+17.0,950427.0,A                                      DSPATR(HI)
+18.0,950503.0,A          R SCRDA01                   SFL
+19.0,950503.0,A            VDTNM$        30A  O  5  2DSPATR(HI)
+20.0,950503.0,A            VDADR$        30A  O  5 34DSPATR(HI)
+21.0,950503.0,A            VDTP$          2A  O  5 65DSPATR(HI)
+22.0,950503.0,A            CNTPS$         4A  O  5 69DSPATR(HI)
+23.0,950503.0,A            VDNO$          5A  O  5 75DSPATR(HI)
+24.0,950808.0,A          R SCRCT01                   SFLCTL(SCRDA01)
+25.0,950808.0,A                                      SFLSIZ(0014)
+26.0,950808.0,A                                      SFLPAG(0014)
+27.0,950808.0,A  81                                  SFLDSP
+28.0,950808.0,A  82                                  SFLDSPCTL
+29.0,950808.0,A  83                                  SFLCLR
+30.0,950808.0,A                                      OVERLAY
+31.0,950808.0,A                                  2  2'                                  -
+32.0,950808.0,A                                                     F1 - Search Name    -
+33.0,950808.0,A                                               '
+34.0,950808.0,A                                      DSPATR(HI)
+35.0,950808.0,A                                  3  2'                                  -
+36.0,950808.0,A                                                                   Vd. Cn-
+37.0,950808.0,A                                      t.  Vend.'
+38.0,950808.0,A                                  4  2'       Vendor Thai Name           -
+39.0,950808.0,A                                          Address Thai Name        Tp. Ps-
+40.0,950808.0,A                                      n.  Code '
+41.0,950808.0,A                                      DSPATR(UL)
+42.0,950808.0,A                                      DSPATR(HI)
+43.0,950808.0,A                                      DSPATR(CS)
+44.0,950503.0,A          R CLR0518
+45.0,950503.0,A                                      OVERLAY
+46.0,950503.0,A                                      FRCDTA
+47.0,950503.0,A                                      CLRL(14)
+48.0,950503.0,A            BEGCLR        79A  O  5  2
+49.0,950503.0,A            ENDCLR        79A  O 18  2
+50.0,950427.0,A          R SCRDA02                   SFL
+51.0,950427.0,A            ACCT1$         4A  O  5  2DSPATR(HI)
+52.0,950503.0,A  41                                  DSPATR(ND)
+53.0,950504.0,A            PONO$          6Y 0O  5  7DSPATR(HI)
+54.0,950503.0,A  42                                  DSPATR(ND)
+55.0,950427.0,A            PODTE$         6Y 0O  5 14DSPATR(HI)
+56.0,950427.0,A                                      EDTWRD('  /  /  ')
+57.0,950503.0,A  42                                  DSPATR(ND)
+58.0,950427.0,A            VDNO$$         4A  O  5 23DSPATR(HI)
+59.0,950503.0,A  42                                  DSPATR(ND)
+60.0,950504.0,A            SERNO$         8A  O  5 28DSPATR(HI)
+61.0,950503.0,A  42                                  DSPATR(ND)
+62.0,950427.0,A            PRDCD$        19A  O  5 37DSPATR(HI)
+63.0,950428.0,A            POQT1$         6Y 0O  5 57EDTCDE(4)
+64.0,950427.0,A                                      DSPATR(HI)
+65.0,950428.0,A            POQT2$         4Y 0O  5 64EDTCDE(4)
+66.0,950427.0,A                                      DSPATR(HI)
+67.0,950428.0,A            POBL1$         6Y 0O  5 69EDTCDE(4)
+68.0,950427.0,A                                      DSPATR(HI)
+69.0,950428.0,A            POBL2$         4Y 0O  5 76EDTCDE(4)
+70.0,950427.0,A                                      DSPATR(HI)
+71.0,950808.0,A          R SCRCT02                   SFLCTL(SCRDA02)
+72.0,950808.0,A                                      SFLSIZ(9990)
+73.0,950808.0,A                                      SFLPAG(0014)
+74.0,950808.0,A  81                                  SFLDSP
+75.0,950808.0,A  82                                  SFLDSPCTL
+76.0,950808.0,A  83                                  SFLCLR
+77.0,950808.0,A                                      OVERLAY
+78.0,950808.0,A                                  2  2'                                  -
+79.0,950808.0,A                                                     F2 - P.O. Outstandin-
+80.0,950808.0,A                                      g        '
+81.0,950808.0,A                                      DSPATR(HI)
+82.0,950808.0,A                                  3  2'Acct<---- P.O. ----->Vend.  Serial-
+83.0,950808.0,A                                       <--- Prod.Code ---><--- Qty.---><--
+84.0,950808.0,A                                      Balance->'
+85.0,950808.0,A                                  4  2'Type   No.    Date   Code     No. -
+86.0,950808.0,A                                       Cl Mat Color Wgt Wd   #1    #2    -
+87.0,950808.0,A                                      #1    #2 '
+88.0,950808.0,A                                      DSPATR(UL)
+89.0,950808.0,A                                      DSPATR(HI)
+90.0,950808.0,A                                      DSPATR(CS)
+91.0,950427.0,A          R SCRDA03                   SFL
+92.0,950427.0,A            ACCT1$         4A  O  5  2DSPATR(HI)
+93.0,950503.0,A  41                                  DSPATR(ND)
+94.0,950427.0,A            DOCCD$         3A  O  5  7DSPATR(HI)
+95.0,950504.0,A  44                                  DSPATR(ND)
+96.0,950427.0,A            DOCPO$         6A  O  5 11DSPATR(HI)
+97.0,950503.0,A  44                                  DSPATR(ND)
+98.0,950427.0,A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+99.0,950427.0,A                                      EDTWRD('  /  /  ')
+100.0,950503.0,A  44                                  DSPATR(ND)
+101.0,950504.0,A            SERNO$         8A  O  5 27DSPATR(HI)
+102.0,950503.0,A  43 47                               DSPATR(ND)
+103.0,950427.0,A            PRDCD$        19A  O  5 36DSPATR(HI)
+104.0,950503.0,A  43 45                               DSPATR(ND)
+105.0,950502.0,A            POQT1$         6Y 0O  5 56DSPATR(HI)
+106.0,950427.0,A                                      EDTWRD('      ')
+107.0,950503.0,A  46                                  DSPATR(ND)
+108.0,950502.0,A            POQT2$         4Y 0O  5 63DSPATR(HI)
+109.0,950427.0,A                                      EDTWRD('    ')
+110.0,950503.0,A  46                                  DSPATR(ND)
+111.0,951101.0,A            BLQT1$         6Y 0O  5 68
+112.0,950427.0,A                                      EDTCDE(M)
+113.0,950503.0,A  46                                  DSPATR(ND)
+114.0,950427.0,A  40                                  DSPATR(UL)
+115.0,951101.0,A            BLQT2$         4Y 0O  5 76
+116.0,950427.0,A                                      EDTCDE(M)
+117.0,950503.0,A  46                                  DSPATR(ND)
+118.0,950427.0,A  40                                  DSPATR(UL)
+119.0,950808.0,A          R SCRCT03                   SFLCTL(SCRDA03)
+120.0,950808.0,A                                      SFLSIZ(9990)
+121.0,950808.0,A                                      SFLPAG(0014)
+122.0,950808.0,A  81                                  SFLDSP
+123.0,950808.0,A  82                                  SFLDSPCTL
+124.0,950808.0,A  83                                  SFLCLR
+125.0,950808.0,A                                      OVERLAY
+126.0,950808.0,A                                  2  2'                                  -
+127.0,950808.0,A                                                     F3 - P.O Statement  -
+128.0,950808.0,A                                               '
+129.0,950808.0,A                                      DSPATR(HI)
+130.0,950808.0,A                                  3  2'Acct<---- Document -----> Serial <-
+131.0,950808.0,A                                      --- Prod.Code ---->< Quantity ><- B-
+132.0,950808.0,A                                      alance ->'
+133.0,950808.0,A                                  4  2'Type Cde   No.    Date     No.    -
+134.0,950808.0,A                                      Cl Mat Color Wgt Wd   #1    #2    #-
+135.0,950808.0,A                                      1     #2 '
+136.0,950808.0,A                                      DSPATR(UL)
+137.0,950808.0,A                                      DSPATR(HI)
+138.0,950808.0,A                                      DSPATR(CS)
+139.0,950503.0,A          R SCRN02
+140.0,950503.0,A                                      OVERLAY
+141.0,950503.0,A                                      CLRL(23)
+142.0,950503.0,A                                  2  2'                                  -
+143.0,950503.0,A                                                     F5 - A/P Fix Informa-
+144.0,950503.0,A                                      tion     '
+145.0,950503.0,A                                      DSPATR(HI)
+146.0,950503.0,A                                  5  2'Vendor Code'
+147.0,950503.0,A            VDNO$          5A  O  5 14DSPATR(HI)
+148.0,950503.0,A            VDNM3$        30A  O  5 21DSPATR(HI)
+149.0,950503.0,A                                  4 55'Record Activity'
+150.0,950503.0,A            RECAT$         1A  O  4 72DSPATR(HI)
+151.0,950503.0,"A                                  4 75'(A,I)'"
+152.0,950503.0,A                                  6  2'Address'
+153.0,950503.0,A            ADRD1$        30A  O  6 14DSPATR(HI)
+154.0,950503.0,A            ADRD2$        30A  O  6 46DSPATR(HI)
+155.0,950503.0,A                                  7  2'Zip Code'
+156.0,950503.0,A            ZIPCD$         5A  O  7 14DSPATR(HI)
+157.0,950503.0,A                                  9 14'Region Code'
+158.0,950503.0,A            REGCD$         1A  O  9 43DSPATR(HI)
+159.0,950503.0,A            REGNM$        25A  O  9 45DSPATR(HI)
+160.0,950503.0,A                                 10 14'Area Code'
+161.0,950503.0,A            ARACD$         1A  O 10 43DSPATR(HI)
+162.0,950503.0,A            ARANM$        25A  O 10 45DSPATR(HI)
+163.0,950503.0,A                                 11 14'Sup-Area Code'
+164.0,950508.0,A            SARCD$         1A  O 11 43DSPATR(HI)
+165.0,950503.0,A            SARNM$        25A  O 11 45DSPATR(HI)
+166.0,950503.0,A                                 12 14'Amphur/ChangWat/Country'
+167.0,950503.0,A            AWCCD$         2A  O 12 42DSPATR(HI)
+168.0,950503.0,A            AWCNM$        25A  O 12 45DSPATR(HI)
+169.0,950503.0,A                                 13 14'Vendor Type'
+170.0,950503.0,A            VDTYP$         2A  O 13 42DSPATR(HI)
+171.0,950503.0,A            VTPNM$        25A  O 13 45DSPATR(HI)
+172.0,950503.0,A                                 14 14'Contact Person Code'
+173.0,950503.0,A            CNTPS$         4A  O 14 40DSPATR(HI)
+174.0,950503.0,A            CPSNM$        25A  O 14 45DSPATR(HI)
+175.0,950503.0,A                                 15 14'Order Type'
+176.0,950503.0,A            ODTYP$         1A  O 15 43DSPATR(HI)
+177.0,950503.0,"A                                 15 45'(P-Phone,T-Telex,S-Saleman,L-Lette-"
+178.0,950503.0,A                                      r)'
+179.0,950503.0,A                                      DSPATR(HI)
+180.0,950503.0,A                                 16 14'Start Date'
+181.0,950503.0,A            STDTE$         6Y 0O 16 36DSPATR(HI)
+182.0,950503.0,A                                      EDTWRD('  /  /  ')
+183.0,911009.0,A          R SCRDA04                   SFL
+184.0,940321.0,A            ACCT1$         4A  O  5  2DSPATR(HI)
+185.0,950503.0,A  41                                  DSPATR(ND)
+186.0,940321.0,A            DOCCD$         3A  O  5  7DSPATR(HI)
+187.0,940321.0,A            DOCNO$         6Y 0O  5 11DSPATR(HI)
+188.0,911009.0,A                                      EDTWRD('      ')
+189.0,940321.0,A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+190.0,911009.0,A                                      EDTWRD('  /  /  ')
+191.0,951031.0,A            POLC$          6Y 0O  5 27DSPATR(HI)
+192.0,951031.0,A                                      EDTCDE(Z)
+193.0,940321.0,A            PTYP$          1A  O  5 34DSPATR(HI)
+194.0,940321.0,A            BNKCD$         3A  O  5 36DSPATR(HI)
+195.0,940321.0,A            CHQNO$         8A  O  5 40DSPATR(HI)
+196.0,940321.0,A            DUEDT$         6Y 0O  5 49DSPATR(HI)
+197.0,911009.0,A                                      EDTWRD('  /  /  ')
+198.0,940321.0,A            DRAMT$         8Y 2O  5 58DSPATR(HI)
+199.0,950427.0,A                                      EDTCDE(K)
+200.0,940321.0,A            BLAMT$         8Y 2O  5 70DSPATR(HI)
+201.0,950427.0,A                                      EDTCDE(K)
+202.0,950808.0,A          R SCRCT04                   SFLCTL(SCRDA04)
+203.0,950808.0,A                                      SFLSIZ(9990)
+204.0,950808.0,A                                      SFLPAG(0014)
+205.0,950808.0,A  81                                  SFLDSP
+206.0,950808.0,A  82                                  SFLDSPCTL
+207.0,950808.0,A  83                                  SFLCLR
+208.0,950808.0,A                                      OVERLAY
+209.0,950808.0,A                                  2  2'Vendor Code'
+210.0,950808.0,A            VDNO$          5A  O  2 14DSPATR(HI)
+211.0,950808.0,A            VDNME$        30A  O  2 21DSPATR(HI)
+212.0,950808.0,A                                  3  2'Acct<---- Document -----> P.O. <---
+213.0,950808.0,A                                      - Cheque --->  Due                 -
+214.0,950808.0,A                                               '
+215.0,950808.0,A                                  2 60'F6 - A/P Outstanding'
+216.0,950808.0,A                                      DSPATR(HI)
+217.0,950808.0,A                                  4  2'Type Cde   No.    Date     No.  T -
+218.0,950808.0,A                                      Bank  No.      Date     Dr./Cr.    -
+219.0,950808.0,A                                      Balance  '
+220.0,950808.0,A                                      DSPATR(UL)
+221.0,950808.0,A                                      DSPATR(HI)
+222.0,950808.0,A                                      DSPATR(CS)
+223.0,911009.0,A          R SCRDA05                   SFL
+224.0,940321.0,A            ACCT1$         4A  O  5  2DSPATR(HI)
+225.0,950811.0,A            DOCCD$         3A  O  5  7DSPATR(HI)
+226.0,940321.0,A            DOCNO$         6Y 0O  5 11DSPATR(HI)
+227.0,911009.0,A                                      EDTWRD('      ')
+228.0,940321.0,A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+229.0,911009.0,A                                      EDTWRD('  /  /  ')
+230.0,951031.0,A            POLC$          6Y 0O  5 27DSPATR(HI)
+231.0,951031.0,A                                      EDTCDE(Z)
+232.0,940321.0,A            PTYP$          1A  O  5 34DSPATR(HI)
+233.0,940321.0,A            BNKCD$         3A  O  5 36DSPATR(HI)
+234.0,940321.0,A            CHQNO$         8A  O  5 40DSPATR(HI)
+235.0,940321.0,A            DUEDT$         6Y 0O  5 49DSPATR(HI)
+236.0,911009.0,A                                      EDTWRD('  /  /  ')
+237.0,940321.0,A            DCRAT$         8Y 2O  5 58DSPATR(HI)
+238.0,940321.0,"A                                      EDTWRD('   ,   .  -')"
+239.0,951101.0,A            BLAMT$         8Y 2O  5 70
+240.0,911009.0,A  40                                  DSPATR(UL)
+241.0,940321.0,"A                                      EDTWRD('   ,   .  -')"
+242.0,950808.0,A          R SCRCT05                   SFLCTL(SCRDA05)
+243.0,950808.0,A                                      SFLSIZ(9990)
+244.0,950808.0,A                                      SFLPAG(0014)
+245.0,950808.0,A  81                                  SFLDSP
+246.0,950808.0,A  82                                  SFLDSPCTL
+247.0,950808.0,A  83                                  SFLCLR
+248.0,950808.0,A                                      OVERLAY
+249.0,950808.0,A                                  2  2'Vendor Code'
+250.0,950808.0,A            VDNO$          5A  O  2 14DSPATR(HI)
+251.0,950808.0,A            VDNM3$        30A  O  2 21DSPATR(HI)
+252.0,950808.0,A                                  3  2'Acct<---- Document -----> P.O. <---
+253.0,950808.0,A                                      - Cheque --->  Due                 -
+254.0,950808.0,A                                               '
+255.0,950808.0,A                                  2 62'F7 - A/P Statement'
+256.0,950808.0,A                                      DSPATR(HI)
+257.0,950808.0,A                                  4  2'Type Cde.  No.    Date     No.  T -
+258.0,950808.0,A                                      Bank  NO.      Date     Dr./Cr.    -
+259.0,950808.0,A                                      Balance  '
+260.0,950808.0,A                                      DSPATR(UL)
+261.0,950808.0,A                                      DSPATR(HI)
+262.0,950808.0,A                                      DSPATR(CS)
+263.0,950427.0,A          R SCRN03
+264.0,950427.0,A                                      OVERLAY
+265.0,950427.0,A                                      CLRL(23)
+266.0,950427.0,A                                  2 64'F8 - A/P Summary'
+267.0,950427.0,A                                      DSPATR(HI)
+268.0,950427.0,A                                  3  2'Vendor Code'
+269.0,950427.0,A            VDNO$          5A  O  3 15DSPATR(HI)
+270.0,950427.0,A            VDNME$        30A  O  3 22DSPATR(HI)
+271.0,950427.0,A                                  3 60'Account Type'
+272.0,950427.0,A            ACCT2$         5A  O  3 75DSPATR(HI)
+273.0,950427.0,A                                  5  2'Balance Forward Receipt Voucher'
+274.0,950427.0,A            BLRCV$        11Y 2O  5 45DSPATR(HI)
+275.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+276.0,950427.0,A                                  6 15'M.T.D. Receipt Voucher'
+277.0,950427.0,A            MTDRC$        11Y 2O  6 45DSPATR(HI)
+278.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+279.0,950427.0,A                                  7 15'M.T.D. Payment'
+280.0,950427.0,A            MTDPA$        11Y 2O  7 45DSPATR(HI)
+281.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+282.0,950427.0,A                                  8 15'M.T.D. Debit Note'
+283.0,950427.0,A            MTDDE$        11Y 2O  8 45DSPATR(HI)
+284.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+285.0,950427.0,A                                  9 15'M.T.D. Credit Note'
+286.0,950427.0,A            MTDCR$        11Y 2O  9 45DSPATR(HI)
+287.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+288.0,950427.0,A                                 10 15'M.T.D. Adjustment'
+289.0,950427.0,A            MTDAJ$        11Y 2O 10 45DSPATR(HI)
+290.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+291.0,950427.0,A                                 11  2'Post Date Cheque Balance'
+292.0,950427.0,A            PDCBL$        11Y 2O 11 61DSPATR(HI)
+293.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+294.0,950427.0,A                                 12  2'Unclear Cheque Balance'
+295.0,950427.0,A            UNCBL$        11Y 2O 12 61DSPATR(HI)
+296.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+297.0,950427.0,A                                 13  2'Cheque Return Balance'
+298.0,950427.0,A            RTCBL$        11Y 2O 13 61DSPATR(HI)
+299.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+300.0,950427.0,A                                 14  2'Advance Debit Note'
+301.0,950427.0,A            ADVDE$        11Y 2O 14 61DSPATR(HI)
+302.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+303.0,950427.0,A                                 15  2'Advance Credit Note'
+304.0,950427.0,A            ADVCR$        11Y 2O 15 61DSPATR(HI)
+305.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+306.0,950427.0,A                                 16  2'Advance Payment Balance'
+307.0,950427.0,A            ADVPA$        11Y 2O 16 61DSPATR(HI)
+308.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+309.0,950427.0,A                                 17  2'Y.T.D. Purchasing Order'
+310.0,950427.0,A            YTDPO$        11Y 2O 17 61DSPATR(HI)
+311.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+312.0,950427.0,A                                 18  2'Y.T.D. Payment'
+313.0,950427.0,A            YTDPA$        11Y 2O 18 61DSPATR(HI)
+314.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+315.0,950427.0,A          R SCRN04
+316.0,950427.0,A                                      OVERLAY
+317.0,950427.0,A                                      CLRL(23)
+318.0,950427.0,A                                  2 62'F9 - Age By Vendor'
+319.0,950427.0,A                                      DSPATR(HI)
+320.0,950427.0,A                                  3  2'Vendor'
+321.0,950427.0,A                                  3  9'Code'
+322.0,950427.0,A            VDNO$          5A  O  3 15DSPATR(HI)
+323.0,950427.0,A            VDNME$        30A  O  3 22DSPATR(HI)
+324.0,950427.0,A                                  3 61'Account Type'
+325.0,950427.0,A            ACCT2$         5A  O  3 75DSPATR(HI)
+326.0,950427.0,A                                  5 20'Age In Days'
+327.0,950427.0,A                                  5 44'Not Yet Due'
+328.0,950427.0,A                                  5 62'Over Due'
+329.0,950427.0,A                                  7 25'-'
+330.0,950427.0,A            RDAY1$         3Y 0O  7 21DSPATR(HI)
+331.0,950427.0,A                                      EDTWRD('   ')
+332.0,950427.0,A            RDAY2$         3Y 0O  7 27DSPATR(HI)
+333.0,950427.0,A                                      EDTWRD('   ')
+334.0,950427.0,A            RNYD1$        11Y 2O  7 43DSPATR(HI)
+335.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+336.0,950427.0,A            ROVD1$        11Y 2O  7 59DSPATR(HI)
+337.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+338.0,950427.0,A                                  8 25'-'
+339.0,950427.0,A            RDAY3$         3Y 0O  8 21DSPATR(HI)
+340.0,950427.0,A                                      EDTWRD('   ')
+341.0,950427.0,A            RDAY4$         3Y 0O  8 27DSPATR(HI)
+342.0,950427.0,A                                      EDTWRD('   ')
+343.0,950427.0,A            RNYD2$        11Y 2O  8 43DSPATR(HI)
+344.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+345.0,950427.0,A            ROVD2$        11Y 2O  8 59DSPATR(HI)
+346.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+347.0,950427.0,A                                  9  2'Receipt Voucher'
+348.0,950427.0,A                                  9 25'-'
+349.0,950427.0,A            RDAY5$         3Y 0O  9 21DSPATR(HI)
+350.0,950427.0,A                                      EDTWRD('   ')
+351.0,950427.0,A            RDAY6$         3Y 0O  9 27DSPATR(HI)
+352.0,950427.0,A                                      EDTWRD('   ')
+353.0,950427.0,A            RNYD3$        11Y 2O  9 43DSPATR(HI)
+354.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+355.0,950427.0,A            ROVD3$        11Y 2O  9 59DSPATR(HI)
+356.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+357.0,950427.0,A                                 10 21'Over'
+358.0,950427.0,A                                      DSPATR(HI)
+359.0,950427.0,A            RDAY7$         3Y 0O 10 27DSPATR(HI)
+360.0,950427.0,A                                      EDTWRD('   ')
+361.0,950427.0,A            RNYD4$        11Y 2O 10 43DSPATR(HI)
+362.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+363.0,950427.0,A            ROVD4$        11Y 2O 10 59DSPATR(HI)
+364.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+365.0,950427.0,A                                 11 17'*** Total ***'
+366.0,950427.0,A            RNYD5$        11Y 2O 11 43DSPATR(HI)
+367.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+368.0,950427.0,A            ROVD5$        11Y 2O 11 59DSPATR(HI)
+369.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+370.0,950427.0,A                                 13 25'-'
+371.0,950427.0,A            CDAY1$         3Y 0O 13 21DSPATR(HI)
+372.0,950427.0,A                                      EDTWRD('   ')
+373.0,950427.0,A            CDAY2$         3Y 0O 13 27DSPATR(HI)
+374.0,950427.0,A                                      EDTWRD('   ')
+375.0,950427.0,A            CNYD1$        11Y 2O 13 43DSPATR(HI)
+376.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+377.0,950427.0,A            COVD1$        11Y 2O 13 59DSPATR(HI)
+378.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+379.0,950427.0,A                                 14 25'-'
+380.0,950427.0,A            CDAY3$         3Y 0O 14 21DSPATR(HI)
+381.0,950427.0,A                                      EDTWRD('   ')
+382.0,950427.0,A            CDAY4$         3Y 0O 14 27DSPATR(HI)
+383.0,950427.0,A                                      EDTWRD('   ')
+384.0,950427.0,A            CNYD2$        11Y 2O 14 43DSPATR(HI)
+385.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+386.0,950427.0,A            COVD2$        11Y 2O 14 59DSPATR(HI)
+387.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+388.0,950427.0,A                                 15  2'Cheque'
+389.0,950427.0,A                                 15 25'-'
+390.0,950427.0,A            CDAY5$         3Y 0O 15 21DSPATR(HI)
+391.0,950427.0,A                                      EDTWRD('   ')
+392.0,950427.0,A            CDAY6$         3Y 0O 15 27DSPATR(HI)
+393.0,950427.0,A                                      EDTWRD('   ')
+394.0,950427.0,A            CNYD3$        11Y 2O 15 43DSPATR(HI)
+395.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+396.0,950427.0,A            COVD3$        11Y 2O 15 59DSPATR(HI)
+397.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+398.0,950427.0,A                                 16 21'Over'
+399.0,950427.0,A                                      DSPATR(HI)
+400.0,950427.0,A            CDAY7$         3Y 0O 16 27DSPATR(HI)
+401.0,950427.0,A                                      EDTWRD('   ')
+402.0,950427.0,A            CNYD4$        11Y 2O 16 43DSPATR(HI)
+403.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+404.0,950427.0,A            COVD4$        11Y 2O 16 59DSPATR(HI)
+405.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+406.0,950427.0,A                                 17 17'*** Total ***'
+407.0,950427.0,A            CNYD5$        11Y 2O 17 43DSPATR(HI)
+408.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+409.0,950427.0,A            COVD5$        11Y 2O 17 59DSPATR(HI)
+410.0,950427.0,"A                                      EDTWRD('   ,   ,   .  ')"
+411.0,950427.0,A          R SCRDA06                   SFL
+412.0,950427.0,A            DUEDT$         6Y 0O  5  2DSPATR(HI)
+413.0,950427.0,A                                      EDTWRD('  /  /  ')
+414.0,950503.0,A  41                                  DSPATR(ND)
+415.0,950427.0,A            PRC$           1A  O  5 12DSPATR(HI)
+416.0,950427.0,A            STS$           1A  O  5 14DSPATR(HI)
+417.0,950427.0,A            PT$            1A  O  5 16DSPATR(HI)
+418.0,950427.0,A            BNKCD$         3A  O  5 19DSPATR(HI)
+419.0,950427.0,A            CHQNO$         8A  O  5 23DSPATR(HI)
+420.0,950427.0,A            DOCCD$         3A  O  5 32DSPATR(HI)
+421.0,950427.0,A            DOCNO$         6Y 0O  5 37DSPATR(HI)
+422.0,950427.0,A                                      EDTWRD('      ')
+423.0,950427.0,A            DOCDT$         6Y 0O  5 45DSPATR(HI)
+424.0,950427.0,A                                      EDTWRD('  /  /  ')
+425.0,950427.0,A            ACCT1$         4A  O  5 55DSPATR(HI)
+426.0,950502.0,A            VDNO$          5A  O  5 61DSPATR(HI)
+427.0,950427.0,A            CHQAT$         9Y 2O  5 68DSPATR(HI)
+428.0,950427.0,"A                                      EDTWRD(' ,   ,   .  ')"
+429.0,950808.0,A          R SCRCT06                   SFLCTL(SCRDA06)
+430.0,950808.0,A                                      SFLSIZ(9990)
+431.0,950808.0,A                                      SFLPAG(0014)
+432.0,950808.0,A  81                                  SFLDSP
+433.0,950808.0,A  82                                  SFLDSPCTL
+434.0,950808.0,A  83                                  SFLCLR
+435.0,950808.0,A                                      OVERLAY
+436.0,950808.0,A                                  3  2'  Due   <------ Cheque ------><----
+437.0,950808.0,A                                      -- Document -----> Acct.  Vend.    -
+438.0,950808.0,A                                      Cheque   '
+439.0,950808.0,A                                  2 58'F11 - Cheq.By Due Date'
+440.0,950808.0,A                                      DSPATR(HI)
+441.0,950808.0,A                                  4  2'  Date    P S P  Bank  No.    Cde.-
+442.0,950808.0,A                                         No.     Date    Type   Code     -
+443.0,950808.0,A                                      Amount   '
+444.0,950808.0,A                                      DSPATR(UL)
+445.0,950808.0,A                                      DSPATR(HI)
+446.0,950808.0,A                                      DSPATR(CS)
+447.0,951026.0,A          R SCRN05
+448.0,951026.0,A*%%TS  SD  19951026  150512  SUPHOT      REL-V2R2M0  5738-PW1
+449.0,951026.0,A  21                                  ALARM
+450.0,951026.0,A                                      OVERLAY
+451.0,951026.0,A                                      CLRL(06)
+452.0,951026.0,A                                      CF01(01 'SEARCH NAME')
+453.0,951026.0,A                                      CF02(02 'PO.OUTSTAND')
+454.0,951026.0,A                                      CF03(03 'PO.STATEMENT')
+455.0,951026.0,A                                      CF04(04 'PO.SERIAL')
+456.0,951026.0,A                                      CF05(05 'A/P FIX INFOR')
+457.0,951026.0,A                                      CF06(06 'A/P OUTSTAND')
+458.0,951026.0,A                                      CF07(07 'A/P STATEMENT')
+459.0,951026.0,A                                      CF08(08 'A/P SUMMARY')
+460.0,951026.0,A                                      CF09(09 'AGED/VENDOR')
+461.0,951026.0,A                                      CF10(10 'REFRESH')
+462.0,951026.0,A                                      CF11(11 'CHQ./DUE DATE')
+463.0,951026.0,A                                      CF12(12 'EXIT')
+464.0,951026.0,A                                      HELP(28 'HELP')
+465.0,951026.0,A                                 20 64'|Order No'
+466.0,951026.0,A                                      DSPATR(HI)
+467.0,951026.0,A                                 21 52'|Vendor/Acct'
+468.0,951026.0,A                                      DSPATR(HI)
+469.0,951026.0,A                                 22 52'|Date/Month'
+470.0,951026.0,A                                      DSPATR(HI)
+471.0,951026.0,A                                 23 73'/'
+472.0,951026.0,A            ORDER#         6Y 0B 20 74
+473.0,951026.0,A  61                                  DSPATR(PC)
+474.0,951026.0,A  61                                  DSPATR(RI)
+475.0,951026.0,A                                      DSPATR(CS)
+476.0,951026.0,A                                      DSPATR(UL)
+477.0,951026.0,A                                      EDTCDE(Z)
+478.0,951026.0,A            VDNO#          4A  B 21 68
+479.0,951026.0,A  62                                  DSPATR(PC)
+480.0,951026.0,A  62                                  DSPATR(RI)
+481.0,951026.0,A                                      DSPATR(CS)
+482.0,951026.0,A                                      DSPATR(UL)
+483.0,951026.0,A                                 21 73'/'
+484.0,951026.0,A            ACCT#          4A  B 21 76
+485.0,951026.0,A  63                                  DSPATR(PC)
+486.0,951026.0,A  63                                  DSPATR(RI)
+487.0,951026.0,A                                      DSPATR(CS)
+488.0,951026.0,A                                      DSPATR(UL)
+489.0,951026.0,A            DATE#          6Y 0B 22 64EDTWRD('  /  /  ')
+490.0,951026.0,A  64                                  DSPATR(PC)
+491.0,951026.0,A  64                                  DSPATR(RI)
+492.0,951026.0,A                                      DSPATR(CS)
+493.0,951026.0,A                                      DSPATR(UL)
+494.0,951026.0,A                                 22 73'/'
+495.0,951026.0,A            PERIO#         2Y 0B 22 78EDTWRD('  ')
+496.0,951026.0,A  65                                  DSPATR(PC)
+497.0,951026.0,A  65                                  DSPATR(RI)
+498.0,951026.0,A                                      DSPATR(CS)
+499.0,951026.0,A                                      DSPATR(UL)
+500.0,951026.0,A                                 23 52'|Serl./Seah'
+501.0,951026.0,A                                      DSPATR(HI)
+502.0,951026.0,A            SERNO#         8A  B 23 64
+503.0,951026.0,A  67                                  DSPATR(PC)
+504.0,951026.0,A  67                                  DSPATR(RI)
+505.0,951026.0,A                                      DSPATR(CS)
+506.0,951026.0,A                                      DSPATR(UL)
+507.0,951026.0,A            NAME#          5A  B 23 75
+508.0,951026.0,A  66                                  DSPATR(PC)
+509.0,951026.0,A  66                                  DSPATR(RI)
+510.0,951026.0,A                                      DSPATR(CS)
+511.0,951026.0,A                                      DSPATR(UL)
+512.0,951026.0,A                                 20  1'F1'
+513.0,951026.0,A                                      DSPATR(HI)
+514.0,951026.0,A                                 20  4'Search Name'
+515.0,951026.0,A                                 21  1'F2'
+516.0,951026.0,A                                      DSPATR(HI)
+517.0,951026.0,A                                 21  4'PO.Outstand'
+518.0,951026.0,A                                 22  1'F3'
+519.0,951026.0,A                                      DSPATR(HI)
+520.0,951026.0,A                                 22  4'PO.Statement'
+521.0,951026.0,A                                 23  1'F4'
+522.0,951026.0,A                                      DSPATR(HI)
+523.0,951026.0,A                                 23  4'PO./Serial'
+524.0,951026.0,A                                 20 17'|F5'
+525.0,951026.0,A                                      DSPATR(HI)
+526.0,951026.0,A                                 20 21'A/P Fix Infor'
+527.0,951026.0,A                                 21 17'|F6'
+528.0,951026.0,A                                      DSPATR(HI)
+529.0,951026.0,A                                 21 21'A/P Outstand'
+530.0,951026.0,A                                 22 17'|F7'
+531.0,951026.0,A                                      DSPATR(HI)
+532.0,951026.0,A                                 22 21'A/P Statement'
+533.0,951026.0,A                                 23 17'|F8'
+534.0,951026.0,A                                      DSPATR(HI)
+535.0,951026.0,A                                 23 21'A/P Summary'
+536.0,951026.0,A                                 20 35'|F9'
+537.0,951026.0,A                                      DSPATR(HI)
+538.0,951026.0,A                                 20 40'Aged/Vendor'
+539.0,951026.0,A                                 21 35'|F10'
+540.0,951026.0,A                                      DSPATR(HI)
+541.0,951026.0,A                                 21 40'Refresh'
+542.0,951026.0,A                                 22 35'|F11'
+543.0,951026.0,A                                      DSPATR(HI)
+544.0,951026.0,A                                 22 40'Chq/Due Dat'
+545.0,951026.0,A                                 23 35'|F12'
+546.0,951026.0,A                                      DSPATR(HI)
+547.0,951026.0,A                                 23 40'End Of Job'
+548.0,951026.0,A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+549.0,951026.0,A                                      DSPATR(HI)
+550.0,951026.0,A            MSG#           4A  P      TEXT('MESSAGE FILE')
+551.0,951026.0,A                                 20 52'|Help'
+552.0,951026.0,A                                      DSPATR(HI)
+553.0,951026.0,A                                 20 58'Guide'
+554.0,951026.0,A                                 19  2'                                  -
+555.0,951026.0,A                                                                         -
+556.0,951026.0,A                                               '
+557.0,951026.0,A                                      DSPATR(HI)
+558.0,951026.0,A                                      DSPATR(CS)
+559.0,951026.0,A                                      DSPATR(UL)
+560.0,950503.0,A          R SCRN06
+561.0,950503.0,A  21                                  ALARM
+562.0,950503.0,A                                      OVERLAY
+563.0,950503.0,A                                      CLRL(06)
+564.0,950503.0,A                                      ROLLUP(91)
+565.0,950503.0,A                                      ROLLDOWN(92)
+566.0,950503.0,A                                      CF01(01 'SEARCH NAME')
+567.0,950503.0,A                                      CF02(02 'PO.OUTSTAND')
+568.0,950503.0,A                                      CF03(03 'PO.STATEMENT')
+569.0,950503.0,A                                      CF04(04 'PO.SERIAL')
+570.0,950503.0,A                                      CF05(05 'A/P FIX INFOR')
+571.0,950503.0,A                                      CF06(06 'A/P OUTSTAND')
+572.0,950503.0,A                                      CF07(07 'A/P STATEMENT')
+573.0,950503.0,A                                      CF08(08 'A/P SUMMARY')
+574.0,950503.0,A                                      CF09(09 'AGED/VENDOR')
+575.0,950503.0,A                                      CF10(10 'REFRESH')
+576.0,950503.0,A                                      CF11(11 'CHQ./DUE DATE')
+577.0,950503.0,A                                      CF12(12 'EXIT')
+578.0,950503.0,A                                 19  2'-----------------------------------
+579.0,950503.0,A                                      ------------------------------------
+580.0,950503.0,A                                      ---------'
+581.0,950503.0,A                                 20 52'|Order No.'
+582.0,950503.0,A                                      DSPATR(HI)
+583.0,950503.0,A                                 21 52'|Vendor/Acct'
+584.0,950503.0,A                                      DSPATR(HI)
+585.0,950503.0,A                                 22 52'|Date/Month'
+586.0,950503.0,A                                      DSPATR(HI)
+587.0,950503.0,A                                 23 73'/'
+588.0,950503.0,A            ORDER#         6Y 0B 20 66DSPATR(HI)
+589.0,950503.0,A  61                                  DSPATR(PC)
+590.0,950503.0,A  61                                  DSPATR(RI)
+591.0,950503.0,A            VDNO#          4A  B 21 68DSPATR(HI)
+592.0,950503.0,A  62                                  DSPATR(PC)
+593.0,950503.0,A  62                                  DSPATR(RI)
+594.0,950503.0,A                                 21 73'/'
+595.0,950503.0,A            ACCT#          4A  B 21 76DSPATR(HI)
+596.0,950503.0,A  63                                  DSPATR(PC)
+597.0,950503.0,A  63                                  DSPATR(RI)
+598.0,950503.0,A            DATE#          6Y 0B 22 64DSPATR(HI)
+599.0,950503.0,A                                      EDTWRD('  /  /  ')
+600.0,950503.0,A  64                                  DSPATR(PC)
+601.0,950503.0,A  64                                  DSPATR(RI)
+602.0,950503.0,A                                 22 73'/'
+603.0,950503.0,A            PERIO#         2Y 0B 22 78DSPATR(HI)
+604.0,950503.0,A                                      EDTWRD('  ')
+605.0,950503.0,A  65                                  DSPATR(PC)
+606.0,950503.0,A  65                                  DSPATR(RI)
+607.0,950503.0,A            NAME#          5A  B 23 75DSPATR(HI)
+608.0,950503.0,A  66                                  DSPATR(PC)
+609.0,950503.0,A  66                                  DSPATR(RI)
+610.0,950504.0,A            SERNO#         8A  B 23 64DSPATR(HI)
+611.0,950503.0,A  67                                  DSPATR(PC)
+612.0,950503.0,A  67                                  DSPATR(RI)
+613.0,950503.0,A                                 23 52'|Serl./Seah'
+614.0,950503.0,A                                      DSPATR(HI)
+615.0,950503.0,A                                 20  1'F1'
+616.0,950503.0,A                                      DSPATR(HI)
+617.0,950503.0,A                                 20  4'Search Name'
+618.0,950503.0,A                                 21  1'F2'
+619.0,950503.0,A                                      DSPATR(HI)
+620.0,950503.0,A                                 21  4'PO.Outstand'
+621.0,950503.0,A                                 22  1'F3'
+622.0,950503.0,A                                      DSPATR(HI)
+623.0,950503.0,A                                 22  4'PO.Statement'
+624.0,950503.0,A                                 23  1'F4'
+625.0,950503.0,A                                      DSPATR(HI)
+626.0,950503.0,A                                 23  4'PO./Serial'
+627.0,950503.0,A                                 20 17'|F5'
+628.0,950503.0,A                                      DSPATR(HI)
+629.0,950503.0,A                                 20 21'A/P Fix Infor'
+630.0,950503.0,A                                 21 17'|F6'
+631.0,950503.0,A                                      DSPATR(HI)
+632.0,950503.0,A                                 21 21'A/P Outstand'
+633.0,950503.0,A                                 22 17'|F7'
+634.0,950503.0,A                                      DSPATR(HI)
+635.0,950503.0,A                                 22 21'A/P Statement'
+636.0,950503.0,A                                 23 17'|F8'
+637.0,950503.0,A                                      DSPATR(HI)
+638.0,950503.0,A                                 23 21'A/P Summary'
+639.0,950503.0,A                                 20 35'|F9'
+640.0,950503.0,A                                      DSPATR(HI)
+641.0,950503.0,A                                 20 40'Aged/Vendor'
+642.0,950503.0,A                                 21 35'|F10'
+643.0,950503.0,A                                      DSPATR(HI)
+644.0,950503.0,A                                 21 40'Refresh'
+645.0,950503.0,A                                 22 35'|F11'
+646.0,950503.0,A                                      DSPATR(HI)
+647.0,950503.0,A                                 22 40'Chq/Due Dat'
+648.0,950503.0,A                                 23 35'|F12'
+649.0,950503.0,A                                      DSPATR(HI)
+650.0,950503.0,A                                 23 40'End Of Job'
+651.0,950503.0,A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+652.0,950503.0,A                                      DSPATR(HI)
+653.0,950503.0,A            MSG#           4A  P      TEXT('MESSAGE FILE')
+654.0,950511.0,A          R SCRN07
+655.0,950511.0,A  21                                  ALARM
+656.0,950511.0,A                                      OVERLAY
+657.0,950511.0,A                                      CLRL(06)
+658.0,950511.0,A                                      CF01(01 'SEARCH NAME')
+659.0,950511.0,A                                      CF02(02 'PO.OUTSTAND')
+660.0,950511.0,A                                      CF03(03 'PO.STATEMENT')
+661.0,950511.0,A                                      CF04(04 'PO.SERIAL')
+662.0,950511.0,A                                      CF05(05 'A/P FIX INFOR')
+663.0,950511.0,A                                      CF06(06 'A/P OUTSTAND')
+664.0,950511.0,A                                      CF07(07 'A/P STATEMENT')
+665.0,950511.0,A                                      CF08(08 'A/P SUMMARY')
+666.0,950511.0,A                                      CF09(09 'AGED/VENDOR')
+667.0,950511.0,A                                      CF10(10 'REFRESH')
+668.0,950511.0,A                                      CF11(11 'CHQ./DUE DATE')
+669.0,950511.0,A                                      CF12(12 'EXIT')
+670.0,950511.0,A                                      ROLLDOWN(26 'PGUP')
+671.0,950511.0,A                                      ROLLUP(27 'PGDN')
+672.0,950511.0,A                                 19  2'-----------------------------------
+673.0,950511.0,A                                      ------------------------------------
+674.0,950511.0,A                                      ---------'
+675.0,950511.0,A                                      DSPATR(HI)
+676.0,950511.0,A                                 20 52'|Order No.'
+677.0,950511.0,A                                      DSPATR(HI)
+678.0,950511.0,A                                 21 52'|Vendor/Acct'
+679.0,950511.0,A                                      DSPATR(HI)
+680.0,950511.0,A                                 22 52'|Date/Month'
+681.0,950511.0,A                                      DSPATR(HI)
+682.0,950511.0,A                                 23 73'/'
+683.0,950511.0,A            ORDER#         6Y 0B 20 66DSPATR(HI)
+684.0,950511.0,A  61                                  DSPATR(PC)
+685.0,950511.0,A  61                                  DSPATR(RI)
+686.0,950511.0,A            VDNO#          4A  B 21 68DSPATR(HI)
+687.0,950511.0,A  62                                  DSPATR(PC)
+688.0,950511.0,A  62                                  DSPATR(RI)
+689.0,950511.0,A                                 21 73'/'
+690.0,950511.0,A            ACCT#          4A  B 21 76DSPATR(HI)
+691.0,950511.0,A  63                                  DSPATR(PC)
+692.0,950511.0,A  63                                  DSPATR(RI)
+693.0,950511.0,A            DATE#          6Y 0B 22 64DSPATR(HI)
+694.0,950511.0,A                                      EDTWRD('  /  /  ')
+695.0,950511.0,A  64                                  DSPATR(PC)
+696.0,950511.0,A  64                                  DSPATR(RI)
+697.0,950511.0,A                                 22 73'/'
+698.0,950511.0,A            PERIO#         2Y 0B 22 78DSPATR(HI)
+699.0,950511.0,A                                      EDTWRD('  ')
+700.0,950511.0,A  65                                  DSPATR(PC)
+701.0,950511.0,A  65                                  DSPATR(RI)
+702.0,950511.0,A                                 23 52'|Serl./Seah'
+703.0,950511.0,A                                      DSPATR(HI)
+704.0,950511.0,A            SERNO#         8A  B 23 64DSPATR(HI)
+705.0,950511.0,A  67                                  DSPATR(PC)
+706.0,950511.0,A  67                                  DSPATR(RI)
+707.0,950511.0,A            NAME#          5A  B 23 75DSPATR(HI)
+708.0,950511.0,A  66                                  DSPATR(PC)
+709.0,950511.0,A  66                                  DSPATR(RI)
+710.0,950511.0,A                                 20  1'F1'
+711.0,950511.0,A                                      DSPATR(HI)
+712.0,950511.0,A                                 20  4'Search Name'
+713.0,950511.0,A                                 21  1'F2'
+714.0,950511.0,A                                      DSPATR(HI)
+715.0,950511.0,A                                 21  4'PO.Outstand'
+716.0,950511.0,A                                 22  1'F3'
+717.0,950511.0,A                                      DSPATR(HI)
+718.0,950511.0,A                                 22  4'PO.Statement'
+719.0,950511.0,A                                 23  1'F4'
+720.0,950511.0,A                                      DSPATR(HI)
+721.0,950511.0,A                                 23  4'PO./Serial'
+722.0,950511.0,A                                 20 17'|F5'
+723.0,950511.0,A                                      DSPATR(HI)
+724.0,950511.0,A                                 20 21'A/P Fix Infor'
+725.0,950511.0,A                                 21 17'|F6'
+726.0,950511.0,A                                      DSPATR(HI)
+727.0,950511.0,A                                 21 21'A/P Outstand'
+728.0,950511.0,A                                 22 17'|F7'
+729.0,950511.0,A                                      DSPATR(HI)
+730.0,950511.0,A                                 22 21'A/P Statement'
+731.0,950511.0,A                                 23 17'|F8'
+732.0,950511.0,A                                      DSPATR(HI)
+733.0,950511.0,A                                 23 21'A/P Summary'
+734.0,950511.0,A                                 20 35'|F9'
+735.0,950511.0,A                                      DSPATR(HI)
+736.0,950511.0,A                                 20 40'Aged/Vendor'
+737.0,950511.0,A                                 21 35'|F10'
+738.0,950511.0,A                                      DSPATR(HI)
+739.0,950511.0,A                                 21 40'Refresh'
+740.0,950511.0,A                                 22 35'|F11'
+741.0,950511.0,A                                      DSPATR(HI)
+742.0,950511.0,A                                 22 40'Chq/Due Dat'
+743.0,950511.0,A                                 23 35'|F12'
+744.0,950511.0,A                                      DSPATR(HI)
+745.0,950511.0,A                                 23 40'End Of Job'
+746.0,950511.0,A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+747.0,950511.0,A                                      DSPATR(HI)
+748.0,950511.0,A            MSG#           4A  P      TEXT('MESSAGE FILE')
+749.0,951026.0,A          R SCRDA07                   SFL
+750.0,951026.0,A*%%TS  SD  19951026  145903  SUPHOT      REL-V2R2M0  5738-PW1
+751.0,951026.0,A            ACCT1$         4A  O  5  2DSPATR(HI)
+752.0,951026.0,A  41                                  DSPATR(ND)
+753.0,951026.0,A            DOCCD$         3A  O  5  7DSPATR(HI)
+754.0,951026.0,A  44                                  DSPATR(ND)
+755.0,951026.0,A            DOCPO$         6A  O  5 11DSPATR(HI)
+756.0,951026.0,A  44                                  DSPATR(ND)
+757.0,951026.0,A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+758.0,951026.0,A                                      EDTWRD('  /  /  ')
+759.0,951026.0,A  44                                  DSPATR(ND)
+760.0,951026.0,A            VDNO$          5A  O  5 27DSPATR(HI)
+761.0,951026.0,A  43 47                               DSPATR(ND)
+762.0,951026.0,A            PRDCD$        19A  O  5 33DSPATR(HI)
+763.0,951026.0,A  43 45                               DSPATR(ND)
+764.0,951026.0,A            POQT1$         6Y 0O  5 54DSPATR(HI)
+765.0,951026.0,A                                      EDTCDE(2)
+766.0,951026.0,A  46                                  DSPATR(ND)
+767.0,951026.0,A            POQT2$         4Y 0O  5 62DSPATR(HI)
+768.0,951026.0,A                                      EDTCDE(4)
+769.0,951026.0,A  46                                  DSPATR(ND)
+770.0,951101.0,A            BLQT1$         6Y 0O  5 68
+771.0,951026.0,A                                      EDTCDE(2)
+772.0,951026.0,A  46                                  DSPATR(ND)
+773.0,951026.0,A  40                                  DSPATR(UL)
+774.0,951101.0,A            BLQT2$         4Y 0O  5 76
+775.0,951026.0,A                                      EDTCDE(4)
+776.0,951026.0,A  40                                  DSPATR(UL)
+777.0,951026.0,A  46                                  DSPATR(ND)
+778.0,951026.0,A          R SCRCT07                   SFLCTL(SCRDA07)
+779.0,951026.0,A*%%TS  SD  19951026  145903  SUPHOT      REL-V2R2M0  5738-PW1
+780.0,951026.0,A                                      SFLSIZ(9990)
+781.0,951026.0,A                                      SFLPAG(0014)
+782.0,951026.0,A                                      OVERLAY
+783.0,951026.0,A  81                                  SFLDSP
+784.0,951026.0,A  82                                  SFLDSPCTL
+785.0,951026.0,A  83                                  SFLCLR
+786.0,951026.0,A                                  2 53'F4 - P.O Statement By Serial'
+787.0,951026.0,A                                      DSPATR(HI)
+788.0,951026.0,A                                  2  2'Serial No.'
+789.0,951026.0,A            SERNO$         8A  O  2 13DSPATR(HI)
+790.0,951026.0,A            SERNM$        30A  O  2 22DSPATR(HI)
+791.0,951026.0,A                                  3  2'Acct<---- Document ----->Vend.<----
+792.0,951026.0,A                                      - Prod.Code ----><-Quantity --><- B-
+793.0,951026.0,A                                      alance ->'
+794.0,951026.0,A                                  4  2'Type Cde   No.    Date   Code  Cl -
+795.0,951026.0,A                                      Mat Color Wgt Wd    #1     #2     #-
+796.0,951026.0,A                                      1     #2 '
+797.0,951026.0,A                                      DSPATR(HI)
+798.0,951026.0,A                                      DSPATR(UL)
+799.0,951026.0,A                                      DSPATR(CS)
+800.0,950503.0,A          R DSPMSG
+801.0,950503.0,A                                      OVERLAY
+802.0,950503.0,A                                      FRCDTA
+803.0,950503.0,A                                      CLRL(1)
+804.0,950503.0,A            MSGDSP        75A  O 24  2DSPATR(HI)
+805.0,950516.0,A          R DSPHLP
+806.0,950516.0,A                                      OVERLAY
+807.0,950516.0,A                                      FRCDTA
+808.0,950516.0,A                                      CLRL(13)
+809.0,950516.0,A                                  5  6'+----------------------------------
+810.0,950516.0,A                                      ------------------------------------
+811.0,950516.0,A                                      -+'
+812.0,950516.0,A                                      DSPATR(HI)
+813.0,950516.0,A                                  6 76'¦'
+814.0,950516.0,A                                      DSPATR(HI)
+815.0,950516.0,A                                  7 76'¦'
+816.0,950516.0,A                                      DSPATR(HI)
+817.0,950516.0,A                                 10 21'ถ้าต้องการดูข้อมูลทั้งหมดให้กด Fun-
+818.0,950516.0,A                                      ction Key เท่านั้น'
+819.0,950516.0,A                                 11 15' '
+820.0,950516.0,A                                 12 21'แต่ถ้าต้องการดูข้อมูลบางรายการเท่า-
+821.0,950516.0,A                                      นั้น ก็ให้ป้อนข้อมูล'
+822.0,950516.0,A                                 14 21'ที่ต้องการดูเข้าไปด้วย'
+823.0,950516.0,A                                 11 76'¦'
+824.0,950516.0,A                                      DSPATR(HI)
+825.0,950516.0,A                                  9 76'¦'
+826.0,950516.0,A                                      DSPATR(HI)
+827.0,950516.0,A                                 17  6'+----------------------------------
+828.0,950516.0,A                                      ------------------------------------
+829.0,950516.0,A                                      -+'
+830.0,950516.0,A                                      DSPATR(HI)
+831.0,950516.0,A                                 10 76'¦'
+832.0,950516.0,A                                      DSPATR(HI)
+833.0,950516.0,A                                  8 76'¦'
+834.0,950516.0,A                                      DSPATR(HI)
+835.0,950516.0,A                                 12 76'¦'
+836.0,950516.0,A                                      DSPATR(HI)
+837.0,950516.0,A                                 13 76'¦'
+838.0,950516.0,A                                      DSPATR(HI)
+839.0,950516.0,A                                  8  6'¦'
+840.0,950516.0,A                                      DSPATR(HI)
+841.0,950516.0,A                                  9  6'¦'
+842.0,950516.0,A                                      DSPATR(HI)
+843.0,950516.0,A                                 10  6'¦'
+844.0,950516.0,A                                      DSPATR(HI)
+845.0,950516.0,A                                 11  6'¦'
+846.0,950516.0,A                                      DSPATR(HI)
+847.0,950516.0,A                                 12  6'¦'
+848.0,950516.0,A                                      DSPATR(HI)
+849.0,950516.0,A                                 13  6'¦'
+850.0,950516.0,A                                      DSPATR(HI)
+851.0,950516.0,A                                  7  6'¦'
+852.0,950516.0,A                                      DSPATR(HI)
+853.0,950516.0,A                                  6  6'¦'
+854.0,950516.0,A                                      DSPATR(HI)
+855.0,950516.0,A                                 16  6'¦'
+856.0,950516.0,A                                      DSPATR(HI)
+857.0,950516.0,A                                 15  6'¦'
+858.0,950516.0,A                                      DSPATR(HI)
+859.0,950516.0,A                                 14  6'¦'
+860.0,950516.0,A                                      DSPATR(HI)
+861.0,950516.0,A                                 14 76'¦'
+862.0,950516.0,A                                      DSPATR(HI)
+863.0,950516.0,A                                 15 76'¦'
+864.0,950516.0,A                                      DSPATR(HI)
+865.0,950516.0,A                                 16 76'¦'
+866.0,950516.0,A                                      DSPATR(HI)
+867.0,950516.0,A                                  7 26'Help Inquiry A/P Information'
+868.0,950516.0,A                                      DSPATR(HI)
+869.0,950516.0,A                                      DSPATR(UL)

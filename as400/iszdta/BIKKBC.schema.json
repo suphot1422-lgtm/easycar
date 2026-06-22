@@ -1,0 +1,74 @@
+[
+  {
+    "column_name": "STSKBC",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPKBC",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNKBC",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "LVLKBC",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "FTNKBC",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "TTNKBC",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "RKBKBC",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "CKBKBC",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "CVPKBC",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  }
+]

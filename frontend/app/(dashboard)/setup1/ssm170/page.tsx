@@ -1,0 +1,278 @@
+"use client"
+
+import { useState, useEffect, useCallback } from "react"
+import Link from "next/link"
+import { Warehouse, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
+interface OpeningInventory {
+  company: string; branch: string; year: number
+  whs_code: string; item_no: string; item_name: string | null
+  unit: string | null; qty: number; unit_cost: number; total_amt: number
+  status: string
+}
+
+const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmt = (n: number) => n.toLocaleString("th-TH")
+
+const emptyForm = (): Partial<OpeningInventory> => ({
+  company: "", branch: "", year: new Date().getFullYear() + 543,
+  whs_code: "", item_no: "", item_name: "", unit: "", qty: 0, unit_cost: 0, total_amt: 0, status: "A",
+})
+
+export default function SSM170Page() {
+  const [items, setItems] = useState<OpeningInventory[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [yearFilter, setYearFilter] = useState("")
+  const [whsFilter, setWhsFilter] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<OpeningInventory | null>(null)
+  const [editTarget, setEditTarget] = useState<OpeningInventory | null>(null)
+  const [form, setForm] = useState<Partial<OpeningInventory>>(emptyForm())
+  const [error, setError] = useState("")
+  const PAGE_SIZE = 30
+
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
+      if (search) params.set("search", search)
+      if (yearFilter) params.set("year", yearFilter)
+      if (whsFilter) params.set("whs_code", whsFilter)
+      const res = await fetch(`${API}/api/v1/setup1/opening-inventory?${params}`)
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setItems(data.items); setTotal(data.total)
+    } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
+  }, [page, search, yearFilter, whsFilter])
+
+  useEffect(() => { fetchData() }, [fetchData])
+
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
+  const openEdit = (t: OpeningInventory) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+
+  // Auto-calc total_amt when qty or unit_cost changes
+  const setF = (k: keyof OpeningInventory, v: string | number) => {
+    setForm(f => {
+      const next = { ...f, [k]: v }
+      if (k === "qty" || k === "unit_cost") {
+        next.total_amt = (Number(next.qty) || 0) * (Number(next.unit_cost) || 0)
+      }
+      return next
+    })
+  }
+
+  const handleSave = async () => {
+    setSaving(true); setError("")
+    try {
+      const url = editTarget
+        ? `${API}/api/v1/setup1/opening-inventory/${editTarget.company}/${editTarget.branch}/${editTarget.year}/${editTarget.whs_code}/${editTarget.item_no}`
+        : `${API}/api/v1/setup1/opening-inventory`
+      const res = await fetch(url, {
+        method: editTarget ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || "บันทึกล้มเหลว") }
+      setDialogOpen(false); fetchData()
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : "บันทึกล้มเหลว") }
+    finally { setSaving(false) }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await fetch(`${API}/api/v1/setup1/opening-inventory/${deleteTarget.company}/${deleteTarget.branch}/${deleteTarget.year}/${deleteTarget.whs_code}/${deleteTarget.item_no}`, { method: "DELETE" })
+      setDeleteTarget(null); fetchData()
+    } catch { setError("ลบข้อมูลล้มเหลว") }
+  }
+
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+  const grandTotal = items.reduce((s, i) => s + i.total_amt, 0)
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
+        </Link>
+        <span className="text-muted-foreground/40">/</span>
+        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
+        <span className="text-muted-foreground/40">/</span>
+        <span className="text-xs font-medium">กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง</span>
+      </div>
+
+      <Card className="border-none shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
+              <Warehouse className="h-4.5 w-4.5 text-orange-500" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-semibold tracking-tight">กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง</CardTitle>
+              <p className="text-[10px] text-muted-foreground mt-0.5">SSM170 — Opening Inventory Values · {total} รายการ</p>
+            </div>
+          </div>
+          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มรายการ
+          </Button>
+        </CardHeader>
+
+        <CardContent className="pt-4 space-y-3">
+          <div className="flex gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input placeholder="ค้นหารหัส/ชื่อสินค้า..." className="pl-8 h-8 text-xs" value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }} />
+            </div>
+            <Input placeholder="ปี พ.ศ." className="h-8 text-xs w-28 font-mono" value={yearFilter}
+              onChange={e => { setYearFilter(e.target.value); setPage(1) }} />
+            <Input placeholder="รหัสคลัง" className="h-8 text-xs w-28 font-mono" value={whsFilter}
+              onChange={e => { setWhsFilter(e.target.value); setPage(1) }} />
+          </div>
+
+          <div className="rounded-md border overflow-auto max-h-[650px]">
+            <Table className="text-xs">
+              <TableHeader className="bg-muted sticky top-0 z-10">
+                <TableRow>
+                  <TableHead className="font-semibold">บ./สาขา</TableHead>
+                  <TableHead className="font-semibold">ปี</TableHead>
+                  <TableHead className="font-semibold">คลัง</TableHead>
+                  <TableHead className="font-semibold">รหัสสินค้า</TableHead>
+                  <TableHead className="font-semibold">ชื่อสินค้า</TableHead>
+                  <TableHead className="font-semibold text-right">จำนวน</TableHead>
+                  <TableHead className="font-semibold">หน่วย</TableHead>
+                  <TableHead className="font-semibold text-right">ต้นทุน/หน่วย</TableHead>
+                  <TableHead className="font-semibold text-right">มูลค่ารวม</TableHead>
+                  <TableHead className="font-semibold text-center">สถานะ</TableHead>
+                  <TableHead className="w-16"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
+                  </TableCell></TableRow>
+                ) : items.length === 0 ? (
+                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                ) : items.map((t, i) => (
+                  <TableRow key={i} className="hover:bg-muted/30 transition-colors">
+                    <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
+                    <TableCell className="font-mono">{t.year}</TableCell>
+                    <TableCell className="font-mono font-medium">{t.whs_code}</TableCell>
+                    <TableCell className="font-mono font-medium">{t.item_no}</TableCell>
+                    <TableCell className="text-muted-foreground">{t.item_name || "—"}</TableCell>
+                    <TableCell className="text-right font-mono">{fmt(t.qty)}</TableCell>
+                    <TableCell className="text-muted-foreground">{t.unit || "—"}</TableCell>
+                    <TableCell className="text-right font-mono">{fmtAmt(t.unit_cost)}</TableCell>
+                    <TableCell className="text-right font-mono font-semibold">{fmtAmt(t.total_amt)}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",
+                        t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>
+                        {t.status === "A" ? "ใช้งาน" : "ระงับ"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(t)}><Pencil className="h-3 w-3" /></Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(t)}><Trash2 className="h-3 w-3" /></Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {items.length > 0 && (
+                  <TableRow className="bg-muted/20 font-semibold border-t-2">
+                    <TableCell colSpan={8} className="text-right text-xs font-semibold">รวมมูลค่าทั้งหมด</TableCell>
+                    <TableCell className="text-right font-mono font-bold text-primary">{fmtAmt(grandTotal)}</TableCell>
+                    <TableCell colSpan={2}></TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total} รายการ</span>
+              <div className="flex items-center gap-1">
+                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                <span className="text-xs px-2">{page}/{totalPages}</span>
+                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 text-white"><Warehouse className="h-3.5 w-3.5" /></span>
+              {editTarget ? "แก้ไขรายการสินค้าคงคลังต้นงวด" : "เพิ่มรายการสินค้าคงคลังต้นงวด"}
+            </DialogTitle>
+            <DialogDescription className="text-xs">SSM170 — กำหนดมูลค่าเริ่มต้นสินค้าคงคลัง</DialogDescription>
+          </DialogHeader>
+          {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1"><Label className="text-xs">รหัสบริษัท *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.company||""} onChange={e=>setF("company",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสสาขา *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.branch||""} onChange={e=>setF("branch",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs">ปี พ.ศ. *</Label>
+              <Input className="h-8 text-xs font-mono" type="number" value={form.year||""} onChange={e=>setF("year",Number(e.target.value))} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสคลัง *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.whs_code||""} onChange={e=>setF("whs_code",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">รหัสสินค้า *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.item_no||""} onChange={e=>setF("item_no",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">ชื่อสินค้า</Label>
+              <Input className="h-8 text-xs" value={form.item_name||""} onChange={e=>setF("item_name",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">จำนวน</Label>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} value={form.qty||0} onChange={e=>setF("qty",Number(e.target.value))} /></div>
+            <div className="space-y-1"><Label className="text-xs">หน่วย</Label>
+              <Input className="h-8 text-xs" value={form.unit||""} onChange={e=>setF("unit",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">ต้นทุน/หน่วย</Label>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.unit_cost||0} onChange={e=>setF("unit_cost",Number(e.target.value))} /></div>
+            <div className="space-y-1"><Label className="text-xs">มูลค่ารวม (คำนวณอัตโนมัติ)</Label>
+              <Input className="h-8 text-xs text-right font-mono bg-muted/50" readOnly value={fmtAmt(form.total_amt||0)} /></div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
+              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก</Button>
+            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
+              {saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteTarget} onOpenChange={()=>setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
+            <DialogDescription className="text-xs">ต้องการลบรายการ <strong>{deleteTarget?.item_no}</strong> — {deleteTarget?.item_name}?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

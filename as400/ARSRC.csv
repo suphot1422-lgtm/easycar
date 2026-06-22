@@ -1,0 +1,350 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,980514.0,H                                                                    ARR311
+2.0,71126.0,FBIKAM178IP  E           K        DISK
+3.0,900326.0,FBIKCDE  IF  E           K        DISK
+4.0,980514.0,FBIKCM1  IF  E           K        DISK
+5.0,50527.0,FBIKSBN  IF  E           K        DISK
+6.0,71126.0,FARR311PTO   E             81     PRINTER
+7.0,71126.0,FARR311PEO   E             82     PRINTER
+8.0,900216.0,I*
+9.0,980514.0,IRAM1        01
+10.0,71126.0,I*                                             DDTAM1L7
+11.0,41214.0,I                                              CMPAM1L6
+12.0,41214.0,I                                              BRNAM1L5
+13.0,980514.0,I                                              CTPAM1L4
+14.0,980514.0,I                                              CNOAM1L3
+15.0,980514.0,I                                              DCDAM1L2
+16.0,980514.0,I                                              DNOAM1L1
+17.0,900216.0,I*
+18.0,71126.0,I*          UDS
+19.0,71126.0,I*                                       1   6 FDMY#
+20.0,71126.0,I*                                       7  12 TDMY#
+21.0,71126.0,I*                                      13  13 BAL#
+22.0,71126.0,I*                                      14  20 FCUST#
+23.0,71126.0,I*                                      21  27 TCUST#
+24.0,71126.0,I*                                      28  29 BRN#
+25.0,71126.0,I*                                      31  360IDMY#
+26.0,950510.0,I*
+27.0,950510.0,ISDS        SDS
+28.0,950510.0,I                                      244 253 WSID
+29.0,950510.0,I                                      254 263 USERID
+30.0,900216.0,I*
+31.0,900326.0,I            DS
+32.0,40827.0,I                                        1   8 CUSTOM
+33.0,980514.0,I                                        1   2 K$CUS
+34.0,40827.0,I                                        3   8 K$DOR
+35.0,900216.0,I*
+36.0,40827.0,I                                        9  15 CNOAM1
+37.0,40827.0,I                                        9   9 K$CUS1
+38.0,40827.0,I                                        9  15 K$DOR1
+39.0,900326.0,I*
+40.0,900216.0,I            DS
+41.0,900216.0,I                                        1   60YMD
+42.0,900216.0,I                                        1   20Y1
+43.0,900216.0,I                                        3   40M1
+44.0,900216.0,I                                        5   60D1
+45.0,900216.0,I*
+46.0,900216.0,I                                        7  120DMY
+47.0,900216.0,I                                        7   80DD
+48.0,900216.0,I                                        9  100MM
+49.0,900216.0,I                                       11  120YY
+50.0,130704.0,I*
+51.0,130704.0,I            DS
+52.0,130704.0,I                                        1  30 DNOAM1
+53.0,130704.0,I                                        1   6 A11DNO
+54.0,130704.0,I                                        7   8 FLAG
+55.0,900216.0,C************
+56.0,900216.0,C* MAIN PRG *        MAIN PROGRAM
+57.0,900216.0,C************
+58.0,71126.0,C           *ENTRY    PLIST
+59.0,71126.0,C                     PARM           CKFDMY  6
+60.0,71126.0,C                     PARM           CKTDMY  6
+61.0,71126.0,C                     PARM           CKBAL   1
+62.0,71126.0,C                     PARM           CKFCUS  7
+63.0,71126.0,C                     PARM           CKTCUS  7
+64.0,71126.0,C                     PARM           CKBRN   2
+65.0,130704.0,C                     PARM           CKTRAN  1
+66.0,251227.0,C                     PARM           CKIDMY  6
+67.0,251227.0,C                     PARM           CKCMP   2
+68.0,71126.0,C                     PARM           CKINU1  1
+69.0,71126.0,C                     PARM           CKINU2  1
+70.0,71126.0,C                     MOVELCKFDMY    FDMY#   6
+71.0,71126.0,C                     MOVELCKTDMY    TDMY#   6
+72.0,71126.0,C                     MOVELCKBAL     BAL#    1
+73.0,71126.0,C                     MOVELCKFCUS    FCUST#  7
+74.0,71126.0,C                     MOVELCKTCUS    TCUST#  7
+75.0,71126.0,C                     MOVELCKBRN     BRN#    2
+76.0,130704.0,C                     MOVELCKTRAN    TRAN#   1
+77.0,71126.0,C                     MOVELCKIDMY    IDMY#   60
+78.0,251227.0,C                     MOVELCKCMP     CMP#    2
+79.0,71126.0,C                     MOVELCKINU1    *INU1
+80.0,71126.0,C                     MOVELCKINU2    *INU2
+81.0,71126.0,C*
+82.0,71126.0,C           *INL5     IFEQ '1'
+83.0,71126.0,C                     Z-ADD0         GTREC
+84.0,71126.0,C                     Z-ADD0         GTADV
+85.0,71126.0,C                     SETON                     59
+86.0,71126.0,C                     END
+87.0,910627.0,C***
+88.0,71126.0,C           *INL4     IFEQ '1'
+89.0,910627.0,C                     SETON                     55
+90.0,980514.0,C                     Z-ADD0         TCUSTP
+91.0,970709.0,C                     MOVE '     '   KCNO
+92.0,980514.0,C                     MOVE 'CT'      KCID
+93.0,980514.0,C                     MOVELCTPAM1    KCNO
+94.0,970709.0,C                     SETOF                     51
+95.0,970709.0,C           KCDE      CHAINRCDE                 51
+96.0,970709.0,C   U1N51             MOVELTNMCDE    CDETNM
+97.0,970709.0,C   U2N51             MOVELENMCDE    CDEENM
+98.0,980514.0,C                     MOVELCTPAM1    AM1CTP
+99.0,910627.0,C                     END
+100.0,910627.0,C***
+101.0,71126.0,C           *INL3     IFEQ '1'
+102.0,980514.0,C                     Z-ADD0         TCUSTR
+103.0,980514.0,C                     MOVELK$CUS1    K$CUS
+104.0,980514.0,C                     MOVE '-'       K$CUS
+105.0,910627.0,C                     MOVE K$DOR1    K$DOR
+106.0,910627.0,C*
+107.0,910627.0,C                     SETOF                     51
+108.0,980514.0,C           CNOAM1    CHAINRCM1                 51
+109.0,980514.0,C   U1N51             MOVELTNMCM1    CM1TNM
+110.0,980514.0,C   U2N51             MOVELENMCM1    CM1ENM
+111.0,910627.0,C*
+112.0,910627.0,C                     END
+113.0,910627.0,C***
+114.0,970709.0,C   L2                Z-ADD0         TDOCCD
+115.0,910627.0,C***
+116.0,50527.0,C           KSBN      KLIST
+117.0,50527.0,C                     KFLD           KSPUSR 10
+118.0,50527.0,C*
+119.0,50527.0,C                     MOVEL*BLANKS   KSPUSR
+120.0,50527.0,C                     MOVELUSERID    KSPUSR
+121.0,50527.0,C           KSBN      CHAINRSBN                 5151
+122.0,50527.0,C           *IN51     IFEQ '1'                        <--+
+123.0,50527.0,C                     SETON                     70       |
+124.0,50527.0,C                     ELSE                             *-+
+125.0,50527.0,C           BRNSBN    IFNE *BLANKS                    <+ |
+126.0,50527.0,C           BRNAM1    COMP BRNSBN               6262   | |
+127.0,50527.0,C   62                SETON                     70     | |
+128.0,50527.0,C  N62                SETOF                     70     | |
+129.0,50527.0,C                     ELSE                            *+ |
+130.0,50527.0,C                     SETOF                     70     | |
+131.0,50527.0,C                     END                             <+ |
+132.0,50527.0,C                     END                             <--+
+133.0,50527.0,C   70                GOTO END10
+134.0,50527.0,C*
+135.0,60525.0,C                     MOVELIDMY#     WDMY    40
+136.0,900216.0,C                     MOVELWDMY      D1
+137.0,900216.0,C                     MOVE WDMY      M1
+138.0,60525.0,C                     MOVE IDMY#     Y1
+139.0,971118.0,C                     MOVE YMD       TDMY    60
+140.0,60525.0,C           DDTAM1    COMP TDMY                   6060
+141.0,971118.0,C  N60                GOTO END10
+142.0,60525.0,C*
+143.0,60525.0,C           FDMY#     IFNE *BLANKS
+144.0,60525.0,C                     MOVE FDMY#     WYMD1   40
+145.0,60525.0,C                     MOVE WYMD1     Y1
+146.0,60525.0,C                     MOVELWYMD1     M1
+147.0,60525.0,C                     MOVELFDMY#     D1
+148.0,60525.0,C                     MOVE YMD       FDTE#   60
+149.0,60525.0,C           DDTAM1    COMP FDTE#                  60
+150.0,60525.0,C   60                GOTO END10
+151.0,60525.0,C                     END
+152.0,60525.0,C*
+153.0,60525.0,C           TDMY#     IFNE *BLANKS
+154.0,60525.0,C                     MOVE TDMY#     WYMD1
+155.0,60525.0,C                     MOVE WYMD1     Y1
+156.0,60525.0,C                     MOVELWYMD1     M1
+157.0,60525.0,C                     MOVELTDMY#     D1
+158.0,60525.0,C                     MOVE YMD       TDTE#   60
+159.0,60525.0,C           DDTAM1    COMP TDTE#                60
+160.0,60525.0,C   60                GOTO END10
+161.0,60525.0,C                     END
+162.0,70713.0,C*
+163.0,70713.0,C           FCUST#    IFNE *BLANKS                    <--+
+164.0,70713.0,C           TCUST#    ANDNE*BLANKS                       |
+165.0,70713.0,C           CNOAM1    COMP FCUST#               60  60   |
+166.0,70713.0,C   60      CNOAM1    COMP TCUST#                 6060   |
+167.0,70713.0,C  N60                GOTO END10                         |
+168.0,70713.0,C                     END                             <--+
+169.0,70713.0,C*
+170.0,70713.0,C           FCUST#    IFNE *BLANKS                    <--+
+171.0,70713.0,C           TCUST#    ANDEQ*BLANKS                       |
+172.0,70713.0,C           CNOAM1    COMP FCUST#               60  60   |
+173.0,70713.0,C  N60                GOTO END10                         |
+174.0,70713.0,C                     END                             <--+
+175.0,70412.0,C*
+176.0,70412.0,C           PRTAM1    IFEQ 'N'
+177.0,70412.0,C                     GOTO END10
+178.0,70412.0,C                     END
+179.0,50527.0,C*
+180.0,971118.0,C           BAL#      IFEQ '1'
+181.0,980514.0,C           BALAM1    COMP *ZEROS                   60
+182.0,971118.0,C   60                GOTO END10
+183.0,971118.0,C                     ELSE
+184.0,980514.0,C           BALAM1    COMP *ZEROS                   60
+185.0,971118.0,C  N60                GOTO END10
+186.0,971118.0,C                     END
+187.0,251227.0,C*
+188.0,251227.0,C           CMP#      IFNE *BLANKS
+189.0,251227.0,C           CMP#      ANDNECMPAM1
+190.0,251227.0,C                     GOTO END10
+191.0,251227.0,C                     END
+192.0,50527.0,C*
+193.0,10309.0,C           BRN#      IFNE *BLANKS
+194.0,10309.0,C           BRN#      ANDNEBRNAM1
+195.0,10309.0,C                     GOTO END10
+196.0,10309.0,C                     END
+197.0,71126.0,C*
+198.0,71126.0,C           DCDAM1    IFNE '111'                      <--+
+199.0,71126.0,C           DCDAM1    ANDNE'112'                         |
+200.0,71126.0,C           DCDAM1    ANDNE'115'                         |
+201.0,71126.0,C           DCDAM1    ANDNE'171'                         |
+202.0,71126.0,C                     GOTO END10                         |
+203.0,71126.0,C                     END                             <--+
+204.0,130704.0,C***
+205.0,130704.0,C           TRAN#     COMP '1'                      21
+206.0,130704.0,C           TRAN#     COMP '2'                      22
+207.0,130704.0,C           TRAN#     COMP '3'                      23
+208.0,130704.0,C           TRAN#     COMP '4'                      24
+209.0,130704.0,C           TRAN#     COMP '5'                      25
+210.0,240110.0,C           TRAN#     COMP '6'                      26
+211.0,240110.0,C           TRAN#     COMP '8'                      27
+212.0,130704.0,C           FLAG      COMP *BLANKS                  10
+213.0,130704.0,C           FLAG      COMP '/1'                     11
+214.0,130704.0,C           FLAG      COMP '/2'                     12
+215.0,130704.0,C           FLAG      COMP '/3'                     13
+216.0,130704.0,C           FLAG      COMP '/4'                     14
+217.0,190313.0,C           DCDAM1    COMP '125'                    15
+218.0,240110.0,C           FLAG      COMP '/6'                     16
+219.0,130704.0,C   21N10             GOTO END10
+220.0,130704.0,C   22N11             GOTO END10
+221.0,130704.0,C   23N12             GOTO END10
+222.0,130704.0,C   24N13             GOTO END10
+223.0,130704.0,C   25N14             GOTO END10
+224.0,240110.0,C   26N15             GOTO END10
+225.0,240110.0,C   27N16             GOTO END10
+226.0,130704.0,C***
+227.0,71126.0,C           YARAM1    IFLT 05
+228.0,71126.0,C                     GOTO END10
+229.0,71126.0,C                     END
+230.0,900216.0,C***
+231.0,910627.0,C   59
+232.0,910627.0,COR 81
+233.0,900216.0,COR 82      '1'       IFEQ '1'
+234.0,900216.0,C           KCDE      KLIST
+235.0,900216.0,C                     KFLD           KCID    2
+236.0,900216.0,C                     KFLD           KCNO    5
+237.0,900216.0,C*
+238.0,900216.0,C                     MOVE '     '   KCNO
+239.0,900326.0,C                     MOVE 'CM'      KCID
+240.0,980514.0,C                     MOVELCMPAM1    KCNO
+241.0,900216.0,C                     SETOF                     51
+242.0,900216.0,C           KCDE      CHAINRCDE                 51
+243.0,900326.0,C   U1N51             MOVELTNMCDE    TNMCMP
+244.0,900326.0,C   U2N51             MOVELENMCDE    ENMCMP
+245.0,41214.0,C*
+246.0,41214.0,C                     MOVEL*BLANKS   KCID
+247.0,41214.0,C                     MOVEL*BLANKS   KCNO
+248.0,41214.0,C                     MOVEL'BN'      KCID
+249.0,41214.0,C                     MOVELCMPAM1    WWCNO   4
+250.0,41214.0,C                     MOVE BRNAM1    WWCNO
+251.0,41214.0,C                     MOVELWWCNO     KCNO
+252.0,41214.0,C           KCDE      CHAINRCDE                 5151  * Read Account Code
+253.0,41214.0,C                     MOVE *BLANKS   TNMBRN
+254.0,41214.0,C                     MOVE *BLANKS   ENMBRN
+255.0,41214.0,C  N51 U1             MOVELTNMCDE    TNMBRN
+256.0,41214.0,C  N51 U2             MOVELENMCDE    ENMBRN
+257.0,900221.0,C*
+258.0,900216.0,C   U1      '1'       IFEQ '1'
+259.0,900216.0,C                     WRITEHDG1
+260.0,900216.0,C                     WRITEHDG2
+261.0,900216.0,C                     WRITEHDG3
+262.0,900216.0,C                     WRITEHDG4
+263.0,900216.0,C                     WRITEHDG5
+264.0,900216.0,C                     WRITEHDG6
+265.0,900216.0,C                     WRITEHDG7
+266.0,900216.0,C                     END
+267.0,900216.0,C*
+268.0,900216.0,C   U2      '1'       IFEQ '1'
+269.0,900216.0,C                     WRITEHDG11
+270.0,900216.0,C                     WRITEHDG21
+271.0,900216.0,C                     WRITEHDG31
+272.0,900216.0,C                     WRITEHDG41
+273.0,900216.0,C                     WRITEHDG51
+274.0,900216.0,C                     WRITEHDG61
+275.0,900216.0,C                     WRITEHDG71
+276.0,900216.0,C                     END
+277.0,900216.0,C*
+278.0,910627.0,C                     SETOF                     818259
+279.0,900216.0,C                     END
+280.0,970709.0,C***
+281.0,980514.0,C           DEPAM1    IFNE WDEP
+282.0,980514.0,C                     MOVELDEPAM1    WDEP    2
+283.0,980514.0,C                     MOVELDEPAM1    AM1DEP
+284.0,970709.0,C                     ELSE
+285.0,980514.0,C                     MOVEL*BLANKS   AM1DEP
+286.0,970709.0,C                     END
+287.0,970709.0,C*
+288.0,970709.0,C                     MOVE '     '   KCNO
+289.0,970709.0,C                     MOVE 'DC'      KCID
+290.0,980514.0,C                     MOVELDCDAM1    KCNO
+291.0,970709.0,C                     SETOF                     51
+292.0,970709.0,C           KCDE      CHAINRCDE                 51
+293.0,980514.0,C  N51                MOVELABBCDE    AM1DCD
+294.0,970709.0,C*
+295.0,980514.0,C                     MOVELIDTAM1    WDMY
+296.0,980514.0,C                     MOVE IDTAM1    DD
+297.0,900216.0,C                     MOVE WDMY      MM
+298.0,900216.0,C                     MOVELWDMY      YY
+299.0,980514.0,C                     MOVE DMY       IDTAM1
+300.0,900216.0,C*
+301.0,980514.0,C                     MOVELDDTAM1    WDMY
+302.0,980514.0,C                     MOVE DDTAM1    DD
+303.0,900216.0,C                     MOVE WDMY      MM
+304.0,900216.0,C                     MOVELWDMY      YY
+305.0,980514.0,C                     MOVE DMY       DDTAM1
+306.0,980514.0,C                     Z-ADDAMTAM1    AM1AMT
+307.0,980514.0,C                     Z-ADDBALAM1    AM1BAL
+308.0,900216.0,C*
+309.0,980514.0,C           TDOCCD    ADD  BALAM1    TDOCCD
+310.0,980514.0,C           TCUSTR    ADD  BALAM1    TCUSTR
+311.0,980514.0,C           TCUSTP    ADD  BALAM1    TCUSTP
+312.0,980514.0,C           DCDAM1    IFEQ '171'
+313.0,980514.0,C           GTADV     ADD  BALAM1    GTADV
+314.0,900327.0,C                     ELSE
+315.0,980514.0,C           GTREC     ADD  BALAM1    GTREC
+316.0,900327.0,C                     END
+317.0,900216.0,C*
+318.0,900327.0,C   U1                WRITEDTL1
+319.0,900327.0,C   U2                WRITEDTL11
+320.0,900327.0,C*
+321.0,980514.0,C                     MOVE *BLANKS   AM1CTP
+322.0,970709.0,C                     MOVE *BLANKS   CDETNM
+323.0,970709.0,C                     MOVE *BLANKS   CDEENM
+324.0,980514.0,C                     MOVE *BLANKS   CUSTOM
+325.0,980514.0,C                     MOVE *BLANKS   CM1TNM
+326.0,980514.0,C                     MOVE *BLANKS   CM1ENM
+327.0,980514.0,C*                    MOVE *BLANKS   AM1DEP
+328.0,910627.0,C                     SETOF                     55
+329.0,71126.0,C                     SETON                     5758
+330.0,900216.0,C***
+331.0,900216.0,C           END10     TAG
+332.0,900216.0,C***
+333.0,910627.0,CL2 U1 58             WRITEDTL2
+334.0,910627.0,CL2 U2 58             WRITEDTL21
+335.0,900327.0,C*
+336.0,910627.0,CL3 U1 58             WRITEDTL3
+337.0,910627.0,CL3 U2 58             WRITEDTL31
+338.0,900327.0,C*
+339.0,910627.0,CL4 U1 58N55          WRITETOTL1
+340.0,910627.0,CL4 U2 58N55          WRITETOTL11
+341.0,900216.0,C*
+342.0,71126.0,CL5 U1 57             WRITETOTL2
+343.0,71126.0,CL5 U1 57             WRITETOTL3
+344.0,71126.0,CL5 U2 57             WRITETOTL21
+345.0,71126.0,CL5 U2 57             WRITETOTL31
+346.0,71126.0,CL5                   SETOF                     57
+347.0,900216.0,C*
+348.0,50527.0,CLR U1 58             WRITETOTLR
+349.0,50527.0,CLR U2 58             WRITETOTLR1

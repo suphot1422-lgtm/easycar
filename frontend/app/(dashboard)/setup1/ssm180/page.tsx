@@ -1,0 +1,280 @@
+"use client"
+
+import { useState, useEffect, useCallback } from "react"
+import Link from "next/link"
+import { Car, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
+interface FrameNumber {
+  company: string; branch: string; frame_no: string
+  item_no: string | null; model_name: string | null
+  color_code: string | null; color_name: string | null
+  engine_no: string | null; year_model: string | null
+  receive_date: string | null; reg_plate: string | null
+  allocated: string; sold: string; status: string
+}
+
+const emptyForm = (): Partial<FrameNumber> => ({
+  company: "", branch: "", frame_no: "", item_no: "", model_name: "",
+  color_code: "", color_name: "", engine_no: "", year_model: "",
+  receive_date: null, reg_plate: "", allocated: "N", sold: "N", status: "A",
+})
+
+const statusBadge = (allocated: string, sold: string) => {
+  if (sold === "Y") return <Badge variant="outline" className="bg-slate-500/10 text-slate-600 border-none text-[10px] font-semibold">ขายแล้ว</Badge>
+  if (allocated === "Y") return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-none text-[10px] font-semibold">จัดสรรแล้ว</Badge>
+  return <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-none text-[10px] font-semibold">ว่าง</Badge>
+}
+
+export default function SSM180Page() {
+  const [items, setItems] = useState<FrameNumber[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [allocFilter, setAllocFilter] = useState("")
+  const [soldFilter, setSoldFilter] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<FrameNumber | null>(null)
+  const [editTarget, setEditTarget] = useState<FrameNumber | null>(null)
+  const [form, setForm] = useState<Partial<FrameNumber>>(emptyForm())
+  const [error, setError] = useState("")
+  const PAGE_SIZE = 25
+
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
+      if (search) params.set("search", search)
+      if (allocFilter) params.set("allocated", allocFilter)
+      if (soldFilter) params.set("sold", soldFilter)
+      const res = await fetch(`${API}/api/v1/setup1/frame-numbers?${params}`)
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setItems(data.items); setTotal(data.total)
+    } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
+  }, [page, search, allocFilter, soldFilter])
+
+  useEffect(() => { fetchData() }, [fetchData])
+
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
+  const openEdit = (t: FrameNumber) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+  const setF = (k: keyof FrameNumber, v: string) => setForm(f => ({ ...f, [k]: v }))
+
+  const handleSave = async () => {
+    setSaving(true); setError("")
+    try {
+      const url = editTarget
+        ? `${API}/api/v1/setup1/frame-numbers/${editTarget.company}/${editTarget.branch}/${encodeURIComponent(editTarget.frame_no)}`
+        : `${API}/api/v1/setup1/frame-numbers`
+      const res = await fetch(url, {
+        method: editTarget ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || "บันทึกล้มเหลว") }
+      setDialogOpen(false); fetchData()
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : "บันทึกล้มเหลว") }
+    finally { setSaving(false) }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await fetch(`${API}/api/v1/setup1/frame-numbers/${deleteTarget.company}/${deleteTarget.branch}/${encodeURIComponent(deleteTarget.frame_no)}`, { method: "DELETE" })
+      setDeleteTarget(null); fetchData()
+    } catch { setError("ลบข้อมูลล้มเหลว") }
+  }
+
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
+        </Link>
+        <span className="text-muted-foreground/40">/</span>
+        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
+        <span className="text-muted-foreground/40">/</span>
+        <span className="text-xs font-medium">ปรับปรุงรหัสและรายละเอียด Frame No.</span>
+      </div>
+
+      <Card className="border-none shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+              <Car className="h-4.5 w-4.5 text-cyan-500" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-semibold tracking-tight">ปรับปรุงรหัสและรายละเอียด Frame No.</CardTitle>
+              <p className="text-[10px] text-muted-foreground mt-0.5">SSM180 — Frame Number Registry · {total} คัน</p>
+            </div>
+          </div>
+          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่ม Frame No.
+          </Button>
+        </CardHeader>
+
+        <CardContent className="pt-4 space-y-3">
+          <div className="flex gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input placeholder="ค้นหา Frame No., รุ่น, เครื่องยนต์..." className="pl-8 h-8 text-xs" value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }} />
+            </div>
+            <select className="h-8 text-xs border rounded-md px-2 bg-background font-mono" value={allocFilter}
+              onChange={e => { setAllocFilter(e.target.value); setPage(1) }}>
+              <option value="">จัดสรร: ทั้งหมด</option>
+              <option value="Y">จัดสรรแล้ว</option>
+              <option value="N">ยังไม่จัดสรร</option>
+            </select>
+            <select className="h-8 text-xs border rounded-md px-2 bg-background font-mono" value={soldFilter}
+              onChange={e => { setSoldFilter(e.target.value); setPage(1) }}>
+              <option value="">ขาย: ทั้งหมด</option>
+              <option value="Y">ขายแล้ว</option>
+              <option value="N">ยังไม่ขาย</option>
+            </select>
+          </div>
+
+          <div className="rounded-md border overflow-auto max-h-[650px]">
+            <Table className="text-xs">
+              <TableHeader className="bg-muted sticky top-0 z-10">
+                <TableRow>
+                  <TableHead className="font-semibold">Frame No.</TableHead>
+                  <TableHead className="font-semibold">รหัสรุ่น</TableHead>
+                  <TableHead className="font-semibold">ชื่อรุ่น</TableHead>
+                  <TableHead className="font-semibold">สี</TableHead>
+                  <TableHead className="font-semibold">เครื่องยนต์</TableHead>
+                  <TableHead className="font-semibold">ปีรุ่น</TableHead>
+                  <TableHead className="font-semibold">ทะเบียน</TableHead>
+                  <TableHead className="font-semibold text-center">สถานะ</TableHead>
+                  <TableHead className="w-16"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...</TableCell></TableRow>
+                ) : items.length === 0 ? (
+                  <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                ) : items.map((t, idx) => (
+                  <TableRow key={`${t.company}-${t.branch}-${t.frame_no}-${idx}`} className="hover:bg-muted/30 transition-colors">
+                    <TableCell className="font-mono font-semibold text-primary">{t.frame_no}</TableCell>
+                    <TableCell className="font-mono">{t.item_no || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground max-w-[180px] truncate">{t.model_name || "—"}</TableCell>
+                    <TableCell>
+                      {t.color_name && (
+                        <span className="flex items-center gap-1">
+                          {t.color_code && <span className="text-[10px] font-mono text-muted-foreground">[{t.color_code}]</span>}
+                          {t.color_name}
+                        </span>
+                      )}
+                      {!t.color_name && "—"}
+                    </TableCell>
+                    <TableCell className="font-mono">{t.engine_no || "—"}</TableCell>
+                    <TableCell className="font-mono">{t.year_model || "—"}</TableCell>
+                    <TableCell className="font-mono">{t.reg_plate || "—"}</TableCell>
+                    <TableCell className="text-center">{statusBadge(t.allocated, t.sold)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(t)}><Pencil className="h-3 w-3" /></Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(t)}><Trash2 className="h-3 w-3" /></Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total} รายการ</span>
+              <div className="flex items-center gap-1">
+                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                <span className="text-xs px-2">{page}/{totalPages}</span>
+                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-600 text-white"><Car className="h-3.5 w-3.5" /></span>
+              {editTarget ? "แก้ไขข้อมูล Frame No." : "เพิ่ม Frame No. ใหม่"}
+            </DialogTitle>
+            <DialogDescription className="text-xs">SSM180 — บันทึกข้อมูลหมายเลขตัวถัง/ชาสซี</DialogDescription>
+          </DialogHeader>
+          {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1"><Label className="text-xs">รหัสบริษัท *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.company||""} onChange={e=>setF("company",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสสาขา *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.branch||""} onChange={e=>setF("branch",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">Frame No. (หมายเลขตัวถัง) *</Label>
+              <Input className="h-8 text-xs font-mono" value={form.frame_no||""} onChange={e=>setF("frame_no",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสรุ่น</Label>
+              <Input className="h-8 text-xs font-mono" value={form.item_no||""} onChange={e=>setF("item_no",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">ปีรุ่น</Label>
+              <Input className="h-8 text-xs font-mono" value={form.year_model||""} onChange={e=>setF("year_model",e.target.value)} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">ชื่อรุ่น</Label>
+              <Input className="h-8 text-xs" value={form.model_name||""} onChange={e=>setF("model_name",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสสี</Label>
+              <Input className="h-8 text-xs font-mono" value={form.color_code||""} onChange={e=>setF("color_code",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">ชื่อสี</Label>
+              <Input className="h-8 text-xs" value={form.color_name||""} onChange={e=>setF("color_name",e.target.value)} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">หมายเลขเครื่องยนต์</Label>
+              <Input className="h-8 text-xs font-mono" value={form.engine_no||""} onChange={e=>setF("engine_no",e.target.value)} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">ทะเบียนรถ</Label>
+              <Input className="h-8 text-xs font-mono" value={form.reg_plate||""} onChange={e=>setF("reg_plate",e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">จัดสรรให้คำสั่งซื้อ</Label>
+              <select className="h-8 text-xs border rounded-md px-2 w-full bg-background" value={form.allocated||"N"} onChange={e=>setF("allocated",e.target.value)}>
+                <option value="N">ยังไม่จัดสรร</option><option value="Y">จัดสรรแล้ว</option>
+              </select></div>
+            <div className="space-y-1"><Label className="text-xs">สถานะการขาย</Label>
+              <select className="h-8 text-xs border rounded-md px-2 w-full bg-background" value={form.sold||"N"} onChange={e=>setF("sold",e.target.value)}>
+                <option value="N">ยังไม่ขาย</option><option value="Y">ขายแล้ว</option>
+              </select></div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
+              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก</Button>
+            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
+              {saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteTarget} onOpenChange={()=>setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
+            <DialogDescription className="text-xs">ต้องการลบ Frame No. <strong>{deleteTarget?.frame_no}</strong>?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

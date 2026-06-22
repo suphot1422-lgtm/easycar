@@ -1,0 +1,18 @@
+[
+  {
+    "column_name": "EHCUST",
+    "data_type": "CHAR",
+    "length": 12,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(12)"
+  },
+  {
+    "column_name": "EHCNAM",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  }
+]

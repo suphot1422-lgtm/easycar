@@ -1,0 +1,172 @@
+[2026-06-17 14:24:34] ============================================================
+[2026-06-17 14:24:34] AS400 -> PostgreSQL Migration (READ-ONLY from AS400)
+[2026-06-17 14:24:34] AS400: 192.168.2.11 / Library: ISZLIB
+[2026-06-17 14:24:34] Output: c:\opSoft\as400
+[2026-06-17 14:24:34] ============================================================
+[2026-06-17 14:24:34] Connecting to AS400...
+[2026-06-17 14:24:34] AS400 connected OK
+[2026-06-17 14:24:34] Connecting to PostgreSQL...
+[2026-06-17 14:24:34] PostgreSQL schema 'as400' ready
+[2026-06-17 14:24:35] Found 38 Physical tables in ISZLIB
+[2026-06-17 14:24:35] 
+[1/38] Processing: APSRC
+[2026-06-17 14:24:36]   [OK] APSRC: 869 rows -> c:\opSoft\as400\APSRC.csv
+[2026-06-17 14:24:37]   [PG] Imported 869 rows into as400."APSRC"
+[2026-06-17 14:24:37] 
+[2/38] Processing: ARSRC
+[2026-06-17 14:24:37]   [OK] ARSRC: 349 rows -> c:\opSoft\as400\ARSRC.csv
+[2026-06-17 14:24:37]   [PG] Imported 349 rows into as400."ARSRC"
+[2026-06-17 14:24:37] 
+[3/38] Processing: AUTSRC
+[2026-06-17 14:24:37]   [OK] AUTSRC: 819 rows -> c:\opSoft\as400\AUTSRC.csv
+[2026-06-17 14:24:37]   [PG] Imported 819 rows into as400."AUTSRC"
+[2026-06-17 14:24:37] 
+[4/38] Processing: BIKAM3B
+[2026-06-17 14:24:43]   [OK] BIKAM3B: 31672 rows -> c:\opSoft\as400\BIKAM3B.csv
+[2026-06-17 14:24:49]   [PG] Imported 31672 rows into as400."BIKAM3B"
+[2026-06-17 14:24:49] 
+[5/38] Processing: CARSRC
+[2026-06-17 14:24:50]   [OK] CARSRC: 6720 rows -> c:\opSoft\as400\CARSRC.csv
+[2026-06-17 14:24:50]   [PG] Imported 6720 rows into as400."CARSRC"
+[2026-06-17 14:24:50] 
+[6/38] Processing: CUSSRC
+[2026-06-17 14:24:51]   [OK] CUSSRC: 14 rows -> c:\opSoft\as400\CUSSRC.csv
+[2026-06-17 14:24:51]   [PG] Imported 14 rows into as400."CUSSRC"
+[2026-06-17 14:24:51] 
+[7/38] Processing: DAYSRC
+[2026-06-17 14:24:51]   [OK] DAYSRC: 45 rows -> c:\opSoft\as400\DAYSRC.csv
+[2026-06-17 14:24:51]   [PG] Imported 45 rows into as400."DAYSRC"
+[2026-06-17 14:24:51] 
+[8/38] Processing: DOCSRC
+[2026-06-17 14:24:51]   [OK] DOCSRC: 1265 rows -> c:\opSoft\as400\DOCSRC.csv
+[2026-06-17 14:24:51]   [PG] Imported 1265 rows into as400."DOCSRC"
+[2026-06-17 14:24:51] 
+[9/38] Processing: GLSRC
+[2026-06-17 14:24:51]   [OK] GLSRC: 14 rows -> c:\opSoft\as400\GLSRC.csv
+[2026-06-17 14:24:51]   [PG] Imported 14 rows into as400."GLSRC"
+[2026-06-17 14:24:51] 
+[10/38] Processing: GLSRCB
+[2026-06-17 14:24:52]   [OK] GLSRCB: 14 rows -> c:\opSoft\as400\GLSRCB.csv
+[2026-06-17 14:24:52]   [PG] Imported 14 rows into as400."GLSRCB"
+[2026-06-17 14:24:52] 
+[11/38] Processing: IDEASRC
+[2026-06-17 14:24:52]   [OK] IDEASRC: 703 rows -> c:\opSoft\as400\IDEASRC.csv
+[2026-06-17 14:24:52]   [PG] Imported 703 rows into as400."IDEASRC"
+[2026-06-17 14:24:52] 
+[12/38] Processing: IDEASRCB
+[2026-06-17 14:24:52]   [OK] IDEASRCB: 703 rows -> c:\opSoft\as400\IDEASRCB.csv
+[2026-06-17 14:24:52]   [PG] Imported 703 rows into as400."IDEASRCB"
+[2026-06-17 14:24:52] 
+[13/38] Processing: INVSRC
+[2026-06-17 14:24:53]   [OK] INVSRC: 95 rows -> c:\opSoft\as400\INVSRC.csv
+[2026-06-17 14:24:53]   [PG] Imported 95 rows into as400."INVSRC"
+[2026-06-17 14:24:53] 
+[14/38] Processing: INVSRC1
+[2026-06-17 14:24:53]   [OK] INVSRC1: 95 rows -> c:\opSoft\as400\INVSRC1.csv
+[2026-06-17 14:24:53]   [PG] Imported 95 rows into as400."INVSRC1"
+[2026-06-17 14:24:53] 
+[15/38] Processing: KBSRC
+[2026-06-17 14:24:53]   [OK] KBSRC: 18 rows -> c:\opSoft\as400\KBSRC.csv
+[2026-06-17 14:24:53]   [PG] Imported 18 rows into as400."KBSRC"
+[2026-06-17 14:24:53] 
+[16/38] Processing: KBSRC1
+[2026-06-17 14:24:54]   [OK] KBSRC1: 1060 rows -> c:\opSoft\as400\KBSRC1.csv
+[2026-06-17 14:24:54]   [PG] Imported 1060 rows into as400."KBSRC1"
+[2026-06-17 14:24:54] 
+[17/38] Processing: MNUSRC
+[2026-06-17 14:24:54]   [OK] MNUSRC: 260 rows -> c:\opSoft\as400\MNUSRC.csv
+[2026-06-17 14:24:54]   [PG] Imported 260 rows into as400."MNUSRC"
+[2026-06-17 14:24:54] 
+[18/38] Processing: MNUSRC1
+[2026-06-17 14:24:54]   [OK] MNUSRC1: 260 rows -> c:\opSoft\as400\MNUSRC1.csv
+[2026-06-17 14:24:54]   [PG] Imported 260 rows into as400."MNUSRC1"
+[2026-06-17 14:24:54] 
+[19/38] Processing: MONSRC
+[2026-06-17 14:24:55]   [OK] MONSRC: 198 rows -> c:\opSoft\as400\MONSRC.csv
+[2026-06-17 14:24:55]   [PG] Imported 198 rows into as400."MONSRC"
+[2026-06-17 14:24:55] 
+[20/38] Processing: PAYSRC
+[2026-06-17 14:24:55]   [OK] PAYSRC: 14 rows -> c:\opSoft\as400\PAYSRC.csv
+[2026-06-17 14:24:55]   [PG] Imported 14 rows into as400."PAYSRC"
+[2026-06-17 14:24:55] 
+[21/38] Processing: PAYSRC1
+[2026-06-17 14:24:55]   [OK] PAYSRC1: 14 rows -> c:\opSoft\as400\PAYSRC1.csv
+[2026-06-17 14:24:55]   [PG] Imported 14 rows into as400."PAYSRC1"
+[2026-06-17 14:24:55] 
+[22/38] Processing: PMTSRC
+[2026-06-17 14:24:55]   [OK] PMTSRC: 14 rows -> c:\opSoft\as400\PMTSRC.csv
+[2026-06-17 14:24:56]   [PG] Imported 14 rows into as400."PMTSRC"
+[2026-06-17 14:24:56] 
+[23/38] Processing: PURSRC
+[2026-06-17 14:24:56]   [OK] PURSRC: 14 rows -> c:\opSoft\as400\PURSRC.csv
+[2026-06-17 14:24:56]   [PG] Imported 14 rows into as400."PURSRC"
+[2026-06-17 14:24:56] 
+[24/38] Processing: PURSRC1
+[2026-06-17 14:24:56]   [OK] PURSRC1: 14 rows -> c:\opSoft\as400\PURSRC1.csv
+[2026-06-17 14:24:56]   [PG] Imported 14 rows into as400."PURSRC1"
+[2026-06-17 14:24:56] 
+[25/38] Processing: QCLSRC
+[2026-06-17 14:24:56]   [OK] QCLSRC: 173 rows -> c:\opSoft\as400\QCLSRC.csv
+[2026-06-17 14:24:56]   [PG] Imported 173 rows into as400."QCLSRC"
+[2026-06-17 14:24:56] 
+[26/38] Processing: QQRYOUT92
+[2026-06-17 14:24:57]   [OK] QQRYOUT92: 48 rows -> c:\opSoft\as400\QQRYOUT92.csv
+[2026-06-17 14:24:57]   [PG] Imported 48 rows into as400."QQRYOUT92"
+[2026-06-17 14:24:57] 
+[27/38] Processing: QTASRC
+[2026-06-17 14:24:57]   [OK] QTASRC: 2035 rows -> c:\opSoft\as400\QTASRC.csv
+[2026-06-17 14:24:57]   [PG] Imported 2035 rows into as400."QTASRC"
+[2026-06-17 14:24:57] 
+[28/38] Processing: RECSRC
+[2026-06-17 14:24:57]   [OK] RECSRC: 488 rows -> c:\opSoft\as400\RECSRC.csv
+[2026-06-17 14:24:57]   [PG] Imported 488 rows into as400."RECSRC"
+[2026-06-17 14:24:57] 
+[29/38] Processing: REDSRC
+[2026-06-17 14:24:58]   [OK] REDSRC: 18 rows -> c:\opSoft\as400\REDSRC.csv
+[2026-06-17 14:24:58]   [PG] Imported 18 rows into as400."REDSRC"
+[2026-06-17 14:24:58] 
+[30/38] Processing: REFSRC
+[2026-06-17 14:24:58]   [OK] REFSRC: 14 rows -> c:\opSoft\as400\REFSRC.csv
+[2026-06-17 14:24:58]   [PG] Imported 14 rows into as400."REFSRC"
+[2026-06-17 14:24:58] 
+[31/38] Processing: REGSRC
+[2026-06-17 14:24:58]   [OK] REGSRC: 1331 rows -> c:\opSoft\as400\REGSRC.csv
+[2026-06-17 14:24:58]   [PG] Imported 1331 rows into as400."REGSRC"
+[2026-06-17 14:24:58] 
+[32/38] Processing: ROUTSRC
+[2026-06-17 14:24:59]   [OK] ROUTSRC: 753 rows -> c:\opSoft\as400\ROUTSRC.csv
+[2026-06-17 14:24:59]   [PG] Imported 753 rows into as400."ROUTSRC"
+[2026-06-17 14:24:59] 
+[33/38] Processing: SALSRC
+[2026-06-17 14:24:59]   [OK] SALSRC: 371 rows -> c:\opSoft\as400\SALSRC.csv
+[2026-06-17 14:24:59]   [PG] Imported 371 rows into as400."SALSRC"
+[2026-06-17 14:24:59] 
+[34/38] Processing: SERVSRC
+[2026-06-17 14:24:59]   [OK] SERVSRC: 891 rows -> c:\opSoft\as400\SERVSRC.csv
+[2026-06-17 14:24:59]   [PG] Imported 891 rows into as400."SERVSRC"
+[2026-06-17 14:24:59] 
+[35/38] Processing: SETSRC
+[2026-06-17 14:25:00]   [OK] SETSRC: 1717 rows -> c:\opSoft\as400\SETSRC.csv
+[2026-06-17 14:25:00]   [PG] Imported 1717 rows into as400."SETSRC"
+[2026-06-17 14:25:00] 
+[36/38] Processing: STOCKSRC
+[2026-06-17 14:25:00]   [OK] STOCKSRC: 216 rows -> c:\opSoft\as400\STOCKSRC.csv
+[2026-06-17 14:25:00]   [PG] Imported 216 rows into as400."STOCKSRC"
+[2026-06-17 14:25:00] 
+[37/38] Processing: ZSRCO
+[2026-06-17 14:25:01]   [OK] ZSRCO: 10703 rows -> c:\opSoft\as400\ZSRCO.csv
+[2026-06-17 14:25:01]   [PG] Imported 10703 rows into as400."ZSRCO"
+[2026-06-17 14:25:01] 
+[38/38] Processing: ZSRC1
+[2026-06-17 14:25:02]   [OK] ZSRC1: 10703 rows -> c:\opSoft\as400\ZSRC1.csv
+[2026-06-17 14:25:03]   [PG] Imported 10703 rows into as400."ZSRC1"
+[2026-06-17 14:25:03] 
+============================================================
+[2026-06-17 14:25:03] MIGRATION COMPLETE
+[2026-06-17 14:25:03]   Success:  38 tables
+[2026-06-17 14:25:03]   Empty:    0 tables (created, no data)
+[2026-06-17 14:25:03]   Errors:   0 tables
+[2026-06-17 14:25:03] 
+CSV files saved to: c:\opSoft\as400
+[2026-06-17 14:25:03] Log file: c:\opSoft\as400\export_log.txt
+[2026-06-17 14:25:03] ============================================================

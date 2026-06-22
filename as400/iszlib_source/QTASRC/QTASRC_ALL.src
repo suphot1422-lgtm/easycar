@@ -1,0 +1,2035 @@
+     H                                                                    QTM110
+     F****************************************************************          
+     F*       Program Name   -  QTM110                               *          
+     F*       Written By     -  S. Chuenprasert                      *          
+     F****************************************************************          
+     FQTM110S CF  E                    WORKSTN                                  
+     F                                        RRN04 KSFILE SFL04                
+     FBIKQM101UF  E           K        DISK                      A              
+     FBIKQM201UF  E           K        DISK                      A              
+     FBIKQM301UF  E           K        DISK                      A              
+     FBIKQT201UF  E           K        DISK                      A              
+     F*                                                                         
+     FBIKCDE03IF  E           K        DISK                                     
+     FBIKCT101IF  E           K        DISK                                     
+     FBIKNB101UF  E           K        DISK                                     
+     E                    ADCD        8  3                                      
+     E                    NB1        12  6 0                                    
+     I*                                                                         
+     I            DS                                                            
+     I                                        1   60ACPDTE                      
+     I                                        1   20ACPDD                       
+     I                                        3   40ACPMM                       
+     I                                        5   60ACPYY                       
+     I*                                                                         
+     I                                        7  120SYSDTE                      
+     I                                        7   80SYSYY                       
+     I                                        9  100SYSMM                       
+     I                                       11  120SYSDD                       
+     I            DS                                                            
+     I                                        1  72 NB1                         
+     I                                        1   60N01NB1                      
+     I                                        7  120N02NB1                      
+     I                                       13  180N03NB1                      
+     I                                       19  240N04NB1                      
+     I                                       25  300N05NB1                      
+     I                                       31  360N06NB1                      
+     I                                       37  420N07NB1                      
+     I                                       43  480N08NB1                      
+     I                                       49  540N09NB1                      
+     I                                       55  600N10NB1                      
+     I                                       61  660N11NB1                      
+     I                                       67  720N12NB1                      
+     I            DS                                                            
+     I                                        1  10 DNO@                        
+     I                                        1   3 DCD#                        
+     I                                        4   4 HIF@                        
+     I                                        5  10 SDNO@                       
+     I              '*** Total  '         C         COMMNT                      
+     C*               +----------------+                                        
+     C*               ¦   KEY  FIELD   ¦                                        
+     C*               +----------------+                                        
+     C           KRCDE     KLIST                                                
+     C                     KFLD           KFMT    1                             
+     C                     KFLD           KCID    2                             
+     C                     KFLD           KCNO    5                             
+     C*                                                                         
+     C           KRQM1     KLIST                                                
+     C                     KFLD           KEXP    2                             
+     C                     KFLD           KYAR    40                            
+     C                     KFLD           KCAT    5                             
+     C                     KFLD           KARE    1                             
+     C*                                                                         
+     C           KRQM2     KLIST                                                
+     C                     KFLD           KYAR    40                            
+     C                     KFLD           KDCD    3                             
+     C                     KFLD           KDNO    60                            
+     C                     KFLD           KSEQ    30                            
+     C           KRQM3     KLIST                                                
+     C                     KFLD           KEXP    2                             
+     C                     KFLD           KYAR    40                            
+     C                     KFLD           KCAT    5                             
+     C                     KFLD           KARE    1                             
+     C           KRQT2     KLIST                                                
+     C                     KFLD           KYAR    40                            
+     C                     KFLD           KDCD    3                             
+     C                     KFLD           KDNO    60                            
+     C                     KFLD           KSEQ    30                            
+     C*                                                                         
+     C           KNB1      KLIST                                                
+     C                     KFLD           KYAR#   20                            
+     C                     KFLD           KCMP    2                             
+     C                     KFLD           KDCD    3                             
+     C*                 *******************                                     
+     C*                 *   PARAMETER    **                                     
+     C*                 *******************                                     
+     C           CHKDMY    PLIST                                                
+     C                     PARM           DTE     60                            
+     C                     PARM           ERR#    1                             
+     C******************************************************                    
+     C*              M A I N    P R O G R A M              *                    
+     C******************************************************                    
+     C                     MOVE '00'      RPGSTS  2                             
+     C           *IN03     DOWEQ'0'                        <----+               
+     C           RPGSTS    CASEQ'00'      RTN000           <--+ |               
+     C           RPGSTS    CASEQ'01'      RTN001              | |               
+     C           RPGSTS    CASEQ'02'      RTN002              | |               
+     C           RPGSTS    CASEQ'07'      RTN007              | |               
+     C           RPGSTS    CASEQ'03'      RTN003              | |               
+     C           RPGSTS    CASEQ'05'      RTN005              | |               
+     C           RPGSTS    CASEQ'04'      RTN004              | |               
+     C                     ENDCS                           <--+ |               
+     C                     ENDDO                           <----+               
+     C                     SETON                     LR                         
+     C*================================================================         
+     C*          RPGSTS = '00'     D I S P L Y   H E A D E R                    
+     C*================================================================         
+     C           RTN000    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     Z-ADD0         CHKRRN  20                            
+     C                     MOVE 'N'       UPDSFL  1                             
+     C                     MOVE 'Y'       FIRST   1                             
+     C                     MOVE '01'      RPGSTS                                
+     C                     WRITEDSPHDR                                          
+     C                     CLEARSCRN01                                          
+     C                     CLEARSCRN02                                          
+     C                     CLEARSCRN03                                          
+     C                     CLEARSCRN04                                          
+     C                     CLEARSCRN05                                          
+     C                     CLEARSCRN06                                          
+     C                     CLEARSCRN07                                          
+     C                     CLEARHELP01                                          
+     C                     MOVEA'110'     ADCD,1                                
+     C                     MOVEA'120'     ADCD,2                                
+     C                     MOVEA'210'     ADCD,3                                
+     C                     MOVEA'220'     ADCD,4                                
+     C                     MOVEA'230'     ADCD,5                                
+     C                     MOVEA'240'     ADCD,6                                
+     C                     MOVEA'250'     ADCD,7                                
+     C                     MOVEA'310'     ADCD,8                                
+     C                     ENDSR                                                
+     C*============================================================             
+     C*          RPGSTS = '01'   Accept Export Code & Year        *             
+     C*============================================================             
+     C           RTN001    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     SETOF                     216061                     
+     C           ACP001    TAG                                                  
+     C                     EXFMTSCRN01                                          
+     C           *IN03     IFEQ '1'                        <--+                 
+     C                     GOTO EXT001                        |                 
+     C                     ENDIF                           <--+                 
+     C           PERD#     IFLT 1                          <--+                 
+     C           PERD#     ORGT 12                            |                 
+     C                     SETON                     2160     |                 
+     C                     MOVE '0064'    MSG#                |                 
+     C                     GOTO ACP001                        |                 
+     C                     ENDIF                           <--+                 
+     C           YAR#      IFEQ *ZEROS                     <--+                 
+     C                     SETON                     2161     |                 
+     C                     MOVE '0235'    MSG#                |                 
+     C                     GOTO ACP001                        |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     2161     |                 
+     C                     ENDIF                           <--+                 
+     C                     MOVE '02'      RPGSTS                                
+     C                     WRITESCRN01                                          
+     C           EXT001    TAG                                                  
+     C                     ENDSR                                                
+     C*===========================================================*             
+     C*          RPGSTS = '02'   Accept Category Code & Area Code *             
+     C*===========================================================*             
+     C           RTN002    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     SETOF                     216162                     
+     C                     SETOF                     12                         
+     C           ACP002    TAG                                                  
+     C                     EXFMTSCRN02                                          
+     C           *IN03     IFEQ '1'                        <--+                 
+     C                     GOTO EXT002                        |                 
+     C                     ENDIF                           <--+                 
+     C           *IN05     IFEQ '1'                        <--+                 
+     C                     MOVE '07'      RPGSTS              |                 
+     C                     GOTO EXT002                        |                 
+     C                     ENDIF                           <--+                 
+     C           *IN28     IFEQ '1'                        <--+                 
+     C                     GOTO HLP001                        |                 
+     C                     ENDIF                           <--+                 
+     C*** Category Code                                                         
+     C                     SETON                     2161                       
+     C                     Z-ADD1         I       20                            
+     C           1         DO   8         I                <----+               
+     C           DCD#      IFEQ ADCD,I                     <--+ |               
+     C                     MOVEAADCD,I    DCD#                | |               
+     C                     SETOF                     2161     | |               
+     C                     LEAVE                              | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDDO                           <----+               
+     C                     Z-ADDYAR#      KYAR#                                 
+     C                     MOVELCMP#      KCMP                                  
+     C                     MOVELDCD#      KDCD                                  
+     C           KNB1      CHAINRNB1                 5151                       
+     C  N51                UPDATRNB1                                            
+     C           *IN51     IFEQ '1'                        <----+               
+     C                     SETON                     2163       |               
+     C                     Z-ADD999999    DNO#                  |               
+     C                     ELSE                                 |               
+     C                     Z-ADDPERD#     WI      20            |               
+     C                     Z-ADDNB1,WI    DNO#                  |               
+     C           DNO#      ADD  1         DNO#                  |               
+     C                     ENDIF                           <----+               
+     C           DNO#      IFEQ *ZEROS                     <--+                 
+     C                     SETON                     2162     |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     62       |                 
+     C                     ENDIF                           <--+                 
+     C                     SELEC                           <--+                 
+     C           *IN61     WHEQ '1'                           |                 
+     C                     MOVE '0046'    MSG#                |                 
+     C                     GOTO ACP002                        |                 
+     C           *IN62     WHEQ '1'                           |                 
+     C                     MOVE '0030'    MSG#                |                 
+     C                     GOTO ACP002                        |                 
+     C                     ENDSL                           <--+                 
+     C                     SETOF                     216162                     
+     C*                                                                         
+     C                     EXSR CLRCDE                                          
+     C                     MOVE 'DC'      KCID                                  
+     C                     MOVELDCD#      KCNO                                  
+     C           KRCDE     CHAINRCDE                 51                         
+     C   51                MOVE *BLANKS   TNMCDE                                
+     C                     MOVELTNMCDE    DCDTNM                                
+     C                     MOVE '03'      RPGSTS                                
+     C                     WRITESCRN02                                          
+     C                     GOTO EXT002                                          
+     C           HLP001    TAG                                                  
+     C                     EXFMTHELP01                                          
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP002                        |                 
+     C                     ENDIF                           <--+                 
+     C           EXT002    TAG                                                  
+     C                     ENDSR                                                
+     C*===========================================================*             
+     C*          RPGSTS = '03'   Accept Category Code & Area Code *             
+     C*===========================================================*             
+     C           RTN003    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     SETOF                     216162                     
+     C           ACP003    TAG                                                  
+     C                     EXFMTSCRN03                                          
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVE '02'      RPGSTS              |                 
+     C                     GOTO EXT003                        |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDIDT#      DTE                                   
+     C                     CALL 'CHKDAY'  CHKDMY                                
+     C           ERR#      IFEQ 'E'                        <--+                 
+     C                     SETON                     2161     |                 
+     C                     MOVE '0099'    MSG#                |                 
+     C                     GOTO ACP003                        |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     2161     |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ '230'                      <--+                 
+     C                     MOVE '05'      RPGSTS              |                 
+     C                     GOTO EXT003                        |                 
+     C                     END                             <--+                 
+     C** Update Bikqm2(Idtqm1,Desqm2)                                           
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVE DCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQM2     SETLLRQM2                 51                         
+     C           *IN51     DOWEQ'0'                        <----+               
+     C                     READ RQM2                     51     |               
+     C           *IN51     IFEQ '0'                        <--+ |               
+     C           KYAR      ANDEQYARQM2                        | |               
+     C           KDCD      ANDEQDCDQM2                        | |               
+     C           KDNO      ANDEQDNOQM2                        | |               
+     C                     Z-ADDIDT#      ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    IDTQM2              | |               
+     C                     MOVE DES#      DESQM2              | |               
+     C                     MOVELINV#      INVQM2              | |               
+     C                     Z-ADDINVDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    INDQM2              | |               
+     C                     MOVELCUST#     CNOQM2              | |               
+     C                     MOVELFORM#     FOMQM2              | |               
+     C                     MOVELVISA#     VISQM2              | |               
+     C                     Z-ADDVISDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    VIDQM2              | |               
+     C                     UPDATRQM2                          | |               
+     C                     ELSE                               | |               
+     C                     LEAVE                              | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDDO                           -----+               
+     C                     UNLCKBIKQM201                                        
+     C**                                                                        
+     C           DCD#      IFEQ ADCD,8                     <------+             
+     C                     EXSR CLRKEY                            |             
+     C                     CLEARRQM2                              |             
+     C                     Z-ADDYAR#      KYAR                    |             
+     C                     MOVE '311'     KDCD                    |             
+     C                     Z-ADDDNO#      KDNO                    |             
+     C           KRQM2     SETLLRQM2                 51           |             
+     C           *IN51     DOWEQ'0'                        <----+ |             
+     C                     READ RQM2                     51     | |             
+     C           *IN51     IFEQ '0'                        <--+ | |             
+     C           KYAR      ANDEQYARQM2                        | | |             
+     C           KDCD      ANDEQDCDQM2                        | | |             
+     C           KDNO      ANDEQDNOQM2                        | | |             
+     C                     Z-ADDIDT#      ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    IDTQM2              | | |             
+     C                     MOVE DES#      DESQM2              | | |             
+     C                     MOVELINV#      INVQM2              | | |             
+     C                     Z-ADDINVDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    INDQM2              | | |             
+     C                     MOVELCUST#     CNOQM2              | | |             
+     C                     MOVELFORM#     FOMQM2              | | |             
+     C                     MOVELVISA#     VISQM2              | | |             
+     C                     Z-ADDVISDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    VIDQM2              | | |             
+     C                     UPDATRQM2                          | | |             
+     C                     ELSE                               | | |             
+     C                     LEAVE                              | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ENDDO                           <----+ |             
+     C                     ENDIF                           <------+             
+     C                     UNLCKBIKQM201                                        
+     C** Update Bikqt2(Idtqt2,Desqt2)                                           
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELDCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQT2     SETLLRQT2                 51                         
+     C           *IN51     DOWEQ'0'                        <----+               
+     C                     READ RQT2                     51     |               
+     C           *IN51     IFEQ '0'                        <--+ |               
+     C           KYAR      ANDEQYARQT2                        | |               
+     C           KDCD      ANDEQDCDQT2                        | |               
+     C           KDNO      ANDEQDNOQT2                        | |               
+     C                     Z-ADDIDT#      ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    IDTQT2              | |               
+     C                     MOVE DES#      DESQT2              | |               
+     C                     MOVELINV#      INVQT2              | |               
+     C                     Z-ADDINVDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    INDQT2              | |               
+     C                     MOVELCUST#     CNOQT2              | |               
+     C                     MOVELFORM#     FOMQT2              | |               
+     C                     MOVELVISA#     VISQT2              | |               
+     C                     Z-ADDVISDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    VIDQT2              | |               
+     C                     UPDATRQT2                          | |               
+     C                     ELSE                               | |               
+     C                     LEAVE                              | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDDO                           <----+               
+     C                     UNLCKBIKQT201                                        
+     C           DCD#      IFEQ ADCD,8                     <------+             
+     C                     EXSR CLRKEY                            |             
+     C                     CLEARRQT2                              |             
+     C                     Z-ADDYAR#      KYAR                    |             
+     C                     MOVE '311'     KDCD                    |             
+     C                     Z-ADDDNO#      KDNO                    |             
+     C           KRQT2     SETLLRQT2                 51           |             
+     C           *IN51     DOWEQ'0'                        <----+ |             
+     C                     READ RQT2                     51     | |             
+     C           *IN51     IFEQ '0'                        <--+ | |             
+     C           KYAR      ANDEQYARQT2                        | | |             
+     C           KDCD      ANDEQDCDQT2                        | | |             
+     C           KDNO      ANDEQDNOQT2                        | | |             
+     C                     Z-ADDIDT#      ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    IDTQT2              | | |             
+     C                     MOVE DES#      DESQT2              | | |             
+     C                     MOVELINV#      INVQT2              | | |             
+     C                     Z-ADDINVDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    INDQT2              | | |             
+     C                     MOVELCUST#     CNOQT2              | | |             
+     C                     MOVELFORM#     FOMQT2              | | |             
+     C                     MOVELVISA#     VISQT2              | | |             
+     C                     Z-ADDVISDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    VIDQT2              | | |             
+     C                     UPDATRQT2                          | | |             
+     C                     ELSE                               | | |             
+     C                     LEAVE                              | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ENDDO                           <----+ |             
+     C                     ENDIF                           <------+             
+     C                     UNLCKBIKQT201                                        
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVELFEP#      EXPQT2              |                 
+     C                     ELSE                               |                 
+     C                     MOVELTEP#      EXPQT2              |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVE '04'      RPGSTS                                
+     C*                                                                         
+     C           EXT003    TAG                                                  
+     C                     ENDSR                                                
+     C*===========================================================*             
+     C*          RPGSTS = '05'   Accept Category Code & Area Code *             
+     C*===========================================================*             
+     C           RTN005    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     SETOF                     216162                     
+     C           ACP005    TAG                                                  
+     C                     EXFMTSCRN06                                          
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVE '03'      RPGSTS              |                 
+     C                     GOTO EXT005                        |                 
+     C                     ENDIF                           <--+                 
+     C           INV#      IFEQ *BLANKS                    <--+                 
+     C                     SETON                     2161     |                 
+     C                     MOVE '0235'    MSG#                |                 
+     C                     GOTO ACP005                        |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     2161     |                 
+     C                     ENDIF                           <--+                 
+     C** Update Bikqm2(Idtqm1,Desqm2)                                           
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVE DCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQM2     SETLLRQM2                 51                         
+     C           *IN51     DOWEQ'0'                        <----+               
+     C                     READ RQM2                     51     |               
+     C           *IN51     IFEQ '0'                        <--+ |               
+     C           KYAR      ANDEQYARQM2                        | |               
+     C           KDCD      ANDEQDCDQM2                        | |               
+     C           KDNO      ANDEQDNOQM2                        | |               
+     C                     Z-ADDIDT#      ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    IDTQM2              | |               
+     C                     MOVE DES#      DESQM2              | |               
+     C                     MOVELINV#      INVQM2              | |               
+     C                     Z-ADDINVDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    INDQM2              | |               
+     C                     MOVELCUST#     CNOQM2              | |               
+     C                     MOVELFORM#     FOMQM2              | |               
+     C                     MOVELVISA#     VISQM2              | |               
+     C                     Z-ADDVISDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    VIDQM2              | |               
+     C                     UPDATRQM2                          | |               
+     C                     ELSE                               | |               
+     C                     LEAVE                              | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDDO                           <----+               
+     C                     UNLCKBIKQM201                                        
+     C**                                                                        
+     C           DCD#      IFEQ ADCD,8                     <------+             
+     C                     EXSR CLRKEY                            |             
+     C                     CLEARRQM2                              |             
+     C                     Z-ADDYAR#      KYAR                    |             
+     C                     MOVE '311'     KDCD                    |             
+     C                     Z-ADDDNO#      KDNO                    |             
+     C           KRQM2     SETLLRQM2                 51           |             
+     C           *IN51     DOWEQ'0'                        <----+ |             
+     C                     READ RQM2                     51     | |             
+     C           *IN51     IFEQ '0'                        <--+ | |             
+     C           KYAR      ANDEQYARQM2                        | | |             
+     C           KDCD      ANDEQDCDQM2                        | | |             
+     C           KDNO      ANDEQDNOQM2                        | | |             
+     C                     Z-ADDIDT#      ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    IDTQM2              | | |             
+     C                     MOVE DES#      DESQM2              | | |             
+     C                     MOVELINV#      INVQM2              | | |             
+     C                     Z-ADDINVDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    INDQM2              | | |             
+     C                     MOVELCUST#     CNOQM2              | | |             
+     C                     MOVELFORM#     FOMQM2              | | |             
+     C                     MOVELVISA#     VISQM2              | | |             
+     C                     Z-ADDVISDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    VIDQM2              | | |             
+     C                     UPDATRQM2                          | | |             
+     C                     ELSE                               | | |             
+     C                     LEAVE                              | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ENDDO                           <----+ |             
+     C                     ENDIF                           <------+             
+     C                     UNLCKBIKQM201                                        
+     C** Update Bikqt2(Idtqt2,Desqt2)                                           
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELDCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQT2     SETLLRQT2                 51                         
+     C           *IN51     DOWEQ'0'                        <----+               
+     C                     READ RQT2                     51     |               
+     C           *IN51     IFEQ '0'                        <--+ |               
+     C           KYAR      ANDEQYARQT2                        | |               
+     C           KDCD      ANDEQDCDQT2                        | |               
+     C           KDNO      ANDEQDNOQT2                        | |               
+     C                     Z-ADDIDT#      ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    IDTQT2              | |               
+     C                     MOVE DES#      DESQT2              | |               
+     C                     MOVELINV#      INVQT2              | |               
+     C                     Z-ADDINVDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    INDQT2              | |               
+     C                     MOVELCUST#     CNOQT2              | |               
+     C                     MOVELFORM#     FOMQT2              | |               
+     C                     MOVELVISA#     VISQT2              | |               
+     C                     Z-ADDVISDT#    ACPDTE              | |               
+     C                     Z-ADDACPDD     SYSDD               | |               
+     C                     Z-ADDACPMM     SYSMM               | |               
+     C                     Z-ADDACPYY     SYSYY               | |               
+     C                     Z-ADDSYSDTE    VIDQT2              | |               
+     C                     UPDATRQT2                          | |               
+     C                     ELSE                               | |               
+     C                     LEAVE                              | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDDO                           <----+               
+     C                     UNLCKBIKQT201                                        
+     C           DCD#      IFEQ ADCD,8                     <------+             
+     C                     EXSR CLRKEY                            |             
+     C                     CLEARRQT2                              |             
+     C                     Z-ADDYAR#      KYAR                    |             
+     C                     MOVE '311'     KDCD                    |             
+     C                     Z-ADDDNO#      KDNO                    |             
+     C           KRQT2     SETLLRQT2                 51           |             
+     C           *IN51     DOWEQ'0'                        <----+ |             
+     C                     READ RQT2                     51     | |             
+     C           *IN51     IFEQ '0'                        <--+ | |             
+     C           KYAR      ANDEQYARQT2                        | | |             
+     C           KDCD      ANDEQDCDQT2                        | | |             
+     C           KDNO      ANDEQDNOQT2                        | | |             
+     C                     Z-ADDIDT#      ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    IDTQT2              | | |             
+     C                     MOVE DES#      DESQT2              | | |             
+     C                     MOVELINV#      INVQT2              | | |             
+     C                     Z-ADDINVDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    INDQT2              | | |             
+     C                     MOVELCUST#     CNOQT2              | | |             
+     C                     MOVELFORM#     FOMQT2              | | |             
+     C                     MOVELVISA#     VISQT2              | | |             
+     C                     Z-ADDVISDT#    ACPDTE              | | |             
+     C                     Z-ADDACPDD     SYSDD               | | |             
+     C                     Z-ADDACPMM     SYSMM               | | |             
+     C                     Z-ADDACPYY     SYSYY               | | |             
+     C                     Z-ADDSYSDTE    VIDQT2              | | |             
+     C                     UPDATRQT2                          | | |             
+     C                     ELSE                               | | |             
+     C                     LEAVE                              | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ENDDO                           <----+ |             
+     C                     ENDIF                           <------+             
+     C                     UNLCKBIKQT201                                        
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVELFEP#      EXPQT2              |                 
+     C                     ELSE                               |                 
+     C                     MOVELTEP#      EXPQT2              |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVE '04'      RPGSTS                                
+     C*                                                                         
+     C           EXT005    TAG                                                  
+     C                     ENDSR                                                
+     C*===========================================================*             
+     C*          RPGSTS = '04'   Accept Category Code & Area Code *             
+     C*===========================================================*             
+     C           RTN004    BEGSR                                                
+     C                     CLEARSCRN04                                          
+     C                     MOVE 'N'       UPDSFL                                
+     C                     MOVE '-'       HIF@                                  
+     C                     MOVE DNO#      SDNO@                                 
+     C                     MOVELDCDTNM    DNOTNM                                
+     C                     SETON                     8283  SFLDSPCTL            
+     C                     WRITECTL04                                           
+     C                     SETOF                     8283  SFLDSPCTL            
+     C                     Z-ADD0         RRN04                                 
+     C                     Z-ADD0         RRN                                   
+     C                     Z-ADD1         CHKRRN  20                            
+     C                     MOVE 'A'       STS#                                  
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVE DCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQT2     SETLLRQT2                 88                         
+     C           *IN88     DOWEQ'0'                        <------+             
+     C                     READ RQT2                     88       |             
+     C           *IN88     IFEQ '0'                        <----+ |             
+     C           KYAR      ANDEQYARQT2                          | |             
+     C           KDCD      ANDEQDCDQT2                          | |             
+     C           KDNO      ANDEQDNOQT2                          | |             
+     C                     Z-ADDIDT#      ACPDTE                | |             
+     C                     Z-ADDACPDD     SYSDD                 | |             
+     C                     Z-ADDACPMM     SYSMM                 | |             
+     C                     Z-ADDACPYY     SYSYY                 | |             
+     C           IDTQT2    IFNE SYSDTE                     <--+ | |             
+     C                     ITER                               | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ADD  1         RRN                   | |             
+     C                     ADD  1         RRN04                 | |             
+     C                     ADD  1         CHKRRN                | |             
+     C                     Z-ADDSEQQT2    SEQ@                  | |             
+     C                     MOVE STSQT2    STS@                  | |             
+     C                     MOVELCATQT2    CAT@                  | |             
+     C                     MOVE AREQT2    ARE@                  | |             
+     C*                                                         | |             
+     C                     MOVE *BLANKS   CHNCAT                | |             
+     C                     MOVELCATQT2    CHNCAT                | |             
+     C                     EXSR CHNCT1                          | |             
+     C                     MOVELUT1CT1    UT1#                  | |             
+     C                     MOVELUT2CT1    UT2#                  | |             
+     C*                                                         | |             
+     C           QT1QT2    MULT CVTCT1    TOTQTY                | |             
+     C                     ADD  QT2QT2    TOTQTY                | |             
+     C           TOTQTY    DIV  CVTCT1    QT1@                  | |             
+     C                     MVR            QT2@                  | |             
+     C           1         SUBSTDCDQT2:1  CHKDCD                | |             
+     C           CHKDCD    IFEQ '1'                        <--+ | |             
+     C                     MOVELTEPQT2    TEP@                | | |             
+     C                     MOVE *BLANKS   FEP@                | | |             
+     C                     ENDIF                           <--+ | |             
+     C           CHKDCD    IFEQ '2'                        <--+ | |             
+     C                     MOVELFEPQT2    FEP@                | | |             
+     C                     MOVE *BLANKS   TEP@                | | |             
+     C                     ENDIF                           <--+ | |             
+     C           CHKDCD    IFEQ '3'                        <--+ | |             
+     C                     MOVELFEPQT2    FEP@                | | |             
+     C                     MOVELTEPQT2    TEP@                | | |             
+     C                     ENDIF                           <--+ | |             
+     C*                                                         | |             
+     C                     MOVELFEP@      FEP#                  | |             
+     C                     MOVELTEP@      TEP#                  | |             
+     C*                                                         | |             
+     C                     EXSR CLRCDE                          | |             
+     C                     MOVE 'CM'      KCID                  | |             
+     C           FEPQT2    IFEQ *BLANKS                    <--+ | |             
+     C                     MOVELTEPQT2    KCNO                | | |             
+     C                     ELSE                               | | |             
+     C                     MOVELFEPQT2    KCNO                | | |             
+     C                     ENDIF                           <--+ | |             
+     C           KRCDE     CHAINRCDE                 51         | |             
+     C   51                MOVE *BLANKS   TNMCDE                | |             
+     C                     MOVELTNMCDE    EXPTNM                | |             
+     C                     WRITESFL04                           | |             
+     C                     ELSE                              *--+ |             
+     C*                    SETON                     88         | |             
+     C                     LEAVE                                | |             
+     C                     ENDIF                           <----+ |             
+     C                     ENDDO                           <------+             
+     C                     UNLCKBIKQT201                                        
+     C           RRN       IFEQ *ZEROS                     <--+                 
+     C                     Z-ADDCHKRRN    RRN#                |                 
+     C                     Z-ADDCHKRRN    SEQ#                |                 
+     C                     EXSR CLR004                        |                 
+     C                     GOTO ACP004                        |                 
+     C                     ENDIF                           <--+                 
+     C                     MOVE 1         RRN                                   
+     C                     SETON                     8182                       
+     C                     WRITECTL04                                           
+     C                     CLEARSCRN04                                          
+     C                     Z-ADDCHKRRN    RRN#                                  
+     C                     Z-ADDCHKRRN    SEQ#                                  
+     C                     MOVE 'A'       STS#                                  
+     C                     EXSR CLR004                                          
+     C           ACP004    TAG                                                  
+     C                     EXFMTSCRN04                                          
+     C           RRN#      IFNE RRN04                      <--+                 
+     C                     MOVE 'N'       UPDSFL              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN01     IFEQ '1'                        <--+                 
+     C                     Z-ADD0         YAR#                |                 
+     C                     MOVE '00'      RPGSTS              |                 
+     C                     GOTO EXT004                        |                 
+     C                     ENDIF                           <--+                 
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVE '03'      RPGSTS              |                 
+     C                     GOTO EXT004                        |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     Z-ADDRRN#      RRN                                   
+     C           RRN       CHAINSFL04                8888                       
+     C                     Z-ADDRRN#      RRN04                                 
+     C                     Z-ADDRRN#      SEQ@                                  
+     C                     Z-ADDRRN#      SEQ#                                  
+     C           *IN88     IFEQ '0'                        <--+                 
+     C           UPDSFL    ANDEQ'N'                           |                 
+     C                     MOVE STS@      STS#                |                 
+     C                     MOVELCAT@      CAT#                |                 
+     C                     MOVE ARE@      ARE#                |                 
+     C                     MOVELFEP@      FEP#                |                 
+     C                     MOVELTEP@      TEP#                |                 
+     C                     Z-ADDQT1@      QT1#                |                 
+     C                     Z-ADDQT2@      QT2#                |                 
+     C                     MOVE STS@      CHKSTS  1           |                 
+     C                     MOVELCAT@      CHKCAT  5           |                 
+     C                     MOVE ARE@      CHKARE  1           |                 
+     C                     MOVE FEP@      CHKFEP  2           |                 
+     C                     MOVE TEP@      CHKTEP  2           |                 
+     C                     Z-ADDQT1@      CHKQT1  70          |                 
+     C                     Z-ADDQT2@      CHKQT2  40          |                 
+     C                     ENDIF                           <--+                 
+     C*** Check Status                                                          
+     C           *IN88     IFEQ '0'                        <--+                 
+     C           UPDSFL    ANDEQ'Y'                           |                 
+     C           STS@      ANDEQ'I'                           |                 
+     C           STS#      ANDEQ'I'                           |                 
+     C                     SETON                     2161     |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVE STS#      STS@                                  
+     C                     MOVELCAT#      CAT@                                  
+     C                     MOVE ARE#      ARE@                                  
+     C                     MOVELFEP#      FEP@                                  
+     C                     MOVELTEP#      TEP@                                  
+     C                     Z-ADDQT1#      QT1@                                  
+     C                     Z-ADDQT2#      QT2@                                  
+     C                     MOVELUT1CT1    UT1#                                  
+     C                     MOVELUT2CT1    UT2#                                  
+     C*** Category Code                                                         
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C   52                SETON                     2162                       
+     C  N52                SETOF                     62                         
+     C***                                                                       
+     C                     MOVELUT1CT1    UT1#                                  
+     C                     MOVELUT2CT1    UT2#                                  
+     C           CVTCT1    IFEQ 0                          <--+                 
+     C                     Z-ADD1         CVTCT1              |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADD0         TOTQTY 110                            
+     C           QT1#      MULT CVTCT1    TOTQTY                                
+     C                     ADD  QT2#      TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    QT1#                                  
+     C                     MVR            QT2#                                  
+     C                     Z-ADDQT1#      QT1@                                  
+     C                     Z-ADDQT2#      QT2@                                  
+     C*                                                                         
+     C           DCD#      IFEQ ADCD,8                     <--+                 
+     C           FEP#      ANDEQTEP#                          |                 
+     C                     SETON                     216465   |                 
+     C                     SETOF                     41       |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     216465   |                 
+     C                     ENDIF                           <--+                 
+     C*** Export Code                                                           
+     C                     EXSR CLRCDE                                          
+     C                     MOVE 'CM'      KCID                                  
+     C           *IN42     IFEQ '1'                        <--+  '+'            
+     C                     MOVELTEP#      KCNO                |                 
+     C                     ELSE                               |                 
+     C                     MOVELFEP#      KCNO                |                 
+     C                     ENDIF                           <--+                 
+     C           KRCDE     CHAINRCDE                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C           *IN42     ANDEQ'1'                           |                 
+     C                     MOVE *BLANKS   TNMCDE              |                 
+     C                     SETON                     2165     |                 
+     C                     SETOF                     41       |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C           *IN43     ANDEQ'1'                           |                 
+     C                     SETON                     2164     |                 
+     C                     SETOF                     41       |                 
+     C                     MOVE *BLANKS   TNMCDE              |                 
+     C                     ENDIF                           <--+                 
+     C                     MOVELTNMCDE    EXPTNM                                
+     C           DCD#      IFEQ ADCD,8                     <----+               
+     C                     EXSR CLRCDE                          |               
+     C                     MOVE 'CM'      KCID                  |               
+     C                     MOVELTEP#      KCNO                  |               
+     C           KRCDE     CHAINRCDE                 51         |               
+     C           *IN51     IFEQ '1'                        <--+ |               
+     C                     SETON                     2164     | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDIF                           <----+               
+     C*** Area Code                                                             
+     C                     EXSR CLRCDE                                          
+     C                     MOVE 'AR'      KCID                                  
+     C                     MOVELARE#      KCNO                                  
+     C           KRCDE     CHAINRCDE                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     SETON                     2163     |                 
+     C                     SETOF                     41       |                 
+     C                     ELSE                               |                 
+     C                     SETOF                     63       |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     SELEC                           <--+                 
+     C           *IN61     WHEQ '1'                           |                 
+     C                     MOVE '0252'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO ACP004                        |                 
+     C           *IN62     WHEQ '1'                           |                 
+     C                     MOVE '0144'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO ACP004                        |                 
+     C           *IN63     WHEQ '1'                           |                 
+     C                     MOVE '0024'    MSG#                |                 
+     C                     GOTO ACP004                        |                 
+     C           DCD#      WHEQ ADCD,8                        |                 
+     C           *IN64     ANDEQ'1'                           |                 
+     C           *IN65     ANDEQ'1'                           |                 
+     C                     MOVE '0236'    MSG#                |                 
+     C                     GOTO ACP004                        |                 
+     C           *IN64     WHEQ '1'                           |                 
+     C           *IN65     OREQ '1'                           |                 
+     C                     MOVE '0228'    MSG#                |                 
+     C                     GOTO ACP004                        |                 
+     C                     ENDSL                           <--+                 
+     C                     SETOF                     616263                     
+     C                     SETOF                     646521                     
+     C*                                                                         
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     WRITESCRN04                                          
+     C           1         SUBSTDCD#:1    CHKDCD                                
+     C           UPDSFL    IFEQ 'Y'                        <------+             
+     C           *IN88     OREQ '1'                               |             
+     C           STS#      IFEQ 'A'                        <----+ |             
+     C           CHKDCD    IFEQ '2'                        <--+ | |             
+     C           CHKDCD    OREQ '3'                           | | |             
+     C                     SETOF                     21       | | |             
+     C                     EXSR CH1QM1                        | | |             
+     C   21                GOTO ACP004                        | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ENDIF                           <----+ |             
+     C           CHKDCD    IFEQ '3'                        <--+   |             
+     C           UPDSFL    ANDEQ'Y'                           |   |             
+     C                     SETOF                     21       |   |             
+     C                     EXSR CH2QM1                        |   |             
+     C   21                GOTO ACP004                        |   |             
+     C                     ENDIF                           <--+   |             
+     C           STS#      IFEQ 'I'                        <--+   |             
+     C           CHKDCD    ANDEQ'1'                           |   |             
+     C                     SETOF                     21       |   |             
+     C                     EXSR CH1QM1                        |   |             
+     C   21                GOTO ACP004                        |   |             
+     C                     ENDIF                           <--+   |             
+     C                     ENDIF                           <------+             
+     C***  Accept Scrn05                                                        
+     C*          ACP005    TAG                                                  
+     C                     EXFMTSCRN05                                          
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVE 'Y'       UPDSFL              |                 
+     C                     GOTO ACP004                        |                 
+     C                     ENDIF                           <--+                 
+     C*                 +---------------+                                       
+     C*                 ¦  Update File  ¦                                       
+     C*                 +---------------+                                       
+     C           STS#      IFEQ 'A'                        <----+               
+     C           *IN88     ANDEQ'1'                             |               
+     C                     EXSR AD1QM1                          |               
+     C                     EXSR AD1QM3                          |               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C*                    EXSR FRMQM1                        | |               
+     C                     EXSR AD2QM1                        | |               
+     C                     EXSR AD2QM3                        | |               
+     C                     ENDIF                           <--+ |               
+     C           FIRST     IFEQ 'Y'                             |               
+     C                     Z-ADDYAR#      KYAR#            <--+ |               
+     C                     MOVELCMP#      KCMP                | |               
+     C                     MOVELDCD#      KDCD                | |               
+     C           KNB1      CHAINRNB1                 5151     | |               
+     C           *IN51     IFEQ '0'                        <+ | |               
+     C                     Z-ADDPERD#     WI                | | |               
+     C                     ADD  1         NB1,WI            | | |               
+     C                     UPDATRNB1                        | | |               
+     C                     MOVE 'N'       FIRST             | | |               
+     C                     ENDIF                           <+ | |               
+     C                     ENDIF                           <--+ |               
+     C                     GOTO UPDFIL                          |               
+     C                     ENDIF                           <----+               
+     C*                                                                         
+     C           STS#      IFEQ 'I'                        <----+               
+     C           *IN88     ANDEQ'1'                             |               
+     C                     EXSR SU1QM1                          |               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C                     EXSR SU2QM1                        | |               
+     C                     ENDIF                           <--+ |               
+     C                     GOTO UPDFIL                          |               
+     C                     ENDIF                           <----+               
+     C*                                                                         
+     C           STS#      IFEQ 'A'                        <----+               
+     C           CHKSTS    ANDEQ'I'                             |               
+     C           *IN88     ANDEQ'0'                             |               
+     C                     MOVE *BLANKS   CHNCAT                |               
+     C                     MOVELCAT#      CHNCAT                |               
+     C                     EXSR CHNCT1                          |               
+     C                     EXSR AO1QM1                          |               
+     C                     EXSR AO1QM3                          |               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C                     EXSR AO2QM1                        | |               
+     C                     EXSR AO2QM3                        | |               
+     C                     ENDIF                           <--+ |               
+     C                     GOTO UPDFIL                          |               
+     C                     ENDIF                           <----+               
+     C*                                                                         
+     C           STS#      IFEQ 'A'                        <----+               
+     C           *IN88     ANDEQ'0'                             |               
+     C                     EXSR SU1QM3                          |               
+     C                     EXSR AD1QM3                          |               
+     C                     EXSR SU1QM1                          |               
+     C                     EXSR AD1QM1                          |               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C                     EXSR SU2QM3                        | |               
+     C                     EXSR AD2QM3                        | |               
+     C                     EXSR SU2QM1                        | |               
+     C                     EXSR AD2QM1                        | |               
+     C                     ENDIF                           <--+ |               
+     C                     GOTO UPDFIL                          |               
+     C                     ENDIF                           <----+               
+     C*                                                                         
+     C           STS#      IFEQ 'I'                        <----+               
+     C           *IN88     ANDEQ'0'                             |               
+     C                     EXSR SU1QM3                          |               
+     C                     EXSR SU1QM1                          |               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C                     EXSR SU2QM3                        | |               
+     C                     EXSR SU2QM1                        | |               
+     C                     ENDIF                           <--+ |               
+     C                     GOTO UPDFIL                          |               
+     C                     ENDIF                           <----+               
+     C           UPDFIL    TAG                                                  
+     C                     EXSR UPDQM2                                          
+     C                     EXSR UPDQT2                                          
+     C**                                                                        
+     C           *IN88     IFEQ '1'                        <--+                 
+     C                     WRITESFL04                         |                 
+     C                     ELSE                               |                 
+     C                     UPDATSFL04                         |                 
+     C                     ENDIF                           <--+                 
+     C                     SETON                     8182                       
+     C                     WRITECTL04                                           
+     C           RRN04     IFEQ CHKRRN                     <--+                 
+     C                     ADD  1         CHKRRN              |                 
+     C                     ENDIF                           <--+                 
+     C                     CLEARSCRN04                                          
+     C                     Z-ADDCHKRRN    RRN#                                  
+     C                     Z-ADDCHKRRN    SEQ#                                  
+     C                     MOVE 'A'       STS#                                  
+     C                     MOVE 'N'       UPDSFL                                
+     C                     MOVE *BLANKS   CHKSTS                                
+     C                     MOVE *BLANKS   CHKCAT                                
+     C                     MOVE *BLANKS   CHKARE                                
+     C                     MOVE *BLANKS   CHKFEP                                
+     C                     MOVE *BLANKS   CHKTEP                                
+     C                     Z-ADD0         CHKQT1                                
+     C                     Z-ADD0         CHKQT2                                
+     C                     EXSR CLR004                                          
+     C                     GOTO ACP004                                          
+     C*** End Routine                                                           
+     C           EXT004    TAG                                                  
+     C                     ENDSR                                                
+     C*===========================================================*             
+     C*          RPGSTS = '07'   Accept Category Code & Area Code *             
+     C*===========================================================*             
+     C           RTN007    BEGSR                                                
+     C                     MOVE *BLANKS   MSG#                                  
+     C                     SETOF                     216162                     
+     C                     SETOF                     12                         
+     C           ACP007    TAG                                                  
+     C                     EXFMTSCRN07                                          
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVE '02'      RPGSTS              |                 
+     C                     GOTO EXT007                        |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     Z-ADD0         IDT#                                  
+     C                     MOVE *BLANKS   DES#                                  
+     C                     MOVE *BLANKS   INV#                                  
+     C                     Z-ADD0         INVDT#                                
+     C                     MOVE *BLANKS   CUST#                                 
+     C                     MOVE *BLANKS   CUSNAM                                
+     C                     MOVE *BLANKS   FORM#                                 
+     C                     MOVE *BLANKS   VISA#                                 
+     C                     Z-ADD0         VISDT#                                
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELDCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C           KRQT2     SETLLRQT2                 51                         
+     C           *IN51     DOWEQ'0'                        <------+             
+     C                     READ RQT2                     51       |             
+     C           *IN51     IFEQ '0'                        <----+ |             
+     C           KYAR      ANDEQYARQT2                          | |             
+     C           KDCD      ANDEQDCDQT2                          | |             
+     C           KDNO      ANDEQDNOQT2                          | |             
+     C                     Z-ADDIDTQT2    SYSDTE                | |             
+     C                     Z-ADDSYSDD     ACPDD                 | |             
+     C                     Z-ADDSYSMM     ACPMM                 | |             
+     C                     Z-ADDSYSYY     ACPYY                 | |             
+     C                     Z-ADDACPDTE    IDT#                  | |             
+     C                     MOVELDESQT2    DES#                  | |             
+     C                     MOVELINVQT2    INV#                  | |             
+     C                     Z-ADDINDQT2    INVDT#                | |             
+     C                     MOVELCNOQT2    CUST#                 | |             
+     C                     MOVE *BLANKS   CUSNAM                | |             
+     C                     MOVELFOMQT2    FORM#                 | |             
+     C                     MOVELVISQT2    VISA#                 | |             
+     C                     Z-ADDVIDQT2    SYSDTE                | |             
+     C                     Z-ADDSYSDD     ACPDD                 | |             
+     C                     Z-ADDSYSMM     ACPMM                 | |             
+     C                     Z-ADDSYSYY     ACPYY                 | |             
+     C                     Z-ADDACPDTE    VISDT#                | |             
+     C                     LEAVE                                | |             
+     C                     ELSE                              *--+ |             
+     C           KYAR      IFGT YARQT2                     <--+ | |             
+     C           KDCD      ORGT DCDQT2                        | | |             
+     C           KDNO      ORGT DNOQT2                        | | |             
+     C                     SETON                     61       | | |             
+     C                     MOVE '0046'    MSG#                | | |             
+     C                     GOTO ACP007                        | | |             
+     C                     LEAVE                              | | |             
+     C                     ENDIF                           <--+ | |             
+     C                     ITER                                 | |             
+     C                     ENDIF                           <----+ |             
+     C                     ENDDO                           <------+             
+     C                     UNLCKBIKQT201                                        
+     C                     MOVE '03'      RPGSTS                                
+     C                     WRITESCRN07                                          
+     C           EXT007    TAG                                                  
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm1  ¦                                    
+     C*                  +-----------------+                                    
+     C***  Delete Bikqm1  ; แก้ไขของเก่า                                        
+     C           SU1QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C           CHKFEP    IFNE *BLANKS                    <--+                 
+     C                     MOVELCHKFEP    KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVELCHKTEP    KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCHKCAT    KCAT                                  
+     C                     MOVE CHKARE    KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCHKCAT    CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C           1         SUBSTDCD#:1    CHKDCD                                
+     C*                                                                         
+     C           CHKDCD    IFEQ '2'                        <--+                 
+     C           CHKDCD    OREQ '3'                           |                 
+     C                     ADD  CHKQT1    QB1QM1              |                 
+     C                     ADD  CHKQT2    QB2QM1              |                 
+     C           QB1QM1    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QB2QM1    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           CHKDCD    IFEQ '1'                        <--+                 
+     C                     Z-ADD0         TOTQTY              |                 
+     C                     Z-ADD0         CHKQTY              |                 
+     C           QB1QM1    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QB2QM1    TOTQTY              |                 
+     C           CHKQT1    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  CHKQT2    CHKQTY              |                 
+     C           TOTQTY    SUB  CHKQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVELKEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +---------------------------------+                    
+     C*                  ¦  Delete Bikqm1  ; แก้ไขของเก่า  |                    
+     C*                  +---------------------------------+                    
+     C           SU2QM1    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCHKCAT    CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C                     MOVELCHKTEP    KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCHKCAT    KCAT                                  
+     C                     MOVE CHKARE    KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C           QB1QM1    MULT CVTCT1    CHKQTY                                
+     C                     ADD  QB2QM1    CHKQTY                                
+     C           CHKQT1    MULT CVTCT1    TOTQTY                                
+     C                     ADD  CHKQT2    TOTQTY                                
+     C           CHKQTY    SUB  TOTQTY    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    QB1QM1                                
+     C                     MVR            QB2QM1                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVE KEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +----------------------------+                         
+     C*                  ¦  Check Quantity In Bikqm1  ¦                         
+     C*                  +----------------------------+                         
+     C           CH1QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVE FEP#      KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE TEP#      KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     MOVE *BLANKS   CHNCAT  5                             
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE '0241'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO ENDQM1                        |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADD0         TOTQTY                                
+     C           QT1#      MULT CVTCT1    TOTQTY                                
+     C                     ADD  QT2#      TOTQTY                                
+     C                     Z-ADD0         CHKQTY                                
+     C           QB1QM1    MULT CVTCT1    CHKQTY 110                            
+     C                     ADD  QB2QM1    CHKQTY                                
+     C           CHKQTY    SUB  TOTQTY    TOTQTY                                
+     C           TOTQTY    IFLT 0                          <--+                 
+     C                     MOVE '0119'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO ENDQM1                        |                 
+     C                     ENDIF                           <--+                 
+     C           ENDQM1    TAG                                                  
+     C                     ENDSR                                                
+     C*                  +----------------------------+                         
+     C*                  ¦  Check Quantity In Bikqm1  ¦                         
+     C*                  +----------------------------+                         
+     C           CH2QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C                     MOVE TEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     MOVE *BLANKS   CHNCAT  5                             
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE '0241'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO EXTQM1                        |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADD0         TOTQTY                                
+     C           QT1#      MULT CVTCT1    TOTQTY                                
+     C                     ADD  QT2#      TOTQTY                                
+     C                     Z-ADD0         CHKQTY                                
+     C           QB1QM1    MULT CVTCT1    CHKQTY 110                            
+     C                     ADD  QB2QM1    CHKQTY                                
+     C           CHKQTY    SUB  TOTQTY    TOTQTY                                
+     C           TOTQTY    IFLT 0                          <--+                 
+     C                     MOVE '0119'    MSG#                |                 
+     C                     SETON                     21       |                 
+     C                     GOTO EXTQM1                        |                 
+     C                     ENDIF                           <--+                 
+     C           EXTQM1    TAG                                                  
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm1  ¦                                    
+     C*                  +-----------------+                                    
+     C           AD1QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVE FEP#      KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE TEP#      KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     MOVE STS#      STSQM1                                
+     C                     MOVE KEXP      EXPQM1                                
+     C                     Z-ADDYAR#      YARQM1                                
+     C                     MOVELCAT#      CATQM1                                
+     C                     MOVE ARE#      AREQM1                                
+     C                     MOVE *BLANKS   CHNCAT  5                             
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C           1         SUBSTDCD#:1    CHKDCD                                
+     C****                                                                      
+     C           CHKDCD    IFEQ '1'                        <--+                 
+     C                     ADD  QT1#      QB1QM1              |                 
+     C                     ADD  QT2#      QB2QM1              |                 
+     C           QB1QM1    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QB2QM1    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C           CHKDCD    IFEQ '2'                        <--+                 
+     C           CHKDCD    OREQ '3'                           |                 
+     C           QT1#      MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QT2#      TOTQTY              |                 
+     C           QB1QM1    MULT CVTCT1    CHKQTY 110          |                 
+     C                     ADD  QB2QM1    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVE KEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm1  ¦                                    
+     C*                  +-----------------+                                    
+     C           AD2QM1    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C                     MOVE TEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     ADD  QT1#      QB1QM1                                
+     C                     ADD  QT2#      QB2QM1                                
+     C           QB1QM1    MULT CVTCT1    TOTQTY                                
+     C                     ADD  QB2QM1    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    QB1QM1                                
+     C                     MVR            QB2QM1                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVE KEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +----------------------------+                         
+     C*                  ¦  Delete From Expt. Bikqm1  ¦                         
+     C*                  +----------------------------+                         
+     C           FRMQM1    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C*                                                                         
+     C                     EXSR CLRKEY                                          
+     C                     MOVELFEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C           QT1#      MULT CVTCT1    TOTQTY                                
+     C                     ADD  QT2#      TOTQTY                                
+     C           QB1QM1    MULT CVTCT1    CHKQTY                                
+     C                     ADD  QB2QM1    CHKQTY                                
+     C           CHKQTY    SUB  TOTQTY    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    QB1QM1                                
+     C                     MVR            QB2QM1                                
+     C  N51                UPDATRQM1                                            
+     C                     ENDSR                                                
+     C*                  +--ื-่--่---------+                                    
+     C*                  ¦  คนคาเกา Bikqm1 ¦                                    
+     C*                  +-----------------+                                    
+     C           AO1QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVE FEP#      KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE TEP#      KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C           1         SUBSTDCD#:1    CHKDCD                                
+     C           CHKDCD    IFEQ '1'                        <--+                 
+     C                     Z-ADD0         TOTQTY              |                 
+     C                     ADD  QT1#      QB1QM1              |                 
+     C                     ADD  QT2#      QB2QM1              |                 
+     C           QB1QM1    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QB2QM1    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           CHKDCD    IFEQ '2'                        <--+                 
+     C           CHKDCD    OREQ '3'                           |                 
+     C                     Z-ADD0         TOTQTY              |                 
+     C                     Z-ADD0         CHKQTY              |                 
+     C           QT1#      MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  QT2#      TOTQTY              |                 
+     C           QB1QM1    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  QB2QM1    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    QB1QM1              |                 
+     C                     MVR            QB2QM1              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVE KEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +--ื-่--่----------------+                             
+     C*                  ¦  คนคาเกา Bikqm1 (311)  ¦                             
+     C*                  +------------------------+                             
+     C           AO2QM1    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C                     MOVE TEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM1     CHAINRQM1                 51                         
+     C   51                CLEARRQM1                                            
+     C                     ADD  QT1#      QB1QM1                                
+     C                     ADD  QT2#      QB2QM1                                
+     C           QB1QM1    MULT CVTCT1    TOTQTY                                
+     C                     ADD  QB2QM1    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    QB1QM1                                
+     C                     MVR            QB2QM1                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM1                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM1              |                 
+     C                     MOVE KEXP      EXPQM1              |                 
+     C                     Z-ADDYAR#      YARQM1              |                 
+     C                     MOVELCAT#      CATQM1              |                 
+     C                     MOVE ARE#      AREQM1              |                 
+     C                     Z-ADD*DAY      SYSDD               |                 
+     C                     Z-ADD*MONTH    SYSMM               |                 
+     C           UYEAR     ADD  43        SYSYY               |                 
+     C                     Z-ADDSYSDTE    PDTQM1              |                 
+     C                     WRITERQM1                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm2  ¦                                    
+     C*                  +-----------------+                                    
+     C           UPDQM2    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVE DCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C                     Z-ADDRRN#      KSEQ                                  
+     C           KRQM2     CHAINRQM2                 51                         
+     C   51                CLEARRQM2                                            
+     C                     MOVE STS#      STSQM2                                
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVELFEP#      EXPQM2              |                 
+     C                     ELSE                               |                 
+     C                     MOVELTEP#      EXPQM2              |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      YARQM2                                
+     C                     MOVELCAT#      CATQM2                                
+     C                     MOVE ARE#      AREQM2                                
+     C                     Z-ADDIDT#      ACPDTE                                
+     C                     Z-ADDACPDD     SYSDD                                 
+     C                     Z-ADDACPMM     SYSMM                                 
+     C                     Z-ADDACPYY     SYSYY                                 
+     C                     Z-ADDSYSDTE    IDTQM2                                
+     C                     MOVELDCD#      DCDQM2                                
+     C                     Z-ADDDNO#      DNOQM2                                
+     C                     Z-ADDRRN#      SEQQM2                                
+     C                     MOVELDES#      DESQM2                                
+     C*                                                                         
+     C           1         SUBSTDCD#:1    CHKDCD  1                             
+     C           CHKDCD    IFEQ '1'                                             
+     C                     MOVELTEP#      FEPQM2                                
+     C                     MOVELTEP#      TEPQM2                                
+     C                     ENDIF                                                
+     C           CHKDCD    IFEQ '2'                                             
+     C                     MOVELFEP#      FEPQM2                                
+     C                     MOVELFEP#      TEPQM2                                
+     C                     ENDIF                                                
+     C           CHKDCD    IFEQ '3'                                             
+     C                     MOVELFEP#      FEPQM2                                
+     C                     MOVELTEP#      TEPQM2                                
+     C                     ENDIF                                                
+     C                     Z-ADDQT1#      QT1QM2                                
+     C                     Z-ADDQT2#      QT2QM2                                
+     C                     MOVELINV#      INVQM2                                
+     C                     Z-ADDINVDT#    ACPDTE                                
+     C                     Z-ADDACPDD     SYSDD                                 
+     C                     Z-ADDACPMM     SYSMM                                 
+     C                     Z-ADDACPYY     SYSYY                                 
+     C                     Z-ADDSYSDTE    INDQM2                                
+     C                     MOVELCUST#     CNOQM2                                
+     C                     MOVELFORM#     FOMQM2                                
+     C                     MOVELVISA#     VISQM2                                
+     C                     Z-ADDVISDT#    ACPDTE                                
+     C                     Z-ADDACPDD     SYSDD                                 
+     C                     Z-ADDACPMM     SYSMM                                 
+     C                     Z-ADDACPYY     SYSYY                                 
+     C                     Z-ADDSYSDTE    VIDQM2                                
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     WRITERQM2                          |                 
+     C                     ELSE                               |                 
+     C                     UPDATRQM2                          |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           DCD#      IFEQ ADCD,8                     <----+               
+     C                     CLEARRQM2                            |               
+     C                     Z-ADDYAR#      KYAR                  |               
+     C                     MOVE '311'     KDCD                  |               
+     C                     Z-ADDDNO#      KDNO                  |               
+     C                     Z-ADDRRN#      KSEQ                  |               
+     C           KRQM2     CHAINRQM2                 51         |               
+     C   51                CLEARRQM2                            |               
+     C                     MOVE STS#      STSQM2                |               
+     C                     MOVELTEP#      EXPQM2                |               
+     C                     Z-ADDYAR#      YARQM2                |               
+     C                     MOVELCAT#      CATQM2                |               
+     C                     MOVE ARE#      AREQM2                |               
+     C                     Z-ADDIDT#      ACPDTE                |               
+     C                     Z-ADDACPDD     SYSDD                 |               
+     C                     Z-ADDACPMM     SYSMM                 |               
+     C                     Z-ADDACPYY     SYSYY                 |               
+     C                     Z-ADDSYSDTE    IDTQM2                |               
+     C                     MOVELKDCD      DCDQM2                |               
+     C                     Z-ADDDNO#      DNOQM2                |               
+     C                     Z-ADDRRN#      SEQQM2                |               
+     C                     MOVELDES#      DESQM2                |               
+     C                     MOVELTEP#      FEPQM2                |               
+     C                     MOVELFEP#      TEPQM2                |               
+     C                     Z-ADDQT1#      QT1QM2                |               
+     C                     Z-ADDQT2#      QT2QM2                |               
+     C                     MOVELINV#      INVQM2                |               
+     C                     Z-ADDINVDT#    ACPDTE                |               
+     C                     Z-ADDACPDD     SYSDD                 |               
+     C                     Z-ADDACPMM     SYSMM                 |               
+     C                     Z-ADDACPYY     SYSYY                 |               
+     C                     Z-ADDSYSDTE    INDQM2                |               
+     C                     MOVELCUST#     CNOQM2                |               
+     C                     MOVELFORM#     FOMQM2                |               
+     C                     MOVELVISA#     VISQM2                |               
+     C                     Z-ADDVISDT#    ACPDTE                |               
+     C                     Z-ADDACPDD     SYSDD                 |               
+     C                     Z-ADDACPMM     SYSMM                 |               
+     C                     Z-ADDACPYY     SYSYY                 |               
+     C                     Z-ADDSYSDTE    VIDQM2                |               
+     C           *IN51     IFEQ '1'                        <--+ |               
+     C                     WRITERQM2                          | |               
+     C                     ELSE                               | |               
+     C                     UPDATRQM2                          | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDIF                           <----+               
+     C                     ENDSR                                                
+     C*                  +---------------------------------+                    
+     C*                  ¦  Delete Bikqm3  ; แก้ไขของเก่า  ¦                    
+     C*                  +---------------------------------+                    
+     C           SU1QM3    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCHKCAT    CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C           CHKFEP    IFNE *BLANKS                    <--+                 
+     C                     MOVE CHKFEP    KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE CHKTEP    KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCHKCAT    KCAT                                  
+     C                     MOVE CHKARE    KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C           CHKQT1    MULT CVTCT1    TOTQTY                                
+     C                     ADD  CHKQT2    TOTQTY                                
+     C           DCD#      IFEQ ADCD,1                     <--+                 
+     C           BS1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  BS2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BS1QM3              |                 
+     C                     MVR            BS2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,2                     <--+                 
+     C           SP1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  SP2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SP1QM3              |                 
+     C                     MVR            SP2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,3                     <--+                 
+     C           PN1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  PN2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PN1QM3              |                 
+     C                     MVR            PN2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,4                     <--+                 
+     C           RT1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  RT2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    RT1QM3              |                 
+     C                     MVR            RT2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,5                     <--+                 
+     C           SH1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  SH2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SH1QM3              |                 
+     C                     MVR            SH2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,6                     <--+                 
+     C           PD1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  PD2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PD1QM3              |                 
+     C                     MVR            PD2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,7                     <--+                 
+     C           BK1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  BK2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BK1QM3              |                 
+     C                     MVR            BK2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,8                     <--+                 
+     C           BF1QM3    MULT CVTCT1    CHKQTY              |                 
+     C                     ADD  BF2QM3    CHKQTY              |                 
+     C           CHKQTY    SUB  TOTQTY    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BF1QM3              |                 
+     C                     MVR            BF2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +---------------------------------+                    
+     C*                  ¦  Delete Bikqm3  ; แก้ไขของเก่า  ¦                    
+     C*                  +---------------------------------+                    
+     C           SU2QM3    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCHKCAT    CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C                     MOVE CHKTEP    KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCHKCAT    KCAT                                  
+     C                     MOVE CHKARE    KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C           CHKQT1    MULT CVTCT1    TOTQTY                                
+     C                     ADD  CHKQT2    TOTQTY                                
+     C           BF1QM3    MULT CVTCT1    CHKQTY                                
+     C                     ADD  BF2QM3    CHKQTY                                
+     C           CHKQTY    SUB  TOTQTY    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    BF1QM3                                
+     C                     MVR            BF2QM3                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm3  ¦                                    
+     C*                  +-----------------+                                    
+     C           AD1QM3    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVE FEP#      KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE TEP#      KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C           DCD#      IFEQ ADCD,1                     <--+                 
+     C                     ADD  QT1#      BS1QM3              |                 
+     C                     ADD  QT2#      BS2QM3              |                 
+     C           BS1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BS2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BS1QM3              |                 
+     C                     MVR            BS2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,2                     <--+                 
+     C                     ADD  QT1#      SP1QM3              |                 
+     C                     ADD  QT2#      SP2QM3              |                 
+     C           SP1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  SP2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SP1QM3              |                 
+     C                     MVR            SP2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,3                     <--+                 
+     C                     ADD  QT1#      PN1QM3              |                 
+     C                     ADD  QT2#      PN2QM3              |                 
+     C           PN1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  PN2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PN1QM3              |                 
+     C                     MVR            PN2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,4                     <--+                 
+     C                     ADD  QT1#      RT1QM3              |                 
+     C                     ADD  QT2#      RT2QM3              |                 
+     C           RT1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  RT2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    RT1QM3              |                 
+     C                     MVR            RT2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,5                     <--+                 
+     C                     ADD  QT1#      SH1QM3              |                 
+     C                     ADD  QT2#      SH2QM3              |                 
+     C           SH1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  SH2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SH1QM3              |                 
+     C                     MVR            SH2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,6                     <--+                 
+     C                     ADD  QT1#      PD1QM3              |                 
+     C                     ADD  QT2#      PD2QM3              |                 
+     C           PD1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  PD2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PD1QM3              |                 
+     C                     MVR            PD2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,7                     <--+                 
+     C                     ADD  QT1#      BK1QM3              |                 
+     C                     ADD  QT2#      BK2QM3              |                 
+     C           BK1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BK2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BK1QM3              |                 
+     C                     MVR            BK2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,8                     <--+                 
+     C                     ADD  QT1#      BF1QM3              |                 
+     C                     ADD  QT2#      BF2QM3              |                 
+     C           BF1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BF2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BF1QM3              |                 
+     C                     MVR            BF2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +-----------------+                                    
+     C*                  ¦  Update Bikqm3  ¦                                    
+     C*                  +-----------------+                                    
+     C           AD2QM3    BEGSR                                                
+     C                     MOVE *BLANKS   CHNCAT                                
+     C                     MOVELCAT#      CHNCAT                                
+     C                     EXSR CHNCT1                                          
+     C                     EXSR CLRKEY                                          
+     C                     MOVE TEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C                     ADD  QT1#      BF1QM3                                
+     C                     ADD  QT2#      BF2QM3                                
+     C           BF1QM3    MULT CVTCT1    TOTQTY                                
+     C                     ADD  BF2QM3    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    BF1QM3                                
+     C                     MVR            BF2QM3                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +--ื-่--่-----------+                                  
+     C*                  ¦  คนคาเกา Bikqm3  ¦                                   
+     C*                  +------------------+                                   
+     C           AO1QM3    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVE FEP#      KEXP                |                 
+     C                     ELSE                               |                 
+     C                     MOVE TEP#      KEXP                |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C           DCD#      IFEQ ADCD,1                     <--+                 
+     C                     ADD  QT1#      BS1QM3              |                 
+     C                     ADD  QT2#      BS2QM3              |                 
+     C           BS1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BS2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BS1QM3              |                 
+     C                     MVR            BS2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,2                     <--+                 
+     C                     ADD  QT1#      SP1QM3              |                 
+     C                     ADD  QT2#      SP2QM3              |                 
+     C           SP1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  SP2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SP1QM3              |                 
+     C                     MVR            SP2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,3                     <--+                 
+     C                     ADD  QT1#      PN1QM3              |                 
+     C                     ADD  QT2#      PN2QM3              |                 
+     C           PN1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  PN2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PN1QM3              |                 
+     C                     MVR            PN2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,4                     <--+                 
+     C                     ADD  QT1#      RT1QM3              |                 
+     C                     ADD  QT2#      RT2QM3              |                 
+     C           RT1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  RT2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    RT1QM3              |                 
+     C                     MVR            RT2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,5                     <--+                 
+     C                     ADD  QT1#      SH1QM3              |                 
+     C                     ADD  QT2#      SH2QM3              |                 
+     C           SH1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  SH2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    SH1QM3              |                 
+     C                     MVR            SH2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,6                     <--+                 
+     C                     ADD  QT1#      PD1QM3              |                 
+     C                     ADD  QT2#      PD2QM3              |                 
+     C           PD1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  PD2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    PD1QM3              |                 
+     C                     MVR            PD2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,7                     <--+                 
+     C                     ADD  QT1#      BK1QM3              |                 
+     C                     ADD  QT2#      BK2QM3              |                 
+     C           BK1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BK2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BK1QM3              |                 
+     C                     MVR            BK2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           DCD#      IFEQ ADCD,8                     <--+                 
+     C                     ADD  QT1#      BF1QM3              |                 
+     C                     ADD  QT2#      BF2QM3              |                 
+     C           BF1QM3    MULT CVTCT1    TOTQTY              |                 
+     C                     ADD  BF2QM3    TOTQTY              |                 
+     C           TOTQTY    DIV  CVTCT1    BF1QM3              |                 
+     C                     MVR            BF2QM3              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                  +--ื-่--่----------------+                             
+     C*                  ¦  คนคาเกา Bikqm3 (311)  ¦                             
+     C*                  +------------------------+                             
+     C           AO2QM3    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C                     MOVELTEP#      KEXP                                  
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELCAT#      KCAT                                  
+     C                     MOVE ARE#      KARE                                  
+     C           KRQM3     CHAINRQM3                 51                         
+     C   51                CLEARRQM3                                            
+     C                     ADD  QT1#      BF1QM3                                
+     C                     ADD  QT2#      BF2QM3                                
+     C           BF1QM3    MULT CVTCT1    TOTQTY                                
+     C                     ADD  BF2QM3    TOTQTY                                
+     C           TOTQTY    DIV  CVTCT1    BF1QM3                                
+     C                     MVR            BF2QM3                                
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     UPDATRQM3                          |                 
+     C                     ELSE                               |                 
+     C                     MOVE STS#      STSQM3              |                 
+     C                     MOVE KEXP      EXPQM3              |                 
+     C                     Z-ADDYAR#      YARQM3              |                 
+     C                     MOVELCAT#      CATQM3              |                 
+     C                     MOVE ARE#      AREQM3              |                 
+     C                     WRITERQM3                          |                 
+     C                     ENDIF                           <--+                 
+     C                     ENDSR                                                
+     C*                 +-----------------+                                     
+     C*                 ¦  Update Bikqt2  ¦                                     
+     C*                 +-----------------+                                     
+     C           UPDQT2    BEGSR                                                
+     C                     EXSR CLRKEY                                          
+     C                     Z-ADDYAR#      KYAR                                  
+     C                     MOVELDCD#      KDCD                                  
+     C                     Z-ADDDNO#      KDNO                                  
+     C                     Z-ADDRRN#      KSEQ                                  
+     C           KRQT2     CHAINRQT2                 51                         
+     C   51                CLEARRQT2                                            
+     C                     MOVE STSQM2    STSQT2                                
+     C           FEP#      IFNE *BLANKS                    <--+                 
+     C                     MOVELFEP#      EXPQT2              |                 
+     C                     ELSE                               |                 
+     C                     MOVELTEP#      EXPQT2              |                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDYARQM2    YARQT2                                
+     C                     MOVELCATQM2    CATQT2                                
+     C                     MOVE AREQM2    AREQT2                                
+     C                     Z-ADDIDTQM2    IDTQT2                                
+     C                     MOVELDCD#      DCDQT2                                
+     C                     Z-ADDDNOQM2    DNOQT2                                
+     C                     Z-ADDSEQQM2    SEQQT2                                
+     C                     MOVELDESQM2    DESQT2                                
+     C*                                                                         
+     C           1         SUBSTDCD#:1    CHKDCD  1                             
+     C           CHKDCD    IFEQ '1'                                             
+     C                     MOVELTEP#      FEPQT2                                
+     C                     MOVELTEP#      TEPQT2                                
+     C                     ENDIF                                                
+     C           CHKDCD    IFEQ '2'                                             
+     C                     MOVELFEP#      FEPQT2                                
+     C                     MOVELFEP#      TEPQT2                                
+     C                     ENDIF                                                
+     C           CHKDCD    IFEQ '3'                                             
+     C                     MOVELFEP#      FEPQT2                                
+     C                     MOVELTEP#      TEPQT2                                
+     C                     ENDIF                                                
+     C*                                                                         
+     C                     Z-ADDQT1QM2    QT1QT2                                
+     C                     Z-ADDQT2QM2    QT2QT2                                
+     C                     MOVELINVQM2    INVQT2                                
+     C                     Z-ADDINDQM2    INDQT2                                
+     C                     MOVELCNOQM2    CNOQT2                                
+     C                     MOVELFOMQM2    FOMQT2                                
+     C                     MOVELVISQM2    VISQT2                                
+     C                     Z-ADDVIDQM2    VIDQT2                                
+     C   51                WRITERQT2                                            
+     C  N51                UPDATRQT2                                            
+     C*** Document = '311'                                                      
+     C           DCD#      IFEQ ADCD,8                     <----+               
+     C                     EXSR CLRKEY                          |               
+     C                     Z-ADDYAR#      KYAR                  |               
+     C                     MOVE '311'     KDCD                  |               
+     C                     Z-ADDDNO#      KDNO                  |               
+     C                     Z-ADDRRN#      KSEQ                  |               
+     C           KRQT2     CHAINRQT2                 51         |               
+     C   51                CLEARRQT2                            |               
+     C                     MOVE STSQM2    STSQT2                |               
+     C                     MOVELEXPQM2    EXPQT2                |               
+     C                     Z-ADDYARQM2    YARQT2                |               
+     C                     MOVELCATQM2    CATQT2                |               
+     C                     MOVE AREQM2    AREQT2                |               
+     C                     Z-ADDIDTQM2    IDTQT2                |               
+     C                     MOVELKDCD      DCDQT2                |               
+     C                     Z-ADDDNOQM2    DNOQT2                |               
+     C                     Z-ADDSEQQM2    SEQQT2                |               
+     C                     MOVELDESQM2    DESQT2                |               
+     C                     MOVELTEP#      FEPQT2                |               
+     C                     MOVELFEP#      TEPQT2                |               
+     C                     Z-ADDQT1QM2    QT1QT2                |               
+     C                     Z-ADDQT2QM2    QT2QT2                |               
+     C                     MOVELINVQM2    INVQT2                |               
+     C                     Z-ADDINDQM2    INDQT2                |               
+     C                     MOVELCNOQM2    CNOQT2                |               
+     C                     MOVELFOMQM2    FOMQT2                |               
+     C                     MOVELVISQM2    VISQT2                |               
+     C                     Z-ADDVIDQM2    VIDQT2                |               
+     C   51                WRITERQT2                            |               
+     C  N51                UPDATRQT2                            |               
+     C                     ENDIF                           <----+               
+     C                     ENDSR                                                
+     C*                  +------------------------+                             
+     C*                  ¦  Clear  Klist  BIKCDE  ¦                             
+     C*                  +------------------------+                             
+     C           CLRCDE    BEGSR                                                
+     C                     MOVE '1'       KFMT                                  
+     C                     MOVE *BLANKS   KCID                                  
+     C                     MOVE *BLANKS   KCNO                                  
+     C                     ENDSR                                                
+     C*                  +------------------------+                             
+     C*                  ¦  Clear  Klist  BIKQM2  ¦                             
+     C*                  +------------------------+                             
+     C           CLRKEY    BEGSR                                                
+     C                     MOVE *BLANKS   KEXP                                  
+     C                     Z-ADD0         KYAR                                  
+     C                     MOVE *BLANKS   KDCD                                  
+     C                     Z-ADD0         KDNO                                  
+     C                     Z-ADD0         KSEQ                                  
+     C                     ENDSR                                                
+     C*                  +----------------+                                     
+     C*                  ¦  Chain Bikct1  ¦                                     
+     C*                  +----------------+                                     
+     C           CHNCT1    BEGSR                                                
+     C                     MOVE *BLANKS   CATCT1                                
+     C                     MOVELCHNCAT    CATCT1                                
+     C           CATCT1    CHAINRCT1                 52                         
+     C   52                CLEARRCT1                                            
+     C                     ENDSR                                                
+     C*                  +----------------+                                     
+     C*                  ¦  Chain Bikct1  ¦                                     
+     C*                  +----------------+                                     
+     C           CLR004    BEGSR                                                
+     C                     SETOF                     216162                     
+     C                     SETOF                     636465                     
+     C                     SETOF                     4243                       
+     C                     SETON                     41                         
+     C           DCD#      IFEQ ADCD,1                     <----+               
+     C           DCD#      OREQ ADCD,2                          |               
+     C                     SETON                     42         |               
+     C                     ELSE                             *---+               
+     C           DCD#      IFEQ ADCD,8                     <--+ |               
+     C                     SETOF                     4243     | |               
+     C                     ELSE                             *-+ |               
+     C                     SETON                     43       | |               
+     C                     ENDIF                           <--+ |               
+     C                     ENDIF                           <----+               
+     C                     ENDSR                                                

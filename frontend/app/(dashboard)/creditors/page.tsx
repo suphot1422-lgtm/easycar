@@ -34,16 +34,11 @@ export default function CreditorsPage() {
 
   // Filters
   const [search, setSearch] = useState("")
-  const [company, setCompany] = useState<string>("ALL")
-  const [branch, setBranch] = useState<string>("ALL")
   const [page, setPage] = useState(1)
   const PAGE_SIZE = 25
 
-  // Expanded Row keys (company-branch-vend_no)
+  // Expanded Row keys (vend_no)
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({})
-  
-  // Expanded address sub-tabs inside rows (key is rowKey)
-  const [addrTabs, setAddrTabs] = useState<Record<string, "addr1" | "addr2" | "addr3">>({})
 
   // Dialog State
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -55,8 +50,6 @@ export default function CreditorsPage() {
     try {
       const data = await getVendors({
         search: search.trim() || undefined,
-        company: company === "ALL" ? undefined : company,
-        branch: branch === "ALL" ? undefined : branch,
         page,
         page_size: PAGE_SIZE,
       })
@@ -67,7 +60,7 @@ export default function CreditorsPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, company, branch, page])
+  }, [search, page])
 
   useEffect(() => {
     loadVendors()
@@ -84,11 +77,11 @@ export default function CreditorsPage() {
   }
 
   const handleDelete = async (item: SetupVendor) => {
-    const key = `${item.company}/${item.branch}/${item.vend_no}`
+    const key = item.vend_no
     if (!confirm(`ยืนยันการลบข้อมูลเจ้าหนี้: "${key}" (${item.vend_name_th})?`)) return
 
     try {
-      await deleteVendor(item.company, item.branch, item.vend_no)
+      await deleteVendor("", "", item.vend_no)
       loadVendors()
     } catch (e: any) {
       alert(e.message || "ลบรายการไม่สำเร็จ")
@@ -100,13 +93,6 @@ export default function CreditorsPage() {
       ...prev,
       [rowKey]: !prev[rowKey],
     }))
-    if (!addrTabs[rowKey]) {
-      setAddrTabs((prev) => ({ ...prev, [rowKey]: "addr1" }))
-    }
-  }
-
-  const setRowAddrTab = (rowKey: string, tab: "addr1" | "addr2" | "addr3") => {
-    setAddrTabs((prev) => ({ ...prev, [rowKey]: tab }))
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
@@ -135,9 +121,9 @@ export default function CreditorsPage() {
 
       {/* Filter Toolbar Panel */}
       <Card className="p-3 border shadow-sm shrink-0 bg-card">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="flex items-center gap-3">
           {/* Quick Search */}
-          <div className="relative md:col-span-2">
+          <div className="relative max-w-md w-full">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="ค้นหารหัสเจ้าหนี้, ชื่อคู่ค้าภาษาไทย หรือภาษาอังกฤษ..."
@@ -148,42 +134,6 @@ export default function CreditorsPage() {
                 setPage(1)
               }}
             />
-          </div>
-
-          {/* Company Filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-medium text-muted-foreground shrink-0">บริษัท:</span>
-            <select
-              value={company}
-              onChange={(e) => {
-                setCompany(e.target.value)
-                setPage(1)
-              }}
-              className="h-9 w-full rounded-md border border-input bg-card px-2 py-1 text-xs focus-visible:outline-none"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              <option value="01">01 - Isuzu Andaman Co.,Ltd.</option>
-              <option value="99">99 - Isuzu Andaman Sales Co., Ltd.</option>
-            </select>
-          </div>
-
-          {/* Branch Filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-medium text-muted-foreground shrink-0">สาขา:</span>
-            <select
-              value={branch}
-              onChange={(e) => {
-                setBranch(e.target.value)
-                setPage(1)
-              }}
-              className="h-9 w-full rounded-md border border-input bg-card px-2 py-1 text-xs focus-visible:outline-none"
-            >
-              <option value="ALL">ทั้งหมด</option>
-              <option value="9900">9900 - ส่วนกลาง (เกาะแก้ว)</option>
-              <option value="9901">9901 - สาขาเกาะแก้ว</option>
-              <option value="9902">9902 - สาขาภูเก็ต</option>
-              <option value="9903">9903 - สาขาอ่าวลึก</option>
-            </select>
           </div>
         </div>
       </Card>
@@ -211,12 +161,9 @@ export default function CreditorsPage() {
                 <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
                   <TableRow className="border-b">
                     <TableHead className="w-10"></TableHead>
-                    <TableHead className="font-semibold w-16">บริษัท</TableHead>
-                    <TableHead className="font-semibold w-20">สาขา</TableHead>
                     <TableHead className="font-semibold w-28">รหัสเจ้าหนี้</TableHead>
                     <TableHead className="font-semibold">ชื่อบริษัทคู่ค้า / ผู้จัดจำหน่าย</TableHead>
                     <TableHead className="font-semibold w-24">ประเภท</TableHead>
-                    <TableHead className="font-semibold w-24">รหัสผังบัญชี</TableHead>
                     <TableHead className="font-semibold w-36">เลขประจำตัวผู้เสียภาษี</TableHead>
                     <TableHead className="font-semibold text-center w-24">สถานะ</TableHead>
                     <TableHead className="font-semibold text-center w-24">จัดการ</TableHead>
@@ -224,9 +171,8 @@ export default function CreditorsPage() {
                 </TableHeader>
                 <TableBody>
                   {items.map((item) => {
-                    const rowKey = `${item.company}-${item.branch}-${item.vend_no}`
+                    const rowKey = item.vend_no
                     const isExpanded = !!expandedRows[rowKey]
-                    const currentAddrTab = addrTabs[rowKey] || "addr1"
 
                     return (
                       <Fragment key={rowKey}>
@@ -245,12 +191,6 @@ export default function CreditorsPage() {
                               )}
                             </Button>
                           </TableCell>
-                          <TableCell className="font-mono font-medium text-xs text-slate-500">
-                            {item.company}
-                          </TableCell>
-                          <TableCell className="font-mono font-medium text-xs text-slate-500">
-                            {item.branch}
-                          </TableCell>
                           <TableCell className="font-mono font-bold text-red-600 text-xs py-3 flex items-center gap-1.5">
                             <UserCheck className="h-3.5 w-3.5 text-red-500/70" />
                             {item.vend_no}
@@ -263,9 +203,6 @@ export default function CreditorsPage() {
                           </TableCell>
                           <TableCell className="font-mono text-xs text-slate-600">
                             {item.vend_type || "-"}
-                          </TableCell>
-                          <TableCell className="font-mono text-xs text-slate-600">
-                            {item.acc_code || "-"}
                           </TableCell>
                           <TableCell className="font-mono text-xs text-slate-600">
                             {item.tax_id || "-"}
@@ -308,64 +245,27 @@ export default function CreditorsPage() {
                         {/* Expanded details row */}
                         {isExpanded && (
                           <TableRow className="bg-slate-50/50 dark:bg-slate-900/20 border-b">
-                            <TableCell colSpan={10} className="p-3">
+                            <TableCell colSpan={8} className="p-3">
                               <div className="border border-border/40 rounded-lg p-3.5 bg-card shadow-inner max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4">
-                                {/* Left Section: Tabbed Addresses (Span 7) */}
+                                {/* Left Section: Address (Span 7) */}
                                 <div className="md:col-span-7 flex flex-col gap-2">
-                                  {/* Sub Address Tabs */}
-                                  <div className="flex border-b border-border/50 text-[10px] font-medium gap-1 shrink-0">
-                                    {(["addr1", "addr2", "addr3"] as const).map((tab) => {
-                                      const labels = {
-                                        addr1: "1. ที่อยู่ทะเบียนภาษี",
-                                        addr2: "2. ที่อยู่สำนักงาน",
-                                        addr3: "3. ที่อยู่อื่นๆ"
-                                      }
-                                      return (
-                                        <button
-                                          key={tab}
-                                          type="button"
-                                          onClick={() => setRowAddrTab(rowKey, tab)}
-                                          className={cn(
-                                            "pb-1.5 px-2 border-b-2 transition-colors",
-                                            currentAddrTab === tab
-                                              ? "border-red-600 text-red-600 font-semibold"
-                                              : "border-transparent text-muted-foreground hover:text-foreground"
-                                          )}
-                                        >
-                                          {labels[tab]}
-                                        </button>
-                                      )
-                                    })}
+                                  <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 border-b pb-1.5 border-border/50">
+                                    <MapPin className="h-3.5 w-3.5 text-red-500" />
+                                    ข้อมูลที่อยู่ติดต่อ (Address Details)
                                   </div>
 
                                   {/* Address contents */}
-                                  <div className="p-2.5 bg-slate-50/50 dark:bg-slate-900/30 rounded border border-border/30 text-xs min-h-[96px] flex flex-col justify-center">
-                                    {currentAddrTab === "addr1" && (
-                                      <div className="space-y-1">
-                                        <p className="font-semibold text-slate-800 dark:text-slate-200">ที่อยู่ออกใบกำกับภาษีหลัก</p>
-                                        <p className="text-muted-foreground">
-                                          {item.addr1_line1 || "-"} {item.addr1_line2} {item.addr1_line3} {item.zip_code1}
-                                        </p>
-                                        {item.tel_no1 && <p className="font-mono text-[10px] text-slate-500">โทรติดต่อ: {item.tel_no1}</p>}
-                                      </div>
-                                    )}
-                                    {currentAddrTab === "addr2" && (
-                                      <div className="space-y-1">
-                                        <p className="font-semibold text-slate-800 dark:text-slate-200">ที่อยู่คลัง/จุดรับสินค้า</p>
-                                        <p className="text-muted-foreground">
-                                          {item.addr2_line1 || "-"} {item.addr2_line2} {item.addr2_line3} {item.zip_code2}
-                                        </p>
-                                        {item.tel_no2 && <p className="font-mono text-[10px] text-slate-500">โทรติดต่อ: {item.tel_no2}</p>}
-                                      </div>
-                                    )}
-                                    {currentAddrTab === "addr3" && (
-                                      <div className="space-y-1">
-                                        <p className="font-semibold text-slate-800 dark:text-slate-200">ที่อยู่อื่นๆ / ประสานงาน</p>
-                                        <p className="text-muted-foreground">
-                                          {item.addr3_line1 || "-"} {item.addr3_line2} {item.addr3_line3} {item.zip_code3}
-                                        </p>
-                                        {item.tel_no3 && <p className="font-mono text-[10px] text-slate-500">โทรติดต่อ: {item.tel_no3}</p>}
-                                      </div>
+                                  <div className="p-2.5 bg-slate-50/50 dark:bg-slate-900/30 rounded border border-border/30 text-xs min-h-[96px] flex flex-col justify-center gap-1">
+                                    <p className="font-semibold text-slate-800 dark:text-slate-200">ที่อยู่จดทะเบียน/สำนักงาน</p>
+                                    <p className="text-muted-foreground leading-relaxed">
+                                      {item.addr1 || "-"}
+                                      {item.addr2 && <><br />{item.addr2}</>}
+                                      {item.addr3 && <><br />{item.addr3}</>}
+                                    </p>
+                                    {item.zip_code && (
+                                      <p className="font-mono text-xs text-slate-700 dark:text-slate-300 mt-1">
+                                        รหัสไปรษณีย์: <span className="font-semibold">{item.zip_code}</span>
+                                      </p>
                                     )}
                                   </div>
 
@@ -380,6 +280,15 @@ export default function CreditorsPage() {
                                       <span className="text-muted-foreground">สั่งซื้อผ่าน:</span>
                                       <span className="font-medium text-foreground">{ORDER_MAP[item.order_type || ""] || "-"}</span>
                                     </div>
+                                    {(item.contact1 || item.contact2) && (
+                                      <div className="flex items-center gap-1.5 col-span-2">
+                                        <Contact className="h-3.5 w-3.5 text-slate-400" />
+                                        <span className="text-muted-foreground">รหัสผู้ติดต่อ:</span>
+                                        <span className="font-mono font-medium text-foreground">
+                                          {item.contact1 || "-"} {item.contact2 ? `/ ${item.contact2}` : ""}
+                                        </span>
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
 
@@ -393,7 +302,7 @@ export default function CreditorsPage() {
                                     <div className="bg-slate-50 p-2 rounded border space-y-1">
                                       <div className="flex justify-between">
                                         <span className="text-muted-foreground">ประเภทภาษี:</span>
-                                        <span className="font-semibold">{item.withholding_tax_type === "1" ? "ภ.ง.ด. 3 (บุคคล)" : "ภ.ง.ด. 53 (นิติบุคคล)"}</span>
+                                        <span className="font-semibold">{item.tax_type === "1" ? "ภ.ง.ด. 3 (บุคคล)" : "ภ.ง.ด. 53 (นิติบุคคล)"}</span>
                                       </div>
                                       <div className="flex justify-between">
                                         <span className="text-muted-foreground">ประเภทเงินได้:</span>

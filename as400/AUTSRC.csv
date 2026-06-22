@@ -1,0 +1,820 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,950818.0,H                                                                    AUTM01
+2.0,891023.0,F****************************************************************
+3.0,950825.0,F*       Program Name   -  AUTM01                               *
+4.0,950825.0,F*       Written By     -  S. Chuenprasert                      *
+5.0,941219.0,F*       UPDATE BY      -  PHATTHARA W.                         *
+6.0,891023.0,F****************************************************************
+7.0,950901.0,FAUTM01S CF  E                    WORKSTN
+8.0,950811.0,F                                        RRNSYSKSFILE SCRSYS
+9.0,950814.0,F                                        RRN   KSFILE SCRRCD
+10.0,950830.0,FBIKAUT01UF  E           K        DISK                      A
+11.0,950829.0,FBIKCDE03IF  E           K        DISK
+12.0,950904.0,I           SDS
+13.0,950904.0,I                                     *PROGRAM PGM
+14.0,891023.0,C********************
+15.0,891023.0,C**  MAIN PROGRAM  **
+16.0,891023.0,C********************
+17.0,950811.0,C           KAUT      KLIST
+18.0,950829.0,C                     KFLD           KFMT    1
+19.0,950811.0,C                     KFLD           KSYS    3
+20.0,950811.0,C                     KFLD           KPGM   10
+21.0,950829.0,C           KCDE      KLIST
+22.0,950829.0,C                     KFLD           KCFM    1
+23.0,950829.0,C                     KFLD           KCID    2
+24.0,950829.0,C                     KFLD           KCNO    5
+25.0,950831.0,C           CHKERR    PLIST
+26.0,950831.0,C                     PARM           ERR     1
+27.0,950904.0,C                     PARM           PGM    10
+28.0,941219.0,C******=============**********************===============*****
+29.0,941219.0,C******             M A I N  P R O G R A M               *****
+30.0,941219.0,C******=============**********************===============*****
+31.0,941219.0,C                     EXSR STRPGM
+32.0,950901.0,C                     CALL 'GETPGM'  CHKERR
+33.0,950901.0,C           ERR       IFEQ '1'
+34.0,950901.0,C                     MOVEL*BLANKS   RPGSTS
+35.0,950901.0,C                     ENDIF
+36.0,950901.0,C                     MOVEL*BLANKS   ERR
+37.0,941219.0,C           RPGSTS    DOWNE*BLANKS
+38.0,941219.0,C                     EXSR PRCRTN
+39.0,941219.0,C                     END
+40.0,941219.0,C                     SETON                     LR
+41.0,941219.0,C*************************************************************
+42.0,941219.0,C** STRPGM : CLEAR VARIABLE AND DEFINE VALUE TO VARIABLE     *
+43.0,941219.0,C*-----------------------------------------------------------*
+44.0,941219.0,C           STRPGM    BEGSR
+45.0,941219.0,C*
+46.0,941221.0,C                     MOVEL*BLANKS   RPGSTS  3        * CONTROL ROUTINE *
+47.0,941221.0,C                     MOVE '001'     RPGSTS
+48.0,941221.0,C                     MOVEL*BLANKS   FOUND   1        * FOUND DATA IN FILE
+49.0,941221.0,C                     MOVEL*BLANKS   BOF     1        * BEGIN OF FILE *
+50.0,941221.0,C                     MOVEL*BLANKS   EOF     1        * END OF FILE *
+51.0,950821.0,C                     Z-ADD16        CHKRCN  20       * TOTAL RECORD DATA -
+52.0,941221.0,C*                                                      IN SUBFILE *
+53.0,941219.0,C                     ENDSR
+54.0,941219.0,C*************************************************************
+55.0,941219.0,C** PRCRTN : CHECK PROCESS ROUTINE (MAIN PROCESS)            *
+56.0,941219.0,C*-----------------------------------------------------------*
+57.0,941219.0,C           PRCRTN    BEGSR
+58.0,941219.0,C*
+59.0,941219.0,C           RPGSTS    CASEQ'001'     R001
+60.0,950814.0,C           RPGSTS    CASEQ'002'     R002
+61.0,950821.0,C           RPGSTS    CASEQ'021'     R021
+62.0,950821.0,C           RPGSTS    CASEQ'022'     R022
+63.0,950821.0,C           RPGSTS    CASEQ'023'     R023
+64.0,950814.0,C           RPGSTS    CASEQ'003'     R003
+65.0,950814.0,C           RPGSTS    CASEQ'004'     R004
+66.0,941219.0,C                     END
+67.0,941219.0,C*
+68.0,941219.0,C                     ENDSR
+69.0,941219.0,C*************************************************************
+70.0,941219.0,C*          RPG-STS = '001' PERFORM...R001                   *
+71.0,941219.0,C*************************************************************
+72.0,941219.0,C           R001      BEGSR
+73.0,941219.0,C*
+74.0,941219.0,C                     SETOF                     2161
+75.0,950829.0,C** Chain Company Code In Bikcde File **
+76.0,70904.0,C                     MOVE '99'      CMP@
+77.0,950829.0,C                     MOVE *BLANKS   CMPNM@
+78.0,950829.0,C                     MOVE *BLANK    KCNO
+79.0,950829.0,C                     MOVE '1'       KCFM
+80.0,950829.0,C                     MOVE 'CM'      KCID
+81.0,950829.0,C                     MOVELCMP@      KCNO
+82.0,950829.0,C           KCDE      CHAINRCDE                 51
+83.0,950829.0,C           *IN51     IFEQ '0'                        <----+
+84.0,950829.0,C                     MOVELTNMCDE    CMPNM@                I
+85.0,950829.0,C                     ENDIF                           <----+
+86.0,941219.0,C           ACP001    TAG
+87.0,941221.0,C                     MOVEL*BLANKS   BOF
+88.0,941221.0,C                     MOVEL*BLANKS   EOF
+89.0,950811.0,C                     MOVEL*BLANKS   FOUND
+90.0,950811.0,C                     MOVEL*BLANKS   SAVSYS  3
+91.0,950811.0,C*** START SUBFILE FROM BIKAUT-FILE ***
+92.0,950811.0,C                     EXSR CLRSYS
+93.0,950829.0,C                     MOVE *BLANKS   KFMT
+94.0,950829.0,C                     MOVEL*BLANKS   KSYS
+95.0,950829.0,C                     MOVEL*BLANKS   KPGM
+96.0,950829.0,C           KAUT      SETLLRAUT
+97.0,950811.0,C*** ROUTINE READ FROM BIKAUT-FILE ***
+98.0,950811.0,C           RD#R1     TAG
+99.0,950811.0,C                     READ RAUT                     70
+100.0,950828.0,C  N70                UPDATRAUT
+101.0,941219.0,C           *IN70     IFEQ '1'                        <--+
+102.0,941221.0,C                     MOVEL'Y'       EOF                 I
+103.0,950811.0,C                     GOTO DSP#R1                        I
+104.0,941219.0,C                     ENDIF                           <--+
+105.0,950829.0,C           FMTAUT    IFNE ' '                        <--+
+106.0,950829.0,C                     SETON                     70       I
+107.0,950829.0,C                     MOVEL'Y'       EOF                 I
+108.0,950829.0,C                     GOTO DSP#R1                        I
+109.0,950829.0,C                     ENDIF                           <--+
+110.0,950829.0,C           PGMAUT    IFNE *BLANK                     <--+
+111.0,950829.0,C                     GOTO RD#R1                         I
+112.0,950829.0,C                     ENDIF                           <--+
+113.0,950811.0,C           RRNSYS    IFEQ *ZEROS                     <--+
+114.0,950811.0,C                     MOVELSYSAUT    KSYS                I
+115.0,950829.0,C                     MOVE *BLANK    KFMT                I
+116.0,950829.0,C                     MOVEL*BLANKS   KPGM                I
+117.0,941219.0,C                     ENDIF                           <--+
+118.0,941219.0,C                     MOVEL'Y'       FOUND
+119.0,941219.0,C                     MOVE *BLANKS   OPT
+120.0,950811.0,C                     MOVE SYSAUT    SYS@
+121.0,950811.0,C                     MOVE SNMAUT    SYSNM@
+122.0,950811.0,C                     ADD  1         RRNSYS
+123.0,950811.0,C                     WRITESCRSYS
+124.0,941221.0,C                     SETOF                     2161
+125.0,941219.0,C*** CHECK DATA IN SUBFILE ***
+126.0,950811.0,C           RRNSYS    IFEQ CHKRCN                     <--+
+127.0,950811.0,C                     GOTO DSP#R1                        I
+128.0,941219.0,C                     ELSE                               I
+129.0,950811.0,C                     GOTO RD#R1                         I
+130.0,941219.0,C                     ENDIF                           <--+
+131.0,941219.0,C*** DISPLAY DATA AND MESAGE FROM SUBFILE ***
+132.0,950811.0,C           DSP#R1    TAG
+133.0,950703.0,C                     MOVEL*BLANKS   MSG#
+134.0,941221.0,C           *IN61     IFEQ '1'                        <--+ * CHECK OPT. *
+135.0,941221.0,C                     SETON                     21       I
+136.0,950703.0,C                     MOVE '0260'    MSG#                I
+137.0,950811.0,C                     GOTO DSPCT1                        I
+138.0,941221.0,C                     ENDIF                           <--+
+139.0,941221.0,C           EOF       IFEQ 'Y'                        <----+ * CHECK EOF *
+140.0,941221.0,C           FOUND     IFEQ 'Y'                        <--+ I
+141.0,950703.0,C                     MOVEL'0258'    MSG#                I I
+142.0,950811.0,C                     GOTO DSPCT1                        I I
+143.0,941221.0,C                     ELSE                               I I
+144.0,950703.0,C                     MOVEL'0142'    MSG#                I I
+145.0,950811.0,C                     GOTO DSPCT1                        I I
+146.0,941221.0,C                     ENDIF                           <--+ I
+147.0,941221.0,C                     ENDIF                           <----+
+148.0,941221.0,C           BOF       IFEQ 'Y'                        <--+ * CHECK BOF *
+149.0,950703.0,C                     MOVEL'0256'    MSG#                I
+150.0,950811.0,C                     GOTO DSPCT1                        I
+151.0,941221.0,C                     ENDIF                           <--+
+152.0,941221.0,C           FOUND     IFEQ 'Y'                        <--+ * CHECK FOUND -
+153.0,950703.0,C                     MOVEL'0257'    MSG#                I     DATA IN
+154.0,941221.0,C                     ELSE                               I     SUBFILE *
+155.0,950703.0,C                     MOVEL'0142'    MSG#                I
+156.0,941221.0,C                     ENDIF                           <--+
+157.0,950811.0,C           DSPCT1    TAG
+158.0,950811.0,C           RRNSYS    IFEQ *ZEROS                     <--+
+159.0,941221.0,C                     SETOF                     81       I
+160.0,941221.0,C                     ENDIF                           <--+
+161.0,950818.0,C                     WRITECTLSYS
+162.0,941221.0,C                     WRITEDSPMSG                     * DISPLAY MSG *
+163.0,950811.0,C                     EXFMTCTLSYS
+164.0,941219.0,C                     SETOF                     2161
+165.0,941221.0,C                     MOVEL*BLANKS   BOF
+166.0,941221.0,C                     MOVEL*BLANKS   EOF
+167.0,941219.0,C*** CHECK FUNCTION KEY ***
+168.0,941219.0,C           *IN03     IFEQ '1'                        <--+ ** F3 **
+169.0,941219.0,C                     MOVE *BLANKS   RPGSTS              I
+170.0,941219.0,C                     GOTO EXT001                        I
+171.0,941219.0,C                     ENDIF                           <--+
+172.0,950811.0,C           *IN06     IFEQ '1'                        <--+ ** F6 **
+173.0,950811.0,C                     MOVEL*BLANKS   SYS#                I
+174.0,950811.0,C                     MOVE '002'     RPGSTS              I
+175.0,950811.0,C                     GOTO EXT001                        I
+176.0,950811.0,C                     ENDIF                           <--+
+177.0,950821.0,C           *IN08     IFEQ '1'                        <--+ ** F8 **
+178.0,950821.0,C                     MOVEL*BLANKS   SYS#                I
+179.0,950821.0,C                     MOVE '022'     RPGSTS              I
+180.0,950821.0,C                     GOTO EXT001                        I
+181.0,950821.0,C                     ENDIF                           <--+
+182.0,941219.0,C           *IN26     IFEQ '1'                        <-----+ ** PGDN **
+183.0,950814.0,C                     MOVE '0'       *IN26                  I
+184.0,941219.0,C           *IN70     IFEQ '1'                        <--+  I
+185.0,941221.0,C                     MOVEL'Y'       EOF                 I  I
+186.0,950811.0,C                     GOTO DSP#R1                        I  I
+187.0,941219.0,C                     ELSE                               I  I
+188.0,950811.0,C                     EXSR CLRSYS                        I  I
+189.0,950811.0,C                     GOTO RD#R1                         I  I
+190.0,941219.0,C                     ENDIF                           <--+  I
+191.0,941219.0,C                     ENDIF                           <-----+
+192.0,941219.0,C           *IN27     IFEQ '1'                        <--+ ** PGUP **
+193.0,941219.0,C                     MOVE '0'       *IN27               I
+194.0,950811.0,C           KAUT      SETLLRAUT                          I
+195.0,950811.0,C                     EXSR CHKPG1                        I
+196.0,950811.0,C                     EXSR CLRSYS                        I
+197.0,950811.0,C           KAUT      SETLLRAUT                          I
+198.0,950811.0,C                     GOTO RD#R1                         I
+199.0,941219.0,C                     ENDIF                           <--+
+200.0,950811.0,C           RRNSYS    IFEQ *ZEROS                     <--+ ** ENTER **
+201.0,941221.0,C                     SETON                     21       I
+202.0,950811.0,C                     GOTO DSP#R1                        I
+203.0,941221.0,C                     ENDIF                           <--+
+204.0,941219.0,C*** CHECK OPT. ON SUBFILE (SELECT..DATA) ***
+205.0,941219.0,C                     Z-ADD1         X       30
+206.0,941219.0,C           RD#CHK    TAG
+207.0,950811.0,C           X         CHAINSCRSYS               5151
+208.0,941219.0,C           *IN51     IFEQ '1'                        <--+
+209.0,941221.0,C                     SETON                     61       I
+210.0,950811.0,C                     GOTO DSP#R1                        I
+211.0,941219.0,C                     ENDIF                           <--+
+212.0,941219.0,C*
+213.0,941219.0,C           OPT       IFEQ '/'                        <--+
+214.0,941219.0,C           OPT       OREQ '1'                           I
+215.0,950811.0,C                     MOVELSYS@      SYS#                I
+216.0,950814.0,C                     MOVELSYSNM@    SNM#                I
+217.0,941219.0,C                     MOVEL*BLANKS   OPT                 I
+218.0,950811.0,C                     UPDATSCRSYS                        I
+219.0,950811.0,C                     GOTO EX#R1                         I
+220.0,941219.0,C                     ELSE                               I
+221.0,941219.0,C                     ADD  1         X                   I
+222.0,941219.0,C                     GOTO RD#CHK                        I
+223.0,941219.0,C                     ENDIF                           <--+
+224.0,941219.0,C*** EXIT FROM ROUTINE ***
+225.0,950811.0,C           EX#R1     TAG
+226.0,950811.0,C                     EXSR CLRSYS
+227.0,941219.0,C*
+228.0,941219.0,C                     MOVE '004'     RPGSTS
+229.0,941219.0,C           EXT001    TAG
+230.0,941219.0,C                     ENDSR
+231.0,941219.0,C*************************************************************
+232.0,950811.0,C** CLRSYS : CLEAR SUBFILE                                   *
+233.0,941219.0,C*-----------------------------------------------------------*
+234.0,950811.0,C           CLRSYS    BEGSR
+235.0,941219.0,C*
+236.0,950829.0,C*                    WRITECL0419
+237.0,950811.0,C                     Z-ADD*ZERO     RRNSYS  30
+238.0,941219.0,C                     MOVE '1'       *IN83
+239.0,941219.0,C                     SETOF                     8182
+240.0,950811.0,C                     WRITECTLSYS
+241.0,941219.0,C                     MOVE '0'       *IN83
+242.0,941219.0,C                     SETON                     8182
+243.0,941219.0,C*
+244.0,941219.0,C                     ENDSR
+245.0,941219.0,C*************************************************************
+246.0,950811.0,C** CHKPG1 : CHECK POINTER FROM BIKCDE-FILE                  *
+247.0,941219.0,C*-----------------------------------------------------------*
+248.0,950811.0,C           CHKPG1    BEGSR
+249.0,941219.0,C*
+250.0,950811.0,C                     Z-ADD0         RRNSYS
+251.0,950811.0,C           RD#F1     TAG
+252.0,950811.0,C                     READPRAUT                     70
+253.0,950828.0,C  N70                UPDATRAUT
+254.0,941219.0,C           *IN70     IFEQ '1'                        <--+
+255.0,941221.0,C                     MOVE 'Y'       BOF                 I
+256.0,950811.0,C                     GOTO EX#F1                         I
+257.0,941219.0,C                     ENDIF                           <--+
+258.0,950829.0,C           FMTAUT    IFNE *BLANKS                    <--+
+259.0,950829.0,C                     SETON                     70       I
+260.0,950829.0,C                     MOVE 'Y'       BOF                 I
+261.0,950829.0,C                     GOTO EX#F1                         I
+262.0,950811.0,C                     ENDIF                           <--+
+263.0,950829.0,C           PGMAUT    IFNE *BLANKS                    <--+
+264.0,950829.0,C                     GOTO RD#F1                         I
+265.0,950829.0,C                     ENDIF                           <--+
+266.0,950811.0,C                     ADD  1         RRNSYS
+267.0,950811.0,C                     MOVELSYSAUT    KSYS
+268.0,950829.0,C                     MOVE *BLANKS   KFMT
+269.0,950829.0,C                     MOVEL*BLANKS   KPGM
+270.0,950811.0,C           RRNSYS    IFEQ CHKRCN                     <--+
+271.0,950811.0,C                     GOTO EX#F1                         I
+272.0,941219.0,C                     ELSE                               I
+273.0,950811.0,C                     GOTO RD#F1                         I
+274.0,941219.0,C                     ENDIF                           <--+
+275.0,941219.0,C*
+276.0,950811.0,C           EX#F1     TAG
+277.0,941219.0,C                     ENDSR
+278.0,950814.0,C*************************************************************
+279.0,950814.0,C*          RPG-STS = '002'  PERFORM..R002                   *
+280.0,950814.0,C*************************************************************
+281.0,950814.0,C           R002      BEGSR
+282.0,950814.0,C*
+283.0,950821.0,C                     SETOF                     2161
+284.0,950814.0,C                     MOVE *BLANKS   MSG#
+285.0,950821.0,C                     MOVE *BLANKS   SYS#
+286.0,950821.0,C                     MOVE *BLANKS   SNM#
+287.0,950814.0,C           ACP002    TAG
+288.0,950814.0,C                     EXFMTACPSYS
+289.0,950821.0,C                     SETOF                     2161
+290.0,950814.0,C                     MOVE *BLANKS   MSG#
+291.0,950814.0,C*** CHECK FUNCTION KEY ***
+292.0,950814.0,C           *IN03     IFEQ '1'                        <--+ ** F3 **
+293.0,950814.0,C                     MOVE *BLANKS   RPGSTS              I
+294.0,950814.0,C                     GOTO EXT002                        I
+295.0,950814.0,C                     END                             <--+
+296.0,950814.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+297.0,950814.0,C                     MOVE '001'     RPGSTS              I
+298.0,950814.0,C                     GOTO EXT002                        I
+299.0,950814.0,C                     END                             <--+
+300.0,950814.0,C*** CHECK INPUT DATA FROM SCREEN ***
+301.0,950814.0,C                     EXSR EDIT02
+302.0,950814.0,C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+303.0,950814.0,C                     SETON                     21
+304.0,950814.0,C           *IN61     IFEQ '1'
+305.0,950814.0,C                     GOTO ACP002
+306.0,950814.0,C                     END
+307.0,950814.0,C                     SETOF                     21
+308.0,950814.0,C******* RPG-STS FOR NEXT ROUTINE ******************
+309.0,950821.0,C                     MOVE '021'     RPGSTS
+310.0,950814.0,C           EXT002    TAG
+311.0,950814.0,C                     ENDSR
+312.0,950814.0,C*************************************************************
+313.0,950821.0,C** EDIT02 :                                                 *
+314.0,950814.0,C*-----------------------------------------------------------*
+315.0,950814.0,C           EDIT02    BEGSR
+316.0,950814.0,C*
+317.0,950821.0,C                     MOVEL*BLANKS   SNM#
+318.0,950814.0,C                     MOVEL*BLANKS   MSG#
+319.0,950821.0,C                     SETOF                     61
+320.0,950814.0,C           SYS#      IFEQ *BLANK                     <-----+
+321.0,950814.0,C                     MOVEL'0165'    MSG#                   I
+322.0,950814.0,C                     SETON                     61          I
+323.0,950814.0,C                     GOTO EX#D02                           I
+324.0,950814.0,C                     ELSE                                  I
+325.0,950829.0,C                     MOVE *BLANKS   KSYS                   I
+326.0,950829.0,C                     MOVELSYS#      KSYS                   I
+327.0,950829.0,C                     MOVE *BLANK    KFMT                   I
+328.0,950829.0,C                     MOVEL*BLANKS   KPGM                   I
+329.0,950829.0,C           KAUT      CHAINRAUT                 5151        I
+330.0,950829.0,C  N51                UPDATRAUT                             I
+331.0,950814.0,C           *IN51     IFEQ '0'                        <--+  I
+332.0,950821.0,C                     MOVELSNMAUT    SNM#                I  I
+333.0,950814.0,C                     MOVEL'0248'    MSG#                I  I
+334.0,950814.0,C                     ENDIF                           <--+  I
+335.0,950814.0,C                     ENDIF                           <-----+
+336.0,950814.0,C*
+337.0,950814.0,C           EX#D02    TAG
+338.0,950814.0,C                     ENDSR
+339.0,950821.0,C*************************************************************
+340.0,950821.0,C*          RPG-STS = '021'  PERFORM..R021                   *
+341.0,950821.0,C*************************************************************
+342.0,950821.0,C           R021      BEGSR
+343.0,950821.0,C*
+344.0,950821.0,C                     SETOF                     2161
+345.0,950821.0,C                     MOVE *BLANKS   MSG#
+346.0,950821.0,C           ACP021    TAG
+347.0,950821.0,C                     EXFMTACPNAM
+348.0,950821.0,C                     SETOF                     2161
+349.0,950821.0,C                     MOVE *BLANKS   MSG#
+350.0,950821.0,C*** CHECK FUNCTION KEY ***
+351.0,950821.0,C           *IN03     IFEQ '1'                        <--+ ** F3 **
+352.0,950821.0,C                     MOVE *BLANKS   RPGSTS              I
+353.0,950821.0,C                     GOTO EXT021                        I
+354.0,950821.0,C                     END                             <--+
+355.0,950821.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+356.0,950821.0,C                     MOVE '001'     RPGSTS              I
+357.0,950821.0,C                     GOTO EXT021                        I
+358.0,950821.0,C                     END                             <--+
+359.0,950821.0,C*** CHECK INPUT DATA FROM SCREEN ***
+360.0,950821.0,C           SNM#      IFEQ *BLANK                     <-----+
+361.0,950821.0,C                     SETON                     2161        I
+362.0,950821.0,C                     GOTO ACP021                           I
+363.0,950821.0,C                     ENDIF                           <-----+
+364.0,950821.0,C******* RPG-STS FOR NEXT ROUTINE ******************
+365.0,950821.0,C                     MOVE '003'     RPGSTS
+366.0,950821.0,C           EXT021    TAG
+367.0,950821.0,C                     ENDSR
+368.0,950821.0,C*************************************************************
+369.0,950814.0,C*          RPG-STS = '003'  PERFORM..R003                   *
+370.0,950814.0,C*************************************************************
+371.0,950814.0,C           R003      BEGSR
+372.0,950814.0,C*
+373.0,950814.0,C                     MOVE '0217'    MSG#
+374.0,950814.0,C           ACP003    TAG
+375.0,950814.0,C                     EXFMTACPCFM
+376.0,950814.0,C                     MOVE *BLANKS   MSG#
+377.0,950814.0,C** CHECK FUNCTION KEY **
+378.0,950814.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+379.0,950814.0,C                     MOVE '002'     RPGSTS              I
+380.0,950814.0,C                     GOTO EXT003                        I
+381.0,950814.0,C                     END                             <--+
+382.0,950814.0,C** CHECK INPUT DATA FROM SCREEN **
+383.0,950814.0,C                     EXSR EDIT03
+384.0,950814.0,C** RPG-STS FOR NEXT ROUTINE **
+385.0,950821.0,C                     MOVE '002'     RPGSTS
+386.0,950814.0,C           EXT003    TAG
+387.0,950814.0,C                     ENDSR
+388.0,950814.0,C*************************************************************
+389.0,950814.0,C** EDIT03 :                                                 *
+390.0,950814.0,C*-----------------------------------------------------------*
+391.0,950814.0,C           EDIT03    BEGSR
+392.0,950814.0,C*
+393.0,950814.0,C                     MOVEL*BLANKS   KSYS
+394.0,950814.0,C                     MOVE SYS#      KSYS
+395.0,950829.0,C                     MOVE *BLANK    KFMT
+396.0,950829.0,C                     MOVEL*BLANKS   KPGM
+397.0,950829.0,C           KAUT      CHAINRAUT                 51
+398.0,950814.0,C                     MOVE SYS#      SYSAUT
+399.0,950814.0,C                     MOVELSNM#      SNMAUT
+400.0,950814.0,C                     MOVEL*BLANK    PGMAUT
+401.0,950814.0,C                     MOVEL*BLANKS   PNMAUT
+402.0,950829.0,C                     MOVE *BLANK    FMTAUT
+403.0,950829.0,C  N51                UPDATRAUT
+404.0,950829.0,C   51                WRITERAUT
+405.0,950814.0,C*
+406.0,950814.0,C                     ENDSR
+407.0,950821.0,C*************************************************************
+408.0,950821.0,C*          RPG-STS = '022'  PERFORM..R022                   *
+409.0,950821.0,C*************************************************************
+410.0,950821.0,C           R022      BEGSR
+411.0,950821.0,C*
+412.0,950821.0,C                     SETOF                     2161
+413.0,950821.0,C                     MOVE *BLANKS   MSG#
+414.0,950821.0,C                     MOVE *BLANKS   SYS#
+415.0,950821.0,C                     MOVE *BLANKS   SNM#
+416.0,950821.0,C           ACP022    TAG
+417.0,950821.0,C                     EXFMTACPSYS
+418.0,950821.0,C                     SETOF                     2161
+419.0,950821.0,C                     MOVE *BLANKS   MSG#
+420.0,950821.0,C*** CHECK FUNCTION KEY ***
+421.0,950821.0,C           *IN03     IFEQ '1'                        <--+ ** F3 **
+422.0,950821.0,C                     MOVE *BLANKS   RPGSTS              I
+423.0,950821.0,C                     GOTO EXT022                        I
+424.0,950821.0,C                     END                             <--+
+425.0,950821.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+426.0,950821.0,C                     MOVE '001'     RPGSTS              I
+427.0,950821.0,C                     GOTO EXT022                        I
+428.0,950821.0,C                     END                             <--+
+429.0,950821.0,C*** CHECK INPUT DATA FROM SCREEN ***
+430.0,950821.0,C                     EXSR EDIT22
+431.0,950821.0,C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+432.0,950821.0,C                     SETON                     21
+433.0,950831.0,C           CHKFND    IFEQ 'Y'
+434.0,950831.0,C                     GOTO ACP022
+435.0,950831.0,C                     END
+436.0,950821.0,C           *IN61     IFEQ '1'
+437.0,950821.0,C                     GOTO ACP022
+438.0,950821.0,C                     END
+439.0,950821.0,C                     SETOF                     21
+440.0,950821.0,C******* RPG-STS FOR NEXT ROUTINE ******************
+441.0,950821.0,C                     WRITEACPNAM
+442.0,950821.0,C                     MOVE '023'     RPGSTS
+443.0,950821.0,C           EXT022    TAG
+444.0,950821.0,C                     ENDSR
+445.0,950821.0,C*************************************************************
+446.0,950821.0,C** EDIT22 :                                                 *
+447.0,950821.0,C*-----------------------------------------------------------*
+448.0,950821.0,C           EDIT22    BEGSR
+449.0,950821.0,C*
+450.0,950821.0,C                     MOVEL*BLANKS   SNM#
+451.0,950821.0,C                     MOVEL*BLANKS   MSG#
+452.0,950821.0,C                     SETOF                     61
+453.0,950831.0,C           SYS#      IFEQ *BLANK                     <-----+
+454.0,950831.0,C                     MOVEL'0165'    MSG#                   I
+455.0,950831.0,C                     SETON                     61          I
+456.0,950831.0,C                     GOTO EX#D22                           I
+457.0,950831.0,C                     ELSE                                  I
+458.0,950831.0,C                     MOVEL*BLANKS   KSYS                   I
+459.0,950831.0,C                     MOVE *BLANK    KFMT                   I
+460.0,950831.0,C                     MOVE SYS#      KSYS                   I
+461.0,950831.0,C                     MOVEL*BLANKS   KPGM                   I
+462.0,950831.0,C           KAUT      CHAINRAUT                 5151        I
+463.0,950831.0,C  N51                UPDATRAUT                             I
+464.0,950831.0,C           *IN51     IFEQ '1'                        <--+  I
+465.0,950831.0,C                     MOVEL'0165'    MSG#                I  I
+466.0,950831.0,C                     SETON                     61       I  I
+467.0,950831.0,C                     GOTO EX#D22                        I  I
+468.0,950831.0,C                     ELSE                               I  I
+469.0,950831.0,C                     MOVELSNMAUT    SNM#                I  I
+470.0,950831.0,C                     ENDIF                           <--+  I
+471.0,950831.0,C                     ENDIF                           <-----+
+472.0,950831.0,C                     MOVE *BLANKS   CHKFND  1
+473.0,950831.0,C                     MOVEL*BLANKS   KSYS
+474.0,950831.0,C                     MOVE '1'       KFMT
+475.0,950831.0,C                     MOVE SYS#      KSYS
+476.0,950831.0,C                     MOVEL*BLANKS   KPGM
+477.0,950831.0,C           KAUT      SETLLRAUT
+478.0,950831.0,C           RD#D22    TAG
+479.0,950831.0,C                     READ RAUT                     70
+480.0,950831.0,C  N70                UPDATRAUT
+481.0,950831.0,C           *IN70     IFEQ '1'                        <--+
+482.0,950831.0,C                     GOTO EX#D22                        I
+483.0,950831.0,C                     ENDIF                           <--+
+484.0,950831.0,C           FMTAUT    IFNE '1'                        <--+
+485.0,950831.0,C                     SETON                     70       I
+486.0,950831.0,C                     GOTO EX#D22                        I
+487.0,950831.0,C                     ENDIF                           <--+
+488.0,950831.0,C           SYSAUT    IFNE SYS#                       <--+
+489.0,950831.0,C                     SETON                     70       I
+490.0,950831.0,C                     GOTO EX#D22                        I
+491.0,950831.0,C                     ENDIF                           <--+
+492.0,950831.0,C           PGMAUT    IFEQ *BLANK                     <--+
+493.0,950831.0,C                     GOTO RD#D22                        I
+494.0,950831.0,C                     ENDIF                           <--+
+495.0,950831.0,C                     MOVE 'Y'       CHKFND
+496.0,950831.0,C                     MOVEL'0277'    MSG#
+497.0,950821.0,C*
+498.0,950821.0,C           EX#D22    TAG
+499.0,950821.0,C                     ENDSR
+500.0,950821.0,C*************************************************************
+501.0,950821.0,C*          RPG-STS = '023'  PERFORM..R023                   *
+502.0,950821.0,C*************************************************************
+503.0,950821.0,C           R023      BEGSR
+504.0,950821.0,C*
+505.0,950821.0,C                     MOVE '0175'    MSG#
+506.0,950821.0,C           ACP023    TAG
+507.0,950821.0,C                     EXFMTACPCFM
+508.0,950821.0,C                     MOVE *BLANKS   MSG#
+509.0,950821.0,C** CHECK FUNCTION KEY **
+510.0,950821.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+511.0,950821.0,C                     MOVE '022'     RPGSTS              I
+512.0,950821.0,C                     GOTO EXT023                        I
+513.0,950821.0,C                     END                             <--+
+514.0,950821.0,C           *IN08     IFEQ '1'                        <--+ ** F08 **
+515.0,950821.0,C                     EXSR DELSYS                        I
+516.0,950821.0,C                     GOTO EXT023                        I
+517.0,950821.0,C                     ELSE                               I
+518.0,950821.0,C                     SETON                     21       I
+519.0,950821.0,C                     MOVE '0175'    MSG#                I
+520.0,950821.0,C                     GOTO ACP023                        I
+521.0,950821.0,C                     END                             <--+
+522.0,950821.0,C** RPG-STS FOR NEXT ROUTINE **
+523.0,950821.0,C           EXT023    TAG
+524.0,950821.0,C                     MOVE '022'     RPGSTS              I
+525.0,950821.0,C                     ENDSR
+526.0,950821.0,C*************************************************************
+527.0,950821.0,C** DELSYS :                                                 *
+528.0,950821.0,C*-----------------------------------------------------------*
+529.0,950821.0,C           DELSYS    BEGSR
+530.0,950821.0,C*
+531.0,950831.0,C                     MOVE *BLANK    KFMT
+532.0,950821.0,C                     MOVE SYS#      KSYS
+533.0,950821.0,C                     MOVEL*BLANKS   KPGM
+534.0,950821.0,C           KAUT      CHAINRAUT                 5151
+535.0,950821.0,C  N51                DELETRAUT
+536.0,950821.0,C*
+537.0,950821.0,C                     ENDSR
+538.0,950821.0,C*************************************************************
+539.0,950814.0,C*          RPG-STS = '004'  PERFORM..R004                   *
+540.0,950814.0,C*************************************************************
+541.0,950814.0,C           R004      BEGSR
+542.0,950814.0,C*
+543.0,950821.0,C                     MOVE *BLANKS   MSG#
+544.0,950818.0,C           STR004    TAG
+545.0,950821.0,C                     WRITECL0419
+546.0,950821.0,C                     Z-ADD1         SFREC#           * SUBFILE RECORD #
+547.0,950814.0,C                     EXSR SFLPRC
+548.0,950814.0,C                     SETOF                     216162
+549.0,950818.0,C                     SETOF                     63
+550.0,950814.0,C                     SETON                     41
+551.0,950814.0,C                     MOVEL*BLANKS   PGM#
+552.0,950814.0,C                     MOVEL*BLANKS   PNM#
+553.0,950814.0,C*
+554.0,950814.0,C           ACP004    TAG
+555.0,950814.0,C                     EXFMTACPPGM
+556.0,950814.0,C                     SETOF                     216162
+557.0,950818.0,C                     SETOF                     63
+558.0,950814.0,C                     SETOF                     41
+559.0,950814.0,C                     MOVE *BLANKS   MSG#
+560.0,950814.0,C*** CHECK FUNCTION KEY ***
+561.0,950821.0,C           *IN03     IFEQ '1'                        <--+ ** F12 **
+562.0,950821.0,C                     MOVE *BLANKS   RPGSTS              I
+563.0,950821.0,C                     GOTO EXT004                        I
+564.0,950821.0,C                     END                             <--+
+565.0,950814.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+566.0,950814.0,C                     EXSR SFLCLR                        I
+567.0,950814.0,C                     MOVE '001'     RPGSTS              I
+568.0,950814.0,C                     GOTO EXT004                        I
+569.0,950814.0,C                     END                             <--+
+570.0,950814.0,C*** CHECK INPUT DATA FROM SCREEN ***
+571.0,950814.0,C                     EXSR EDIT04
+572.0,950814.0,C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+573.0,950814.0,C                     SETON                     21
+574.0,950814.0,C           *IN61     IFEQ '1'
+575.0,950814.0,C                     SETON                     41
+576.0,950814.0,C                     MOVE '0005'    MSG#
+577.0,950814.0,C                     GOTO ACP004
+578.0,950814.0,C                     END
+579.0,950814.0,C           *IN62     IFEQ '1'
+580.0,950814.0,C                     MOVE '0008'    MSG#
+581.0,950814.0,C                     GOTO ACP004
+582.0,950814.0,C                     END
+583.0,950814.0,C           *IN63     IFEQ '1'
+584.0,950814.0,C                     MOVE '0051'    MSG#
+585.0,950814.0,C                     GOTO ACP004
+586.0,950814.0,C                     END
+587.0,950814.0,C                     SETOF                     21
+588.0,950814.0,C*** DISPLAY CONFIRM SCREEN (SCRN02) ***
+589.0,950814.0,C                     WRITEACPPGM
+590.0,950818.0,C                     MOVEL*BLANKS   CHKDEL  1
+591.0,950818.0,C           *IN08     IFEQ '1'
+592.0,950818.0,C                     MOVE 'Y'       CHKDEL
+593.0,950818.0,C                     MOVE '0175'    MSG#
+594.0,950818.0,C                     ELSE
+595.0,950814.0,C                     MOVE '0217'    MSG#
+596.0,950818.0,C                     ENDIF
+597.0,950818.0,C           CFM004    TAG
+598.0,950814.0,C                     EXFMTACPCFM
+599.0,950814.0,C                     MOVE *BLANKS   MSG#
+600.0,950814.0,C*** CHECK FUNCTION KEY ***
+601.0,950814.0,C           *IN12     IFEQ '1'                        <--+ ** F12 **
+602.0,950814.0,C                     SETON                     41       I
+603.0,950814.0,C                     GOTO ACP004                        I
+604.0,950814.0,C                     END                             <--+
+605.0,950818.0,C           *IN08     IFEQ '1'                        <--+ ** F08 **
+606.0,950818.0,C           CHKDEL    IFEQ 'Y'                        <--+
+607.0,950818.0,C                     EXSR DELPGM                        I
+608.0,950818.0,C                     GOTO STR004                        I
+609.0,950818.0,C                     ELSE                               I
+610.0,950821.0,C                     SETON                     21       I
+611.0,950821.0,C                     MOVE '0175'    MSG#                I
+612.0,950818.0,C                     GOTO CFM004                        I
+613.0,950818.0,C                     END                             <--+
+614.0,950821.0,C                     ELSE
+615.0,950821.0,C           CHKDEL    IFEQ 'Y'                        <--+
+616.0,950821.0,C                     SETON                     21       I
+617.0,950821.0,C                     MOVE '0175'    MSG#                I
+618.0,950821.0,C                     GOTO CFM004                        I
+619.0,950821.0,C                     END                             <--+
+620.0,950821.0,C                     EXSR EDIT05
+621.0,950818.0,C                     END                             <--+
+622.0,950814.0,C******* RPG-STS FOR NEXT ROUTINE ******************
+623.0,950821.0,C                     MOVE *BLANKS   CHKDEL
+624.0,950814.0,C                     MOVEL*BLANKS   PGM#
+625.0,950814.0,C                     MOVEL*BLANKS   PNM#
+626.0,950814.0,C                     SETON                     41
+627.0,950814.0,C                     GOTO ACP004
+628.0,950814.0,C           EXT004    TAG
+629.0,950814.0,C                     ENDSR
+630.0,950814.0,C*************************************************************
+631.0,950814.0,C** EDIT04 :                                                 *
+632.0,950814.0,C*-----------------------------------------------------------*
+633.0,950814.0,C           EDIT04    BEGSR
+634.0,950814.0,C                     SETOF                     616263
+635.0,950814.0,C                     SETOF                     41
+636.0,950814.0,C*
+637.0,950814.0,C           RCN#      IFNE *ZERO                      <------------+
+638.0,950814.0,C           RCN#      CHAINSCRRCD               5151               I
+639.0,950814.0,C           *IN51     IFEQ '0'                        <--------+   I
+640.0,950814.0,C           PGM#      IFEQ *BLANK                     <-----+  I   I
+641.0,950814.0,C                     MOVE PGM@      PGM#                   I  I   I
+642.0,950814.0,C                     MOVE SYS#      KSYS                   I  I   I
+643.0,950829.0,C                     MOVE '1'       KFMT                   I  I   I
+644.0,950814.0,C                     MOVELPGM#      KPGM                   I  I   I
+645.0,950814.0,C           KAUT      CHAINRAUT                 5151        I  I   I
+646.0,950814.0,C  N51                UPDATRAUT                             I  I   I
+647.0,950814.0,C           *IN51     IFEQ '0'                        <--+  I  I   I
+648.0,950814.0,C                     MOVE PGMAUT    PGM#                I  I  I   I
+649.0,950814.0,C                     MOVE PNMAUT    PNM#                I  I  I   I
+650.0,950814.0,C                     END                             <--+  I  I   I
+651.0,950814.0,C                     ELSE                                  I  I   I
+652.0,950814.0,C           PGM#      IFNE PGM@                       <--+  I  I   I
+653.0,950814.0,C                     SETON                     61       I  I  I   I
+654.0,950814.0,C                     GOTO EX#D04                        I  I  I   I
+655.0,950814.0,C                     END                             <--+  I  I   I
+656.0,950814.0,C                     END                             <-----+  I   I
+657.0,950818.0,C                     ELSE                                     I   I
+658.0,950818.0,C           RRN#      IFNE RCN#                       <--+     I   I
+659.0,950814.0,C                     SETON                     63       I     I   I
+660.0,950814.0,C                     GOTO EX#D04                        I     I   I
+661.0,950814.0,C                     END                             <--+     I   I
+662.0,950814.0,C                     END                             <--------+   I
+663.0,950814.0,C                     ELSE                                         I
+664.0,950814.0,C                     Z-ADDRCN#      RCN@                          I
+665.0,950814.0,C                     END                             <------------+
+666.0,950814.0,C*
+667.0,950814.0,C           PGM#      IFEQ *BLANK                     <--+
+668.0,950814.0,C                     SETON                     61       I
+669.0,950814.0,C                     GOTO EX#D04                        I
+670.0,950814.0,C                     ENDIF                           <--+
+671.0,950814.0,C*
+672.0,950814.0,C           PNM#      IFEQ *BLANK                     <--+
+673.0,950814.0,C                     SETON                     62       I
+674.0,950814.0,C                     GOTO EX#D04                        I
+675.0,950814.0,C                     ENDIF                           <--+
+676.0,950814.0,C*
+677.0,950814.0,C           EX#D04    TAG
+678.0,950814.0,C                     ENDSR
+679.0,950814.0,C*************************************************************
+680.0,950814.0,C** EDIT05 :                                                 *
+681.0,950814.0,C*-----------------------------------------------------------*
+682.0,950814.0,C           EDIT05    BEGSR
+683.0,950814.0,C*** CHAIN FOR UPDATE SUBFILE ***
+684.0,950814.0,C           RCN#      CHAINSCRRCD               5151
+685.0,950814.0,C                     MOVE RCN#      RCN@
+686.0,950814.0,C                     MOVE PGM#      PGM@
+687.0,950818.0,C                     MOVE PNM#      PNM@
+688.0,950814.0,C  N51                UPDATSCRRCD
+689.0,950814.0,C   51                WRITESCRRCD
+690.0,950814.0,C*** CHAIN FOR UPDATE OR WRITE BIKCDE-FILE ***
+691.0,950814.0,C                     MOVE SYS#      KSYS
+692.0,950829.0,C                     MOVE '1'       KFMT
+693.0,950814.0,C                     MOVELPGM#      KPGM
+694.0,950814.0,C           KAUT      CHAINRAUT                 5151
+695.0,950814.0,C                     MOVE SYS#      SYSAUT
+696.0,950829.0,C                     MOVE '1'       FMTAUT
+697.0,950814.0,C                     MOVE SNM#      SNMAUT
+698.0,950814.0,C                     MOVE PGM#      PGMAUT
+699.0,950814.0,C                     MOVE PNM#      PNMAUT
+700.0,950814.0,C  N51                UPDATRAUT
+701.0,950814.0,C   51                WRITERAUT
+702.0,950814.0,C*
+703.0,950814.0,C                     MOVE '1'       *IN41
+704.0,950814.0,C                     Z-ADDRCN#      SFREC#
+705.0,950814.0,C                     WRITESCRCTL
+706.0,950814.0,C                     Z-ADD*ZEROS    RRN
+707.0,950818.0,C                     Z-ADD*ZEROS    RRN#
+708.0,950814.0,C*
+709.0,950829.0,C                     MOVE '1'       KFMT
+710.0,950814.0,C                     MOVE SYS#      KSYS
+711.0,950818.0,C                     MOVEL*BLANKS   KPGM
+712.0,950814.0,C           KAUT      SETLLRAUT
+713.0,950814.0,C           RD#F06    TAG
+714.0,950814.0,C                     READ RAUT                     70
+715.0,950828.0,C  N70                UPDATRAUT
+716.0,950814.0,C           *IN70     IFEQ '1'                        <--+
+717.0,950814.0,C                     GOTO EX#F06                        I
+718.0,950814.0,C                     ENDIF                           <--+
+719.0,950829.0,C           FMTAUT    IFNE '1'                        <--+
+720.0,950829.0,C                     SETON                     70       I
+721.0,950829.0,C                     GOTO EX#F06                        I
+722.0,950829.0,C                     ENDIF                           <--+
+723.0,950829.0,C           SYSAUT    IFNE SYS#                       <--+
+724.0,950829.0,C                     SETON                     70       I
+725.0,950829.0,C                     GOTO EX#F06                        I
+726.0,950829.0,C                     ENDIF                           <--+
+727.0,950814.0,C*
+728.0,950814.0,C                     ADD  1         RRN
+729.0,950814.0,C                     GOTO RD#F06
+730.0,950814.0,C*
+731.0,950814.0,C           EX#F06    TAG
+732.0,950814.0,C                     ADD  1         RRN
+733.0,950818.0,C                     Z-ADDRRN       RRN#
+734.0,950814.0,C                     Z-ADDRRN       RCN#
+735.0,950814.0,C*
+736.0,950814.0,C                     ENDSR
+737.0,950818.0,C*************************************************************
+738.0,950818.0,C** DELPGM :                                                 *
+739.0,950818.0,C*-----------------------------------------------------------*
+740.0,950818.0,C           DELPGM    BEGSR
+741.0,950818.0,C*
+742.0,950818.0,C                     MOVE SYS#      KSYS
+743.0,950829.0,C                     MOVE '1'       KFMT
+744.0,950818.0,C                     MOVELPGM#      KPGM
+745.0,950818.0,C           KAUT      CHAINRAUT                 5151
+746.0,950818.0,C  N51                DELETRAUT
+747.0,950821.0,C           RCN#      IFGT 1
+748.0,950818.0,C           RCN#      SUB  1         SFREC#
+749.0,950821.0,C                     END
+750.0,950818.0,C*
+751.0,950818.0,C                     ENDSR
+752.0,950818.0,C*************************************************************
+753.0,950814.0,C** SFLPRC :                                                 *
+754.0,950814.0,C*-----------------------------------------------------------*
+755.0,950814.0,C           SFLPRC    BEGSR
+756.0,950814.0,C           NXT#01    TAG
+757.0,950814.0,C                     EXSR SFLCLR
+758.0,950814.0,C                     EXSR SFLFIL
+759.0,950814.0,C           NXT#02    TAG
+760.0,950814.0,C                     WRITESCRCTL
+761.0,950814.0,C                     MOVE '1'       *IN81
+762.0,950814.0,C                     ENDSR
+763.0,950814.0,C*************************************************************
+764.0,950814.0,C** SFLFIL :                                                 *
+765.0,950814.0,C*-----------------------------------------------------------*
+766.0,950814.0,C           SFLFIL    BEGSR
+767.0,950814.0,C*
+768.0,950814.0,C                     MOVELSYS#      KSYS
+769.0,950829.0,C                     MOVE '1'       KFMT
+770.0,950814.0,C                     MOVE *BLANKS   KPGM
+771.0,950814.0,C           KAUT      SETLLRAUT
+772.0,950814.0,C           RD#F07    TAG
+773.0,950814.0,C                     READ RAUT                     70
+774.0,950828.0,C  N70                UPDATRAUT
+775.0,950814.0,C           *IN70     IFEQ '1'                        <--+
+776.0,950814.0,C                     GOTO EX#F07                        I
+777.0,950814.0,C                     ENDIF                           <--+
+778.0,950829.0,C           FMTAUT    IFNE '1'                        <--+
+779.0,950829.0,C                     SETON                     70       I
+780.0,950814.0,C                     GOTO EX#F07                        I
+781.0,950814.0,C                     ENDIF                           <--+
+782.0,950829.0,C           SYSAUT    IFNE SYS#                       <--+
+783.0,950829.0,C                     SETON                     70       I
+784.0,950829.0,C                     GOTO EX#F07                        I
+785.0,950829.0,C                     ENDIF                           <--+
+786.0,950821.0,C           PGMAUT    IFEQ *BLANKS                    <--+
+787.0,950821.0,C                     GOTO RD#F07                        I
+788.0,950821.0,C                     ENDIF                           <--+
+789.0,950814.0,C                     MOVELPGMAUT    PGM@
+790.0,950814.0,C                     MOVELPNMAUT    PNM@
+791.0,950814.0,C                     ADD  1         RRN
+792.0,950814.0,C                     Z-ADDRRN       RCN@
+793.0,950814.0,C                     WRITESCRRCD
+794.0,950814.0,C                     GOTO RD#F07
+795.0,950814.0,C           EX#F07    TAG
+796.0,950814.0,C           RRN       IFEQ *ZERO
+797.0,950814.0,C                     MOVE '0'       *IN81
+798.0,950821.0,C                     MOVEL'0142'    MSG#
+799.0,950814.0,C                     END
+800.0,950814.0,C                     ADD  1         RRN
+801.0,950818.0,C                     Z-ADDRRN       RRN#
+802.0,950814.0,C                     Z-ADDRRN       RCN@
+803.0,950818.0,C                     Z-ADDRRN       RCN#
+804.0,950814.0,C*
+805.0,950814.0,C                     ENDSR
+806.0,950814.0,C*************************************************************
+807.0,950814.0,C** SFLCLR :                                                 *
+808.0,950814.0,C*-----------------------------------------------------------*
+809.0,950814.0,C           SFLCLR    BEGSR
+810.0,950814.0,C*
+811.0,950814.0,C                     MOVE '1'       *IN83
+812.0,950814.0,C                     SETOF                     818288
+813.0,950814.0,C                     WRITESCRCTL
+814.0,950814.0,C                     MOVE '0'       *IN83
+815.0,950814.0,C                     SETON                     818288
+816.0,950814.0,C                     Z-ADD*ZEROS    RRN     70
+817.0,950818.0,C                     Z-ADD*ZEROS    RRN#    30
+818.0,950814.0,C*
+819.0,950814.0,C                     ENDSR

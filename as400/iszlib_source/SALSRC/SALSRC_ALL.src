@@ -1,0 +1,371 @@
+     H                                                                    ARP110
+     FBIKST351UP  E           K        DISK                                     
+     FBIKPM151IF  E           K        DISK                                     
+     FBIKSM101UF  E           K        DISK                      A              
+     FBIKSM2  UF  E           K        DISK                      A              
+     FBIKSM3  UF  E           K        DISK                      A              
+     I**                                                                        
+     E                    QO1        12  7 0                                    
+     E                    QO2        12  4 0                                    
+     E                    COS        12  9 2                                    
+     E                    RO1        12  7 0                                    
+     E                    RO2        12  7 0                                    
+     E                    RCS        12  9 2                                    
+     I*                                                                         
+     I            DS                                                            
+     I                                        1   4 ACCST3                      
+     I                                        1   2 CMPST3                      
+     I                                        3   4 DEPST3                      
+     I*                                                                         
+     I                                        6  25 PRDST3                      
+     I*                                       6   6 ITCST3                      
+     I*                                       7  20 ITNST3                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1   60IDTST3                      
+     I                                        1   20YY                          
+     I                                        3   40MM                          
+     I                                        5   60DD                          
+     I*                                                                         
+     I                                        8  10 DCDST3                      
+     I                                        8   9 DCD1                        
+     I                                       10  10 DCD2                        
+     I*                                                                         
+     I            DS                                                            
+     I                                        1  84 QO1                         
+     I                                        1   70Q01SM1                      
+     I                                        8  140Q02SM1                      
+     I                                       15  210Q03SM1                      
+     I                                       22  280Q04SM1                      
+     I                                       29  350Q05SM1                      
+     I                                       36  420Q06SM1                      
+     I                                       43  490Q07SM1                      
+     I                                       50  560Q08SM1                      
+     I                                       57  630Q09SM1                      
+     I                                       64  700Q10SM1                      
+     I                                       71  770Q11SM1                      
+     I                                       78  840Q12SM1                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1  48 QO2                         
+     I                                        1   40Q13SM1                      
+     I                                        5   80Q14SM1                      
+     I                                        9  120Q15SM1                      
+     I                                       13  160Q16SM1                      
+     I                                       17  200Q17SM1                      
+     I                                       21  240Q18SM1                      
+     I                                       25  280Q19SM1                      
+     I                                       29  320Q20SM1                      
+     I                                       33  360Q21SM1                      
+     I                                       37  400Q22SM1                      
+     I                                       41  440Q23SM1                      
+     I                                       45  480Q24SM1                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1 108 COS                         
+     I                                        1   92S01SM1                      
+     I                                       10  182S02SM1                      
+     I                                       19  272S03SM1                      
+     I                                       28  362S04SM1                      
+     I                                       37  452S05SM1                      
+     I                                       46  542S06SM1                      
+     I                                       55  632S07SM1                      
+     I                                       64  722S08SM1                      
+     I                                       73  812S09SM1                      
+     I                                       82  902S10SM1                      
+     I                                       91  992S11SM1                      
+     I                                      100 1082S12SM1                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1  84 RO1                         
+     I                                        1   70R01SM1                      
+     I                                        8  140R02SM1                      
+     I                                       15  210R03SM1                      
+     I                                       22  280R04SM1                      
+     I                                       29  350R05SM1                      
+     I                                       36  420R06SM1                      
+     I                                       43  490R07SM1                      
+     I                                       50  560R08SM1                      
+     I                                       57  630R09SM1                      
+     I                                       64  700R10SM1                      
+     I                                       71  770R11SM1                      
+     I                                       78  840R12SM1                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1  84 RO2                         
+     I                                        1   70R13SM1                      
+     I                                        8  140R14SM1                      
+     I                                       15  210R15SM1                      
+     I                                       22  280R16SM1                      
+     I                                       29  350R17SM1                      
+     I                                       36  420R18SM1                      
+     I                                       43  490R19SM1                      
+     I                                       50  560R20SM1                      
+     I                                       57  630R21SM1                      
+     I                                       64  700R22SM1                      
+     I                                       71  770R23SM1                      
+     I                                       78  840R24SM1                      
+     I*                                                                         
+     I            DS                                                            
+     I                                        1 108 RCS                         
+     I                                        1   92T01SM1                      
+     I                                       10  182T02SM1                      
+     I                                       19  272T03SM1                      
+     I                                       28  362T04SM1                      
+     I                                       37  452T05SM1                      
+     I                                       46  542T06SM1                      
+     I                                       55  632T07SM1                      
+     I                                       64  722T08SM1                      
+     I                                       73  812T09SM1                      
+     I                                       82  902T10SM1                      
+     I                                       91  992T11SM1                      
+     I                                      100 1082T12SM1                      
+     C************                                                              
+     C* MAIN PRG *        MAIN PROGRAM                                          
+     C************                                                              
+     C           KSM1      KLIST                                                
+     C                     KFLD           CMPST3                                
+     C                     KFLD           BRNST3                                
+     C                     KFLD           CNOST3                                
+     C                     KFLD           PRDST3                                
+     C                     KFLD           SERST3                                
+     C                     KFLD           YY                                    
+     C*                                                                         
+     C           KSM2      KLIST                                                
+     C                     KFLD           CMPST3                                
+     C                     KFLD           BRNST3                                
+     C                     KFLD           CNOST3                                
+     C                     KFLD           PRDST3                                
+     C                     KFLD           SERST3                                
+     C                     KFLD           IDTST3                                
+     C*                                                                         
+     C           KSM3      KLIST                                                
+     C                     KFLD           YARST3                                
+     C                     KFLD           CMPST3                                
+     C                     KFLD           BRNST3                                
+     C                     KFLD           DCDST3                                
+     C                     KFLD           DNOST3                                
+     C                     KFLD           SEQST3                                
+     C*                                                                         
+     C           KPM151    KLIST                                                
+     C*                    KFLD           KITC    1                             
+     C                     KFLD           KITN   20                             
+     C***                                                                       
+     C                     Z-ADD0         QO1                                   
+     C                     Z-ADD0         QO2                                   
+     C                     Z-ADD0         COS                                   
+     C                     Z-ADD0         RO1                                   
+     C                     Z-ADD0         RO2                                   
+     C                     Z-ADD0         RCS                                   
+     C***                                                                       
+     C                     Z-ADD0         QT1SM2                                
+     C                     Z-ADD0         QT2SM2                                
+     C                     Z-ADD0         SALSM2                                
+     C                     Z-ADD0         RT1SM2                                
+     C                     Z-ADD0         RT2SM2                                
+     C                     Z-ADD0         RCTSM2                                
+     C***                                                                       
+     C                     MOVE *BLANKS   KITN                                  
+     C                     MOVELPRDST3    KITN                                  
+     C*                    MOVE ITCST3    KITC                                  
+     C*                    MOVELITNST3    KITN                                  
+     C*                    MOVE *BLANKS   KK      8                             
+     C*                    MOVE KK        KITN                                  
+     C                     Z-ADD0         CVTPM1                                
+     C                     SETOF                     51                         
+     C           KPM151    CHAINRPM1                 51                         
+     C***                                                                       
+     C           DCD1      COMP '15'                     60* CREDIT NOTE        
+     C***                                                                       
+     C                     SETOF                     51                         
+     C           KSM1      CHAINRSM1                 51                         
+     C                     MOVE STSST3    STSSM1                                
+     C                     MOVE CMPST3    CMPSM1                                
+     C                     MOVE BRNST3    BRNSM1                                
+     C                     MOVE CNOST3    CNOSM1                                
+     C*                    MOVE ITCST3    ITCSM1                                
+     C                     MOVE PRDST3    ITNSM1                                
+     C                     MOVE SERST3    SERSM1                                
+     C                     MOVE REGST3    REGSM1                                
+     C                     MOVE AREST3    ARESM1                                
+     C                     MOVE SUBST3    SUBSM1                                
+     C                     MOVE AMPST3    AMPSM1                                
+     C                     MOVE YY        YARSM1                                
+     C   51                MOVE MM        CRMSM1                                
+     C  N51      MM        IFGE CRMSM1                                          
+     C                     MOVE MM        CRMSM1                                
+     C                     END                                                  
+     C**                                                                        
+     C           *IN60     IFEQ '0'                                             
+     C***                                                                       
+     C           SQ1ST3    MULT UP1ST3    PRC1    92                            
+     C           SQ2ST3    MULT UP2ST3    PRC2    92                            
+     C           PRC1      ADD  PRC2      COST1   92                            
+     C           COST1     MULT CYRST3    COST    92                            
+     C*                                                                         
+     C           QO1,MM    ADD  SQ1ST3    QO1,MM                                
+     C           QO2,MM    ADD  SQ2ST3    QO2,MM                                
+     C           COS,MM    ADD  COST      COS,MM                                
+     C*                                                                         
+     C           QO2,MM    IFGT CVTPM1                                          
+     C                     ADD  1         QO1,MM                                
+     C                     SUB  CVTPM1    QO2,MM                                
+     C                     END                                                  
+     C*                                                                         
+     C                     END                                                  
+     C**                                                                        
+     C           *IN60     IFEQ '1'                                             
+     C***                                                                       
+     C           SQ1ST3    MULT UP1ST3    PRC1    92                            
+     C           SQ2ST3    MULT UP2ST3    PRC2    92                            
+     C           PRC1      ADD  PRC2      COST1                                 
+     C           COST1     MULT CYRST3    COST                                  
+     C*                                                                         
+     C           RO1,MM    ADD  SQ1ST3    RO1,MM                                
+     C           RO2,MM    ADD  SQ2ST3    RO2,MM                                
+     C           RCS,MM    ADD  COST      RCS,MM                                
+     C*                                                                         
+     C           RO2,MM    IFGT CVTPM1                                          
+     C                     ADD  1         RO1,MM                                
+     C                     SUB  CVTPM1    RO2,MM                                
+     C                     END                                                  
+     C*                                                                         
+     C                     END                                                  
+     C**                                                                        
+     C  N51                UPDATRSM1                       * OLD DATA           
+     C   51                WRITERSM1                       * NEW DATA           
+     C***                                                                       
+     C                     SETOF                     51                         
+     C           KSM2      CHAINRSM2                 51                         
+     C                     MOVE STSST3    STSSM2                                
+     C                     MOVE CMPST3    CMPSM2                                
+     C                     MOVE BRNST3    BRNSM2                                
+     C                     MOVE CNOST3    CNOSM2                                
+     C*                    MOVE ITCST3    ITCSM2                                
+     C                     MOVE PRDST3    ITNSM2                                
+     C                     MOVE SERST3    SERSM2                                
+     C                     MOVE IDTST3    PDTSM2                                
+     C**                                                                        
+     C           *IN60     IFEQ '0'                                             
+     C           QT1SM2    ADD  SQ1ST3    QT1SM2                                
+     C           QT2SM2    ADD  SQ2ST3    QT2SM2                                
+     C           SQ1ST3    MULT UP1ST3    WPRC    92                            
+     C           WPRC      MULT CYRST3    PRC1                                  
+     C           SQ2ST3    MULT UP2ST3    WPRC                                  
+     C           WPRC      MULT CYRST3    PRC2                                  
+     C           SALSM2    ADD  PRC1      SALSM2                                
+     C           SALSM2    ADD  PRC2      SALSM2                                
+     C*                                                                         
+     C           QT2SM2    IFGT CVTPM1                                          
+     C                     ADD  1         QT1SM2                                
+     C                     SUB  CVTPM1    QT2SM2                                
+     C                     END                                                  
+     C*                                                                         
+     C                     ELSE                                                 
+     C*                                                                         
+     C           RT1SM2    ADD  SQ1ST3    RT1SM2                                
+     C           RT2SM2    ADD  SQ2ST3    RT2SM2                                
+     C           SQ1ST3    MULT UP1ST3    WPRC                                  
+     C           WPRC      MULT CYRST3    PRC1                                  
+     C           SQ2ST3    MULT UP2ST3    WPRC                                  
+     C           WPRC      MULT CYRST3    PRC2                                  
+     C           RCTSM2    ADD  PRC1      RCTSM2                                
+     C           RCTSM2    ADD  PRC2      RCTSM2                                
+     C*                                                                         
+     C           RT2SM2    IFGT CVTPM1                                          
+     C                     ADD  1         RT1SM2                                
+     C                     SUB  CVTPM1    RT2SM2                                
+     C                     END                                                  
+     C                     END                                                  
+     C**                                                                        
+     C  N51                UPDATRSM2                       * OLD DATA           
+     C   51                WRITERSM2                       * NEW DATA           
+     C***                                                                       
+     C                     SETOF                     51                         
+     C           KSM3      CHAINRSM3                 51                         
+     C*                                                                         
+     C                     MOVE STSST3    STSSM3                                
+     C                     Z-ADDYARST3    YARSM3                                
+     C                     MOVE CMPST3    CMPSM3                                
+     C                     MOVE BRNST3    BRNSM3                                
+     C                     MOVE DCDST3    DCDSM3                                
+     C                     MOVE DNOST3    DNOSM3                                
+     C                     MOVE SEQST3    SEQSM3                                
+     C                     MOVE IDTST3    IDTSM3                                
+     C                     MOVE RCDST3    RCDSM3                                
+     C                     MOVE RNOST3    RNOSM3                                
+     C                     MOVE RSQST3    RSQSM3                                
+     C                     MOVE RDTST3    RDTSM3                                
+     C                     MOVE BRNST3    BRNSM3                                
+     C                     MOVE DEPST3    DEPSM3                                
+     C                     MOVE CNOST3    CNOSM3                                
+     C                     MOVE REGST3    REGSM3                                
+     C                     MOVE AREST3    ARESM3                                
+     C                     MOVE SUBST3    SUBSM3                                
+     C                     MOVE AMPST3    AMPSM3                                
+     C                     MOVE CTPST3    CTPSM3                                
+     C                     MOVE DTLST3    DTLSM3                                
+     C                     MOVE AGPST3    AGPSM3                                
+     C                     MOVE ASGST3    ASGSM3                                
+     C                     MOVE ATPST3    ATPSM3                                
+     C                     MOVE ARNST3    ARNSM3                                
+     C                     MOVE INVST3    INVSM3                                
+     C                     MOVE IQTST3    IQTSM3                                
+     C                     MOVE IQNST3    IQNSM3                                
+     C                     MOVE CDTST3    CDTSM3                                
+     C                     MOVE SPRST3    SPRSM3                                
+     C                     MOVE IDTST3    SDTSM3                                
+     C                     MOVE SFRST3    SFRSM3                                
+     C                     MOVE STOST3    STOSM3                                
+     C                     MOVE SHPST3    SHPSM3                                
+     C                     MOVE LCNST3    LCNSM3                                
+     C                     MOVE CRTST3    CRTSM3                                
+     C                     MOVE CYTST3    CYTSM3                                
+     C                     MOVE CYRST3    CYRSM3                                
+     C                     MOVE TDEST3    TDESM3                                
+     C                     MOVE ISUST3    ISUSM3                                
+     C                     MOVE RFNST3    RFNSM3                                
+     C                     MOVE RFDST3    RFDSM3                                
+     C                     MOVE RFAST3    RFASM3                                
+     C                     MOVE VATST3    VATSM3                                
+     C                     MOVE VAMST3    VAMSM3                                
+     C                     MOVE VPCST3    VPCSM3                                
+     C                     MOVE S01ST3    S01SM3                                
+     C                     MOVE S02ST3    S02SM3                                
+     C                     MOVE S03ST3    S03SM3                                
+     C                     MOVE S04ST3    S04SM3                                
+     C                     MOVE S05ST3    S05SM3                                
+     C                     MOVE S06ST3    S06SM3                                
+     C                     MOVE S07ST3    S07SM3                                
+     C                     MOVE S08ST3    S08SM3                                
+     C                     MOVE S09ST3    S09SM3                                
+     C                     MOVE S10ST3    S10SM3                                
+     C                     MOVE S11ST3    S11SM3                                
+     C                     MOVE PRDST3    PRDSM3                                
+     C                     MOVE SERST3    SERSM3                                
+     C                     MOVE CATST3    CATSM3                                
+     C                     MOVE QSTST3    QSTSM3                                
+     C                     MOVE SQ1ST3    SQ1SM3                                
+     C                     MOVE SQ2ST3    SQ2SM3                                
+     C                     MOVE BQ1ST3    BQ1SM3                                
+     C                     MOVE BQ2ST3    BQ2SM3                                
+     C                     MOVE UP1ST3    UP1SM3                                
+     C                     MOVE UP2ST3    UP2SM3                                
+     C                     Z-ADDUC1ST3    UC1SM3                                
+     C                     Z-ADDUC2ST3    UC2SM3                                
+     C                     MOVE SASST3    SASSM3                                
+     C                     MOVE STKST3    STKSM3                                
+     C                     MOVE FURST3    FURSM3                                
+     C                     MOVE PRTST3    PRTSM3                                
+     C                     MOVE MOVST3    MOVSM3                                
+     C                     MOVE FWHST3    FWHSM3                                
+     C                     MOVE CNVST3    CNVSM3                                
+     C                     MOVE CQTST3    CQTSM3                                
+     C                     MOVE LOTST3    LOTSM3                                
+     C                     MOVE ABBST3    ABBSM3                                
+     C*                                                                         
+     C  N51                UPDATRSM3                       * OLD DATA           
+     C   51                WRITERSM3                       * NEW DATA           
+     C*                                                                         
+     C                     MOVE 'P'       CNVST3                                
+     C                     UPDATRST3                                            

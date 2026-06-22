@@ -1,0 +1,14 @@
+     A                                      REF(GMKKREF)                        
+     A                                      UNIQUE                              
+     A          R RCDE                      TEXT('BICARSA CODING TABLE')        
+     A            STSCDE    R                                                   
+     A            FMTCDE    R                                                   
+     A            CIDCDE    R                                                   
+     A            CNOCDE    R                                                   
+     A            ENMCDE    R                                                   
+     A            TNMCDE    R                                                   
+     A            VA1CDE    R                                                   
+     A            VA2CDE    R                                                   
+     A            ABBCDE    R                                                   
+     A          K CIDCDE                                                        
+     A          K CNOCDE                                                        

@@ -1,0 +1,45 @@
+     A*  LINE PER PAGE 66, SIZE 132, LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'Aut.Master  - Ssr180'
+     A                                    50'Isuzu Andaman Sales Co.,Ltd.'
+     A                                   115'Page'
+     A                                   126PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    45'Listing Frame Numbers Information-
+     A                                       Run Book'
+     A                                   115'Proc.Date'
+     A                                   123DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   115'Time'
+     A                                   123TIME
+     A                                      SPACEA(2)
+     A                                     1'St'
+     A                                     4'Frame No.'
+     A                                    29'Engine No.'
+     A                                    54'Model Name'
+     A                                    94'Color Name'
+     A                                   119'Import Date'
+     A                                      SPACEA(1)
+     A                                     1'--'
+     A                                     4'--------------------'
+     A                                    29'--------------------'
+     A                                    54'--------------------------------------'
+     A                                    94'-----------------------'
+     A                                   119'-----------'
+     A                                      SPACEA(1)
+     A          R DET                       SPACEA(1)
+     A            STSSTY    R              1REFFLD(STSSTY GMKKREF)
+     A            SERSTY    R              4REFFLD(SERSTY GMKKREF)
+     A            EATSTY    R             29REFFLD(EATSTY GMKKREF)
+     A            TATSTY    R             54REFFLD(TATSTY GMKKREF)
+     A            ECUSTY    R             94REFFLD(ECUSTY GMKKREF)
+     A            TCUSTY    R            119REFFLD(TCUSTY GMKKREF)
+     A          R TOT                       SPACEB(2)
+     A                                     1'*** End Of Report'

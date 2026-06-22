@@ -1,0 +1,82 @@
+[
+  {
+    "column_name": "STSCMX",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CNOCMX",
+    "data_type": "CHAR",
+    "length": 7,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(7)"
+  },
+  {
+    "column_name": "TNMCMX",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "TA1CMX",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "TA2CMX",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "CUSCMX",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "PSCCMX",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "TAXCMX",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "BRNCMX",
+    "data_type": "CHAR",
+    "length": 5,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(5)"
+  },
+  {
+    "column_name": "TELCMX",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  }
+]

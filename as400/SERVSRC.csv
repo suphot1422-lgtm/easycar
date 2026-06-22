@@ -1,0 +1,892 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,180617.0,H                                                                    MRP110
+2.0,180617.0,FLCPSDHM2IP  E           K        DISK
+3.0,50908.0,FGSKGT1  UF  E           K        DISK                      A
+4.0,50917.0,FGSKGT164IF  E           K        DISK
+5.0,50917.0,F            RGT1                              KRENAMERGT102
+6.0,50917.0,FGSKGT165IF  E           K        DISK
+7.0,50917.0,F            RGT1                              KRENAMERGT103
+8.0,50908.0,FGSKGT160IF  E           K        DISK
+9.0,50908.0,F            RGT1                              KRENAMERGT101
+10.0,50908.0,FGSKGMM  UF  E           K        DISK                      A
+11.0,50908.0,FGSKORG  IF  E           K        DISK
+12.0,50908.0,FBIKCDE01IF  E           K        DISK
+13.0,50908.0,FGSKAC1  IF  E           K        DISK
+14.0,51013.0,FBIKSBN  IF  E           K        DISK
+15.0,50911.0,FIDP110PTO   E             81     PRINTER                        U1
+16.0,50911.0,FIDP110PEO   E             82     PRINTER                        U2
+17.0,51003.0,E*
+18.0,51005.0,E                    TXT     1   2 30               * TEXT
+19.0,50917.0,I*
+20.0,50917.0,ILCRSDH10    01
+21.0,50917.0,I                                              CJDEPTL3
+22.0,50917.0,I                                              CJBRCDL2
+23.0,50917.0,I                                              CJDNDTL1
+24.0,50917.0,I*
+25.0,50911.0,I           UDS
+26.0,50911.0,I                                        1   80STDT
+27.0,50917.0,I*                                       9  160EDDT
+28.0,50911.0,I                                       17  18 CMP#
+29.0,50911.0,I                                       19  20 BRN#
+30.0,50911.0,ISDS        SDS
+31.0,50911.0,I                                      244 253 WSID
+32.0,50911.0,I                                      254 263 USERID
+33.0,50908.0,I            DS
+34.0,50908.0,I                                        1   80CJDNDT
+35.0,50908.0,I                                        1   40CJYYYY
+36.0,50908.0,I                                        3   40CJYY
+37.0,50908.0,I                                        5   60CJMM
+38.0,50908.0,I                                        7   80CJDD
+39.0,50908.0,I            DS
+40.0,50908.0,I                                        1   60DCYMD
+41.0,50908.0,I                                        1   20DCYY
+42.0,50908.0,I                                        3   40DCMM
+43.0,50908.0,I                                        5   60DCDD
+44.0,50911.0,I            DS
+45.0,50911.0,I                                        1   80CJYMD
+46.0,50911.0,I                                        1   40CJYY2
+47.0,50911.0,I                                        5   60CJMM2
+48.0,50911.0,I                                        7   80CJDD2
+49.0,50911.0,I            DS
+50.0,50911.0,I                                        1   80CJDMY
+51.0,50911.0,I                                        1   20CJDD1
+52.0,50911.0,I                                        3   40CJMM1
+53.0,50911.0,I                                        5   80CJYY1
+54.0,50908.0,I*
+55.0,50908.0,I            DS
+56.0,50908.0,I                                        1   7 ACCGT1
+57.0,50908.0,I                                        1   1 AGPGT1
+58.0,50908.0,I                                        2   2 ASGGT1
+59.0,50908.0,I                                        3   4 ATPGT1
+60.0,50908.0,I                                        5   7 ARNGT1
+61.0,50908.0,I            DS
+62.0,50908.0,I                                        1   7 ACCGMM
+63.0,50908.0,I                                        1   1 AGPGMM
+64.0,50908.0,I                                        2   2 ASGGMM
+65.0,50908.0,I                                        3   4 ATPGMM
+66.0,50908.0,I                                        5   7 ARNGMM
+67.0,50911.0,I            DS
+68.0,50911.0,I                                        1  10 GT1ACC
+69.0,50911.0,I                                        1   1 AGPGT2
+70.0,50911.0,I                                        2   2 LINE
+71.0,50911.0,I                                        3   3 ASGGT2
+72.0,50911.0,I                                        4   4 LINE1
+73.0,50911.0,I                                        5   6 ATPGT2
+74.0,50911.0,I                                        7   7 LINE2
+75.0,50911.0,I                                        8  10 ARNGT2
+76.0,50911.0,I*
+77.0,50911.0,I                                       11  18 GT1PFX
+78.0,50911.0,I                                       11  12 PFX04
+79.0,50911.0,I                                       13  13 LINE3
+80.0,50911.0,I                                       14  15 PFX05
+81.0,50911.0,I                                       16  16 LINE4
+82.0,50911.0,I                                       17  18 PFX06
+83.0,50911.0,I            DS
+84.0,50911.0,I                                        1   6 PFXGT1
+85.0,50911.0,I                                        1   2 PFX01
+86.0,50911.0,I                                        3   4 PFX02
+87.0,50911.0,I                                        5   6 PFX03
+88.0,50922.0,I            DS
+89.0,50922.0,I                                        1   60SDATE
+90.0,50922.0,I                                        1   20SDDD
+91.0,50922.0,I                                        3   40SDMM
+92.0,50922.0,I                                        5   60SDYY
+93.0,51003.0,I            DS
+94.0,51003.0,I                                        1   8 SDATEC
+95.0,51003.0,I                                        1   2 SDDDC
+96.0,51003.0,I                                        3   3 LINE5
+97.0,51003.0,I                                        4   5 SDMMC
+98.0,51003.0,I                                        6   6 LINE6
+99.0,51003.0,I                                        7   8 SDYYC
+100.0,51003.0,I            DS
+101.0,51003.0,I                                        1  60 NARGT1
+102.0,51005.0,I                                       31  38 SDATE1
+103.0,51003.0,I*
+104.0,891129.0,C************
+105.0,891129.0,C* MAIN PRG *        MAIN PROGRAM
+106.0,891129.0,C************
+107.0,50908.0,C           KGT1      KLIST
+108.0,50908.0,C                     KFLD           KYAR    20
+109.0,50908.0,C                     KFLD           KCMP    2
+110.0,50908.0,C                     KFLD           KBRN    2
+111.0,50908.0,C                     KFLD           KPRD    20
+112.0,50908.0,C                     KFLD           KDCD    3
+113.0,50908.0,C                     KFLD           KDNO    60
+114.0,50908.0,C                     KFLD           KSEQ    20
+115.0,50917.0,C           KGT101    KLIST
+116.0,50917.0,C                     KFLD           KYAR    20
+117.0,50917.0,C                     KFLD           KCMP    2
+118.0,50917.0,C                     KFLD           KBRN    2
+119.0,50917.0,C                     KFLD           KDCD    3
+120.0,50917.0,C                     KFLD           KDNO    60
+121.0,50917.0,C                     KFLD           KSEQ    20
+122.0,50917.0,C           KGT102    KLIST
+123.0,50908.0,C                     KFLD           KYAR    20
+124.0,50908.0,C                     KFLD           KCMP    2
+125.0,50908.0,C                     KFLD           KBRN    2
+126.0,50917.0,C                     KFLD           KPRD    20
+127.0,50908.0,C                     KFLD           KDCD    3
+128.0,50922.0,C                     KFLD           KDTE    60
+129.0,50922.0,C                     KFLD           KVAT    1
+130.0,51013.0,C           KSBN      KLIST
+131.0,51013.0,C                     KFLD           KSPUSR 10
+132.0,50911.0,C*
+133.0,50911.0,C                     Z-ADDSTDT      CJDMY
+134.0,50911.0,C                     Z-ADDCJYY1     CJYY2
+135.0,50911.0,C                     Z-ADDCJMM1     CJMM2
+136.0,50911.0,C                     Z-ADDCJDD1     CJDD2
+137.0,50911.0,C                     Z-ADDCJYMD     FDTE#   80
+138.0,50911.0,C*
+139.0,50917.0,C*                    Z-ADDEDDT      CJDMY
+140.0,50917.0,C*                    Z-ADDCJYY1     CJYY2
+141.0,50917.0,C*                    Z-ADDCJMM1     CJMM2
+142.0,50917.0,C*                    Z-ADDCJDD1     CJDD2
+143.0,50917.0,C*                    Z-ADDCJYMD     TDTE#   80
+144.0,50911.0,C*
+145.0,50911.0,C                     MOVEL*BLANKS   KSPUSR
+146.0,50911.0,C                     MOVELUSERID    KSPUSR
+147.0,50911.0,C           KSBN      CHAINRSBN                 5151
+148.0,50911.0,C           *IN51     IFEQ '1'                        <--+
+149.0,50911.0,C                     GOTO EHDLCP                        |
+150.0,50911.0,C                     ELSE                             *-+
+151.0,50911.0,C           BRNSBN    IFNE *BLANKS                    <+ |
+152.0,50911.0,C           BRN#      COMP BRNSBN               6262   | |
+153.0,50911.0,C   62                GOTO EHDLCP                      | |
+154.0,50911.0,C                     END                             <+ |
+155.0,50911.0,C                     END                             <--+
+156.0,50911.0,C*
+157.0,50911.0,C           BRN#      IFNE *BLANKS                    <--+
+158.0,50917.0,C           CJBRCD    ANDNEBRN#                          |
+159.0,50911.0,C                     GOTO EHDLCP                        |
+160.0,50911.0,C                     ENDIF                           <--+
+161.0,50911.0,C*
+162.0,51111.0,C           FDTE#     COMP 20051000               1010
+163.0,51111.0,C   10                GOTO EHDLCP
+164.0,180804.0,C*
+165.0,180804.0,C           CJSTAT    COMP 'A'                      10
+166.0,180804.0,C  N10                GOTO EHDLCP
+167.0,51111.0,C*
+168.0,50917.0,C           CJDNDT    COMP FDTE#                    10
+169.0,50911.0,C  N10                GOTO EHDLCP
+170.0,50917.0,C**
+171.0,51003.0,C  N55                Z-ADDCJDD1     SDDD
+172.0,51003.0,C  N55                Z-ADDCJMM1     SDMM
+173.0,51003.0,C  N55                Z-ADDCJYY1     SDYY
+174.0,51003.0,C  N55                Z-ADDSDATE     EDATE
+175.0,51003.0,C  N55                MOVE SDDD      SDDDC
+176.0,51003.0,C  N55                MOVE '/'       LINE5
+177.0,51003.0,C  N55                MOVE SDMM      SDMMC
+178.0,51003.0,C  N55                MOVE '/'       LINE6
+179.0,51003.0,C  N55                MOVE SDYY      SDYYC
+180.0,51003.0,C  N55                MOVE SDATEC    SDATE1
+181.0,51003.0,C*
+182.0,50917.0,C  N55                Z-ADD*ZEROS    TOTAMT 112
+183.0,50917.0,C                     SETON                     55
+184.0,50917.0,C                     ADD  CJTOTN    TOTAMT
+185.0,50917.0,C**
+186.0,50917.0,C           EHDLCP    TAG
+187.0,50917.0,C**
+188.0,50917.0,CL1         TOTAMT    IFNE *ZEROS
+189.0,50917.0,CL1                   EXSR CHKDUP
+190.0,180922.0,CL1 21                EXSR SBOAMT
+191.0,50917.0,CL1N21                EXSR SBNAMT
+192.0,50917.0,CL1N21                Z-ADDFINDNO    LRNO    60
+193.0,50922.0,CL1                   EXSR SBNPRT
+194.0,50917.0,CL1                   Z-ADD*ZEROS    TOTAMT
+195.0,50922.0,CL1                   END
+196.0,50922.0,C*
+197.0,50922.0,CLR         TOTDR     IFNE *ZEROS                     <-+
+198.0,50922.0,CLR         TOTCR     ORNE *ZEROS                       |
+199.0,50922.0,CLR U1                WRITEDTL1                         |
+200.0,50922.0,CLR U1                WRITETOT1                         |
+201.0,50922.0,CLR U1                WRITETOT2                         |
+202.0,50922.0,CLR U2                WRITEDTL11                        |
+203.0,50922.0,CLR U2                WRITETOT11                        |
+204.0,50922.0,CLR U2                WRITETOT21                        |
+205.0,50922.0,CLR                   END                             <-+
+206.0,50922.0,C**
+207.0,50922.0,CLR U1                WRITETOT3
+208.0,50922.0,CLR U2                WRITETOT31
+209.0,50922.0,CLR U1                WRITETOTLR
+210.0,50922.0,CLR U2                WRITETOTLR1
+211.0,50917.0,C**********
+212.0,50917.0,C* CHKDUP * Change Amount
+213.0,50917.0,C**********
+214.0,50917.0,C           CHKDUP    BEGSR
+215.0,50917.0,C*
+216.0,50917.0,C                     Z-ADDCJYY      KYAR
+217.0,50917.0,C                     MOVELCMP#      KCMP
+218.0,50917.0,C                     MOVELCJBRCD    KBRN
+219.0,50917.0,C                     Z-ADDCJMM      KPRD
+220.0,50917.0,C                     MOVEL'410'     KDCD
+221.0,50917.0,C                     Z-ADDSTDT      CJDMY
+222.0,50917.0,C                     MOVE CJYY1     DCYY
+223.0,50917.0,C                     Z-ADDCJMM1     DCMM
+224.0,50917.0,C                     Z-ADDCJDD1     DCDD
+225.0,50922.0,C                     Z-ADDDCYMD     KDTE
+226.0,50922.0,C                     MOVEL'P'       KVAT
+227.0,50917.0,C                     SETOF                     58
+228.0,50917.0,C           KGT102    CHAINRGT103               5858
+229.0,50917.0,C   58                SETOF                     21
+230.0,51102.0,C   58                MOVEL'*UPDATE*'REPSTS
+231.0,50922.0,C  N58                SETON                     21
+232.0,50922.0,C  N58                Z-ADDDNOGT1    LRNO
+233.0,51102.0,C  N58                MOVEL'*REPRINT'REPSTS
+234.0,50917.0,C                     ENDSR
+235.0,180922.0,C**********
+236.0,180922.0,C* SBOAMT * Change Amount
+237.0,180922.0,C**********
+238.0,180922.0,C           SBOAMT    BEGSR
+239.0,180922.0,C*
+240.0,180922.0,C                     Z-ADDCJYY      KYAR
+241.0,180922.0,C                     MOVELCMP#      KCMP
+242.0,180922.0,C                     MOVELCJBRCD    KBRN
+243.0,180922.0,C                     Z-ADDCJMM      KPRD
+244.0,180922.0,C                     MOVEL'410'     KDCD
+245.0,180922.0,C                     Z-ADDLRNO      KDNO
+246.0,180922.0,C                     Z-ADD01        KSEQ
+247.0,180922.0,C                     SETOF                     51
+248.0,180922.0,C           KGT1      CHAINRGT1                 5151
+249.0,180922.0,C                     SETOF                     52
+250.0,180922.0,C           KGT1      CHAINRGMM                 5252
+251.0,180922.0,C                     MOVEL'A'       STSGT1
+252.0,180922.0,C                     Z-ADDCJYY      YARGT1
+253.0,180922.0,C                     MOVELCMP#      CMPGT1
+254.0,180922.0,C                     MOVELCJBRCD    BRNGT1
+255.0,180922.0,C                     MOVELCJMM      PRDGT1
+256.0,180922.0,C                     MOVEL'410'     DCDGT1
+257.0,180922.0,C                     Z-ADDLRNO      DNOGT1
+258.0,180922.0,C                     Z-ADD01        SEQGT1
+259.0,180922.0,C                     Z-ADD*ZEROS    BATGT1
+260.0,180922.0,C                     Z-ADDCJYY      DCYY
+261.0,180922.0,C                     Z-ADDCJMM      DCMM
+262.0,180922.0,C                     Z-ADDCJDD      DCDD
+263.0,180922.0,C                     Z-ADDDCYMD     DDTGT1
+264.0,180922.0,C                     MOVEL*BLANKS   NARGT1
+265.0,180922.0,"C                     MOVELTXT,1     NARGT1"
+266.0,180922.0,C                     MOVE SDATEC    SDATE1
+267.0,180922.0,C*                    MOVELCJCUST    RVCGT1
+268.0,180922.0,C                     MOVEL'2222222' RVCGT1
+269.0,180922.0,C                     MOVEL*BLANKS   RCDGT1
+270.0,180922.0,C                     MOVEL*BLANKS   RNOGT1
+271.0,180922.0,C                     MOVELCJINVN    RNOGT1
+272.0,180922.0,C                     Z-ADD1         RSQGT1
+273.0,180922.0,C                     Z-ADDDCYMD     RDTGT1
+274.0,180922.0,C                     MOVELCJBRCD    PREFX1  4
+275.0,180922.0,C                     MOVE '00'      PREFX1
+276.0,180922.0,C                     MOVELPREFX1    PFXGT1
+277.0,231209.0,C           CJDEPT    IFEQ '77'                       <--+
+278.0,231209.0,C                     MOVEL'020110 ' ACCGT1              |
+279.0,231209.0,C                     ELSE                              *+
+280.0,231209.0,C                     MOVEL'020310 ' ACCGT1              |
+281.0,231209.0,C                     END                             <--+
+282.0,180922.0,C                     MOVEL'D'       DCRGT1
+283.0,180922.0,C                     Z-ADDTOTAMT    AMTGT1
+284.0,180922.0,C                     MOVEL*BLANKS   CHQGT1
+285.0,180922.0,C                     Z-ADD*ZEROS    BNOGT1
+286.0,180922.0,C                     MOVE 'P'       VATGT1
+287.0,180922.0,C                     MOVE 'N'       LNKGT1
+288.0,180922.0,C                     MOVELUSERID    USRGT1
+289.0,180922.0,C                     Z-ADD*DATE     UDTGT1
+290.0,180922.0,C                     TIME           TIMGT1
+291.0,180922.0,C*
+292.0,180922.0,C                     MOVEL'A'       STSGMM
+293.0,180922.0,C                     Z-ADDCJYY      YARGMM
+294.0,180922.0,C                     MOVELCMP#      CMPGMM
+295.0,180922.0,C                     MOVELCJBRCD    BRNGMM
+296.0,180922.0,C                     MOVELCJMM      PRDGMM
+297.0,180922.0,C                     MOVEL'410'     DCDGMM
+298.0,180922.0,C                     Z-ADDLRNO      DNOGMM
+299.0,180922.0,C                     Z-ADD01        SEQGMM
+300.0,180922.0,C                     Z-ADD*ZEROS    BATGMM
+301.0,180922.0,C                     Z-ADDCJYY      DCYY
+302.0,180922.0,C                     Z-ADDCJMM      DCMM
+303.0,180922.0,C                     Z-ADDCJDD      DCDD
+304.0,180922.0,C                     Z-ADDDCYMD     DDTGMM
+305.0,180922.0,C                     MOVEL*BLANKS   NARGMM
+306.0,180922.0,C                     MOVELNARGT1    NARGMM
+307.0,180922.0,C*                    MOVELCJRBOR    NARGMM
+308.0,180922.0,C*                    MOVELCJCUST    RVCGMM
+309.0,180922.0,C                     MOVEL'2222222' RVCGMM
+310.0,180922.0,C                     MOVEL*BLANKS   RCDGMM
+311.0,180922.0,C                     MOVEL*BLANKS   RNOGMM
+312.0,180922.0,C                     MOVELCJINVN    RNOGMM
+313.0,180922.0,C                     Z-ADD1         RSQGMM
+314.0,180922.0,C                     Z-ADDDCYMD     RDTGMM
+315.0,180922.0,C                     MOVELCJBRCD    PREFX1
+316.0,180922.0,C                     MOVE '00'      PREFX1
+317.0,180922.0,C                     MOVELPREFX1    PFXGMM
+318.0,231209.0,C           CJDEPT    IFEQ '77'                       <--+
+319.0,231209.0,C                     MOVEL'020110 ' ACCGMM              |
+320.0,231209.0,C                     ELSE                              *+
+321.0,231209.0,C                     MOVEL'020310 ' ACCGMM              |
+322.0,231209.0,C                     END                             <--+
+323.0,180922.0,C                     MOVEL'D'       DCRGMM
+324.0,180922.0,C                     Z-ADDTOTAMT    AMTGMM
+325.0,180922.0,C                     MOVEL*BLANKS   CHQGMM
+326.0,180922.0,C                     Z-ADD*ZEROS    BNOGMM
+327.0,180922.0,C                     MOVE 'P'       VATGMM
+328.0,180922.0,C                     MOVE 'N'       LNKGMM
+329.0,180922.0,C                     MOVELUSERID    USRGMM
+330.0,180922.0,C                     Z-ADD*DATE     UDTGMM
+331.0,180922.0,C                     TIME           TIMGMM
+332.0,180922.0,C   51                WRITERGT1
+333.0,180922.0,C  N51                UPDATRGT1
+334.0,180922.0,C   52                WRITERGMM
+335.0,180922.0,C  N52                UPDATRGMM
+336.0,180922.0,C**********
+337.0,180922.0,C*        *
+338.0,180922.0,C**********
+339.0,180922.0,C                     Z-ADDCJYY      KYAR
+340.0,180922.0,C                     MOVELCMP#      KCMP
+341.0,180922.0,C*                    MOVELCJDEPT    KCMP
+342.0,180922.0,C                     MOVELCJBRCD    KBRN
+343.0,180922.0,C                     Z-ADDCJMM      KPRD
+344.0,180922.0,C                     MOVEL'410'     KDCD
+345.0,180922.0,C                     Z-ADDLRNO      KDNO
+346.0,180922.0,C                     Z-ADD02        KSEQ
+347.0,180922.0,C                     SETOF                     51
+348.0,180922.0,C           KGT1      CHAINRGT1                 5151
+349.0,180922.0,C                     SETOF                     52
+350.0,180922.0,C           KGT1      CHAINRGMM                 5252
+351.0,180922.0,C                     MOVEL'A'       STSGT1
+352.0,180922.0,C                     Z-ADDCJYY      YARGT1
+353.0,180922.0,C                     MOVELCMP#      CMPGT1
+354.0,180922.0,C                     MOVELCJBRCD    BRNGT1
+355.0,180922.0,C                     MOVELCJMM      PRDGT1
+356.0,180922.0,C                     MOVEL'410'     DCDGT1
+357.0,180922.0,C                     Z-ADDLRNO      DNOGT1
+358.0,180922.0,C                     Z-ADD02        SEQGT1
+359.0,180922.0,C                     Z-ADD*ZEROS    BATGT1
+360.0,180922.0,C                     Z-ADDCJYY      DCYY
+361.0,180922.0,C                     Z-ADDCJMM      DCMM
+362.0,180922.0,C                     Z-ADDCJDD      DCDD
+363.0,180922.0,C                     Z-ADDDCYMD     DDTGT1
+364.0,180922.0,C                     MOVEL*BLANKS   NARGT1
+365.0,180922.0,"C                     MOVELTXT,1     NARGT1"
+366.0,180922.0,C                     MOVE SDATEC    SDATE1
+367.0,180922.0,C*                    MOVELCJCUST    RVCGT1
+368.0,180922.0,C                     MOVEL'2222222' RVCGT1
+369.0,180922.0,C                     MOVEL*BLANKS   RCDGT1
+370.0,180922.0,C                     MOVEL*BLANKS   RNOGT1
+371.0,180922.0,C                     MOVELCJINVN    RNOGT1
+372.0,180922.0,C                     Z-ADD1         RSQGT1
+373.0,180922.0,C                     Z-ADDDCYMD     RDTGT1
+374.0,180922.0,C                     MOVELCJBRCD    PREFX1  4
+375.0,180922.0,C                     MOVE '02'      PREFX1
+376.0,180922.0,C                     MOVELPREFX1    PFXGT1
+377.0,180922.0,C                     MOVEL'050200 ' ACCGT1
+378.0,180922.0,C                     MOVEL'C'       DCRGT1
+379.0,180922.0,C                     Z-ADDTOTAMT    AMTGT1
+380.0,180922.0,C                     MOVEL*BLANKS   CHQGT1
+381.0,180922.0,C                     Z-ADD*ZEROS    BNOGT1
+382.0,180922.0,C                     MOVE 'P'       VATGT1
+383.0,180922.0,C                     MOVE 'N'       LNKGT1
+384.0,180922.0,C                     MOVELUSERID    USRGT1
+385.0,180922.0,C                     Z-ADD*DATE     UDTGT1
+386.0,180922.0,C                     TIME           TIMGT1
+387.0,180922.0,C*
+388.0,180922.0,C                     MOVEL'A'       STSGMM
+389.0,180922.0,C                     Z-ADDCJYY      YARGMM
+390.0,180922.0,C                     MOVELCMP#      CMPGMM
+391.0,180922.0,C                     MOVELCJBRCD    BRNGMM
+392.0,180922.0,C                     MOVELCJMM      PRDGMM
+393.0,180922.0,C                     MOVEL'410'     DCDGMM
+394.0,180922.0,C                     Z-ADDLRNO      DNOGMM
+395.0,180922.0,C                     Z-ADD02        SEQGMM
+396.0,180922.0,C                     Z-ADD*ZEROS    BATGMM
+397.0,180922.0,C                     Z-ADDCJYY      DCYY
+398.0,180922.0,C                     Z-ADDCJMM      DCMM
+399.0,180922.0,C                     Z-ADDCJDD      DCDD
+400.0,180922.0,C                     Z-ADDDCYMD     DDTGMM
+401.0,180922.0,C                     MOVEL*BLANKS   NARGMM
+402.0,180922.0,C                     MOVELNARGT1    NARGMM
+403.0,180922.0,C*                    MOVELCJRBOR    NARGMM
+404.0,180922.0,C*                    MOVELCJCUST    RVCGMM
+405.0,180922.0,C                     MOVEL'2222222' RVCGMM
+406.0,180922.0,C                     MOVEL*BLANKS   RCDGMM
+407.0,180922.0,C                     MOVEL*BLANKS   RNOGMM
+408.0,180922.0,C                     MOVELCJINVN    RNOGMM
+409.0,180922.0,C                     Z-ADD1         RSQGMM
+410.0,180922.0,C                     Z-ADDDCYMD     RDTGMM
+411.0,180922.0,C                     MOVELCJBRCD    PREFX1
+412.0,180922.0,C                     MOVE '02'      PREFX1
+413.0,180922.0,C                     MOVELPREFX1    PFXGMM
+414.0,180922.0,C                     MOVEL'050200 ' ACCGMM
+415.0,180922.0,C                     MOVEL'C'       DCRGMM
+416.0,180922.0,C                     Z-ADDTOTAMT    AMTGMM
+417.0,180922.0,C                     MOVEL*BLANKS   CHQGMM
+418.0,180922.0,C                     Z-ADD*ZEROS    BNOGMM
+419.0,180922.0,C                     MOVE 'P'       VATGMM
+420.0,180922.0,C                     MOVE 'N'       LNKGMM
+421.0,180922.0,C                     MOVELUSERID    USRGMM
+422.0,180922.0,C                     Z-ADD*DATE     UDTGMM
+423.0,180922.0,C                     TIME           TIMGMM
+424.0,180922.0,C   51                WRITERGT1
+425.0,180922.0,C  N51                UPDATRGT1
+426.0,180922.0,C   52                WRITERGMM
+427.0,180922.0,C  N52                UPDATRGMM
+428.0,180922.0,C**
+429.0,180922.0,C                     ENDSR
+430.0,50917.0,C**********
+431.0,50917.0,C* SBNAMT * Change Amount
+432.0,50917.0,C**********
+433.0,50917.0,C           SBNAMT    BEGSR
+434.0,50917.0,C*
+435.0,50908.0,C                     Z-ADDCJYY      KYAR
+436.0,50911.0,C                     MOVELCMP#      KCMP
+437.0,50911.0,C*                    MOVELCJDEPT    KCMP
+438.0,50908.0,C                     MOVELCJBRCD    KBRN
+439.0,50908.0,C                     Z-ADDCJMM      KPRD
+440.0,50908.0,C                     MOVEL'410'     KDCD
+441.0,50908.0,C                     EXSR SCHRNO
+442.0,50908.0,C                     Z-ADDFINDNO    KDNO
+443.0,50908.0,C                     Z-ADD01        KSEQ
+444.0,50908.0,C                     SETOF                     51
+445.0,50908.0,C           KGT1      CHAINRGT1                 5151
+446.0,50908.0,C                     SETOF                     52
+447.0,50908.0,C           KGT1      CHAINRGMM                 5252
+448.0,50908.0,C                     MOVEL'A'       STSGT1
+449.0,50908.0,C                     Z-ADDCJYY      YARGT1
+450.0,50911.0,C                     MOVELCMP#      CMPGT1
+451.0,50911.0,C*                    MOVELCJDEPT    CMPGT1
+452.0,50908.0,C                     MOVELCJBRCD    BRNGT1
+453.0,50908.0,C                     MOVELCJMM      PRDGT1
+454.0,50908.0,C                     MOVEL'410'     DCDGT1
+455.0,50908.0,C                     Z-ADDFINDNO    DNOGT1
+456.0,50908.0,C                     Z-ADD01        SEQGT1
+457.0,50908.0,C                     Z-ADD*ZEROS    BATGT1
+458.0,50908.0,C                     Z-ADDCJYY      DCYY
+459.0,50908.0,C                     Z-ADDCJMM      DCMM
+460.0,50908.0,C                     Z-ADDCJDD      DCDD
+461.0,50908.0,C                     Z-ADDDCYMD     DDTGT1
+462.0,51003.0,C                     MOVEL*BLANKS   NARGT1
+463.0,51003.0,"C                     MOVELTXT,1     NARGT1"
+464.0,51003.0,C                     MOVE SDATEC    SDATE1
+465.0,100201.0,C*                    MOVELCJCUST    RVCGT1
+466.0,100201.0,C                     MOVEL'2222222' RVCGT1
+467.0,50908.0,C                     MOVEL*BLANKS   RCDGT1
+468.0,50908.0,C                     MOVEL*BLANKS   RNOGT1
+469.0,50908.0,C                     MOVELCJINVN    RNOGT1
+470.0,50908.0,C                     Z-ADD1         RSQGT1
+471.0,50908.0,C                     Z-ADDDCYMD     RDTGT1
+472.0,50908.0,C                     MOVELCJBRCD    PREFX1  4
+473.0,50908.0,C                     MOVE '00'      PREFX1
+474.0,50908.0,C                     MOVELPREFX1    PFXGT1
+475.0,231209.0,C           CJDEPT    IFEQ '77'                       <--+
+476.0,231209.0,C                     MOVEL'020110 ' ACCGT1              |
+477.0,231209.0,C                     ELSE                              *+
+478.0,231209.0,C                     MOVEL'020310 ' ACCGT1              |
+479.0,231209.0,C                     END                             <--+
+480.0,50908.0,C                     MOVEL'D'       DCRGT1
+481.0,50917.0,C                     Z-ADDTOTAMT    AMTGT1
+482.0,50908.0,C                     MOVEL*BLANKS   CHQGT1
+483.0,50908.0,C                     Z-ADD*ZEROS    BNOGT1
+484.0,50922.0,C                     MOVE 'P'       VATGT1
+485.0,50908.0,C                     MOVE 'N'       LNKGT1
+486.0,60206.0,C                     MOVELUSERID    USRGT1
+487.0,60206.0,C                     Z-ADD*DATE     UDTGT1
+488.0,60206.0,C                     TIME           TIMGT1
+489.0,50908.0,C*
+490.0,50908.0,C                     MOVEL'A'       STSGMM
+491.0,50908.0,C                     Z-ADDCJYY      YARGMM
+492.0,50911.0,C                     MOVELCMP#      CMPGMM
+493.0,50911.0,C*                    MOVELCJDEPT    CMPGMM
+494.0,50908.0,C                     MOVELCJBRCD    BRNGMM
+495.0,50908.0,C                     MOVELCJMM      PRDGMM
+496.0,50908.0,C                     MOVEL'410'     DCDGMM
+497.0,50908.0,C                     Z-ADDFINDNO    DNOGMM
+498.0,50908.0,C                     Z-ADD01        SEQGMM
+499.0,50908.0,C                     Z-ADD*ZEROS    BATGMM
+500.0,50908.0,C                     Z-ADDCJYY      DCYY
+501.0,50908.0,C                     Z-ADDCJMM      DCMM
+502.0,50908.0,C                     Z-ADDCJDD      DCDD
+503.0,50908.0,C                     Z-ADDDCYMD     DDTGMM
+504.0,51003.0,C                     MOVEL*BLANKS   NARGMM
+505.0,51003.0,C                     MOVELNARGT1    NARGMM
+506.0,51003.0,C*                    MOVELCJRBOR    NARGMM
+507.0,100201.0,C*                    MOVELCJCUST    RVCGMM
+508.0,100201.0,C                     MOVEL'2222222' RVCGMM
+509.0,50908.0,C                     MOVEL*BLANKS   RCDGMM
+510.0,50908.0,C                     MOVEL*BLANKS   RNOGMM
+511.0,50908.0,C                     MOVELCJINVN    RNOGMM
+512.0,50908.0,C                     Z-ADD1         RSQGMM
+513.0,50908.0,C                     Z-ADDDCYMD     RDTGMM
+514.0,50908.0,C                     MOVELCJBRCD    PREFX1
+515.0,50908.0,C                     MOVE '00'      PREFX1
+516.0,50908.0,C                     MOVELPREFX1    PFXGMM
+517.0,231209.0,C           CJDEPT    IFEQ '77'                       <--+
+518.0,231209.0,C                     MOVEL'020110 ' ACCGMM              |
+519.0,231209.0,C                     ELSE                              *+
+520.0,231209.0,C                     MOVEL'020310 ' ACCGMM              |
+521.0,231209.0,C                     END                             <--+
+522.0,50908.0,C                     MOVEL'D'       DCRGMM
+523.0,50917.0,C                     Z-ADDTOTAMT    AMTGMM
+524.0,50908.0,C                     MOVEL*BLANKS   CHQGMM
+525.0,50908.0,C                     Z-ADD*ZEROS    BNOGMM
+526.0,50922.0,C                     MOVE 'P'       VATGMM
+527.0,50908.0,C                     MOVE 'N'       LNKGMM
+528.0,60206.0,C                     MOVELUSERID    USRGMM
+529.0,60206.0,C                     Z-ADD*DATE     UDTGMM
+530.0,60206.0,C                     TIME           TIMGMM
+531.0,50908.0,C   51                WRITERGT1
+532.0,50908.0,C  N51                UPDATRGT1
+533.0,50908.0,C   52                WRITERGMM
+534.0,50908.0,C  N52                UPDATRGMM
+535.0,50908.0,C**********
+536.0,50908.0,C*        *
+537.0,50908.0,C**********
+538.0,50908.0,C                     Z-ADDCJYY      KYAR
+539.0,50911.0,C                     MOVELCMP#      KCMP
+540.0,50911.0,C*                    MOVELCJDEPT    KCMP
+541.0,50908.0,C                     MOVELCJBRCD    KBRN
+542.0,50908.0,C                     Z-ADDCJMM      KPRD
+543.0,50908.0,C                     MOVEL'410'     KDCD
+544.0,50908.0,C                     Z-ADDFINDNO    KDNO
+545.0,50908.0,C                     Z-ADD02        KSEQ
+546.0,50908.0,C                     SETOF                     51
+547.0,50908.0,C           KGT1      CHAINRGT1                 5151
+548.0,50908.0,C                     SETOF                     52
+549.0,50908.0,C           KGT1      CHAINRGMM                 5252
+550.0,50908.0,C                     MOVEL'A'       STSGT1
+551.0,50908.0,C                     Z-ADDCJYY      YARGT1
+552.0,50911.0,C                     MOVELCMP#      CMPGT1
+553.0,50911.0,C*                    MOVELCJDEPT    CMPGT1
+554.0,50908.0,C                     MOVELCJBRCD    BRNGT1
+555.0,50908.0,C                     MOVELCJMM      PRDGT1
+556.0,50908.0,C                     MOVEL'410'     DCDGT1
+557.0,50908.0,C                     Z-ADDFINDNO    DNOGT1
+558.0,50908.0,C                     Z-ADD02        SEQGT1
+559.0,50908.0,C                     Z-ADD*ZEROS    BATGT1
+560.0,50908.0,C                     Z-ADDCJYY      DCYY
+561.0,50908.0,C                     Z-ADDCJMM      DCMM
+562.0,50908.0,C                     Z-ADDCJDD      DCDD
+563.0,50908.0,C                     Z-ADDDCYMD     DDTGT1
+564.0,51003.0,C                     MOVEL*BLANKS   NARGT1
+565.0,51003.0,"C                     MOVELTXT,1     NARGT1"
+566.0,51003.0,C                     MOVE SDATEC    SDATE1
+567.0,100201.0,C*                    MOVELCJCUST    RVCGT1
+568.0,100201.0,C                     MOVEL'2222222' RVCGT1
+569.0,50908.0,C                     MOVEL*BLANKS   RCDGT1
+570.0,50908.0,C                     MOVEL*BLANKS   RNOGT1
+571.0,50908.0,C                     MOVELCJINVN    RNOGT1
+572.0,50908.0,C                     Z-ADD1         RSQGT1
+573.0,50908.0,C                     Z-ADDDCYMD     RDTGT1
+574.0,50908.0,C                     MOVELCJBRCD    PREFX1  4
+575.0,50908.0,C                     MOVE '02'      PREFX1
+576.0,50908.0,C                     MOVELPREFX1    PFXGT1
+577.0,50908.0,C                     MOVEL'050200 ' ACCGT1
+578.0,50908.0,C                     MOVEL'C'       DCRGT1
+579.0,50917.0,C                     Z-ADDTOTAMT    AMTGT1
+580.0,50908.0,C                     MOVEL*BLANKS   CHQGT1
+581.0,50908.0,C                     Z-ADD*ZEROS    BNOGT1
+582.0,50922.0,C                     MOVE 'P'       VATGT1
+583.0,50908.0,C                     MOVE 'N'       LNKGT1
+584.0,60206.0,C                     MOVELUSERID    USRGT1
+585.0,60206.0,C                     Z-ADD*DATE     UDTGT1
+586.0,60206.0,C                     TIME           TIMGT1
+587.0,50908.0,C*
+588.0,50908.0,C                     MOVEL'A'       STSGMM
+589.0,50908.0,C                     Z-ADDCJYY      YARGMM
+590.0,50911.0,C                     MOVELCMP#      CMPGMM
+591.0,50911.0,C*                    MOVELCJDEPT    CMPGMM
+592.0,50908.0,C                     MOVELCJBRCD    BRNGMM
+593.0,50908.0,C                     MOVELCJMM      PRDGMM
+594.0,50908.0,C                     MOVEL'410'     DCDGMM
+595.0,50908.0,C                     Z-ADDFINDNO    DNOGMM
+596.0,50911.0,C                     Z-ADD02        SEQGMM
+597.0,50908.0,C                     Z-ADD*ZEROS    BATGMM
+598.0,50908.0,C                     Z-ADDCJYY      DCYY
+599.0,50908.0,C                     Z-ADDCJMM      DCMM
+600.0,50908.0,C                     Z-ADDCJDD      DCDD
+601.0,50908.0,C                     Z-ADDDCYMD     DDTGMM
+602.0,51003.0,C                     MOVEL*BLANKS   NARGMM
+603.0,51003.0,C                     MOVELNARGT1    NARGMM
+604.0,51003.0,C*                    MOVELCJRBOR    NARGMM
+605.0,100201.0,C*                    MOVELCJCUST    RVCGMM
+606.0,100201.0,C                     MOVEL'2222222' RVCGMM
+607.0,50908.0,C                     MOVEL*BLANKS   RCDGMM
+608.0,50908.0,C                     MOVEL*BLANKS   RNOGMM
+609.0,50908.0,C                     MOVELCJINVN    RNOGMM
+610.0,50908.0,C                     Z-ADD1         RSQGMM
+611.0,50908.0,C                     Z-ADDDCYMD     RDTGMM
+612.0,50908.0,C                     MOVELCJBRCD    PREFX1
+613.0,50908.0,C                     MOVE '02'      PREFX1
+614.0,50908.0,C                     MOVELPREFX1    PFXGMM
+615.0,50908.0,C                     MOVEL'050200 ' ACCGMM
+616.0,50908.0,C                     MOVEL'C'       DCRGMM
+617.0,50917.0,C                     Z-ADDTOTAMT    AMTGMM
+618.0,50908.0,C                     MOVEL*BLANKS   CHQGMM
+619.0,50908.0,C                     Z-ADD*ZEROS    BNOGMM
+620.0,50922.0,C                     MOVE 'P'       VATGMM
+621.0,50908.0,C                     MOVE 'N'       LNKGMM
+622.0,60206.0,C                     MOVELUSERID    USRGMM
+623.0,60206.0,C                     Z-ADD*DATE     UDTGMM
+624.0,60206.0,C                     TIME           TIMGMM
+625.0,50908.0,C   51                WRITERGT1
+626.0,50908.0,C  N51                UPDATRGT1
+627.0,50908.0,C   52                WRITERGMM
+628.0,50908.0,C  N52                UPDATRGMM
+629.0,50917.0,C**
+630.0,50917.0,C                     ENDSR
+631.0,50908.0,C**********
+632.0,50908.0,C* SCHRNO * Change Amount
+633.0,50908.0,C**********
+634.0,50908.0,C           SCHRNO    BEGSR
+635.0,50908.0,C*
+636.0,50908.0,C           *IN49     IFEQ '0'
+637.0,50908.0,C                     MOVE 'Y'       FIRST   1
+638.0,50908.0,C                     SETON                     49
+639.0,50908.0,C                     END
+640.0,50908.0,C*
+641.0,50908.0,C                     Z-ADD*ZEROS    FINDNO  60
+642.0,50911.0,C                     Z-ADDCJYY      KYAR
+643.0,50911.0,C                     MOVELCMP#      KCMP
+644.0,50911.0,C*                    MOVELCJDEPT    KCMP
+645.0,50908.0,C                     MOVELCJBRCD    KBRN
+646.0,50908.0,C                     Z-ADDCJMM      KPRD
+647.0,50908.0,C                     MOVEL'410'     KDCD
+648.0,50908.0,C                     Z-ADD*ZEROS    KDNO
+649.0,50908.0,C                     Z-ADD*ZEROS    KSEQ
+650.0,50908.0,C                     SETOF                     70
+651.0,50908.0,C           KGT1      SETLLRGT102
+652.0,50908.0,C           RTN#11    TAG                             * Rtn Read2 *
+653.0,50908.0,C                     READ RGT102                   70
+654.0,50908.0,C           *IN70     IFEQ '1'                        <--+
+655.0,50908.0,C                     GOTO EXT#11                        |
+656.0,50908.0,C                     ENDIF                           <--+
+657.0,50908.0,C           YARGT1    IFNE CJYY                       <--+
+658.0,50908.0,C                     GOTO EXT#11                        |
+659.0,50908.0,C                     ENDIF                           <--+
+660.0,50911.0,C           CMPGT1    IFNE CMP#                       <--+
+661.0,50908.0,C                     GOTO EXT#11                        |
+662.0,50908.0,C                     ENDIF                           <--+
+663.0,50908.0,C           BRNGT1    IFNE CJBRCD                     <--+
+664.0,50908.0,C                     GOTO EXT#11                        |
+665.0,50908.0,C                     ENDIF                           <--+
+666.0,50908.0,C           PRDGT1    IFNE CJMM                       <--+
+667.0,50908.0,C                     GOTO EXT#11                        |
+668.0,50908.0,C                     ENDIF                           <--+
+669.0,50922.0,C           DCDGT1    IFNE '410'                      <--+
+670.0,50922.0,C                     GOTO EXT#11                        |
+671.0,50922.0,C                     ENDIF                           <--+
+672.0,50908.0,C           DNOGT1    ADD  1         FINDNO
+673.0,50908.0,C                     GOTO RTN#11                     * Routine Rtn Read2 *
+674.0,50908.0,C           EXT#11    TAG
+675.0,50908.0,C           FINDNO    IFEQ *ZEROS
+676.0,50908.0,C                     Z-ADD1         WRKNO   40
+677.0,50908.0,C                     Z-ADDWRKNO     FINDNO
+678.0,50908.0,C                     MOVELCJMM      FINDNO
+679.0,50908.0,C                     END
+680.0,50908.0,C           FIRST     IFEQ 'Y'
+681.0,50908.0,C                     Z-ADDFINDNO    FRNO    60
+682.0,50908.0,C                     MOVE 'N'       FIRST
+683.0,50908.0,C                     END
+684.0,50908.0,C                     ENDSR
+685.0,50908.0,C**********
+686.0,50908.0,C* SBNPRT * Subroutine Report Print
+687.0,50908.0,C**********
+688.0,50908.0,C           SBNPRT    BEGSR
+689.0,50908.0,C*
+690.0,50908.0,C                     Z-ADDCJYY      KYAR
+691.0,50911.0,C                     MOVELCMP#      KCMP
+692.0,50908.0,C                     MOVELCJBRCD    KBRN
+693.0,50908.0,C                     MOVEL'410'     KDCD
+694.0,50917.0,C                     Z-ADDLRNO      KDNO
+695.0,50908.0,C                     Z-ADD01        KSEQ
+696.0,50908.0,C           KGT101    SETLLRGT101               51
+697.0,50908.0,C           *IN51     IFEQ '1'                        <--+
+698.0,50908.0,C                     GOTO EHDGT1                        |
+699.0,50908.0,C                     ENDIF                           <--+
+700.0,50908.0,C           RHDGT1    TAG
+701.0,50908.0,C                     READ RGT101                   70
+702.0,50908.0,C           *IN70     IFEQ '1'                        <--+
+703.0,50908.0,C                     GOTO EHDGT1                        |
+704.0,50908.0,C                     ENDIF                           <--+
+705.0,50908.0,C           YARGT1    IFNE CJYY                       <--+
+706.0,50908.0,C                     GOTO EHDGT1                        |
+707.0,50908.0,C                     ENDIF                           <--+
+708.0,50911.0,C           CMPGT1    IFNE CMP#                       <--+
+709.0,50911.0,C*          CMPGT1    IFNE CJDEPT                     <--+
+710.0,50908.0,C                     GOTO EHDGT1                        |
+711.0,50908.0,C                     ENDIF                           <--+
+712.0,50911.0,C           BRNGT1    IFNE CJBRCD                        |
+713.0,50911.0,C                     GOTO EHDGT1                        |
+714.0,50911.0,C                     ENDIF                           <--+
+715.0,50911.0,C           DCDGT1    IFNE '410'                         |
+716.0,50911.0,C                     GOTO EHDGT1                        |
+717.0,50911.0,C                     ENDIF                           <--+
+718.0,50911.0,C           DNOGT1    IFGT LRNO                          |
+719.0,50911.0,C                     GOTO EHDGT1                        |
+720.0,50908.0,C                     ENDIF                           <--+
+721.0,50922.0,C           VATGT1    IFNE 'P'                        <--+
+722.0,50922.0,C                     GOTO RHDGT1                        |
+723.0,50922.0,C                     ENDIF                           <--+
+724.0,50911.0,C  N99
+725.0,50908.0,COR 81
+726.0,50908.0,COR 82      '1'       IFEQ '1'
+727.0,50908.0,C*
+728.0,50908.0,C           KORG      KLIST
+729.0,50908.0,C                     KFLD           KCMP    2
+730.0,50908.0,C                     KFLD           KDIV    2
+731.0,50908.0,C                     KFLD           KDEP    2
+732.0,50908.0,C                     KFLD           KSEC    2
+733.0,50908.0,C                     MOVE CMPGT1    KCMP
+734.0,50908.0,C           BRN#      IFNE *BLANKS
+735.0,50911.0,C                     MOVE BRNGT1    KDIV
+736.0,50908.0,C                     ELSE
+737.0,50908.0,C                     MOVE *BLANKS   KDIV
+738.0,50908.0,C                     END
+739.0,50908.0,C                     MOVE *BLANKS   KDEP
+740.0,50908.0,C                     MOVE *BLANKS   KSEC
+741.0,50908.0,C                     SETOF                     51
+742.0,50908.0,C           KORG      CHAINRORG                 51
+743.0,50908.0,C*
+744.0,50908.0,C           KCDE      KLIST
+745.0,50908.0,C                     KFLD           KFMT    1
+746.0,50908.0,C                     KFLD           KCID    2
+747.0,50908.0,C                     KFLD           KCNO    5
+748.0,50908.0,C                     MOVE '1'       KFMT
+749.0,50908.0,C                     MOVE 'DC'      KCID
+750.0,50908.0,C                     MOVELDCDGT1    KCNO
+751.0,50908.0,C                     SETOF                     51
+752.0,50908.0,C           KCDE      CHAINRCDE                 51
+753.0,50908.0,C*
+754.0,50922.0,C                     Z-ADDCJDD1     SDDD
+755.0,50922.0,C                     Z-ADDCJMM1     SDMM
+756.0,50922.0,C                     Z-ADDCJYY1     SDYY
+757.0,50922.0,C                     Z-ADDSDATE     EDATE
+758.0,50908.0,C*
+759.0,50908.0,C   U1      '1'       IFEQ '1'
+760.0,50908.0,C                     WRITEHDG1
+761.0,50908.0,C                     WRITEHDG2
+762.0,50908.0,C                     WRITEHDG3
+763.0,50908.0,C                     WRITEHDG4
+764.0,50908.0,C                     WRITEHDG5
+765.0,50908.0,C                     WRITEHDG6
+766.0,50908.0,C                     WRITEHDG7
+767.0,50908.0,C                     WRITEHDG8
+768.0,50908.0,C                     END
+769.0,50908.0,C*
+770.0,50908.0,C   U2      '1'       IFEQ '1'
+771.0,50908.0,C                     WRITEHDG11
+772.0,50908.0,C                     WRITEHDG21
+773.0,50908.0,C                     WRITEHDG31
+774.0,50908.0,C                     WRITEHDG41
+775.0,50908.0,C                     WRITEHDG51
+776.0,50908.0,C                     WRITEHDG61
+777.0,50908.0,C                     WRITEHDG71
+778.0,50908.0,C                     WRITEHDG81
+779.0,50908.0,C                     END
+780.0,50908.0,C*
+781.0,50908.0,C                     SETON                     99
+782.0,50908.0,C                     SETOF                     8182
+783.0,50908.0,C                     Z-ADD11        CURLIN  20
+784.0,50908.0,C                     END
+785.0,50908.0,C**
+786.0,50922.0,C           BRNGT1    IFNE BRNGT2                     <-----+
+787.0,50922.0,C           DNOGT1    ORNE DNOGT2                           |
+788.0,50911.0,C           *IN98     IFEQ '1'                        <---+ |
+789.0,50911.0,C           TOTDR     IFNE *ZEROS                     <-+ | |
+790.0,50911.0,C           TOTCR     ORNE *ZEROS                       | | |
+791.0,50911.0,C   U1                WRITEDTL1                         | | |
+792.0,50911.0,C   U1                WRITETOT1                         | | |
+793.0,50911.0,C   U1                WRITETOT2                         | | |
+794.0,50911.0,C   U2                WRITEDTL11                        | | |
+795.0,50911.0,C   U2                WRITETOT11                        | | |
+796.0,50911.0,C   U2                WRITETOT21                        | | |
+797.0,50911.0,C                     END                             <-+ | |
+798.0,50911.0,C*1                   MOVE *BLANKS   GT1DNO               | |
+799.0,50911.0,C                     END                             <---+ |
+800.0,50922.0,C                     MOVELBRNGT1    BRNGT2  2              |
+801.0,50911.0,C                     Z-ADDDNOGT1    DNOGT2  60             |
+802.0,50911.0,C                     Z-ADD*ZEROS    TOTDR                  |
+803.0,50911.0,C                     Z-ADD*ZEROS    TOTCR                  |
+804.0,50911.0,C                     MOVELDDTGT1    WYY     20             |
+805.0,50911.0,C                     MOVE DDTGT1    WDD     20             |
+806.0,50911.0,C                     MOVE WYY       DDTGT1                 |
+807.0,50911.0,C                     MOVELWDD       DDTGT1                 |
+808.0,50911.0,C                     MOVE BNOGT1    GT1BNO                 |
+809.0,50911.0,C                     Z-ADDDNOGT1    GT1DNO                 |
+810.0,51007.0,C                     MOVELNARGT1    GT1NAR                 |
+811.0,50911.0,C                     ELSE                               *--+
+812.0,50922.0,C                     Z-ADD*ZEROS    DNOGT1                 |
+813.0,50922.0,C                     Z-ADD*ZEROS    DDTGT1                 |
+814.0,50922.0,C                     Z-ADD*ZEROS    BNOGT1                 |
+815.0,50922.0,C                     MOVE *BLANKS   GT1BNO                 |
+816.0,51003.0,C*                    MOVE *BLANKS   NARGT1                 |
+817.0,50911.0,C                     MOVE *BLANKS   GT1NAR                 |
+818.0,50911.0,C                     END                             <-----+
+819.0,50908.0,C**
+820.0,50911.0,C                     MOVE AGPGT1    AGPGT2
+821.0,50911.0,C                     MOVE ASGGT1    ASGGT2
+822.0,50911.0,C                     MOVE ATPGT1    ATPGT2
+823.0,50911.0,C                     MOVE ARNGT1    ARNGT2
+824.0,50908.0,C                     MOVE '-'       LINE
+825.0,50908.0,C                     MOVE '-'       LINE1
+826.0,50908.0,C                     MOVE '-'       LINE2
+827.0,50908.0,C                     MOVE '-'       LINE3
+828.0,50908.0,C                     MOVE '-'       LINE4
+829.0,50908.0,C*
+830.0,50908.0,C                     MOVE PFX01     PFX04
+831.0,50908.0,C                     MOVE PFX02     PFX05
+832.0,50908.0,C                     MOVE PFX03     PFX06
+833.0,50908.0,C*
+834.0,50908.0,C           KAC1      KLIST
+835.0,50908.0,C                     KFLD           CMPGT1
+836.0,50908.0,C                     KFLD           AGPGT1
+837.0,50908.0,C                     KFLD           ASGGT1
+838.0,50908.0,C                     KFLD           ATPGT1
+839.0,50908.0,C                     KFLD           ARNGT1
+840.0,50908.0,C                     SETOF                     51
+841.0,50908.0,C           KAC1      CHAINRAC1                 51
+842.0,50908.0,C*
+843.0,50908.0,C                     Z-ADD0         GT1DR
+844.0,50908.0,C                     Z-ADD0         GT1CR
+845.0,51007.0,C******               MOVEL*BLANKS   GT1NAR
+846.0,51007.0,C******               MOVELNARGT1    GT1NAR
+847.0,50908.0,C*
+848.0,50908.0,C           DCRGT1    COMP 'D'                      10
+849.0,50908.0,C   10                Z-ADDAMTGT1    GT1DR
+850.0,50908.0,C  N10                Z-ADDAMTGT1    GT1CR
+851.0,50908.0,C*
+852.0,50908.0,C           TOTDR     ADD  GT1DR     TOTDR
+853.0,50908.0,C           TOTCR     ADD  GT1CR     TOTCR
+854.0,50908.0,C*
+855.0,50908.0,C   U1                WRITEDTL1
+856.0,50908.0,C   U1                WRITEDTL2
+857.0,50908.0,C   U2                WRITEDTL11
+858.0,50908.0,C   U2                WRITEDTL21
+859.0,50911.0,C                     SETON                     98
+860.0,50908.0,C*
+861.0,50908.0,C           CURLIN    ADD  1         CURLIN
+862.0,50908.0,C*
+863.0,50908.0,C           CURLIN    IFEQ 75
+864.0,50908.0,C   U1                WRITETOT3
+865.0,50908.0,C   U2                WRITETOT31
+866.0,50908.0,C                     SETON                     70
+867.0,50908.0,C                     END
+868.0,50908.0,C**
+869.0,50911.0,C                     GOTO RHDGT1
+870.0,50911.0,C           EHDGT1    TAG
+871.0,50922.0,C**
+872.0,50922.0,C*          TOTDR     IFNE *ZEROS                     <-+
+873.0,50922.0,C*          TOTCR     ORNE *ZEROS                       |
+874.0,50922.0,C*  U1                WRITEDTL1                         |
+875.0,50922.0,C*  U1                WRITETOT1                         |
+876.0,50922.0,C*  U1                WRITETOT2                         |
+877.0,50922.0,C*  U2                WRITEDTL11                        |
+878.0,50922.0,C*  U2                WRITETOT11                        |
+879.0,50922.0,C*  U2                WRITETOT21                        |
+880.0,50922.0,C*                    END                             <-+
+881.0,50908.0,C**
+882.0,50922.0,C*  U1 99 LR          WRITETOT3
+883.0,50922.0,C*  U2 99 LR          WRITETOT31
+884.0,50908.0,C*
+885.0,50922.0,C*  U1 99 LR          WRITETOTLR
+886.0,50922.0,C*  U2 99 LR          WRITETOTLR1
+887.0,50911.0,C                     ENDSR
+888.0,51003.0,C*************************************************************
+889.0,51003.0,** TXT    (ARRAY NO.OF TEXT)
+890.0,51005.0,รับชำระค่าอะไหล่เงินสด วันที่
+891.0,51003.0,

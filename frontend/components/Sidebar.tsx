@@ -53,16 +53,20 @@ export function Sidebar() {
         { label: "รหัสเจ้าหนี้", href: "/creditors", badge: "VM" },
         { label: "รหัสลูกหนี้", href: "/debtors", badge: "CM" },
         { label: "รหัสรถยนต์/อุปกรณ์/พัสดุ", href: "/items", badge: "PM" },
-        { label: "เป้ายอดขายสินค้า", href: "/dashboard?open=sales_targets" },
-        { label: "เป้ายอดขายพนักงาน", href: "/dashboard?open=staff_targets" },
-        { label: "ค่าเริ่มต้นจำนวนรถยนต์/อุปกรณ์/พัสดุ", href: "/dashboard?open=inventory_defaults" },
-        { label: "รหัส Frame No.", href: "/dashboard?open=frame_no" },
+        { label: "เป้ายอดขายสินค้า", href: "/setup1/ssm160", badge: "BG1" },
+        { label: "กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง", href: "/setup1/ssm170", badge: "IM" },
+        { label: "ปรับปรุงรหัสและรายละเอียด Frame No.", href: "/setup1/ssm180", badge: "AUT" },
+        { label: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้", href: "/setup1/ssm200", badge: "AR" },
+        { label: "บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้", href: "/setup1/ssm210", badge: "AR" },
+        { label: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้", href: "/setup1/ssm220", badge: "AP" },
+        { label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้", href: "/setup1/ssm230", badge: "AP" },
+        { label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ", href: "/setup1/ssm250", badge: "TX" },
+        { label: "กำหนดวันที่บันทึกข้อมูล", href: "/setup1/ssm110", badge: "DT" },
+        { label: "พิมพ์รายงานการตั้งค่าระบบ", href: "/setup1/ssm260", badge: "RP" },
         { label: "ตารางค่านำส่งรถใหม่", href: "/dashboard?open=shipping_rates" },
         { label: "ตารางค่าจดทะเบียนรุ่นรถยนต์", href: "/dashboard?open=reg_fees" },
         { label: "ทะเบียนป้ายแดง", href: "/red-plates", badge: "RM" },
-        { label: "รหัสและชื่อที่อยู่บริษัท ตามทะเบียนผู้เสียภาษี", href: "/company-tax", badge: "CM3" },
-        { label: "ยอดค้างชำระเจ้าหนี้", href: "/dashboard?open=ap_balances" },
-        { label: "ยอดค้างชำระลูกหนี้", href: "/dashboard?open=ar_balances" }
+        { label: "รหัสและชื่อที่อยู่บริษัท ตามทะเบียนผู้เสียภาษี", href: "/company-tax", badge: "CM3" }
       ]
     },
     {
@@ -84,7 +88,7 @@ export function Sidebar() {
       label: "ระบบเจ้าหนี้การค้า",
       icon: <Users className="h-4 w-4 text-emerald-500" />,
       children: [
-        { label: "ยอดค้างชำระเจ้าหนี้", href: "/dashboard?open=ap_balances" },
+        { label: "ยอดค้างชำระเจ้าหนี้", href: "/setup1/ssm220", badge: "AP" },
         { label: "เชื่อมกับรหัสเจ้าหนี้", href: "/dashboard?open=ap_balances" }
       ]
     },
@@ -196,7 +200,8 @@ export function Sidebar() {
       label: "ระบบลูกหนี้การค้า",
       icon: <Wallet className="h-4 w-4 text-purple-500" />,
       children: [
-        { label: "ยอดค้างชำระลูกหนี้", href: "/dashboard?open=ar_balances" },
+        { label: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้", href: "/setup1/ssm200", badge: "AR" },
+        { label: "บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้", href: "/setup1/ssm210", badge: "AR" },
         { label: "เชื่อมกับรหัสลูกหนี้", href: "/dashboard?open=ar_balances" }
       ]
     },

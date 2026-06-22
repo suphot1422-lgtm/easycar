@@ -107,6 +107,12 @@ class SetupProductUpdate(BaseModel):
 class SetupProductResponse(SetupProductBase):
     company: str
     item_no: str
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
+    cal_depreciation: Optional[str] = None
+    lot_process: Optional[str] = None
+    lot_calculation_method: Optional[str] = None
+    update_stock: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None

@@ -1,0 +1,2036 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,940915.0,H                                                                    QTM110
+2.0,891026.0,F****************************************************************
+3.0,940915.0,F*       Program Name   -  QTM110                               *
+4.0,940708.0,F*       Written By     -  S. Chuenprasert                      *
+5.0,950502.0,F****************************************************************
+6.0,940915.0,FQTM110S CF  E                    WORKSTN
+7.0,940915.0,F                                        RRN04 KSFILE SFL04
+8.0,940916.0,FBIKQM101UF  E           K        DISK                      A
+9.0,950502.0,FBIKQM201UF  E           K        DISK                      A
+10.0,940916.0,FBIKQM301UF  E           K        DISK                      A
+11.0,940915.0,FBIKQT201UF  E           K        DISK                      A
+12.0,940913.0,F*
+13.0,940831.0,FBIKCDE03IF  E           K        DISK
+14.0,940915.0,FBIKCT101IF  E           K        DISK
+15.0,222.0,FBIKNB101UF  E           K        DISK
+16.0,940915.0,E                    ADCD        8  3
+17.0,222.0,E                    NB1        12  6 0
+18.0,940819.0,I*
+19.0,222.0,I            DS
+20.0,940628.0,I                                        1   60ACPDTE
+21.0,940628.0,I                                        1   20ACPDD
+22.0,940711.0,I                                        3   40ACPMM
+23.0,940628.0,I                                        5   60ACPYY
+24.0,891103.0,I*
+25.0,940628.0,I                                        7  120SYSDTE
+26.0,940628.0,I                                        7   80SYSYY
+27.0,940628.0,I                                        9  100SYSMM
+28.0,940628.0,I                                       11  120SYSDD
+29.0,222.0,I            DS
+30.0,222.0,I                                        1  72 NB1
+31.0,222.0,I                                        1   60N01NB1
+32.0,222.0,I                                        7  120N02NB1
+33.0,222.0,I                                       13  180N03NB1
+34.0,222.0,I                                       19  240N04NB1
+35.0,222.0,I                                       25  300N05NB1
+36.0,222.0,I                                       31  360N06NB1
+37.0,222.0,I                                       37  420N07NB1
+38.0,222.0,I                                       43  480N08NB1
+39.0,222.0,I                                       49  540N09NB1
+40.0,222.0,I                                       55  600N10NB1
+41.0,222.0,I                                       61  660N11NB1
+42.0,222.0,I                                       67  720N12NB1
+43.0,222.0,I            DS
+44.0,940915.0,I                                        1  10 DNO@
+45.0,940915.0,I                                        1   3 DCD#
+46.0,940915.0,I                                        4   4 HIF@
+47.0,940915.0,I                                        5  10 SDNO@
+48.0,940914.0,I              '*** Total  '         C         COMMNT
+49.0,940711.0,C*               +----------------+
+50.0,940711.0,C*               ¦   KEY  FIELD   ¦
+51.0,940711.0,C*               +----------------+
+52.0,940711.0,C           KRCDE     KLIST
+53.0,940711.0,C                     KFLD           KFMT    1
+54.0,940711.0,C                     KFLD           KCID    2
+55.0,940711.0,C                     KFLD           KCNO    5
+56.0,940913.0,C*
+57.0,940913.0,C           KRQM1     KLIST
+58.0,950428.0,C                     KFLD           KEXP    2
+59.0,950428.0,C                     KFLD           KYAR    40
+60.0,950428.0,C                     KFLD           KCAT    5
+61.0,950428.0,C                     KFLD           KARE    1
+62.0,940913.0,C*
+63.0,940915.0,C           KRQM2     KLIST
+64.0,950508.0,C                     KFLD           KYAR    40
+65.0,950428.0,C                     KFLD           KDCD    3
+66.0,950428.0,C                     KFLD           KDNO    60
+67.0,950428.0,C                     KFLD           KSEQ    30
+68.0,940915.0,C           KRQM3     KLIST
+69.0,950428.0,C                     KFLD           KEXP    2
+70.0,950428.0,C                     KFLD           KYAR    40
+71.0,950428.0,C                     KFLD           KCAT    5
+72.0,950428.0,C                     KFLD           KARE    1
+73.0,940915.0,C           KRQT2     KLIST
+74.0,950508.0,C                     KFLD           KYAR    40
+75.0,950428.0,C                     KFLD           KDCD    3
+76.0,950428.0,C                     KFLD           KDNO    60
+77.0,950428.0,C                     KFLD           KSEQ    30
+78.0,222.0,C*
+79.0,222.0,C           KNB1      KLIST
+80.0,222.0,C                     KFLD           KYAR#   20
+81.0,222.0,C                     KFLD           KCMP    2
+82.0,222.0,C                     KFLD           KDCD    3
+83.0,940810.0,C*                 *******************
+84.0,940810.0,C*                 *   PARAMETER    **
+85.0,940810.0,C*                 *******************
+86.0,940810.0,C           CHKDMY    PLIST
+87.0,940810.0,C                     PARM           DTE     60
+88.0,940810.0,C                     PARM           ERR#    1
+89.0,940628.0,C******************************************************
+90.0,940628.0,C*              M A I N    P R O G R A M              *
+91.0,940628.0,C******************************************************
+92.0,940628.0,C                     MOVE '00'      RPGSTS  2
+93.0,940913.0,C           *IN03     DOWEQ'0'                        <----+
+94.0,222.0,C           RPGSTS    CASEQ'00'      RTN000           <--+ |
+95.0,222.0,C           RPGSTS    CASEQ'01'      RTN001              | |
+96.0,222.0,C           RPGSTS    CASEQ'02'      RTN002              | |
+97.0,303.0,C           RPGSTS    CASEQ'07'      RTN007              | |
+98.0,222.0,C           RPGSTS    CASEQ'03'      RTN003              | |
+99.0,222.0,C           RPGSTS    CASEQ'05'      RTN005              | |
+100.0,303.0,C           RPGSTS    CASEQ'04'      RTN004              | |
+101.0,222.0,C                     ENDCS                           <--+ |
+102.0,222.0,C                     ENDDO                           <----+
+103.0,940628.0,C                     SETON                     LR
+104.0,940628.0,C*================================================================
+105.0,940628.0,C*          RPGSTS = '00'     D I S P L Y   H E A D E R
+106.0,940628.0,C*================================================================
+107.0,940628.0,C           RTN000    BEGSR
+108.0,940718.0,C                     MOVE *BLANKS   MSG#
+109.0,940822.0,C                     Z-ADD0         CHKRRN  20
+110.0,940915.0,C                     MOVE 'N'       UPDSFL  1
+111.0,225.0,C                     MOVE 'Y'       FIRST   1
+112.0,940628.0,C                     MOVE '01'      RPGSTS
+113.0,940628.0,C                     WRITEDSPHDR
+114.0,940629.0,C                     CLEARSCRN01
+115.0,940629.0,C                     CLEARSCRN02
+116.0,940629.0,C                     CLEARSCRN03
+117.0,940822.0,C                     CLEARSCRN04
+118.0,222.0,C                     CLEARSCRN05
+119.0,303.0,C                     CLEARSCRN06
+120.0,303.0,C                     CLEARSCRN07
+121.0,950504.0,C                     CLEARHELP01
+122.0,940915.0,"C                     MOVEA'110'     ADCD,1"
+123.0,940915.0,"C                     MOVEA'120'     ADCD,2"
+124.0,940915.0,"C                     MOVEA'210'     ADCD,3"
+125.0,940915.0,"C                     MOVEA'220'     ADCD,4"
+126.0,940915.0,"C                     MOVEA'230'     ADCD,5"
+127.0,940915.0,"C                     MOVEA'240'     ADCD,6"
+128.0,940915.0,"C                     MOVEA'250'     ADCD,7"
+129.0,940915.0,"C                     MOVEA'310'     ADCD,8"
+130.0,940628.0,C                     ENDSR
+131.0,940628.0,C*============================================================
+132.0,940913.0,C*          RPGSTS = '01'   Accept Export Code & Year        *
+133.0,940628.0,C*============================================================
+134.0,940628.0,C           RTN001    BEGSR
+135.0,940718.0,C                     MOVE *BLANKS   MSG#
+136.0,222.0,C                     SETOF                     216061
+137.0,940628.0,C           ACP001    TAG
+138.0,940628.0,C                     EXFMTSCRN01
+139.0,940915.0,C           *IN03     IFEQ '1'                        <--+
+140.0,222.0,C                     GOTO EXT001                        |
+141.0,940921.0,C                     ENDIF                           <--+
+142.0,222.0,C           PERD#     IFLT 1                          <--+
+143.0,222.0,C           PERD#     ORGT 12                            |
+144.0,222.0,C                     SETON                     2160     |
+145.0,222.0,C                     MOVE '0064'    MSG#                |
+146.0,222.0,C                     GOTO ACP001                        |
+147.0,222.0,C                     ENDIF                           <--+
+148.0,940915.0,C           YAR#      IFEQ *ZEROS                     <--+
+149.0,222.0,C                     SETON                     2161     |
+150.0,222.0,C                     MOVE '0235'    MSG#                |
+151.0,222.0,C                     GOTO ACP001                        |
+152.0,222.0,C                     ELSE                               |
+153.0,222.0,C                     SETOF                     2161     |
+154.0,940921.0,C                     ENDIF                           <--+
+155.0,940915.0,C                     MOVE '02'      RPGSTS
+156.0,940825.0,C                     WRITESCRN01
+157.0,940628.0,C           EXT001    TAG
+158.0,940628.0,C                     ENDSR
+159.0,950508.0,C*===========================================================*
+160.0,940913.0,C*          RPGSTS = '02'   Accept Category Code & Area Code *
+161.0,950508.0,C*===========================================================*
+162.0,940913.0,C           RTN002    BEGSR
+163.0,940913.0,C                     MOVE *BLANKS   MSG#
+164.0,940915.0,C                     SETOF                     216162
+165.0,940915.0,C                     SETOF                     12
+166.0,940913.0,C           ACP002    TAG
+167.0,940913.0,C                     EXFMTSCRN02
+168.0,303.0,C           *IN03     IFEQ '1'                        <--+
+169.0,303.0,C                     GOTO EXT002                        |
+170.0,303.0,C                     ENDIF                           <--+
+171.0,303.0,C           *IN05     IFEQ '1'                        <--+
+172.0,303.0,C                     MOVE '07'      RPGSTS              |
+173.0,222.0,C                     GOTO EXT002                        |
+174.0,222.0,C                     ENDIF                           <--+
+175.0,950504.0,C           *IN28     IFEQ '1'                        <--+
+176.0,222.0,C                     GOTO HLP001                        |
+177.0,222.0,C                     ENDIF                           <--+
+178.0,940913.0,C*** Category Code
+179.0,940915.0,C                     SETON                     2161
+180.0,940915.0,C                     Z-ADD1         I       20
+181.0,950508.0,C           1         DO   8         I                <----+
+182.0,222.0,"C           DCD#      IFEQ ADCD,I                     <--+ |"
+183.0,222.0,"C                     MOVEAADCD,I    DCD#                | |"
+184.0,222.0,C                     SETOF                     2161     | |
+185.0,222.0,C                     LEAVE                              | |
+186.0,222.0,C                     ENDIF                           <--+ |
+187.0,222.0,C                     ENDDO                           <----+
+188.0,222.0,C                     Z-ADDYAR#      KYAR#
+189.0,222.0,C                     MOVELCMP#      KCMP
+190.0,222.0,C                     MOVELDCD#      KDCD
+191.0,222.0,C           KNB1      CHAINRNB1                 5151
+192.0,222.0,C  N51                UPDATRNB1
+193.0,222.0,C           *IN51     IFEQ '1'                        <----+
+194.0,222.0,C                     SETON                     2163       |
+195.0,222.0,C                     Z-ADD999999    DNO#                  |
+196.0,222.0,C                     ELSE                                 |
+197.0,222.0,C                     Z-ADDPERD#     WI      20            |
+198.0,222.0,"C                     Z-ADDNB1,WI    DNO#                  |"
+199.0,222.0,C           DNO#      ADD  1         DNO#                  |
+200.0,222.0,C                     ENDIF                           <----+
+201.0,940915.0,C           DNO#      IFEQ *ZEROS                     <--+
+202.0,222.0,C                     SETON                     2162     |
+203.0,222.0,C                     ELSE                               |
+204.0,222.0,C                     SETOF                     62       |
+205.0,222.0,C                     ENDIF                           <--+
+206.0,940915.0,C                     SELEC                           <--+
+207.0,222.0,C           *IN61     WHEQ '1'                           |
+208.0,222.0,C                     MOVE '0046'    MSG#                |
+209.0,222.0,C                     GOTO ACP002                        |
+210.0,222.0,C           *IN62     WHEQ '1'                           |
+211.0,222.0,C                     MOVE '0030'    MSG#                |
+212.0,222.0,C                     GOTO ACP002                        |
+213.0,222.0,C                     ENDSL                           <--+
+214.0,940915.0,C                     SETOF                     216162
+215.0,940915.0,C*
+216.0,940919.0,C                     EXSR CLRCDE
+217.0,940919.0,C                     MOVE 'DC'      KCID
+218.0,940919.0,C                     MOVELDCD#      KCNO
+219.0,940919.0,C           KRCDE     CHAINRCDE                 51
+220.0,940919.0,C   51                MOVE *BLANKS   TNMCDE
+221.0,940919.0,C                     MOVELTNMCDE    DCDTNM
+222.0,940915.0,C                     MOVE '03'      RPGSTS
+223.0,940913.0,C                     WRITESCRN02
+224.0,950504.0,C                     GOTO EXT002
+225.0,950504.0,C           HLP001    TAG
+226.0,950504.0,C                     EXFMTHELP01
+227.0,950504.0,C           *IN12     IFEQ '1'                        <--+
+228.0,222.0,C                     GOTO ACP002                        |
+229.0,222.0,C                     ENDIF                           <--+
+230.0,940913.0,C           EXT002    TAG
+231.0,940913.0,C                     ENDSR
+232.0,950508.0,C*===========================================================*
+233.0,940913.0,C*          RPGSTS = '03'   Accept Category Code & Area Code *
+234.0,950508.0,C*===========================================================*
+235.0,940913.0,C           RTN003    BEGSR
+236.0,940913.0,C                     MOVE *BLANKS   MSG#
+237.0,950503.0,C                     SETOF                     216162
+238.0,940913.0,C           ACP003    TAG
+239.0,940913.0,C                     EXFMTSCRN03
+240.0,940913.0,C           *IN12     IFEQ '1'                        <--+
+241.0,222.0,C                     MOVE '02'      RPGSTS              |
+242.0,222.0,C                     GOTO EXT003                        |
+243.0,222.0,C                     ENDIF                           <--+
+244.0,940915.0,C                     Z-ADDIDT#      DTE
+245.0,940915.0,C                     CALL 'CHKDAY'  CHKDMY
+246.0,940915.0,C           ERR#      IFEQ 'E'                        <--+
+247.0,222.0,C                     SETON                     2161     |
+248.0,222.0,C                     MOVE '0099'    MSG#                |
+249.0,222.0,C                     GOTO ACP003                        |
+250.0,222.0,C                     ELSE                               |
+251.0,222.0,C                     SETOF                     2161     |
+252.0,222.0,C                     ENDIF                           <--+
+253.0,222.0,C           DCD#      IFEQ '230'                      <--+
+254.0,222.0,C                     MOVE '05'      RPGSTS              |
+255.0,222.0,C                     GOTO EXT003                        |
+256.0,222.0,C                     END                             <--+
+257.0,222.0,"C** Update Bikqm2(Idtqm1,Desqm2)"
+258.0,222.0,C                     EXSR CLRKEY
+259.0,222.0,C                     Z-ADDYAR#      KYAR
+260.0,222.0,C                     MOVE DCD#      KDCD
+261.0,222.0,C                     Z-ADDDNO#      KDNO
+262.0,222.0,C           KRQM2     SETLLRQM2                 51
+263.0,222.0,C           *IN51     DOWEQ'0'                        <----+
+264.0,222.0,C                     READ RQM2                     51     |
+265.0,222.0,C           *IN51     IFEQ '0'                        <--+ |
+266.0,222.0,C           KYAR      ANDEQYARQM2                        | |
+267.0,222.0,C           KDCD      ANDEQDCDQM2                        | |
+268.0,222.0,C           KDNO      ANDEQDNOQM2                        | |
+269.0,222.0,C                     Z-ADDIDT#      ACPDTE              | |
+270.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+271.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+272.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+273.0,222.0,C                     Z-ADDSYSDTE    IDTQM2              | |
+274.0,222.0,C                     MOVE DES#      DESQM2              | |
+275.0,222.0,C                     MOVELINV#      INVQM2              | |
+276.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | |
+277.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+278.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+279.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+280.0,222.0,C                     Z-ADDSYSDTE    INDQM2              | |
+281.0,222.0,C                     MOVELCUST#     CNOQM2              | |
+282.0,222.0,C                     MOVELFORM#     FOMQM2              | |
+283.0,222.0,C                     MOVELVISA#     VISQM2              | |
+284.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | |
+285.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+286.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+287.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+288.0,222.0,C                     Z-ADDSYSDTE    VIDQM2              | |
+289.0,222.0,C                     UPDATRQM2                          | |
+290.0,222.0,C                     ELSE                               | |
+291.0,222.0,C                     LEAVE                              | |
+292.0,222.0,C                     ENDIF                           <--+ |
+293.0,222.0,C                     ENDDO                           -----+
+294.0,222.0,C                     UNLCKBIKQM201
+295.0,222.0,C**
+296.0,222.0,"C           DCD#      IFEQ ADCD,8                     <------+"
+297.0,222.0,C                     EXSR CLRKEY                            |
+298.0,222.0,C                     CLEARRQM2                              |
+299.0,222.0,C                     Z-ADDYAR#      KYAR                    |
+300.0,222.0,C                     MOVE '311'     KDCD                    |
+301.0,222.0,C                     Z-ADDDNO#      KDNO                    |
+302.0,222.0,C           KRQM2     SETLLRQM2                 51           |
+303.0,222.0,C           *IN51     DOWEQ'0'                        <----+ |
+304.0,222.0,C                     READ RQM2                     51     | |
+305.0,222.0,C           *IN51     IFEQ '0'                        <--+ | |
+306.0,222.0,C           KYAR      ANDEQYARQM2                        | | |
+307.0,222.0,C           KDCD      ANDEQDCDQM2                        | | |
+308.0,222.0,C           KDNO      ANDEQDNOQM2                        | | |
+309.0,222.0,C                     Z-ADDIDT#      ACPDTE              | | |
+310.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+311.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+312.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+313.0,222.0,C                     Z-ADDSYSDTE    IDTQM2              | | |
+314.0,222.0,C                     MOVE DES#      DESQM2              | | |
+315.0,222.0,C                     MOVELINV#      INVQM2              | | |
+316.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | | |
+317.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+318.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+319.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+320.0,222.0,C                     Z-ADDSYSDTE    INDQM2              | | |
+321.0,222.0,C                     MOVELCUST#     CNOQM2              | | |
+322.0,222.0,C                     MOVELFORM#     FOMQM2              | | |
+323.0,222.0,C                     MOVELVISA#     VISQM2              | | |
+324.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | | |
+325.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+326.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+327.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+328.0,222.0,C                     Z-ADDSYSDTE    VIDQM2              | | |
+329.0,222.0,C                     UPDATRQM2                          | | |
+330.0,222.0,C                     ELSE                               | | |
+331.0,222.0,C                     LEAVE                              | | |
+332.0,222.0,C                     ENDIF                           <--+ | |
+333.0,222.0,C                     ENDDO                           <----+ |
+334.0,222.0,C                     ENDIF                           <------+
+335.0,222.0,C                     UNLCKBIKQM201
+336.0,222.0,"C** Update Bikqt2(Idtqt2,Desqt2)"
+337.0,222.0,C                     EXSR CLRKEY
+338.0,222.0,C                     Z-ADDYAR#      KYAR
+339.0,222.0,C                     MOVELDCD#      KDCD
+340.0,222.0,C                     Z-ADDDNO#      KDNO
+341.0,222.0,C           KRQT2     SETLLRQT2                 51
+342.0,222.0,C           *IN51     DOWEQ'0'                        <----+
+343.0,222.0,C                     READ RQT2                     51     |
+344.0,222.0,C           *IN51     IFEQ '0'                        <--+ |
+345.0,222.0,C           KYAR      ANDEQYARQT2                        | |
+346.0,222.0,C           KDCD      ANDEQDCDQT2                        | |
+347.0,222.0,C           KDNO      ANDEQDNOQT2                        | |
+348.0,222.0,C                     Z-ADDIDT#      ACPDTE              | |
+349.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+350.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+351.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+352.0,222.0,C                     Z-ADDSYSDTE    IDTQT2              | |
+353.0,222.0,C                     MOVE DES#      DESQT2              | |
+354.0,222.0,C                     MOVELINV#      INVQT2              | |
+355.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | |
+356.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+357.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+358.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+359.0,222.0,C                     Z-ADDSYSDTE    INDQT2              | |
+360.0,222.0,C                     MOVELCUST#     CNOQT2              | |
+361.0,222.0,C                     MOVELFORM#     FOMQT2              | |
+362.0,222.0,C                     MOVELVISA#     VISQT2              | |
+363.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | |
+364.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+365.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+366.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+367.0,222.0,C                     Z-ADDSYSDTE    VIDQT2              | |
+368.0,222.0,C                     UPDATRQT2                          | |
+369.0,222.0,C                     ELSE                               | |
+370.0,222.0,C                     LEAVE                              | |
+371.0,222.0,C                     ENDIF                           <--+ |
+372.0,222.0,C                     ENDDO                           <----+
+373.0,222.0,C                     UNLCKBIKQT201
+374.0,222.0,"C           DCD#      IFEQ ADCD,8                     <------+"
+375.0,222.0,C                     EXSR CLRKEY                            |
+376.0,222.0,C                     CLEARRQT2                              |
+377.0,222.0,C                     Z-ADDYAR#      KYAR                    |
+378.0,222.0,C                     MOVE '311'     KDCD                    |
+379.0,222.0,C                     Z-ADDDNO#      KDNO                    |
+380.0,222.0,C           KRQT2     SETLLRQT2                 51           |
+381.0,222.0,C           *IN51     DOWEQ'0'                        <----+ |
+382.0,222.0,C                     READ RQT2                     51     | |
+383.0,222.0,C           *IN51     IFEQ '0'                        <--+ | |
+384.0,222.0,C           KYAR      ANDEQYARQT2                        | | |
+385.0,222.0,C           KDCD      ANDEQDCDQT2                        | | |
+386.0,222.0,C           KDNO      ANDEQDNOQT2                        | | |
+387.0,222.0,C                     Z-ADDIDT#      ACPDTE              | | |
+388.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+389.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+390.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+391.0,222.0,C                     Z-ADDSYSDTE    IDTQT2              | | |
+392.0,222.0,C                     MOVE DES#      DESQT2              | | |
+393.0,222.0,C                     MOVELINV#      INVQT2              | | |
+394.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | | |
+395.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+396.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+397.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+398.0,222.0,C                     Z-ADDSYSDTE    INDQT2              | | |
+399.0,222.0,C                     MOVELCUST#     CNOQT2              | | |
+400.0,222.0,C                     MOVELFORM#     FOMQT2              | | |
+401.0,222.0,C                     MOVELVISA#     VISQT2              | | |
+402.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | | |
+403.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+404.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+405.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+406.0,222.0,C                     Z-ADDSYSDTE    VIDQT2              | | |
+407.0,222.0,C                     UPDATRQT2                          | | |
+408.0,222.0,C                     ELSE                               | | |
+409.0,222.0,C                     LEAVE                              | | |
+410.0,222.0,C                     ENDIF                           <--+ | |
+411.0,222.0,C                     ENDDO                           <----+ |
+412.0,222.0,C                     ENDIF                           <------+
+413.0,222.0,C                     UNLCKBIKQT201
+414.0,222.0,C           FEP#      IFNE *BLANKS                    <--+
+415.0,222.0,C                     MOVELFEP#      EXPQT2              |
+416.0,222.0,C                     ELSE                               |
+417.0,222.0,C                     MOVELTEP#      EXPQT2              |
+418.0,222.0,C                     ENDIF                           <--+
+419.0,222.0,C*
+420.0,222.0,C                     MOVE '04'      RPGSTS
+421.0,222.0,C*
+422.0,940913.0,C           EXT003    TAG
+423.0,940913.0,C                     ENDSR
+424.0,222.0,C*===========================================================*
+425.0,222.0,C*          RPGSTS = '05'   Accept Category Code & Area Code *
+426.0,222.0,C*===========================================================*
+427.0,222.0,C           RTN005    BEGSR
+428.0,222.0,C                     MOVE *BLANKS   MSG#
+429.0,222.0,C                     SETOF                     216162
+430.0,222.0,C           ACP005    TAG
+431.0,222.0,C                     EXFMTSCRN06
+432.0,222.0,C           *IN12     IFEQ '1'                        <--+
+433.0,222.0,C                     MOVE '03'      RPGSTS              |
+434.0,222.0,C                     GOTO EXT005                        |
+435.0,222.0,C                     ENDIF                           <--+
+436.0,222.0,C           INV#      IFEQ *BLANKS                    <--+
+437.0,222.0,C                     SETON                     2161     |
+438.0,222.0,C                     MOVE '0235'    MSG#                |
+439.0,222.0,C                     GOTO ACP005                        |
+440.0,222.0,C                     ELSE                               |
+441.0,222.0,C                     SETOF                     2161     |
+442.0,222.0,C                     ENDIF                           <--+
+443.0,222.0,"C** Update Bikqm2(Idtqm1,Desqm2)"
+444.0,222.0,C                     EXSR CLRKEY
+445.0,222.0,C                     Z-ADDYAR#      KYAR
+446.0,222.0,C                     MOVE DCD#      KDCD
+447.0,222.0,C                     Z-ADDDNO#      KDNO
+448.0,222.0,C           KRQM2     SETLLRQM2                 51
+449.0,222.0,C           *IN51     DOWEQ'0'                        <----+
+450.0,222.0,C                     READ RQM2                     51     |
+451.0,222.0,C           *IN51     IFEQ '0'                        <--+ |
+452.0,222.0,C           KYAR      ANDEQYARQM2                        | |
+453.0,222.0,C           KDCD      ANDEQDCDQM2                        | |
+454.0,222.0,C           KDNO      ANDEQDNOQM2                        | |
+455.0,222.0,C                     Z-ADDIDT#      ACPDTE              | |
+456.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+457.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+458.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+459.0,222.0,C                     Z-ADDSYSDTE    IDTQM2              | |
+460.0,222.0,C                     MOVE DES#      DESQM2              | |
+461.0,222.0,C                     MOVELINV#      INVQM2              | |
+462.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | |
+463.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+464.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+465.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+466.0,222.0,C                     Z-ADDSYSDTE    INDQM2              | |
+467.0,222.0,C                     MOVELCUST#     CNOQM2              | |
+468.0,222.0,C                     MOVELFORM#     FOMQM2              | |
+469.0,222.0,C                     MOVELVISA#     VISQM2              | |
+470.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | |
+471.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+472.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+473.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+474.0,222.0,C                     Z-ADDSYSDTE    VIDQM2              | |
+475.0,222.0,C                     UPDATRQM2                          | |
+476.0,222.0,C                     ELSE                               | |
+477.0,222.0,C                     LEAVE                              | |
+478.0,222.0,C                     ENDIF                           <--+ |
+479.0,222.0,C                     ENDDO                           <----+
+480.0,222.0,C                     UNLCKBIKQM201
+481.0,222.0,C**
+482.0,222.0,"C           DCD#      IFEQ ADCD,8                     <------+"
+483.0,222.0,C                     EXSR CLRKEY                            |
+484.0,222.0,C                     CLEARRQM2                              |
+485.0,222.0,C                     Z-ADDYAR#      KYAR                    |
+486.0,222.0,C                     MOVE '311'     KDCD                    |
+487.0,222.0,C                     Z-ADDDNO#      KDNO                    |
+488.0,222.0,C           KRQM2     SETLLRQM2                 51           |
+489.0,222.0,C           *IN51     DOWEQ'0'                        <----+ |
+490.0,222.0,C                     READ RQM2                     51     | |
+491.0,222.0,C           *IN51     IFEQ '0'                        <--+ | |
+492.0,222.0,C           KYAR      ANDEQYARQM2                        | | |
+493.0,222.0,C           KDCD      ANDEQDCDQM2                        | | |
+494.0,222.0,C           KDNO      ANDEQDNOQM2                        | | |
+495.0,222.0,C                     Z-ADDIDT#      ACPDTE              | | |
+496.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+497.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+498.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+499.0,222.0,C                     Z-ADDSYSDTE    IDTQM2              | | |
+500.0,222.0,C                     MOVE DES#      DESQM2              | | |
+501.0,222.0,C                     MOVELINV#      INVQM2              | | |
+502.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | | |
+503.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+504.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+505.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+506.0,222.0,C                     Z-ADDSYSDTE    INDQM2              | | |
+507.0,222.0,C                     MOVELCUST#     CNOQM2              | | |
+508.0,222.0,C                     MOVELFORM#     FOMQM2              | | |
+509.0,222.0,C                     MOVELVISA#     VISQM2              | | |
+510.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | | |
+511.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+512.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+513.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+514.0,222.0,C                     Z-ADDSYSDTE    VIDQM2              | | |
+515.0,222.0,C                     UPDATRQM2                          | | |
+516.0,222.0,C                     ELSE                               | | |
+517.0,222.0,C                     LEAVE                              | | |
+518.0,222.0,C                     ENDIF                           <--+ | |
+519.0,222.0,C                     ENDDO                           <----+ |
+520.0,222.0,C                     ENDIF                           <------+
+521.0,222.0,C                     UNLCKBIKQM201
+522.0,222.0,"C** Update Bikqt2(Idtqt2,Desqt2)"
+523.0,222.0,C                     EXSR CLRKEY
+524.0,222.0,C                     Z-ADDYAR#      KYAR
+525.0,222.0,C                     MOVELDCD#      KDCD
+526.0,222.0,C                     Z-ADDDNO#      KDNO
+527.0,222.0,C           KRQT2     SETLLRQT2                 51
+528.0,222.0,C           *IN51     DOWEQ'0'                        <----+
+529.0,222.0,C                     READ RQT2                     51     |
+530.0,222.0,C           *IN51     IFEQ '0'                        <--+ |
+531.0,222.0,C           KYAR      ANDEQYARQT2                        | |
+532.0,222.0,C           KDCD      ANDEQDCDQT2                        | |
+533.0,222.0,C           KDNO      ANDEQDNOQT2                        | |
+534.0,222.0,C                     Z-ADDIDT#      ACPDTE              | |
+535.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+536.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+537.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+538.0,222.0,C                     Z-ADDSYSDTE    IDTQT2              | |
+539.0,222.0,C                     MOVE DES#      DESQT2              | |
+540.0,222.0,C                     MOVELINV#      INVQT2              | |
+541.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | |
+542.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+543.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+544.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+545.0,222.0,C                     Z-ADDSYSDTE    INDQT2              | |
+546.0,222.0,C                     MOVELCUST#     CNOQT2              | |
+547.0,222.0,C                     MOVELFORM#     FOMQT2              | |
+548.0,222.0,C                     MOVELVISA#     VISQT2              | |
+549.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | |
+550.0,222.0,C                     Z-ADDACPDD     SYSDD               | |
+551.0,222.0,C                     Z-ADDACPMM     SYSMM               | |
+552.0,222.0,C                     Z-ADDACPYY     SYSYY               | |
+553.0,222.0,C                     Z-ADDSYSDTE    VIDQT2              | |
+554.0,222.0,C                     UPDATRQT2                          | |
+555.0,222.0,C                     ELSE                               | |
+556.0,222.0,C                     LEAVE                              | |
+557.0,222.0,C                     ENDIF                           <--+ |
+558.0,222.0,C                     ENDDO                           <----+
+559.0,222.0,C                     UNLCKBIKQT201
+560.0,222.0,"C           DCD#      IFEQ ADCD,8                     <------+"
+561.0,222.0,C                     EXSR CLRKEY                            |
+562.0,222.0,C                     CLEARRQT2                              |
+563.0,222.0,C                     Z-ADDYAR#      KYAR                    |
+564.0,222.0,C                     MOVE '311'     KDCD                    |
+565.0,222.0,C                     Z-ADDDNO#      KDNO                    |
+566.0,222.0,C           KRQT2     SETLLRQT2                 51           |
+567.0,222.0,C           *IN51     DOWEQ'0'                        <----+ |
+568.0,222.0,C                     READ RQT2                     51     | |
+569.0,222.0,C           *IN51     IFEQ '0'                        <--+ | |
+570.0,222.0,C           KYAR      ANDEQYARQT2                        | | |
+571.0,222.0,C           KDCD      ANDEQDCDQT2                        | | |
+572.0,222.0,C           KDNO      ANDEQDNOQT2                        | | |
+573.0,222.0,C                     Z-ADDIDT#      ACPDTE              | | |
+574.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+575.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+576.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+577.0,222.0,C                     Z-ADDSYSDTE    IDTQT2              | | |
+578.0,222.0,C                     MOVE DES#      DESQT2              | | |
+579.0,222.0,C                     MOVELINV#      INVQT2              | | |
+580.0,222.0,C                     Z-ADDINVDT#    ACPDTE              | | |
+581.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+582.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+583.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+584.0,222.0,C                     Z-ADDSYSDTE    INDQT2              | | |
+585.0,222.0,C                     MOVELCUST#     CNOQT2              | | |
+586.0,222.0,C                     MOVELFORM#     FOMQT2              | | |
+587.0,222.0,C                     MOVELVISA#     VISQT2              | | |
+588.0,222.0,C                     Z-ADDVISDT#    ACPDTE              | | |
+589.0,222.0,C                     Z-ADDACPDD     SYSDD               | | |
+590.0,222.0,C                     Z-ADDACPMM     SYSMM               | | |
+591.0,222.0,C                     Z-ADDACPYY     SYSYY               | | |
+592.0,222.0,C                     Z-ADDSYSDTE    VIDQT2              | | |
+593.0,222.0,C                     UPDATRQT2                          | | |
+594.0,222.0,C                     ELSE                               | | |
+595.0,222.0,C                     LEAVE                              | | |
+596.0,222.0,C                     ENDIF                           <--+ | |
+597.0,222.0,C                     ENDDO                           <----+ |
+598.0,222.0,C                     ENDIF                           <------+
+599.0,222.0,C                     UNLCKBIKQT201
+600.0,222.0,C           FEP#      IFNE *BLANKS                    <--+
+601.0,222.0,C                     MOVELFEP#      EXPQT2              |
+602.0,222.0,C                     ELSE                               |
+603.0,222.0,C                     MOVELTEP#      EXPQT2              |
+604.0,222.0,C                     ENDIF                           <--+
+605.0,222.0,C*
+606.0,222.0,C                     MOVE '04'      RPGSTS
+607.0,222.0,C*
+608.0,222.0,C           EXT005    TAG
+609.0,222.0,C                     ENDSR
+610.0,950508.0,C*===========================================================*
+611.0,940915.0,C*          RPGSTS = '04'   Accept Category Code & Area Code *
+612.0,950508.0,C*===========================================================*
+613.0,940915.0,C           RTN004    BEGSR
+614.0,940915.0,C                     CLEARSCRN04
+615.0,940916.0,C                     MOVE 'N'       UPDSFL
+616.0,940915.0,C                     MOVE '-'       HIF@
+617.0,940915.0,C                     MOVE DNO#      SDNO@
+618.0,940915.0,C                     MOVELDCDTNM    DNOTNM
+619.0,950503.0,C                     SETON                     8283  SFLDSPCTL
+620.0,940915.0,C                     WRITECTL04
+621.0,940915.0,C                     SETOF                     8283  SFLDSPCTL
+622.0,940915.0,C                     Z-ADD0         RRN04
+623.0,940915.0,C                     Z-ADD0         RRN
+624.0,940915.0,C                     Z-ADD1         CHKRRN  20
+625.0,940915.0,C                     MOVE 'A'       STS#
+626.0,950508.0,C                     EXSR CLRKEY
+627.0,950508.0,C                     Z-ADDYAR#      KYAR
+628.0,950428.0,C                     MOVE DCD#      KDCD
+629.0,950428.0,C                     Z-ADDDNO#      KDNO
+630.0,950508.0,C           KRQT2     SETLLRQT2                 88
+631.0,940915.0,C           *IN88     DOWEQ'0'                        <------+
+632.0,222.0,C                     READ RQT2                     88       |
+633.0,222.0,C           *IN88     IFEQ '0'                        <----+ |
+634.0,222.0,C           KYAR      ANDEQYARQT2                          | |
+635.0,222.0,C           KDCD      ANDEQDCDQT2                          | |
+636.0,222.0,C           KDNO      ANDEQDNOQT2                          | |
+637.0,222.0,C                     Z-ADDIDT#      ACPDTE                | |
+638.0,222.0,C                     Z-ADDACPDD     SYSDD                 | |
+639.0,222.0,C                     Z-ADDACPMM     SYSMM                 | |
+640.0,222.0,C                     Z-ADDACPYY     SYSYY                 | |
+641.0,222.0,C           IDTQT2    IFNE SYSDTE                     <--+ | |
+642.0,222.0,C                     ITER                               | | |
+643.0,222.0,C                     ENDIF                           <--+ | |
+644.0,222.0,C                     ADD  1         RRN                   | |
+645.0,222.0,C                     ADD  1         RRN04                 | |
+646.0,222.0,C                     ADD  1         CHKRRN                | |
+647.0,222.0,C                     Z-ADDSEQQT2    SEQ@                  | |
+648.0,222.0,C                     MOVE STSQT2    STS@                  | |
+649.0,222.0,C                     MOVELCATQT2    CAT@                  | |
+650.0,222.0,C                     MOVE AREQT2    ARE@                  | |
+651.0,222.0,C*                                                         | |
+652.0,222.0,C                     MOVE *BLANKS   CHNCAT                | |
+653.0,222.0,C                     MOVELCATQT2    CHNCAT                | |
+654.0,222.0,C                     EXSR CHNCT1                          | |
+655.0,222.0,C                     MOVELUT1CT1    UT1#                  | |
+656.0,222.0,C                     MOVELUT2CT1    UT2#                  | |
+657.0,222.0,C*                                                         | |
+658.0,222.0,C           QT1QT2    MULT CVTCT1    TOTQTY                | |
+659.0,222.0,C                     ADD  QT2QT2    TOTQTY                | |
+660.0,222.0,C           TOTQTY    DIV  CVTCT1    QT1@                  | |
+661.0,222.0,C                     MVR            QT2@                  | |
+662.0,222.0,C           1         SUBSTDCDQT2:1  CHKDCD                | |
+663.0,222.0,C           CHKDCD    IFEQ '1'                        <--+ | |
+664.0,222.0,C                     MOVELTEPQT2    TEP@                | | |
+665.0,222.0,C                     MOVE *BLANKS   FEP@                | | |
+666.0,222.0,C                     ENDIF                           <--+ | |
+667.0,222.0,C           CHKDCD    IFEQ '2'                        <--+ | |
+668.0,222.0,C                     MOVELFEPQT2    FEP@                | | |
+669.0,222.0,C                     MOVE *BLANKS   TEP@                | | |
+670.0,222.0,C                     ENDIF                           <--+ | |
+671.0,222.0,C           CHKDCD    IFEQ '3'                        <--+ | |
+672.0,222.0,C                     MOVELFEPQT2    FEP@                | | |
+673.0,222.0,C                     MOVELTEPQT2    TEP@                | | |
+674.0,222.0,C                     ENDIF                           <--+ | |
+675.0,222.0,C*                                                         | |
+676.0,222.0,C                     MOVELFEP@      FEP#                  | |
+677.0,222.0,C                     MOVELTEP@      TEP#                  | |
+678.0,222.0,C*                                                         | |
+679.0,222.0,C                     EXSR CLRCDE                          | |
+680.0,222.0,C                     MOVE 'CM'      KCID                  | |
+681.0,222.0,C           FEPQT2    IFEQ *BLANKS                    <--+ | |
+682.0,222.0,C                     MOVELTEPQT2    KCNO                | | |
+683.0,222.0,C                     ELSE                               | | |
+684.0,222.0,C                     MOVELFEPQT2    KCNO                | | |
+685.0,222.0,C                     ENDIF                           <--+ | |
+686.0,222.0,C           KRCDE     CHAINRCDE                 51         | |
+687.0,222.0,C   51                MOVE *BLANKS   TNMCDE                | |
+688.0,222.0,C                     MOVELTNMCDE    EXPTNM                | |
+689.0,222.0,C                     WRITESFL04                           | |
+690.0,222.0,C                     ELSE                              *--+ |
+691.0,222.0,C*                    SETON                     88         | |
+692.0,222.0,C                     LEAVE                                | |
+693.0,222.0,C                     ENDIF                           <----+ |
+694.0,222.0,C                     ENDDO                           <------+
+695.0,950508.0,C                     UNLCKBIKQT201
+696.0,940915.0,C           RRN       IFEQ *ZEROS                     <--+
+697.0,222.0,C                     Z-ADDCHKRRN    RRN#                |
+698.0,222.0,C                     Z-ADDCHKRRN    SEQ#                |
+699.0,222.0,C                     EXSR CLR004                        |
+700.0,222.0,C                     GOTO ACP004                        |
+701.0,222.0,C                     ENDIF                           <--+
+702.0,940915.0,C                     MOVE 1         RRN
+703.0,940915.0,C                     SETON                     8182
+704.0,940915.0,C                     WRITECTL04
+705.0,940915.0,C                     CLEARSCRN04
+706.0,940915.0,C                     Z-ADDCHKRRN    RRN#
+707.0,940915.0,C                     Z-ADDCHKRRN    SEQ#
+708.0,940915.0,C                     MOVE 'A'       STS#
+709.0,950503.0,C                     EXSR CLR004
+710.0,940915.0,C           ACP004    TAG
+711.0,940915.0,C                     EXFMTSCRN04
+712.0,950710.0,C           RRN#      IFNE RRN04                      <--+
+713.0,222.0,C                     MOVE 'N'       UPDSFL              |
+714.0,222.0,C                     ENDIF                           <--+
+715.0,950502.0,C           *IN01     IFEQ '1'                        <--+
+716.0,222.0,C                     Z-ADD0         YAR#                |
+717.0,222.0,C                     MOVE '00'      RPGSTS              |
+718.0,222.0,C                     GOTO EXT004                        |
+719.0,222.0,C                     ENDIF                           <--+
+720.0,950502.0,C           *IN12     IFEQ '1'                        <--+
+721.0,222.0,C                     MOVE '03'      RPGSTS              |
+722.0,222.0,C                     GOTO EXT004                        |
+723.0,222.0,C                     ENDIF                           <--+
+724.0,940921.0,C*
+725.0,940915.0,C                     Z-ADDRRN#      RRN
+726.0,940915.0,C           RRN       CHAINSFL04                8888
+727.0,940915.0,C                     Z-ADDRRN#      RRN04
+728.0,940915.0,C                     Z-ADDRRN#      SEQ@
+729.0,940915.0,C                     Z-ADDRRN#      SEQ#
+730.0,940915.0,C           *IN88     IFEQ '0'                        <--+
+731.0,222.0,C           UPDSFL    ANDEQ'N'                           |
+732.0,222.0,C                     MOVE STS@      STS#                |
+733.0,222.0,C                     MOVELCAT@      CAT#                |
+734.0,222.0,C                     MOVE ARE@      ARE#                |
+735.0,222.0,C                     MOVELFEP@      FEP#                |
+736.0,222.0,C                     MOVELTEP@      TEP#                |
+737.0,222.0,C                     Z-ADDQT1@      QT1#                |
+738.0,222.0,C                     Z-ADDQT2@      QT2#                |
+739.0,222.0,C                     MOVE STS@      CHKSTS  1           |
+740.0,222.0,C                     MOVELCAT@      CHKCAT  5           |
+741.0,222.0,C                     MOVE ARE@      CHKARE  1           |
+742.0,222.0,C                     MOVE FEP@      CHKFEP  2           |
+743.0,222.0,C                     MOVE TEP@      CHKTEP  2           |
+744.0,222.0,C                     Z-ADDQT1@      CHKQT1  70          |
+745.0,222.0,C                     Z-ADDQT2@      CHKQT2  40          |
+746.0,222.0,C                     ENDIF                           <--+
+747.0,950502.0,C*** Check Status
+748.0,950502.0,C           *IN88     IFEQ '0'                        <--+
+749.0,222.0,C           UPDSFL    ANDEQ'Y'                           |
+750.0,222.0,C           STS@      ANDEQ'I'                           |
+751.0,222.0,C           STS#      ANDEQ'I'                           |
+752.0,222.0,C                     SETON                     2161     |
+753.0,222.0,C                     ENDIF                           <--+
+754.0,940916.0,C*
+755.0,940916.0,C                     MOVE STS#      STS@
+756.0,940919.0,C                     MOVELCAT#      CAT@
+757.0,940919.0,C                     MOVE ARE#      ARE@
+758.0,940919.0,C                     MOVELFEP#      FEP@
+759.0,940919.0,C                     MOVELTEP#      TEP@
+760.0,940919.0,C                     Z-ADDQT1#      QT1@
+761.0,940919.0,C                     Z-ADDQT2#      QT2@
+762.0,940919.0,C                     MOVELUT1CT1    UT1#
+763.0,940919.0,C                     MOVELUT2CT1    UT2#
+764.0,940915.0,C*** Category Code
+765.0,950508.0,C                     MOVE *BLANKS   CHNCAT
+766.0,950508.0,C                     MOVELCAT#      CHNCAT
+767.0,950508.0,C                     EXSR CHNCT1
+768.0,950508.0,C   52                SETON                     2162
+769.0,950508.0,C  N52                SETOF                     62
+770.0,950508.0,C***
+771.0,940915.0,C                     MOVELUT1CT1    UT1#
+772.0,940915.0,C                     MOVELUT2CT1    UT2#
+773.0,950710.0,C           CVTCT1    IFEQ 0                          <--+
+774.0,222.0,C                     Z-ADD1         CVTCT1              |
+775.0,222.0,C                     ENDIF                           <--+
+776.0,950428.0,C                     Z-ADD0         TOTQTY 110
+777.0,950428.0,C           QT1#      MULT CVTCT1    TOTQTY
+778.0,950428.0,C                     ADD  QT2#      TOTQTY
+779.0,950428.0,C           TOTQTY    DIV  CVTCT1    QT1#
+780.0,950428.0,C                     MVR            QT2#
+781.0,950428.0,C                     Z-ADDQT1#      QT1@
+782.0,950428.0,C                     Z-ADDQT2#      QT2@
+783.0,940921.0,C*
+784.0,950710.0,"C           DCD#      IFEQ ADCD,8                     <--+"
+785.0,222.0,C           FEP#      ANDEQTEP#                          |
+786.0,222.0,C                     SETON                     216465   |
+787.0,222.0,C                     SETOF                     41       |
+788.0,222.0,C                     ELSE                               |
+789.0,222.0,C                     SETOF                     216465   |
+790.0,222.0,C                     ENDIF                           <--+
+791.0,940915.0,C*** Export Code
+792.0,940915.0,C                     EXSR CLRCDE
+793.0,940915.0,C                     MOVE 'CM'      KCID
+794.0,950502.0,C           *IN42     IFEQ '1'                        <--+  '+'
+795.0,222.0,C                     MOVELTEP#      KCNO                |
+796.0,222.0,C                     ELSE                               |
+797.0,222.0,C                     MOVELFEP#      KCNO                |
+798.0,222.0,C                     ENDIF                           <--+
+799.0,940915.0,C           KRCDE     CHAINRCDE                 51
+800.0,940921.0,C           *IN51     IFEQ '1'                        <--+
+801.0,222.0,C           *IN42     ANDEQ'1'                           |
+802.0,222.0,C                     MOVE *BLANKS   TNMCDE              |
+803.0,222.0,C                     SETON                     2165     |
+804.0,222.0,C                     SETOF                     41       |
+805.0,222.0,C                     ENDIF                           <--+
+806.0,940921.0,C*
+807.0,940921.0,C           *IN51     IFEQ '1'                        <--+
+808.0,222.0,C           *IN43     ANDEQ'1'                           |
+809.0,222.0,C                     SETON                     2164     |
+810.0,222.0,C                     SETOF                     41       |
+811.0,222.0,C                     MOVE *BLANKS   TNMCDE              |
+812.0,222.0,C                     ENDIF                           <--+
+813.0,940916.0,C                     MOVELTNMCDE    EXPTNM
+814.0,940921.0,"C           DCD#      IFEQ ADCD,8                     <----+"
+815.0,222.0,C                     EXSR CLRCDE                          |
+816.0,222.0,C                     MOVE 'CM'      KCID                  |
+817.0,222.0,C                     MOVELTEP#      KCNO                  |
+818.0,222.0,C           KRCDE     CHAINRCDE                 51         |
+819.0,222.0,C           *IN51     IFEQ '1'                        <--+ |
+820.0,222.0,C                     SETON                     2164     | |
+821.0,222.0,C                     ENDIF                           <--+ |
+822.0,222.0,C                     ENDIF                           <----+
+823.0,940915.0,C*** Area Code
+824.0,940915.0,C                     EXSR CLRCDE
+825.0,940915.0,C                     MOVE 'AR'      KCID
+826.0,940915.0,C                     MOVELARE#      KCNO
+827.0,940915.0,C           KRCDE     CHAINRCDE                 51
+828.0,940915.0,C           *IN51     IFEQ '1'                        <--+
+829.0,222.0,C                     SETON                     2163     |
+830.0,222.0,C                     SETOF                     41       |
+831.0,222.0,C                     ELSE                               |
+832.0,222.0,C                     SETOF                     63       |
+833.0,222.0,C                     ENDIF                           <--+
+834.0,940921.0,C*
+835.0,940915.0,C                     SELEC                           <--+
+836.0,222.0,C           *IN61     WHEQ '1'                           |
+837.0,222.0,C                     MOVE '0252'    MSG#                |
+838.0,222.0,C                     SETON                     21       |
+839.0,222.0,C                     GOTO ACP004                        |
+840.0,222.0,C           *IN62     WHEQ '1'                           |
+841.0,222.0,C                     MOVE '0144'    MSG#                |
+842.0,222.0,C                     SETON                     21       |
+843.0,222.0,C                     GOTO ACP004                        |
+844.0,222.0,C           *IN63     WHEQ '1'                           |
+845.0,222.0,C                     MOVE '0024'    MSG#                |
+846.0,222.0,C                     GOTO ACP004                        |
+847.0,222.0,"C           DCD#      WHEQ ADCD,8                        |"
+848.0,222.0,C           *IN64     ANDEQ'1'                           |
+849.0,222.0,C           *IN65     ANDEQ'1'                           |
+850.0,222.0,C                     MOVE '0236'    MSG#                |
+851.0,222.0,C                     GOTO ACP004                        |
+852.0,222.0,C           *IN64     WHEQ '1'                           |
+853.0,222.0,C           *IN65     OREQ '1'                           |
+854.0,222.0,C                     MOVE '0228'    MSG#                |
+855.0,222.0,C                     GOTO ACP004                        |
+856.0,222.0,C                     ENDSL                           <--+
+857.0,940921.0,C                     SETOF                     616263
+858.0,940921.0,C                     SETOF                     646521
+859.0,940915.0,C*
+860.0,950428.0,C                     MOVE *BLANKS   MSG#
+861.0,950428.0,C                     WRITESCRN04
+862.0,950502.0,C           1         SUBSTDCD#:1    CHKDCD
+863.0,950503.0,C           UPDSFL    IFEQ 'Y'                        <------+
+864.0,222.0,C           *IN88     OREQ '1'                               |
+865.0,222.0,C           STS#      IFEQ 'A'                        <----+ |
+866.0,222.0,C           CHKDCD    IFEQ '2'                        <--+ | |
+867.0,222.0,C           CHKDCD    OREQ '3'                           | | |
+868.0,222.0,C                     SETOF                     21       | | |
+869.0,222.0,C                     EXSR CH1QM1                        | | |
+870.0,222.0,C   21                GOTO ACP004                        | | |
+871.0,222.0,C                     ENDIF                           <--+ | |
+872.0,222.0,C                     ENDIF                           <----+ |
+873.0,222.0,C           CHKDCD    IFEQ '3'                        <--+   |
+874.0,222.0,C           UPDSFL    ANDEQ'Y'                           |   |
+875.0,222.0,C                     SETOF                     21       |   |
+876.0,222.0,C                     EXSR CH2QM1                        |   |
+877.0,222.0,C   21                GOTO ACP004                        |   |
+878.0,222.0,C                     ENDIF                           <--+   |
+879.0,222.0,C           STS#      IFEQ 'I'                        <--+   |
+880.0,222.0,C           CHKDCD    ANDEQ'1'                           |   |
+881.0,222.0,C                     SETOF                     21       |   |
+882.0,222.0,C                     EXSR CH1QM1                        |   |
+883.0,222.0,C   21                GOTO ACP004                        |   |
+884.0,222.0,C                     ENDIF                           <--+   |
+885.0,222.0,C                     ENDIF                           <------+
+886.0,950503.0,C***  Accept Scrn05
+887.0,222.0,C*          ACP005    TAG
+888.0,940915.0,C                     EXFMTSCRN05
+889.0,940921.0,C           *IN12     IFEQ '1'                        <--+
+890.0,222.0,C                     MOVE 'Y'       UPDSFL              |
+891.0,222.0,C                     GOTO ACP004                        |
+892.0,222.0,C                     ENDIF                           <--+
+893.0,950508.0,C*                 +---------------+
+894.0,950508.0,C*                 ¦  Update File  ¦
+895.0,950508.0,C*                 +---------------+
+896.0,940916.0,C           STS#      IFEQ 'A'                        <----+
+897.0,222.0,C           *IN88     ANDEQ'1'                             |
+898.0,222.0,C                     EXSR AD1QM1                          |
+899.0,222.0,C                     EXSR AD1QM3                          |
+900.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+901.0,222.0,C*                    EXSR FRMQM1                        | |
+902.0,222.0,C                     EXSR AD2QM1                        | |
+903.0,222.0,C                     EXSR AD2QM3                        | |
+904.0,222.0,C                     ENDIF                           <--+ |
+905.0,225.0,C           FIRST     IFEQ 'Y'                             |
+906.0,225.0,C                     Z-ADDYAR#      KYAR#            <--+ |
+907.0,225.0,C                     MOVELCMP#      KCMP                | |
+908.0,225.0,C                     MOVELDCD#      KDCD                | |
+909.0,225.0,C           KNB1      CHAINRNB1                 5151     | |
+910.0,225.0,C           *IN51     IFEQ '0'                        <+ | |
+911.0,225.0,C                     Z-ADDPERD#     WI                | | |
+912.0,225.0,"C                     ADD  1         NB1,WI            | | |"
+913.0,225.0,C                     UPDATRNB1                        | | |
+914.0,225.0,C                     MOVE 'N'       FIRST             | | |
+915.0,225.0,C                     ENDIF                           <+ | |
+916.0,225.0,C                     ENDIF                           <--+ |
+917.0,222.0,C                     GOTO UPDFIL                          |
+918.0,222.0,C                     ENDIF                           <----+
+919.0,940916.0,C*
+920.0,940916.0,C           STS#      IFEQ 'I'                        <----+
+921.0,222.0,C           *IN88     ANDEQ'1'                             |
+922.0,222.0,C                     EXSR SU1QM1                          |
+923.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+924.0,222.0,C                     EXSR SU2QM1                        | |
+925.0,222.0,C                     ENDIF                           <--+ |
+926.0,222.0,C                     GOTO UPDFIL                          |
+927.0,222.0,C                     ENDIF                           <----+
+928.0,940916.0,C*
+929.0,940919.0,C           STS#      IFEQ 'A'                        <----+
+930.0,222.0,C           CHKSTS    ANDEQ'I'                             |
+931.0,222.0,C           *IN88     ANDEQ'0'                             |
+932.0,222.0,C                     MOVE *BLANKS   CHNCAT                |
+933.0,222.0,C                     MOVELCAT#      CHNCAT                |
+934.0,222.0,C                     EXSR CHNCT1                          |
+935.0,222.0,C                     EXSR AO1QM1                          |
+936.0,222.0,C                     EXSR AO1QM3                          |
+937.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+938.0,222.0,C                     EXSR AO2QM1                        | |
+939.0,222.0,C                     EXSR AO2QM3                        | |
+940.0,222.0,C                     ENDIF                           <--+ |
+941.0,222.0,C                     GOTO UPDFIL                          |
+942.0,222.0,C                     ENDIF                           <----+
+943.0,940919.0,C*
+944.0,950503.0,C           STS#      IFEQ 'A'                        <----+
+945.0,222.0,C           *IN88     ANDEQ'0'                             |
+946.0,222.0,C                     EXSR SU1QM3                          |
+947.0,222.0,C                     EXSR AD1QM3                          |
+948.0,222.0,C                     EXSR SU1QM1                          |
+949.0,222.0,C                     EXSR AD1QM1                          |
+950.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+951.0,222.0,C                     EXSR SU2QM3                        | |
+952.0,222.0,C                     EXSR AD2QM3                        | |
+953.0,222.0,C                     EXSR SU2QM1                        | |
+954.0,222.0,C                     EXSR AD2QM1                        | |
+955.0,222.0,C                     ENDIF                           <--+ |
+956.0,222.0,C                     GOTO UPDFIL                          |
+957.0,222.0,C                     ENDIF                           <----+
+958.0,940916.0,C*
+959.0,940919.0,C           STS#      IFEQ 'I'                        <----+
+960.0,222.0,C           *IN88     ANDEQ'0'                             |
+961.0,222.0,C                     EXSR SU1QM3                          |
+962.0,222.0,C                     EXSR SU1QM1                          |
+963.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+964.0,222.0,C                     EXSR SU2QM3                        | |
+965.0,222.0,C                     EXSR SU2QM1                        | |
+966.0,222.0,C                     ENDIF                           <--+ |
+967.0,222.0,C                     GOTO UPDFIL                          |
+968.0,222.0,C                     ENDIF                           <----+
+969.0,950503.0,C           UPDFIL    TAG
+970.0,950503.0,C                     EXSR UPDQM2
+971.0,950503.0,C                     EXSR UPDQT2
+972.0,950502.0,C**
+973.0,950502.0,C           *IN88     IFEQ '1'                        <--+
+974.0,222.0,C                     WRITESFL04                         |
+975.0,222.0,C                     ELSE                               |
+976.0,222.0,C                     UPDATSFL04                         |
+977.0,222.0,C                     ENDIF                           <--+
+978.0,950502.0,C                     SETON                     8182
+979.0,950502.0,C                     WRITECTL04
+980.0,940919.0,C           RRN04     IFEQ CHKRRN                     <--+
+981.0,222.0,C                     ADD  1         CHKRRN              |
+982.0,222.0,C                     ENDIF                           <--+
+983.0,940921.0,C                     CLEARSCRN04
+984.0,940915.0,C                     Z-ADDCHKRRN    RRN#
+985.0,940915.0,C                     Z-ADDCHKRRN    SEQ#
+986.0,940915.0,C                     MOVE 'A'       STS#
+987.0,940915.0,C                     MOVE 'N'       UPDSFL
+988.0,940919.0,C                     MOVE *BLANKS   CHKSTS
+989.0,940916.0,C                     MOVE *BLANKS   CHKCAT
+990.0,940916.0,C                     MOVE *BLANKS   CHKARE
+991.0,940916.0,C                     MOVE *BLANKS   CHKFEP
+992.0,940916.0,C                     MOVE *BLANKS   CHKTEP
+993.0,940916.0,C                     Z-ADD0         CHKQT1
+994.0,940916.0,C                     Z-ADD0         CHKQT2
+995.0,950503.0,C                     EXSR CLR004
+996.0,940915.0,C                     GOTO ACP004
+997.0,950502.0,C*** End Routine
+998.0,940915.0,C           EXT004    TAG
+999.0,940915.0,C                     ENDSR
+1000.0,303.0,C*===========================================================*
+1001.0,303.0,C*          RPGSTS = '07'   Accept Category Code & Area Code *
+1002.0,303.0,C*===========================================================*
+1003.0,303.0,C           RTN007    BEGSR
+1004.0,303.0,C                     MOVE *BLANKS   MSG#
+1005.0,303.0,C                     SETOF                     216162
+1006.0,303.0,C                     SETOF                     12
+1007.0,303.0,C           ACP007    TAG
+1008.0,303.0,C                     EXFMTSCRN07
+1009.0,303.0,C           *IN12     IFEQ '1'                        <--+
+1010.0,303.0,C                     MOVE '02'      RPGSTS              |
+1011.0,303.0,C                     GOTO EXT007                        |
+1012.0,303.0,C                     ENDIF                           <--+
+1013.0,303.0,C*
+1014.0,303.0,C                     Z-ADD0         IDT#
+1015.0,303.0,C                     MOVE *BLANKS   DES#
+1016.0,303.0,C                     MOVE *BLANKS   INV#
+1017.0,303.0,C                     Z-ADD0         INVDT#
+1018.0,303.0,C                     MOVE *BLANKS   CUST#
+1019.0,303.0,C                     MOVE *BLANKS   CUSNAM
+1020.0,303.0,C                     MOVE *BLANKS   FORM#
+1021.0,303.0,C                     MOVE *BLANKS   VISA#
+1022.0,303.0,C                     Z-ADD0         VISDT#
+1023.0,303.0,C                     EXSR CLRKEY
+1024.0,303.0,C                     Z-ADDYAR#      KYAR
+1025.0,303.0,C                     MOVELDCD#      KDCD
+1026.0,303.0,C                     Z-ADDDNO#      KDNO
+1027.0,303.0,C           KRQT2     SETLLRQT2                 51
+1028.0,303.0,C           *IN51     DOWEQ'0'                        <------+
+1029.0,303.0,C                     READ RQT2                     51       |
+1030.0,303.0,C           *IN51     IFEQ '0'                        <----+ |
+1031.0,303.0,C           KYAR      ANDEQYARQT2                          | |
+1032.0,303.0,C           KDCD      ANDEQDCDQT2                          | |
+1033.0,303.0,C           KDNO      ANDEQDNOQT2                          | |
+1034.0,303.0,C                     Z-ADDIDTQT2    SYSDTE                | |
+1035.0,303.0,C                     Z-ADDSYSDD     ACPDD                 | |
+1036.0,303.0,C                     Z-ADDSYSMM     ACPMM                 | |
+1037.0,303.0,C                     Z-ADDSYSYY     ACPYY                 | |
+1038.0,303.0,C                     Z-ADDACPDTE    IDT#                  | |
+1039.0,303.0,C                     MOVELDESQT2    DES#                  | |
+1040.0,303.0,C                     MOVELINVQT2    INV#                  | |
+1041.0,303.0,C                     Z-ADDINDQT2    INVDT#                | |
+1042.0,303.0,C                     MOVELCNOQT2    CUST#                 | |
+1043.0,303.0,C                     MOVE *BLANKS   CUSNAM                | |
+1044.0,303.0,C                     MOVELFOMQT2    FORM#                 | |
+1045.0,303.0,C                     MOVELVISQT2    VISA#                 | |
+1046.0,303.0,C                     Z-ADDVIDQT2    SYSDTE                | |
+1047.0,303.0,C                     Z-ADDSYSDD     ACPDD                 | |
+1048.0,303.0,C                     Z-ADDSYSMM     ACPMM                 | |
+1049.0,303.0,C                     Z-ADDSYSYY     ACPYY                 | |
+1050.0,303.0,C                     Z-ADDACPDTE    VISDT#                | |
+1051.0,303.0,C                     LEAVE                                | |
+1052.0,303.0,C                     ELSE                              *--+ |
+1053.0,303.0,C           KYAR      IFGT YARQT2                     <--+ | |
+1054.0,303.0,C           KDCD      ORGT DCDQT2                        | | |
+1055.0,303.0,C           KDNO      ORGT DNOQT2                        | | |
+1056.0,303.0,C                     SETON                     61       | | |
+1057.0,303.0,C                     MOVE '0046'    MSG#                | | |
+1058.0,303.0,C                     GOTO ACP007                        | | |
+1059.0,303.0,C                     LEAVE                              | | |
+1060.0,303.0,C                     ENDIF                           <--+ | |
+1061.0,303.0,C                     ITER                                 | |
+1062.0,303.0,C                     ENDIF                           <----+ |
+1063.0,303.0,C                     ENDDO                           <------+
+1064.0,303.0,C                     UNLCKBIKQT201
+1065.0,303.0,C                     MOVE '03'      RPGSTS
+1066.0,303.0,C                     WRITESCRN07
+1067.0,303.0,C           EXT007    TAG
+1068.0,303.0,C                     ENDSR
+1069.0,950504.0,C*                  +-----------------+
+1070.0,950504.0,C*                  ¦  Update Bikqm1  ¦
+1071.0,950504.0,C*                  +-----------------+
+1072.0,950504.0,C***  Delete Bikqm1  ; แก้ไขของเก่า
+1073.0,950504.0,C           SU1QM1    BEGSR
+1074.0,950508.0,C                     EXSR CLRKEY
+1075.0,950504.0,C           CHKFEP    IFNE *BLANKS                    <--+
+1076.0,222.0,C                     MOVELCHKFEP    KEXP                |
+1077.0,222.0,C                     ELSE                               |
+1078.0,222.0,C                     MOVELCHKTEP    KEXP                |
+1079.0,222.0,C                     ENDIF                           <--+
+1080.0,950504.0,C                     Z-ADDYAR#      KYAR
+1081.0,950504.0,C                     MOVELCHKCAT    KCAT
+1082.0,950504.0,C                     MOVE CHKARE    KARE
+1083.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1084.0,950504.0,C   51                CLEARRQM1
+1085.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1086.0,950504.0,C                     MOVELCHKCAT    CHNCAT
+1087.0,950504.0,C                     EXSR CHNCT1
+1088.0,950504.0,C           1         SUBSTDCD#:1    CHKDCD
+1089.0,950504.0,C*
+1090.0,950504.0,C           CHKDCD    IFEQ '2'                        <--+
+1091.0,222.0,C           CHKDCD    OREQ '3'                           |
+1092.0,222.0,C                     ADD  CHKQT1    QB1QM1              |
+1093.0,222.0,C                     ADD  CHKQT2    QB2QM1              |
+1094.0,222.0,C           QB1QM1    MULT CVTCT1    TOTQTY              |
+1095.0,222.0,C                     ADD  QB2QM1    TOTQTY              |
+1096.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1097.0,222.0,C                     MVR            QB2QM1              |
+1098.0,222.0,C                     ENDIF                           <--+
+1099.0,950504.0,C*
+1100.0,950504.0,C           CHKDCD    IFEQ '1'                        <--+
+1101.0,222.0,C                     Z-ADD0         TOTQTY              |
+1102.0,222.0,C                     Z-ADD0         CHKQTY              |
+1103.0,222.0,C           QB1QM1    MULT CVTCT1    TOTQTY              |
+1104.0,222.0,C                     ADD  QB2QM1    TOTQTY              |
+1105.0,222.0,C           CHKQT1    MULT CVTCT1    CHKQTY              |
+1106.0,222.0,C                     ADD  CHKQT2    CHKQTY              |
+1107.0,222.0,C           TOTQTY    SUB  CHKQTY    TOTQTY              |
+1108.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1109.0,222.0,C                     MVR            QB2QM1              |
+1110.0,222.0,C                     ENDIF                           <--+
+1111.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1112.0,222.0,C                     UPDATRQM1                          |
+1113.0,222.0,C                     ELSE                               |
+1114.0,222.0,C                     MOVE STS#      STSQM1              |
+1115.0,222.0,C                     MOVELKEXP      EXPQM1              |
+1116.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1117.0,222.0,C                     MOVELCAT#      CATQM1              |
+1118.0,222.0,C                     MOVE ARE#      AREQM1              |
+1119.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1120.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1121.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1122.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1123.0,222.0,C                     WRITERQM1                          |
+1124.0,222.0,C                     ENDIF                           <--+
+1125.0,950504.0,C                     ENDSR
+1126.0,950504.0,C*                  +---------------------------------+
+1127.0,222.0,C*                  ¦  Delete Bikqm1  ; แก้ไขของเก่า  |
+1128.0,222.0,C*                  +---------------------------------+
+1129.0,950504.0,C           SU2QM1    BEGSR
+1130.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1131.0,950504.0,C                     MOVELCHKCAT    CHNCAT
+1132.0,950504.0,C                     EXSR CHNCT1
+1133.0,950508.0,C                     EXSR CLRKEY
+1134.0,950504.0,C                     MOVELCHKTEP    KEXP
+1135.0,950504.0,C                     Z-ADDYAR#      KYAR
+1136.0,950504.0,C                     MOVELCHKCAT    KCAT
+1137.0,950504.0,C                     MOVE CHKARE    KARE
+1138.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1139.0,950504.0,C   51                CLEARRQM1
+1140.0,950504.0,C           QB1QM1    MULT CVTCT1    CHKQTY
+1141.0,950504.0,C                     ADD  QB2QM1    CHKQTY
+1142.0,950504.0,C           CHKQT1    MULT CVTCT1    TOTQTY
+1143.0,950516.0,C                     ADD  CHKQT2    TOTQTY
+1144.0,950504.0,C           CHKQTY    SUB  TOTQTY    TOTQTY
+1145.0,950504.0,C           TOTQTY    DIV  CVTCT1    QB1QM1
+1146.0,950504.0,C                     MVR            QB2QM1
+1147.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1148.0,222.0,C                     UPDATRQM1                          |
+1149.0,222.0,C                     ELSE                               |
+1150.0,222.0,C                     MOVE STS#      STSQM1              |
+1151.0,222.0,C                     MOVE KEXP      EXPQM1              |
+1152.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1153.0,222.0,C                     MOVELCAT#      CATQM1              |
+1154.0,222.0,C                     MOVE ARE#      AREQM1              |
+1155.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1156.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1157.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1158.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1159.0,222.0,C                     WRITERQM1                          |
+1160.0,222.0,C                     ENDIF                           <--+
+1161.0,950504.0,C                     ENDSR
+1162.0,950504.0,C*                  +----------------------------+
+1163.0,950504.0,C*                  ¦  Check Quantity In Bikqm1  ¦
+1164.0,950504.0,C*                  +----------------------------+
+1165.0,950516.0,C           CH1QM1    BEGSR
+1166.0,950508.0,C                     EXSR CLRKEY
+1167.0,950504.0,C           FEP#      IFNE *BLANKS                    <--+
+1168.0,222.0,C                     MOVE FEP#      KEXP                |
+1169.0,222.0,C                     ELSE                               |
+1170.0,222.0,C                     MOVE TEP#      KEXP                |
+1171.0,222.0,C                     ENDIF                           <--+
+1172.0,950504.0,C                     Z-ADDYAR#      KYAR
+1173.0,950504.0,C                     MOVELCAT#      KCAT
+1174.0,950504.0,C                     MOVE ARE#      KARE
+1175.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1176.0,950504.0,C   51                CLEARRQM1
+1177.0,950504.0,C                     MOVE *BLANKS   CHNCAT  5
+1178.0,950504.0,C                     MOVELCAT#      CHNCAT
+1179.0,950504.0,C                     EXSR CHNCT1
+1180.0,950504.0,C           *IN51     IFEQ '1'                        <--+
+1181.0,222.0,C                     MOVE '0241'    MSG#                |
+1182.0,222.0,C                     SETON                     21       |
+1183.0,222.0,C                     GOTO ENDQM1                        |
+1184.0,222.0,C                     ENDIF                           <--+
+1185.0,950504.0,C                     Z-ADD0         TOTQTY
+1186.0,950504.0,C           QT1#      MULT CVTCT1    TOTQTY
+1187.0,950504.0,C                     ADD  QT2#      TOTQTY
+1188.0,950504.0,C                     Z-ADD0         CHKQTY
+1189.0,950504.0,C           QB1QM1    MULT CVTCT1    CHKQTY 110
+1190.0,950504.0,C                     ADD  QB2QM1    CHKQTY
+1191.0,950504.0,C           CHKQTY    SUB  TOTQTY    TOTQTY
+1192.0,950504.0,C           TOTQTY    IFLT 0                          <--+
+1193.0,222.0,C                     MOVE '0119'    MSG#                |
+1194.0,222.0,C                     SETON                     21       |
+1195.0,222.0,C                     GOTO ENDQM1                        |
+1196.0,222.0,C                     ENDIF                           <--+
+1197.0,950504.0,C           ENDQM1    TAG
+1198.0,950504.0,C                     ENDSR
+1199.0,950516.0,C*                  +----------------------------+
+1200.0,950516.0,C*                  ¦  Check Quantity In Bikqm1  ¦
+1201.0,950516.0,C*                  +----------------------------+
+1202.0,950516.0,C           CH2QM1    BEGSR
+1203.0,950516.0,C                     EXSR CLRKEY
+1204.0,950516.0,C                     MOVE TEP#      KEXP
+1205.0,950516.0,C                     Z-ADDYAR#      KYAR
+1206.0,950516.0,C                     MOVELCAT#      KCAT
+1207.0,950516.0,C                     MOVE ARE#      KARE
+1208.0,950516.0,C           KRQM1     CHAINRQM1                 51
+1209.0,950516.0,C   51                CLEARRQM1
+1210.0,950516.0,C                     MOVE *BLANKS   CHNCAT  5
+1211.0,950516.0,C                     MOVELCAT#      CHNCAT
+1212.0,950516.0,C                     EXSR CHNCT1
+1213.0,950516.0,C           *IN51     IFEQ '1'                        <--+
+1214.0,222.0,C                     MOVE '0241'    MSG#                |
+1215.0,222.0,C                     SETON                     21       |
+1216.0,222.0,C                     GOTO EXTQM1                        |
+1217.0,222.0,C                     ENDIF                           <--+
+1218.0,950516.0,C                     Z-ADD0         TOTQTY
+1219.0,950516.0,C           QT1#      MULT CVTCT1    TOTQTY
+1220.0,950516.0,C                     ADD  QT2#      TOTQTY
+1221.0,950516.0,C                     Z-ADD0         CHKQTY
+1222.0,950516.0,C           QB1QM1    MULT CVTCT1    CHKQTY 110
+1223.0,950516.0,C                     ADD  QB2QM1    CHKQTY
+1224.0,950516.0,C           CHKQTY    SUB  TOTQTY    TOTQTY
+1225.0,950516.0,C           TOTQTY    IFLT 0                          <--+
+1226.0,222.0,C                     MOVE '0119'    MSG#                |
+1227.0,222.0,C                     SETON                     21       |
+1228.0,222.0,C                     GOTO EXTQM1                        |
+1229.0,222.0,C                     ENDIF                           <--+
+1230.0,950516.0,C           EXTQM1    TAG
+1231.0,950516.0,C                     ENDSR
+1232.0,950504.0,C*                  +-----------------+
+1233.0,950504.0,C*                  ¦  Update Bikqm1  ¦
+1234.0,950504.0,C*                  +-----------------+
+1235.0,950504.0,C           AD1QM1    BEGSR
+1236.0,950508.0,C                     EXSR CLRKEY
+1237.0,950504.0,C           FEP#      IFNE *BLANKS                    <--+
+1238.0,222.0,C                     MOVE FEP#      KEXP                |
+1239.0,222.0,C                     ELSE                               |
+1240.0,222.0,C                     MOVE TEP#      KEXP                |
+1241.0,222.0,C                     ENDIF                           <--+
+1242.0,950504.0,C                     Z-ADDYAR#      KYAR
+1243.0,950504.0,C                     MOVELCAT#      KCAT
+1244.0,950504.0,C                     MOVE ARE#      KARE
+1245.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1246.0,950504.0,C   51                CLEARRQM1
+1247.0,950504.0,C                     MOVE STS#      STSQM1
+1248.0,950504.0,C                     MOVE KEXP      EXPQM1
+1249.0,950504.0,C                     Z-ADDYAR#      YARQM1
+1250.0,950504.0,C                     MOVELCAT#      CATQM1
+1251.0,950504.0,C                     MOVE ARE#      AREQM1
+1252.0,950504.0,C                     MOVE *BLANKS   CHNCAT  5
+1253.0,950504.0,C                     MOVELCAT#      CHNCAT
+1254.0,950504.0,C                     EXSR CHNCT1
+1255.0,950504.0,C           1         SUBSTDCD#:1    CHKDCD
+1256.0,950504.0,C****
+1257.0,950504.0,C           CHKDCD    IFEQ '1'                        <--+
+1258.0,222.0,C                     ADD  QT1#      QB1QM1              |
+1259.0,222.0,C                     ADD  QT2#      QB2QM1              |
+1260.0,222.0,C           QB1QM1    MULT CVTCT1    TOTQTY              |
+1261.0,222.0,C                     ADD  QB2QM1    TOTQTY              |
+1262.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1263.0,222.0,C                     MVR            QB2QM1              |
+1264.0,222.0,C                     ENDIF                           <--+
+1265.0,950504.0,C           CHKDCD    IFEQ '2'                        <--+
+1266.0,222.0,C           CHKDCD    OREQ '3'                           |
+1267.0,222.0,C           QT1#      MULT CVTCT1    TOTQTY              |
+1268.0,222.0,C                     ADD  QT2#      TOTQTY              |
+1269.0,222.0,C           QB1QM1    MULT CVTCT1    CHKQTY 110          |
+1270.0,222.0,C                     ADD  QB2QM1    CHKQTY              |
+1271.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1272.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1273.0,222.0,C                     MVR            QB2QM1              |
+1274.0,222.0,C                     ENDIF                           <--+
+1275.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1276.0,222.0,C                     UPDATRQM1                          |
+1277.0,222.0,C                     ELSE                               |
+1278.0,222.0,C                     MOVE STS#      STSQM1              |
+1279.0,222.0,C                     MOVE KEXP      EXPQM1              |
+1280.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1281.0,222.0,C                     MOVELCAT#      CATQM1              |
+1282.0,222.0,C                     MOVE ARE#      AREQM1              |
+1283.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1284.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1285.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1286.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1287.0,222.0,C                     WRITERQM1                          |
+1288.0,222.0,C                     ENDIF                           <--+
+1289.0,950504.0,C                     ENDSR
+1290.0,950504.0,C*                  +-----------------+
+1291.0,950504.0,C*                  ¦  Update Bikqm1  ¦
+1292.0,950504.0,C*                  +-----------------+
+1293.0,950504.0,C           AD2QM1    BEGSR
+1294.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1295.0,950504.0,C                     MOVELCAT#      CHNCAT
+1296.0,950504.0,C                     EXSR CHNCT1
+1297.0,950508.0,C                     EXSR CLRKEY
+1298.0,950504.0,C                     MOVE TEP#      KEXP
+1299.0,950504.0,C                     Z-ADDYAR#      KYAR
+1300.0,950504.0,C                     MOVELCAT#      KCAT
+1301.0,950504.0,C                     MOVE ARE#      KARE
+1302.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1303.0,950504.0,C   51                CLEARRQM1
+1304.0,950504.0,C                     ADD  QT1#      QB1QM1
+1305.0,950504.0,C                     ADD  QT2#      QB2QM1
+1306.0,950504.0,C           QB1QM1    MULT CVTCT1    TOTQTY
+1307.0,950504.0,C                     ADD  QB2QM1    TOTQTY
+1308.0,950504.0,C           TOTQTY    DIV  CVTCT1    QB1QM1
+1309.0,950504.0,C                     MVR            QB2QM1
+1310.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1311.0,222.0,C                     UPDATRQM1                          |
+1312.0,222.0,C                     ELSE                               |
+1313.0,222.0,C                     MOVE STS#      STSQM1              |
+1314.0,222.0,C                     MOVE KEXP      EXPQM1              |
+1315.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1316.0,222.0,C                     MOVELCAT#      CATQM1              |
+1317.0,222.0,C                     MOVE ARE#      AREQM1              |
+1318.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1319.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1320.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1321.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1322.0,222.0,C                     WRITERQM1                          |
+1323.0,222.0,C                     ENDIF                           <--+
+1324.0,950504.0,C                     ENDSR
+1325.0,950504.0,C*                  +----------------------------+
+1326.0,950504.0,C*                  ¦  Delete From Expt. Bikqm1  ¦
+1327.0,950504.0,C*                  +----------------------------+
+1328.0,950504.0,C           FRMQM1    BEGSR
+1329.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1330.0,950504.0,C                     MOVELCAT#      CHNCAT
+1331.0,950504.0,C                     EXSR CHNCT1
+1332.0,950504.0,C*
+1333.0,950508.0,C                     EXSR CLRKEY
+1334.0,950504.0,C                     MOVELFEP#      KEXP
+1335.0,950504.0,C                     Z-ADDYAR#      KYAR
+1336.0,950504.0,C                     MOVELCAT#      KCAT
+1337.0,950504.0,C                     MOVE ARE#      KARE
+1338.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1339.0,950504.0,C   51                CLEARRQM1
+1340.0,950504.0,C           QT1#      MULT CVTCT1    TOTQTY
+1341.0,950504.0,C                     ADD  QT2#      TOTQTY
+1342.0,950504.0,C           QB1QM1    MULT CVTCT1    CHKQTY
+1343.0,950504.0,C                     ADD  QB2QM1    CHKQTY
+1344.0,950504.0,C           CHKQTY    SUB  TOTQTY    TOTQTY
+1345.0,950504.0,C           TOTQTY    DIV  CVTCT1    QB1QM1
+1346.0,950504.0,C                     MVR            QB2QM1
+1347.0,950504.0,C  N51                UPDATRQM1
+1348.0,950504.0,C                     ENDSR
+1349.0,950504.0,C*                  +--ื-่--่---------+
+1350.0,950504.0,C*                  ¦  คนคาเกา Bikqm1 ¦
+1351.0,950504.0,C*                  +-----------------+
+1352.0,950504.0,C           AO1QM1    BEGSR
+1353.0,950508.0,C                     EXSR CLRKEY
+1354.0,950504.0,C           FEP#      IFNE *BLANKS                    <--+
+1355.0,222.0,C                     MOVE FEP#      KEXP                |
+1356.0,222.0,C                     ELSE                               |
+1357.0,222.0,C                     MOVE TEP#      KEXP                |
+1358.0,222.0,C                     ENDIF                           <--+
+1359.0,950504.0,C                     Z-ADDYAR#      KYAR
+1360.0,950504.0,C                     MOVELCAT#      KCAT
+1361.0,950504.0,C                     MOVE ARE#      KARE
+1362.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1363.0,950504.0,C   51                CLEARRQM1
+1364.0,950504.0,C           1         SUBSTDCD#:1    CHKDCD
+1365.0,950504.0,C           CHKDCD    IFEQ '1'                        <--+
+1366.0,222.0,C                     Z-ADD0         TOTQTY              |
+1367.0,222.0,C                     ADD  QT1#      QB1QM1              |
+1368.0,222.0,C                     ADD  QT2#      QB2QM1              |
+1369.0,222.0,C           QB1QM1    MULT CVTCT1    TOTQTY              |
+1370.0,222.0,C                     ADD  QB2QM1    TOTQTY              |
+1371.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1372.0,222.0,C                     MVR            QB2QM1              |
+1373.0,222.0,C                     ENDIF                           <--+
+1374.0,950504.0,C*
+1375.0,950504.0,C           CHKDCD    IFEQ '2'                        <--+
+1376.0,222.0,C           CHKDCD    OREQ '3'                           |
+1377.0,222.0,C                     Z-ADD0         TOTQTY              |
+1378.0,222.0,C                     Z-ADD0         CHKQTY              |
+1379.0,222.0,C           QT1#      MULT CVTCT1    TOTQTY              |
+1380.0,222.0,C                     ADD  QT2#      TOTQTY              |
+1381.0,222.0,C           QB1QM1    MULT CVTCT1    CHKQTY              |
+1382.0,222.0,C                     ADD  QB2QM1    CHKQTY              |
+1383.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1384.0,222.0,C           TOTQTY    DIV  CVTCT1    QB1QM1              |
+1385.0,222.0,C                     MVR            QB2QM1              |
+1386.0,222.0,C                     ENDIF                           <--+
+1387.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1388.0,222.0,C                     UPDATRQM1                          |
+1389.0,222.0,C                     ELSE                               |
+1390.0,222.0,C                     MOVE STS#      STSQM1              |
+1391.0,222.0,C                     MOVE KEXP      EXPQM1              |
+1392.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1393.0,222.0,C                     MOVELCAT#      CATQM1              |
+1394.0,222.0,C                     MOVE ARE#      AREQM1              |
+1395.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1396.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1397.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1398.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1399.0,222.0,C                     WRITERQM1                          |
+1400.0,222.0,C                     ENDIF                           <--+
+1401.0,950504.0,C                     ENDSR
+1402.0,950504.0,C*                  +--ื-่--่----------------+
+1403.0,950504.0,C*                  ¦  คนคาเกา Bikqm1 (311)  ¦
+1404.0,950504.0,C*                  +------------------------+
+1405.0,950504.0,C           AO2QM1    BEGSR
+1406.0,950508.0,C                     EXSR CLRKEY
+1407.0,950504.0,C                     MOVE TEP#      KEXP
+1408.0,950504.0,C                     Z-ADDYAR#      KYAR
+1409.0,950504.0,C                     MOVELCAT#      KCAT
+1410.0,950504.0,C                     MOVE ARE#      KARE
+1411.0,950504.0,C           KRQM1     CHAINRQM1                 51
+1412.0,950504.0,C   51                CLEARRQM1
+1413.0,950504.0,C                     ADD  QT1#      QB1QM1
+1414.0,950504.0,C                     ADD  QT2#      QB2QM1
+1415.0,950504.0,C           QB1QM1    MULT CVTCT1    TOTQTY
+1416.0,950504.0,C                     ADD  QB2QM1    TOTQTY
+1417.0,950504.0,C           TOTQTY    DIV  CVTCT1    QB1QM1
+1418.0,950504.0,C                     MVR            QB2QM1
+1419.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1420.0,222.0,C                     UPDATRQM1                          |
+1421.0,222.0,C                     ELSE                               |
+1422.0,222.0,C                     MOVE STS#      STSQM1              |
+1423.0,222.0,C                     MOVE KEXP      EXPQM1              |
+1424.0,222.0,C                     Z-ADDYAR#      YARQM1              |
+1425.0,222.0,C                     MOVELCAT#      CATQM1              |
+1426.0,222.0,C                     MOVE ARE#      AREQM1              |
+1427.0,222.0,C                     Z-ADD*DAY      SYSDD               |
+1428.0,222.0,C                     Z-ADD*MONTH    SYSMM               |
+1429.0,222.0,C           UYEAR     ADD  43        SYSYY               |
+1430.0,222.0,C                     Z-ADDSYSDTE    PDTQM1              |
+1431.0,222.0,C                     WRITERQM1                          |
+1432.0,222.0,C                     ENDIF                           <--+
+1433.0,950504.0,C                     ENDSR
+1434.0,950503.0,C*                  +-----------------+
+1435.0,950503.0,C*                  ¦  Update Bikqm2  ¦
+1436.0,950503.0,C*                  +-----------------+
+1437.0,950503.0,C           UPDQM2    BEGSR
+1438.0,950508.0,C                     EXSR CLRKEY
+1439.0,950508.0,C                     Z-ADDYAR#      KYAR
+1440.0,950503.0,C                     MOVE DCD#      KDCD
+1441.0,950503.0,C                     Z-ADDDNO#      KDNO
+1442.0,950503.0,C                     Z-ADDRRN#      KSEQ
+1443.0,950503.0,C           KRQM2     CHAINRQM2                 51
+1444.0,950503.0,C   51                CLEARRQM2
+1445.0,950503.0,C                     MOVE STS#      STSQM2
+1446.0,950503.0,C           FEP#      IFNE *BLANKS                    <--+
+1447.0,222.0,C                     MOVELFEP#      EXPQM2              |
+1448.0,222.0,C                     ELSE                               |
+1449.0,222.0,C                     MOVELTEP#      EXPQM2              |
+1450.0,222.0,C                     ENDIF                           <--+
+1451.0,950503.0,C                     Z-ADDYAR#      YARQM2
+1452.0,950503.0,C                     MOVELCAT#      CATQM2
+1453.0,950503.0,C                     MOVE ARE#      AREQM2
+1454.0,950503.0,C                     Z-ADDIDT#      ACPDTE
+1455.0,950503.0,C                     Z-ADDACPDD     SYSDD
+1456.0,950503.0,C                     Z-ADDACPMM     SYSMM
+1457.0,950503.0,C                     Z-ADDACPYY     SYSYY
+1458.0,950503.0,C                     Z-ADDSYSDTE    IDTQM2
+1459.0,950503.0,C                     MOVELDCD#      DCDQM2
+1460.0,950503.0,C                     Z-ADDDNO#      DNOQM2
+1461.0,950503.0,C                     Z-ADDRRN#      SEQQM2
+1462.0,950503.0,C                     MOVELDES#      DESQM2
+1463.0,950503.0,C*
+1464.0,950503.0,C           1         SUBSTDCD#:1    CHKDCD  1
+1465.0,950503.0,C           CHKDCD    IFEQ '1'
+1466.0,950503.0,C                     MOVELTEP#      FEPQM2
+1467.0,950503.0,C                     MOVELTEP#      TEPQM2
+1468.0,950503.0,C                     ENDIF
+1469.0,950503.0,C           CHKDCD    IFEQ '2'
+1470.0,950503.0,C                     MOVELFEP#      FEPQM2
+1471.0,950503.0,C                     MOVELFEP#      TEPQM2
+1472.0,950503.0,C                     ENDIF
+1473.0,950503.0,C           CHKDCD    IFEQ '3'
+1474.0,950503.0,C                     MOVELFEP#      FEPQM2
+1475.0,950503.0,C                     MOVELTEP#      TEPQM2
+1476.0,950503.0,C                     ENDIF
+1477.0,950503.0,C                     Z-ADDQT1#      QT1QM2
+1478.0,303.0,C                     Z-ADDQT2#      QT2QM2
+1479.0,303.0,C                     MOVELINV#      INVQM2
+1480.0,303.0,C                     Z-ADDINVDT#    ACPDTE
+1481.0,303.0,C                     Z-ADDACPDD     SYSDD
+1482.0,303.0,C                     Z-ADDACPMM     SYSMM
+1483.0,303.0,C                     Z-ADDACPYY     SYSYY
+1484.0,303.0,C                     Z-ADDSYSDTE    INDQM2
+1485.0,303.0,C                     MOVELCUST#     CNOQM2
+1486.0,303.0,C                     MOVELFORM#     FOMQM2
+1487.0,303.0,C                     MOVELVISA#     VISQM2
+1488.0,303.0,C                     Z-ADDVISDT#    ACPDTE
+1489.0,303.0,C                     Z-ADDACPDD     SYSDD
+1490.0,303.0,C                     Z-ADDACPMM     SYSMM
+1491.0,303.0,C                     Z-ADDACPYY     SYSYY
+1492.0,303.0,C                     Z-ADDSYSDTE    VIDQM2
+1493.0,950503.0,C           *IN51     IFEQ '1'                        <--+
+1494.0,222.0,C                     WRITERQM2                          |
+1495.0,222.0,C                     ELSE                               |
+1496.0,222.0,C                     UPDATRQM2                          |
+1497.0,222.0,C                     ENDIF                           <--+
+1498.0,950503.0,C*
+1499.0,950503.0,"C           DCD#      IFEQ ADCD,8                     <----+"
+1500.0,222.0,C                     CLEARRQM2                            |
+1501.0,222.0,C                     Z-ADDYAR#      KYAR                  |
+1502.0,222.0,C                     MOVE '311'     KDCD                  |
+1503.0,222.0,C                     Z-ADDDNO#      KDNO                  |
+1504.0,222.0,C                     Z-ADDRRN#      KSEQ                  |
+1505.0,222.0,C           KRQM2     CHAINRQM2                 51         |
+1506.0,222.0,C   51                CLEARRQM2                            |
+1507.0,222.0,C                     MOVE STS#      STSQM2                |
+1508.0,222.0,C                     MOVELTEP#      EXPQM2                |
+1509.0,222.0,C                     Z-ADDYAR#      YARQM2                |
+1510.0,222.0,C                     MOVELCAT#      CATQM2                |
+1511.0,222.0,C                     MOVE ARE#      AREQM2                |
+1512.0,222.0,C                     Z-ADDIDT#      ACPDTE                |
+1513.0,222.0,C                     Z-ADDACPDD     SYSDD                 |
+1514.0,222.0,C                     Z-ADDACPMM     SYSMM                 |
+1515.0,222.0,C                     Z-ADDACPYY     SYSYY                 |
+1516.0,222.0,C                     Z-ADDSYSDTE    IDTQM2                |
+1517.0,222.0,C                     MOVELKDCD      DCDQM2                |
+1518.0,222.0,C                     Z-ADDDNO#      DNOQM2                |
+1519.0,222.0,C                     Z-ADDRRN#      SEQQM2                |
+1520.0,222.0,C                     MOVELDES#      DESQM2                |
+1521.0,222.0,C                     MOVELTEP#      FEPQM2                |
+1522.0,222.0,C                     MOVELFEP#      TEPQM2                |
+1523.0,222.0,C                     Z-ADDQT1#      QT1QM2                |
+1524.0,222.0,C                     Z-ADDQT2#      QT2QM2                |
+1525.0,303.0,C                     MOVELINV#      INVQM2                |
+1526.0,303.0,C                     Z-ADDINVDT#    ACPDTE                |
+1527.0,303.0,C                     Z-ADDACPDD     SYSDD                 |
+1528.0,303.0,C                     Z-ADDACPMM     SYSMM                 |
+1529.0,303.0,C                     Z-ADDACPYY     SYSYY                 |
+1530.0,303.0,C                     Z-ADDSYSDTE    INDQM2                |
+1531.0,303.0,C                     MOVELCUST#     CNOQM2                |
+1532.0,303.0,C                     MOVELFORM#     FOMQM2                |
+1533.0,303.0,C                     MOVELVISA#     VISQM2                |
+1534.0,303.0,C                     Z-ADDVISDT#    ACPDTE                |
+1535.0,303.0,C                     Z-ADDACPDD     SYSDD                 |
+1536.0,303.0,C                     Z-ADDACPMM     SYSMM                 |
+1537.0,303.0,C                     Z-ADDACPYY     SYSYY                 |
+1538.0,303.0,C                     Z-ADDSYSDTE    VIDQM2                |
+1539.0,222.0,C           *IN51     IFEQ '1'                        <--+ |
+1540.0,222.0,C                     WRITERQM2                          | |
+1541.0,222.0,C                     ELSE                               | |
+1542.0,222.0,C                     UPDATRQM2                          | |
+1543.0,222.0,C                     ENDIF                           <--+ |
+1544.0,222.0,C                     ENDIF                           <----+
+1545.0,950503.0,C                     ENDSR
+1546.0,950504.0,C*                  +---------------------------------+
+1547.0,950504.0,C*                  ¦  Delete Bikqm3  ; แก้ไขของเก่า  ¦
+1548.0,950504.0,C*                  +---------------------------------+
+1549.0,950504.0,C           SU1QM3    BEGSR
+1550.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1551.0,950504.0,C                     MOVELCHKCAT    CHNCAT
+1552.0,950504.0,C                     EXSR CHNCT1
+1553.0,950508.0,C                     EXSR CLRKEY
+1554.0,950504.0,C           CHKFEP    IFNE *BLANKS                    <--+
+1555.0,222.0,C                     MOVE CHKFEP    KEXP                |
+1556.0,222.0,C                     ELSE                               |
+1557.0,222.0,C                     MOVE CHKTEP    KEXP                |
+1558.0,222.0,C                     ENDIF                           <--+
+1559.0,950504.0,C                     Z-ADDYAR#      KYAR
+1560.0,950504.0,C                     MOVELCHKCAT    KCAT
+1561.0,950504.0,C                     MOVE CHKARE    KARE
+1562.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1563.0,950504.0,C   51                CLEARRQM3
+1564.0,950504.0,C           CHKQT1    MULT CVTCT1    TOTQTY
+1565.0,950504.0,C                     ADD  CHKQT2    TOTQTY
+1566.0,950504.0,"C           DCD#      IFEQ ADCD,1                     <--+"
+1567.0,222.0,C           BS1QM3    MULT CVTCT1    CHKQTY              |
+1568.0,222.0,C                     ADD  BS2QM3    CHKQTY              |
+1569.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1570.0,222.0,C           TOTQTY    DIV  CVTCT1    BS1QM3              |
+1571.0,222.0,C                     MVR            BS2QM3              |
+1572.0,222.0,C                     ENDIF                           <--+
+1573.0,950504.0,"C           DCD#      IFEQ ADCD,2                     <--+"
+1574.0,222.0,C           SP1QM3    MULT CVTCT1    CHKQTY              |
+1575.0,222.0,C                     ADD  SP2QM3    CHKQTY              |
+1576.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1577.0,222.0,C           TOTQTY    DIV  CVTCT1    SP1QM3              |
+1578.0,222.0,C                     MVR            SP2QM3              |
+1579.0,222.0,C                     ENDIF                           <--+
+1580.0,950504.0,"C           DCD#      IFEQ ADCD,3                     <--+"
+1581.0,222.0,C           PN1QM3    MULT CVTCT1    CHKQTY              |
+1582.0,222.0,C                     ADD  PN2QM3    CHKQTY              |
+1583.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1584.0,222.0,C           TOTQTY    DIV  CVTCT1    PN1QM3              |
+1585.0,222.0,C                     MVR            PN2QM3              |
+1586.0,222.0,C                     ENDIF                           <--+
+1587.0,950504.0,"C           DCD#      IFEQ ADCD,4                     <--+"
+1588.0,222.0,C           RT1QM3    MULT CVTCT1    CHKQTY              |
+1589.0,222.0,C                     ADD  RT2QM3    CHKQTY              |
+1590.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1591.0,222.0,C           TOTQTY    DIV  CVTCT1    RT1QM3              |
+1592.0,222.0,C                     MVR            RT2QM3              |
+1593.0,222.0,C                     ENDIF                           <--+
+1594.0,950504.0,"C           DCD#      IFEQ ADCD,5                     <--+"
+1595.0,222.0,C           SH1QM3    MULT CVTCT1    CHKQTY              |
+1596.0,222.0,C                     ADD  SH2QM3    CHKQTY              |
+1597.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1598.0,222.0,C           TOTQTY    DIV  CVTCT1    SH1QM3              |
+1599.0,222.0,C                     MVR            SH2QM3              |
+1600.0,222.0,C                     ENDIF                           <--+
+1601.0,950504.0,"C           DCD#      IFEQ ADCD,6                     <--+"
+1602.0,222.0,C           PD1QM3    MULT CVTCT1    CHKQTY              |
+1603.0,222.0,C                     ADD  PD2QM3    CHKQTY              |
+1604.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1605.0,222.0,C           TOTQTY    DIV  CVTCT1    PD1QM3              |
+1606.0,222.0,C                     MVR            PD2QM3              |
+1607.0,222.0,C                     ENDIF                           <--+
+1608.0,950504.0,"C           DCD#      IFEQ ADCD,7                     <--+"
+1609.0,222.0,C           BK1QM3    MULT CVTCT1    CHKQTY              |
+1610.0,222.0,C                     ADD  BK2QM3    CHKQTY              |
+1611.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1612.0,222.0,C           TOTQTY    DIV  CVTCT1    BK1QM3              |
+1613.0,222.0,C                     MVR            BK2QM3              |
+1614.0,222.0,C                     ENDIF                           <--+
+1615.0,950504.0,"C           DCD#      IFEQ ADCD,8                     <--+"
+1616.0,222.0,C           BF1QM3    MULT CVTCT1    CHKQTY              |
+1617.0,222.0,C                     ADD  BF2QM3    CHKQTY              |
+1618.0,222.0,C           CHKQTY    SUB  TOTQTY    TOTQTY              |
+1619.0,222.0,C           TOTQTY    DIV  CVTCT1    BF1QM3              |
+1620.0,222.0,C                     MVR            BF2QM3              |
+1621.0,222.0,C                     ENDIF                           <--+
+1622.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1623.0,222.0,C                     UPDATRQM3                          |
+1624.0,222.0,C                     ELSE                               |
+1625.0,222.0,C                     MOVE STS#      STSQM3              |
+1626.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1627.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1628.0,222.0,C                     MOVELCAT#      CATQM3              |
+1629.0,222.0,C                     MOVE ARE#      AREQM3              |
+1630.0,222.0,C                     WRITERQM3                          |
+1631.0,222.0,C                     ENDIF                           <--+
+1632.0,950504.0,C                     ENDSR
+1633.0,950504.0,C*                  +---------------------------------+
+1634.0,950504.0,C*                  ¦  Delete Bikqm3  ; แก้ไขของเก่า  ¦
+1635.0,950504.0,C*                  +---------------------------------+
+1636.0,950504.0,C           SU2QM3    BEGSR
+1637.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1638.0,950504.0,C                     MOVELCHKCAT    CHNCAT
+1639.0,950504.0,C                     EXSR CHNCT1
+1640.0,950508.0,C                     EXSR CLRKEY
+1641.0,950504.0,C                     MOVE CHKTEP    KEXP
+1642.0,950504.0,C                     Z-ADDYAR#      KYAR
+1643.0,950504.0,C                     MOVELCHKCAT    KCAT
+1644.0,950504.0,C                     MOVE CHKARE    KARE
+1645.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1646.0,950504.0,C   51                CLEARRQM3
+1647.0,950504.0,C           CHKQT1    MULT CVTCT1    TOTQTY
+1648.0,950504.0,C                     ADD  CHKQT2    TOTQTY
+1649.0,950504.0,C           BF1QM3    MULT CVTCT1    CHKQTY
+1650.0,950504.0,C                     ADD  BF2QM3    CHKQTY
+1651.0,950504.0,C           CHKQTY    SUB  TOTQTY    TOTQTY
+1652.0,950504.0,C           TOTQTY    DIV  CVTCT1    BF1QM3
+1653.0,950504.0,C                     MVR            BF2QM3
+1654.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1655.0,222.0,C                     UPDATRQM3                          |
+1656.0,222.0,C                     ELSE                               |
+1657.0,222.0,C                     MOVE STS#      STSQM3              |
+1658.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1659.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1660.0,222.0,C                     MOVELCAT#      CATQM3              |
+1661.0,222.0,C                     MOVE ARE#      AREQM3              |
+1662.0,222.0,C                     WRITERQM3                          |
+1663.0,222.0,C                     ENDIF                           <--+
+1664.0,950504.0,C                     ENDSR
+1665.0,950504.0,C*                  +-----------------+
+1666.0,950504.0,C*                  ¦  Update Bikqm3  ¦
+1667.0,950504.0,C*                  +-----------------+
+1668.0,950504.0,C           AD1QM3    BEGSR
+1669.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1670.0,950504.0,C                     MOVELCAT#      CHNCAT
+1671.0,950504.0,C                     EXSR CHNCT1
+1672.0,950508.0,C                     EXSR CLRKEY
+1673.0,950504.0,C           FEP#      IFNE *BLANKS                    <--+
+1674.0,222.0,C                     MOVE FEP#      KEXP                |
+1675.0,222.0,C                     ELSE                               |
+1676.0,222.0,C                     MOVE TEP#      KEXP                |
+1677.0,222.0,C                     ENDIF                           <--+
+1678.0,950504.0,C                     Z-ADDYAR#      KYAR
+1679.0,950504.0,C                     MOVELCAT#      KCAT
+1680.0,950504.0,C                     MOVE ARE#      KARE
+1681.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1682.0,950504.0,C   51                CLEARRQM3
+1683.0,950504.0,"C           DCD#      IFEQ ADCD,1                     <--+"
+1684.0,222.0,C                     ADD  QT1#      BS1QM3              |
+1685.0,222.0,C                     ADD  QT2#      BS2QM3              |
+1686.0,222.0,C           BS1QM3    MULT CVTCT1    TOTQTY              |
+1687.0,222.0,C                     ADD  BS2QM3    TOTQTY              |
+1688.0,222.0,C           TOTQTY    DIV  CVTCT1    BS1QM3              |
+1689.0,222.0,C                     MVR            BS2QM3              |
+1690.0,222.0,C                     ENDIF                           <--+
+1691.0,950504.0,"C           DCD#      IFEQ ADCD,2                     <--+"
+1692.0,222.0,C                     ADD  QT1#      SP1QM3              |
+1693.0,222.0,C                     ADD  QT2#      SP2QM3              |
+1694.0,222.0,C           SP1QM3    MULT CVTCT1    TOTQTY              |
+1695.0,222.0,C                     ADD  SP2QM3    TOTQTY              |
+1696.0,222.0,C           TOTQTY    DIV  CVTCT1    SP1QM3              |
+1697.0,222.0,C                     MVR            SP2QM3              |
+1698.0,222.0,C                     ENDIF                           <--+
+1699.0,950504.0,"C           DCD#      IFEQ ADCD,3                     <--+"
+1700.0,222.0,C                     ADD  QT1#      PN1QM3              |
+1701.0,222.0,C                     ADD  QT2#      PN2QM3              |
+1702.0,222.0,C           PN1QM3    MULT CVTCT1    TOTQTY              |
+1703.0,222.0,C                     ADD  PN2QM3    TOTQTY              |
+1704.0,222.0,C           TOTQTY    DIV  CVTCT1    PN1QM3              |
+1705.0,222.0,C                     MVR            PN2QM3              |
+1706.0,222.0,C                     ENDIF                           <--+
+1707.0,950504.0,"C           DCD#      IFEQ ADCD,4                     <--+"
+1708.0,222.0,C                     ADD  QT1#      RT1QM3              |
+1709.0,222.0,C                     ADD  QT2#      RT2QM3              |
+1710.0,222.0,C           RT1QM3    MULT CVTCT1    TOTQTY              |
+1711.0,222.0,C                     ADD  RT2QM3    TOTQTY              |
+1712.0,222.0,C           TOTQTY    DIV  CVTCT1    RT1QM3              |
+1713.0,222.0,C                     MVR            RT2QM3              |
+1714.0,222.0,C                     ENDIF                           <--+
+1715.0,950504.0,"C           DCD#      IFEQ ADCD,5                     <--+"
+1716.0,222.0,C                     ADD  QT1#      SH1QM3              |
+1717.0,222.0,C                     ADD  QT2#      SH2QM3              |
+1718.0,222.0,C           SH1QM3    MULT CVTCT1    TOTQTY              |
+1719.0,222.0,C                     ADD  SH2QM3    TOTQTY              |
+1720.0,222.0,C           TOTQTY    DIV  CVTCT1    SH1QM3              |
+1721.0,222.0,C                     MVR            SH2QM3              |
+1722.0,222.0,C                     ENDIF                           <--+
+1723.0,950504.0,"C           DCD#      IFEQ ADCD,6                     <--+"
+1724.0,222.0,C                     ADD  QT1#      PD1QM3              |
+1725.0,222.0,C                     ADD  QT2#      PD2QM3              |
+1726.0,222.0,C           PD1QM3    MULT CVTCT1    TOTQTY              |
+1727.0,222.0,C                     ADD  PD2QM3    TOTQTY              |
+1728.0,222.0,C           TOTQTY    DIV  CVTCT1    PD1QM3              |
+1729.0,222.0,C                     MVR            PD2QM3              |
+1730.0,222.0,C                     ENDIF                           <--+
+1731.0,950504.0,"C           DCD#      IFEQ ADCD,7                     <--+"
+1732.0,222.0,C                     ADD  QT1#      BK1QM3              |
+1733.0,222.0,C                     ADD  QT2#      BK2QM3              |
+1734.0,222.0,C           BK1QM3    MULT CVTCT1    TOTQTY              |
+1735.0,222.0,C                     ADD  BK2QM3    TOTQTY              |
+1736.0,222.0,C           TOTQTY    DIV  CVTCT1    BK1QM3              |
+1737.0,222.0,C                     MVR            BK2QM3              |
+1738.0,222.0,C                     ENDIF                           <--+
+1739.0,950504.0,"C           DCD#      IFEQ ADCD,8                     <--+"
+1740.0,222.0,C                     ADD  QT1#      BF1QM3              |
+1741.0,222.0,C                     ADD  QT2#      BF2QM3              |
+1742.0,222.0,C           BF1QM3    MULT CVTCT1    TOTQTY              |
+1743.0,222.0,C                     ADD  BF2QM3    TOTQTY              |
+1744.0,222.0,C           TOTQTY    DIV  CVTCT1    BF1QM3              |
+1745.0,222.0,C                     MVR            BF2QM3              |
+1746.0,222.0,C                     ENDIF                           <--+
+1747.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1748.0,222.0,C                     UPDATRQM3                          |
+1749.0,222.0,C                     ELSE                               |
+1750.0,222.0,C                     MOVE STS#      STSQM3              |
+1751.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1752.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1753.0,222.0,C                     MOVELCAT#      CATQM3              |
+1754.0,222.0,C                     MOVE ARE#      AREQM3              |
+1755.0,222.0,C                     WRITERQM3                          |
+1756.0,222.0,C                     ENDIF                           <--+
+1757.0,950504.0,C                     ENDSR
+1758.0,950504.0,C*                  +-----------------+
+1759.0,950504.0,C*                  ¦  Update Bikqm3  ¦
+1760.0,950504.0,C*                  +-----------------+
+1761.0,950504.0,C           AD2QM3    BEGSR
+1762.0,950504.0,C                     MOVE *BLANKS   CHNCAT
+1763.0,950504.0,C                     MOVELCAT#      CHNCAT
+1764.0,950504.0,C                     EXSR CHNCT1
+1765.0,950508.0,C                     EXSR CLRKEY
+1766.0,950504.0,C                     MOVE TEP#      KEXP
+1767.0,950504.0,C                     Z-ADDYAR#      KYAR
+1768.0,950504.0,C                     MOVELCAT#      KCAT
+1769.0,950504.0,C                     MOVE ARE#      KARE
+1770.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1771.0,950504.0,C   51                CLEARRQM3
+1772.0,950504.0,C                     ADD  QT1#      BF1QM3
+1773.0,950504.0,C                     ADD  QT2#      BF2QM3
+1774.0,950516.0,C           BF1QM3    MULT CVTCT1    TOTQTY
+1775.0,950504.0,C                     ADD  BF2QM3    TOTQTY
+1776.0,950504.0,C           TOTQTY    DIV  CVTCT1    BF1QM3
+1777.0,950504.0,C                     MVR            BF2QM3
+1778.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1779.0,222.0,C                     UPDATRQM3                          |
+1780.0,222.0,C                     ELSE                               |
+1781.0,222.0,C                     MOVE STS#      STSQM3              |
+1782.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1783.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1784.0,222.0,C                     MOVELCAT#      CATQM3              |
+1785.0,222.0,C                     MOVE ARE#      AREQM3              |
+1786.0,222.0,C                     WRITERQM3                          |
+1787.0,222.0,C                     ENDIF                           <--+
+1788.0,950504.0,C                     ENDSR
+1789.0,950504.0,C*                  +--ื-่--่-----------+
+1790.0,950504.0,C*                  ¦  คนคาเกา Bikqm3  ¦
+1791.0,950504.0,C*                  +------------------+
+1792.0,950504.0,C           AO1QM3    BEGSR
+1793.0,950508.0,C                     EXSR CLRKEY
+1794.0,950504.0,C           FEP#      IFNE *BLANKS                    <--+
+1795.0,222.0,C                     MOVE FEP#      KEXP                |
+1796.0,222.0,C                     ELSE                               |
+1797.0,222.0,C                     MOVE TEP#      KEXP                |
+1798.0,222.0,C                     ENDIF                           <--+
+1799.0,950504.0,C                     Z-ADDYAR#      KYAR
+1800.0,950504.0,C                     MOVELCAT#      KCAT
+1801.0,950504.0,C                     MOVE ARE#      KARE
+1802.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1803.0,950504.0,C   51                CLEARRQM3
+1804.0,950504.0,"C           DCD#      IFEQ ADCD,1                     <--+"
+1805.0,222.0,C                     ADD  QT1#      BS1QM3              |
+1806.0,222.0,C                     ADD  QT2#      BS2QM3              |
+1807.0,222.0,C           BS1QM3    MULT CVTCT1    TOTQTY              |
+1808.0,222.0,C                     ADD  BS2QM3    TOTQTY              |
+1809.0,222.0,C           TOTQTY    DIV  CVTCT1    BS1QM3              |
+1810.0,222.0,C                     MVR            BS2QM3              |
+1811.0,222.0,C                     ENDIF                           <--+
+1812.0,950504.0,"C           DCD#      IFEQ ADCD,2                     <--+"
+1813.0,222.0,C                     ADD  QT1#      SP1QM3              |
+1814.0,222.0,C                     ADD  QT2#      SP2QM3              |
+1815.0,222.0,C           SP1QM3    MULT CVTCT1    TOTQTY              |
+1816.0,222.0,C                     ADD  SP2QM3    TOTQTY              |
+1817.0,222.0,C           TOTQTY    DIV  CVTCT1    SP1QM3              |
+1818.0,222.0,C                     MVR            SP2QM3              |
+1819.0,222.0,C                     ENDIF                           <--+
+1820.0,950504.0,"C           DCD#      IFEQ ADCD,3                     <--+"
+1821.0,222.0,C                     ADD  QT1#      PN1QM3              |
+1822.0,222.0,C                     ADD  QT2#      PN2QM3              |
+1823.0,222.0,C           PN1QM3    MULT CVTCT1    TOTQTY              |
+1824.0,222.0,C                     ADD  PN2QM3    TOTQTY              |
+1825.0,222.0,C           TOTQTY    DIV  CVTCT1    PN1QM3              |
+1826.0,222.0,C                     MVR            PN2QM3              |
+1827.0,222.0,C                     ENDIF                           <--+
+1828.0,950504.0,"C           DCD#      IFEQ ADCD,4                     <--+"
+1829.0,222.0,C                     ADD  QT1#      RT1QM3              |
+1830.0,222.0,C                     ADD  QT2#      RT2QM3              |
+1831.0,222.0,C           RT1QM3    MULT CVTCT1    TOTQTY              |
+1832.0,222.0,C                     ADD  RT2QM3    TOTQTY              |
+1833.0,222.0,C           TOTQTY    DIV  CVTCT1    RT1QM3              |
+1834.0,222.0,C                     MVR            RT2QM3              |
+1835.0,222.0,C                     ENDIF                           <--+
+1836.0,950504.0,"C           DCD#      IFEQ ADCD,5                     <--+"
+1837.0,222.0,C                     ADD  QT1#      SH1QM3              |
+1838.0,222.0,C                     ADD  QT2#      SH2QM3              |
+1839.0,222.0,C           SH1QM3    MULT CVTCT1    TOTQTY              |
+1840.0,222.0,C                     ADD  SH2QM3    TOTQTY              |
+1841.0,222.0,C           TOTQTY    DIV  CVTCT1    SH1QM3              |
+1842.0,222.0,C                     MVR            SH2QM3              |
+1843.0,222.0,C                     ENDIF                           <--+
+1844.0,950504.0,"C           DCD#      IFEQ ADCD,6                     <--+"
+1845.0,222.0,C                     ADD  QT1#      PD1QM3              |
+1846.0,222.0,C                     ADD  QT2#      PD2QM3              |
+1847.0,222.0,C           PD1QM3    MULT CVTCT1    TOTQTY              |
+1848.0,222.0,C                     ADD  PD2QM3    TOTQTY              |
+1849.0,222.0,C           TOTQTY    DIV  CVTCT1    PD1QM3              |
+1850.0,222.0,C                     MVR            PD2QM3              |
+1851.0,222.0,C                     ENDIF                           <--+
+1852.0,950504.0,"C           DCD#      IFEQ ADCD,7                     <--+"
+1853.0,222.0,C                     ADD  QT1#      BK1QM3              |
+1854.0,222.0,C                     ADD  QT2#      BK2QM3              |
+1855.0,222.0,C           BK1QM3    MULT CVTCT1    TOTQTY              |
+1856.0,222.0,C                     ADD  BK2QM3    TOTQTY              |
+1857.0,222.0,C           TOTQTY    DIV  CVTCT1    BK1QM3              |
+1858.0,222.0,C                     MVR            BK2QM3              |
+1859.0,222.0,C                     ENDIF                           <--+
+1860.0,950504.0,"C           DCD#      IFEQ ADCD,8                     <--+"
+1861.0,222.0,C                     ADD  QT1#      BF1QM3              |
+1862.0,222.0,C                     ADD  QT2#      BF2QM3              |
+1863.0,222.0,C           BF1QM3    MULT CVTCT1    TOTQTY              |
+1864.0,222.0,C                     ADD  BF2QM3    TOTQTY              |
+1865.0,222.0,C           TOTQTY    DIV  CVTCT1    BF1QM3              |
+1866.0,222.0,C                     MVR            BF2QM3              |
+1867.0,222.0,C                     ENDIF                           <--+
+1868.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1869.0,222.0,C                     UPDATRQM3                          |
+1870.0,222.0,C                     ELSE                               |
+1871.0,222.0,C                     MOVE STS#      STSQM3              |
+1872.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1873.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1874.0,222.0,C                     MOVELCAT#      CATQM3              |
+1875.0,222.0,C                     MOVE ARE#      AREQM3              |
+1876.0,222.0,C                     WRITERQM3                          |
+1877.0,222.0,C                     ENDIF                           <--+
+1878.0,950504.0,C                     ENDSR
+1879.0,950504.0,C*                  +--ื-่--่----------------+
+1880.0,950504.0,C*                  ¦  คนคาเกา Bikqm3 (311)  ¦
+1881.0,950504.0,C*                  +------------------------+
+1882.0,950504.0,C           AO2QM3    BEGSR
+1883.0,950508.0,C                     EXSR CLRKEY
+1884.0,950504.0,C                     MOVELTEP#      KEXP
+1885.0,950504.0,C                     Z-ADDYAR#      KYAR
+1886.0,950504.0,C                     MOVELCAT#      KCAT
+1887.0,950504.0,C                     MOVE ARE#      KARE
+1888.0,950504.0,C           KRQM3     CHAINRQM3                 51
+1889.0,950504.0,C   51                CLEARRQM3
+1890.0,950504.0,C                     ADD  QT1#      BF1QM3
+1891.0,950504.0,C                     ADD  QT2#      BF2QM3
+1892.0,950504.0,C           BF1QM3    MULT CVTCT1    TOTQTY
+1893.0,950504.0,C                     ADD  BF2QM3    TOTQTY
+1894.0,950504.0,C           TOTQTY    DIV  CVTCT1    BF1QM3
+1895.0,950504.0,C                     MVR            BF2QM3
+1896.0,950504.0,C           *IN51     IFEQ '0'                        <--+
+1897.0,222.0,C                     UPDATRQM3                          |
+1898.0,222.0,C                     ELSE                               |
+1899.0,222.0,C                     MOVE STS#      STSQM3              |
+1900.0,222.0,C                     MOVE KEXP      EXPQM3              |
+1901.0,222.0,C                     Z-ADDYAR#      YARQM3              |
+1902.0,222.0,C                     MOVELCAT#      CATQM3              |
+1903.0,222.0,C                     MOVE ARE#      AREQM3              |
+1904.0,222.0,C                     WRITERQM3                          |
+1905.0,222.0,C                     ENDIF                           <--+
+1906.0,950504.0,C                     ENDSR
+1907.0,950503.0,C*                 +-----------------+
+1908.0,950503.0,C*                 ¦  Update Bikqt2  ¦
+1909.0,950503.0,C*                 +-----------------+
+1910.0,950503.0,C           UPDQT2    BEGSR
+1911.0,950508.0,C                     EXSR CLRKEY
+1912.0,950508.0,C                     Z-ADDYAR#      KYAR
+1913.0,950503.0,C                     MOVELDCD#      KDCD
+1914.0,950503.0,C                     Z-ADDDNO#      KDNO
+1915.0,950503.0,C                     Z-ADDRRN#      KSEQ
+1916.0,950503.0,C           KRQT2     CHAINRQT2                 51
+1917.0,950503.0,C   51                CLEARRQT2
+1918.0,950503.0,C                     MOVE STSQM2    STSQT2
+1919.0,950503.0,C           FEP#      IFNE *BLANKS                    <--+
+1920.0,222.0,C                     MOVELFEP#      EXPQT2              |
+1921.0,222.0,C                     ELSE                               |
+1922.0,222.0,C                     MOVELTEP#      EXPQT2              |
+1923.0,222.0,C                     ENDIF                           <--+
+1924.0,950503.0,C                     Z-ADDYARQM2    YARQT2
+1925.0,950503.0,C                     MOVELCATQM2    CATQT2
+1926.0,950503.0,C                     MOVE AREQM2    AREQT2
+1927.0,950503.0,C                     Z-ADDIDTQM2    IDTQT2
+1928.0,950503.0,C                     MOVELDCD#      DCDQT2
+1929.0,950503.0,C                     Z-ADDDNOQM2    DNOQT2
+1930.0,950503.0,C                     Z-ADDSEQQM2    SEQQT2
+1931.0,950503.0,C                     MOVELDESQM2    DESQT2
+1932.0,950503.0,C*
+1933.0,950503.0,C           1         SUBSTDCD#:1    CHKDCD  1
+1934.0,950503.0,C           CHKDCD    IFEQ '1'
+1935.0,950503.0,C                     MOVELTEP#      FEPQT2
+1936.0,950503.0,C                     MOVELTEP#      TEPQT2
+1937.0,950503.0,C                     ENDIF
+1938.0,950503.0,C           CHKDCD    IFEQ '2'
+1939.0,950503.0,C                     MOVELFEP#      FEPQT2
+1940.0,950503.0,C                     MOVELFEP#      TEPQT2
+1941.0,950503.0,C                     ENDIF
+1942.0,950503.0,C           CHKDCD    IFEQ '3'
+1943.0,950503.0,C                     MOVELFEP#      FEPQT2
+1944.0,950503.0,C                     MOVELTEP#      TEPQT2
+1945.0,950503.0,C                     ENDIF
+1946.0,950503.0,C*
+1947.0,950503.0,C                     Z-ADDQT1QM2    QT1QT2
+1948.0,950503.0,C                     Z-ADDQT2QM2    QT2QT2
+1949.0,303.0,C                     MOVELINVQM2    INVQT2
+1950.0,303.0,C                     Z-ADDINDQM2    INDQT2
+1951.0,303.0,C                     MOVELCNOQM2    CNOQT2
+1952.0,303.0,C                     MOVELFOMQM2    FOMQT2
+1953.0,303.0,C                     MOVELVISQM2    VISQT2
+1954.0,303.0,C                     Z-ADDVIDQM2    VIDQT2
+1955.0,950503.0,C   51                WRITERQT2
+1956.0,950503.0,C  N51                UPDATRQT2
+1957.0,950503.0,C*** Document = '311'
+1958.0,950503.0,"C           DCD#      IFEQ ADCD,8                     <----+"
+1959.0,222.0,C                     EXSR CLRKEY                          |
+1960.0,222.0,C                     Z-ADDYAR#      KYAR                  |
+1961.0,222.0,C                     MOVE '311'     KDCD                  |
+1962.0,222.0,C                     Z-ADDDNO#      KDNO                  |
+1963.0,222.0,C                     Z-ADDRRN#      KSEQ                  |
+1964.0,222.0,C           KRQT2     CHAINRQT2                 51         |
+1965.0,222.0,C   51                CLEARRQT2                            |
+1966.0,222.0,C                     MOVE STSQM2    STSQT2                |
+1967.0,222.0,C                     MOVELEXPQM2    EXPQT2                |
+1968.0,222.0,C                     Z-ADDYARQM2    YARQT2                |
+1969.0,222.0,C                     MOVELCATQM2    CATQT2                |
+1970.0,222.0,C                     MOVE AREQM2    AREQT2                |
+1971.0,222.0,C                     Z-ADDIDTQM2    IDTQT2                |
+1972.0,222.0,C                     MOVELKDCD      DCDQT2                |
+1973.0,222.0,C                     Z-ADDDNOQM2    DNOQT2                |
+1974.0,222.0,C                     Z-ADDSEQQM2    SEQQT2                |
+1975.0,222.0,C                     MOVELDESQM2    DESQT2                |
+1976.0,222.0,C                     MOVELTEP#      FEPQT2                |
+1977.0,222.0,C                     MOVELFEP#      TEPQT2                |
+1978.0,222.0,C                     Z-ADDQT1QM2    QT1QT2                |
+1979.0,222.0,C                     Z-ADDQT2QM2    QT2QT2                |
+1980.0,303.0,C                     MOVELINVQM2    INVQT2                |
+1981.0,303.0,C                     Z-ADDINDQM2    INDQT2                |
+1982.0,303.0,C                     MOVELCNOQM2    CNOQT2                |
+1983.0,303.0,C                     MOVELFOMQM2    FOMQT2                |
+1984.0,303.0,C                     MOVELVISQM2    VISQT2                |
+1985.0,303.0,C                     Z-ADDVIDQM2    VIDQT2                |
+1986.0,222.0,C   51                WRITERQT2                            |
+1987.0,222.0,C  N51                UPDATRQT2                            |
+1988.0,222.0,C                     ENDIF                           <----+
+1989.0,950503.0,C                     ENDSR
+1990.0,940811.0,C*                  +------------------------+
+1991.0,940811.0,C*                  ¦  Clear  Klist  BIKCDE  ¦
+1992.0,940811.0,C*                  +------------------------+
+1993.0,940811.0,C           CLRCDE    BEGSR
+1994.0,940822.0,C                     MOVE '1'       KFMT
+1995.0,940811.0,C                     MOVE *BLANKS   KCID
+1996.0,940811.0,C                     MOVE *BLANKS   KCNO
+1997.0,940811.0,C                     ENDSR
+1998.0,950428.0,C*                  +------------------------+
+1999.0,950428.0,C*                  ¦  Clear  Klist  BIKQM2  ¦
+2000.0,950428.0,C*                  +------------------------+
+2001.0,950508.0,C           CLRKEY    BEGSR
+2002.0,950508.0,C                     MOVE *BLANKS   KEXP
+2003.0,950508.0,C                     Z-ADD0         KYAR
+2004.0,950428.0,C                     MOVE *BLANKS   KDCD
+2005.0,950428.0,C                     Z-ADD0         KDNO
+2006.0,950428.0,C                     Z-ADD0         KSEQ
+2007.0,950428.0,C                     ENDSR
+2008.0,950502.0,C*                  +----------------+
+2009.0,950502.0,C*                  ¦  Chain Bikct1  ¦
+2010.0,950502.0,C*                  +----------------+
+2011.0,950502.0,C           CHNCT1    BEGSR
+2012.0,950502.0,C                     MOVE *BLANKS   CATCT1
+2013.0,950502.0,C                     MOVELCHNCAT    CATCT1
+2014.0,950502.0,C           CATCT1    CHAINRCT1                 52
+2015.0,950502.0,C   52                CLEARRCT1
+2016.0,950502.0,C                     ENDSR
+2017.0,950503.0,C*                  +----------------+
+2018.0,950503.0,C*                  ¦  Chain Bikct1  ¦
+2019.0,950503.0,C*                  +----------------+
+2020.0,950503.0,C           CLR004    BEGSR
+2021.0,950503.0,C                     SETOF                     216162
+2022.0,950503.0,C                     SETOF                     636465
+2023.0,950503.0,C                     SETOF                     4243
+2024.0,950503.0,C                     SETON                     41
+2025.0,950503.0,"C           DCD#      IFEQ ADCD,1                     <----+"
+2026.0,222.0,"C           DCD#      OREQ ADCD,2                          |"
+2027.0,222.0,C                     SETON                     42         |
+2028.0,222.0,C                     ELSE                             *---+
+2029.0,222.0,"C           DCD#      IFEQ ADCD,8                     <--+ |"
+2030.0,222.0,C                     SETOF                     4243     | |
+2031.0,222.0,C                     ELSE                             *-+ |
+2032.0,222.0,C                     SETON                     43       | |
+2033.0,222.0,C                     ENDIF                           <--+ |
+2034.0,222.0,C                     ENDIF                           <----+
+2035.0,950503.0,C                     ENDSR

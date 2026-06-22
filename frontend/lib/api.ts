@@ -338,58 +338,35 @@ export async function deleteProduct(
 // ─── Setup Vendors ──────────────────────────────────────────
 
 export interface SetupVendor {
-  company: string
-  branch: string
+  company?: string
+  branch?: string
   vend_no: string
+  status: string | null
   vend_name_en: string | null
   vend_name_th: string | null
-
-  addr1_line1: string | null
-  addr1_line2: string | null
-  addr1_line3: string | null
-  zip_code1: string | null
-  tel_no1: string | null
-
-  addr2_line1: string | null
-  addr2_line2: string | null
-  addr2_line3: string | null
-  zip_code2: string | null
-  tel_no2: string | null
-
-  addr3_line1: string | null
-  addr3_line2: string | null
-  addr3_line3: string | null
-  zip_code3: string | null
-  tel_no3: string | null
-
+  pre_name: string | null
+  addr1: string | null
+  addr2: string | null
+  addr3: string | null
   region_code: string | null
   area_code: string | null
   sub_area_code: string | null
-  divided_sub_area_code: string | null
-  
+  amphur_code: string | null
+  zip_code: string | null
   vend_type: string | null
-  contact_person1: string | null
-  contact_person2: string | null
+  contact1: string | null
+  contact2: string | null
   order_type: string | null
-  
+  start_date_raw: number | null
   tax_id: string | null
-  withholding_tax_type: string | null
+  tax_type: string | null
   type_income: string | null
-  pct_tax: number
-  
+  type_income2: string | null
+  pct_tax: number | null
   bank_code: string | null
   bank_acc_no: string | null
-  beneficiary_charge: string | null
-  head_office: "Y" | "N"
-  branch_no: string | null
-  acc_code: string | null
-  start_date: string | null
-  status: "A" | "I"
-
-  created_by?: string | null
-  created_date?: string | null
-  modified_by?: string | null
-  modified_date?: string | null
+  beneficiary_chg: string | null
+  migrated_at?: string | null
 }
 
 export interface SetupVendorListResponse {
@@ -408,12 +385,10 @@ export async function getVendors(params?: {
 }): Promise<SetupVendorListResponse> {
   const q = new URLSearchParams()
   if (params?.search) q.set("search", params.search)
-  if (params?.company) q.set("company", params.company)
-  if (params?.branch) q.set("branch", params.branch)
   if (params?.page) q.set("page", String(params.page))
   if (params?.page_size) q.set("page_size", String(params.page_size))
   const qs = q.toString() ? `?${q.toString()}` : ""
-  return fetchAPI(`/vendors${qs}`)
+  return fetchAPI(`/iszdta/vendors${qs}`)
 }
 
 export async function getVendor(
@@ -421,11 +396,11 @@ export async function getVendor(
   branch: string,
   vend_no: string
 ): Promise<SetupVendor> {
-  return fetchAPI(`/vendors/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(vend_no)}`)
+  return fetchAPI(`/iszdta/vendors/${encodeURIComponent(vend_no)}`)
 }
 
 export async function createVendor(data: Partial<SetupVendor>): Promise<SetupVendor> {
-  return fetchAPI(`/vendors`, {
+  return fetchAPI(`/iszdta/vendors`, {
     method: "POST",
     body: JSON.stringify(data),
   })
@@ -437,7 +412,7 @@ export async function updateVendor(
   vend_no: string,
   data: Partial<SetupVendor>
 ): Promise<SetupVendor> {
-  return fetchAPI(`/vendors/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(vend_no)}`, {
+  return fetchAPI(`/iszdta/vendors/${encodeURIComponent(vend_no)}`, {
     method: "PUT",
     body: JSON.stringify(data),
   })
@@ -448,7 +423,7 @@ export async function deleteVendor(
   branch: string,
   vend_no: string
 ): Promise<void> {
-  await fetchAPI(`/vendors/${encodeURIComponent(company)}/${encodeURIComponent(branch)}/${encodeURIComponent(vend_no)}`, {
+  await fetchAPI(`/iszdta/vendors/${encodeURIComponent(vend_no)}`, {
     method: "DELETE",
   })
 }

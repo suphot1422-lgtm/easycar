@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import {
   Search, Tag, FileText, Users, UserCheck, Car, Target, TrendingUp, Sliders,
   Hash, Navigation, FileSpreadsheet, ShieldAlert, Building, BadgeDollarSign, Wallet,
-  ArrowRight, ExternalLink, HelpCircle
+  ArrowRight, ExternalLink, HelpCircle, Warehouse, Receipt, ShoppingCart
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -101,41 +101,93 @@ function DashboardContent() {
       icon: <Target className="h-5 w-5" />,
       color: "text-rose-600 dark:text-rose-400",
       bgColor: "bg-rose-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/setup1/ssm160",
       legacyCode: "CT_SLSTG"
     },
     {
-      id: "staff_targets",
-      title: "เป้ายอดขายพนักงาน",
-      engTitle: "Staff Sales Targets",
-      description: "กำหนดเป้ายอดขายรายบุคคลประจำสาขาเพื่อใช้คำนวณสถิติและค่าคอมมิชชัน",
-      icon: <TrendingUp className="h-5 w-5" />,
-      color: "text-indigo-600 dark:text-indigo-400",
-      bgColor: "bg-indigo-500/10",
-      status: "planned",
-      legacyCode: "CT_STFTG"
-    },
-    {
       id: "inventory_defaults",
-      title: "ค่าเริ่มต้นจำนวนรถยนต์/อุปกรณ์/พัสดุ",
-      engTitle: "Inventory Defaults",
-      description: "ตั้งค่าตัวแปรระบบสำหรับการคำนวณโควตาสินค้าคงคลังขั้นต่ำและระดับจุดสั่งซื้อ",
-      icon: <Sliders className="h-5 w-5" />,
+      title: "กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง",
+      engTitle: "Opening Inventory Values",
+      description: "กำหนดมูลค่าสินค้าคงคลังยกมาต้นงวดแยกตามคลังและรหัสสินค้า",
+      icon: <Warehouse className="h-5 w-5" />,
       color: "text-slate-600 dark:text-slate-400",
       bgColor: "bg-slate-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/setup1/ssm170",
       legacyCode: "CT_ITMDEF"
     },
     {
       id: "frame_no",
-      title: "รหัส Frame No.",
+      title: "ปรับปรุงรหัสและรายละเอียด Frame No.",
       engTitle: "Frame Number Registry",
       description: "ระบบลงทะเบียนหมายเลขแชสซี (Chassis) และหมายเลขเครื่องยนต์สำหรับจัดหมวดหมู่รถ",
       icon: <Hash className="h-5 w-5" />,
       color: "text-teal-600 dark:text-teal-400",
       bgColor: "bg-teal-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/setup1/ssm180",
       legacyCode: "CT_FRAMENO"
+    },
+    {
+      id: "ar_balances",
+      title: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้",
+      engTitle: "Outstanding Debtor Balances",
+      description: "สถิติลูกหนี้ค้างชำระ วิเคราะห์งวดค้างชำระ (Aging Analysis) และสถานะการทวงถามหนี้",
+      icon: <Wallet className="h-5 w-5" />,
+      color: "text-violet-600 dark:text-violet-400",
+      bgColor: "bg-violet-500/10",
+      status: "ready",
+      link: "/setup1/ssm200",
+      legacyCode: "CT_ARBALS"
+    },
+    {
+      id: "ar_payments",
+      title: "บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้",
+      engTitle: "AR Payment Entry",
+      description: "บันทึกการรับชำระเงิน ตัดยอดหนี้ค้างชำระของลูกหนี้รายตัวและตรวจสอบประวัติการรับชำระ",
+      icon: <Receipt className="h-5 w-5" />,
+      color: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-500/10",
+      status: "ready",
+      link: "/setup1/ssm210",
+      legacyCode: "CT_ARPAYMENT"
+    },
+    {
+      id: "ap_balances",
+      title: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้",
+      engTitle: "Outstanding Creditor Balances",
+      description: "บันทึกยอดค้างชำระเจ้าหนี้ยกมา ตั้งหนี้คงค้าง และตรวจสอบสถานะชำระเงินของเจ้าหนี้",
+      icon: <Building className="h-5 w-5" />,
+      color: "text-indigo-600 dark:text-indigo-400",
+      bgColor: "bg-indigo-500/10",
+      status: "ready",
+      link: "/setup1/ssm220",
+      legacyCode: "CT_APBALS"
+    },
+    {
+      id: "ap_payments",
+      title: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้",
+      engTitle: "AP Payment Entry",
+      description: "บันทึกการชำระเงิน ตัดยอดหนี้ค้างชำระของเจ้าหนี้รายตัวและตรวจสอบประวัติการชำระเงิน",
+      icon: <Receipt className="h-5 w-5" />,
+      color: "text-violet-600 dark:text-violet-400",
+      bgColor: "bg-violet-500/10",
+      status: "ready",
+      link: "/setup1/ssm230",
+      legacyCode: "CT_APPAYMENT"
+    },
+    {
+      id: "ssm250",
+      title: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ",
+      engTitle: "Input Tax Outstanding Entry",
+      description: "บันทึกและแก้ไขข้อมูลภาษีซื้อค้างชำระ ยอดค้างภาษีซื้อยกมา และตรวจสอบรายละเอียดภาษีซื้อ",
+      icon: <ShoppingCart className="h-5 w-5" />,
+      color: "text-pink-600 dark:text-pink-400",
+      bgColor: "bg-pink-500/10",
+      status: "ready",
+      link: "/setup1/ssm250",
+      legacyCode: "SSM250"
     },
     {
       id: "shipping_rates",
@@ -191,19 +243,9 @@ function DashboardContent() {
       icon: <BadgeDollarSign className="h-5 w-5" />,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
-      status: "planned",
+      status: "ready",
+      link: "/setup1/ssm220",
       legacyCode: "CT_APBALS"
-    },
-    {
-      id: "ar_balances",
-      title: "ยอดค้างชำระลูกหนี้",
-      engTitle: "Outstanding Debtor Balances",
-      description: "สถิติลูกหนี้ค้างชำระ วิเคราะห์งวดค้างชำระ (Aging Analysis) และสถานะการทวงถามหนี้",
-      icon: <Wallet className="h-5 w-5" />,
-      color: "text-violet-600 dark:text-violet-400",
-      bgColor: "bg-violet-500/10",
-      status: "planned",
-      legacyCode: "CT_ARBALS"
     },
     {
       id: "purchasing",

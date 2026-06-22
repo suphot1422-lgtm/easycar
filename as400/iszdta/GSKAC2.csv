@@ -1,0 +1,1223 @@
+﻿STSAC2,CMPAC2,AGPAC2,ASGAC2,ATPAC2,ENMAC2,TNMAC2,ACTAC2,STTAC2
+A,11,0,1,0,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,11,0,1,00,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,11,0,1,1,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,11,0,1,10,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,11,0,2,0,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+I,11,0,2,00,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+A,11,0,2,01,SAVING A/C (BBL),บัญชีออมทรัพย์-ธ.กรุงเทพฯ,R,B
+A,11,0,2,02,SAVING A/C (UOB),บัญชีออมทรัพย-ธ.ยูโอบี,R,B
+A,11,0,2,03,SAVING A/C (SCB),บัญชีออมทรัพย์ ธ.ไทยพาณิชย์,R,B
+A,11,0,2,04,SAVING A/C (AAC),บัญชีออมทรัพย์ ธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,11,0,2,05,SAVING A/C (NFS),บัญชีออมทรัพย์-ธ.ธนชาติ,R,B
+A,11,0,2,06,SAVING A/C (TMB),บัญชีออมทรัพย์-ทหารไทย,R,B
+A,11,0,2,07,SAVING A/C (AYCL),บัญชีออมทรัพย์-กรุงศรี,R,B
+I,11,0,2,09,SAVING A/C MANAGEMENT,บัญชีออมทรัพย์ ผู้บริหาร,R,B
+A,11,0,2,1,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+I,11,0,2,10,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+A,11,0,2,11,CURRENT A/C (BBL),บัญชีกระแสรายวัน-ธ.กรุงเทพ,R,B
+A,11,0,2,12,CURRENT A/C (UOB),บัญชีกระแสรายวัน ธ.ยูโอบี,R,B
+A,11,0,2,13,CURRENT A/C (SCB),บัญชีกระแสรายวัน-ธ.ไทยพาณิชย์,R,B
+A,11,0,2,14,CURRENT A/C (AAC),บัญชีกระแสรายวันธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,11,0,2,15,CURRENT A/C (NFS),บัญชีกระแสรายวัน-ธ.ธนชาติ,R,B
+A,11,0,2,16,CURRENT A/C (TMB),บัญชีกระแสรายวัน-ทหารไทย,R,B
+A,11,0,2,17,CURRENT A/C (AYCL),บัญชีกระแสรายวัน-กรุงศรี,R,B
+I,11,0,2,19,CURRENT A/C MANAGEMENT,บัญชีกระแสรายวัน ผู้บริหาร,R,B
+A,11,0,2,2,CASH IN BANKS-FIXED ACCOUNT,เงินฝากธนาคาร-บัญชีฝากประจำ,R,B
+I,11,0,2,20,FIXED ACCOUNT,บัญชีฝากประจำ,R,B
+A,11,0,2,21,FIXED-BBL-RAYONG,ประจำ-กรุงเทพ-ระยอง,R,B
+A,11,0,2,22,FIXED-UOB-RAYONG,ประจำ-ยูโอบี-ระยอง,R,B
+A,11,0,2,3,CASH IN BANKS-PROMISSORY NOTE,เงินฝากธนาคาร-ตั๋วสัญญาใช้เงิน,R,B
+A,11,0,2,35,PROMISSORY NOTE,ตั๋วสัญญาใช้เงิน,R,B
+A,11,0,2,5,CASH IN BANKS-CHEQUE ON HAND,เงินฝากธนาคาร-เช็คในมือ,R,B
+A,11,0,2,50,CHEQUE ON HAND,เช็คในมือ,R,B
+A,11,0,2,8,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,11,0,2,80,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,11,0,2,9,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,11,0,2,90,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,11,0,5,0,TRADE ACCOUNT RECEIVABLE,ลูกหนี้การค้า,R,B
+A,11,0,5,01,TRDE A/R-VEHICLE,ลูกหนี้การค้า-รถยนต์,R,B
+A,11,0,5,02,TRADE A/R-PARTS,ลูกหนี้การค้า-อะไหล่,R,B
+A,11,0,5,03,TRADE A/R-SERVICE,ลูกหนี้การค้า-บริการ,R,B
+I,11,0,5,04,TRADE A/R-ACCESSORY,ลูกหนี้การค้า-อุปกรณ์รถยนต์,R,B
+A,11,0,5,1,A/R MISCELLANEOUS,ลูกหนี้อื่นๆ,R,B
+A,11,0,5,11,A/R MISC.-REFUND FROM TIS,ลูกหนี้อื่นๆ-เงินได้คืนจากตรี TIS,R,B
+A,11,0,5,12,A/R MISC.- INTEREST,ลูกหนี้อื่น ๆ-ดอกเบี้ย,R,B
+A,11,0,5,13,A/R MISCELLANEOUS-VAT,ลูกหนี้อื่น ๆ-ภาษีมูลค่าเพิ่ม,R,B
+A,11,0,5,14,A/R MISCELLANEOUS-COMMISSION,ลูกหนี้อ่ืนๆ-คอมมิชชั่น,R,B
+A,11,0,5,15,A/R MISCELLANEOUS-CAMPAIGN FROM TIS,ลูกหนี้อื่นๆ-แคมเปญตรีเพชรฯ,R,B
+A,11,0,5,16,A/R MISCELLANEOUS-KICK BACK,ลูกหนี้อื่นๆ-เงินจ่ายคืน TIS,R,B
+A,11,0,5,19,A/R MISCELLANEOUS-OTHERS,ลูกหนี้อื่น ๆ-อื่น ๆ,R,B
+I,11,0,5,2,A/R-HIRE PURCHASE (CURRENT PORTION),ลูกหนี้เช่าซื้อ-ที่ถึงกำหนดภายในหนึ่งปี,R,B
+I,11,0,5,21,A/R HIRE PURCHASE (CURRENT)-TAS,ลูกหนี้เช่าซื้อ-ภายในหนึ่งปี-ทีเอเอส,R,B
+I,11,0,5,28,ALLOW.A/R HIRE PURCHASE (CURRENT)-TAS,ค่าเผื่อลูกหนี้เช่าซื้อ-ภายในหนึ่งปีTAS,R,B
+I,11,0,6,01,S-T LOAN-RELATED COMPANY,เงินให้กู้ระยะสั้น-บริษัทในเครือ,R,B
+A,11,0,7,0,INVENTORIES-BEGINNING,สินค้า-ต้นงวด,R,B
+A,11,0,7,01,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,11,0,7,02,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,11,0,7,04,INVENTORIES-BEGINNING-ACCESSORY,สินค้า-ต้นงวด-อุปกรณ์รถยนต์,R,B
+A,11,0,7,2,INVENTORIES-CURRENT,สินค้า-คงเหลือ,R,B
+A,11,0,7,21,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,11,0,7,22,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,11,0,7,24,INVENTORIES-CURRENT-ACCESSORY,สินค้าคงเหลือ-อุปกรณ์รถยนต์,R,B
+A,11,0,9,0,PREPAID EXPENSES,ค่าใช้จ่ายจ่ายล่วงหน้า,R,B
+A,11,0,9,09,PREPAID EXPENSES-OTHERS,ค่าใช้จ่ายจ่ายล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,11,0,9,1,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,11,0,9,11,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,11,0,9,12,"PIS-INCOME TAX 3%,5%,10%","เงินทดรองจ่าย-ภาษีหัก ณ ที่จ่าย 3%,5%,10",R,B
+A,11,0,9,13,PIS-INTERIM INCOME TAX,เงินทดรองจ่าย-ภาษีเงินได้ครึ่งปี,R,B
+A,11,0,9,14,PIS-ADVANCE MONEY,เงินทดรองจ่าย-เบิกล่วงหน้า,R,B
+I,11,0,9,15,PIS-THAI AUTO SALES,เงินทดรองจ่าย-ไทยออโต้เซลส์,R,B
+A,11,0,9,16,PIS-REGISTATION FEE,เงินทดรองจ่าย-ค่าจดทะเบียน,R,B
+A,11,0,9,17,PIS-RED PLATE DEPOSIT,เงินทดรองจ่าย-เงินมัดจำป้ายแดง,R,B
+I,11,0,9,19,PAYMENT IN SUSPENSE-OTHERS,เงินทดรองจ่าย-อื่น ๆ,R,B
+A,11,0,9,2,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+A,11,0,9,21,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+I,11,0,9,22,PAYMENT FOR OTHER-TIS,เงินจ่ายล่วงหน้า-ตรีเพชรฯ,R,B
+I,11,0,9,29,PAYMENT FOR OTHER-OTHERS,เงินจ่ายล่วงหน้าอื่น ๆ-อื่น ๆ,R,B
+A,11,0,9,3,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ ที่ยังไม่ครบกำหนด,R,B
+A,11,0,9,30,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ-ที่ยังไม่ครบกำหนด,R,B
+I,11,0,9,33,UNDUED PURCHASING VAT-SERVICE,ภาษีซื้อที่ยังไม่ครบกำหนด-บริการ,R,B
+I,11,0,9,35,UNDUED PURCHASING VAT-OPE.EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการดำเนิ,R,B
+I,11,0,9,36,UNDUED PURCHASING VAT-SALES EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการขาย,R,B
+I,11,0,9,37,UNDUED PURCHASING VAT-INTANGIBLE ASSETS,ภาษีซื้อที่ยังไม่ครบกำหนด-สินทรัพย์ไม่มี,R,B
+A,11,2,1,0,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+A,11,2,1,00,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+I,11,2,1,08,ACCUMULATED DEPRECIATION-BUILDING,ค่าเสื่อมราคาสะสม-อาคาร,R,B
+A,11,2,2,0,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+A,11,2,2,00,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+I,11,2,2,08,ACCUMULATED DEPRECIATION-STRUCTURE,ค่าเสื่อมราคาสะสม-สิ่งก่อสร้าง,R,B
+A,11,2,3,0,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+A,11,2,3,00,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+I,11,2,3,08,ACCUMULATED DEPRECIATION-MACHINERY&EQUIP,ค่าเสื่อมราคาสะสม-เครื่องมืออุปกรณ์,R,B
+A,11,2,4,0,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,11,2,4,00,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,11,2,4,08,ACCUMULATED DEPRECIATION-VEHICLES,ค่าเสื่อมราคาสะสม-รถยนต์,R,B
+A,11,2,5,0,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+A,11,2,5,00,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+I,11,2,5,08,ACCUMULATED DEPRE.-FURNITURE&FIXTURE,ค่าเสื่อมราคาสะสม-เครื่องตกแต่งสำนักงาน,R,B
+A,11,2,6,0,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,11,2,6,00,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,11,2,6,1,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+A,11,2,6,10,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+I,11,2,6,18,ACCUMULATED DEPRE.-LAND IMPROVEMENT,ค่าเสื่อมราคาสะสม-ส่วนปรับปรุงที่ดิน,R,B
+A,11,2,6,2,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+A,11,2,6,20,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+I,11,2,8,00,FIXED ASSETS-PENDING ACCOUNT,สินทรัพย์ถาวร-บัญชีพัก,R,B
+A,11,2,9,0,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+A,11,2,9,00,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+I,11,2,9,10,FURNITURE&FIXTURE (IN PROGRESS),เครื่องตกแต่งสำนักงาน (งานระหว่างทำ),R,B
+A,11,3,1,0,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+A,11,3,1,00,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+I,11,3,1,08,ACCUMULATED AMORTIZATION-LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์,R,B
+A,11,3,2,0,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,11,3,2,00,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+I,11,3,2,08,ACCUM.AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์คอมพิวเตอร,R,B
+A,11,3,3,0,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+A,11,3,3,00,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+I,11,3,3,08,ACCUM.AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่ายสะสม-ค่าสมาชิก,R,B
+A,11,3,4,0,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+A,11,3,4,00,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+I,11,3,4,08,ACCUMULATED AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่ายสะสม-ค่าสิทธิการเช่า,R,B
+I,11,3,5,00,INTANGIBLE FIXED ASSETS-GOODWILL,สินทรัพย์ไม่มีตัวตน-ค่าความนิยม,R,B
+I,11,3,5,08,ACCUMULATED AMORTIZATION-GOODWILL,ค่าตัดจำหน่ายสะสม-ค่าความนิยม,R,B
+A,11,3,9,0,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไมมีตัวตน-คาลิขสิทธิ์คอม,R,B
+A,11,3,9,00,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,11,4,1,0,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+A,11,4,1,00,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+I,11,4,1,01,GUARANTEE DEPOSITS-RESIDANCE,เงินมัดจำ-ค่าที่พักอาศัย,R,B
+I,11,4,1,02,GUARANTEE DEPOSITS-UTILITY,"เงินมัดจำ-ค่าปะปา,ไฟฟ้า",R,B
+I,11,4,1,03,GUARANTEE DEPOSITS-MEMBERSHIP,เงินมัดจำ-ค่าสมาชิก,R,B
+I,11,4,1,04,GUARANTEE DEPOSITS-SERVICE,เงินมัดจำ-ค่าบริการ,R,B
+I,11,4,1,05,GUARANTEE DEPOSITS-LAND,เงินมัดจำ-ค่าที่ดิน,R,B
+I,11,4,1,06,GUARANTEE DEPOSITS-RENTAL,เงินมัดจำ-ค่าเช่า,R,B
+I,11,4,1,07,GUARANTEE DEPOSITS-TELEPHONE&TELEGRAPH,"เงินมัดจำ-ค่าโทรศัพท์, ค่าโทรสาร",R,B
+I,11,4,1,09,GUARANTEE DEPOSITS-OTHERS,เงินมัดจำ-เรื่องอื่น ๆ,R,B
+I,11,4,2,01,OTHER L-T RECEIVABLE-HIRE PURCHASE,ลูกหนี้ระยะยาวอื่น ๆ-เช่าซื้อ,R,B
+I,11,4,2,1,OTHER L-T REC. (HIRE PURCHASE),ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,11,4,2,11,OTHER L-T REC. (CURRENT)-TAS,ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,11,4,3,01,DEFERRED TAX ASSET-GOODWILL,ส/ท ภาษีเงินได้รอตัดบัญชี-ค่าความนิยม,R,B
+I,11,4,3,02,DEFERRED TAX ASSET-RETIREMENT BENEFIT,ส/ท ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตาม กม.,R,B
+I,11,4,3,03,DEFERRED TAX ASSET-UNUSABLE INVENTORY,ส/ท ภาษีเงินได้รอตัดบัญชี-สินค้าล้าสมัย,R,B
+A,11,5,1,0,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,11,5,1,00,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,11,5,2,0,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,11,5,2,00,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,11,5,2,1,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,11,5,2,10,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,11,5,2,2,CURRENT PORTION MATURITIES OF L-T BORROW,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระภายใน1ปี,R,B
+A,11,5,2,20,CUR.PORTION MATURITIES OF LONGTERM BORRO,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระใน 1 ปี,R,B
+A,11,5,3,0,TRADE ACCOUNT PAYABLE,เจ้าหนี้การค้า,R,B
+A,11,5,3,01,TRADE ACCOUNT PAYABLE-VEHICLE,เจ้าหนี้การค้า-รถยนต์,R,B
+A,11,5,3,02,TRADE ACCOUNT PAYABLE-PARTS,เจ้าหนี้การค้า-อะไหล่,R,B
+A,11,5,3,03,TRADE ACCOUNT PAYABLE-SUBCONTRACTOR,เจ้าหนี้การค้า-ผู้รับเหมาช่วง,R,B
+I,11,5,3,04,TRADE ACCOUNT PAYABLE-ACCESSORY,เจ้าหนี้การค้า-อุปกรณ์รถยนต์,R,B
+I,11,5,3,05,TRADE ACCOUNT PAYABLE-HIRE PURCHASE,เจ้าหนี้การค้า-เช่าซื้อ,R,B
+A,11,5,3,5,ACCOUNT PAYABLE MISCELLANEOUS,เจ้าหนี้อื่น ๆ,R,B
+A,11,5,3,51,A/P MISC.-INTEREST,เจ้าหนี้อื่น ๆ,R,B
+A,11,5,3,53,A/P MISC.-VAT,เจ้าหนี้อื่น ๆ - สรรพากร,R,B
+A,11,5,3,55,A/P MISC.-OPERATING EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการดำเนินงาน,R,B
+A,11,5,3,56,A/P MISC.-SALES EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย,R,B
+A,11,5,3,57,A/P MISC.-FIXED ASSETS,เจ้าหนี้อื่น ๆ-สินทรัพย์ถาวร,R,B
+A,11,5,3,59,A/P MISC.-OTHERS,เจ้าหนี้อื่น ๆ-อื่น ๆ,R,B
+A,11,5,3,7,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,11,5,3,70,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,11,5,4,1,VAT PURCHASE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+A,11,5,4,10,VAT PURCHASE TAX,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+I,11,5,4,11,VAT PURCHASE TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ รถยนต์,R,B
+I,11,5,4,12,VAT PURCHASE TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อะไหล่,R,B
+I,11,5,4,13,VAT PURCHASE TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ บริการ,R,B
+I,11,5,4,14,VAT PURCHASE TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อุปกรณ์รถยนต์,R,B
+I,11,5,4,15,VAT PURCHASE TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการดำเนิน,R,B
+I,11,5,4,16,VAT PURCHASE TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการขาย,R,B
+I,11,5,4,17,VAT PURCHASE TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ สินทรัพย์ถาวร,R,B
+A,11,5,4,2,VAT SALES,ภาษีมูลค่าเพิ่ม-ภาษีขาย,R,B
+A,11,5,4,20,VAT SALES TAX,ภาษีมูลค่าเพิ่ม - ภาษีขาย,R,B
+I,11,5,4,21,VAT SALES TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีขาย รถยนต์,R,B
+I,11,5,4,22,VAT SALES TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีขาย อะไหล่,R,B
+I,11,5,4,23,VAT SALES TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีขาย บริการ,R,B
+I,11,5,4,24,VAT SALES TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีขาย อุปกรณ์รถยนต์,R,B
+I,11,5,4,25,VAT SALES TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการดำเนิน,R,B
+I,11,5,4,26,VAT SALES TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการขาย,R,B
+I,11,5,4,27,VAT SALES TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีขาย สินทรัพย์ถาวร,R,B
+A,11,5,7,1,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,11,5,7,10,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,11,5,7,2,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,11,5,7,20,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,11,5,7,3,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,11,5,7,30,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,11,5,7,8,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,11,5,7,80,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,11,5,7,9,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,11,5,7,90,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,11,5,8,0,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+I,11,5,8,00,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+A,11,5,8,01,DEPOSITS LIABILITIES-W/H TAX (PND.1),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1),R,B
+A,11,5,8,02,DEPOSITS LIABILITIES-W/H TAX (PND.3),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3),R,B
+A,11,5,8,03,DEPOSITS LIABILITIES-W/H TAX (PND.53),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.53),R,B
+A,11,5,8,04,DEPOSITS LIABILITIES-W/H TAX (PND.2),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.2),R,B
+A,11,5,8,1,DEPOSIT LIABILITY-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+A,11,5,8,10,DEPOSITS LIABILITIES-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+I,11,5,8,2,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+I,11,5,8,20,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+A,11,5,8,3,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,11,5,8,30,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,11,5,8,4,DEPOSITS LIABILITIES-INSTALLMENT,เงินฝาก-ค่างวดแรก,R,B
+A,11,5,8,40,DEPOSITS LIABILITIES-INSTALMENT,เงินฝาก-ค่างวด,R,B
+I,11,5,8,41,DEPOSITS LIABILITY-INSTALMENT(TAS),เงินฝาก-ค่างวด(ไทยออโต้เซลส์),R,B
+I,11,5,8,5,DEPOSIT LIABILITIES-HIRE PURCHASE,เงินฝาก-เช่าซื้อ,R,B
+I,11,5,8,51,DEPOSITS LIABILITIES-HIRE PURCHASE-TAS,เงินฝาก-เช่าซื้อ-ทีเอเอส,R,B
+A,11,5,8,6,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-ค่ามัดจำป้ายแดง,R,B
+A,11,5,8,60,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-เงินมัดจำป้ายแดง,R,B
+A,11,5,8,8,DEPOSIT LIABILITES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+A,11,5,8,80,DEPOSITS LIABILITIES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+I,11,5,8,81,DEPOSITS LIA.-W/H TAX (PND.1)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1)ตั้งพัก,R,B
+I,11,5,8,82,DEPOSITS LIA.-W/H TAX (PND.3)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3)ตั้งพัก,R,B
+I,11,5,8,83,DEPOSITS LIA.-W/H TAX (PND.53)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย(ภงด.53)ตั้งพัก,R,B
+I,11,5,8,85,DEPOSITS LIA.-HIRE PURCHASE SUSPENSE,เงินฝาก-เช่าซื้อ-ตั้งพัก,R,B
+A,11,5,8,9,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+A,11,5,8,90,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+I,11,5,9,1,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+I,11,5,9,10,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+A,11,5,9,2,UNDUED SALES VAT,ภาษีมูลค่าเพิ่ม-ขาย ที่ยังไม่ครบกำหนด,R,B
+A,11,5,9,20,OTHER CURRENT LIA.-UNDUED VAT SALES TAX,หนี้สินหมุนเวียนอื่นๆ-ภาษีขายที่ยังไม่คร,R,B
+A,11,5,9,3,ACCRUED EXPENSES,ค่าใช้จ่ายค้างจ่าย,R,B
+A,11,5,9,34,ACCRUED EXPENSE-SALES NEW VEHICLES,คชจ.ค้างจ่าย-ค่าใช้จ่ายในการขายรถใหม่,R,B
+A,11,5,9,4,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+I,11,5,9,40,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+A,11,5,9,41,DEFERRED INCOME FROM TIS,รายได้รอตัดบัญชีจาก ตรีเพชรฯ,R,B
+A,11,6,1,0,LONG-TERM BORROWING FROM BANK,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,11,6,1,00,LONG-TERM BORROWING,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,11,6,2,0,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+A,11,6,2,00,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+I,11,6,2,1,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,11,6,2,10,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,11,6,2,11,LONG-TERM PAYABLE-HIRE PURCHASE-TAS,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,11,6,2,20,L-T PAYABLE-LEGAL SEVERANACE PAYMENT,หนี้สินระยะยาว-เงินชดเชยตามกฎหมาย,R,B
+A,11,7,1,0,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+A,11,7,1,00,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+I,11,7,2,1,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+I,11,7,2,10,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+A,11,7,3,0,RESERVE,เงินสำรอง,R,B
+A,11,7,3,00,RESERVE,เงินสำรอง,R,B
+I,11,7,3,01,LEGAL RESERVE,เงินสำรองตามกฎหมาย,R,B
+I,11,7,3,02,GENERAL RESERVE,เงินสำรองทั่วไป,R,B
+A,11,7,4,0,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,11,7,4,00,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,11,7,5,0,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,11,7,5,00,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,11,8,1,0,SALES,ขาย,R,P
+A,11,8,1,01,SALES-VEHICLES,ขาย-รถยนต์,R,P
+A,11,8,1,02,SALES-PARTS,ขาย-อะไหล่,R,P
+A,11,8,1,03,SALES-SERVICE,ขาย-บริการ,R,P
+I,11,8,1,04,SALES-ACCESSORIES,ขาย-อุปกรณ์รถยนต์,R,P
+A,11,8,4,0,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,11,8,4,00,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,11,8,5,0,INTEREST INCOME,ดอกเบี้ยรับ,R,P
+A,11,8,5,00,INTEREST INCOME,ดอกเบี้ยรับ,R,B
+I,11,8,5,01,INTEREST INCOME-DEPOSIT,ดอกเบี้ยรับ-เงินฝาก,R,P
+I,11,8,5,02,INTEREST INCOME-FROM RELATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทที่เกี่ยวข้อ,R,P
+I,11,8,5,03,INTEREST INCOME-AFFILIATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทในเครือ,R,P
+A,11,8,6,0,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+I,11,8,6,00,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+A,11,8,6,03,MISC.PROFIT-KICKBACK FROM TIS,กำไรเบ็ดเตล็ด-เงินจ่ายคืนตรีเพชรฯ,R,P
+A,11,8,6,04,MISC.PROFIT-COMMISSION,กำไรเบ็ดเตล็ด-คอมมิชชั่น,R,P
+A,11,8,6,05,MISC.PROFIT-OPERATING EXPENSES,กำไรเบ็ดเตล็ด-คชจ.ในการบริหาร,R,P
+A,11,8,6,06,MISC.PROFIT-CAMPAIGN FROM TIS,กำไรเบ็ดเตล็ด-จากตรีเพชร ฯ,R,P
+A,11,8,6,07,MISC.PROFIT-SALES FIXED ASSETS,กำไรเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+A,11,8,6,08,MISC.PROFIT-OVER RECEIPT,กำไรเบ็ดเตล็ด-เงินรับเกิน,R,P
+A,11,8,6,09,MISC.PROFIT-OTHERS,กำไรเบ็ดเตล็ด-อื่นๆ,R,P
+A,11,9,1,0,COST OF GOOD SOLD-BB INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าต้นงวด,R,P
+A,11,9,1,01,COGS BB INVENTORY *VEHICLE*,ต้นทุนสินค้า-สินค้าต้นงวด *รถยนต์*,R,P
+A,11,9,1,02,COGS BB INVENTORY *PARTS*,ต้นทุนสินค้า-สินค้าต้นงวด *อะไหล่*,R,P
+I,11,9,1,04,COGS BB INVENTORY *ACCESSORY*,ต้นทุนสินค้า-สินค้าต้นงวด *อุปกรณ์,R,P
+A,11,9,1,1,COST OF GOODS SOLD-PURCHASE,ต้นทุนสินค้าที่ขาย-ซื้อ,R,P
+A,11,9,1,11,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-*รถยนต์*,R,P
+A,11,9,1,12,COGS- *PARTS*,ต้นทุนสินค้าที่ขาย- *อะไหล่*,R,P
+A,11,9,1,13,COGS- *SUBCONTRACTOR*,ต้นทุนสินค้าที่ขาย-*ผู้รับเหมาช่วง*,R,P
+I,11,9,1,14,COGS-*ACCESSORY*,ต้นทุนสินค้าที่ขาย-*อุปกรณ์รถยนต์*,R,P
+A,11,9,1,2,COST OF GOOD SOLD-CURRENT INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ,R,P
+A,11,9,1,21,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*รถยนต์*,R,P
+A,11,9,1,22,COGS-*PARTS*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อะไหล่*,R,P
+I,11,9,1,24,COGS- *ACCESSORY*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อุปกรณ์,R,P
+A,11,9,1,5,COST OF GOOD SOLD-LABOUR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,11,9,1,50,COGS-LABOR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,11,9,1,6,COST OF GOOD SOLD-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,11,9,1,60,COGS-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,11,9,2,0,OPERATING EXPENSES-PERSONAL EXPENSES,ค่าใช้จ่ายในการดำเนินงาน-คชจ.ส่วนพนักงาน,R,P
+A,11,9,2,01,EMPLOYEE SALARIES,เงินเดือนพนักงาน,R,P
+A,11,9,2,02,EMPLOYEE BONUS,โบนัสพนักงาน,R,P
+A,11,9,2,03,OVERTIME ALLOWANCE,ค่าทำงานล่วงเวลา,R,P
+A,11,9,2,04,FUND EXPENSES,ค่าใช้จ่ายกองทุน,R,P
+A,11,9,2,05,INCENTIVE,ค่าตอบแทน,R,P
+A,11,9,2,06,RECRUITMENT,ค่าใช้จ่ายรับสมัครงาน,R,P
+A,11,9,2,07,TRAINING,ค่าอบรมในประเทศ,R,P
+A,11,9,2,08,WELFARE FACILITIES,ค่าใช้จ่ายสวัสดิการ,R,P
+A,11,9,2,1,OPERATING EXPENSES-DEPRECIATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+A,11,9,2,11,OPERATION EXPENSES-DEPRECIATION,ค่าใข้จ่ายในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+I,11,9,2,12,DEPRECIATION-STRUCTURE,ค่าเสื่อมราคา-สิ่งก่อสร้าง,R,P
+I,11,9,2,13,DEPRECIATION-MACHINERY&EQUIPMENT,ค่าเสื่อมราคา-เครื่องจักรและอุปกรณ์,R,P
+I,11,9,2,14,DEPRECIATION-VEHICLE,ค่าเสื่อมราคา-รถยนต์,R,P
+I,11,9,2,15,DEPRECIATION-FURNITURE&FIXTURE,ค่าเสื่อมราคา-เครื่องตกแต่งสำนักงาน,R,P
+I,11,9,2,16,DEPRECIATION-LAND IMPROVEMENT,ค่าเสื่อมราคา-ส่วนปรับปรุงที่ดิน,R,P
+A,11,9,2,2,OPERATING EXPENSE-AMORTIZATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+A,11,9,2,21,OPERATING EXPENSES-AMORTIZATION,ค่าใช้จ่ายในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+I,11,9,2,22,AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่าย-ค่าลิขสิทธิ์โปรแกรม,R,P
+I,11,9,2,23,AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่าย-ค่าสมาชิก,R,P
+I,11,9,2,24,AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่าย-สิทธิการเช่า,R,P
+I,11,9,2,25,AMORTIZATION-GOODWILL,ค่าตัดจำหน่าย-ค่าความนิยม,R,P
+A,11,9,2,3,OPEARTING EXPENSE-FACILITIES EXPENSE,คชจ.ในการดำเนินงาน-ค่าสาธารณูปโภค,R,P
+A,11,9,2,31,RENTAL&SERVICE,ค่าเช่าและบริการ,R,P
+A,11,9,2,32,FACILITIES EXPENSES,ค่าสาธารณูปโภค,R,P
+A,11,9,2,33,COMMUNICATION,ค่าโทรคมนาคม,R,P
+A,11,9,2,34,CAR EXPENSES-OFFICE CAR,คชจ.เกี่ยวกับรถยนต์-รถบริษัท,R,P
+A,11,9,2,35,INSURANCE EXPENSES,ค่าประกันภัย,R,P
+A,11,9,2,36,TAX EXPENSES,ค่าภาษี,R,P
+A,11,9,2,4,OPERATING EXPENSE-OFFICE EXPENSES,คชจ.ในการดำเนินงาน-ค่าใช้จ่ายสำนักงาน,R,P
+A,11,9,2,40,STATIONERY,ค่าเครื่องเขียนและอุปกรณ์,R,P
+A,11,9,2,41,PUBLICATIONS&COPY CHARGE,ค่าสิ่งพิมพ์และค่าถ่ายเอกสาร,R,P
+A,11,9,2,42,COMPUTER EXPENSES,คชจ.เกี่ยวกับคอมพิวเตอร์,R,P
+A,11,9,2,43,CONFERENCE,คชจ.ในการประชุม,R,P
+A,11,9,2,44,TRAVELLING EXPENSES,คชจ.ในการเดินทาง,R,P
+A,11,9,2,45,ENTERTAINMENT&DONATION,ค่ารับรอง&เงินบริจาค,R,P
+A,11,9,2,46,MEMBERSHIP DUES,ค่าธรรมเนียมสมาชิก,R,P
+A,11,9,2,47,SUNDRIES EXPENSES,ค่าใช้จ่ายเบ็ดเตล็ด,R,P
+I,11,9,2,48,BUSINESS COOPERATIONS,คชจ.ในการประสานงาน,R,P
+A,11,9,3,0,SALE EXPENSES-ADVERTISING,คชจ.ในการขาย-โฆษณา,R,P
+A,11,9,3,01,MEDIA,ค่าสื่อโฆษณา,R,P
+A,11,9,3,02,AD MATERIALS,ค่าวัสดุโฆษณา,R,P
+A,11,9,3,09,OTHERS ADVERTISING,ค่าใช้จ่ายโฆษณาอื่น ๆ,R,P
+A,11,9,3,1,SALES EXPENSE-SALES PROMOTION,คชจ.ในการขาย-ส่งเสริมการขาย,R,P
+A,11,9,3,11,SALES PROMOTION-CAMPAIGN FROM TIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญ TIS,R,P
+A,11,9,3,12,SALES PROMOTION-FREE ACCESSORRIES,ค่าส่งเสริมการขายรถใหม่-ของแถม,R,P
+A,11,9,3,13,SALES PROMOTION-SPECIAL CAMPAIGN FROMTIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญพิเศษTIS,R,P
+A,11,9,3,14,SALES PROMOTION (COMPANY),ค่าส่งเสริมการขายรถใหม่-โดยบริษัท,R,P
+A,11,9,3,17,SALES TRAINING,ค่าฝึกอบรม,R,P
+A,11,9,3,18,PREMIUM,ค่าของพรีเมี่ยม,R,P
+A,11,9,3,19,OTHERS SALES PROMOTION,ค่าใช้จ่ายส่งเสริมการขายอื่น ๆ,R,P
+A,11,9,3,2,SALE EXPENSES-CUSTOMER ACTIVITES,คชจ.ในการขาย-กิจกรรมลูกค้า,R,P
+A,11,9,3,21,SALES EXPENSES-CUSTOMER ACTIVITIES,ค่าใช้จ่ายในการขาย-กิจกรรมลูกค้า,R,P
+I,11,9,3,22,PUBLIC RELATIONS,ค่าประชาสัมพันธ์,R,P
+I,11,9,3,29,CUSTOMER ACTIVITIES,ค่ากิจกรรมลูกค้า,R,P
+A,11,9,3,3,SALES EXPENSES- AWARD,คชจ.ในการขาย-เงินรางวัล,R,P
+A,11,9,3,31,SALES EXPENSES-AWARD,ค่าใช้จ่ายในการขาย-เงินรางวัล,R,P
+I,11,9,3,32,SALESMAN INCENTIVE,ค่ารางวัลเซลส์แมน,R,P
+I,11,9,3,39,OTHERS AWARD,ค่ารางวัลอื่น ๆ,R,P
+A,11,9,3,4,SALE EXPENSES-NEW VEHICLES,คชจ.ในการขาย-การออกรถใหม่,R,P
+A,11,9,3,41,NEW VHC-REGISTRATION CHARGE,คชจ.ในการจดทะเบียนรถใหม่,R,P
+A,11,9,3,42,NEW VHC-INSPECTION CHARGE,คชจ.ในการตรวจสภาพรถใหม่,R,P
+A,11,9,3,43,NEW VHC-INSURANCE PREMIUM,ค่าเบี้ยประกันภัยรถใหม่,R,P
+A,11,9,3,44,NEW VHC-FUEL CHARGE,ค่าน้ำมัน,R,P
+A,11,9,3,45,SPECIAL TRANSPORTAION CHARGE,ค่าขนส่งพิเศษ,R,P
+A,11,9,3,46,REPAIRING CHARGE,ค่าซ่อมแซม,R,P
+A,11,9,3,47,L/G FEE,ค่าใช้จ่ายในการออก L/G,R,P
+A,11,9,3,48,PREVENTIVE MAINTENANCE,ค่าบำรุงรักษา,R,P
+A,11,9,3,49,OTHERS,ค่าใช้จ่ายในการออกรถใหม่อื่น ๆ,R,P
+A,11,9,3,5,SALE EXPENSES-SEVICE CENTER&SHOWROOM,คชจ.ในการขาย-โรงซ่อมและโชว์รูม,R,P
+A,11,9,3,51,SALE EXPENSES-SEVICE CENTER&SHOWROOM,ค่าใช้จ่ายในการขาย-โรงซ่อมและโชว์รูม,R,P
+I,11,9,3,52,LOGO TOWER,ค่าใช้จ่ายป้ายโลโก้,R,P
+I,11,9,3,53,REPARING VEHICLES,ค่าซ่อมแซม,R,P
+I,11,9,3,54,SUPPLY USED,ค่าวัสดุสิ้นเปลือง,R,P
+I,11,9,3,55,TRANSPORTATION CHG.-PARTS,ค่าขนส่ง-อะไหล่,R,P
+I,11,9,3,56,FACTORY EQUIPMENT,ค่าวัสดุอุปกรณ์ (ในโรงซ่อม),R,P
+I,11,9,3,57,MOBILE SERVICE,คชจ.ในการซ่อมนอกสถานที่,R,B
+I,11,9,3,59,OTHERS EXPENSES-WORKSHOP,ค่าใช้จ่ายในการขายอื่น ๆ ในโรงซ่อม,R,P
+A,11,9,3,6,SALES EXPENSES-SALES DOCUMENT,ค่าใช้จ่ายในการขาย-เอกสารการขาย,R,P
+A,11,9,3,61,DOCUMENT FOR SALES,เอกสารในการขาย-เอกสารในการขาย,R,P
+A,11,9,3,7,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+A,11,9,3,71,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+I,11,9,3,72,SPECIAL CLAIM,เคลมพิเศษ,R,P
+I,11,9,3,73,CLAIM COUPON-TIS,เคลม-คูปอง ตรีเพชรฯ,R,P
+A,11,9,5,0,INTEREST EXPENSES,ดอกเบี้ยจ่าย,R,P
+A,11,9,5,01,INTEREST EXPENSEE,ดอกเบี้ยจ่าย,R,P
+I,11,9,5,02,INTEREST EXP.-BORROWING FROM RELATED COM,ดอกเบี้ยจ่าย-เงินกู้จากบริษัทที่เกี่ยวข้,R,B
+A,11,9,6,0,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,11,9,6,00,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+A,11,9,6,05,MISC. LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,11,9,6,06,MISC. LOSS-SALES EXPENSES,ขาดทุนเบ็ดเตล็ด-ค่าใช้จ่ายในการขาย,R,P
+I,11,9,6,07,MISC. LOSS-SALES FIXED ASSETS,ขาดทุนเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+I,11,9,6,08,MISC. LOSS-SHORT RECEIPT,ขาดทุนเบ็ดเตล็ด-เงินรับขาด,R,P
+I,11,9,6,09,MISC. LOSS-OTHERS,ขาดทุนเบ็ดเตล็ด-อื่น ๆ,R,P
+A,11,9,6,1,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+A,11,9,6,11,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+I,11,9,6,12,MISC. LOSS-PENALTY & SURCHARGE(RD),เบี้ยปรับเงินเพิ่ม (กรมสรรพากร),R,P
+I,11,9,6,13,MISC. LOSS-ADJUST FOR CIT,ขาดทุนเบ็ดเตล็ด-ปรับปรุงภาษีปลายปี,R,P
+I,11,9,6,14,MISC.LOSS-OBSOLETE,ขาดทุนเบ็ดเตล็ด-ตัดสินทรัพย์เสียหาย,R,P
+I,11,9,6,21,PROVISION OF INVENTORY,ประมาณการหนี้สินของสินค้า,R,P
+A,11,9,9,0,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+A,11,9,9,00,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+I,11,9,9,01,DEFERRED TAX INCOME,รายได้ภาษีเงินได้รอตัดบัญชี,R,P
+I,11,9,9,02,DEFERRED TAX EXPENSES-RETIREMENT BENEFIT,คชจ.ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตามก.ม.,R,P
+A,11,9,9,9,PROFTT AND LOSS,กำไร(ขาดทุน),R,P
+A,11,9,9,90,PROFIT AND LOSS,กำไร (ขาดทุน),R,P
+A,77,0,1,0,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,77,0,1,00,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,77,0,1,1,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,77,0,1,10,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,77,0,2,0,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+I,77,0,2,00,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+A,77,0,2,01,SAVING A/C (SCB),บัญชีออมทรัพย์-ธ.ไทยพาณิชย์,R,B
+A,77,0,2,02,SAVING A/C (UOB),บัญชีออมทรัพย-ธ.ยูโอบี,R,B
+A,77,0,2,03,SAVING A/C (SCB),บัญชีออมทรัพย์ ธ.ไทยพาณิชย์,R,B
+A,77,0,2,04,SAVING A/C (AAC),บัญชีออมทรัพย์ ธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,77,0,2,05,SAVING A/C (NFS),บัญชีออมทรัพย์-ธ.ธนชาติ,R,B
+A,77,0,2,06,SAVING A/C (TMB),บัญชีออมทรัพย์-ทหารไทย,R,B
+A,77,0,2,07,SAVING A/C (AYCL),บัญชีออมทรัพย์-กรุงศรี,R,B
+I,77,0,2,09,SAVING A/C MANAGEMENT,บัญชีออมทรัพย์ ผู้บริหาร,R,B
+A,77,0,2,1,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+I,77,0,2,10,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+A,77,0,2,11,CURRENT A/C (SCB),บัญชีกระแสรายวัน-ธ.ไทยพาณิชย์,R,B
+A,77,0,2,12,CURRENT A/C (UOB),บัญชีกระแสรายวัน ธ.ยูโอบี,R,B
+A,77,0,2,13,CURRENT A/C (SCB),บัญชีกระแสรายวัน-ธ.ไทยพาณิชย์,R,B
+A,77,0,2,14,CURRENT A/C (AAC),บัญชีกระแสรายวันธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,77,0,2,15,CURRENT A/C (NFS),บัญชีกระแสรายวัน-ธ.ธนชาติ,R,B
+A,77,0,2,16,CURRENT A/C (TMB),บัญชีกระแสรายวัน-ทหารไทย,R,B
+A,77,0,2,17,CURRENT A/C (AYCL),บัญชีกระแสรายวัน-กรุงศรี,R,B
+I,77,0,2,19,CURRENT A/C MANAGEMENT,บัญชีกระแสรายวัน ผู้บริหาร,R,B
+A,77,0,2,2,CASH IN BANKS-FIXED ACCOUNT,เงินฝากธนาคาร-บัญชีฝากประจำ,R,B
+I,77,0,2,20,FIXED ACCOUNT,บัญชีฝากประจำ,R,B
+A,77,0,2,21,FIXED-BBL-RAYONG,ประจำ-กรุงเทพ-ระยอง,R,B
+A,77,0,2,22,FIXED-SCB-RAYONG,ประจำ-ไทยพาณิชย์-ระยอง,R,B
+A,77,0,2,3,CASH IN BANKS-PROMISSORY NOTE,เงินฝากธนาคาร-ตั๋วสัญญาใช้เงิน,R,B
+A,77,0,2,35,PROMISSORY NOTE,ตั๋วสัญญาใช้เงิน,R,B
+A,77,0,2,5,CASH IN BANKS-CHEQUE ON HAND,เงินฝากธนาคาร-เช็คในมือ,R,B
+A,77,0,2,50,CHEQUE ON HAND,เช็คในมือ,R,B
+A,77,0,2,8,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,77,0,2,80,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,77,0,2,9,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,77,0,2,90,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,77,0,5,0,TRADE ACCOUNT RECEIVABLE,ลูกหนี้การค้า,R,B
+A,77,0,5,01,TRDE A/R-VEHICLE,ลูกหนี้การค้า-รถยนต์,R,B
+A,77,0,5,02,TRADE A/R-PARTS,ลูกหนี้การค้า-อะไหล่,R,B
+A,77,0,5,03,TRADE A/R-SERVICE,ลูกหนี้การค้า-บริการ,R,B
+I,77,0,5,04,TRADE A/R-ACCESSORY,ลูกหนี้การค้า-อุปกรณ์รถยนต์,R,B
+A,77,0,5,1,A/R MISCELLANEOUS,ลูกหนี้อื่นๆ,R,B
+A,77,0,5,11,A/R MISC.-REFUND FROM TIS,ลูกหนี้อื่นๆ-เงินได้คืนจากตรี TIS,R,B
+A,77,0,5,12,A/R MISC.- INTEREST,ลูกหนี้อื่น ๆ-ดอกเบี้ย,R,B
+A,77,0,5,13,A/R MISCELLANEOUS-VAT,ลูกหนี้อื่น ๆ-ภาษีมูลค่าเพิ่ม,R,B
+A,77,0,5,14,A/R MISCELLANEOUS-COMMISSION,ลูกหนี้อ่ืนๆ-คอมมิชชั่น,R,B
+A,77,0,5,15,A/R MISCELLANEOUS-CAMPAIGN FROM TIS,ลูกหนี้อื่นๆ-แคมเปญตรีเพชรฯ,R,B
+A,77,0,5,16,A/R MISCELLANEOUS-KICK BACK,ลูกหนี้อื่นๆ-เงินจ่ายคืน TIS,R,B
+A,77,0,5,19,A/R MISCELLANEOUS-OTHERS,ลูกหนี้อื่น ๆ-อื่น ๆ,R,B
+I,77,0,5,2,A/R-HIRE PURCHASE (CURRENT PORTION),ลูกหนี้เช่าซื้อ-ที่ถึงกำหนดภายในหนึ่งปี,R,B
+I,77,0,5,21,A/R HIRE PURCHASE (CURRENT)-TAS,ลูกหนี้เช่าซื้อ-ภายในหนึ่งปี-ทีเอเอส,R,B
+I,77,0,5,28,ALLOW.A/R HIRE PURCHASE (CURRENT)-TAS,ค่าเผื่อลูกหนี้เช่าซื้อ-ภายในหนึ่งปีTAS,R,B
+I,77,0,6,01,S-T LOAN-RELATED COMPANY,เงินให้กู้ระยะสั้น-บริษัทในเครือ,R,B
+A,77,0,7,0,INVENTORIES-BEGINNING,สินค้า-ต้นงวด,R,B
+A,77,0,7,01,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,77,0,7,02,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,77,0,7,04,INVENTORIES-BEGINNING-ACCESSORY,สินค้า-ต้นงวด-อุปกรณ์รถยนต์,R,B
+A,77,0,7,2,INVENTORIES-CURRENT,สินค้า-คงเหลือ,R,B
+A,77,0,7,21,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,77,0,7,22,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,77,0,7,24,INVENTORIES-CURRENT-ACCESSORY,สินค้าคงเหลือ-อุปกรณ์รถยนต์,R,B
+A,77,0,9,0,PREPAID EXPENSES,ค่าใช้จ่ายจ่ายล่วงหน้า,R,B
+A,77,0,9,09,PREPAID EXPENSES-OTHERS,ค่าใช้จ่ายจ่ายล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,77,0,9,1,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,77,0,9,11,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,77,0,9,12,"PIS-INCOME TAX 3%,5%,10%","เงินทดรองจ่าย-ภาษีหัก ณ ที่จ่าย 3%,5%,10",R,B
+A,77,0,9,13,PIS-INTERIM INCOME TAX,เงินทดรองจ่าย-ภาษีเงินได้ครึ่งปี,R,B
+A,77,0,9,14,PIS-ADVANCE MONEY,เงินทดรองจ่าย-เบิกล่วงหน้า,R,B
+I,77,0,9,15,PIS-THAI AUTO SALES,เงินทดรองจ่าย-ไทยออโต้เซลส์,R,B
+A,77,0,9,16,PIS-REGISTATION FEE,เงินทดรองจ่าย-ค่าจดทะเบียน,R,B
+A,77,0,9,17,PIS-RED PLATE DEPOSIT,เงินทดรองจ่าย-เงินมัดจำป้ายแดง,R,B
+I,77,0,9,19,PAYMENT IN SUSPENSE-OTHERS,เงินทดรองจ่าย-อื่น ๆ,R,B
+A,77,0,9,2,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+A,77,0,9,21,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+I,77,0,9,22,PAYMENT FOR OTHER-TIS,เงินจ่ายล่วงหน้า-ตรีเพชรฯ,R,B
+I,77,0,9,29,PAYMENT FOR OTHER-OTHERS,เงินจ่ายล่วงหน้าอื่น ๆ-อื่น ๆ,R,B
+A,77,0,9,3,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ ที่ยังไม่ครบกำหนด,R,B
+A,77,0,9,30,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ-ที่ยังไม่ครบกำหนด,R,B
+I,77,0,9,33,UNDUED PURCHASING VAT-SERVICE,ภาษีซื้อที่ยังไม่ครบกำหนด-บริการ,R,B
+I,77,0,9,35,UNDUED PURCHASING VAT-OPE.EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการดำเนิ,R,B
+I,77,0,9,36,UNDUED PURCHASING VAT-SALES EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการขาย,R,B
+I,77,0,9,37,UNDUED PURCHASING VAT-INTANGIBLE ASSETS,ภาษีซื้อที่ยังไม่ครบกำหนด-สินทรัพย์ไม่มี,R,B
+A,77,2,1,0,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+A,77,2,1,00,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+I,77,2,1,08,ACCUMULATED DEPRECIATION-BUILDING,ค่าเสื่อมราคาสะสม-อาคาร,R,B
+A,77,2,2,0,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+A,77,2,2,00,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+I,77,2,2,08,ACCUMULATED DEPRECIATION-STRUCTURE,ค่าเสื่อมราคาสะสม-สิ่งก่อสร้าง,R,B
+A,77,2,3,0,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+A,77,2,3,00,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+I,77,2,3,08,ACCUMULATED DEPRECIATION-MACHINERY&EQUIP,ค่าเสื่อมราคาสะสม-เครื่องมืออุปกรณ์,R,B
+A,77,2,4,0,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,77,2,4,00,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,77,2,4,08,ACCUMULATED DEPRECIATION-VEHICLES,ค่าเสื่อมราคาสะสม-รถยนต์,R,B
+A,77,2,5,0,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+A,77,2,5,00,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+I,77,2,5,08,ACCUMULATED DEPRE.-FURNITURE&FIXTURE,ค่าเสื่อมราคาสะสม-เครื่องตกแต่งสำนักงาน,R,B
+A,77,2,6,0,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,77,2,6,00,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,77,2,6,1,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+A,77,2,6,10,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+I,77,2,6,18,ACCUMULATED DEPRE.-LAND IMPROVEMENT,ค่าเสื่อมราคาสะสม-ส่วนปรับปรุงที่ดิน,R,B
+A,77,2,6,2,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+A,77,2,6,20,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+I,77,2,8,00,FIXED ASSETS-PENDING ACCOUNT,สินทรัพย์ถาวร-บัญชีพัก,R,B
+A,77,2,9,0,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+A,77,2,9,00,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+I,77,2,9,10,FURNITURE&FIXTURE (IN PROGRESS),เครื่องตกแต่งสำนักงาน (งานระหว่างทำ),R,B
+A,77,3,1,0,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+A,77,3,1,00,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+I,77,3,1,08,ACCUMULATED AMORTIZATION-LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์,R,B
+A,77,3,2,0,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,77,3,2,00,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+I,77,3,2,08,ACCUM.AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์คอมพิวเตอร,R,B
+A,77,3,3,0,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+A,77,3,3,00,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+I,77,3,3,08,ACCUM.AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่ายสะสม-ค่าสมาชิก,R,B
+A,77,3,4,0,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+A,77,3,4,00,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+I,77,3,4,08,ACCUMULATED AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่ายสะสม-ค่าสิทธิการเช่า,R,B
+I,77,3,5,00,INTANGIBLE FIXED ASSETS-GOODWILL,สินทรัพย์ไม่มีตัวตน-ค่าความนิยม,R,B
+I,77,3,5,08,ACCUMULATED AMORTIZATION-GOODWILL,ค่าตัดจำหน่ายสะสม-ค่าความนิยม,R,B
+A,77,3,9,0,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไมมีตัวตน-คาลิขสิทธิ์คอม,R,B
+A,77,3,9,00,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,77,4,1,0,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+A,77,4,1,00,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+I,77,4,1,01,GUARANTEE DEPOSITS-RESIDANCE,เงินมัดจำ-ค่าที่พักอาศัย,R,B
+I,77,4,1,02,GUARANTEE DEPOSITS-UTILITY,"เงินมัดจำ-ค่าปะปา,ไฟฟ้า",R,B
+I,77,4,1,03,GUARANTEE DEPOSITS-MEMBERSHIP,เงินมัดจำ-ค่าสมาชิก,R,B
+I,77,4,1,04,GUARANTEE DEPOSITS-SERVICE,เงินมัดจำ-ค่าบริการ,R,B
+I,77,4,1,05,GUARANTEE DEPOSITS-LAND,เงินมัดจำ-ค่าที่ดิน,R,B
+I,77,4,1,06,GUARANTEE DEPOSITS-RENTAL,เงินมัดจำ-ค่าเช่า,R,B
+I,77,4,1,07,GUARANTEE DEPOSITS-TELEPHONE&TELEGRAPH,"เงินมัดจำ-ค่าโทรศัพท์, ค่าโทรสาร",R,B
+I,77,4,1,09,GUARANTEE DEPOSITS-OTHERS,เงินมัดจำ-เรื่องอื่น ๆ,R,B
+I,77,4,2,01,OTHER L-T RECEIVABLE-HIRE PURCHASE,ลูกหนี้ระยะยาวอื่น ๆ-เช่าซื้อ,R,B
+I,77,4,2,1,OTHER L-T REC. (HIRE PURCHASE),ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,77,4,2,11,OTHER L-T REC. (CURRENT)-TAS,ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,77,4,3,01,DEFERRED TAX ASSET-GOODWILL,ส/ท ภาษีเงินได้รอตัดบัญชี-ค่าความนิยม,R,B
+I,77,4,3,02,DEFERRED TAX ASSET-RETIREMENT BENEFIT,ส/ท ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตาม กม.,R,B
+I,77,4,3,03,DEFERRED TAX ASSET-UNUSABLE INVENTORY,ส/ท ภาษีเงินได้รอตัดบัญชี-สินค้าล้าสมัย,R,B
+A,77,5,1,0,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,77,5,1,00,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,77,5,2,0,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,77,5,2,00,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,77,5,2,1,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,77,5,2,10,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,77,5,2,2,CURRENT PORTION MATURITIES OF L-T BORROW,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระภายใน1ปี,R,B
+A,77,5,2,20,CUR.PORTION MATURITIES OF LONGTERM BORRO,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระใน 1 ปี,R,B
+A,77,5,3,0,TRADE ACCOUNT PAYABLE,เจ้าหนี้การค้า,R,B
+A,77,5,3,01,TRADE ACCOUNT PAYABLE-VEHICLE,เจ้าหนี้การค้า-รถยนต์,R,B
+A,77,5,3,02,TRADE ACCOUNT PAYABLE-PARTS,เจ้าหนี้การค้า-อะไหล่,R,B
+A,77,5,3,03,TRADE ACCOUNT PAYABLE-SUBCONTRACTOR,เจ้าหนี้การค้า-ผู้รับเหมาช่วง,R,B
+I,77,5,3,04,TRADE ACCOUNT PAYABLE-ACCESSORY,เจ้าหนี้การค้า-อุปกรณ์รถยนต์,R,B
+I,77,5,3,05,TRADE ACCOUNT PAYABLE-HIRE PURCHASE,เจ้าหนี้การค้า-เช่าซื้อ,R,B
+A,77,5,3,5,ACCOUNT PAYABLE MISCELLANEOUS,เจ้าหนี้อื่น ๆ,R,B
+A,77,5,3,51,A/P MISC.-INTEREST,เจ้าหนี้อื่น ๆ,R,B
+A,77,5,3,53,A/P MISC.-VAT,เจ้าหนี้อื่น ๆ - สรรพากร,R,B
+A,77,5,3,55,A/P MISC.-OPERATING EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการดำเนินงาน,R,B
+A,77,5,3,56,A/P MISC.-SALES EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย,R,B
+A,77,5,3,57,A/P MISC.-FIXED ASSETS,เจ้าหนี้อื่น ๆ-สินทรัพย์ถาวร,R,B
+A,77,5,3,59,A/P MISC.-OTHERS,เจ้าหนี้อื่น ๆ-อื่น ๆ,R,B
+A,77,5,3,7,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,77,5,3,70,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,77,5,4,1,VAT PURCHASE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+A,77,5,4,10,VAT PURCHASE TAX,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+I,77,5,4,11,VAT PURCHASE TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ รถยนต์,R,B
+I,77,5,4,12,VAT PURCHASE TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อะไหล่,R,B
+I,77,5,4,13,VAT PURCHASE TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ บริการ,R,B
+I,77,5,4,14,VAT PURCHASE TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อุปกรณ์รถยนต์,R,B
+I,77,5,4,15,VAT PURCHASE TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการดำเนิน,R,B
+I,77,5,4,16,VAT PURCHASE TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการขาย,R,B
+I,77,5,4,17,VAT PURCHASE TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ สินทรัพย์ถาวร,R,B
+A,77,5,4,2,VAT SALES,ภาษีมูลค่าเพิ่ม-ภาษีขาย,R,B
+A,77,5,4,20,VAT SALES TAX,ภาษีมูลค่าเพิ่ม - ภาษีขาย,R,B
+I,77,5,4,21,VAT SALES TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีขาย รถยนต์,R,B
+I,77,5,4,22,VAT SALES TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีขาย อะไหล่,R,B
+I,77,5,4,23,VAT SALES TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีขาย บริการ,R,B
+I,77,5,4,24,VAT SALES TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีขาย อุปกรณ์รถยนต์,R,B
+I,77,5,4,25,VAT SALES TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการดำเนิน,R,B
+I,77,5,4,26,VAT SALES TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการขาย,R,B
+I,77,5,4,27,VAT SALES TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีขาย สินทรัพย์ถาวร,R,B
+A,77,5,7,1,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,77,5,7,10,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,77,5,7,2,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,77,5,7,20,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,77,5,7,3,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,77,5,7,30,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,77,5,7,8,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,77,5,7,80,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,77,5,7,9,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,77,5,7,90,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,77,5,8,0,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+I,77,5,8,00,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+A,77,5,8,01,DEPOSITS LIABILITIES-W/H TAX (PND.1),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1),R,B
+A,77,5,8,02,DEPOSITS LIABILITIES-W/H TAX (PND.3),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3),R,B
+A,77,5,8,03,DEPOSITS LIABILITIES-W/H TAX (PND.53),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.53),R,B
+A,77,5,8,04,DEPOSITS LIABILITIES-W/H TAX (PND.2),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.2),R,B
+A,77,5,8,1,DEPOSIT LIABILITY-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+A,77,5,8,10,DEPOSITS LIABILITIES-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+I,77,5,8,2,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+I,77,5,8,20,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+A,77,5,8,3,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,77,5,8,30,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,77,5,8,4,DEPOSITS LIABILITIES-INSTALLMENT,เงินฝาก-ค่างวดแรก,R,B
+A,77,5,8,40,DEPOSITS LIABILITIES-INSTALMENT,เงินฝาก-ค่างวด,R,B
+I,77,5,8,41,DEPOSITS LIABILITY-INSTALMENT(TAS),เงินฝาก-ค่างวด(ไทยออโต้เซลส์),R,B
+I,77,5,8,5,DEPOSIT LIABILITIES-HIRE PURCHASE,เงินฝาก-เช่าซื้อ,R,B
+I,77,5,8,51,DEPOSITS LIABILITIES-HIRE PURCHASE-TAS,เงินฝาก-เช่าซื้อ-ทีเอเอส,R,B
+A,77,5,8,6,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-ค่ามัดจำป้ายแดง,R,B
+A,77,5,8,60,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-เงินมัดจำป้ายแดง,R,B
+A,77,5,8,8,DEPOSIT LIABILITES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+A,77,5,8,80,DEPOSITS LIABILITIES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+I,77,5,8,81,DEPOSITS LIA.-W/H TAX (PND.1)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1)ตั้งพัก,R,B
+I,77,5,8,82,DEPOSITS LIA.-W/H TAX (PND.3)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3)ตั้งพัก,R,B
+I,77,5,8,83,DEPOSITS LIA.-W/H TAX (PND.53)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย(ภงด.53)ตั้งพัก,R,B
+I,77,5,8,85,DEPOSITS LIA.-HIRE PURCHASE SUSPENSE,เงินฝาก-เช่าซื้อ-ตั้งพัก,R,B
+A,77,5,8,9,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+A,77,5,8,90,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+I,77,5,9,1,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+I,77,5,9,10,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+A,77,5,9,2,UNDUED SALES VAT,ภาษีมูลค่าเพิ่ม-ขาย ที่ยังไม่ครบกำหนด,R,B
+A,77,5,9,20,OTHER CURRENT LIA.-UNDUED VAT SALES TAX,หนี้สินหมุนเวียนอื่นๆ-ภาษีขายที่ยังไม่คร,R,B
+A,77,5,9,3,ACCRUED EXPENSES,ค่าใช้จ่ายค้างจ่าย,R,B
+A,77,5,9,34,ACCRUED EXPENSE-SALES NEW VEHICLES,คชจ.ค้างจ่าย-ค่าใช้จ่ายในการขายรถใหม่,R,B
+A,77,5,9,4,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+I,77,5,9,40,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+A,77,5,9,41,DEFERRED INCOME FROM TIS,รายได้รอตัดบัญชีจาก ตรีเพชรฯ,R,B
+A,77,6,1,0,LONG-TERM BORROWING FROM BANK,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,77,6,1,00,LONG-TERM BORROWING,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,77,6,2,0,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+A,77,6,2,00,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+I,77,6,2,1,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,77,6,2,10,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,77,6,2,11,LONG-TERM PAYABLE-HIRE PURCHASE-TAS,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,77,6,2,20,L-T PAYABLE-LEGAL SEVERANACE PAYMENT,หนี้สินระยะยาว-เงินชดเชยตามกฎหมาย,R,B
+A,77,7,1,0,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+A,77,7,1,00,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+I,77,7,2,1,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+I,77,7,2,10,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+A,77,7,3,0,RESERVE,เงินสำรอง,R,B
+A,77,7,3,00,RESERVE,เงินสำรอง,R,B
+I,77,7,3,01,LEGAL RESERVE,เงินสำรองตามกฎหมาย,R,B
+I,77,7,3,02,GENERAL RESERVE,เงินสำรองทั่วไป,R,B
+A,77,7,4,0,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,77,7,4,00,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,77,7,5,0,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,77,7,5,00,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,77,8,1,0,SALES,ขาย,R,P
+A,77,8,1,01,SALES-VEHICLES,ขาย-รถยนต์,R,P
+A,77,8,1,02,SALES-PARTS,ขาย-อะไหล่,R,P
+A,77,8,1,03,SALES-SERVICE,ขาย-บริการ,R,P
+I,77,8,1,04,SALES-ACCESSORIES,ขาย-อุปกรณ์รถยนต์,R,P
+A,77,8,4,0,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,77,8,4,00,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,77,8,5,0,INTEREST INCOME,ดอกเบี้ยรับ,R,P
+A,77,8,5,00,INTEREST INCOME,ดอกเบี้ยรับ,R,B
+I,77,8,5,01,INTEREST INCOME-DEPOSIT,ดอกเบี้ยรับ-เงินฝาก,R,P
+I,77,8,5,02,INTEREST INCOME-FROM RELATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทที่เกี่ยวข้อ,R,P
+I,77,8,5,03,INTEREST INCOME-AFFILIATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทในเครือ,R,P
+A,77,8,6,0,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+I,77,8,6,00,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+A,77,8,6,03,MISC.PROFIT-KICKBACK FROM TIS,กำไรเบ็ดเตล็ด-เงินจ่ายคืนตรีเพชรฯ,R,P
+A,77,8,6,04,MISC.PROFIT-COMMISSION,กำไรเบ็ดเตล็ด-คอมมิชชั่น,R,P
+A,77,8,6,05,MISC.PROFIT-OPERATING EXPENSES,กำไรเบ็ดเตล็ด-คชจ.ในการบริหาร,R,P
+A,77,8,6,06,MISC.PROFIT-CAMPAIGN FROM TIS,กำไรเบ็ดเตล็ด-จากตรีเพชร ฯ,R,P
+A,77,8,6,07,MISC.PROFIT-SALES FIXED ASSETS,กำไรเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+A,77,8,6,08,MISC.PROFIT-OVER RECEIPT,กำไรเบ็ดเตล็ด-เงินรับเกิน,R,P
+A,77,8,6,09,MISC.PROFIT-OTHERS,กำไรเบ็ดเตล็ด-อื่นๆ,R,P
+A,77,9,1,0,COST OF GOOD SOLD-BB INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าต้นงวด,R,P
+A,77,9,1,01,COGS BB INVENTORY *VEHICLE*,ต้นทุนสินค้า-สินค้าต้นงวด *รถยนต์*,R,P
+A,77,9,1,02,COGS BB INVENTORY *PARTS*,ต้นทุนสินค้า-สินค้าต้นงวด *อะไหล่*,R,P
+I,77,9,1,04,COGS BB INVENTORY *ACCESSORY*,ต้นทุนสินค้า-สินค้าต้นงวด *อุปกรณ์,R,P
+A,77,9,1,1,COST OF GOODS SOLD-PURCHASE,ต้นทุนสินค้าที่ขาย-ซื้อ,R,P
+A,77,9,1,11,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-*รถยนต์*,R,P
+A,77,9,1,12,COGS- *PARTS*,ต้นทุนสินค้าที่ขาย- *อะไหล่*,R,P
+A,77,9,1,13,COGS- *SUBCONTRACTOR*,ต้นทุนสินค้าที่ขาย-*ผู้รับเหมาช่วง*,R,P
+I,77,9,1,14,COGS-*ACCESSORY*,ต้นทุนสินค้าที่ขาย-*อุปกรณ์รถยนต์*,R,P
+A,77,9,1,2,COST OF GOOD SOLD-CURRENT INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ,R,P
+A,77,9,1,21,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*รถยนต์*,R,P
+A,77,9,1,22,COGS-*PARTS*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อะไหล่*,R,P
+I,77,9,1,24,COGS- *ACCESSORY*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อุปกรณ์,R,P
+A,77,9,1,5,COST OF GOOD SOLD-LABOUR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,77,9,1,50,COGS-LABOR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,77,9,1,6,COST OF GOOD SOLD-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,77,9,1,60,COGS-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,77,9,2,0,OPERATING EXPENSES-PERSONAL EXPENSES,ค่าใช้จ่ายในการดำเนินงาน-คชจ.ส่วนพนักงาน,R,P
+A,77,9,2,01,EMPLOYEE SALARIES,เงินเดือนพนักงาน,R,P
+A,77,9,2,02,EMPLOYEE BONUS,โบนัสพนักงาน,R,P
+A,77,9,2,03,OVERTIME ALLOWANCE,ค่าทำงานล่วงเวลา,R,P
+A,77,9,2,04,FUND EXPENSES,ค่าใช้จ่ายกองทุน,R,P
+A,77,9,2,05,INCENTIVE,ค่าตอบแทน,R,P
+A,77,9,2,06,RECRUITMENT,ค่าใช้จ่ายรับสมัครงาน,R,P
+A,77,9,2,07,TRAINING,ค่าอบรมในประเทศ,R,P
+A,77,9,2,08,WELFARE FACILITIES,ค่าใช้จ่ายสวัสดิการ,R,P
+A,77,9,2,1,OPERATING EXPENSES-DEPRECIATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+A,77,9,2,11,OPERATION EXPENSES-DEPRECIATION,ค่าใข้จ่ายในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+I,77,9,2,12,DEPRECIATION-STRUCTURE,ค่าเสื่อมราคา-สิ่งก่อสร้าง,R,P
+I,77,9,2,13,DEPRECIATION-MACHINERY&EQUIPMENT,ค่าเสื่อมราคา-เครื่องจักรและอุปกรณ์,R,P
+I,77,9,2,14,DEPRECIATION-VEHICLE,ค่าเสื่อมราคา-รถยนต์,R,P
+I,77,9,2,15,DEPRECIATION-FURNITURE&FIXTURE,ค่าเสื่อมราคา-เครื่องตกแต่งสำนักงาน,R,P
+I,77,9,2,16,DEPRECIATION-LAND IMPROVEMENT,ค่าเสื่อมราคา-ส่วนปรับปรุงที่ดิน,R,P
+A,77,9,2,2,OPERATING EXPENSE-AMORTIZATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+A,77,9,2,21,OPERATING EXPENSES-AMORTIZATION,ค่าใช้จ่ายในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+I,77,9,2,22,AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่าย-ค่าลิขสิทธิ์โปรแกรม,R,P
+I,77,9,2,23,AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่าย-ค่าสมาชิก,R,P
+I,77,9,2,24,AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่าย-สิทธิการเช่า,R,P
+I,77,9,2,25,AMORTIZATION-GOODWILL,ค่าตัดจำหน่าย-ค่าความนิยม,R,P
+A,77,9,2,3,OPEARTING EXPENSE-FACILITIES EXPENSE,คชจ.ในการดำเนินงาน-ค่าสาธารณูปโภค,R,P
+A,77,9,2,31,RENTAL&SERVICE,ค่าเช่าและบริการ,R,P
+A,77,9,2,32,FACILITIES EXPENSES,ค่าสาธารณูปโภค,R,P
+A,77,9,2,33,COMMUNICATION,ค่าโทรคมนาคม,R,P
+A,77,9,2,34,CAR EXPENSES-OFFICE CAR,คชจ.เกี่ยวกับรถยนต์-รถบริษัท,R,P
+A,77,9,2,35,INSURANCE EXPENSES,ค่าประกันภัย,R,P
+A,77,9,2,36,TAX EXPENSES,ค่าภาษี,R,P
+A,77,9,2,4,OPERATING EXPENSE-OFFICE EXPENSES,คชจ.ในการดำเนินงาน-ค่าใช้จ่ายสำนักงาน,R,P
+A,77,9,2,40,STATIONERY,ค่าเครื่องเขียนและอุปกรณ์,R,P
+A,77,9,2,41,PUBLICATIONS&COPY CHARGE,ค่าสิ่งพิมพ์และค่าถ่ายเอกสาร,R,P
+A,77,9,2,42,COMPUTER EXPENSES,คชจ.เกี่ยวกับคอมพิวเตอร์,R,P
+A,77,9,2,43,CONFERENCE,คชจ.ในการประชุม,R,P
+A,77,9,2,44,TRAVELLING EXPENSES,คชจ.ในการเดินทาง,R,P
+A,77,9,2,45,ENTERTAINMENT&DONATION,ค่ารับรอง&เงินบริจาค,R,P
+A,77,9,2,46,MEMBERSHIP DUES,ค่าธรรมเนียมสมาชิก,R,P
+A,77,9,2,47,SUNDRIES EXPENSES,ค่าใช้จ่ายเบ็ดเตล็ด,R,P
+I,77,9,2,48,BUSINESS COOPERATIONS,คชจ.ในการประสานงาน,R,P
+A,77,9,3,0,SALE EXPENSES-ADVERTISING,คชจ.ในการขาย-โฆษณา,R,P
+A,77,9,3,01,MEDIA,ค่าสื่อโฆษณา,R,P
+A,77,9,3,02,AD MATERIALS,ค่าวัสดุโฆษณา,R,P
+A,77,9,3,09,OTHERS ADVERTISING,ค่าใช้จ่ายโฆษณาอื่น ๆ,R,P
+A,77,9,3,1,SALES EXPENSE-SALES PROMOTION,คชจ.ในการขาย-ส่งเสริมการขาย,R,P
+A,77,9,3,11,SALES PROMOTION-CAMPAIGN FROM TIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญ TIS,R,P
+A,77,9,3,12,SALES PROMOTION-FREE ACCESSORRIES,ค่าส่งเสริมการขายรถใหม่-ของแถม,R,P
+A,77,9,3,13,SALES PROMOTION-SPECIAL CAMPAIGN FROMTIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญพิเศษTIS,R,P
+A,77,9,3,14,SALES PROMOTION (COMPANY),ค่าส่งเสริมการขายรถใหม่-โดยบริษัท,R,P
+A,77,9,3,17,SALES TRAINING,ค่าฝึกอบรม,R,P
+A,77,9,3,18,PREMIUM,ค่าของพรีเมี่ยม,R,P
+A,77,9,3,19,OTHERS SALES PROMOTION,ค่าใช้จ่ายส่งเสริมการขายอื่น ๆ,R,P
+A,77,9,3,2,SALE EXPENSES-CUSTOMER ACTIVITES,คชจ.ในการขาย-กิจกรรมลูกค้า,R,P
+A,77,9,3,21,SALES EXPENSES-CUSTOMER ACTIVITIES,ค่าใช้จ่ายในการขาย-กิจกรรมลูกค้า,R,P
+I,77,9,3,22,PUBLIC RELATIONS,ค่าประชาสัมพันธ์,R,P
+I,77,9,3,29,CUSTOMER ACTIVITIES,ค่ากิจกรรมลูกค้า,R,P
+A,77,9,3,3,SALES EXPENSES- AWARD,คชจ.ในการขาย-เงินรางวัล,R,P
+A,77,9,3,31,SALES EXPENSES-AWARD,ค่าใช้จ่ายในการขาย-เงินรางวัล,R,P
+I,77,9,3,32,SALESMAN INCENTIVE,ค่ารางวัลเซลส์แมน,R,P
+I,77,9,3,39,OTHERS AWARD,ค่ารางวัลอื่น ๆ,R,P
+A,77,9,3,4,SALE EXPENSES-NEW VEHICLES,คชจ.ในการขาย-การออกรถใหม่,R,P
+A,77,9,3,41,NEW VHC-REGISTRATION CHARGE,คชจ.ในการจดทะเบียนรถใหม่,R,P
+A,77,9,3,42,NEW VHC-INSPECTION CHARGE,คชจ.ในการตรวจสภาพรถใหม่,R,P
+A,77,9,3,43,NEW VHC-INSURANCE PREMIUM,ค่าเบี้ยประกันภัยรถใหม่,R,P
+A,77,9,3,44,NEW VHC-FUEL CHARGE,ค่าน้ำมัน,R,P
+A,77,9,3,45,SPECIAL TRANSPORTAION CHARGE,ค่าขนส่งพิเศษ,R,P
+A,77,9,3,46,REPAIRING CHARGE,ค่าซ่อมแซม,R,P
+A,77,9,3,47,L/G FEE,ค่าใช้จ่ายในการออก L/G,R,P
+A,77,9,3,48,PREVENTIVE MAINTENANCE,ค่าบำรุงรักษา,R,P
+A,77,9,3,49,OTHERS,ค่าใช้จ่ายในการออกรถใหม่อื่น ๆ,R,P
+A,77,9,3,5,SALE EXPENSES-SEVICE CENTER&SHOWROOM,คชจ.ในการขาย-โรงซ่อมและโชว์รูม,R,P
+A,77,9,3,51,SALE EXPENSES-SEVICE CENTER&SHOWROOM,ค่าใช้จ่ายในการขาย-โรงซ่อมและโชว์รูม,R,P
+I,77,9,3,52,LOGO TOWER,ค่าใช้จ่ายป้ายโลโก้,R,P
+I,77,9,3,53,REPARING VEHICLES,ค่าซ่อมแซม,R,P
+I,77,9,3,54,SUPPLY USED,ค่าวัสดุสิ้นเปลือง,R,P
+I,77,9,3,55,TRANSPORTATION CHG.-PARTS,ค่าขนส่ง-อะไหล่,R,P
+I,77,9,3,56,FACTORY EQUIPMENT,ค่าวัสดุอุปกรณ์ (ในโรงซ่อม),R,P
+I,77,9,3,57,MOBILE SERVICE,คชจ.ในการซ่อมนอกสถานที่,R,B
+I,77,9,3,59,OTHERS EXPENSES-WORKSHOP,ค่าใช้จ่ายในการขายอื่น ๆ ในโรงซ่อม,R,P
+A,77,9,3,6,SALES EXPENSES-SALES DOCUMENT,ค่าใช้จ่ายในการขาย-เอกสารการขาย,R,P
+A,77,9,3,61,DOCUMENT FOR SALES,เอกสารในการขาย-เอกสารในการขาย,R,P
+A,77,9,3,7,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+A,77,9,3,71,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+I,77,9,3,72,SPECIAL CLAIM,เคลมพิเศษ,R,P
+I,77,9,3,73,CLAIM COUPON-TIS,เคลม-คูปอง ตรีเพชรฯ,R,P
+A,77,9,5,0,INTEREST EXPENSES,ดอกเบี้ยจ่าย,R,P
+A,77,9,5,01,INTEREST EXPENSEE,ดอกเบี้ยจ่าย,R,P
+I,77,9,5,02,INTEREST EXP.-BORROWING FROM RELATED COM,ดอกเบี้ยจ่าย-เงินกู้จากบริษัทที่เกี่ยวข้,R,B
+A,77,9,6,0,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,77,9,6,00,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+A,77,9,6,05,MISC. LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,77,9,6,06,MISC. LOSS-SALES EXPENSES,ขาดทุนเบ็ดเตล็ด-ค่าใช้จ่ายในการขาย,R,P
+I,77,9,6,07,MISC. LOSS-SALES FIXED ASSETS,ขาดทุนเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+I,77,9,6,08,MISC. LOSS-SHORT RECEIPT,ขาดทุนเบ็ดเตล็ด-เงินรับขาด,R,P
+I,77,9,6,09,MISC. LOSS-OTHERS,ขาดทุนเบ็ดเตล็ด-อื่น ๆ,R,P
+A,77,9,6,1,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+A,77,9,6,11,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+I,77,9,6,12,MISC. LOSS-PENALTY & SURCHARGE(RD),เบี้ยปรับเงินเพิ่ม (กรมสรรพากร),R,P
+I,77,9,6,13,MISC. LOSS-ADJUST FOR CIT,ขาดทุนเบ็ดเตล็ด-ปรับปรุงภาษีปลายปี,R,P
+I,77,9,6,14,MISC.LOSS-OBSOLETE,ขาดทุนเบ็ดเตล็ด-ตัดสินทรัพย์เสียหาย,R,P
+I,77,9,6,21,PROVISION OF INVENTORY,ประมาณการหนี้สินของสินค้า,R,P
+A,77,9,9,0,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+A,77,9,9,00,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+I,77,9,9,01,DEFERRED TAX INCOME,รายได้ภาษีเงินได้รอตัดบัญชี,R,P
+I,77,9,9,02,DEFERRED TAX EXPENSES-RETIREMENT BENEFIT,คชจ.ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตามก.ม.,R,P
+A,77,9,9,9,PROFTT AND LOSS,กำไร(ขาดทุน),R,P
+A,77,9,9,90,PROFIT AND LOSS,กำไร (ขาดทุน),R,P
+A,88,0,1,0,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,88,0,1,00,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,88,0,1,1,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,88,0,1,10,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,88,0,2,0,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+A,88,0,2,02,SAVING ACCOUNTS-MANAGEMENT,เงินฝากออมทรัพย์-ผู้บริหาร,R,B
+A,88,0,2,03,SAVING ACCOUNTS-MANAGEMENT,เงินฝากออมทรัพย์-ผู้บริหาร,R,B
+A,88,0,2,09,SAVING ACCOUNTS-MANAGEMENT,เงินฝากออมทรัพย์-ผู้บริหาร,R,B
+A,88,0,2,1,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+A,88,0,2,19,CIB-CURRENT ACCOUNT-MANAGEMENT,บัญชีกระแสรายวัน ผู้บริหาร,R,B
+A,88,0,2,2,,เงินฝากธนาคาร-บัญชีฝากประจำ,R,B
+A,88,0,2,28,,เงินฝากธนาคาร-บัญชีฝากประจำ,R,B
+A,88,0,2,3,CASH IN BANKS-PROMISSORY NOTE,เงินฝากธนาคาร-ตั๋วแลกเงิน,R,B
+A,88,0,2,39,B/E-NFS-RAYONG,ตั๋วแลกเงิน-ธนชาต-ระยอง,R,B
+A,88,0,2,8,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,88,0,2,89,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,88,0,5,1,A/R MISC.-OTHERS,ลูกหนี้อื่นๆ-เงินกู้ยืมพนักงาน,R,B
+A,88,0,5,18,A/R MISC.OTHERS,ลูกหนี้อื่นๆ-เงินกู้ยืมพนักงาน,R,B
+A,88,0,5,19,A/R MISC.-OTHERS,ลูกหนี้อื่นๆ-เงินกู้ยืม RIS,R,B
+A,88,0,9,1,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,88,0,9,11,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,88,0,9,12,,เงินทดรองจ่าย,R,B
+A,88,0,9,16,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,88,2,6,00,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,88,5,3,5,ACCOUNT PAYABLE MISCELLANEOUS,เจ้าหนี้อื่นๆ,R,B
+A,88,5,3,59,A/P MISC.-SALE EXPENSES,เจ้าหนี้อื่นๆ-ค่าใช้จ่ายในการขาย,R,B
+A,88,5,8,2,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+A,88,5,8,20,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+A,88,5,8,6,DEPOSITS LIABILITIES-ADDITIONAL COST,เงินฝาก-ค่าต่อเติมตัวรถ,R,B
+A,88,5,8,60,DEPOSITS LIABILITIES-ADDITIONAL COST,เงินฝาก-ค่าต่อเติมตัวรถ,R,B
+A,88,5,8,7,DEPOSISTS LIABILITIED-OTHER,"เงินฝาก-มัดจำชุดจดทะเบียน,แจ้งย้าย",R,B
+A,88,5,8,70,DEPOSITS LIABILITIES-OTHER,เงินฝาก-อื่นๆ,R,B
+I,88,5,8,8,DEPOSITS LIABILITIES-PARTS,เงินฝาก-เงินมัดจำอะไหล่,R,B
+I,88,5,8,80,DEPOSITS LIABILITIES-PARTS,เงินฝาก-เงินมัดจำอะไหล่,R,B
+A,88,7,4,00,RETAINED EARNING B/F,กำไรสะสมยกมา,R,B
+A,88,7,5,00,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,88,8,5,0,INTEREST INCOME,ดอกเบี้ยรับ,R,P
+A,88,8,5,09,INTEREST INCOME,ดอกเบี้ยรับ,R,P
+A,88,8,6,0,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,B
+A,88,8,6,09,MISC.PROFIT-OTHERS,กำไรเบ็ดเตล็ด-อื่นๆ,R,P
+A,88,9,2,0,OPERATING EXPENSE-PERSONAL EXPENES,ค่าใช้จ่าดำเนินงาน-ส่วนพนักงาน,R,P
+A,88,9,2,01,EMPLOYEE SALARIES-THAI STAFF,เงินเดือน-พนักงานไทย,R,P
+A,88,9,2,3,INSURANCE PREMIUM-OFFICE CAR,ค่าประกันภัย-รถยนต์,R,P
+A,88,9,2,35,INSURANCE PREMIUM-OFFICE CAR,ค่าประกันภัย-รถยนต์,R,P
+A,88,9,2,4,SUNDRIES EXPENSES,ค่าใช้จ่ายเบ็ดเตล็ด,R,P
+A,88,9,2,47,SUNDRIES EXPENSES,ค่าใช้จ่ายเบ็ดเตล็ด,R,P
+A,88,9,3,2,SALE EXPENSES-CUSTOMER ACTIVITIES,ค่าใช้จ่ายในการขาย-กิจกรรมลูกค้า,R,P
+A,88,9,3,29,CUSTOMER ACTIVITIES-BOOTH,ค่ากิจกรรมลูกค้า-ออกบูธ,R,P
+A,88,9,9,90,PROFIT AND LOSS,กำไร (ขาดทุน),R,P
+A,99,0,1,0,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,99,0,1,00,CASH ON HAND-CASH ON HAND,เงินสดในมือ-เงินสดในมือ,R,B
+A,99,0,1,1,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,99,0,1,10,CASH ON HAND-PETTY CASH,เงินสดในมือ-เงินสดย่อย,R,B
+A,99,0,2,0,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+I,99,0,2,00,CASH IN BANKS-SAVING ACCOUNT,เงินฝากธนาคาร-บัญชีออมทรัพย์,R,B
+A,99,0,2,01,SAVING A/C (BBL),บัญชีออมทรัพย์-ธ.กรุงเทพฯ,R,B
+A,99,0,2,02,SAVING A/C (UOB),บัญชีออมทรัพย-ธ.ยูโอบี,R,B
+A,99,0,2,03,SAVING A/C (SCB),บัญชีออมทรัพย์ ธ.ไทยพาณิชย์,R,B
+A,99,0,2,04,SAVING A/C (AAC),บัญชีออมทรัพย์ ธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,99,0,2,05,SAVING A/C (NFS),บัญชีออมทรัพย์-ธ.ธนชาติ,R,B
+A,99,0,2,06,SAVING A/C (TMB),บัญชีออมทรัพย์-ทหารไทย,R,B
+A,99,0,2,07,SAVING A/C (AYCL),บัญชีออมทรัพย์-กรุงศรี,R,B
+I,99,0,2,09,SAVING A/C MANAGEMENT,บัญชีออมทรัพย์ ผู้บริหาร,R,B
+A,99,0,2,1,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+I,99,0,2,10,CASH IN BANKS-CURRENT ACCOUNT,เงินฝากธนาคาร-บัญชีกระแสรายวัน,R,B
+A,99,0,2,11,CURRENT A/C (BBL),บัญชีกระแสรายวัน-ธ.กรุงเทพ,R,B
+A,99,0,2,12,CURRENT A/C (UOB),บัญชีกระแสรายวัน ธ.ยูโอบี,R,B
+A,99,0,2,13,CURRENT A/C (SCB),บัญชีกระแสรายวัน-ธ.ไทยพาณิชย์,R,B
+A,99,0,2,14,CURRENT A/C (AAC),บัญชีกระแสรายวันธ.เพื่อการเกษตรและสหกรณ์,R,B
+A,99,0,2,15,CURRENT A/C (NFS),บัญชีกระแสรายวัน-ธ.ธนชาติ,R,B
+A,99,0,2,16,CURRENT A/C (TMB),บัญชีกระแสรายวัน-ทหารไทย,R,B
+A,99,0,2,17,CURRENT A/C (AYCL),บัญชีกระแสรายวัน-กรุงศรี,R,B
+I,99,0,2,19,CURRENT A/C MANAGEMENT,บัญชีกระแสรายวัน ผู้บริหาร,R,B
+A,99,0,2,2,CASH IN BANKS-FIXED ACCOUNT,เงินฝากธนาคาร-บัญชีฝากประจำ,R,B
+I,99,0,2,20,FIXED ACCOUNT,บัญชีฝากประจำ,R,B
+A,99,0,2,21,FIXED-BBL-RAYONG,ประจำ-กรุงเทพ-ระยอง,R,B
+A,99,0,2,22,FIXED-UOB-RAYONG,ประจำ-ยูโอบี-ระยอง,R,B
+A,99,0,2,3,CASH IN BANKS-PROMISSORY NOTE,เงินฝากธนาคาร-ตั๋วสัญญาใช้เงิน,R,B
+A,99,0,2,35,PROMISSORY NOTE,ตั๋วสัญญาใช้เงิน,R,B
+A,99,0,2,5,CASH IN BANKS-CHEQUE ON HAND,เงินฝากธนาคาร-เช็คในมือ,R,B
+A,99,0,2,50,CHEQUE ON HAND,เช็คในมือ,R,B
+A,99,0,2,8,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,99,0,2,80,CHEQUE IN TRANSIT,เช็คระหว่างทาง,R,B
+A,99,0,2,9,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,99,0,2,90,CASH TRANSFER,เงินสดโอนบัญชีธนาคาร,R,B
+A,99,0,5,0,TRADE ACCOUNT RECEIVABLE,ลูกหนี้การค้า,R,B
+A,99,0,5,01,TRDE A/R-VEHICLE,ลูกหนี้การค้า-รถยนต์,R,B
+A,99,0,5,02,TRADE A/R-PARTS,ลูกหนี้การค้า-อะไหล่,R,B
+A,99,0,5,03,TRADE A/R-SERVICE,ลูกหนี้การค้า-บริการ,R,B
+I,99,0,5,04,TRADE A/R-ACCESSORY,ลูกหนี้การค้า-อุปกรณ์รถยนต์,R,B
+A,99,0,5,1,A/R MISCELLANEOUS,ลูกหนี้อื่นๆ,R,B
+A,99,0,5,11,A/R MISC.-REFUND FROM TIS,ลูกหนี้อื่นๆ-เงินได้คืนจากตรี TIS,R,B
+A,99,0,5,12,A/R MISC.- INTEREST,ลูกหนี้อื่น ๆ-ดอกเบี้ย,R,B
+A,99,0,5,13,A/R MISCELLANEOUS-VAT,ลูกหนี้อื่น ๆ-ภาษีมูลค่าเพิ่ม,R,B
+A,99,0,5,14,A/R MISCELLANEOUS-COMMISSION,ลูกหนี้อ่ืนๆ-คอมมิชชั่น,R,B
+A,99,0,5,15,A/R MISCELLANEOUS-CAMPAIGN FROM TIS,ลูกหนี้อื่นๆ-แคมเปญตรีเพชรฯ,R,B
+A,99,0,5,16,A/R MISCELLANEOUS-KICK BACK,ลูกหนี้อื่นๆ-เงินจ่ายคืน TIS,R,B
+A,99,0,5,19,A/R MISCELLANEOUS-OTHERS,ลูกหนี้อื่น ๆ-อื่น ๆ,R,B
+I,99,0,5,2,A/R-HIRE PURCHASE (CURRENT PORTION),ลูกหนี้เช่าซื้อ-ที่ถึงกำหนดภายในหนึ่งปี,R,B
+I,99,0,5,21,A/R HIRE PURCHASE (CURRENT)-TAS,ลูกหนี้เช่าซื้อ-ภายในหนึ่งปี-ทีเอเอส,R,B
+I,99,0,5,28,ALLOW.A/R HIRE PURCHASE (CURRENT)-TAS,ค่าเผื่อลูกหนี้เช่าซื้อ-ภายในหนึ่งปีTAS,R,B
+I,99,0,6,01,S-T LOAN-RELATED COMPANY,เงินให้กู้ระยะสั้น-บริษัทในเครือ,R,B
+A,99,0,7,0,INVENTORIES-BEGINNING,สินค้า-ต้นงวด,R,B
+A,99,0,7,01,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,99,0,7,02,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,99,0,7,04,INVENTORIES-BEGINNING-ACCESSORY,สินค้า-ต้นงวด-อุปกรณ์รถยนต์,R,B
+A,99,0,7,2,INVENTORIES-CURRENT,สินค้า-คงเหลือ,R,B
+A,99,0,7,21,INVENTORIES-VEHICLES,สินค้า-รถยนต์,R,B
+A,99,0,7,22,INVENTORIES-PARTS,สินค้า-อะไหล่,R,B
+I,99,0,7,24,INVENTORIES-CURRENT-ACCESSORY,สินค้าคงเหลือ-อุปกรณ์รถยนต์,R,B
+A,99,0,9,0,PREPAID EXPENSES,ค่าใช้จ่ายจ่ายล่วงหน้า,R,B
+A,99,0,9,09,PREPAID EXPENSES-OTHERS,ค่าใช้จ่ายจ่ายล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,99,0,9,1,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,99,0,9,11,PAYMENT IN SUSPENSE,เงินทดรองจ่าย,R,B
+A,99,0,9,12,"PIS-INCOME TAX 3%,5%,10%","เงินทดรองจ่าย-ภาษีหัก ณ ที่จ่าย 3%,5%,10",R,B
+A,99,0,9,13,PIS-INTERIM INCOME TAX,เงินทดรองจ่าย-ภาษีเงินได้ครึ่งปี,R,B
+A,99,0,9,14,PIS-ADVANCE MONEY,เงินทดรองจ่าย-เบิกล่วงหน้า,R,B
+I,99,0,9,15,PIS-THAI AUTO SALES,เงินทดรองจ่าย-ไทยออโต้เซลส์,R,B
+A,99,0,9,16,PIS-REGISTATION FEE,เงินทดรองจ่าย-ค่าจดทะเบียน,R,B
+A,99,0,9,17,PIS-RED PLATE DEPOSIT,เงินทดรองจ่าย-เงินมัดจำป้ายแดง,R,B
+I,99,0,9,19,PAYMENT IN SUSPENSE-OTHERS,เงินทดรองจ่าย-อื่น ๆ,R,B
+A,99,0,9,2,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+A,99,0,9,21,PAYMENT FOR OTHER,เงินจ่ายล่วงหน้าอื่นๆ,R,B
+I,99,0,9,22,PAYMENT FOR OTHER-TIS,เงินจ่ายล่วงหน้า-ตรีเพชรฯ,R,B
+I,99,0,9,29,PAYMENT FOR OTHER-OTHERS,เงินจ่ายล่วงหน้าอื่น ๆ-อื่น ๆ,R,B
+A,99,0,9,3,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ ที่ยังไม่ครบกำหนด,R,B
+A,99,0,9,30,UNDUED PURCHASING VAT,ภาษีมูลค่าเพิ่ม-ซื้อ-ที่ยังไม่ครบกำหนด,R,B
+I,99,0,9,33,UNDUED PURCHASING VAT-SERVICE,ภาษีซื้อที่ยังไม่ครบกำหนด-บริการ,R,B
+I,99,0,9,35,UNDUED PURCHASING VAT-OPE.EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการดำเนิ,R,B
+I,99,0,9,36,UNDUED PURCHASING VAT-SALES EXP.,ภาษีซื้อที่ยังไม่ครบกำหนด-คชจ.ในการขาย,R,B
+I,99,0,9,37,UNDUED PURCHASING VAT-INTANGIBLE ASSETS,ภาษีซื้อที่ยังไม่ครบกำหนด-สินทรัพย์ไม่มี,R,B
+A,99,2,1,0,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+A,99,2,1,00,TANGIBLE FIXED ASSETS-BUILDING,สินทรัพย์ที่มีตัวตน-อาคาร,R,B
+I,99,2,1,08,ACCUMULATED DEPRECIATION-BUILDING,ค่าเสื่อมราคาสะสม-อาคาร,R,B
+A,99,2,2,0,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+A,99,2,2,00,TANGIBLE FIXED ASSETS-STRUCTURE,สินทรัพย์ที่มีตัวตน-สิ่งก่อสร้าง,R,B
+I,99,2,2,08,ACCUMULATED DEPRECIATION-STRUCTURE,ค่าเสื่อมราคาสะสม-สิ่งก่อสร้าง,R,B
+A,99,2,3,0,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+A,99,2,3,00,TANGIBLE FIXED ASSETS-MACHINERY&EQUIPMEN,สินทรัพย์ที่มีตัวตน-เครื่องมืออุปกรณ์,R,B
+I,99,2,3,08,ACCUMULATED DEPRECIATION-MACHINERY&EQUIP,ค่าเสื่อมราคาสะสม-เครื่องมืออุปกรณ์,R,B
+A,99,2,4,0,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,99,2,4,00,TANGIBLE FIXED ASSETS-VEHICLES,สินทรัพย์ที่มีตัวตน-รถยนต์,R,B
+A,99,2,4,08,ACCUMULATED DEPRECIATION-VEHICLES,ค่าเสื่อมราคาสะสม-รถยนต์,R,B
+A,99,2,5,0,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+A,99,2,5,00,TANGIBLE FIXED ASSETS-FURNITURE&FIXTURE,สินทรัพย์ที่มีตัวตน-เครื่องตกแต่งสำนักงา,R,B
+I,99,2,5,08,ACCUMULATED DEPRE.-FURNITURE&FIXTURE,ค่าเสื่อมราคาสะสม-เครื่องตกแต่งสำนักงาน,R,B
+A,99,2,6,0,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,99,2,6,00,TANGIBLE FIXED ASSETS-LAND,สินทรัพย์ที่มีตัวตน-ที่ดิน,R,B
+A,99,2,6,1,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+A,99,2,6,10,LAND IMPROVEMENT,สินทรัพย์ที่มีตัวตน-ส่วนปรับปรุงที่ดิน,R,B
+I,99,2,6,18,ACCUMULATED DEPRE.-LAND IMPROVEMENT,ค่าเสื่อมราคาสะสม-ส่วนปรับปรุงที่ดิน,R,B
+A,99,2,6,2,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+A,99,2,6,20,LAND APPRECIATION,สินทรัพย์ที่มีตัวตน-ส่วนเพิ่มราคาที่ดิน,R,B
+I,99,2,8,00,FIXED ASSETS-PENDING ACCOUNT,สินทรัพย์ถาวร-บัญชีพัก,R,B
+A,99,2,9,0,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+A,99,2,9,00,TANGIBLE F/A-CONSTRUCTION IN PROGRESS,สินทรัพย์ที่มีตัวตน-งานก่อสร้าง(ระหว่างท,R,B
+I,99,2,9,10,FURNITURE&FIXTURE (IN PROGRESS),เครื่องตกแต่งสำนักงาน (งานระหว่างทำ),R,B
+A,99,3,1,0,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+A,99,3,1,00,INTANGIBLE FIXED ASSETS-LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์,R,B
+I,99,3,1,08,ACCUMULATED AMORTIZATION-LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์,R,B
+A,99,3,2,0,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,99,3,2,00,INTANGIBLE F/A-SOFTWARE LICENSES,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+I,99,3,2,08,ACCUM.AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่ายสะสม-ค่าลิขสิทธิ์คอมพิวเตอร,R,B
+A,99,3,3,0,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+A,99,3,3,00,INTANGIBLE F/A-MEMBERSHIP RIGHT,สินทรัพย์ที่ไม่มีตัวตน-ค่าสมาชิก,R,B
+I,99,3,3,08,ACCUM.AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่ายสะสม-ค่าสมาชิก,R,B
+A,99,3,4,0,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+A,99,3,4,00,INTANGIBLE FIXED ASSETS-LEASEHOLD,สินทรัพย์ไม่มีตัวตน-ค่าสิทธิการเช่า,R,B
+I,99,3,4,08,ACCUMULATED AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่ายสะสม-ค่าสิทธิการเช่า,R,B
+I,99,3,5,00,INTANGIBLE FIXED ASSETS-GOODWILL,สินทรัพย์ไม่มีตัวตน-ค่าความนิยม,R,B
+I,99,3,5,08,ACCUMULATED AMORTIZATION-GOODWILL,ค่าตัดจำหน่ายสะสม-ค่าความนิยม,R,B
+A,99,3,9,0,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไมมีตัวตน-คาลิขสิทธิ์คอม,R,B
+A,99,3,9,00,SOFTWARE IN PROGRESS,สินทรัพย์ที่ไม่มีตัวตน-ค่าลิขสิทธิ์คอม,R,B
+A,99,4,1,0,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+A,99,4,1,00,GUARANTEE DEPOSITS,เงินมัดจำ,R,B
+I,99,4,1,01,GUARANTEE DEPOSITS-RESIDANCE,เงินมัดจำ-ค่าที่พักอาศัย,R,B
+I,99,4,1,02,GUARANTEE DEPOSITS-UTILITY,"เงินมัดจำ-ค่าปะปา,ไฟฟ้า",R,B
+I,99,4,1,03,GUARANTEE DEPOSITS-MEMBERSHIP,เงินมัดจำ-ค่าสมาชิก,R,B
+I,99,4,1,04,GUARANTEE DEPOSITS-SERVICE,เงินมัดจำ-ค่าบริการ,R,B
+I,99,4,1,05,GUARANTEE DEPOSITS-LAND,เงินมัดจำ-ค่าที่ดิน,R,B
+I,99,4,1,06,GUARANTEE DEPOSITS-RENTAL,เงินมัดจำ-ค่าเช่า,R,B
+I,99,4,1,07,GUARANTEE DEPOSITS-TELEPHONE&TELEGRAPH,"เงินมัดจำ-ค่าโทรศัพท์, ค่าโทรสาร",R,B
+I,99,4,1,09,GUARANTEE DEPOSITS-OTHERS,เงินมัดจำ-เรื่องอื่น ๆ,R,B
+I,99,4,2,01,OTHER L-T RECEIVABLE-HIRE PURCHASE,ลูกหนี้ระยะยาวอื่น ๆ-เช่าซื้อ,R,B
+I,99,4,2,1,OTHER L-T REC. (HIRE PURCHASE),ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,99,4,2,11,OTHER L-T REC. (CURRENT)-TAS,ลูกหนี้ระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,99,4,3,01,DEFERRED TAX ASSET-GOODWILL,ส/ท ภาษีเงินได้รอตัดบัญชี-ค่าความนิยม,R,B
+I,99,4,3,02,DEFERRED TAX ASSET-RETIREMENT BENEFIT,ส/ท ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตาม กม.,R,B
+I,99,4,3,03,DEFERRED TAX ASSET-UNUSABLE INVENTORY,ส/ท ภาษีเงินได้รอตัดบัญชี-สินค้าล้าสมัย,R,B
+A,99,5,1,0,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,99,5,1,00,BANK OVERDRAFT,เงินเบิกเกินบัญชีธนาคาร,R,B
+A,99,5,2,0,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,99,5,2,00,S-T BORROWING FROM BANK,เงินกู้ระยะสั้น-ธนาคาร,R,B
+A,99,5,2,1,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,99,5,2,10,S-T BORROWING FROM MANAGEMENT,เงินกู้ระยะสั้น-กรรมการ,R,B
+A,99,5,2,2,CURRENT PORTION MATURITIES OF L-T BORROW,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระภายใน1ปี,R,B
+A,99,5,2,20,CUR.PORTION MATURITIES OF LONGTERM BORRO,เงินกู้ยืมระยะยาวที่ครบกำหนดชำระใน 1 ปี,R,B
+A,99,5,3,0,TRADE ACCOUNT PAYABLE,เจ้าหนี้การค้า,R,B
+A,99,5,3,01,TRADE ACCOUNT PAYABLE-VEHICLE,เจ้าหนี้การค้า-รถยนต์,R,B
+A,99,5,3,02,TRADE ACCOUNT PAYABLE-PARTS,เจ้าหนี้การค้า-อะไหล่,R,B
+A,99,5,3,03,TRADE ACCOUNT PAYABLE-SUBCONTRACTOR,เจ้าหนี้การค้า-ผู้รับเหมาช่วง,R,B
+I,99,5,3,04,TRADE ACCOUNT PAYABLE-ACCESSORY,เจ้าหนี้การค้า-อุปกรณ์รถยนต์,R,B
+I,99,5,3,05,TRADE ACCOUNT PAYABLE-HIRE PURCHASE,เจ้าหนี้การค้า-เช่าซื้อ,R,B
+A,99,5,3,5,ACCOUNT PAYABLE MISCELLANEOUS,เจ้าหนี้อื่น ๆ,R,B
+A,99,5,3,51,A/P MISC.-INTEREST,เจ้าหนี้อื่น ๆ,R,B
+A,99,5,3,53,A/P MISC.-VAT,เจ้าหนี้อื่น ๆ - สรรพากร,R,B
+A,99,5,3,55,A/P MISC.-OPERATING EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการดำเนินงาน,R,B
+A,99,5,3,56,A/P MISC.-SALES EXPENSES,เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย,R,B
+A,99,5,3,57,A/P MISC.-FIXED ASSETS,เจ้าหนี้อื่น ๆ-สินทรัพย์ถาวร,R,B
+A,99,5,3,59,A/P MISC.-OTHERS,เจ้าหนี้อื่น ๆ-อื่น ๆ,R,B
+A,99,5,3,7,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,99,5,3,70,ACCURED INCOME TAX,ภาษีเงินได้ค้างจ่าย,R,B
+A,99,5,4,1,VAT PURCHASE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+A,99,5,4,10,VAT PURCHASE TAX,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ,R,B
+I,99,5,4,11,VAT PURCHASE TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ รถยนต์,R,B
+I,99,5,4,12,VAT PURCHASE TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อะไหล่,R,B
+I,99,5,4,13,VAT PURCHASE TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ บริการ,R,B
+I,99,5,4,14,VAT PURCHASE TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ อุปกรณ์รถยนต์,R,B
+I,99,5,4,15,VAT PURCHASE TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการดำเนิน,R,B
+I,99,5,4,16,VAT PURCHASE TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ คชจ.ในการขาย,R,B
+I,99,5,4,17,VAT PURCHASE TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีซื้อ สินทรัพย์ถาวร,R,B
+A,99,5,4,2,VAT SALES,ภาษีมูลค่าเพิ่ม-ภาษีขาย,R,B
+A,99,5,4,20,VAT SALES TAX,ภาษีมูลค่าเพิ่ม - ภาษีขาย,R,B
+I,99,5,4,21,VAT SALES TAX-VHC,ภาษีมูลค่าเพิ่ม-ภาษีขาย รถยนต์,R,B
+I,99,5,4,22,VAT SALES TAX-PARTS,ภาษีมูลค่าเพิ่ม-ภาษีขาย อะไหล่,R,B
+I,99,5,4,23,VAT SALES TAX-SVC,ภาษีมูลค่าเพิ่ม-ภาษีขาย บริการ,R,B
+I,99,5,4,24,VAT SALES TAX-ACCESSORY,ภาษีมูลค่าเพิ่ม-ภาษีขาย อุปกรณ์รถยนต์,R,B
+I,99,5,4,25,VAT SALES TAX-OPERATING EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการดำเนิน,R,B
+I,99,5,4,26,VAT SALES TAX-SALES EXPENSE,ภาษีมูลค่าเพิ่ม-ภาษีขาย คชจ.ในการขาย,R,B
+I,99,5,4,27,VAT SALES TAX-FIXED ASSETS,ภาษีมูลค่าเพิ่ม-ภาษีขาย สินทรัพย์ถาวร,R,B
+A,99,5,7,1,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,99,5,7,10,RECEIPT IN SUSPENSE-VEHICLES SALES,รายได้รับล่วงหน้า-ขายรถยนต์,R,B
+A,99,5,7,2,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,99,5,7,20,RECEIPT IN SUSPENSE-IKS,รายได้รับล่วงหน้า-IKS,R,B
+A,99,5,7,3,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,99,5,7,30,RECEIPT IN SUSPENSE-CIS,รายได้รับล่วงหน้า-CIS,R,B
+A,99,5,7,8,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,99,5,7,80,RECEIPT IN SUSPENSE-PRAT,รายได้รับล่วงหน้า-อะไหล่,R,B
+A,99,5,7,9,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,99,5,7,90,RECEIPT IN SUSPENSE-OTHERS,รายได้รับล่วงหน้า-เรื่องอื่น ๆ,R,B
+A,99,5,8,0,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+I,99,5,8,00,DEPOSITS LIABILITIES-WITHHOLDING TAX,เงินฝาก-ภาษีหัก ณ ที่จ่าย,R,B
+A,99,5,8,01,DEPOSITS LIABILITIES-W/H TAX (PND.1),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1),R,B
+A,99,5,8,02,DEPOSITS LIABILITIES-W/H TAX (PND.3),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3),R,B
+A,99,5,8,03,DEPOSITS LIABILITIES-W/H TAX (PND.53),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.53),R,B
+A,99,5,8,04,DEPOSITS LIABILITIES-W/H TAX (PND.2),เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.2),R,B
+A,99,5,8,1,DEPOSIT LIABILITY-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+A,99,5,8,10,DEPOSITS LIABILITIES-VEHICLES,เงินฝาก-เงินจองรถยนต์,R,B
+I,99,5,8,2,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+I,99,5,8,20,DEPOSITS LIABILITIES-REGISTRATION,เงินฝาก-ค่าจดทะเบียน,R,B
+A,99,5,8,3,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,99,5,8,30,DEPOSITS LIABILITIES-INSURANCE,เงินฝาก-ค่าประกันภัย,R,B
+A,99,5,8,4,DEPOSITS LIABILITIES-INSTALLMENT,เงินฝาก-ค่างวดแรก,R,B
+A,99,5,8,40,DEPOSITS LIABILITIES-INSTALMENT,เงินฝาก-ค่างวด,R,B
+I,99,5,8,41,DEPOSITS LIABILITY-INSTALMENT(TAS),เงินฝาก-ค่างวด(ไทยออโต้เซลส์),R,B
+I,99,5,8,5,DEPOSIT LIABILITIES-HIRE PURCHASE,เงินฝาก-เช่าซื้อ,R,B
+I,99,5,8,51,DEPOSITS LIABILITIES-HIRE PURCHASE-TAS,เงินฝาก-เช่าซื้อ-ทีเอเอส,R,B
+A,99,5,8,6,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-ค่ามัดจำป้ายแดง,R,B
+A,99,5,8,60,DEPOSITS LIABILITIES-RED PLATE,เงินฝาก-เงินมัดจำป้ายแดง,R,B
+A,99,5,8,8,DEPOSIT LIABILITES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+A,99,5,8,80,DEPOSITS LIABILITIES-SUSPENSE,เงินฝาก-ตั้งพัก,R,B
+I,99,5,8,81,DEPOSITS LIA.-W/H TAX (PND.1)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.1)ตั้งพัก,R,B
+I,99,5,8,82,DEPOSITS LIA.-W/H TAX (PND.3)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย (ภงด.3)ตั้งพัก,R,B
+I,99,5,8,83,DEPOSITS LIA.-W/H TAX (PND.53)SUSPENSE,เงินฝาก-ภาษีหัก ณ ที่จ่าย(ภงด.53)ตั้งพัก,R,B
+I,99,5,8,85,DEPOSITS LIA.-HIRE PURCHASE SUSPENSE,เงินฝาก-เช่าซื้อ-ตั้งพัก,R,B
+A,99,5,8,9,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+A,99,5,8,90,DEPOSITS LIABILITIES-OTHERS,เงินฝาก-อื่น ๆ,R,B
+I,99,5,9,1,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+I,99,5,9,10,OTHER CURRENT LIABILITIES-CUS.GUAR.DEP.,หนี้สินหมุนเวียนอื่น ๆ-เงินประกันลูกค้า,R,B
+A,99,5,9,2,UNDUED SALES VAT,ภาษีมูลค่าเพิ่ม-ขาย ที่ยังไม่ครบกำหนด,R,B
+A,99,5,9,20,OTHER CURRENT LIA.-UNDUED VAT SALES TAX,หนี้สินหมุนเวียนอื่นๆ-ภาษีขายที่ยังไม่คร,R,B
+A,99,5,9,3,ACCRUED EXPENSES,ค่าใช้จ่ายค้างจ่าย,R,B
+A,99,5,9,34,ACCRUED EXPENSE-SALES NEW VEHICLES,คชจ.ค้างจ่าย-ค่าใช้จ่ายในการขายรถใหม่,R,B
+A,99,5,9,4,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+I,99,5,9,40,DEFERRED INCOME,รายได้รอตัดบัญชี,R,B
+A,99,5,9,41,DEFERRED INCOME FROM TIS,รายได้รอตัดบัญชีจาก ตรีเพชรฯ,R,B
+A,99,6,1,0,LONG-TERM BORROWING FROM BANK,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,99,6,1,00,LONG-TERM BORROWING,เงินกู้ยืมระยะยาว-ธนาคาร,R,B
+A,99,6,2,0,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+A,99,6,2,00,L-T BORROWING FROM MANAGEMENT,เงินกู้ยืมระยะยาว-กรรมการ,R,B
+I,99,6,2,1,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,99,6,2,10,LONG-TERM PAYABLE-HIRE PURCHASE,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ,R,B
+I,99,6,2,11,LONG-TERM PAYABLE-HIRE PURCHASE-TAS,หนี้สินระยะยาวอื่นๆ-เช่าซื้อ-ทีเอเอส,R,B
+I,99,6,2,20,L-T PAYABLE-LEGAL SEVERANACE PAYMENT,หนี้สินระยะยาว-เงินชดเชยตามกฎหมาย,R,B
+A,99,7,1,0,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+A,99,7,1,00,CAPITAL STOCK,ทุนเรือนหุ้น,R,B
+I,99,7,2,1,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+I,99,7,2,10,REVALUATION SURPLUS,ส่วนเกินทุนจากการตีราคา,R,B
+A,99,7,3,0,RESERVE,เงินสำรอง,R,B
+A,99,7,3,00,RESERVE,เงินสำรอง,R,B
+I,99,7,3,01,LEGAL RESERVE,เงินสำรองตามกฎหมาย,R,B
+I,99,7,3,02,GENERAL RESERVE,เงินสำรองทั่วไป,R,B
+A,99,7,4,0,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,99,7,4,00,UNAPPROPRIATED P/L FOR B/F,ยอดยกมาของกำไรขาดทุน-ยังมิได้จัดสรร,R,B
+A,99,7,5,0,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,99,7,5,00,UNAPPROPRIATED P/L FOR THIS TERM,กำไรขาดทุนของงวด-ยังมิได้จัดสรร,R,B
+A,99,8,1,0,SALES,ขาย,R,P
+A,99,8,1,01,SALES-VEHICLES,ขาย-รถยนต์,R,P
+A,99,8,1,02,SALES-PARTS,ขาย-อะไหล่,R,P
+A,99,8,1,03,SALES-SERVICE,ขาย-บริการ,R,P
+I,99,8,1,04,SALES-ACCESSORIES,ขาย-อุปกรณ์รถยนต์,R,P
+A,99,8,4,0,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,99,8,4,00,DIVIDEND INCOME,เงินปันผลรับ,R,P
+A,99,8,5,0,INTEREST INCOME,ดอกเบี้ยรับ,R,P
+A,99,8,5,00,INTEREST INCOME,ดอกเบี้ยรับ,R,B
+I,99,8,5,01,INTEREST INCOME-DEPOSIT,ดอกเบี้ยรับ-เงินฝาก,R,P
+I,99,8,5,02,INTEREST INCOME-FROM RELATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทที่เกี่ยวข้อ,R,P
+I,99,8,5,03,INTEREST INCOME-AFFILIATED COMPANY,ดอกเบี้ยรับ-เงินให้กู้บริษัทในเครือ,R,P
+A,99,8,6,0,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+I,99,8,6,00,MISCELLNEOUS PROFIT,กำไรเบ็ดเตล็ด,R,P
+A,99,8,6,03,MISC.PROFIT-KICKBACK FROM TIS,กำไรเบ็ดเตล็ด-เงินจ่ายคืนตรีเพชรฯ,R,P
+A,99,8,6,04,MISC.PROFIT-COMMISSION,กำไรเบ็ดเตล็ด-คอมมิชชั่น,R,P
+A,99,8,6,05,MISC.PROFIT-OPERATING EXPENSES,กำไรเบ็ดเตล็ด-คชจ.ในการบริหาร,R,P
+A,99,8,6,06,MISC.PROFIT-CAMPAIGN FROM TIS,กำไรเบ็ดเตล็ด-จากตรีเพชร ฯ,R,P
+A,99,8,6,07,MISC.PROFIT-SALES FIXED ASSETS,กำไรเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+A,99,8,6,08,MISC.PROFIT-OVER RECEIPT,กำไรเบ็ดเตล็ด-เงินรับเกิน,R,P
+A,99,8,6,09,MISC.PROFIT-OTHERS,กำไรเบ็ดเตล็ด-อื่นๆ,R,P
+A,99,9,1,0,COST OF GOOD SOLD-BB INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าต้นงวด,R,P
+A,99,9,1,01,COGS BB INVENTORY *VEHICLE*,ต้นทุนสินค้า-สินค้าต้นงวด *รถยนต์*,R,P
+A,99,9,1,02,COGS BB INVENTORY *PARTS*,ต้นทุนสินค้า-สินค้าต้นงวด *อะไหล่*,R,P
+I,99,9,1,04,COGS BB INVENTORY *ACCESSORY*,ต้นทุนสินค้า-สินค้าต้นงวด *อุปกรณ์,R,P
+A,99,9,1,1,COST OF GOODS SOLD-PURCHASE,ต้นทุนสินค้าที่ขาย-ซื้อ,R,P
+A,99,9,1,11,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-*รถยนต์*,R,P
+A,99,9,1,12,COGS- *PARTS*,ต้นทุนสินค้าที่ขาย- *อะไหล่*,R,P
+A,99,9,1,13,COGS- *SUBCONTRACTOR*,ต้นทุนสินค้าที่ขาย-*ผู้รับเหมาช่วง*,R,P
+I,99,9,1,14,COGS-*ACCESSORY*,ต้นทุนสินค้าที่ขาย-*อุปกรณ์รถยนต์*,R,P
+A,99,9,1,2,COST OF GOOD SOLD-CURRENT INVENTORY,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ,R,P
+A,99,9,1,21,COGS-*VEHICLE*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*รถยนต์*,R,P
+A,99,9,1,22,COGS-*PARTS*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อะไหล่*,R,P
+I,99,9,1,24,COGS- *ACCESSORY*,ต้นทุนสินค้าที่ขาย-สินค้าคงเหลือ*อุปกรณ์,R,P
+A,99,9,1,5,COST OF GOOD SOLD-LABOUR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,99,9,1,50,COGS-LABOR FEE,ต้นทุนสินค้าที่ขาย-ค่าแรง,R,P
+A,99,9,1,6,COST OF GOOD SOLD-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,99,9,1,60,COGS-DEPRECIATION,ต้นทุนสินค้าที่ขาย-ค่าเสื่อมราคา,R,P
+A,99,9,2,0,OPERATING EXPENSES-PERSONAL EXPENSES,ค่าใช้จ่ายในการดำเนินงาน-คชจ.ส่วนพนักงาน,R,P
+A,99,9,2,01,EMPLOYEE SALARIES,เงินเดือนพนักงาน,R,P
+A,99,9,2,02,EMPLOYEE BONUS,โบนัสพนักงาน,R,P
+A,99,9,2,03,OVERTIME ALLOWANCE,ค่าทำงานล่วงเวลา,R,P
+A,99,9,2,04,FUND EXPENSES,ค่าใช้จ่ายกองทุน,R,P
+A,99,9,2,05,INCENTIVE,ค่าตอบแทน,R,P
+A,99,9,2,06,RECRUITMENT,ค่าใช้จ่ายรับสมัครงาน,R,P
+A,99,9,2,07,TRAINING,ค่าอบรมในประเทศ,R,P
+A,99,9,2,08,WELFARE FACILITIES,ค่าใช้จ่ายสวัสดิการ,R,P
+A,99,9,2,1,OPERATING EXPENSES-DEPRECIATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+A,99,9,2,11,OPERATION EXPENSES-DEPRECIATION,ค่าใข้จ่ายในการดำเนินงาน-ค่าเสื่อมราคา,R,P
+I,99,9,2,12,DEPRECIATION-STRUCTURE,ค่าเสื่อมราคา-สิ่งก่อสร้าง,R,P
+I,99,9,2,13,DEPRECIATION-MACHINERY&EQUIPMENT,ค่าเสื่อมราคา-เครื่องจักรและอุปกรณ์,R,P
+I,99,9,2,14,DEPRECIATION-VEHICLE,ค่าเสื่อมราคา-รถยนต์,R,P
+I,99,9,2,15,DEPRECIATION-FURNITURE&FIXTURE,ค่าเสื่อมราคา-เครื่องตกแต่งสำนักงาน,R,P
+I,99,9,2,16,DEPRECIATION-LAND IMPROVEMENT,ค่าเสื่อมราคา-ส่วนปรับปรุงที่ดิน,R,P
+A,99,9,2,2,OPERATING EXPENSE-AMORTIZATION,คชจ.ในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+A,99,9,2,21,OPERATING EXPENSES-AMORTIZATION,ค่าใช้จ่ายในการดำเนินงาน-ค่าเสื่อมสิ้น,R,P
+I,99,9,2,22,AMORTIZATION-SOFTWARE LICENSES,ค่าตัดจำหน่าย-ค่าลิขสิทธิ์โปรแกรม,R,P
+I,99,9,2,23,AMORTIZATION-MEMBERSHIP RIGHT,ค่าตัดจำหน่าย-ค่าสมาชิก,R,P
+I,99,9,2,24,AMORTIZATION-LEASEHOLD,ค่าตัดจำหน่าย-สิทธิการเช่า,R,P
+I,99,9,2,25,AMORTIZATION-GOODWILL,ค่าตัดจำหน่าย-ค่าความนิยม,R,P
+A,99,9,2,3,OPEARTING EXPENSE-FACILITIES EXPENSE,คชจ.ในการดำเนินงาน-ค่าสาธารณูปโภค,R,P
+A,99,9,2,31,RENTAL&SERVICE,ค่าเช่าและบริการ,R,P
+A,99,9,2,32,FACILITIES EXPENSES,ค่าสาธารณูปโภค,R,P
+A,99,9,2,33,COMMUNICATION,ค่าโทรคมนาคม,R,P
+A,99,9,2,34,CAR EXPENSES-OFFICE CAR,คชจ.เกี่ยวกับรถยนต์-รถบริษัท,R,P
+A,99,9,2,35,INSURANCE EXPENSES,ค่าประกันภัย,R,P
+A,99,9,2,36,TAX EXPENSES,ค่าภาษี,R,P
+A,99,9,2,4,OPERATING EXPENSE-OFFICE EXPENSES,คชจ.ในการดำเนินงาน-ค่าใช้จ่ายสำนักงาน,R,P
+A,99,9,2,40,STATIONERY,ค่าเครื่องเขียนและอุปกรณ์,R,P
+A,99,9,2,41,PUBLICATIONS&COPY CHARGE,ค่าสิ่งพิมพ์และค่าถ่ายเอกสาร,R,P
+A,99,9,2,42,COMPUTER EXPENSES,คชจ.เกี่ยวกับคอมพิวเตอร์,R,P
+A,99,9,2,43,CONFERENCE,คชจ.ในการประชุม,R,P
+A,99,9,2,44,TRAVELLING EXPENSES,คชจ.ในการเดินทาง,R,P
+A,99,9,2,45,ENTERTAINMENT&DONATION,ค่ารับรอง&เงินบริจาค,R,P
+A,99,9,2,46,MEMBERSHIP DUES,ค่าธรรมเนียมสมาชิก,R,P
+A,99,9,2,47,SUNDRIES EXPENSES,ค่าใช้จ่ายเบ็ดเตล็ด,R,P
+I,99,9,2,48,BUSINESS COOPERATIONS,คชจ.ในการประสานงาน,R,P
+A,99,9,3,0,SALE EXPENSES-ADVERTISING,คชจ.ในการขาย-โฆษณา,R,P
+A,99,9,3,01,MEDIA,ค่าสื่อโฆษณา,R,P
+A,99,9,3,02,AD MATERIALS,ค่าวัสดุโฆษณา,R,P
+A,99,9,3,09,OTHERS ADVERTISING,ค่าใช้จ่ายโฆษณาอื่น ๆ,R,P
+A,99,9,3,1,SALES EXPENSE-SALES PROMOTION,คชจ.ในการขาย-ส่งเสริมการขาย,R,P
+A,99,9,3,11,SALES PROMOTION-CAMPAIGN FROM TIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญ TIS,R,P
+A,99,9,3,12,SALES PROMOTION-FREE ACCESSORRIES,ค่าส่งเสริมการขายรถใหม่-ของแถม,R,P
+A,99,9,3,13,SALES PROMOTION-SPECIAL CAMPAIGN FROMTIS,ค่าส่งเสริมการขายรถใหม่-แคมเปญพิเศษTIS,R,P
+A,99,9,3,14,SALES PROMOTION (COMPANY),ค่าส่งเสริมการขายรถใหม่-โดยบริษัท,R,P
+A,99,9,3,17,SALES TRAINING,ค่าฝึกอบรม,R,P
+A,99,9,3,18,PREMIUM,ค่าของพรีเมี่ยม,R,P
+A,99,9,3,19,OTHERS SALES PROMOTION,ค่าใช้จ่ายส่งเสริมการขายอื่น ๆ,R,P
+A,99,9,3,2,SALE EXPENSES-CUSTOMER ACTIVITES,คชจ.ในการขาย-กิจกรรมลูกค้า,R,P
+A,99,9,3,21,SALES EXPENSES-CUSTOMER ACTIVITIES,ค่าใช้จ่ายในการขาย-กิจกรรมลูกค้า,R,P
+I,99,9,3,22,PUBLIC RELATIONS,ค่าประชาสัมพันธ์,R,P
+I,99,9,3,29,CUSTOMER ACTIVITIES,ค่ากิจกรรมลูกค้า,R,P
+A,99,9,3,3,SALES EXPENSES- AWARD,คชจ.ในการขาย-เงินรางวัล,R,P
+A,99,9,3,31,SALES EXPENSES-AWARD,ค่าใช้จ่ายในการขาย-เงินรางวัล,R,P
+I,99,9,3,32,SALESMAN INCENTIVE,ค่ารางวัลเซลส์แมน,R,P
+I,99,9,3,39,OTHERS AWARD,ค่ารางวัลอื่น ๆ,R,P
+A,99,9,3,4,SALE EXPENSES-NEW VEHICLES,คชจ.ในการขาย-การออกรถใหม่,R,P
+A,99,9,3,41,NEW VHC-REGISTRATION CHARGE,คชจ.ในการจดทะเบียนรถใหม่,R,P
+A,99,9,3,42,NEW VHC-INSPECTION CHARGE,คชจ.ในการตรวจสภาพรถใหม่,R,P
+A,99,9,3,43,NEW VHC-INSURANCE PREMIUM,ค่าเบี้ยประกันภัยรถใหม่,R,P
+A,99,9,3,44,NEW VHC-FUEL CHARGE,ค่าน้ำมัน,R,P
+A,99,9,3,45,SPECIAL TRANSPORTAION CHARGE,ค่าขนส่งพิเศษ,R,P
+A,99,9,3,46,REPAIRING CHARGE,ค่าซ่อมแซม,R,P
+A,99,9,3,47,L/G FEE,ค่าใช้จ่ายในการออก L/G,R,P
+A,99,9,3,48,PREVENTIVE MAINTENANCE,ค่าบำรุงรักษา,R,P
+A,99,9,3,49,OTHERS,ค่าใช้จ่ายในการออกรถใหม่อื่น ๆ,R,P
+A,99,9,3,5,SALE EXPENSES-SEVICE CENTER&SHOWROOM,คชจ.ในการขาย-โรงซ่อมและโชว์รูม,R,P
+A,99,9,3,51,SALE EXPENSES-SEVICE CENTER&SHOWROOM,ค่าใช้จ่ายในการขาย-โรงซ่อมและโชว์รูม,R,P
+I,99,9,3,52,LOGO TOWER,ค่าใช้จ่ายป้ายโลโก้,R,P
+I,99,9,3,53,REPARING VEHICLES,ค่าซ่อมแซม,R,P
+I,99,9,3,54,SUPPLY USED,ค่าวัสดุสิ้นเปลือง,R,P
+I,99,9,3,55,TRANSPORTATION CHG.-PARTS,ค่าขนส่ง-อะไหล่,R,P
+I,99,9,3,56,FACTORY EQUIPMENT,ค่าวัสดุอุปกรณ์ (ในโรงซ่อม),R,P
+I,99,9,3,57,MOBILE SERVICE,คชจ.ในการซ่อมนอกสถานที่,R,B
+I,99,9,3,59,OTHERS EXPENSES-WORKSHOP,ค่าใช้จ่ายในการขายอื่น ๆ ในโรงซ่อม,R,P
+A,99,9,3,6,SALES EXPENSES-SALES DOCUMENT,ค่าใช้จ่ายในการขาย-เอกสารการขาย,R,P
+A,99,9,3,61,DOCUMENT FOR SALES,เอกสารในการขาย-เอกสารในการขาย,R,P
+A,99,9,3,7,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+A,99,9,3,71,SALES EXPENSES-CLAIM,ค่าใช้จ่ายในการขาย-เคลม,R,P
+I,99,9,3,72,SPECIAL CLAIM,เคลมพิเศษ,R,P
+I,99,9,3,73,CLAIM COUPON-TIS,เคลม-คูปอง ตรีเพชรฯ,R,P
+A,99,9,5,0,INTEREST EXPENSES,ดอกเบี้ยจ่าย,R,P
+A,99,9,5,01,INTEREST EXPENSEE,ดอกเบี้ยจ่าย,R,P
+I,99,9,5,02,INTEREST EXP.-BORROWING FROM RELATED COM,ดอกเบี้ยจ่าย-เงินกู้จากบริษัทที่เกี่ยวข้,R,B
+A,99,9,6,0,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,99,9,6,00,MISCELLNEOUS LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+A,99,9,6,05,MISC. LOSS,ขาดทุนเบ็ดเตล็ด,R,P
+I,99,9,6,06,MISC. LOSS-SALES EXPENSES,ขาดทุนเบ็ดเตล็ด-ค่าใช้จ่ายในการขาย,R,P
+I,99,9,6,07,MISC. LOSS-SALES FIXED ASSETS,ขาดทุนเบ็ดเตล็ด-จากการขายทรัพย์สิน,R,P
+I,99,9,6,08,MISC. LOSS-SHORT RECEIPT,ขาดทุนเบ็ดเตล็ด-เงินรับขาด,R,P
+I,99,9,6,09,MISC. LOSS-OTHERS,ขาดทุนเบ็ดเตล็ด-อื่น ๆ,R,P
+A,99,9,6,1,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+A,99,9,6,11,MISC. LOSS-UNCREDITABLE CIT,ขาดทุนเบ็ดเตล็ด-ภาษีนิติบุคคลต้องห้าม,R,P
+I,99,9,6,12,MISC. LOSS-PENALTY & SURCHARGE(RD),เบี้ยปรับเงินเพิ่ม (กรมสรรพากร),R,P
+I,99,9,6,13,MISC. LOSS-ADJUST FOR CIT,ขาดทุนเบ็ดเตล็ด-ปรับปรุงภาษีปลายปี,R,P
+I,99,9,6,14,MISC.LOSS-OBSOLETE,ขาดทุนเบ็ดเตล็ด-ตัดสินทรัพย์เสียหาย,R,P
+I,99,9,6,21,PROVISION OF INVENTORY,ประมาณการหนี้สินของสินค้า,R,P
+A,99,9,9,0,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+A,99,9,9,00,INCOME TAX EXPENSES,ภาษีเงินได้นิติบุคคล,R,P
+I,99,9,9,01,DEFERRED TAX INCOME,รายได้ภาษีเงินได้รอตัดบัญชี,R,P
+I,99,9,9,02,DEFERRED TAX EXPENSES-RETIREMENT BENEFIT,คชจ.ภาษีเงินได้รอตัดบ/ช-เงินชดเชยตามก.ม.,R,P
+A,99,9,9,9,PROFTT AND LOSS,กำไร(ขาดทุน),R,P
+A,99,9,9,90,PROFIT AND LOSS,กำไร (ขาดทุน),R,P

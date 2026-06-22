@@ -1,0 +1,674 @@
+[
+  {
+    "column_name": "SALYAR",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "SALCMP",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "SALDIV",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALEPN",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SALWDF",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSDF",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALODF",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPDF",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTDF",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALWJN",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSJN",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOJN",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPJN",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTJN",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFJN",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWFB",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSFB",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOFB",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPFB",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTFB",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFFB",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWMR",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSMR",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOMR",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPMR",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTMR",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFMR",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWAP",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSAP",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOAP",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPAP",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTAP",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFAP",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWMY",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSMY",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOMY",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPMY",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTMY",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFMY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWJU",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSJU",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOJU",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPJU",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTJU",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFJU",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWJL",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSJL",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOJL",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPJL",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTJL",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFJL",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWAG",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSAG",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOAG",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPAG",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTAG",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFAG",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWST",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSST",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOST",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPST",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTST",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFST",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWOC",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSOC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALOOC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPOC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTOC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFOC",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWNV",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSNV",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALONV",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPNV",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTNV",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFNV",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALWDC",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8,2)"
+  },
+  {
+    "column_name": "SALSDC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALODC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALPDC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALTDC",
+    "data_type": "NUMERIC",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "SALFDC",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SALUPD",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SALUPT",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SALUSR",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  }
+]

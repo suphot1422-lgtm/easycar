@@ -12,6 +12,11 @@ from app.api.products import router as products_router
 from app.api.partners import router as partners_router
 from app.api.red_plates import router as red_plates_router
 from app.api.company_tax import router as company_tax_router
+from app.api.setup1 import router as setup1_router
+from app.api.reports import router as reports_router
+from app.api.iszdta_codes import router as iszdta_codes_router   # ✅ ISZDTA source
+from app.api.iszdta_vendors import router as iszdta_vendors_router # ✅ ISZDTA source
+from app.api.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports — Lstset
 from app.schemas import HealthResponse
 
 
@@ -38,13 +43,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routers
-app.include_router(codes_router, prefix="/api/v1")
-app.include_router(doc_numbers_router, prefix="/api/v1")
-app.include_router(products_router, prefix="/api/v1")
-app.include_router(partners_router, prefix="/api/v1")
+# ── Legacy Routers (public schema - Firebird era, DO NOT use for new features) ──
+app.include_router(codes_router,      prefix="/api/v1")
+app.include_router(doc_numbers_router,prefix="/api/v1")
+app.include_router(products_router,   prefix="/api/v1")
+app.include_router(partners_router,   prefix="/api/v1")
 app.include_router(red_plates_router, prefix="/api/v1")
-app.include_router(company_tax_router, prefix="/api/v1")
+app.include_router(company_tax_router,prefix="/api/v1")
+app.include_router(setup1_router,     prefix="/api/v1")
+app.include_router(reports_router,    prefix="/api/v1")
+
+# ── ISZDTA Routers (iszdta schema - AS/400 source of truth ✅) ──────────────
+app.include_router(iszdta_codes_router, prefix="/api/v1")
+app.include_router(iszdta_vendors_router, prefix="/api/v1")
+app.include_router(ssr_reports_router)                         # ✅ prefix built-in: /api/v1/reports
 
 
 

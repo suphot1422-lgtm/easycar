@@ -65,6 +65,9 @@ class SetupVendorResponse(SetupVendorBase):
     company: str
     branch: str
     vend_no: str
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
+    head_office: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None
@@ -117,8 +120,8 @@ class SetupCustomerBase(BaseModel):
     sub_area_code: Optional[str] = Field(None, max_length=2)
     divided_sub_area_code: Optional[str] = Field(None, max_length=2)
     
-    cust_type: Optional[str] = Field(None, max_length=3)
-    salesman_code: Optional[str] = Field(None, max_length=10)
+    cust_type: Optional[str] = Field(None, max_length=10)
+    salesman_code: Optional[str] = Field(None, max_length=15)
     contact_person: Optional[str] = Field(None, max_length=10)
     currency_type: Optional[str] = Field(None, max_length=3)
     ship_to_cust: Optional[str] = Field(None, max_length=10)
@@ -143,6 +146,9 @@ class SetupCustomerResponse(SetupCustomerBase):
     company: str
     branch: str
     cust_no: str
+    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    status: Optional[str] = None
+    head_office: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None

@@ -1,0 +1,93 @@
+     A*  LINE PER PAGE 88, SIZE 185(16.7), LINE PER INCH 8, EOP 80              
+     A                                      REF(GMKKREF)                        
+     A          R HDR                       SKIPB(2)                            
+     A                                     1'Acc.Rec      - Ssr120'             
+     A*                                     SKIPB(01)                           
+     A                                    77'Isuzu Andaman Sales Co.,Ltd.'      
+     A                                   166'Page'                              
+     A                                   182PAGNBR                              
+     A                                      EDTCDE(Z)                           
+     A                                      SPACEA(1)                           
+     A                                     1'User I.d.    -'                    
+     A            USERID        10A       16                                    
+     A                                    71'Listing Costomer Fixes Information-
+     A                                       Run Book'                          
+     A                                   166'Proc.Date'                         
+     A                                   179DATE                                
+     A                                      EDTCDE(Y)                           
+     A                                      SPACEA(1)                           
+     A                                     1'Work Station -'                    
+     A            WSID          10A       16                                    
+     A                                   166'Time'                              
+     A                                   179TIME                                
+     A*           CTPNM1        30A       19                                    
+     A*                                     SPACEA(1)                           
+     A*           CTPNM2        30A       19                                    
+     A                                      SPACEA(1)                           
+     A                                     1'Customer Type'                     
+     A            CTPCM1    R             16REFFLD(CTPCM1 GMKKREF)              
+     A            CTPNM3        30A       19                                    
+     A                                      SPACEA(1)                           
+     A*           CTPNM4        30A       19                                    
+     A                                     2'Cust.'                             
+     A                                   126'R A Ch Det'                        
+     A                                   164'Cur Ship Shp Start'                
+     A                                   185'R'                                 
+     A                                      SPACEA(1)                           
+     A                                     2' No.'                              
+     A                                    13'Customer English Name'             
+     A                                    53'Customer Thai Name'                
+     A                                    97'Address Name'                      
+     A                                   126'G R Ty Cde'                        
+     A                                   144'Detailer Name'                     
+     A                                   164'Typ  To  Per Date'                 
+     A                                   185'C'                                 
+     A                                      SPACEA(1)                           
+     A                                     1'--------------------'              
+     A                                    21'--------------------'              
+     A                                    41'--------------------'              
+     A                                    61'--------------------'              
+     A                                    81'--------------------'              
+     A                                   101'--------------------'              
+     A                                   121'--------------------'              
+     A                                   141'--------------------'              
+     A                                   161'--------------------'              
+     A                                   181'-----'                             
+     A                                      SPACEA(1)                           
+     A*                                                                         
+     A          R DET                                                           
+     A*           TNM1@         40A       44                                    
+     A*           TA11@         40A       85                                    
+     A*           DTLNM1        25A      137                                    
+     A*                                     SPACEA(1)                           
+     A*           TNM2@         40A       44                                    
+     A*           TA12@         40A       85                                    
+     A*           DTLNM2        25A      137                                    
+     A*                                     SPACEA(1)                           
+     A            CNO@           5A        2                                    
+     A            ENMCM1    R              8REFFLD(ENMCM1 GMKKREF)              
+     A            TNM3@         40A       44                                    
+     A            TA13@         40A       85                                    
+     A            REGCM1    R            126REFFLD(REGCM1 GMKKREF)              
+     A            ARECM1    R            128REFFLD(ARECM1 GMKKREF)              
+     A            AMPCM1    R            130REFFLD(AMPCM1 GMKKREF)              
+     A            DTLCM1    R            133REFFLD(DTLCM1 GMKKREF)              
+     A            DTLNM3        25A      138                                    
+     A            CURCM1    R            164REFFLD(CURCM1 GMKKREF)              
+     A            SHP@           5A      168                                    
+     A            SPRCM1    R            174REFFLD(SPRCM1 GMKKREF)              
+     A            SDT@           6  0    176EDTWRD('  /  /  ')                  
+     A            STSCM1    R            185REFFLD(STSCM1 GMKKREF)              
+     A                                      SPACEA(1)                           
+     A*           TNM4@         40A       44                                    
+     A*           TA14@         40A       85                                    
+     A*           TA21@         40A       85                                    
+     A*           DTLNM4        25A      137                                    
+     A*                                     SPACEA(1)                           
+     A*           TA22@         40A       85                                    
+     A*                                     SPACEA(1)                           
+     A            TA23@         40A       85                                    
+     A                                      SPACEA(1)                           
+     A*           TA24@         40A       85                                    
+     A          R TOT                       SPACEB(2)                           
+     A                                     1'*** End Of Report'                 

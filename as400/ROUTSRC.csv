@@ -1,0 +1,754 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,990916.0,H                                                                    SPM110
+2.0,891009.0,F****************************************************************
+3.0,990916.0,F*       PROGRAM NAME   -  SPM110                               *
+4.0,940719.0,F*       WRITE   BY     -  S. Chuenprasert                      *
+5.0,891009.0,F****************************************************************
+6.0,990916.0,FSPM110S CF  E                    WORKSTN
+7.0,950531.0,F                                              KINFDS DSPFDS
+8.0,990917.0,F                                        RRNMCTKSFILE SFLMCT
+9.0,960628.0,F                                        RRNPRDKSFILE SFLPRD
+10.0,990916.0,FPCAMC101UF  E           K        DISK                      A
+11.0,990916.0,FPCAMC151IF  E           K        DISK
+12.0,990916.0,F            RMC1                              KRENAMERMC151
+13.0,960627.0,FBIKCDE03IF  E           K        DISK
+14.0,950531.0,E*                 +---------+
+15.0,950531.0,E*                 ¦  Array  ¦
+16.0,950531.0,E*                 +---------+
+17.0,950531.0,E                    XROW        3  2 0
+18.0,950531.0,E                    XCOL        3  2 0
+19.0,960520.0,E                    N@         40  1
+20.0,960520.0,E                    C@         40  1
+21.0,960520.0,E                    L@         40  1
+22.0,950531.0,*********************** I- F R O M ****************************
+23.0,950531.0,IDSPFDS      DS
+24.0,950531.0,I                                    B 370 3710ROW
+25.0,970109.0,I           SDS
+26.0,970109.0,I                                     *PROGRAM PGM
+27.0,970109.0,I                                      244 253 WSID
+28.0,970109.0,I                                      254 263 USER
+29.0,891023.0,I            DS
+30.0,970109.0,I                                        2  15 ITN
+31.0,990916.0,I                                        1   1 MCT#
+32.0,970109.0,I                                        2   3 MAT#
+33.0,970109.0,I                                        4   5 SMAT#
+34.0,970109.0,I                                        6   7 FEA#
+35.0,970109.0,I                                        8  10 COL
+36.0,970109.0,I                                       11  13 WEG
+37.0,970109.0,I                                       14  15 WID
+38.0,940621.0,I            DS
+39.0,961217.0,I                                        1   3 DCNO
+40.0,990916.0,I                                        1   1 MCT@
+41.0,961217.0,I                                        2   3 ITN@
+42.0,961217.0,I*                                       4   5 SMAT@
+43.0,961217.0,I*                                       6   7 FEA@
+44.0,950531.0,I            DS
+45.0,950531.0,I                                        1   5 CNOCDE
+46.0,950531.0,I                                        1   1 CNO1
+47.0,950531.0,I                                        2   5 CNO2
+48.0,960520.0,I           IDS
+49.0,961217.0,I                                        1   7 PRD#
+50.0,960520.0,I                                        1   1 PRD1#
+51.0,961217.0,I                                        2   7 PRD2#
+52.0,961217.0,I*
+53.0,970116.0,I                                        6  13 PRD@
+54.0,960520.0,I                                        6   6 PRD1@
+55.0,960520.0,I                                        7   7 PRD2@
+56.0,970116.0,I                                        8  13 PRD3@
+57.0,960520.0,I*
+58.0,961217.0,I                                       16  22 WRKPRD
+59.0,990916.0,I                                       16  16 WRKMCT
+60.0,961217.0,I                                       17  22 WRKMAT
+61.0,961217.0,C*                 +-----------------+
+62.0,940622.0,C*                 ¦   KEY  FIELD    ¦
+63.0,940622.0,C*                 +-----------------+
+64.0,960627.0,C           KCDE03    KLIST
+65.0,940621.0,C                     KFLD           KFMT    1
+66.0,891025.0,C                     KFLD           KCID    2
+67.0,900104.0,C                     KFLD           KCNO    5
+68.0,960520.0,C           KPM151    KLIST
+69.0,990916.0,C                     KFLD           KMCT    1
+70.0,940621.0,C                     KFLD           KITN   14
+71.0,960520.0,C*
+72.0,960520.0,C           KRPM1     KLIST
+73.0,990916.0,C                     KFLD           KMCT    1
+74.0,960520.0,C                     KFLD           KITN   14
+75.0,940622.0,C*                 +-----------------+
+76.0,940622.0,C*                 ¦  MAIN PROGRAM   ¦
+77.0,940622.0,C*                 +-----------------+
+78.0,940622.0,C                     MOVE '00'      RPGSTS  2
+79.0,940622.0,C*----------------------------------------------------------
+80.0,940621.0,C           *IN03     DOWEQ'0'
+81.0,940719.0,C                     SETOF                     21
+82.0,940622.0,C           RPGSTS    CASEQ'00'      RTN000
+83.0,940622.0,C           RPGSTS    CASEQ'01'      RTN001
+84.0,940624.0,C           RPGSTS    CASEQ'02'      RTN002
+85.0,940624.0,C           RPGSTS    CASEQ'03'      RTN003
+86.0,940624.0,C           RPGSTS    CASEQ'04'      RTN004
+87.0,940621.0,C                     ENDCS
+88.0,940622.0,C                     ENDDO
+89.0,940622.0,C                     SETON                     LR
+90.0,940622.0,C*==========================================================
+91.0,940622.0,C*          RPGSTS = '00' DSPHDR HEADER                    *
+92.0,940622.0,C*==========================================================
+93.0,940622.0,C           RTN000    BEGSR
+94.0,990916.0,C                     SETOF                     21
+95.0,990916.0,C                     SETOF                     616263
+96.0,940622.0,C                     MOVE *BLANKS   MSG#
+97.0,940622.0,C                     MOVEL*BLANKS   KCNO
+98.0,990916.0,C                     MOVEL*BLANKS   MCT#
+99.0,990916.0,C                     MOVEL*BLANKS   MCTTNM
+100.0,990916.0,C                     MOVEL*BLANKS   MCN#
+101.0,990916.0,C                     MOVEL*BLANKS   MRN#
+102.0,970109.0,C                     MOVEL*BLANKS   USR@
+103.0,970109.0,C           '<'       CAT  USER:0    USR@
+104.0,970109.0,C           USR@      CAT  '>':0     USR@
+105.0,940624.0,C                     MOVE '01'      RPGSTS
+106.0,940622.0,C                     WRITEDSPHDR
+107.0,940622.0,C                     ENDSR
+108.0,940621.0,C*==========================================================
+109.0,940621.0,C*          RPGSTS = '01' ACCEPT SCRN01                    *
+110.0,940621.0,C*==========================================================
+111.0,990916.0,C           RTN001    BEGSR
+112.0,950531.0,C                     SETOF                     21
+113.0,960627.0,C                     MOVE *BLANKS   MSG#
+114.0,940623.0,C           ACP001    TAG
+115.0,940621.0,C                     EXFMTSCRN01
+116.0,990916.0,C                     SETOF                     21
+117.0,961217.0,C                     SETOF                     616263
+118.0,960627.0,C                     MOVE *BLANKS   MSG#
+119.0,960627.0,C           *IN02     IFEQ '1'                        <------+
+120.0,990916.0,C           ROW       DIV  256       LIN                     |
+121.0,990916.0,C                     MVR            POS                     |
+122.0,990916.0,C           LIN       IFEQ 6                          <--+   |
+123.0,990916.0,C           POS       ANDEQ42                            |   |
+124.0,990916.0,C                     EXSR SCHMCT                        |   |
+125.0,990916.0,C                     MOVE WRKMCT    MCT#                |   |
+126.0,990916.0,C                     MOVELWRKNAM    MCTTNM              |   |
+127.0,990916.0,C                     MOVE *BLANKS   MSG#                |   |
+128.0,990916.0,C                     GOTO ACP001                        |   |
+129.0,990916.0,C                     ENDIF                           <--+   |
+130.0,990916.0,C                     ENDIF                           <------+
+131.0,970116.0,C           *IN04     IFEQ '1'                        <--+
+132.0,970116.0,C                     EXSR SCHPRD                        ¦
+133.0,990916.0,C                     MOVE WRKMCT    MCT#                ¦
+134.0,970116.0,C                     MOVE WRKMAT    MAT#                ¦
+135.0,970116.0,C                     MOVELWRKNAM    MATTNM              ¦
+136.0,970116.0,C                     MOVE *BLANKS   MSG#                ¦
+137.0,970116.0,C                     GOTO ACP001                        ¦
+138.0,970116.0,C                     ENDIF                           ---+
+139.0,960520.0,C           *IN03     IFEQ '1'                        <--+
+140.0,960520.0,C                     GOTO EXT001                        ¦
+141.0,960520.0,C                     ENDIF                           ---+
+142.0,961217.0,C*                   +----------------------+
+143.0,961217.0,C*                   ¦ ACCEPT FEATURE       ¦
+144.0,961217.0,C*                   +----------------------+
+145.0,961217.0,C                     EXSR CLRCDE
+146.0,961217.0,C*                    MOVE *BLANKS   MAT@
+147.0,961217.0,C*                    MOVE *BLANKS   SMAT@
+148.0,990916.0,C                     MOVE MCT#      MCT@
+149.0,961217.0,C                     MOVELFEA#      ITN@
+150.0,961217.0,C                     MOVE 'IF'      KCID
+151.0,961217.0,C                     MOVELDCNO      KCNO
+152.0,961217.0,C           KCDE03    CHAINRCDE                 51
+153.0,961217.0,C           *IN51     IFEQ '0'                        <--+
+154.0,961217.0,C                     MOVELTNMCDE    FEATNM              |
+155.0,970103.0,C                     MOVELENMCDE    FEAENM              |
+156.0,961217.0,C                     ELSE                               ¦
+157.0,961217.0,C                     MOVE *BLANKS   FEATNM              |
+158.0,970103.0,C                     MOVE *BLANKS   FEAENM              |
+159.0,961217.0,C                     MOVE '0287'    MSG#                |
+160.0,961217.0,C                     SETON                     2165     ¦
+161.0,961217.0,C                     SETOF                     64       |
+162.0,961217.0,C                     ENDIF                           ---+
+163.0,961217.0,C*                   +----------------------+
+164.0,961217.0,C*                   ¦ ACCEPT SUB MATERILA  ¦
+165.0,961217.0,C*                   +----------------------+
+166.0,961217.0,C                     EXSR CLRCDE
+167.0,961217.0,C*                    MOVE *BLANKS   MAT@
+168.0,961217.0,C*                    MOVE *BLANKS   SMAT@
+169.0,990916.0,C                     MOVE MCT#      MCT@
+170.0,961217.0,C                     MOVELSMAT#     ITN@
+171.0,961217.0,C                     MOVE 'IS'      KCID
+172.0,961217.0,C                     MOVELDCNO      KCNO
+173.0,961217.0,C           KCDE03    CHAINRCDE                 51
+174.0,961217.0,C           *IN51     IFEQ '0'                        <--+
+175.0,961217.0,C                     MOVELTNMCDE    SMATNM              |
+176.0,970103.0,C                     MOVELENMCDE    SMAENM              |
+177.0,961217.0,C                     ELSE                               ¦
+178.0,961217.0,C                     MOVE *BLANKS   SMATNM              |
+179.0,970103.0,C                     MOVE *BLANKS   SMAENM              |
+180.0,961217.0,C                     MOVE '0011'    MSG#                |
+181.0,961217.0,C                     SETON                     2163     ¦
+182.0,961217.0,C                     SETOF                     64       |
+183.0,961217.0,C                     ENDIF                           ---+
+184.0,961217.0,C*                   +------------------+
+185.0,961217.0,C*                   ¦ ACCEPT MATERILA  ¦
+186.0,961217.0,C*                   +------------------+
+187.0,961217.0,C                     EXSR CLRCDE
+188.0,961217.0,C*                    MOVE *BLANKS   SMAT@
+189.0,961217.0,C                     MOVE 'IM'      KCID
+190.0,990916.0,C                     MOVE MCT#      MCT@
+191.0,961217.0,C                     MOVELMAT#      ITN@
+192.0,961217.0,C                     MOVELDCNO      KCNO
+193.0,961217.0,C           KCDE03    CHAINRCDE                 51
+194.0,961217.0,C           *IN51     IFEQ '0'                        <--+
+195.0,961217.0,C                     MOVELTNMCDE    MATTNM              ¦
+196.0,970103.0,C                     MOVELENMCDE    MATENM              ¦
+197.0,961217.0,C                     ELSE                               ¦
+198.0,961217.0,C                     MOVEL*BLANKS   MATTNM              ¦
+199.0,970103.0,C                     MOVEL*BLANKS   MATENM              ¦
+200.0,961217.0,C                     MOVE '0010'    MSG#                |
+201.0,961217.0,C                     SETON                     2162     ¦
+202.0,961217.0,C                     SETOF                     64       |
+203.0,961217.0,C                     ENDIF                           ---+
+204.0,950531.0,C*                   +--------------------+
+205.0,950531.0,C*                   ¦ ACCEPT ITEM CLASS  ¦
+206.0,950531.0,C*                   +--------------------+
+207.0,950531.0,C                     EXSR CLRCDE
+208.0,961217.0,C                     MOVEL*BLANKS   KCNO
+209.0,950531.0,C                     MOVE 'IT'      KCID
+210.0,990916.0,C                     MOVELMCT#      KCNO
+211.0,960627.0,C           KCDE03    CHAINRCDE                 51
+212.0,950531.0,C           *IN51     IFEQ '0'                        <--+
+213.0,990916.0,C                     MOVELTNMCDE    MCTTNM              ¦
+214.0,950531.0,C                     ELSE                               ¦
+215.0,990916.0,C                     MOVEL*BLANKS   MCTTNM              ¦
+216.0,961217.0,C                     MOVE '0009'    MSG#                |
+217.0,961217.0,C                     SETON                     216164   ¦
+218.0,950531.0,C                     ENDIF                           ---+
+219.0,961217.0,C   21                GOTO ACP001
+220.0,940623.0,C                     MOVE *BLANKS   MSG#
+221.0,940624.0,C                     MOVE '02'      RPGSTS
+222.0,940623.0,C           EXT001    TAG
+223.0,940623.0,C                     WRITESCRN01
+224.0,940623.0,C                     ENDSR
+225.0,960627.0,C***************************************
+226.0,960627.0,C*          Search Company Code        *
+227.0,960627.0,C***************************************
+228.0,990916.0,C           SCHMCT    BEGSR
+229.0,990916.0,C                     EXSR CLRMCT
+230.0,960627.0,C                     MOVEL*BLANKS   BOF     1
+231.0,960627.0,C                     MOVEL*BLANKS   EOF     1
+232.0,960627.0,C                     MOVEL*BLANKS   FOUND   1
+233.0,990916.0,C                     MOVE *BLANKS   WRKMCT  1
+234.0,960709.0,C                     MOVE *BLANKS   WRKNAM 30
+235.0,960627.0,C                     Z-ADD22        ENDPGE  20
+236.0,960627.0,C                     MOVE *BLANKS   KCID
+237.0,960627.0,C                     MOVE '1'       KFMT
+238.0,990917.0,C                     MOVE 'MT'      KCID
+239.0,990916.0,C                     MOVELMCT#      KCNO
+240.0,960627.0,C           KCDE03    SETLLRCDE                 51
+241.0,960627.0,C           *IN51     IFEQ '1'                        <--+
+242.0,960627.0,C                     MOVE 'N'       FOUND               ¦
+243.0,960627.0,C                     MOVEL'0064'    MSG#                ¦
+244.0,990916.0,C                     GOTO EXTMCT                        ¦
+245.0,960627.0,C                     ENDIF                           ---+
+246.0,990916.0,C           CHNMCT    TAG
+247.0,960627.0,C                     READ RCDE                     70
+248.0,960627.0,C           *IN70     IFEQ '1'                        <--+
+249.0,960627.0,C                     MOVEL'Y'       EOF                 ¦
+250.0,990916.0,C                     GOTO MSGMCT                        ¦
+251.0,960627.0,C                     ENDIF                           ---+
+252.0,990917.0,C           CIDCDE    IFNE 'MT'                       <--+
+253.0,960627.0,C                     SETON                     70       ¦
+254.0,960627.0,C                     MOVEL'Y'       EOF                 ¦
+255.0,990916.0,C                     GOTO MSGMCT                        ¦
+256.0,960627.0,C                     ENDIF                           ---+
+257.0,960627.0,C*
+258.0,990916.0,C           RRNMCT    IFEQ *ZEROS                     <--+
+259.0,960627.0,C                     MOVELCNOCDE    KCNO                ¦
+260.0,990916.0,C                     MOVELCNOCDE    WRKMCT              ¦
+261.0,990916.0,C                     EXSR CLRMCT                        ¦
+262.0,960627.0,C                     ENDIF                           ---+
+263.0,960627.0,C                     MOVEL'Y'       FOUND
+264.0,960627.0,C                     MOVE *BLANKS   OPT#
+265.0,990916.0,C                     ADD  1         RRNMCT
+266.0,990916.0,C                     MOVELCNOCDE    MCT@
+267.0,960627.0,C                     MOVELTNMCDE    TNM@
+268.0,990916.0,C                     WRITESFLMCT
+269.0,960627.0,C*** Check Subfile Full
+270.0,990916.0,C           RRNMCT    IFEQ ENDPGE                     <--+
+271.0,990916.0,C                     GOTO MSGMCT                        ¦
+272.0,960627.0,C                     ELSE                               ¦
+273.0,990916.0,C                     GOTO CHNMCT                        ¦
+274.0,960627.0,C                     ENDIF                           ---+
+275.0,960627.0,C*** Check Message
+276.0,990916.0,C           MSGMCT    TAG
+277.0,960627.0,C                     MOVEL*BLANKS   MSG#
+278.0,970108.0,C           BOF       IFEQ 'Y'                        <--+  BOF
+279.0,970108.0,C                     MOVEL'0256'    MSG#                ¦
+280.0,990916.0,C                     GOTO EOFMCT                        ¦
+281.0,970108.0,C                     ENDIF                           ---+
+282.0,970108.0,C           EOF       IFEQ 'Y'                        <--+    EOF
+283.0,970108.0,C           FOUND     ANDEQ'Y'                           ¦
+284.0,970108.0,C                     MOVEL'0258'    MSG#                ¦    EOF
+285.0,990916.0,C                     GOTO EOFMCT                        ¦
+286.0,970108.0,C                     ENDIF                           ---+
+287.0,970108.0,C           EOF       IFEQ 'Y'                        <--+
+288.0,970108.0,C           FOUND     ANDNE'Y'                           ¦
+289.0,970108.0,C                     MOVEL'0142'    MSG#                ¦   ไม่พบ
+290.0,970108.0,C                     SETON                     21       ¦
+291.0,990916.0,C                     GOTO EOFMCT                        ¦
+292.0,970108.0,C                     ENDIF                           ---+
+293.0,970108.0,C           EOF       IFNE 'Y'                        <--+    HAVE DATA
+294.0,970108.0,C           FOUND     ANDEQ'Y'                           ¦
+295.0,970108.0,C                     MOVEL'0257'    MSG#                ¦
+296.0,970108.0,C                     ENDIF                           ---+
+297.0,990916.0,C           EOFMCT    TAG
+298.0,960627.0,C                     SETON                     8182
+299.0,960627.0,C           EOF       IFNE 'Y'                        <--+
+300.0,990916.0,C           RRNMCT    ANDEQ*ZEROS                        ¦
+301.0,960627.0,C                     SETOF                     81       ¦
+302.0,960627.0,C                     ENDIF                           ---+
+303.0,990916.0,C           ACPMCT    TAG
+304.0,990916.0,C                     WRITEHLPMCT
+305.0,990916.0,C                     EXFMTCTLMCT
+306.0,960627.0,C           *IN12     IFEQ '1'                        <--+ * F12  *
+307.0,960627.0,C                     MOVE 'Y'       F12                 ¦
+308.0,990916.0,C                     MOVE *BLANKS   WRKMCT              ¦
+309.0,990916.0,C                     GOTO EXTMCT                        ¦
+310.0,960627.0,C                     ENDIF                           ---+
+311.0,960627.0,C                     MOVEL*BLANKS   BOF
+312.0,960627.0,C                     MOVEL*BLANKS   EOF
+313.0,960627.0,C                     MOVEL*BLANKS   TOP     1
+314.0,960627.0,C                     MOVEL*BLANKS   BOTTOM  1
+315.0,960627.0,C                     MOVEL*BLANKS   F12     1
+316.0,960627.0,C*
+317.0,960627.0,C*** Check Function Kkey
+318.0,960627.0,C           *IN12     IFEQ '1'                        <--+ * F03 *
+319.0,990916.0,C                     MOVE *BLANKS   WRKMCT              ¦
+320.0,960627.0,C                     MOVE *BLANKS   RPGSTS              ¦
+321.0,990916.0,C                     GOTO EXTMCT                        ¦
+322.0,960627.0,C                     ENDIF                           ---+
+323.0,960627.0,C           *IN27     IFEQ '1'                        <--+ ** PGUP **
+324.0,960627.0,C                     MOVE '0'       *IN27               ¦
+325.0,960627.0,C                     MOVE *BLANKS   KCNO                ¦
+326.0,960627.0,C                     MOVE '1'       KFMT                ¦
+327.0,990917.0,C                     MOVE 'MT'      KCID                ¦
+328.0,990916.0,C                     MOVELWRKMCT    KCNO                ¦
+329.0,960627.0,C           KCDE03    SETLLRCDE                 70       ¦
+330.0,990916.0,C                     EXSR PGRMCT                        ¦
+331.0,990916.0,C                     EXSR CLRMCT                        ¦
+332.0,960627.0,C                     MOVE *BLANKS   KCNO                ¦
+333.0,960627.0,C                     MOVE '1'       KFMT                ¦
+334.0,990917.0,C                     MOVE 'MT'      KCID                ¦
+335.0,990916.0,C                     MOVELWRKMCT    KCNO                ¦
+336.0,960627.0,C           KCDE03    SETLLRCDE                          ¦
+337.0,990916.0,C                     GOTO CHNMCT                        ¦
+338.0,960627.0,C                     ENDIF                           ---+
+339.0,960627.0,C           *IN26     IFEQ '1'                        <----+ ** PGDN **
+340.0,960627.0,C                     MOVE '0'       *IN26                 ¦
+341.0,960627.0,C           *IN70     IFEQ '1'                        <--+ ¦
+342.0,960627.0,C                     MOVEL'Y'       EOF                 ¦ ¦
+343.0,990916.0,C                     GOTO MSGMCT                        ¦ ¦
+344.0,960627.0,C                     ELSE                               ¦ ¦
+345.0,990916.0,C                     Z-ADD*ZERO     RRNMCT              ¦ ¦
+346.0,990916.0,C                     GOTO CHNMCT                        ¦ ¦
+347.0,960627.0,C                     ENDIF                           ---+ ¦
+348.0,960627.0,C                     ENDIF                           -----+
+349.0,990916.0,C                     Z-ADD1         RRNMCT
+350.0,990916.0,C           RRNMCT    DOWLEENDPGE                     <----+
+351.0,990916.0,C           RRNMCT    CHAINSFLMCT               5151       ¦
+352.0,960627.0,C           OPT#      IFEQ '/'                        <--+ ¦
+353.0,960627.0,C           OPT#      OREQ '1'                           ¦ ¦
+354.0,990916.0,C                     MOVE *BLANKS   WRKMCT              ¦ ¦
+355.0,990916.0,C                     MOVELMCT@      WRKMCT              ¦ ¦
+356.0,960709.0,C                     MOVE *BLANKS   WRKNAM              ¦ ¦
+357.0,960709.0,C                     MOVELTNM@      WRKNAM              ¦ ¦
+358.0,990916.0,C                     GOTO EXTMCT                        ¦ ¦
+359.0,960627.0,C                     ENDIF                           ---+ ¦
+360.0,990916.0,C                     ADD  1         RRNMCT                ¦
+361.0,960627.0,C                     ENDDO                           -----+
+362.0,960627.0,C                     SETON                     21
+363.0,960627.0,C                     MOVE '0260'    MSG#
+364.0,990916.0,C                     GOTO ACPMCT
+365.0,990916.0,C           EXTMCT    TAG
+366.0,960627.0,C                     ENDSR
+367.0,960627.0,C*                 +----------------------------------+
+368.0,960627.0,C*                 ¦  Check Pointer From Bikcde-File  ¦
+369.0,960627.0,C*                 +----------------------------------+
+370.0,990916.0,C           PGRMCT    BEGSR
+371.0,990916.0,C                     Z-ADD*ZEROS    RRNMCT
+372.0,960627.0,C           *IN70     DOWEQ'0'                        <----+
+373.0,960627.0,C                     READPRCDE                     70     ¦
+374.0,960627.0,C           *IN70     IFEQ '1'                        <--+ ¦
+375.0,960627.0,C                     MOVE 'Y'       BOF                 ¦ ¦
+376.0,960627.0,C                     LEAVE                              ¦ ¦
+377.0,960627.0,C                     ENDIF                           ---+ ¦
+378.0,990917.0,C           CIDCDE    IFNE 'MT'                       <--+ ¦
+379.0,960627.0,C                     SETON                     70       ¦ ¦
+380.0,960627.0,C                     MOVEL'Y'       BOF                 ¦ ¦
+381.0,960627.0,C                     LEAVE                              ¦ ¦
+382.0,960627.0,C                     ENDIF                           ---+ ¦
+383.0,990916.0,C                     ADD  1         RRNMCT                ¦
+384.0,990916.0,C                     MOVE *BLANKS   WRKMCT                ¦
+385.0,990916.0,C                     MOVELCNOCDE    WRKMCT                ¦
+386.0,990916.0,C           RRNMCT    IFEQ ENDPGE                     <--+ ¦
+387.0,960627.0,C                     LEAVE                              ¦ ¦
+388.0,960627.0,C                     ENDIF                           ---+ ¦
+389.0,960627.0,C                     ENDDO                           -----+
+390.0,960627.0,C                     ENDSR
+391.0,960627.0,C*                 +--------------------+
+392.0,960627.0,C*                 ¦  Clear Subfile PRD ¦
+393.0,960627.0,C*                 +--------------------+
+394.0,990916.0,C           CLRMCT    BEGSR
+395.0,970108.0,C                     SETON                     83
+396.0,970108.0,C                     SETOF                     8182
+397.0,990916.0,C                     WRITECTLMCT
+398.0,970108.0,C                     SETON                     8182
+399.0,970108.0,C                     SETOF                     83
+400.0,990916.0,C                     Z-ADD*ZEROS    RRNMCT
+401.0,960627.0,C                     ENDSR
+402.0,960628.0,C***************************************
+403.0,960628.0,C*          Search Company Code        *
+404.0,960628.0,C***************************************
+405.0,960628.0,C           SCHPRD    BEGSR
+406.0,960628.0,C                     EXSR CLRPRD
+407.0,960628.0,C                     MOVEL*BLANKS   BOF     1
+408.0,960628.0,C                     MOVEL*BLANKS   EOF     1
+409.0,960628.0,C                     MOVEL*BLANKS   FOUND   1
+410.0,961217.0,C                     MOVE *BLANKS   WRKPRD  7
+411.0,970109.0,C                     Z-ADD18        ENDPGE  20
+412.0,990916.0,C                     MOVE *BLANKS   KMCT
+413.0,960628.0,C                     MOVE *BLANKS   KITN
+414.0,990916.0,C                     MOVE MCT#      KMCT
+415.0,960628.0,C                     MOVELMAT#      KITN
+416.0,960628.0,C           KPM151    SETLLRPM151               51
+417.0,960628.0,C           *IN51     IFEQ '1'                        <--+
+418.0,960628.0,C                     MOVE 'N'       FOUND               ¦
+419.0,960628.0,C                     MOVEL'0064'    MSG#                ¦
+420.0,960628.0,C                     GOTO EXTPRD                        ¦
+421.0,960628.0,C                     ENDIF                           ---+
+422.0,960628.0,C           CHNPRD    TAG
+423.0,960628.0,C                     READ RPM151                   70
+424.0,960628.0,C           *IN70     IFEQ '1'                        <--+
+425.0,960628.0,C                     MOVEL'Y'       EOF                 ¦
+426.0,960628.0,C                     GOTO MSGPRD                        ¦
+427.0,960628.0,C                     ENDIF                           ---+
+428.0,990916.0,C           MCT#      IFNE *BLANKS                    <--+
+429.0,990916.0,C           MCTPM1    ANDGTMCT#                          ¦
+430.0,970116.0,C                     MOVEL'Y'       EOF                 ¦
+431.0,970116.0,C                     GOTO MSGPRD                        ¦
+432.0,970116.0,C                     ENDIF                           ---+
+433.0,960702.0,C                     MOVE *BLANKS   CHKMAT  2
+434.0,960702.0,C           2         SUBSTITNPM1:1  CHKMAT
+435.0,960702.0,C           MAT#      IFNE *BLANKS                    <--+
+436.0,960702.0,C           CHKMAT    ANDGTMAT#                          ¦
+437.0,960702.0,C                     SETON                     70       ¦
+438.0,960702.0,C                     MOVEL'Y'       EOF                 ¦
+439.0,960702.0,C                     GOTO MSGPRD                        ¦
+440.0,960702.0,C                     ENDIF                           ---+
+441.0,960628.0,C*
+442.0,970116.0,C           RRNPRD    IFEQ *ZEROS                     <--+
+443.0,990916.0,C                     MOVELMCTPM1    KMCT                ¦
+444.0,960628.0,C                     MOVELITNPM1    KITN                ¦
+445.0,970116.0,C                     MOVE *BLANKS   WRKPRD              ¦
+446.0,990916.0,C                     MOVELMCTPM1    WRKMCT              ¦
+447.0,970116.0,C                     MOVELITNPM1    WRKMAT              ¦
+448.0,960628.0,C                     EXSR CLRPRD                        ¦
+449.0,960628.0,C                     ENDIF                           ---+
+450.0,960628.0,C                     MOVEL'Y'       FOUND
+451.0,960628.0,C                     MOVE *BLANKS   OPT#
+452.0,960628.0,C                     ADD  1         RRNPRD
+453.0,990916.0,C                     MOVELMCTPM1    PRD1@
+454.0,970116.0,C                     MOVE '-'       PRD2@
+455.0,970116.0,C                     MOVELITNPM1    PRD3@
+456.0,960702.0,C                     MOVELTNMPM1    PRDTNM
+457.0,970110.0,C                     WRITESFLPRD
+458.0,960628.0,C*** Check Subfile Full
+459.0,970116.0,C           RRNPRD    IFEQ ENDPGE                     <--+
+460.0,960628.0,C                     GOTO MSGPRD                        ¦
+461.0,960628.0,C                     ELSE                               ¦
+462.0,960628.0,C                     GOTO CHNPRD                        ¦
+463.0,960628.0,C                     ENDIF                           ---+
+464.0,960628.0,C*** Check Message
+465.0,960628.0,C           MSGPRD    TAG
+466.0,960628.0,C                     MOVEL*BLANKS   MSG#
+467.0,960628.0,C           BOF       IFEQ 'Y'                        <--+  BOF
+468.0,960702.0,C                     MOVEL'0256'    MSG#                ¦
+469.0,960628.0,C                     GOTO EOFPRD                        ¦
+470.0,960628.0,C                     ENDIF                           ---+
+471.0,960628.0,C           FOUND     IFEQ 'Y'                        <--+ * Have Data
+472.0,960628.0,C                     MOVEL'0257'    MSG#                ¦
+473.0,960628.0,C                     ELSE                               ¦
+474.0,960628.0,C                     MOVEL'0142'    MSG#                ¦   ไม่พบ
+475.0,960628.0,C                     GOTO EXTPRD                        ¦
+476.0,960628.0,C                     ENDIF                           ---+
+477.0,960628.0,C           EOF       IFEQ 'Y'                        <----+  EOF
+478.0,960628.0,C           FOUND     IFEQ 'Y'                        <--+ ¦
+479.0,960628.0,C                     MOVEL'0258'    MSG#                ¦ ¦  EOF
+480.0,960628.0,C                     GOTO EOFPRD                        ¦ ¦
+481.0,960628.0,C                     ELSE                               ¦ ¦
+482.0,960628.0,C                     MOVEL'0142'    MSG#                ¦ ¦  ไม่พบ
+483.0,960628.0,C                     GOTO EXTPRD                        ¦ ¦
+484.0,960628.0,C                     ENDIF                           ---+ ¦
+485.0,960628.0,C                     ENDIF                           -----+
+486.0,960628.0,C           EOFPRD    TAG
+487.0,960628.0,C                     SETON                     8182
+488.0,960628.0,C           EOF       IFNE 'Y'                        <--+
+489.0,970116.0,C           RRNPRD    ANDEQ*ZEROS                        ¦
+490.0,960628.0,C                     SETOF                     81       ¦
+491.0,960628.0,C                     ENDIF                           ---+
+492.0,960628.0,C           ACPPRD    TAG
+493.0,960702.0,C                     WRITEHLPPRD
+494.0,960628.0,C                     EXFMTCTLPRD
+495.0,960702.0,C                     SETOF                     21
+496.0,960628.0,C           *IN12     IFEQ '1'                        <--+ * F12  *
+497.0,960628.0,C                     MOVE 'Y'       F12                 ¦
+498.0,960628.0,C                     MOVE *BLANKS   WRKPRD              ¦
+499.0,960628.0,C                     GOTO EXTPRD                        ¦
+500.0,960628.0,C                     ENDIF                           ---+
+501.0,960628.0,C                     MOVEL*BLANKS   BOF
+502.0,960628.0,C                     MOVEL*BLANKS   EOF
+503.0,960628.0,C                     MOVEL*BLANKS   TOP     1
+504.0,960628.0,C                     MOVEL*BLANKS   BOTTOM  1
+505.0,960628.0,C                     MOVEL*BLANKS   F12     1
+506.0,960628.0,C*
+507.0,960628.0,C*** Check Function Kkey
+508.0,960628.0,C           *IN12     IFEQ '1'                        <--+ * F03 *
+509.0,960628.0,C                     MOVE *BLANKS   WRKPRD              ¦
+510.0,960628.0,C                     MOVE *BLANKS   RPGSTS              ¦
+511.0,960628.0,C                     GOTO EXTPRD                        ¦
+512.0,960628.0,C                     ENDIF                           ---+
+513.0,960628.0,C           *IN27     IFEQ '1'                        <--+ ** PGUP **
+514.0,960628.0,C                     MOVE '0'       *IN27               ¦
+515.0,970116.0,C                     MOVE *BLANKS   KITN                ¦
+516.0,990916.0,C                     MOVE WRKMCT    KMCT                ¦
+517.0,970116.0,C                     MOVELWRKMAT    KITN                ¦
+518.0,960628.0,C           KPM151    SETLLRPM151               70       ¦
+519.0,960628.0,C                     EXSR PGRPRD                        ¦
+520.0,960628.0,C                     EXSR CLRPRD                        ¦
+521.0,960628.0,C                     MOVE *BLANKS   KITN                ¦
+522.0,990916.0,C                     MOVE WRKMCT    KMCT                ¦
+523.0,970116.0,C                     MOVELWRKMAT    KITN                ¦
+524.0,960628.0,C           KPM151    SETLLRPM151                        ¦
+525.0,960628.0,C                     GOTO CHNPRD                        ¦
+526.0,960628.0,C                     ENDIF                           ---+
+527.0,960628.0,C           *IN26     IFEQ '1'                        <----+ ** PGDN **
+528.0,960628.0,C                     MOVE '0'       *IN26                 ¦
+529.0,960628.0,C           *IN70     IFEQ '1'                        <--+ ¦
+530.0,960628.0,C                     MOVEL'Y'       EOF                 ¦ ¦
+531.0,960628.0,C                     GOTO MSGPRD                        ¦ ¦
+532.0,960628.0,C                     ELSE                               ¦ ¦
+533.0,960628.0,C                     Z-ADD*ZERO     RRNPRD              ¦ ¦
+534.0,960628.0,C                     GOTO CHNPRD                        ¦ ¦
+535.0,960628.0,C                     ENDIF                           ---+ ¦
+536.0,960628.0,C                     ENDIF                           -----+
+537.0,960628.0,C*
+538.0,960628.0,C                     Z-ADD1         RRNPRD
+539.0,960628.0,C           RRNPRD    DOWLEENDPGE                     <----+
+540.0,960628.0,C           RRNPRD    CHAINSFLPRD               5151       ¦
+541.0,960628.0,C           OPT#      IFEQ '/'                        <--+ ¦
+542.0,960628.0,C           OPT#      OREQ '1'                           ¦ ¦
+543.0,960628.0,C                     MOVE *BLANKS   WRKPRD              ¦ ¦
+544.0,990916.0,C                     MOVE PRD1@     WRKMCT              ¦ ¦
+545.0,960628.0,C                     MOVELPRD3@     WRKMAT              ¦ ¦
+546.0,960628.0,C                     GOTO EXTPRD                        ¦ ¦
+547.0,960628.0,C                     ENDIF                           ---+ ¦
+548.0,960628.0,C                     ADD  1         RRNPRD                ¦
+549.0,960628.0,C                     ENDDO                           -----+
+550.0,960628.0,C                     SETON                     21
+551.0,960628.0,C                     MOVE '0260'    MSG#
+552.0,960628.0,C                     GOTO ACPPRD
+553.0,960628.0,C           EXTPRD    TAG
+554.0,960628.0,C                     ENDSR
+555.0,960628.0,C*                 +----------------------------------+
+556.0,960628.0,C*                 ¦  Check Pointer From Bikcde-File  ¦
+557.0,960628.0,C*                 +----------------------------------+
+558.0,960628.0,C           PGRPRD    BEGSR
+559.0,970116.0,C                     Z-ADD*ZEROS    RRNPRD
+560.0,960628.0,C           *IN70     DOWEQ'0'                        <----+
+561.0,960628.0,C                     READPRPM151                   70     ¦
+562.0,960628.0,C           *IN70     IFEQ '1'                        <--+ ¦
+563.0,960628.0,C                     MOVE 'Y'       BOF                 ¦ ¦
+564.0,960628.0,C                     LEAVE                              ¦ ¦
+565.0,960628.0,C                     ENDIF                           ---+ ¦
+566.0,990916.0,C           MCT#      IFNE *BLANKS                    <--+ ¦
+567.0,990916.0,C           MCTPM1    ANDLTMCT#                          ¦ ¦
+568.0,960628.0,C                     SETON                     70       ¦ ¦
+569.0,960628.0,C                     MOVEL'Y'       BOF                 ¦ ¦
+570.0,960628.0,C                     LEAVE                              ¦ ¦
+571.0,960628.0,C                     ENDIF                           ---+ ¦
+572.0,960702.0,C           2         SUBSTITNPM1:1  CHKMAT                ¦
+573.0,960702.0,C           MAT#      IFNE *BLANKS                    <--+ ¦
+574.0,960702.0,C           CHKMAT    ANDGTMAT#                          ¦ ¦
+575.0,960702.0,C                     SETON                     70       ¦ ¦
+576.0,960702.0,C                     MOVEL'Y'       BOF                 ¦ ¦
+577.0,960702.0,C                     LEAVE                              ¦ ¦
+578.0,960702.0,C                     ENDIF                           ---+ ¦
+579.0,970116.0,C                     ADD  1         RRNPRD                ¦
+580.0,960628.0,C                     MOVE *BLANKS   WRKPRD                ¦
+581.0,990916.0,C                     MOVE MCTPM1    WRKMCT                ¦
+582.0,970116.0,C                     MOVELITNPM1    WRKMAT                ¦
+583.0,970116.0,C           RRNPRD    IFEQ ENDPGE                     <--+ ¦
+584.0,960628.0,C                     LEAVE                              ¦ ¦
+585.0,960628.0,C                     ENDIF                           ---+ ¦
+586.0,960628.0,C                     ENDDO                           -----+
+587.0,960628.0,C                     ENDSR
+588.0,960628.0,C*                 +--------------------+
+589.0,960628.0,C*                 ¦  Clear Subfile PRD ¦
+590.0,960628.0,C*                 +--------------------+
+591.0,960628.0,C           CLRPRD    BEGSR
+592.0,970116.0,C                     SETON                     83
+593.0,970116.0,C                     SETOF                     8182
+594.0,960628.0,C                     WRITECTLPRD
+595.0,970116.0,C                     SETOF                     83
+596.0,970116.0,C                     SETON                     8182
+597.0,960628.0,C                     Z-ADD*ZEROS    RRNPRD
+598.0,960628.0,C                     ENDSR
+599.0,940621.0,C*==========================================================
+600.0,940624.0,C*          RPGSTS = '02' ACCEPT SCRN02                    *
+601.0,940621.0,C*==========================================================
+602.0,940624.0,C           RTN002    BEGSR
+603.0,940621.0,C                     EXFMTSCRN02
+604.0,940621.0,C           *IN12     IFEQ '1'
+605.0,940719.0,C                     MOVE '01'      RPGSTS
+606.0,940624.0,C                     GOTO EXT002
+607.0,940621.0,C                     ENDIF                           ; If IN12
+608.0,990916.0,C                     MOVE MCT#      KMCT
+609.0,940621.0,C                     MOVE ITN       KITN
+610.0,960520.0,C           KRPM1     CHAINRPM1                 51
+611.0,940621.0,C           *IN51     IFEQ '0'
+612.0,940824.0,C                     MOVE STSPM1    STS#
+613.0,940824.0,C                     MOVE ENMPM1    ENM#
+614.0,940824.0,C                     MOVE TNMPM1    TNM#
+615.0,940824.0,C                     MOVE UE1PM1    UE1#
+616.0,940824.0,C                     MOVE UE2PM1    UE2#
+617.0,940824.0,C                     MOVE UT1PM1    UT1#
+618.0,940824.0,C                     MOVE UT2PM1    UT2#
+619.0,940824.0,C                     MOVE WHSPM1    WHS#
+620.0,940824.0,C                     MOVE LOTPM1    LOT#
+621.0,940824.0,C                     Z-ADDCVTPM1    CVT#
+622.0,940824.0,C                     Z-ADDUC1PM1    UC1#
+623.0,940824.0,C                     Z-ADDUC2PM1    UC2#
+624.0,940824.0,C                     Z-ADDCT1PM1    CT1#
+625.0,940824.0,C                     Z-ADDCT2PM1    CT2#
+626.0,940824.0,C                     Z-ADDUP1PM1    UP1#
+627.0,940824.0,C                     Z-ADDUP2PM1    UP2#
+628.0,940824.0,C                     MOVE STKPM1    STK#
+629.0,940621.0,C                     SETON                     40
+630.0,940622.0,C                     ELSE
+631.0,940824.0,C                     MOVE *BLANKS   STS#
+632.0,970103.0,C****
+633.0,970103.0,C                     MOVE *BLANKS   NAME   40
+634.0,970103.0,C           MATENM    CAT  SMAENM:1  NAME
+635.0,970103.0,C           NAME      CAT  FEAENM:1  ENM#
+636.0,970103.0,C                     MOVE *BLANKS   NAME   40
+637.0,970103.0,C           MATTNM    CAT  SMATNM:1  NAME
+638.0,970103.0,C           NAME      CAT  FEATNM:1  TNM#
+639.0,970103.0,C*****                MOVE *BLANKS   ENM#
+640.0,970103.0,C*****                MOVE *BLANKS   TNM#
+641.0,940824.0,C                     MOVE *BLANKS   UE1#
+642.0,940824.0,C                     MOVE *BLANKS   UE2#
+643.0,940824.0,C                     MOVE *BLANKS   UT1#
+644.0,940824.0,C                     MOVE *BLANKS   UT2#
+645.0,940824.0,C                     MOVE *BLANKS   WHS#
+646.0,940824.0,C                     MOVE *BLANKS   LOT#
+647.0,940824.0,C                     Z-ADD0         CVT#
+648.0,940824.0,C                     Z-ADD0         UC1#
+649.0,940824.0,C                     Z-ADD0         UC2#
+650.0,940824.0,C                     Z-ADD0         UP1#
+651.0,940824.0,C                     Z-ADD0         UP2#
+652.0,940824.0,C                     Z-ADD0         CT1#
+653.0,940824.0,C                     Z-ADD0         CT2#
+654.0,940824.0,C                     MOVE *BLANKS   STK#
+655.0,941104.0,C                     MOVE 'A'       STS#
+656.0,940621.0,C                     ENDIF
+657.0,970103.0,C                     UNLCKBIKPM101
+658.0,940622.0,C                     MOVE '03'      RPGSTS
+659.0,940624.0,C           EXT002    TAG
+660.0,940621.0,C                     ENDSR
+661.0,940621.0,C*==========================================================
+662.0,940621.0,C*          RPGSTS = '03' ACCEPT SCRN03                    *
+663.0,940621.0,C*==========================================================
+664.0,940624.0,C           RTN003    BEGSR
+665.0,940621.0,C                     SETOF                     21
+666.0,940621.0,C                     SETOF                     616263
+667.0,940718.0,C                     SETON                     40
+668.0,940621.0,C                     MOVE *BLANKS   MSG#
+669.0,940622.0,C*          +-----------------------------------+
+670.0,940622.0,C*          ¦ A C C E P T     I T E M   N A M E ¦
+671.0,940622.0,C*          +-----------------------------------+
+672.0,940622.0,C           STR03     TAG
+673.0,940621.0,C                     EXFMTSCRN03
+674.0,940622.0,C           *IN12     IFEQ '1'
+675.0,940622.0,C                     SETOF                     2140
+676.0,940622.0,C                     SETOF                     616263
+677.0,940719.0,C                     MOVE '01'      RPGSTS
+678.0,940624.0,C                     GOTO EXT003
+679.0,940622.0,C                     END
+680.0,940824.0,C           TNM#      COMP *BLANK                   61
+681.0,940824.0,C           UT1#      COMP *BLANK                   62
+682.0,940824.0,C           LOT#      COMP *BLANK                   63
+683.0,940622.0,C                     SELEC
+684.0,940622.0,C           *IN61     WHEQ '1'
+685.0,940622.0,C                     MOVE '0012'    MSG#
+686.0,940622.0,C                     SETON                     21
+687.0,940622.0,C                     SETOF                     40
+688.0,940622.0,C           *IN62     WHEQ '1'
+689.0,940622.0,C                     MOVE '0013'    MSG#
+690.0,940622.0,C                     SETON                     21
+691.0,940622.0,C                     SETOF                     40
+692.0,940622.0,C           *IN63     WHEQ '1'
+693.0,940622.0,C                     MOVE '0127'    MSG#
+694.0,940622.0,C                     SETON                     21
+695.0,940622.0,C                     SETOF                     40
+696.0,940622.0,C                     OTHER
+697.0,940622.0,C                     SETOF                     214061
+698.0,940622.0,C                     SETOF                     6263
+699.0,940622.0,C                     MOVE '    '    MSG#
+700.0,940622.0,C                     MOVE '04'      RPGSTS
+701.0,940622.0,C                     WRITESCRN03
+702.0,940624.0,C                     GOTO EXT003
+703.0,940622.0,C                     ENDSL
+704.0,940622.0,C                     WRITESCRN03
+705.0,940622.0,C                     GOTO STR03
+706.0,940624.0,C           EXT003    TAG
+707.0,940621.0,C                     ENDSR
+708.0,940621.0,C*==========================================================
+709.0,940621.0,C*          RPGSTS = '04' ACCEPT SCRN04                    *
+710.0,940621.0,C*==========================================================
+711.0,940624.0,C           RTN004    BEGSR
+712.0,940621.0,C                     EXFMTSCRN04
+713.0,960516.0,C           *IN12     IFEQ '1'                        <--+
+714.0,960516.0,C                     MOVE '03'      RPGSTS              ¦
+715.0,960516.0,C                     GOTO EXT004                        ¦
+716.0,960516.0,C                     ENDIF                           ---+
+717.0,960520.0,C           KRPM1     CHAINRPM1                 51
+718.0,960627.0,C   51                CLEARRPM1
+719.0,990916.0,C                     MOVE MCT#      MCTPM1
+720.0,940621.0,C                     MOVE ITN       ITNPM1
+721.0,940824.0,C                     MOVE STS#      STSPM1
+722.0,940824.0,C                     MOVE ENM#      ENMPM1
+723.0,940824.0,C                     MOVE TNM#      TNMPM1
+724.0,940824.0,C                     MOVE UE1#      UE1PM1
+725.0,940824.0,C                     MOVE UE2#      UE2PM1
+726.0,940824.0,C                     MOVE UT1#      UT1PM1
+727.0,940824.0,C                     MOVE UT2#      UT2PM1
+728.0,940824.0,C                     MOVE WHS#      WHSPM1
+729.0,940824.0,C                     MOVE CHS#      CHSPM1
+730.0,940824.0,C                     MOVE LOT#      LOTPM1
+731.0,940824.0,C                     Z-ADDCVT#      CVTPM1
+732.0,940824.0,C                     Z-ADDUC1#      UC1PM1
+733.0,940824.0,C                     Z-ADDUC2#      UC2PM1
+734.0,940824.0,C                     Z-ADDCT1#      CT1PM1
+735.0,940824.0,C                     Z-ADDCT2#      CT2PM1
+736.0,940824.0,C                     Z-ADDUP1#      UP1PM1
+737.0,940824.0,C                     Z-ADDUP2#      UP2PM1
+738.0,940824.0,C                     MOVE STK#      STKPM1
+739.0,960516.0,C   51                WRITERPM1
+740.0,960516.0,C  N51                UPDATRPM1
+741.0,940621.0,C                     SETOF                     2161
+742.0,940621.0,C                     SETOF                     626364
+743.0,940624.0,C                     MOVE '00'      RPGSTS
+744.0,940719.0,C           EXT004    TAG
+745.0,940621.0,C                     ENDSR
+746.0,960627.0,C*                  +------------------------+
+747.0,960627.0,C*                  ¦  Clear  Klist  BIKCDE  ¦
+748.0,960627.0,C*                  +------------------------+
+749.0,960627.0,C           CLRCDE    BEGSR
+750.0,960627.0,C                     MOVE '1'       KFMT
+751.0,960627.0,C                     MOVE *BLANKS   KCID
+752.0,960627.0,C                     MOVE *BLANKS   KCNO
+753.0,960627.0,C                     ENDSR

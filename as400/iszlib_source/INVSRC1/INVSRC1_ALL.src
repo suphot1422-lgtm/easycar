@@ -1,0 +1,95 @@
+     A*  LINE PER PAGE 88, SIZE 188(16.7), LINE PER INCH 8, EOP 80              
+     A                                      REF(GMKKREF)                        
+     A          R HDR1                      SKIPB(2)                            
+     A                                     1'Invent       - ICR210'             
+     A                                    83'Isuzu Andaman Sales Co.,Ltd.'      
+     A                                   167'Page'                              
+     A                                   184PAGNBR EDTCDE(Z)                    
+     A                                      SPACEA(1)                           
+     A                                     1'User I.d.    -'                    
+     A            USERID        10        16                                    
+     A                                    80'Listing Stock On Hand By Product'  
+     A                                   167'Proc.Date'                         
+     A                                   180DATE EDTCDE(Y)                      
+     A                                      SPACEA(1)                           
+     A                                     1'Work Station -'                    
+     A            WSID          10        16                                    
+     A                                   167'Time'                              
+     A                                   180TIME                                
+     A                                      SPACEA(1)                           
+     A                                     1'Company'                           
+     A            CMPIM1    R             13                                    
+     A            CMPTNM        40        16                                    
+     A                                      SPACEA(1)                           
+     A                                     1'<---- Prod.Code ---->'             
+     A                                    84'Convt'                             
+     A                                    90'<- Unit Name ->'                   
+     A                                   111'Frame'                             
+     A                                   146'Whs'                               
+     A                                   150'<----- Stock On Hand ------>'      
+     A                                   179'Completed'                         
+     A                                      SPACEA(1)                           
+     A*                                    1'Cls Mat Color Wgt Wd'              
+     A                                     1'Cls   Mat.     Color'              
+     A                                    32'Product Name'                      
+     A                                    69'Colour'                            
+     A                                    85'Qty.'                              
+     A                                    92'#1'                                
+     A                                   100'#2'                                
+     A                                   111' No.'                              
+     A                                   129'Engine'                            
+     A                                   146'Code'                              
+     A                                   154'Qty#1'                             
+     A                                   160'Qty#2'                             
+     A                                   169'Amount'                            
+     A                                   181'Date'                              
+     A                                      SPACEA(1)                           
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------------'                      
+     A                                      SPACEA(1)                           
+     A          R DTL11                                                         
+     A            PRD@          19         2                                    
+     A            TN1PM1    R             22                                    
+     A            COLTNM        20        63                                    
+     A            CVTPM1    R             84EDTCDE(Z)                           
+     A            UT1PM1    R             90                                    
+     A            UT2PM1    R             98                                    
+     A            SERIM1    R            106                                    
+     A            SERTNM        20       127                                    
+     A            WHSIM1    R            146                                    
+     A            QT1IM1    R            150EDTCDE(K)                           
+     A            QT2IM1    R            160EDTCDE(K)                           
+     A            AMT@           9  2    166EDTCDE(K)                           
+     A            CDTIM1    R            179EDTWRD('  /  /  ')                  
+     A                                      SPACEA(1)                           
+     A          R DTL12                                                         
+     A            SERIM1    R            106                                    
+     A            SERTNM        20       127                                    
+     A            WHSIM1    R            146                                    
+     A            QT1IM1    R            150EDTCDE(K)                           
+     A            QT2IM1    R            160EDTCDE(K)                           
+     A            AMT@           9  2    166EDTCDE(K)                           
+     A            CDTIM1    R            179EDTWRD('  /  /  ')                  
+     A                                      SPACEA(1)                           
+     A          R TOT11                                                         
+     A                                   150'-----------------------------'     
+     A                                      SPACEA(1)                           
+     A                                   106'*** Total By Product'              
+     A            PRD1@         11       132                                    
+     A            NETQTY         7  0    150EDTCDE(K)                           
+     A            NETAMT        11  2    164EDTCDE(K)                           
+     A                                      SPACEA(1)                           
+     A                                   150'============================='     
+     A                                      SPACEA(1)                           
+     A          R TOT12                                                         
+     A                                   106'*** Grand Total'                   
+     A            GRAQTY         7  0    150EDTCDE(K)                           
+     A            GRAAMT        11  2    164EDTCDE(K)                           
+     A                                      SPACEA(1)                           
+     A                                   150'============================='     
+     A                                      SPACEA(3)                           
+     A                                     1'*** End Of Report'                 

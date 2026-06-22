@@ -92,31 +92,36 @@ def get_all_customers(
             or_(
                 SetupCustomer.cust_no.ilike(f"%{search}%"),
                 SetupCustomer.cust_name_th.ilike(f"%{search}%"),
-                SetupCustomer.cust_name_en.ilike(f"%{search}%"),
             )
         )
-    if company:
-        stmt = stmt.where(SetupCustomer.company == company)
-    if branch:
-        stmt = stmt.where(SetupCustomer.branch == branch)
+    if branch and branch != "ALL":
+        stmt = stmt.where(SetupCustomer.branch_code.like(f"%{branch[-2:]}%"))
 
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total = db.scalar(count_stmt) or 0
 
-    stmt = stmt.order_by(SetupCustomer.company, SetupCustomer.branch, SetupCustomer.cust_no)
+    stmt = stmt.order_by(SetupCustomer.cust_no)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
 
     items = list(db.scalars(stmt).all())
     return total, items
 
 def get_customer(db: Session, company: str, branch: str, cust_no: str) -> SetupCustomer | None:
-    return db.get(SetupCustomer, (company, branch, cust_no))
+    stmt = select(SetupCustomer).where(SetupCustomer.cust_no == cust_no)
+    if branch:
+        stmt = stmt.where(SetupCustomer.branch_code.like(f"%{branch[-2:]}%"))
+    return db.scalar(stmt)
 
 def create_customer(db: Session, data: SetupCustomerCreate, user: str = "SYSTEM") -> SetupCustomer:
+    dump = data.model_dump()
+    dump.pop("company", None)
+    branch_val = dump.pop("branch", None)
     obj = SetupCustomer(
-        **data.model_dump(),
+        **dump,
         created_by=user,
     )
+    if branch_val:
+        obj.branch_code = branch_val
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -125,18 +130,23 @@ def create_customer(db: Session, data: SetupCustomerCreate, user: str = "SYSTEM"
 def update_customer(
     db: Session, company: str, branch: str, cust_no: str, data: SetupCustomerUpdate, user: str = "SYSTEM"
 ) -> SetupCustomer | None:
-    obj = db.get(SetupCustomer, (company, branch, cust_no))
+    obj = get_customer(db, company, branch, cust_no)
     if not obj:
         return None
-    for key, value in data.model_dump(exclude_unset=True).items():
+    dump = data.model_dump(exclude_unset=True)
+    dump.pop("company", None)
+    branch_val = dump.pop("branch", None)
+    for key, value in dump.items():
         setattr(obj, key, value)
+    if branch_val:
+        obj.branch_code = branch_val
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
     return obj
 
 def delete_customer(db: Session, company: str, branch: str, cust_no: str) -> bool:
-    obj = db.get(SetupCustomer, (company, branch, cust_no))
+    obj = get_customer(db, company, branch, cust_no)
     if not obj:
         return False
     db.delete(obj)

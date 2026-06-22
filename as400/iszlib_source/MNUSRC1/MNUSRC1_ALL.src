@@ -1,0 +1,260 @@
+     A*%%TS  SD  20020307  090027  SURASAK     REL-V4R4M0  5769-PW1             
+     A*%%EC                                                                     
+     A                                      DSPSIZ(24 80 *DS3)                  
+     A                                      PRINT                               
+     A          R DSPHDR                                                        
+     A*%%TS  SD  20020307  090027  SURASAK     REL-V4R4M0  5769-PW1             
+     A                                      CLRL(*END)                          
+     A                                      FRCDTA                              
+     A                                 11 35'A S / 4 0 0'                       
+     A                                      DSPATR(HI)                          
+     A                                      DSPATR(BL)                          
+     A                                 21  4'|                 *** ภูเก็ต พังงา-
+     A                                       กระบี่ ตรัง ทุ่งสง หาดใหญ่ ***    -
+     A                                         |'                               
+     A                                 14  4'|'                                 
+     A                                 14 76'|'                                 
+     A                                 15  4'|'                                 
+     A                                 15 76'|'                                 
+     A                                 16  4'|'                                 
+     A                                 16 76'|'                                 
+     A                                 17  2'  |                         JOOTEE-
+     A                                       TRADING CO.,LTD.                  -
+     A                                           |'                             
+     A                                 18  4'|'                                 
+     A                                 18 76'|'                                 
+     A                                 19  4'|'                                 
+     A                                 19 17'56 ถนนพังงา ตำบลตลาดใหญ่ อำเภอเมือ-
+     A                                      ง จังหวัดภูเก็ต 83000'              
+     A                                      DSPATR(HI)                          
+     A                                      COLOR(YLW)                          
+     A                                 19 76'|'                                 
+     A                                 20  4'|                กรุงเทพฯ โทร. 02--
+     A                                      6643030-5 FAX.02-6643039           -
+     A                                         |'                               
+     A                                 13  4'|                                 -
+     A                                                                         -
+     A                                         |'                               
+     A                                 14 29' GENERAL ACCOUNT SYSTEM '          
+     A                                      DSPATR(RI)                          
+     A                                      DSPATR(HI)                          
+     A                                 15 36'COPYRIGHT'                         
+     A                                      DSPATR(HI)                          
+     A                                 16 39'BY'                                
+     A                                      DSPATR(HI)                          
+     A                                 18 32'บริษัท จุติพาณิชย์ จำกัด'          
+     A                                      DSPATR(HI)                          
+     A                                      COLOR(RED)                          
+     A                                 22  4'|_________________________________-
+     A                                      ___________________________________-
+     A                                      ___|'                               
+     A                                 20 78' '                                 
+     A                                 21 78' '                                 
+     A                                 12  4'._________________________________-
+     A                                      ___________________________________-
+     A                                      ___.'                               
+     A                                 20 80' '                                 
+     A                                 21 80' '                                 
+     A                                 22  2' '                                 
+     A                                 17 78' '                                 
+     A                                  1 11'JJJJJJ'                            
+     A                                      COLOR(YLW)                          
+     A                                  1 20'OOOOOOO'                           
+     A                                      COLOR(RED)                          
+     A                                  1 31'OOOOOOO'                           
+     A                                      COLOR(TRQ)                          
+     A                                  1 41'TTTTTTTTTTT'                       
+     A                                      COLOR(WHT)                          
+     A                                  1 54'EEEEEEEEEE'                        
+     A                                  1 66'EEEEEEEEEE'                        
+     A                                      COLOR(PNK)                          
+     A                                  2 11'JJJJJJ'                            
+     A                                      COLOR(YLW)                          
+     A                                  2 19'OOOOOOOOO'                         
+     A                                      COLOR(RED)                          
+     A                                  2 30'OOOOOOOOO'                         
+     A                                      COLOR(TRQ)                          
+     A                                  2 41'TTTTTTTTTTT'                       
+     A                                      COLOR(WHT)                          
+     A                                  2 54'EEEEEEEEEE'                        
+     A                                  2 66'EEEEEEEEEE'                        
+     A                                      COLOR(PNK)                          
+     A                                  3 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  3 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  3 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  3 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  3 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  3 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  3 55'EEE'                               
+     A                                  3 63'E'                                 
+     A                                  3 67'EEE'                               
+     A                                      COLOR(PNK)                          
+     A                                  3 75'E'                                 
+     A                                      COLOR(PNK)                          
+     A                                  4 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  4 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  4 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  4 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  4 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  4 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  4 55'EEE'                               
+     A                                  4 67'EEE'                               
+     A                                      COLOR(PNK)                          
+     A                                  5 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  5 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  5 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  5 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  5 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  5 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  5 55'EEEEEE'                            
+     A                                  5 67'EEEEEE'                            
+     A                                      COLOR(PNK)                          
+     A                                  6  5'JJJJJ'                             
+     A                                      COLOR(YLW)                          
+     A                                  6 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  6 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  6 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  6 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  6 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  6 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  6 55'EEEEEE'                            
+     A                                  6 67'EEEEEE'                            
+     A                                      COLOR(PNK)                          
+     A                                  7  6'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  7 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  7 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  7 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  7 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  7 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  7 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  7 55'EEE'                               
+     A                                  7 67'EEE'                               
+     A                                      COLOR(PNK)                          
+     A                                  8  6'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  8 13'JJJ'                               
+     A                                      COLOR(YLW)                          
+     A                                  8 19'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  8 25'OOO'                               
+     A                                      COLOR(RED)                          
+     A                                  8 30'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  8 36'OOO'                               
+     A                                      COLOR(TRQ)                          
+     A                                  8 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  8 55'EEE'                               
+     A                                  8 63'E'                                 
+     A                                  8 67'EEE'                               
+     A                                      COLOR(PNK)                          
+     A                                  8 75'E'                                 
+     A                                      COLOR(PNK)                          
+     A                                  9  6'JJJJJJJJJJ'                        
+     A                                      COLOR(YLW)                          
+     A                                  9 19'OOOOOOOOO'                         
+     A                                      COLOR(RED)                          
+     A                                  9 30'OOOOOOOOO'                         
+     A                                      COLOR(TRQ)                          
+     A                                  9 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                  9 55'EEEEEEEEE'                         
+     A                                  9 67'EEEEEEEEE'                         
+     A                                      COLOR(PNK)                          
+     A                                 10  7'JJJJJJJJ'                          
+     A                                      COLOR(YLW)                          
+     A                                 10 20'OOOOOOO'                           
+     A                                      COLOR(RED)                          
+     A                                 10 31'OOOOOOO'                           
+     A                                      COLOR(TRQ)                          
+     A                                 10 45'TTT'                               
+     A                                      COLOR(WHT)                          
+     A                                 10 54'EEEEEEEEEE'                        
+     A                                 10 66'EEEEEEEEEE'                        
+     A                                      COLOR(PNK)                          
+     A          R DSPHDR1                                                       
+     A*%%TS  SD  20020306  190152  SURASAK     REL-V4R4M0  5769-PW1             
+     A                                      CLRL(*END)                          
+     A                                      FRCDTA                              
+     A                                 11 35'A S / 4 0 0'                       
+     A                                      DSPATR(HI)                          
+     A                                      DSPATR(BL)                          
+     A                                 21  4'|                 *** ภูเก็ต พังงา-
+     A                                       กระบี่ ตรัง ทุ่งสง หาดใหญ่ ***    -
+     A                                         |'                               
+     A                                 14  4'|'                                 
+     A                                 14 76'|'                                 
+     A                                 15  4'|'                                 
+     A                                 15 76'|'                                 
+     A                                 16  4'|'                                 
+     A                                 16 76'|'                                 
+     A                                 17  2'  |                         JOOTEE-
+     A                                       TRADING CO.,LTD.                  -
+     A                                           |'                             
+     A                                 18  4'|'                                 
+     A                                 18 76'|'                                 
+     A                                 19  4'|'                                 
+     A                                 19 17'56 ถนนพังงา ตำบลตลาดใหญ่ อำเภอเมือ-
+     A                                      ง จังหวัดภูเก็ต 83000'              
+     A                                      DSPATR(HI)                          
+     A                                      COLOR(YLW)                          
+     A                                 19 76'|'                                 
+     A                                 20  4'|                กรุงเทพฯ โทร. 02--
+     A                                      6643030-5 FAX.02-6643039           -
+     A                                         |'                               
+     A                                 13  4'|                                 -
+     A                                                                         -
+     A                                         |'                               
+     A                                 14 29' GENERAL ACCOUNT SYSTEM '          
+     A                                      DSPATR(RI)                          
+     A                                      DSPATR(HI)                          
+     A                                 15 36'COPYRIGHT'                         
+     A                                      DSPATR(HI)                          
+     A                                 16 39'BY'                                
+     A                                      DSPATR(HI)                          
+     A                                 18 32'บริษัท จุติพาณิชย์ จำกัด'          
+     A                                      DSPATR(HI)                          
+     A                                      COLOR(RED)                          
+     A                                 22  4'|_________________________________-
+     A                                      ___________________________________-
+     A                                      ___|'                               
+     A                                 20 78' '                                 
+     A                                 21 78' '                                 
+     A                                 12  4'._________________________________-
+     A                                      ___________________________________-
+     A                                      ___.'                               
+     A                                 20 80' '                                 
+     A                                 21 80' '                                 
+     A                                 22  2' '                                 
+     A                                 17 78' '                                 

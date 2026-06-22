@@ -1,0 +1,130 @@
+[
+  {
+    "column_name": "BREAKLVL",
+    "data_type": "CHAR    ",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "OVERFLOW",
+    "data_type": "CHAR    ",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YARTYY",
+    "data_type": "NUMERIC ",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "ACCTYY",
+    "data_type": "CHAR    ",
+    "length": 7,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(7)"
+  },
+  {
+    "column_name": "A01TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A02TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A03TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A04TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A05TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A06TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A07TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A08TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A09TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A10TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A11TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  },
+  {
+    "column_name": "A12TYY01",
+    "data_type": "NUMERIC ",
+    "length": 16,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(16,2)"
+  }
+]

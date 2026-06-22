@@ -1,0 +1,15 @@
+﻿SRCSEQ,SRCDAT,SRCDTA
+1.00,950110,A                                      REF(GMKKREF)
+2.00,891105,A                                      UNIQUE
+3.00,891105,A          R RCDE                      TEXT('BICARSA CODING TABLE')
+4.00,891105,A            STSCDE    R
+5.00,891105,A            FMTCDE    R
+6.00,891105,A            CIDCDE    R
+7.00,891105,A            CNOCDE    R
+8.00,891105,A            ENMCDE    R
+9.00,891105,A            TNMCDE    R
+10.00,891105,A            VA1CDE    R
+11.00,891105,A            VA2CDE    R
+12.00,891105,A            ABBCDE    R
+13.00,891105,A          K CIDCDE
+14.00,891105,A          K CNOCDE

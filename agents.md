@@ -1,30 +1,58 @@
 # AGENTS.md - Accounting & Production Web Redesign & Modernization
 
 ## Project Overview
-We are rebuilding and redesigning an existing web-based Accounting and Production system (which was originally migrated from legacy AS/400). The current web system is fully functional but suffers from poor, outdated user interface (UI) design. 
+เราสร้างใหม่และออกแบบ UI ใหม่ให้กับระบบบัญชีและการผลิตที่มีอยู่เดิม ซึ่งมาจาก **IBM AS/400 (iSeries)** โดยตรง ระบบเดิมทำงานได้ปกติแต่ UI เก่าและล้าสมัย
 
-The main mission for the AI Agent is to **extract the exact functional requirements, workflows, and form elements from the old system, but completely transform and upgrade the visual identity into a premium, modern dashboard experience (Premium Dashboard Experience)**. We use a decoupled architecture with a Next.js frontend and a Python (FastAPI) backend.
+ภารกิจหลักของ AI Agent คือ **คัดลอก Business Logic, Workflow, และ Form Fields จากระบบ AS/400 มาสร้าง UI ใหม่ที่สวยงาม ทันสมัย** บน Next.js + FastAPI + PostgreSQL โดยใช้ **โครงสร้างเดิมที่มีอยู่** ไม่สร้างโปรเจ็คใหม่
 
-## ไฟล์ รหัสหลัก.doc และไฟล์ฐานข้อมูลอยู่ที่  LAYOUT.xlsx ในโฟลเดอร์โปรเจ็คนี้ คุณลองทำความเข้าใจดูก่อน ว่าจะวางแผนทำอย่างไร ถ้าไม่เข้าใจไปเปิดดูได้ที่ http://localhost:8077/ เช็คให้ละเอียดขอ
+> **⚠️ Data Source Policy:** ข้อมูลทั้งหมดดึงมาจาก **AS/400 (iSeries) เท่านั้น** — ไม่ใช้ Legacy Firebird Database (ERP_DB.FDB) อีกต่อไป ข้อมูลจาก AS/400 จะถูก migrate และสร้างใหม่ใน **PostgreSQL** ทั้งหมด
 
-## 🗄️ Legacy Database & Extracted Data Locations
+## 🚨 AS/400 Golden Rules — อ่านก่อนทำทุกอย่าง
 
-### 1. Original Database Files
-* **Legacy Firebird Database File:** [database/ERP_DB.FDB](file:///c:/opSoft/database/ERP_DB.FDB) (Size: ~24MB, charset `utf8`)
-  - **Connection Parameters:** Host: `localhost`, User: `SYSDBA`, Password: `masterkey`
-  - **Client Library DLL (64-bit):** `C:\Program Files\Firebird\Firebird_2_5\bin\fbclient.dll`
-* **Log Database File:** [database/LOGDB.FDB](file:///c:/opSoft/database/LOGDB.FDB)
-* **Firebird Query Test Scripts:**
-  - `firebird-driver` connection test: `c:\Users\USER\.gemini\antigravity-ide\scratch\query_fb.py`
-  - `fdb` driver connection test (using `fbclient.dll`): `c:\Users\USER\.gemini\antigravity-ide\scratch\query_fdb.py`
-  - List tables utility: `c:\Users\USER\.gemini\antigravity-ide\scratch\list_tables.py`
+1. **AS/400 = READ-ONLY ต้นแบบเท่านั้น** — ห้ามเขียน ห้ามแก้ไข ห้าม INSERT/UPDATE/DELETE ใดๆ กลับไปที่ AS/400 เด็ดขาด
+2. **AS/400 คือต้นแบบ (Blueprint)** — ดู Field Layout, Business Logic, Workflow จาก AS/400 แล้วสร้างใหม่ใน PostgreSQL + Next.js
+3. **ห้ามอ้างอิง Firebird เด็ดขาด** — ตาราง schema โค้ด API ทุกอย่างที่เคยทำจาก Firebird ให้ถือว่า deprecated และไม่ใช้
+4. **ฐานข้อมูลของโปรแกรมใหม่คือ PostgreSQL** schema `iszdta` — ข้อมูลทั้งหมด migrate มาจาก AS/400 library `ISZDTA1`
+5. **โครงสร้างโปรเจ็คคงเดิม** — Next.js (frontend) + FastAPI (backend) + PostgreSQL ไม่เปลี่ยนแปลง
 
-### 2. Extracted Data & Schema Specifications
-* **Database Schema Columns:** [db_schema.txt](file:///c:/opSoft/db_schema.txt) (Extracted column listing for all legacy tables)
-* **Spreadsheet Layout Fields Mapping:** [layout.xlsx](file:///c:/opSoft/layout.xlsx) (Contains detailed tables structure, data types, and comments for codes/customers/running numbers)
-* **Main Codes & Sub Codes Registry (Text Export):** [all_main_codes_details.txt](file:///c:/opSoft/all_main_codes_details.txt) (The source file used to seed the `setup_codes` and `main_code_categories` tables in PostgreSQL)
-* **Withholding Tax Payment Types (Text Export):** [pt_codes.txt](file:///c:/opSoft/pt_codes.txt) (Predefined `PT` category reference data)
-* **UI Screen Text Captures:** [document_text.txt](file:///c:/opSoft/document_text.txt) (OCR/Text dump of legacy form screens)
+## ไฟล์อ้างอิงสำคัญ
+* **AS/400 Schema Layout:** [as400_schema.txt](file:///c:/opSoft/as400_schema.txt) (auto-generated layout ของทุกตารางใน ISZDTA)
+* **Migration Script:** [as400/migrate_iszdta1.py](file:///c:/opSoft/as400/migrate_iszdta1.py)
+* **Legacy Screen Captures:** ดูได้ที่ http://localhost:8077/ (AS/400 web interface เดิม — เพื่อดู UI เท่านั้น)
+
+## 🗄️ Data Source & Migration
+
+### 1. Primary Data Source — AS/400 (iSeries) READ-ONLY
+| รายการ | รายละเอียด |
+|--------|------------|
+| **Host** | `192.168.2.11` (ต้องเปิด VPN ก่อน) |
+| **Library หลัก** | `ISZDTA` (725 Physical Tables) |
+| **User** | `QUSER` / `QUSER` |
+| **Driver** | `IBM i Access ODBC Driver` |
+| **Mode** | READ-ONLY — ห้ามเขียนกลับเด็ดขาด |
+
+### 2. PostgreSQL — ฐานข้อมูลของโปรแกรมใหม่
+| Schema | ที่มา | วัตถุประสงค์ |
+|--------|-------|---------------|
+| `iszdta` | Migrate จาก AS/400 `ISZDTA1` | **ฐานข้อมูลหลักของโปรแกรม** |
+| `public` | สร้างใหม่ | Application tables (users, sessions, etc.) |
+| ~~`as400`~~ | ~~ISZLIB เก่า~~ | ~~Deprecated - ไม่ใช้~~ |
+
+> ⛔ **public schema — ตารางเก่าจาก Firebird (17 ตาราง):** `setup_codes`, `setup_customers`, `setup_vendors`, `setup_products`, `setup_ar_outstanding`, `setup_ar_payments`, `setup_ap_outstanding`, `setup_ap_payments`, `setup_document_numbers`, `setup_company_tax`, `setup_frame_numbers`, `setup_opening_inventory`, `setup_sales_targets`, `setup_input_tax_outstanding`, `setup_red_plates`, `main_code_categories`, `setup_vendors`
+> — **ห้ามแตะ ห้ามดึงข้อมูลมาใช้เด็ดขาด** ทิ้งไว้อย่างนั้น ไม่ DROP ไม่ reference ไม่ JOIN
+> — ข้อมูลทั้งหมดต้อง query จาก **`iszdta` schema เท่านั้น**
+
+> ❌ **Deprecated Forever:** Legacy Firebird Database (`ERP_DB.FDB`, `LOGDB.FDB`) — **ไม่ใช้แล้ว ห้าม reference เด็ดขาด**
+
+### 3. Reference Files
+* **AS/400 Schema Layout (Auto-generated):** [as400_schema.txt](file:///c:/opSoft/as400_schema.txt) — layout ทุก column ของทุกตาราง ISZDTA
+* **AS/400 Individual Table Layouts & Data:** อยู่ภายใต้ห้อง `as400/iszdta/` ประกอบไปด้วย:
+  * **`.schema.json`**: โครงสร้างฟิลด์และประเภทข้อมูลดั้งเดิมจาก AS/400 และการแมปเป็น PostgreSQL Type (เช่น [BIKCM1.schema.json](file:///c:/opSoft/as400/iszdta/BIKCM1.schema.json) และ [BIKCMY.schema.json](file:///c:/opSoft/as400/iszdta/BIKCMY.schema.json))
+  * **`.csv`**: ข้อมูลจริงที่ Dump มาจากตารางทางฝั่ง AS/400 เพื่อย้ายเข้าสู่ PostgreSQL `iszdta` schema
+* **Migration Script:** [as400/migrate_iszdta1.py](file:///c:/opSoft/as400/migrate_iszdta1.py)
+* **Main Codes & Sub Codes:** [all_main_codes_details.txt](file:///c:/opSoft/all_main_codes_details.txt)
+* **Withholding Tax Payment Types:** [pt_codes.txt](file:///c:/opSoft/pt_codes.txt)
+* **UI Screen Text Captures:** [document_text.txt](file:///c:/opSoft/document_text.txt) (OCR dump ของหน้าจอ AS/400 เดิม)
 
 ## Tech Stack & Environment
 - **Frontend:** Next.js 15+ (App Router), TypeScript, Tailwind CSS, Shadcn/ui

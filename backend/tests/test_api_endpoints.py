@@ -143,3 +143,57 @@ def test_company_tax_crud_endpoints(client: TestClient, db_session: Session):
     response = client.get("/api/v1/company-tax/99/9900")
     assert response.status_code == 404
 
+
+def test_sales_targets_crud_endpoints(client: TestClient, db_session: Session):
+    """Test full CRUD operations on /setup1/sales-targets API endpoints"""
+    response = client.get("/api/v1/setup1/sales-targets")
+    assert response.status_code == 200
+    initial_total = response.json()["total"]
+
+    # Create
+    payload = {
+        "company": "99",
+        "branch": "01",
+        "year": 2568,
+        "product_type": "MOTO-X",
+        "description": "รถจักรยานยนต์ทดสอบ",
+        "qty01": 10,
+        "qty02": 20,
+        "amt01": 100000.0,
+        "amt02": 200000.0,
+        "status": "A"
+    }
+    response = client.post("/api/v1/setup1/sales-targets", json=payload)
+    assert response.status_code == 201
+    created_data = response.json()
+    assert created_data["company"] == "99"
+    assert created_data["branch"] == "01"
+    assert created_data["year"] == 2568
+    assert created_data["product_type"] == "MOTO-X"
+
+    # List verify
+    response = client.get("/api/v1/setup1/sales-targets")
+    assert response.status_code == 200
+    assert response.json()["total"] == initial_total + 1
+
+    # Update
+    update_payload = {
+        "description": "รถจักรยานยนต์ทดสอบ ปรับปรุง",
+        "qty01": 12
+    }
+    response = client.put("/api/v1/setup1/sales-targets/99/01/2568/MOTO-X", json=update_payload)
+    assert response.status_code == 200
+    updated_data = response.json()
+    assert updated_data["description"] == "รถจักรยานยนต์ทดสอบ ปรับปรุง"
+    assert updated_data["qty01"] == 12
+
+    # Delete
+    response = client.delete("/api/v1/setup1/sales-targets/99/01/2568/MOTO-X")
+    assert response.status_code == 204
+
+    # List verify delete
+    response = client.get("/api/v1/setup1/sales-targets")
+    assert response.status_code == 200
+    assert response.json()["total"] == initial_total
+
+

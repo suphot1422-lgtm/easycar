@@ -1,0 +1,217 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,980320.0,H                                                                    TEST5
+2.0,991007.0,FIM208423IP  E           K        DISK
+3.0,991006.0,FBIKPM1  IF  E           K        DISK
+4.0,991007.0,FIM10842 UF  E           K        DISK                      A
+5.0,891202.0,I**
+6.0,991006.0,F*IKIM256IP  E           K        DISK
+7.0,991006.0,F*IKPM1  IF  E           K        DISK
+8.0,991006.0,F*IKIM1  IF  E           K        DISK                      A
+9.0,910829.0,IRIM2        01
+10.0,900117.0,I                                              CMPIM2L4
+11.0,900117.0,I                                              ITNIM2L3
+12.0,980320.0,I                                              SERIM2L2
+13.0,900117.0,I                                              FWHIM2L1
+14.0,891202.0,I**
+15.0,891202.0,I            DS
+16.0,980702.0,I                                        1  14 ITNIM2
+17.0,990702.0,I                                        1   6 MATIM2
+18.0,990702.0,I                                        7   9 CLRIM2
+19.0,980702.0,I                                       10  12 WEGIM2
+20.0,980702.0,I                                       13  14 WIDIM2
+21.0,891202.0,I*
+22.0,980702.0,I                                       21  34 ITNIM
+23.0,990702.0,I                                       21  26 MATIM
+24.0,990702.0,I                                       27  29 CLRIM
+25.0,980702.0,I                                       30  32 WEGIM
+26.0,980702.0,I                                       33  34 WIDIM
+27.0,891202.0,I*
+28.0,980702.0,I                                       41  54 IM2ITN
+29.0,980702.0,I                                       41  46 IM2MAT
+30.0,980702.0,I                                       47  49 IM2CLR
+31.0,980702.0,I                                       50  52 IM2WEG
+32.0,980702.0,I                                       53  54 IM2WID
+33.0,980702.0,I*
+34.0,980702.0,I                                       60  61 MOVIM2
+35.0,980702.0,I                                       60  60 MOVE1
+36.0,980702.0,I                                       61  61 MOVE2
+37.0,891202.0,C************
+38.0,891202.0,C* MAIN PRG *        MAIN PROGRAM
+39.0,891202.0,C************
+40.0,900117.0,C   L3      '1'       IFEQ '1'
+41.0,900117.0,C                     MOVE ITNIM2    ITNIM
+42.0,900117.0,C                     MOVE *BLANKS   CLRIM
+43.0,900117.0,C                     MOVE *BLANKS   WEGIM
+44.0,900117.0,C                     MOVE *BLANKS   WIDIM
+45.0,900117.0,C           KPRD      KLIST
+46.0,900117.0,C                     KFLD           ITCIM2
+47.0,900117.0,C                     KFLD           ITNIM
+48.0,900117.0,C                     SETOF                     51
+49.0,900117.0,C           KPRD      CHAINRPM1                 51
+50.0,980702.0,C  N51                Z-ADDCVTPM1    PM1CVT  40
+51.0,980702.0,C*
+52.0,980702.0,C           *IN51     IFEQ '1'
+53.0,980702.0,C                     MOVE ITNIM2    IM2ITN
+54.0,980702.0,C                     MOVE *BLANKS   IM2CLR
+55.0,980702.0,C                     MOVE *BLANKS   IM2WEG
+56.0,980702.0,C                     MOVE *BLANKS   IM2WID
+57.0,980702.0,C                     MOVE IM2ITN    ITNIM
+58.0,980702.0,C                     SETOF                     51
+59.0,980702.0,C           KPRD      CHAINRPM1                 51
+60.0,980702.0,C  N51                Z-ADDCVTPM1    PM1CVT
+61.0,980702.0,C                     END
+62.0,900117.0,C*
+63.0,900117.0,C                     END
+64.0,900117.0,C***
+65.0,900117.0,C   L1      '1'       IFEQ '1'
+66.0,891204.0,C*
+67.0,900117.0,C                     Z-ADD0         TQ1IM2  70
+68.0,900117.0,C                     Z-ADD0         TQ2IM2  70
+69.0,900117.0,C                     Z-ADD0         TC1IM2  92
+70.0,900117.0,C                     Z-ADD0         TC2IM2  92
+71.0,891206.0,C*
+72.0,891202.0,C                     END
+73.0,891204.0,C***
+74.0,891204.0,C                     EXSR SUBR10
+75.0,900117.0,C*
+76.0,900117.0,CL1                   EXSR SUBR20
+77.0,900117.0,C*
+78.0,900821.0,CL1                   MOVE *BLANKS   ENMPM1
+79.0,990702.0,1    CL1                   MOVE *BLANKS   UE1PM1
+80.0,900821.0,CL1                   MOVE *BLANKS   UE2PM1
+81.0,900821.0,CL1                   MOVE *BLANKS   TNMPM1
+82.0,900821.0,CL1                   MOVE *BLANKS   UT1PM1
+83.0,900821.0,CL1                   MOVE *BLANKS   UT2PM1
+84.0,900821.0,CL1                   MOVE *BLANKS   CVTPM1
+85.0,900821.0,C*
+86.0,900821.0,CL3                   MOVE *BLANKS   PM1CVT
+87.0,891202.0,C************
+88.0,891204.0,C*  SUBR10  *         CALCULATE STOCK ON HAND
+89.0,891202.0,C************
+90.0,891202.0,C           SUBR10    BEGSR
+91.0,900117.0,C***
+92.0,900117.0,C           MOVE1     COMP '2'                      60* STOCK ISSUE
+93.0,900117.0,C  N60      MOVIM2    COMP '01'                     60* TRANSFER-ISS
+94.0,891204.0,C  N60      MOVIM2    COMP '03'                     60
+95.0,900117.0,C**
+96.0,891204.0,C           *IN60     IFEQ '1'
+97.0,900117.0,C           TQ1IM2    SUB  QT1IM2    TQ1IM2
+98.0,900117.0,C           TQ2IM2    SUB  QT2IM2    TQ2IM2
+99.0,900117.0,C           TC1IM2    SUB  CT1IM2    TC1IM2
+100.0,900117.0,C           TC2IM2    SUB  CT2IM2    TC2IM2
+101.0,891204.0,C                     END
+102.0,900117.0,C**
+103.0,900117.0,C           MOVE1     COMP '1'                      60* STOCK RECEIVE
+104.0,900117.0,C  N60      MOVIM2    COMP '00'                     60* BALANCE FORWARD
+105.0,900117.0,C  N60      MOVIM2    COMP '02'                     60* TRANSFER-REC
+106.0,891204.0,C  N60      MOVIM2    COMP '04'                     60
+107.0,900117.0,C**
+108.0,891204.0,C           *IN60     IFEQ '1'
+109.0,900117.0,C           TQ1IM2    ADD  QT1IM2    TQ1IM2
+110.0,900117.0,C           TQ2IM2    ADD  QT2IM2    TQ2IM2
+111.0,900117.0,C           TC1IM2    ADD  CT1IM2    TC1IM2
+112.0,900117.0,C           TC2IM2    ADD  CT2IM2    TC2IM2
+113.0,891204.0,C                     END
+114.0,900117.0,C**
+115.0,891204.0,C           MOVIM2    COMP '31'                     60* ADJ.CST REC
+116.0,900117.0,C**
+117.0,891204.0,C           *IN60     IFEQ '1'
+118.0,900117.0,C           TC1IM2    ADD  CT1IM2    TC1IM2
+119.0,900117.0,C           TC2IM2    ADD  CT2IM2    TC2IM2
+120.0,891204.0,C                     END
+121.0,900117.0,C**
+122.0,891204.0,C           MOVIM2    COMP '32'                     60*ADJ.CST ISS
+123.0,900117.0,C**
+124.0,891204.0,C           *IN60     IFEQ '1'
+125.0,900117.0,C           TC1IM2    ADD  CT1IM2    TC1IM2
+126.0,900117.0,C           TC2IM2    ADD  CT2IM2    TC2IM2
+127.0,891204.0,C                     END
+128.0,900117.0,C**
+129.0,990625.0,C           TQ2IM2    IFNE *ZERO
+130.0,990625.0,C           TQ2IM2    DOWLT0
+131.0,990625.0,C           TQ2IM2    ADD  PM1CVT    TQ2IM2
+132.0,990625.0,C           TQ1IM2    SUB  1         TQ1IM2
+133.0,900117.0,C                     END
+134.0,920915.0,C                     END
+135.0,900117.0,C**
+136.0,891204.0,C                     ENDSR
+137.0,900117.0,C************
+138.0,900117.0,C*  SUBR20  *         CROSS CHECK FOR BIK.IM1 FILE
+139.0,900117.0,C************
+140.0,900117.0,C           SUBR20    BEGSR
+141.0,910228.0,C**
+142.0,910516.0,C           PM1CVT    IFNE 1
+143.0,990625.0,C           TQ2IM2    IFNE *ZERO
+144.0,990625.0,C           TQ2IM2    DOWGEPM1CVT
+145.0,990625.0,C           TQ2IM2    SUB  PM1CVT    TQ2IM2
+146.0,990625.0,C           TQ1IM2    ADD  1         TQ1IM2
+147.0,910228.0,C                     END
+148.0,920915.0,C                     END
+149.0,910516.0,C                     END
+150.0,920229.0,C*
+151.0,910516.0,C           PM1CVT    IFEQ 1
+152.0,910516.0,C           TQ1IM2    ADD  TQ2IM2    TQ1IM2
+153.0,910516.0,C                     MOVE *BLANKS   TQ2IM2
+154.0,910516.0,C           TC1IM2    ADD  TC2IM2    TC1IM2
+155.0,910516.0,C                     MOVE *BLANKS   TC2IM2
+156.0,910516.0,C                     END
+157.0,920229.0,C**
+158.0,920229.0,C           TC1IM2    COMP 0                      99
+159.0,920229.0,C  N99      TC2IM2    COMP 0                      99
+160.0,920229.0,C  N99      '1'       IFEQ '1'
+161.0,920229.0,C           TQ1IM2    COMP 0                        97
+162.0,920229.0,C           TQ2IM2    COMP 0                        96
+163.0,920229.0,C   97      TC1IM2    COMP 0                    9999
+164.0,920229.0,C   96N99   TC2IM2    COMP 0                    9999
+165.0,920229.0,C                     END
+166.0,920229.0,C*
+167.0,920229.0,C   99      '1'       IFEQ '1'
+168.0,920229.0,C                     Z-ADD0         TAMT    92
+169.0,920229.0,C           TC1IM2    ADD  TC2IM2    TAMT
+170.0,990625.0,C           TQ1IM2    MULT PM1CVT    TTQ     70
+171.0,990625.0,C           TTQ       ADD  TQ2IM2    TTQ
+172.0,920229.0,C           TTQ       COMP 0                        98
+173.0,920229.0,C  N98      TAMT      DIV  TTQ       DV     114
+174.0,990625.0,C  N98      TQ2IM2    MULT DV        TC2IM2
+175.0,990702.0,C  N98      TAMT      SUB  TC2IM2    TC1IM2
+176.0,920229.0,C                     END
+177.0,910228.0,C*
+178.0,910228.0,C                     Z-ADD0         QT1IM1
+179.0,910228.0,C                     Z-ADD0         QT2IM1
+180.0,910228.0,C                     Z-ADD0         CT1IM1
+181.0,910228.0,C                     Z-ADD0         CT2IM1
+182.0,900117.0,C**
+183.0,900117.0,C           KEYSET    KLIST
+184.0,900117.0,C                     KFLD           ITCSET  1
+185.0,900117.0,C                     KFLD           ITNSET 14
+186.0,980320.0,C                     KFLD           SERSET  8
+187.0,910228.0,C                     KFLD           CMPSET  2
+188.0,900117.0,C                     KFLD           WHSET   3
+189.0,900117.0,C*
+190.0,900117.0,C                     MOVE CMPIM2    CMPSET
+191.0,900117.0,C                     MOVE ITCIM2    ITCSET
+192.0,900117.0,C                     MOVE ITNIM2    ITNSET
+193.0,980320.0,C                     MOVE SERIM2    SERSET
+194.0,900117.0,C                     MOVE FWHIM2    WHSET
+195.0,900117.0,C*
+196.0,900117.0,C                     SETOF                     5160
+197.0,900117.0,C           KEYSET    CHAINRIM1                 51
+198.0,910228.0,C                     MOVE 'A'       STSIM1
+199.0,910228.0,C                     MOVE ITCIM2    ITCIM1
+200.0,910228.0,C                     MOVE ITNIM2    ITNIM1
+201.0,980320.0,C                     MOVE SERIM2    SERIM1
+202.0,980320.0,C                     MOVE CMPIM2    CMPIM1
+203.0,980320.0,C                     MOVE FWHIM2    WHSIM1
+204.0,910228.0,C                     Z-ADDTQ1IM2    QT1IM1
+205.0,910228.0,C                     Z-ADDTQ2IM2    QT2IM1
+206.0,910228.0,C                     Z-ADDTC1IM2    CT1IM1
+207.0,910228.0,C                     Z-ADDTC2IM2    CT2IM1
+208.0,910228.0,C*
+209.0,910228.0,C           QT1IM1    COMP 0                        77
+210.0,910228.0,C   77      QT2IM1    COMP 0                        77
+211.0,920229.0,C   77      CT1IM1    ADD  CT2IM1    IM1CTT  92
+212.0,920229.0,C   77      IM1CTT    COMP 0                        77
+213.0,910228.0,C*
+214.0,910228.0,C   51N77             WRITERIM1                       * NEW DATA
+215.0,900117.0,C**
+216.0,900117.0,C                     ENDSR

@@ -47,6 +47,9 @@ def import_doc_numbers():
             if not comp or not doc_cde or not yr:
                 continue
                 
+            legacy_status = data['STSNB1'].strip() if data['STSNB1'] else "A"
+            status_val = "I" if legacy_status in ("2", "I") else "A"
+            
             item = {
                 "company": comp,
                 "branch": brn,
@@ -54,7 +57,7 @@ def import_doc_numbers():
                 "year": yr,
                 "prefix1": data['PR1NB1'].strip() if data['PR1NB1'] else "",
                 "prefix2": data['PR2NB1'].strip() if data['PR2NB1'] else "",
-                "status": data['STSNB1'].strip() if data['STSNB1'] else "A",
+                "status": status_val,
                 "n01": int(data['N01NB1']) if data.get('N01NB1') is not None else 0,
                 "n02": int(data['N02NB1']) if data.get('N02NB1') is not None else 0,
                 "n03": int(data['N03NB1']) if data.get('N03NB1') is not None else 0,

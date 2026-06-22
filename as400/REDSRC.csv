@@ -1,0 +1,19 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,40225.0,/**** --------------------------------------------------------- ***/
+2.0,60921.0,/**** RPM110 : PROCESS POST GENERAL LEDGER PATTERN BY DOC.CODE  ***/
+3.0,40225.0,/***           BY ... SURAPONG                                  ***/
+4.0,40225.0,/**** --------------------------------------------------------- ***/
+5.0,60921.0,RPM110C:  PGM       PARM(&STS &OBJNAME) /*  RPM110 CL   */
+6.0,950530.0,DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+7.0,950530.0,DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+8.0,60921.0,BEGIN:    CHKOBJ    OBJ(RPM110) OBJTYPE(*PGM)
+9.0,950530.0,MONMSG    MSGID(CPF9801) +
+10.0,950530.0,EXEC(DO)
+11.0,60921.0,CHGVAR    VAR(&OBJNAME) VALUE('RPM110    ')
+12.0,950530.0,CHGVAR    VAR(&STS) VALUE('1')
+13.0,950530.0,GOTO      FINAL
+14.0,950530.0,ENDDO
+15.0,950530.0,CHGVAR    VAR(&STS) VALUE('0')
+16.0,60921.0,CALL      PGM(RPM110)
+17.0,950530.0,MONMSG    MSGID(CPF0000)
+18.0,950530.0,FINAL:    ENDPGM

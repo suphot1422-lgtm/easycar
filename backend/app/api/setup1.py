@@ -1,0 +1,329 @@
+"""
+FastAPI router for Setup1 sub-modules:
+SSM160 (Sales Targets), SSM170 (Opening Inventory), SSM180 (Frame Numbers),
+SSM200/210 (AR Outstanding/Payment), SSM220/230 (AP Outstanding/Payment),
+SSM250 (Input Tax Outstanding)
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.schemas.setup1 import (
+    SetupSalesTargetCreate, SetupSalesTargetUpdate, SetupSalesTargetResponse, SetupSalesTargetListResponse,
+    SetupOpeningInventoryCreate, SetupOpeningInventoryUpdate, SetupOpeningInventoryResponse, SetupOpeningInventoryListResponse,
+    SetupFrameNumberCreate, SetupFrameNumberUpdate, SetupFrameNumberResponse, SetupFrameNumberListResponse,
+    SetupArOutstandingCreate, SetupArOutstandingUpdate, SetupArOutstandingResponse, SetupArOutstandingListResponse,
+    SetupArPaymentCreate, SetupArPaymentUpdate, SetupArPaymentResponse, SetupArPaymentListResponse,
+    SetupApOutstandingCreate, SetupApOutstandingUpdate, SetupApOutstandingResponse, SetupApOutstandingListResponse,
+    SetupApPaymentCreate, SetupApPaymentUpdate, SetupApPaymentResponse, SetupApPaymentListResponse,
+    SetupInputTaxOutstandingCreate, SetupInputTaxOutstandingUpdate, SetupInputTaxOutstandingResponse, SetupInputTaxOutstandingListResponse,
+)
+from app.services.setup1 import (
+    get_all_sales_targets, get_sales_target, create_sales_target, update_sales_target, delete_sales_target,
+    get_all_opening_inventory, get_opening_inventory, create_opening_inventory, update_opening_inventory, delete_opening_inventory,
+    get_all_frame_numbers, get_frame_number, create_frame_number, update_frame_number, delete_frame_number,
+    get_all_ar_outstanding, get_ar_outstanding, create_ar_outstanding, update_ar_outstanding, delete_ar_outstanding,
+    get_all_ar_payments, get_ar_payment, create_ar_payment, update_ar_payment, delete_ar_payment,
+    get_all_ap_outstanding, get_ap_outstanding, create_ap_outstanding, update_ap_outstanding, delete_ap_outstanding,
+    get_all_ap_payments, get_ap_payment, create_ap_payment, update_ap_payment, delete_ap_payment,
+    get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
+)
+
+router = APIRouter(prefix="/setup1", tags=["Setup1"])
+
+
+# ── SSM160: Sales Targets ────────────────────────────────────────────────────
+
+@router.get("/sales-targets", response_model=SetupSalesTargetListResponse, summary="SSM160 — รายการเป้าหมายขาย")
+def list_sales_targets(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    year: int | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_sales_targets(db, company=company, branch=branch, year=year, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/sales-targets", response_model=SetupSalesTargetResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มเป้าหมายขาย")
+def add_sales_target(data: SetupSalesTargetCreate, db: Session = Depends(get_db)):
+    existing = get_sales_target(db, data.company, data.branch, data.year, data.product_type)
+    if existing:
+        raise HTTPException(status_code=409, detail="Sales target already exists for this company/branch/year/product_type")
+    return create_sales_target(db, data)
+
+
+@router.put("/sales-targets/{company}/{branch}/{year}/{product_type}", response_model=SetupSalesTargetResponse, summary="แก้ไขเป้าหมายขาย")
+def edit_sales_target(company: str, branch: str, year: int, product_type: str, data: SetupSalesTargetUpdate, db: Session = Depends(get_db)):
+    obj = update_sales_target(db, company, branch, year, product_type, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Sales target not found")
+    return obj
+
+
+@router.delete("/sales-targets/{company}/{branch}/{year}/{product_type}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบเป้าหมายขาย")
+def remove_sales_target(company: str, branch: str, year: int, product_type: str, db: Session = Depends(get_db)):
+    if not delete_sales_target(db, company, branch, year, product_type):
+        raise HTTPException(status_code=404, detail="Sales target not found")
+
+
+# ── SSM170: Opening Inventory ────────────────────────────────────────────────
+
+@router.get("/opening-inventory", response_model=SetupOpeningInventoryListResponse, summary="SSM170 — รายการสินค้าคงคลังต้นงวด")
+def list_opening_inventory(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    year: int | None = Query(None),
+    whs_code: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_opening_inventory(db, company=company, branch=branch, year=year, whs_code=whs_code, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/opening-inventory", response_model=SetupOpeningInventoryResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มสินค้าคงคลังต้นงวด")
+def add_opening_inventory(data: SetupOpeningInventoryCreate, db: Session = Depends(get_db)):
+    existing = get_opening_inventory(db, data.company, data.branch, data.year, data.whs_code, data.item_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="Opening inventory record already exists")
+    return create_opening_inventory(db, data)
+
+
+@router.put("/opening-inventory/{company}/{branch}/{year}/{whs_code}/{item_no}", response_model=SetupOpeningInventoryResponse, summary="แก้ไขสินค้าคงคลังต้นงวด")
+def edit_opening_inventory(company: str, branch: str, year: int, whs_code: str, item_no: str, data: SetupOpeningInventoryUpdate, db: Session = Depends(get_db)):
+    obj = update_opening_inventory(db, company, branch, year, whs_code, item_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Opening inventory record not found")
+    return obj
+
+
+@router.delete("/opening-inventory/{company}/{branch}/{year}/{whs_code}/{item_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบสินค้าคงคลังต้นงวด")
+def remove_opening_inventory(company: str, branch: str, year: int, whs_code: str, item_no: str, db: Session = Depends(get_db)):
+    if not delete_opening_inventory(db, company, branch, year, whs_code, item_no):
+        raise HTTPException(status_code=404, detail="Opening inventory record not found")
+
+
+# ── SSM180: Frame Numbers ────────────────────────────────────────────────────
+
+@router.get("/frame-numbers", response_model=SetupFrameNumberListResponse, summary="SSM180 — รายการ Frame Number")
+def list_frame_numbers(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    allocated: str | None = Query(None),
+    sold: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_frame_numbers(db, company=company, branch=branch, allocated=allocated, sold=sold, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/frame-numbers", response_model=SetupFrameNumberResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่ม Frame Number")
+def add_frame_number(data: SetupFrameNumberCreate, db: Session = Depends(get_db)):
+    existing = get_frame_number(db, data.company, data.branch, data.frame_no)
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Frame number '{data.frame_no}' already exists")
+    return create_frame_number(db, data)
+
+
+@router.put("/frame-numbers/{company}/{branch}/{frame_no}", response_model=SetupFrameNumberResponse, summary="แก้ไข Frame Number")
+def edit_frame_number(company: str, branch: str, frame_no: str, data: SetupFrameNumberUpdate, db: Session = Depends(get_db)):
+    obj = update_frame_number(db, company, branch, frame_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Frame number not found")
+    return obj
+
+
+@router.delete("/frame-numbers/{company}/{branch}/{frame_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบ Frame Number")
+def remove_frame_number(company: str, branch: str, frame_no: str, db: Session = Depends(get_db)):
+    if not delete_frame_number(db, company, branch, frame_no):
+        raise HTTPException(status_code=404, detail="Frame number not found")
+
+
+# ── SSM200: AR Outstanding ───────────────────────────────────────────────────
+
+@router.get("/ar-outstanding", response_model=SetupArOutstandingListResponse, summary="SSM200 — ยอดค้างชำระลูกหนี้ยกมา")
+def list_ar_outstanding(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_ar_outstanding(db, company=company, branch=branch, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/ar-outstanding", response_model=SetupArOutstandingResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มยอดค้างชำระลูกหนี้")
+def add_ar_outstanding(data: SetupArOutstandingCreate, db: Session = Depends(get_db)):
+    existing = get_ar_outstanding(db, data.company, data.branch, data.cust_no, data.doc_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="AR outstanding record already exists")
+    return create_ar_outstanding(db, data)
+
+
+@router.put("/ar-outstanding/{company}/{branch}/{cust_no}/{doc_no}", response_model=SetupArOutstandingResponse, summary="แก้ไขยอดค้างชำระลูกหนี้")
+def edit_ar_outstanding(company: str, branch: str, cust_no: str, doc_no: str, data: SetupArOutstandingUpdate, db: Session = Depends(get_db)):
+    obj = update_ar_outstanding(db, company, branch, cust_no, doc_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="AR outstanding record not found")
+    return obj
+
+
+@router.delete("/ar-outstanding/{company}/{branch}/{cust_no}/{doc_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบยอดค้างชำระลูกหนี้")
+def remove_ar_outstanding(company: str, branch: str, cust_no: str, doc_no: str, db: Session = Depends(get_db)):
+    if not delete_ar_outstanding(db, company, branch, cust_no, doc_no):
+        raise HTTPException(status_code=404, detail="AR outstanding record not found")
+
+
+# ── SSM210: AR Payments ──────────────────────────────────────────────────────
+
+@router.get("/ar-payments", response_model=SetupArPaymentListResponse, summary="SSM210 — การชำระลูกหนี้")
+def list_ar_payments(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    cust_no: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_ar_payments(db, company=company, branch=branch, cust_no=cust_no, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/ar-payments", response_model=SetupArPaymentResponse, status_code=status.HTTP_201_CREATED, summary="บันทึกการชำระลูกหนี้")
+def add_ar_payment(data: SetupArPaymentCreate, db: Session = Depends(get_db)):
+    return create_ar_payment(db, data)
+
+
+@router.put("/ar-payments/{id}", response_model=SetupArPaymentResponse, summary="แก้ไขการชำระลูกหนี้")
+def edit_ar_payment(id: int, data: SetupArPaymentUpdate, db: Session = Depends(get_db)):
+    obj = update_ar_payment(db, id, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="AR payment not found")
+    return obj
+
+
+@router.delete("/ar-payments/{id}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบการชำระลูกหนี้")
+def remove_ar_payment(id: int, db: Session = Depends(get_db)):
+    if not delete_ar_payment(db, id):
+        raise HTTPException(status_code=404, detail="AR payment not found")
+
+
+# ── SSM220: AP Outstanding ───────────────────────────────────────────────────
+
+@router.get("/ap-outstanding", response_model=SetupApOutstandingListResponse, summary="SSM220 — ยอดค้างชำระเจ้าหนี้ยกมา")
+def list_ap_outstanding(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_ap_outstanding(db, company=company, branch=branch, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/ap-outstanding", response_model=SetupApOutstandingResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มยอดค้างชำระเจ้าหนี้")
+def add_ap_outstanding(data: SetupApOutstandingCreate, db: Session = Depends(get_db)):
+    existing = get_ap_outstanding(db, data.company, data.branch, data.vend_no, data.doc_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="AP outstanding record already exists")
+    return create_ap_outstanding(db, data)
+
+
+@router.put("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", response_model=SetupApOutstandingResponse, summary="แก้ไขยอดค้างชำระเจ้าหนี้")
+def edit_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, data: SetupApOutstandingUpdate, db: Session = Depends(get_db)):
+    obj = update_ap_outstanding(db, company, branch, vend_no, doc_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="AP outstanding record not found")
+    return obj
+
+
+@router.delete("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบยอดค้างชำระเจ้าหนี้")
+def remove_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, db: Session = Depends(get_db)):
+    if not delete_ap_outstanding(db, company, branch, vend_no, doc_no):
+        raise HTTPException(status_code=404, detail="AP outstanding record not found")
+
+
+# ── SSM230: AP Payments ──────────────────────────────────────────────────────
+
+@router.get("/ap-payments", response_model=SetupApPaymentListResponse, summary="SSM230 — การชำระเจ้าหนี้")
+def list_ap_payments(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    vend_no: str | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_ap_payments(db, company=company, branch=branch, vend_no=vend_no, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/ap-payments", response_model=SetupApPaymentResponse, status_code=status.HTTP_201_CREATED, summary="บันทึกการชำระเจ้าหนี้")
+def add_ap_payment(data: SetupApPaymentCreate, db: Session = Depends(get_db)):
+    return create_ap_payment(db, data)
+
+
+@router.put("/ap-payments/{id}", response_model=SetupApPaymentResponse, summary="แก้ไขการชำระเจ้าหนี้")
+def edit_ap_payment(id: int, data: SetupApPaymentUpdate, db: Session = Depends(get_db)):
+    obj = update_ap_payment(db, id, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="AP payment not found")
+    return obj
+
+
+@router.delete("/ap-payments/{id}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบการชำระเจ้าหนี้")
+def remove_ap_payment(id: int, db: Session = Depends(get_db)):
+    if not delete_ap_payment(db, id):
+        raise HTTPException(status_code=404, detail="AP payment not found")
+
+
+# ── SSM250: Input Tax Outstanding ────────────────────────────────────────────
+
+@router.get("/input-tax-outstanding", response_model=SetupInputTaxOutstandingListResponse, summary="SSM250 — ยอดค้างภาษีซื้อ")
+def list_input_tax_outstanding(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    claimed: str | None = Query(None, description="Y=ใช้สิทธิ์แล้ว, N=ยังไม่ใช้สิทธิ์"),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_input_tax_outstanding(db, company=company, branch=branch, claimed=claimed, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/input-tax-outstanding", response_model=SetupInputTaxOutstandingResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มยอดค้างภาษีซื้อ")
+def add_input_tax_outstanding(data: SetupInputTaxOutstandingCreate, db: Session = Depends(get_db)):
+    existing = get_input_tax_outstanding(db, data.company, data.branch, data.vend_no, data.doc_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="Input tax outstanding record already exists")
+    return create_input_tax_outstanding(db, data)
+
+
+@router.put("/input-tax-outstanding/{company}/{branch}/{vend_no}/{doc_no}", response_model=SetupInputTaxOutstandingResponse, summary="แก้ไขยอดค้างภาษีซื้อ")
+def edit_input_tax_outstanding(company: str, branch: str, vend_no: str, doc_no: str, data: SetupInputTaxOutstandingUpdate, db: Session = Depends(get_db)):
+    obj = update_input_tax_outstanding(db, company, branch, vend_no, doc_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Input tax outstanding record not found")
+    return obj
+
+
+@router.delete("/input-tax-outstanding/{company}/{branch}/{vend_no}/{doc_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบยอดค้างภาษีซื้อ")
+def remove_input_tax_outstanding(company: str, branch: str, vend_no: str, doc_no: str, db: Session = Depends(get_db)):
+    if not delete_input_tax_outstanding(db, company, branch, vend_no, doc_no):
+        raise HTTPException(status_code=404, detail="Input tax outstanding record not found")

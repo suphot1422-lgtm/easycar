@@ -1,0 +1,46 @@
+SRCSEQ,SRCDAT,SRCDTA
+1.0,10319.0,A*%%TS  SD  20010319  042155  SUPHOT      REL-V4R4M0  5769-PW1
+2.0,10319.0,A*%%EC
+3.0,10319.0,A                                      DSPSIZ(24 80 *DS3)
+4.0,10319.0,A          R ICR11001
+5.0,10319.0,A*%%TS  SD  20010319  042155  SUPHOT      REL-V4R4M0  5769-PW1
+6.0,10319.0,A                                      CA03(03)
+7.0,10319.0,A                                  1  2DATE
+8.0,10319.0,A                                      EDTCDE(Y)
+9.0,10319.0,A                                      DSPATR(HI)
+10.0,10319.0,A                                  1 26' Listing Daily Stock Movement '
+11.0,10319.0,A                                      DSPATR(RI)
+12.0,10319.0,A                                  1 74'ICR110'
+13.0,10319.0,A                                      DSPATR(HI)
+14.0,10319.0,A                                  7 18'Enter'
+15.0,10319.0,A                                      DSPATR(HI)
+16.0,10319.0,A                                  7 26'Company Code'
+17.0,10319.0,A            CMP#           2A  B  7 44DSPATR(CS)
+18.0,10319.0,A                                      DSPATR(UL)
+19.0,10319.0,A                                  9 26'Transaction date'
+20.0,10319.0,A            IDT#           6A  B  9 44DSPATR(CS)
+21.0,10319.0,A                                      DSPATR(UL)
+22.0,10319.0,A                                  9 52'(DMY)'
+23.0,10319.0,A                                      DSPATR(HI)
+24.0,10319.0,A                                 10 31'Report type'
+25.0,10319.0,A            REPORT         1A  B 10 44VALUES(' ' '1' '2' '3')
+26.0,10319.0,A                                      DSPATR(CS)
+27.0,10319.0,A                                      DSPATR(UL)
+28.0,10319.0,A                                 10 52'(1- Thai)'
+29.0,10319.0,A                                      DSPATR(HI)
+30.0,10319.0,A                                 11 52'(2- English)'
+31.0,10319.0,A                                      DSPATR(HI)
+32.0,10319.0,A                                 12 52'(3- Both)'
+33.0,10319.0,A                                      DSPATR(HI)
+34.0,10319.0,A                                 22  2'Press'
+35.0,10319.0,A                                      DSPATR(RI)
+36.0,10319.0,A                                      DSPATR(UL)
+37.0,10319.0,A                                 22  8'Enter :'
+38.0,10319.0,A                                      DSPATR(HI)
+39.0,10319.0,A                                 22 16'Listing Daily Stock Movement'
+40.0,10319.0,A                                 23 11'F3 :'
+41.0,10319.0,A                                      DSPATR(HI)
+42.0,10319.0,A                                 23 16'End Of Job'
+43.0,10319.0,A                                  8 26'Branch Code'
+44.0,10319.0,A            BRN#           3   B  8 44DSPATR(CS)
+45.0,10319.0,A                                      DSPATR(UL)

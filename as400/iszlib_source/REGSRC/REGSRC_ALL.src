@@ -1,0 +1,1331 @@
+     H            Y                                                       RGM110
+     F****************************************************************          
+     F*       UPDATED BY     -  PHATTHARA W.                         *          
+     F****************************************************************          
+     FRGM110S CF  E                    WORKSTN                                  
+     F                                        RRNSFLKSFILE SCRDA01              
+     F                                        RRN   KSFILE SCRDA02              
+     F                                        RRO   KSFILE SCRDA03              
+     FPAYCDE  UF  E           K        DISK                      A              
+     FPAYCDE53IF  E           K        DISK                                     
+     F            RPCDE                             KRENAMERPCDE1               
+     FBIKCDE03IF  E           K        DISK                                     
+     FBIKPM151IF  E           K        DISK                                     
+     I           SDS                                                            
+     I                                     *PROGRAM PGM                         
+     I                                      254 263 USER                        
+     I** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)                  
+     I           IDS                                                            
+     I                                        1   60CURYMD                      
+     I                                        1   20CURYYY                      
+     I                                        3   40CURYMM                      
+     I                                        5   60CURYDD                      
+     I*                                                                         
+     I                                        7  120CURDMY                      
+     I                                        7   80CURDDD                      
+     I                                        9  100CURDMM                      
+     I                                       11  120CURDYY                      
+     I** VARIABLE FOR CURENT DATE (FORM YYYY/MM/DD)                             
+     I           IDS                                                            
+     I                                        1   80CURSYS                      
+     I                                        1   40CURSYY                      
+     I                                        5   60CURSMM                      
+     I                                        7   80CURSDD                      
+     I                                        9  120SYEAR                       
+     I                                        9  100SYY1                        
+     I                                       11  120SYY2                        
+     I           IDS                                                            
+     I                                        1   42WHRSC                       
+     I                                        1   20WHR                         
+     I                                        3   40WSC                         
+     C******************** <--------->                                          
+     C**   KEY  FIELD   **  KEY FIELD                                           
+     C******************** <--------->                                          
+     C           KRCDE     KLIST                                                
+     C                     KFLD           KCDEFM  1                             
+     C                     KFLD           KCDEID  3                             
+     C                     KFLD           KCDENO  5                             
+     C                     KFLD           KCDESQ  20                            
+     C           KPAY      KLIST                                                
+     C                     KFLD           KFMT1   1                             
+     C                     KFLD           KCDE1   3                             
+     C                     KFLD           KENM1  35                             
+     C           KCDE      KLIST                                                
+     C                     KFLD           KFMT    1                             
+     C                     KFLD           KCID    2                             
+     C                     KFLD           KCNO    5                             
+     C           KPM1      KLIST                                                
+     C                     KFLD           KITN   20                             
+     C           CHKERR    PLIST                                                
+     C                     PARM           EERR    1                             
+     C                     PARM           PGM    10                             
+     C*************************************************************             
+     C*          **  M A I N   P R O G R A M  **                  *             
+     C*************************************************************             
+     C                     EXSR GETCUR                                          
+     C                     EXSR BEGRT                                           
+     C                     CALL 'GETPGM'  CHKERR                                
+     C           EERR      IFEQ '1'                                             
+     C                     MOVEL*BLANKS   RPGSTS                                
+     C                     ENDIF                                                
+     C                     MOVEL*BLANKS   EERR                                  
+     C           RPGSTS    DOWNE'   '                                           
+     C                     EXSR PRCRT                                           
+     C                     END                                                  
+     C                     SETON                     LR                         
+     C*************************************************************             
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *             
+     C*************************************************************             
+     C           GETCUR    BEGSR                                                
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY  ..  25XX)               
+     C                     Z-ADD*DATE     CURSYS                                
+     C           CURSYY    ADD  543       CURSYY                                
+     C** SAVE DATE CURENT = YY/MM/DD                                            
+     C                     Z-ADDCURSDD    CURYDD                                
+     C                     Z-ADDCURSDD    CURDDD                                
+     C                     Z-ADDCURSMM    CURYMM                                
+     C                     Z-ADDCURSMM    CURDMM                                
+     C                     Z-ADDCURSYY    SYEAR                                 
+     C                     Z-ADDSYY2      CURYYY                                
+     C                     Z-ADDSYY2      CURDYY                                
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* BEGRT :                                                   *             
+     C*************************************************************             
+     C           BEGRT     BEGSR                                                
+     C                     MOVEL*BLANKS   DSUSER                                
+     C           '<'       CAT  USER:0    DSUSER                                
+     C           DSUSER    CAT  '>':0     DSUSER                                
+     C                     Z-ADDCURDMY    DDTE@                                 
+     C                     WRITEDSPHDR                                          
+     C                     MOVE '001'     RPGSTS  3                             
+     C                     MOVEL*BLANKS   SUBFFL  1        * SUBFILE FULL       
+     C                     MOVEL*BLANKS   FOUND   1        * FOUND DATA IN FILE 
+     C                     MOVEL*BLANKS   BOF     1        * BEGIN OF FILE *    
+     C                     MOVEL*BLANKS   EOF     1        * END OF FILE *      
+     C                     Z-ADD15        CHKRCN  20       * TOTAL RECORD DATA -
+     C*                                                      IN SUBFILE *       
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* PRCRT :                                                   *             
+     C*************************************************************             
+     C           PRCRT     BEGSR                                                
+     C*                                                                         
+     C           RPGSTS    CASEQ'001'     RTN001                                
+     C           RPGSTS    CASEQ'002'     RTN002                                
+     C           RPGSTS    CASEQ'003'     RTN003                                
+     C           RPGSTS    CASEQ'004'     RTN004                                
+     C                     END                                                  
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*          RPG-STS = '001' PERFORM...RTN001                 *             
+     C*************************************************************             
+     C           RTN001    BEGSR                                                
+     C                     SETOF                     2161                       
+     C                     MOVEL*BLANKS   CHKPDN  1                             
+     C                     MOVEL*BLANKS   SUBFFL                                
+     C                     MOVEL*BLANKS   BOF                                   
+     C                     MOVEL*BLANKS   EOF                                   
+     C                     MOVEL*BLANKS   FOUND                                 
+     C                     WRITECL0424                                          
+     C                     EXSR SFLCL1                                          
+     C                     MOVEL*BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     SETLLRPCDE                                           
+     C*** ROUTINE READ FROM PAYCDE-FILE ***                                     
+     C           RD#01     TAG                                                  
+     C                     READ RPCDE                    70                     
+     C  N70                UPDATRPCDE                                           
+     C           *IN70     IFEQ '1'                        <--+                 
+     C                     MOVEL'Y'       EOF                 I                 
+     C                     GOTO DSP#01                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDEFMT    IFNE *BLANKS                    <--+                 
+     C                     SETON                     70       I                 
+     C                     MOVEL'Y'       EOF                 I                 
+     C                     GOTO DSP#01                        I                 
+     C                     ENDIF                           <--+                 
+     C*          CDECID    IFEQ 'EPN'                      <--+                 
+     C*                    GOTO RD#01                         I                 
+     C*                    ENDIF                           <--+                 
+     C           CDECNO    IFNE *BLANKS                    <--+                 
+     C                     GOTO RD#01                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDESEQ    IFNE *ZEROS                     <--+                 
+     C                     GOTO RD#01                         I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           SUBFFL    IFEQ *BLANKS                    <--+                 
+     C                     EXSR SFLCL1                        I                 
+     C                     MOVE 'Y'       SUBFFL              I                 
+     C                     ENDIF                           <--+                 
+     C           RRNSFL    IFEQ *ZEROS                     <--+                 
+     C                     MOVE CDEFMT    KCDEFM              I                 
+     C                     MOVELCDECID    KCDEID              I                 
+     C                     MOVELCDECNO    KCDENO              I                 
+     C                     Z-ADDCDESEQ    KCDESQ              I                 
+     C                     ENDIF                           <--+                 
+     C                     MOVEL'Y'       FOUND                                 
+     C                     MOVE *BLANKS   OPT                                   
+     C                     MOVELCDECID    CODID@                                
+     C                     MOVELCDEENM    ENNM1@                                
+     C                     MOVELCDETNM    THNM1@                                
+     C                     ADD  1         RRNSFL                                
+     C                     WRITESCRDA01                                         
+     C                     SETOF                     2161                       
+     C*** CHECK DATA IN SUBFILE ***                                             
+     C           RRNSFL    IFEQ CHKRCN                     <--+                 
+     C                     GOTO DSP#01                        I                 
+     C                     ELSE                               I                 
+     C                     GOTO RD#01                         I                 
+     C                     ENDIF                           <--+                 
+     C*** DISPLAY DATA AND MESAGE FROM SUBFILE ***                              
+     C           DSP#01    TAG                                                  
+     C                     MOVEL*BLANKS   MSG#                                  
+     C           *IN61     IFEQ '1'                        <--+ * CHECK OPT. *  
+     C                     SETON                     21       I                 
+     C           FOUND     IFEQ *BLANKS                    <+ * CHECK FOUND -   
+     C                     MOVEL'0021'    MSG#              I I                 
+     C                     GOTO DSPCT1                      I I                 
+     C                     ENDIF                           <+ I                 
+     C                     MOVE '0323'    MSG#                I                 
+     C                     GOTO DSPCT1                        I                 
+     C                     ENDIF                           <--+                 
+     C           BOF       IFEQ 'Y'                        <--+ * CHECK BOF *   
+     C                     MOVEL'0017'    MSG#                I                 
+     C                     GOTO DSPCT1                        I                 
+     C                     ENDIF                           <--+                 
+     C           FOUND     IFEQ 'Y'                        <--+ * CHECK FOUND - 
+     C*                    MOVEL'0018'    MSG#                I     DATA IN     
+     C                     ELSE                               I     SUBFILE *   
+     C                     MOVEL'0021'    MSG#                I                 
+     C                     ENDIF                           <--+                 
+     C           EOF       IFEQ 'Y'                        <----+ * CHECK EOF * 
+     C           FOUND     IFEQ 'Y'                        <--+ I               
+     C*                    MOVEL'0019'    MSG#                I I               
+     C                     GOTO DSPCT1                        I I               
+     C                     ELSE                               I I               
+     C                     MOVEL'0021'    MSG#                I I               
+     C                     GOTO DSPCT1                        I I               
+     C                     ENDIF                           <--+ I               
+     C                     ENDIF                           <----+               
+     C           DSPCT1    TAG                                                  
+     C           RRNSFL    IFEQ *ZEROS                     <--+                 
+     C                     SETOF                     81       I                 
+     C                     ENDIF                           <--+                 
+     C                     WRITESCRCT01                                         
+     C                     WRITEDSPMSG                     * DISPLAY MSG *      
+     C                     EXFMTSCRCT01                                         
+     C                     SETOF                     2161                       
+     C                     MOVEL*BLANKS   BOF                                   
+     C                     MOVEL*BLANKS   EOF                                   
+     C*** CHECK FUNCTION KEY ***                                                
+     C           *IN06     IFEQ '1'                        <--+ ** F2 **        
+     C                     CLEARSCRN01                        I                 
+     C                     MOVE '002'     RPGSTS              I                 
+     C                     GOTO EXT001                        I                 
+     C                     ENDIF                           <--+                 
+     C           *IN03     IFEQ '1'                        <--+ ** F3 **        
+     C                     MOVE *BLANKS   RPGSTS              I                 
+     C                     GOTO EXT001                        I                 
+     C                     ENDIF                           <--+                 
+     C           *IN26     IFEQ '1'                        <-----+ ** PGDN **   
+     C                     MOVE '0'       *IN26                  I              
+     C           *IN70     IFEQ '1'                        <--+  I              
+     C                     MOVEL'Y'       EOF                 I  I              
+     C                     GOTO DSP#01                        I  I              
+     C                     ELSE                               I  I              
+     C                     MOVEL*BLANKS   SUBFFL              I  I              
+     C                     GOTO RD#01                         I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ENDIF                           <-----+              
+     C           *IN27     IFEQ '1'                        <--+ ** PGUP **      
+     C                     MOVE '0'       *IN27               I                 
+     C           KRCDE     SETLLRPCDE                         I                 
+     C                     EXSR CHKPGE                        I                 
+     C                     EXSR SFLCL1                        I                 
+     C           KRCDE     SETLLRPCDE                         I                 
+     C                     GOTO RD#01                         I                 
+     C                     ENDIF                           <--+                 
+     C           RRNSFL    IFEQ *ZEROS                     <--+ ** ENTER **     
+     C                     SETON                     21       I                 
+     C                     GOTO DSP#01                        I                 
+     C                     ENDIF                           <--+                 
+     C*** CHECK OPT. ON SUBFILE (SELECT..DATA) ***                              
+     C                     Z-ADD1         X       30                            
+     C           RD#CHK    TAG                                                  
+     C           X         CHAINSCRDA01              5151                       
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     SETON                     61       I                 
+     C                     GOTO DSP#01                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           OPT       IFEQ '1'                        <-----+              
+     C           OPT       OREQ '4'                              I              
+     C           OPT       IFEQ '4'                        <--+  I              
+     C                     MOVEL'002'     RPGSTS              I  I              
+     C                     ELSE                               I  I              
+     C                     MOVEL'003'     RPGSTS              I  I              
+     C                     ENDIF                           <--+  I              
+     C                     MOVEL*BLANKS   OPT                    I              
+     C                     MOVEL*BLANKS   CODID#                 I              
+     C                     MOVELCODID@    CODID#                 I              
+     C           CODID#    IFEQ 'FIN'                      <+    I              
+     C                     MOVEL'004'     RPGSTS            I    I              
+     C                     ENDIF                           <+    I              
+     C                     UPDATSCRDA01                          I              
+     C                     GOTO EX#01                            I              
+     C                     ELSE                                  I              
+     C                     ADD  1         X                      I              
+     C                     GOTO RD#CHK                           I              
+     C                     ENDIF                           <-----+              
+     C*** EXIT FROM ROUTINE ***                                                 
+     C           EX#01     TAG                                                  
+     C                     EXSR SFLCL1                                          
+     C                     EXSR CHKCID                                          
+     C                     MOVEL*BLANKS   MSG#                                  
+     C*                                                                         
+     C           EXT001    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C** SFLCL1 : CLEAR SUBFILE                                   *             
+     C*-----------------------------------------------------------*             
+     C           SFLCL1    BEGSR                                                
+     C*                                                                         
+     C                     MOVE '1'       *IN83                                 
+     C                     SETOF                     8182                       
+     C                     WRITESCRCT01                                         
+     C                     MOVE '0'       *IN83                                 
+     C                     SETON                     8182                       
+     C                     Z-ADD*ZERO     RRNSFL  30                            
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C** CHKPGE : CHECK POINTER FROM BIKCDE-FILE                  *             
+     C*-----------------------------------------------------------*             
+     C           CHKPGE    BEGSR                                                
+     C*                                                                         
+     C                     Z-ADD0         RRNSFL                                
+     C           RD#CDE    TAG                                                  
+     C                     READPRPCDE                    70                     
+     C  N70                UPDATRPCDE                                           
+     C           *IN70     IFEQ '1'                        <--+                 
+     C                     MOVE 'Y'       BOF                 I                 
+     C                     GOTO EX#CDE                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDEFMT    IFNE *BLANKS                    <--+                 
+     C                     SETON                     70       I                 
+     C                     MOVE 'Y'       BOF                 I                 
+     C                     GOTO EX#CDE                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDECNO    IFNE *BLANKS                    <--+                 
+     C                     GOTO RD#CDE                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDESEQ    IFNE *ZEROS                     <--+                 
+     C                     GOTO RD#CDE                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     ADD  1         RRNSFL                                
+     C           RRNSFL    IFEQ CHKRCN                     <--+                 
+     C                     MOVELCDEFMT    KCDEFM              I                 
+     C                     MOVELCDECID    KCDEID              I                 
+     C                     MOVELCDECNO    KCDENO              I                 
+     C                     MOVELCDESEQ    KCDESQ              I                 
+     C                     GOTO EX#CDE                        I                 
+     C                     ELSE                               I                 
+     C                     GOTO RD#CDE                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           EX#CDE    TAG                                                  
+     C                     ENDSR                                                
+     C*                                                                         
+     C*************************************************************             
+     C* CHKCID :                                                  *             
+     C*************************************************************             
+     C           CHKCID    BEGSR                                                
+     C*                                                                         
+     C                     MOVEL*BLANKS   CODID$                                
+     C                     MOVEL*BLANKS   THANM$                                
+     C                     MOVEL*BLANKS   ENNM1#                                
+     C                     MOVEL*BLANKS   THNM1#                                
+     C                     MOVEL*BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     MOVELCODID#    KCDEID                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C  N51                UPDATRPCDE                                           
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     MOVELCODID#    CODID$              I                 
+     C                     MOVELCDETNM    THANM$              I                 
+     C                     MOVELCDEENM    ENNM1#              I                 
+     C                     MOVELCDETNM    THNM1#              I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*          RPG-STS = '002' PERFORM...RTN002                 *             
+     C*************************************************************             
+     C           RTN002    BEGSR                                                
+     C*                                                                         
+     C           ACP002    TAG                                                  
+     C                     EXFMTSCRN01                                          
+     C                     MOVEL*BLANKS   MSG#                                  
+     C                     SETOF                     216162                     
+     C                     SETOF                     636465                     
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN03     IFEQ '1'                        <--+ F3              
+     C                     MOVEL*BLANKS   RPGSTS              I                 
+     C                     GOTO EXT002                        I                 
+     C                     ENDIF                           <--+                 
+     C           *IN12     IFEQ '1'                        <--+ F12             
+     C                     MOVE '001'     RPGSTS              I                 
+     C                     GOTO EXT002                        I                 
+     C                     ENDIF                           <--+                 
+     C** CHECK INPUT DATA                                                       
+     C                     EXSR EDIT01                                          
+     C           *IN61     IFEQ '1'                        <--+                 
+     C           *IN63     OREQ '1'                           I                 
+     C           *IN64     OREQ '1'                           I                 
+     C           *IN65     OREQ '1'                           I                 
+     C                     SETON                     21       I                 
+     C                     GOTO ACP002                        I                 
+     C                     ELSE                               I                 
+     C                     SETOF                     21       I                 
+     C                     ENDIF                           <--+                 
+     C                     WRITESCRN01                                          
+     C** CONFIRM WRITE/UPDATE PAYCDE-FILE                                       
+     C           ACPCF1    TAG                                                  
+     C                     MOVE '0016'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP002                        I                 
+     C                     END                             <--+                 
+     C** CHECK DELETE PAYCDE-FILE                                               
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     GOTO DLT002                        I                 
+     C                     ENDIF                           <--+                 
+     C                     EXSR UPDID                                           
+     C                     MOVEL*BLANKS   CODID#                                
+     C                     MOVEL*BLANKS   ENNM1#                                
+     C                     MOVEL*BLANKS   THNM1#                                
+     C                     SETOF                     216162                     
+     C                     SETOF                     636465                     
+     C                     GOTO ACP002                                          
+     C** DELETE DATA IN PAYCDE-FILE                                             
+     C           DLT002    TAG                                                  
+     C                     MOVE '0042'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     SETOF                     21                         
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP002                        I                 
+     C                     END                             <--+                 
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     EXSR DLTCID                        I                 
+     C           *IN51     IFEQ '0'                        <+ I                 
+     C                     MOVEL*BLANKS   CODID#            I I                 
+     C                     MOVEL*BLANKS   ENNM1#            I I                 
+     C                     MOVEL*BLANKS   THNM1#            I I                 
+     C                     SETOF                     216162 I I                 
+     C                     SETOF                     636465 I I                 
+     C                     GOTO ACP002                      I I                 
+     C                     ELSE                             I I                 
+     C                     SETON                     21     I I                 
+     C                     GOTO ACP002                      I I                 
+     C                     ENDIF                           <+ I                 
+     C                     ENDIF                           <--+                 
+     C                     SETON                     21                         
+     C                     GOTO DLT002                                          
+     C           EXT002    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* EDIT01 :                                                  *             
+     C*************************************************************             
+     C           EDIT01    BEGSR                                                
+     C*                                                                         
+     C                     SETOF                     616263                     
+     C                     SETOF                     6465                       
+     C           ENNM1#    IFEQ *BLANK                     <-----+              
+     C           THNM1#    ANDEQ*BLANK                           I              
+     C                     MOVE *BLANKS   KCDEFM                 I              
+     C                     MOVEL*BLANKS   KCDEID                 I              
+     C                     MOVELCODID#    KCDEID                 I              
+     C                     MOVEL*BLANKS   KCDENO                 I              
+     C                     Z-ADD*ZEROS    KCDESQ                 I              
+     C           KRCDE     CHAINRPCDE                5151        I              
+     C  N51                UPDATRPCDE                            I              
+     C           *IN51     IFEQ '0'                        <--+  I              
+     C                     MOVELCDEENM    ENNM1#              I  I              
+     C                     MOVELCDETNM    THNM1#              I  I              
+     C                     END                             <--+  I              
+     C                     END                             <-----+              
+     C*                                                                         
+     C           CODID#    IFEQ *BLANKS                    <--+                 
+     C                     MOVE '0001'    MSG#                I                 
+     C                     SETON                     61       I                 
+     C                     GOTO EDT#01                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C*          THNM1#    IFEQ *BLANKS                    <--+                 
+     C*                    SETON                     64       I                 
+     C*                    GOTO EDT#01                        I                 
+     C*                    ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVEL*BLANKS   ENNM1#                                
+     C                     MOVEL*BLANKS   THNM1#                                
+     C                     MOVEL'1'       KFMT                                  
+     C                     MOVEL*BLANKS   KCID                                  
+     C                     MOVEL*BLANKS   KCNO                                  
+     C                     MOVEL'BN'      KCID                                  
+     C                     MOVEL'99'      WWCNO   4                             
+     C                     MOVE CODID#    WWCNO                                 
+     C                     MOVELWWCNO     KCNO                                  
+     C           KCDE      CHAINRCDE                 5151  * Read Account Code  
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE '0283'    MSG#                |                 
+     C                     SETON                     2162     |                 
+     C                     GOTO EDT#01                        |                 
+     C                     ELSE                               |                 
+     C                     MOVELENMCDE    ENNM1#              |                 
+     C                     MOVELTNMCDE    THNM1#              |                 
+     C                     END                             <--+                 
+     C*                                                                         
+     C           EDT#01    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*  DLTCID : DELETE PAYCDE-FILE                              *             
+     C*-----------------------------------------------------------*             
+     C           DLTCID    BEGSR                                                
+     C*                                                                         
+     C                     MOVEL*BLANKS   MSG#                                  
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     CLEARRPCDE                                           
+     C           KRCDE     SETLLRPCDE                                           
+     C           RD#CID    TAG                                                  
+     C                     CLEARRPCDE                                           
+     C                     READ RPCDE                    70                     
+     C  N70                UPDATRPCDE                                           
+     C           *IN70     IFEQ '1'                        <--+                 
+     C                     GOTO CK#CID                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDEFMT    IFNE '1'                        <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO CK#CID                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDECID    IFNE CODID#                     <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO CK#CID                        I                 
+     C                     ENDIF                           <--+                 
+     C           CDECNO    IFEQ *BLANK                     <--+                 
+     C                     GOTO RD#CID                        I                 
+     C                     ENDIF                           <--+                 
+     C                     SETON                     51                         
+     C                     MOVEL'0046'    MSG#                                  
+     C                     GOTO EX#CID                                          
+     C*                                                                         
+     C           CK#CID    TAG                                                  
+     C                     MOVE *BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     CLEARRPCDE                                           
+     C           KRCDE     CHAINRPCDE                5151                       
+     C           *IN51     IFEQ '1'                        <-----+              
+     C                     MOVE '0043'    MSG#                   I              
+     C                     ELSE                                  I              
+     C                     DELETRPCDE                  51        I              
+     C           *IN51     IFEQ '1'                        <--+  I              
+     C                     MOVE '0044'    MSG#                I  I              
+     C                     ELSE                               I  I              
+     C                     MOVE '0045'    MSG#                I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ENDIF                           <-----+              
+     C*                                                                         
+     C           EX#CID    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* UPDID :                                                   *             
+     C*************************************************************             
+     C           UPDID     BEGSR                                                
+     C*                                                                         
+     C                     MOVE *BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C                     MOVEL'A'       CDESTS                                
+     C                     MOVE *BLANKS   CDEFMT                                
+     C                     MOVELCODID#    CDECID                                
+     C                     MOVEL*BLANKS   CDECNO                                
+     C                     Z-ADD*ZEROS    CDESEQ                                
+     C                     MOVELENNM1#    CDEENM                                
+     C                     MOVELTHNM1#    CDETNM                                
+     C                     MOVEL*BLANKS   CDEOPT                                
+     C                     Z-ADD*ZEROS    CDEVA1                                
+     C                     Z-ADD*ZEROS    CDEVA2                                
+     C                     Z-ADD*ZEROS    CDEPCT                                
+     C                     Z-ADDCURYMD    CDEUPD                                
+     C                     TIME           CDEUPT                                
+     C                     MOVELUSER      CDEUSR                                
+     C   51                WRITERPCDE                                           
+     C  N51                UPDATRPCDE                                           
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*          RPG-STS = '003' PERFORM...RTN003                 *             
+     C*************************************************************             
+     C           RTN003    BEGSR                                                
+     C*                                                                         
+     C                     Z-ADD1         SFREC#                                
+     C           STR003    TAG                                                  
+     C                     EXSR DSPNO                                           
+     C           ACP003    TAG                                                  
+     C                     EXFMTSCRN02                                          
+     C                     MOVEL*BLANKS   MSG#                                  
+     C                     SETOF                     2169                       
+     C                     SETOF                     666768                     
+     C** CHECK FUNCTION KEY                                                     
+     C                     MOVEL*BLANKS   THANM$                                
+     C           *IN03     IFEQ '1'                        <--+                 
+     C                     MOVEL*BLANKS   RPGSTS              I                 
+     C                     GOTO EXT003                        I                 
+     C                     END                             <--+                 
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVEL*BLANKS   CODID#              I                 
+     C                     MOVE '001'     RPGSTS              I                 
+     C                     GOTO EXT003                        I                 
+     C                     END                             <--+                 
+     C*                                                                         
+     C                     EXSR EDIT02                                          
+     C           *IN66     IFEQ '1'                        <--+                 
+     C           *IN67     OREQ '1'                           I                 
+     C           *IN68     OREQ '1'                           I                 
+     C           *IN69     OREQ '1'                           I                 
+     C                     SETON                     21       I                 
+     C                     GOTO ACP003                        I                 
+     C                     ELSE                               I                 
+     C                     SETOF                     21       I                 
+     C                     ENDIF                           <--+                 
+     C                     WRITESCRN02                                          
+     C** CONFIRM WRITE/UPDATE PAYCDE-FILE                                       
+     C           ACPCF2    TAG                                                  
+     C                     MOVE '0016'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP003                        I                 
+     C                     END                             <--+                 
+     C** CHECK DELETE PAYCDE-FILE                                               
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     GOTO DLT003                        I                 
+     C                     ENDIF                           <--+                 
+     C                     EXSR UPDNO                                           
+     C                     EXSR UPDSFL                                          
+     C                     EXSR CNTLIN                                          
+     C                     SETOF                     99                         
+     C*                    MOVEL*BLANKS   CODNO#                                
+     C                     MOVEL*BLANKS   ENNM2#                                
+     C                     MOVEL*BLANKS   THNM2#                                
+     C                     Z-ADD*ZEROS    SEQNO#                                
+     C                     Z-ADD*ZEROS    VALU1#                                
+     C                     Z-ADD*ZEROS    VALU2#                                
+     C                     Z-ADD*ZEROS    VALU3#                                
+     C*                    Z-ADD*ZEROS    PRCT#                                 
+     C                     MOVEL*BLANKS   OPT2#                                 
+     C                     GOTO ACP003                                          
+     C** DELETE DATA IN PAYCDE-FILE                                             
+     C           DLT003    TAG                                                  
+     C                     MOVE '0042'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     SETOF                     21                         
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP003                        I                 
+     C                     END                             <--+                 
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     EXSR DLTCDE                        I                 
+     C           *IN51     IFEQ '0'                        <+ I                 
+     C                     GOTO STR003                      I I                 
+     C                     ELSE                             I I                 
+     C                     SETON                     21     I I                 
+     C                     GOTO ACP003                      I I                 
+     C                     ENDIF                           <+ I                 
+     C                     ENDIF                           <--+                 
+     C                     SETON                     21                         
+     C                     GOTO DLT003                                          
+     C           EXT003    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* DSPNO :                                                   *             
+     C*************************************************************             
+     C           DSPNO     BEGSR                                                
+     C*                                                                         
+     C                     SETOF                     818288                     
+     C                     SETON                     83                         
+     C                     WRITECL0424                                          
+     C                     WRITESCRCT02                                         
+     C                     SETOF                     83                         
+     C                     SETON                     818288                     
+     C*                                                                         
+     C                     Z-ADD*ZEROS    RRN     70                            
+     C                     Z-ADD*ZEROS    WRECNO  70                            
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     MOVELCODID#    KCDEID                                
+     C           KRCDE     SETLLRPCDE                                           
+     C           RD#02     TAG                             * READ 02            
+     C                     READ RPCDE                    70                     
+     C  N70                UPDATRPCDE                                           
+     C           *IN70     IFEQ '1'                        <--+                 
+     C                     GOTO EX#02                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDEFMT    IFNE '1'                        <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#02                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDECID    IFNE CODID#                     <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#02                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDECNO    IFEQ *BLANKS                    <--+                 
+     C                     GOTO RD#02                         I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVELCDECNO    CODNO@                                
+     C                     Z-ADDCDESEQ    SEQ@                                  
+     C                     MOVELCDEENM    PRDCD@                                
+     C                     MOVELCDETNM    THNM2@                                
+     C                     Z-ADDCDEVA1    VAL#1@                                
+     C                     Z-ADDCDEVA2    VAL#2@                                
+     C                     Z-ADDCDEPCT    VAL#3@                                
+     C                     ADD  1         RRN                                   
+     C                     Z-ADDRRN       RCENO@                                
+     C                     WRITESCRDA02                7171                     
+     C           *IN71     IFEQ '1'                        <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#02                         I                 
+     C                     ENDIF                           <--+                 
+     C                     GOTO RD#02                      * GOTO READ 02       
+     C*                                                                         
+     C           EX#02     TAG                                                  
+     C           RRN       IFEQ *ZERO                      <--+                 
+     C                     SETOF                     81       I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVEL*BLANKS   THANM$                                
+     C                     MOVEL*BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID$    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C  N51                UPDATRPCDE                                           
+     C  N51                MOVELCDETNM    THANM$                                
+     C*                                                                         
+     C                     Z-ADDRRN       WRECNO                                
+     C                     ADD  1         WRECNO                                
+     C                     Z-ADDWRECNO    RECNO#                                
+     C                     MOVELRECNO#    CODNO#                                
+     C                     WRITESCRCT02                                         
+     C                     MOVEL*BLANKS   ENNM2#                                
+     C                     MOVEL*BLANKS   THNM2#                                
+     C                     Z-ADD*ZEROS    SEQNO#                                
+     C                     Z-ADD*ZEROS    VALU1#                                
+     C                     Z-ADD*ZEROS    VALU2#                                
+     C                     Z-ADD*ZEROS    VALU3#                                
+     C*                    Z-ADD*ZEROS    PRCT#                                 
+     C                     MOVEL*BLANKS   OPT2#                                 
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* EDIT02 :                                                  *             
+     C*************************************************************             
+     C           EDIT02    BEGSR                                                
+     C*                                                                         
+     C                     SETOF                     666768                     
+     C                     SETOF                     69                         
+     C           RECNO#    IFNE *ZERO                      <--------+           
+     C*          CODNO#    ANDEQ*BLANK                              |           
+     C           SEQNO#    ANDEQ*ZERO                               |           
+     C                     Z-ADDRECNO#    RRN                       |           
+     C           RRN       CHAINSCRDA02              5151           |           
+     C           *IN51     IFEQ '0'                        <-----+  |           
+     C                     MOVE '1'       KCDEFM                 |  |           
+     C                     MOVELCODID#    KCDEID                 |  |           
+     C                     MOVELCODNO@    KCDENO                 |  |           
+     C                     Z-ADDSEQ@      KCDESQ                 |  |           
+     C           KRCDE     CHAINRPCDE                5151        |  |           
+     C  N51                UPDATRPCDE                            |  |           
+     C           *IN51     IFEQ '0'                        <--+  |  |           
+     C           *IN99     ANDEQ'0'                           |  |  |           
+     C                     SETON                     99       |  |  |           
+     C                     MOVELCDECNO    CODNO#              |  |  |           
+     C                     MOVELCDECID    CODID$              |  |  |           
+     C                     Z-ADDCDESEQ    SEQNO#              |  |  |           
+     C           ENNM2#    IFEQ *BLANKS                       |  |  |           
+     C                     MOVELCDEENM    ENNM2#              |  |  |           
+     C                     END                                |  |  |           
+     C                     MOVELCDETNM    THNM2#              |  |  |           
+     C           VALU1#    IFEQ *ZEROS                        |  |  |           
+     C                     Z-ADDCDEVA1    VALU1#              |  |  |           
+     C                     END                                |  |  |           
+     C           VALU2#    IFEQ *ZEROS                        |  |  |           
+     C                     Z-ADDCDEVA2    VALU2#              |  |  |           
+     C                     END                                |  |  |           
+     C           VALU3#    IFEQ *ZEROS                        |  |  |           
+     C                     Z-ADDCDEPCT    VALU3#              |  |  |           
+     C                     END                                |  |  |           
+     C*                    Z-ADDCDEPCT    PRCT#               |  |  |           
+     C                     MOVELCDEOPT    OPT2#               |  |  |           
+     C                     END                             <--+  |  |           
+     C                     END                             <-----+  |           
+     C                     END                             <--------+           
+     C*                                                                         
+     C           CODNO#    IFEQ *BLANK                     <--+                 
+     C                     MOVE '0001'    MSG#                |                 
+     C                     SETON                     66       |                 
+     C                     GOTO EDT#02                        |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVEL*BLANKS   THNM2#                            |   
+     C                     MOVEL*BLANKS   KITN                              |   
+     C                     MOVELENNM2#    KITN                              |   
+     C           KPM1      CHAINRPM1                 5151                   |   
+     C           *IN51     IFEQ '1'                        <--+             |   
+     C                     MOVE '0053'    MSG#                |             |   
+     C                     SETON                     67       |             |   
+     C                     GOTO EDT#02                        |                 
+     C                     ELSE                             *-+                 
+     C                     MOVELTN1PM1    THNM2#              |             |   
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVEL'1'       KFMT1                             |   
+     C                     MOVELCODID$    KCDE1                             |   
+     C                     MOVELENNM2#    KENM1                             |   
+     C           KPAY      CHAINRPCDE1               5151                   |   
+     C           *IN51     IFEQ '0'                        <--+             |   
+     C*                    MOVE '0107'    MSG#                |             |   
+     C*                    SETON                     67       |             |   
+     C*                    GOTO EDT#02                        |                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           EDT#02    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*  DLTCDE : DELETE PAYCDE-FILE                              *             
+     C*-----------------------------------------------------------*             
+     C           DLTCDE    BEGSR                                                
+     C*                                                                         
+     C                     MOVE *BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     MOVELCODNO#    KCDENO                                
+     C                     Z-ADDSEQNO#    KCDESQ                                
+     C                     CLEARRPCDE                                           
+     C           KRCDE     CHAINRPCDE                5151                       
+     C           *IN51     IFEQ '1'                        <-----+              
+     C                     MOVE '0043'    MSG#                   I              
+     C                     ELSE                                  I              
+     C                     DELETRPCDE                  51        I              
+     C           *IN51     IFEQ '1'                        <--+  I              
+     C                     MOVE '0044'    MSG#                I  I              
+     C                     ELSE                               I  I              
+     C                     MOVE '0045'    MSG#                I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ENDIF                           <-----+              
+     C           RECNO#    IFGT 1                          <--+                 
+     C           RECNO#    SUB  1         SFREC#              I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* UPDNO :                                                   *             
+     C*************************************************************             
+     C           UPDNO     BEGSR                                                
+     C*                                                                         
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     MOVELCODNO#    KCDENO                                
+     C                     Z-ADDSEQNO#    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C                     MOVEL'A'       CDESTS                                
+     C                     MOVE '1'       CDEFMT                                
+     C                     MOVELCODNO#    CDECNO                                
+     C                     MOVELCODID#    CDECID                                
+     C                     Z-ADDSEQNO#    CDESEQ                                
+     C                     MOVELENNM2#    CDEENM                                
+     C                     MOVELTHNM2#    CDETNM                                
+     C                     Z-ADDVALU1#    CDEVA1                                
+     C                     Z-ADDVALU2#    CDEVA2                                
+     C                     Z-ADDVALU3#    CDEPCT                                
+     C*                    Z-ADDPRCT#     CDEPCT                                
+     C                     MOVELOPT2#     CDEOPT                                
+     C                     Z-ADDCURYMD    CDEUPD                                
+     C                     TIME           CDEUPT                                
+     C                     MOVELUSER      CDEUSR                                
+     C   51                WRITERPCDE                                           
+     C  N51                UPDATRPCDE                                           
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* UPDSFL :                                                  *             
+     C*************************************************************             
+     C           UPDSFL    BEGSR                                                
+     C*                                                                         
+     C                     EXSR RTNA02                     * SAVE LAST RECORD   
+     C           RECNO#    CHAINSCRDA02              5151                       
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     Z-ADDRCENO@    WSREC   30          I                 
+     C                     Z-ADDSEQ@      WSSEQ   20          I                 
+     C                     MOVEL*BLANKS   WSCDE   5           I                 
+     C                     MOVELCODNO@    WSCDE               I                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDSEQNO#    SEQ@                                  
+     C                     Z-ADDRECNO#    RCENO@                                
+     C                     MOVELCODNO#    CODNO@                                
+     C                     MOVELENNM2#    PRDCD@                                
+     C                     MOVELTHNM2#    THNM2@                                
+     C                     Z-ADDVALU1#    VAL#1@                                
+     C                     Z-ADDVALU2#    VAL#2@                                
+     C                     Z-ADDVALU3#    VAL#3@                                
+     C*                    Z-ADDPRCT#     PERCT@                                
+     C                     Z-ADDRECNO#    RRN                                   
+     C                     Z-ADDRECNO#    SFREC#                                
+     C                     SETON                     81                         
+     C           *IN51     IFEQ '0'                        <-----+              
+     C           CODNO#    IFEQ WSCDE                      <--+  I              
+     C           SEQNO#    ANDEQWSSEQ                         I  I              
+     C                     UPDATSCRDA02                       I  I              
+     C                     ELSE                               I  I              
+     C                     Z-ADDWRKRCN    RECNO#              I  I              
+     C                     Z-ADDRECNO#    RCENO@              I  I              
+     C                     Z-ADDRECNO#    RRN                 I  I              
+     C                     Z-ADDRECNO#    SFREC#              I  I              
+     C                     WRITESCRDA02                       I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ELSE                                  I              
+     C                     WRITESCRDA02                          I              
+     C                     ENDIF                           <-----+              
+     C                     MOVE *BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID$    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C                     MOVEL*BLANKS   THANM$                                
+     C  N51                MOVELCDETNM    THANM$                                
+     C  N51                UPDATRPCDE                                           
+     C                     WRITESCRCT02                                         
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* CNTLIN :                                                  *             
+     C*************************************************************             
+     C           CNTLIN    BEGSR                                                
+     C*                                                                         
+     C                     Z-ADD1         J       70                            
+     C                     SETOF                     32                         
+     C           *IN32     DOWEQ'0'                                             
+     C           J         CHAINSCRDA02              5151                       
+     C           *IN51     IFEQ '1'                                             
+     C                     SETON                     32                         
+     C                     ELSE                                                 
+     C                     ADD  1         J                                     
+     C                     END                                                  
+     C                     END                                                  
+     C                     Z-ADDJ         WRECNO                                
+     C                     Z-ADDWRECNO    RECNO#                                
+     C                     MOVELRECNO#    CODNO#                                
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*  RTNA02 : COUNT RECORD IN SUBFILE (SCRDA02)               *             
+     C*-----------------------------------------------------------*             
+     C           RTNA02    BEGSR                                                
+     C                     Z-ADD1         J       70                            
+     C                     SETOF                     32                         
+     C           *IN32     DOWEQ'0'                        <-----+              
+     C           J         CHAINSCRDA02              5151        I              
+     C           *IN51     IFEQ '1'                        <--+  I              
+     C                     SETON                     32       I  I              
+     C                     ELSE                               I  I              
+     C                     ADD  1         J                   I  I              
+     C                     END                             <--+  I              
+     C                     END                             <-----+              
+     C                     Z-ADDJ         WRKRCN  70                            
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*          RPG-STS = '004' PERFORM...RTN004                 *             
+     C*************************************************************             
+     C           RTN004    BEGSR                                                
+     C*                                                                         
+     C                     Z-ADD1         SFREC#                                
+     C           STR004    TAG                                                  
+     C                     EXSR DSPH04                                          
+     C           ACP004    TAG                                                  
+     C                     EXFMTSCRN03                                          
+     C                     MOVEL*BLANKS   MSG#                                  
+     C                     SETOF                     2169                       
+     C                     SETOF                     666768                     
+     C** CHECK FUNCTION KEY                                                     
+     C                     MOVEL*BLANKS   THANM$                                
+     C           *IN03     IFEQ '1'                        <--+                 
+     C                     MOVEL*BLANKS   RPGSTS              I                 
+     C                     GOTO EXT004                        I                 
+     C                     END                             <--+                 
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     MOVEL*BLANKS   CODID#              I                 
+     C                     MOVE '001'     RPGSTS              I                 
+     C                     GOTO EXT004                        I                 
+     C                     END                             <--+                 
+     C*                                                                         
+     C                     EXSR EDIT03                                          
+     C           *IN66     IFEQ '1'                        <--+                 
+     C           *IN67     OREQ '1'                           I                 
+     C           *IN68     OREQ '1'                           I                 
+     C           *IN69     OREQ '1'                           I                 
+     C                     SETON                     21       I                 
+     C                     GOTO ACP004                        I                 
+     C                     ELSE                               I                 
+     C                     SETOF                     21       I                 
+     C                     ENDIF                           <--+                 
+     C                     WRITESCRN03                                          
+     C** CONFIRM WRITE/UPDATE PAYCDE-FILE                                       
+     C           ACPCF4    TAG                                                  
+     C                     MOVE '0016'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP004                        I                 
+     C                     END                             <--+                 
+     C** CHECK DELETE PAYCDE-FILE                                               
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     GOTO DLT004                        I                 
+     C                     ENDIF                           <--+                 
+     C                     EXSR UPDTB2                                          
+     C                     EXSR UPDSF2                                          
+     C                     EXSR CNTLN2                                          
+     C*                    MOVEL*BLANKS   CODNO#                                
+     C                     MOVELRECNO#    CODNO#                                
+     C                     MOVEL*BLANKS   ENNM2#                                
+     C                     MOVEL*BLANKS   THNM2#                                
+     C                     Z-ADD*ZEROS    SEQNO#                                
+     C                     Z-ADD*ZEROS    TME#                                  
+     C                     Z-ADD*ZEROS    DAY#                                  
+     C                     Z-ADD1         NUM#                                  
+     C                     MOVEL*BLANKS   OPT2#                                 
+     C                     GOTO ACP004                                          
+     C** DELETE DATA IN PAYCDE-FILE                                             
+     C           DLT004    TAG                                                  
+     C                     MOVE '0042'    MSG#                                  
+     C                     EXFMTACPCFM                                          
+     C                     SETOF                     21                         
+     C                     MOVE *BLANKS   MSG#                                  
+     C** CHECK FUNCTION KEY                                                     
+     C           *IN12     IFEQ '1'                        <--+                 
+     C                     GOTO ACP004                        I                 
+     C                     END                             <--+                 
+     C           *IN08     IFEQ '1'                        <--+ * F8            
+     C                     EXSR DLTCDE                        I                 
+     C           *IN51     IFEQ '0'                        <+ I                 
+     C                     GOTO STR004                      I I                 
+     C                     ELSE                             I I                 
+     C                     SETON                     21     I I                 
+     C                     GOTO ACP004                      I I                 
+     C                     ENDIF                           <+ I                 
+     C                     ENDIF                           <--+                 
+     C                     SETON                     21                         
+     C                     GOTO DLT004                                          
+     C           EXT004    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* DSPH04 :                                                  *             
+     C*************************************************************             
+     C           DSPH04    BEGSR                                                
+     C*                                                                         
+     C                     SETOF                     8182                       
+     C                     SETON                     83                         
+     C                     WRITECL0424                                          
+     C                     WRITESCRCT03                                         
+     C                     SETOF                     83                         
+     C                     SETON                     8182                       
+     C*                                                                         
+     C                     Z-ADD*ZEROS    RRO     70                            
+     C                     Z-ADD*ZEROS    WRECNO  70                            
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C                     MOVELCODID#    KCDEID                                
+     C           KRCDE     SETLLRPCDE                                           
+     C           RD#03     TAG                             * READ 03            
+     C                     READ RPCDE                    70                     
+     C  N70                UPDATRPCDE                                           
+     C           *IN70     IFEQ '1'                        <--+                 
+     C                     GOTO EX#03                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDEFMT    IFNE '1'                        <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#03                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDECID    IFNE CODID#                     <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#03                         I                 
+     C                     ENDIF                           <--+                 
+     C           CDECNO    IFEQ *BLANKS                    <--+                 
+     C                     GOTO RD#03                         I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVELCDECNO    CODNO@                                
+     C                     Z-ADDCDESEQ    SEQ@                                  
+     C                     MOVEL*BLANKS   THNM3@                                
+     C                     MOVELCDETNM    THNM3@                                
+     C                     Z-ADDCDEVA1    TME@                                  
+     C                     Z-ADDCDEVA2    DAY@                                  
+     C                     Z-ADDCDEPCT    NUM@                                  
+     C                     MOVELCDEOPT    OPT2@                                 
+     C                     ADD  1         RRO                                   
+     C                     Z-ADDRRO       RCENO@                                
+     C                     WRITESCRDA03                7171                     
+     C           *IN71     IFEQ '1'                        <--+                 
+     C                     SETON                     70       I                 
+     C                     GOTO EX#03                         I                 
+     C                     ENDIF                           <--+                 
+     C                     GOTO RD#03                      * GOTO READ 03       
+     C*                                                                         
+     C           EX#03     TAG                                                  
+     C           RRO       IFEQ *ZERO                      <--+                 
+     C                     SETOF                     81       I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C                     MOVEL*BLANKS   THANM$                                
+     C                     MOVEL*BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID$    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C  N51                UPDATRPCDE                                           
+     C  N51                MOVELCDETNM    THANM$                                
+     C*                                                                         
+     C                     Z-ADDRRO       WRECNO                                
+     C                     ADD  1         WRECNO                                
+     C                     Z-ADDWRECNO    RECNO#                                
+     C                     MOVELRECNO#    CODNO#                                
+     C                     WRITESCRCT03                                         
+     C                     MOVEL*BLANKS   ENNM2#                                
+     C                     MOVEL*BLANKS   THNM2#                                
+     C                     Z-ADD*ZEROS    SEQNO#                                
+     C                     Z-ADD*ZEROS    TME#                                  
+     C                     Z-ADD*ZEROS    DAY#                                  
+     C                     Z-ADD1         NUM#                                  
+     C                     MOVEL*BLANKS   OPT2#                                 
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* EDIT03 :                                                  *             
+     C*************************************************************             
+     C           EDIT03    BEGSR                                                
+     C*                                                                         
+     C                     SETOF                     666768                     
+     C                     SETOF                     69                         
+     C           RECNO#    IFNE *ZERO                      <--------+           
+     C           CODNO#    ANDEQ*BLANK                              I           
+     C           SEQNO#    ANDEQ*ZERO                               I           
+     C                     Z-ADDRECNO#    RRO                       I           
+     C           RRO       CHAINSCRDA03              5151           I           
+     C           *IN51     IFEQ '0'                        <-----+  I           
+     C                     MOVE '1'       KCDEFM                 I  I           
+     C                     MOVELCODID#    KCDEID                 I  I           
+     C                     MOVELCODNO@    KCDENO                 I  I           
+     C                     Z-ADDSEQ@      KCDESQ                 I  I           
+     C           KRCDE     CHAINRPCDE                5151        I  I           
+     C  N51                UPDATRPCDE                            I  I           
+     C           *IN51     IFEQ '0'                        <--+  I  I           
+     C                     MOVELCDECNO    CODNO#              I  I  I           
+     C                     MOVELCDECID    CODID$              I  I  I           
+     C                     Z-ADDCDESEQ    SEQNO#              I  I  I           
+     C                     MOVELCDEENM    ENNM2#              I  I  I           
+     C                     MOVELCDETNM    THNM2#              I  I  I           
+     C                     Z-ADDCDEVA1    TME#                I  I  I           
+     C                     Z-ADDCDEVA2    DAY#                I  I  I           
+     C                     Z-ADDCDEPCT    NUM#                I  I  I           
+     C                     MOVELCDEOPT    OPT2#               I  I  I           
+     C                     END                             <--+  I  I           
+     C                     END                             <-----+  I           
+     C                     END                             <--------+           
+     C*                                                                         
+     C           CODNO#    IFEQ *BLANK                     <--+                 
+     C                     MOVE '0001'    MSG#                I                 
+     C                     SETON                     66       I                 
+     C                     GOTO EDT#03                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           THNM2#    IFEQ *BLANK                     <--+                 
+     C                     SETON                     67       I                 
+     C                     GOTO EDT#03                        I                 
+     C                     ENDIF                           <--+                 
+     C*                                                                         
+     C           TME#      IFNE *ZEROS                     <-----+              
+     C                     Z-ADDTME#      WHRSC                  I              
+     C           WSC       IFGE 60                         <--+  I              
+     C           WSC       SUB  60        WSC                 I  I              
+     C                     ADD  1         WHR                 I  I              
+     C                     Z-ADDWHRSC     TME#                I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ENDIF                           <-----+              
+     C*                                                                         
+     C           OPT2#     IFEQ '-'                        <--+                 
+     C           OPT2#     OREQ '+'                           I                 
+     C                     SETOF                     69       I                 
+     C                     ELSE                               I                 
+     C                     MOVE '0003'    MSG#                I                 
+     C                     SETON                     69       I                 
+     C                     ENDIF                           <--+                 
+     C           NUM#      IFLE *ZEROS                     <-----+              
+     C                     Z-ADD1         NUM#                   I              
+     C                     ENDIF                           <-----+              
+     C*                                                                         
+     C           EDT#03    TAG                                                  
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* UPDTB2 :                                                  *             
+     C*************************************************************             
+     C           UPDTB2    BEGSR                                                
+     C*                                                                         
+     C                     MOVE '1'       KCDEFM                                
+     C                     MOVELCODID#    KCDEID                                
+     C                     MOVELCODNO#    KCDENO                                
+     C                     Z-ADDSEQNO#    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C                     MOVEL'A'       CDESTS                                
+     C                     MOVE '1'       CDEFMT                                
+     C                     MOVELCODNO#    CDECNO                                
+     C                     MOVELCODID#    CDECID                                
+     C                     Z-ADDSEQNO#    CDESEQ                                
+     C                     MOVELENNM2#    CDEENM                                
+     C                     MOVELTHNM2#    CDETNM                                
+     C                     Z-ADDTME#      CDEVA1                                
+     C                     Z-ADDDAY#      CDEVA2                                
+     C                     Z-ADDNUM#      CDEPCT                                
+     C                     MOVELOPT2#     CDEOPT                                
+     C                     Z-ADDCURYMD    CDEUPD                                
+     C                     TIME           CDEUPT                                
+     C                     MOVELUSER      CDEUSR                                
+     C   51                WRITERPCDE                                           
+     C  N51                UPDATRPCDE                                           
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* UPDSF2 :                                                  *             
+     C*************************************************************             
+     C           UPDSF2    BEGSR                                                
+     C*                                                                         
+     C                     EXSR RTNA03                     * SAVE LAST RECORD   
+     C           RECNO#    CHAINSCRDA03              5151                       
+     C           *IN51     IFEQ '0'                        <--+                 
+     C                     Z-ADDRCENO@    WSREC   30          I                 
+     C                     Z-ADDSEQ@      WSSEQ   20          I                 
+     C                     MOVEL*BLANKS   WSCDE   5           I                 
+     C                     MOVELCODNO@    WSCDE               I                 
+     C                     ENDIF                           <--+                 
+     C                     Z-ADDRECNO#    RCENO@                                
+     C                     Z-ADDSEQNO#    SEQ@                                  
+     C                     MOVELCODNO#    CODNO@                                
+     C                     MOVEL*BLANKS   THNM3@                                
+     C                     MOVELTHNM2#    THNM3@                                
+     C                     Z-ADDTME#      TME@                                  
+     C                     Z-ADDDAY#      DAY@                                  
+     C                     Z-ADDNUM#      NUM@                                  
+     C                     MOVELOPT2#     OPT2@                                 
+     C                     Z-ADDRECNO#    RRO                                   
+     C                     Z-ADDRECNO#    SFREC#                                
+     C                     SETON                     81                         
+     C           *IN51     IFEQ '0'                        <-----+              
+     C           CODNO#    IFEQ WSCDE                      <--+  I              
+     C           SEQNO#    ANDEQWSSEQ                         I  I              
+     C                     UPDATSCRDA03                       I  I              
+     C                     ELSE                               I  I              
+     C                     Z-ADDWRKRCN    RECNO#              I  I              
+     C                     MOVELRECNO#    CODNO#                                
+     C                     Z-ADDRECNO#    RCENO@              I  I              
+     C                     Z-ADDRECNO#    RRO                 I  I              
+     C                     Z-ADDRECNO#    SFREC#                                
+     C                     WRITESCRDA03                       I  I              
+     C                     ENDIF                           <--+  I              
+     C                     ELSE                                  I              
+     C                     WRITESCRDA03                          I              
+     C                     ENDIF                           <-----+              
+     C                     MOVE *BLANKS   KCDEFM                                
+     C                     MOVEL*BLANKS   KCDEID                                
+     C                     MOVELCODID$    KCDEID                                
+     C                     MOVEL*BLANKS   KCDENO                                
+     C                     Z-ADD*ZEROS    KCDESQ                                
+     C           KRCDE     CHAINRPCDE                5151                       
+     C                     MOVEL*BLANKS   THANM$                                
+     C  N51                MOVELCDETNM    THANM$                                
+     C  N51                UPDATRPCDE                                           
+     C                     WRITESCRCT03                                         
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C* CNTLN2 :                                                  *             
+     C*************************************************************             
+     C           CNTLN2    BEGSR                                                
+     C*                                                                         
+     C                     Z-ADD1         J       70                            
+     C                     SETOF                     32                         
+     C           *IN32     DOWEQ'0'                                             
+     C           J         CHAINSCRDA03              5151                       
+     C           *IN51     IFEQ '1'                                             
+     C                     SETON                     32                         
+     C                     ELSE                                                 
+     C                     ADD  1         J                                     
+     C                     END                                                  
+     C                     END                                                  
+     C                     Z-ADDJ         WRECNO                                
+     C                     Z-ADDWRECNO    RECNO#                                
+     C                     MOVELRECNO#    CODNO#                                
+     C*                                                                         
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*  RTNA03 : COUNT RECORD IN SUBFILE (SCRDA03)               *             
+     C*-----------------------------------------------------------*             
+     C           RTNA03    BEGSR                                                
+     C                     Z-ADD1         J       70                            
+     C                     SETOF                     32                         
+     C           *IN32     DOWEQ'0'                        <-----+              
+     C           J         CHAINSCRDA03              5151        I              
+     C           *IN51     IFEQ '1'                        <--+  I              
+     C                     SETON                     32       I  I              
+     C                     ELSE                               I  I              
+     C                     ADD  1         J                   I  I              
+     C                     END                             <--+  I              
+     C                     END                             <-----+              
+     C                     Z-ADDJ         WRKRCN  70                            
+     C                     ENDSR                                                
+     C*************************************************************             
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *             
+     C*************************************************************             

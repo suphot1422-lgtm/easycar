@@ -1,0 +1,10 @@
+[
+  {
+    "column_name": "PRTSPL",
+    "data_type": "CHAR",
+    "length": 200,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(200)"
+  }
+]

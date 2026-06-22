@@ -17,7 +17,15 @@ def get_all_main_codes(
     db: Session,
     search: str | None = None,
 ) -> list[MainCodeCategory]:
-    stmt = select(MainCodeCategory).order_by(MainCodeCategory.main_code)
+    # Select only main code headers (where FMTCDE is null/blank)
+    stmt = select(MainCodeCategory).where(
+        or_(
+            MainCodeCategory.fmt_code == None,
+            MainCodeCategory.fmt_code == "",
+            MainCodeCategory.fmt_code == " "
+        )
+    ).order_by(MainCodeCategory.main_code)
+    
     if search:
         stmt = stmt.where(
             or_(
@@ -26,15 +34,52 @@ def get_all_main_codes(
                 MainCodeCategory.eng_name.ilike(f"%{search}%"),
             )
         )
-    return list(db.scalars(stmt).all())
+    items = list(db.scalars(stmt).all())
+    for item in items:
+        # Dynamically count sub codes
+        sub_count = db.scalar(
+            select(func.count()).where(
+                SetupCode.main_code == item.main_code,
+                SetupCode.fmt_code == "1",
+                SetupCode.status == "A",
+            )
+        ) or 0
+        item.sub_count = sub_count
+    return items
 
 
 def get_main_code(db: Session, main_code: str) -> MainCodeCategory | None:
-    return db.get(MainCodeCategory, main_code)
+    stmt = select(MainCodeCategory).where(
+        MainCodeCategory.main_code == main_code,
+        or_(
+            MainCodeCategory.fmt_code == None,
+            MainCodeCategory.fmt_code == "",
+            MainCodeCategory.fmt_code == " "
+        )
+    )
+    item = db.scalar(stmt)
+    if item:
+        # Dynamically count sub codes
+        sub_count = db.scalar(
+            select(func.count()).where(
+                SetupCode.main_code == main_code,
+                SetupCode.fmt_code == "1",
+                SetupCode.status == "A",
+            )
+        ) or 0
+        item.sub_count = sub_count
+    return item
 
 
 def create_main_code(db: Session, data: MainCodeCategoryCreate) -> MainCodeCategory:
-    obj = MainCodeCategory(**data.model_dump())
+    # Inserts a header row into BIKCDE
+    obj = MainCodeCategory(
+        main_code=data.main_code,
+        sub_code_dummy=" ",
+        thai_name=data.thai_name,
+        eng_name=data.eng_name,
+        fmt_code=" "
+    )
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -42,7 +87,7 @@ def create_main_code(db: Session, data: MainCodeCategoryCreate) -> MainCodeCateg
 
 
 def update_main_code(db: Session, main_code: str, data: MainCodeCategoryUpdate) -> MainCodeCategory | None:
-    obj = db.get(MainCodeCategory, main_code)
+    obj = get_main_code(db, main_code)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -53,28 +98,21 @@ def update_main_code(db: Session, main_code: str, data: MainCodeCategoryUpdate) 
 
 
 def delete_main_code(db: Session, main_code: str) -> bool:
-    obj = db.get(MainCodeCategory, main_code)
+    obj = get_main_code(db, main_code)
     if not obj:
         return False
-    # Cascade delete all associated sub codes
-    db.query(SetupCode).filter(SetupCode.main_code == main_code).delete()
+    # Cascade delete all associated sub codes from BIKCDE
+    db.query(SetupCode).filter(
+        SetupCode.main_code == main_code,
+        SetupCode.fmt_code == "1"
+    ).delete()
     db.delete(obj)
     db.commit()
     return True
 
 
 def refresh_main_code_count(db: Session, main_code: str) -> None:
-    """Update sub_count in MainCodeCategory after changes"""
-    count = db.scalar(
-        select(func.count()).where(
-            SetupCode.main_code == main_code,
-            SetupCode.status == "A",
-        )
-    ) or 0
-    obj = db.get(MainCodeCategory, main_code)
-    if obj:
-        obj.sub_count = count
-        db.commit()
+    pass
 
 
 # ─────────────────── Sub Code CRUD ───────────────────
@@ -87,7 +125,10 @@ def get_sub_codes(
     page: int = 1,
     page_size: int = 50,
 ) -> tuple[int, list[SetupCode]]:
-    stmt = select(SetupCode).where(SetupCode.main_code == main_code)
+    stmt = select(SetupCode).where(
+        SetupCode.main_code == main_code,
+        SetupCode.fmt_code == "1"
+    )
 
     if search:
         stmt = stmt.where(
@@ -112,15 +153,19 @@ def get_sub_codes(
 
 
 def get_sub_code(db: Session, main_code: str, sub_code: str) -> SetupCode | None:
-    return db.get(SetupCode, (main_code, sub_code))
+    obj = db.get(SetupCode, (main_code, sub_code))
+    if obj and obj.fmt_code == "1":
+        return obj
+    return None
 
 
 def create_sub_code(db: Session, main_code: str, data: SubCodeCreate, user: str = "SYSTEM") -> SetupCode:
     obj = SetupCode(
         main_code=main_code,
+        fmt_code="1",
         **data.model_dump(),
-        created_by=user,
     )
+    obj.created_by = user
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -131,7 +176,7 @@ def create_sub_code(db: Session, main_code: str, data: SubCodeCreate, user: str 
 def update_sub_code(
     db: Session, main_code: str, sub_code: str, data: SubCodeUpdate, user: str = "SYSTEM"
 ) -> SetupCode | None:
-    obj = db.get(SetupCode, (main_code, sub_code))
+    obj = get_sub_code(db, main_code, sub_code)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -144,7 +189,7 @@ def update_sub_code(
 
 
 def delete_sub_code(db: Session, main_code: str, sub_code: str) -> bool:
-    obj = db.get(SetupCode, (main_code, sub_code))
+    obj = get_sub_code(db, main_code, sub_code)
     if not obj:
         return False
     db.delete(obj)
@@ -169,16 +214,15 @@ def get_all_doc_numbers(
 
     if search:
         stmt = stmt.where(
-            or_(
-                SetupDocumentNumber.doc_code.ilike(f"%{search}%"),
-                SetupDocumentNumber.prefix1.ilike(f"%{search}%"),
-                SetupDocumentNumber.prefix2.ilike(f"%{search}%"),
-            )
+            SetupDocumentNumber.doc_code.ilike(f"%{search}%")
         )
-    if company:
+    if company and company != "ALL":
         stmt = stmt.where(SetupDocumentNumber.company == company)
-    if branch:
-        stmt = stmt.where(SetupDocumentNumber.branch == branch)
+    if branch and branch != "ALL":
+        if branch == "9900":
+            stmt = stmt.where(or_(SetupDocumentNumber.branch == None, SetupDocumentNumber.branch == "", SetupDocumentNumber.branch == "9900"))
+        else:
+            stmt = stmt.where(SetupDocumentNumber.branch == branch)
 
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total = db.scalar(count_stmt) or 0
@@ -187,7 +231,7 @@ def get_all_doc_numbers(
         SetupDocumentNumber.company,
         SetupDocumentNumber.branch,
         SetupDocumentNumber.doc_code,
-        SetupDocumentNumber.year.desc()
+        SetupDocumentNumber._year.desc()
     )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
 
@@ -198,15 +242,46 @@ def get_all_doc_numbers(
 def get_doc_number(
     db: Session, company: str, branch: str, doc_code: str, year: int
 ) -> SetupDocumentNumber | None:
-    return db.get(SetupDocumentNumber, (company, branch, doc_code, year))
+    as400_year = year - 2000 if year >= 2000 else year
+    stmt = select(SetupDocumentNumber).where(
+        SetupDocumentNumber.company == company.strip().upper(),
+        SetupDocumentNumber.doc_code == doc_code.strip().upper(),
+        SetupDocumentNumber._year == as400_year
+    )
+    b_clean = branch.strip() if branch else ""
+    if not b_clean or b_clean in ("9900", "ALL"):
+        stmt = stmt.where(or_(SetupDocumentNumber.branch == None, SetupDocumentNumber.branch == "", SetupDocumentNumber.branch == "9900"))
+    else:
+        stmt = stmt.where(SetupDocumentNumber.branch == b_clean)
+    return db.scalar(stmt)
 
 
 def create_doc_number(
     db: Session, data: SetupDocumentNumberCreate, user: str = "SYSTEM"
 ) -> SetupDocumentNumber:
+    year_val = data.year
+    as400_year = year_val - 2000 if year_val >= 2000 else year_val
+    br = data.branch.strip() if data.branch else None
+    if br == "9900":
+        br = None
     obj = SetupDocumentNumber(
-        **data.model_dump(),
-        created_by=user,
+        company=data.company.strip().upper(),
+        branch=br,
+        doc_code=data.doc_code.strip().upper(),
+        _year=as400_year,
+        status=data.status,
+        n01=data.n01,
+        n02=data.n02,
+        n03=data.n03,
+        n04=data.n04,
+        n05=data.n05,
+        n06=data.n06,
+        n07=data.n07,
+        n08=data.n08,
+        n09=data.n09,
+        n10=data.n10,
+        n11=data.n11,
+        n12=data.n12,
     )
     db.add(obj)
     db.commit()
@@ -223,12 +298,11 @@ def update_doc_number(
     data: SetupDocumentNumberUpdate,
     user: str = "SYSTEM",
 ) -> SetupDocumentNumber | None:
-    obj = db.get(SetupDocumentNumber, (company, branch, doc_code, year))
+    obj = get_doc_number(db, company, branch, doc_code, year)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(obj, key, value)
-    obj.modified_by = user
     db.commit()
     db.refresh(obj)
     return obj
@@ -237,7 +311,7 @@ def update_doc_number(
 def delete_doc_number(
     db: Session, company: str, branch: str, doc_code: str, year: int
 ) -> bool:
-    obj = db.get(SetupDocumentNumber, (company, branch, doc_code, year))
+    obj = get_doc_number(db, company, branch, doc_code, year)
     if not obj:
         return False
     db.delete(obj)

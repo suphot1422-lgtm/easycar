@@ -1,0 +1,198 @@
+     H                                                                    ICR310
+     FBIKIM102IP  E           K        DISK                                     
+     FBIKCDE03IF  E           K        DISK                                     
+     FBIKPM101IF  E           K        DISK                                     
+     FBIKSTY01IF  E           K        DISK                                     
+     FICR310P O   E             81     PRINTER                                  
+     I*                                                                         
+     IRIM1        01                                                            
+     I                                              CMPIM1L4                    
+     I*                                             ITCIM1L3                    
+     I                                              ITNIM1L2                    
+     I                                              SERIM1L1                    
+     I*                                                                         
+     I           IDS                                                            
+     I                                        1   60ACPDTE                      
+     I                                        1   20ACPDD                       
+     I                                        3   40ACPMM                       
+     I                                        5   60ACPYY                       
+     I*                                                                         
+     I                                        7  120SYSDTE                      
+     I                                        7   80SYSYY                       
+     I                                        9  100SYSMM                       
+     I                                       11  120SYSDD                       
+     I           UDS                                                            
+     I                                        1   2 CMP#                        
+     I                                        3   60DATE#                       
+     I                                        7   7 PRD#                        
+     I                                        8  10 WHS#                        
+     ISDS        SDS                                                            
+     I                                      244 253 WSID                        
+     I                                      254 263 USERID                      
+     I                                     *PROGRAM PGM                         
+     I           IDS                                                            
+     I                                        1  19 ITN@                        
+     I*                                       1   1 CLS@                        
+     I*                                       2   8 MAT@                        
+     I*                                       9  12 COL@                        
+     I*                                      13  16 WEG@                        
+     I*                                      17  19 WID@                        
+     I*                                                                         
+     I                                       20  39 ITNIM1                      
+     I*                                      21  26 MATIM1                      
+     I*                                      27  29 CLRIM1                      
+     I*                                      30  32 WEGIM1                      
+     I*                                      33  34 WIDIM1                      
+     I*                                                                         
+     I                                       40  59 IM1ITN                      
+     I*                                      41  46 IM1MAT                      
+     I*                                      47  49 IM1CLR                      
+     I*                                      50  52 IM1WEG                      
+     I*                                      53  54 IM1WID                      
+     C*           ************                                                  
+     C*           * MAIN PRG *                                                  
+     C*           ************                                                  
+     C*                                                                         
+     C           KRCDE     KLIST                                                
+     C                     KFLD           KFMT    1                             
+     C                     KFLD           KCID    2                             
+     C                     KFLD           KCNO    5                             
+     C           KRPM1     KLIST                                                
+     C*                    KFLD           KITC    1                             
+     C                     KFLD           KITN   20                             
+     C           CHKGET    IFEQ *BLANKS                    <-----+              
+     C                     MOVE 'Y'       CHKGET  1              |              
+     C           CHKERR    PLIST                                 |              
+     C                     PARM           EERR    1              |              
+     C                     PARM           PGM    10              |              
+     C                     CALL 'GETPGM'  CHKERR                 |              
+     C           EERR      IFEQ '1'                        <--+  |              
+     C                     MOVEL*BLANKS   EERR                |  |              
+     C                     SETON                     LR       |  |              
+     C                     GOTO EXIT                          |  |              
+     C                     ENDIF                           <--+  |              
+     C                     ENDIF                           <-----+              
+     C           CMP#      IFNE *BLANKS                    <--+                 
+     C           CMPIM1    ANDNECMP#                          |                 
+     C                     GOTO EXIT                          |                 
+     C                     END                             <--+                 
+     C           PRD#      IFNE *BLANKS                    <--+                 
+     C           ITCIM1    ANDNEPRD#                          |                 
+     C                     GOTO EXIT                          |                 
+     C                     END                             <--+                 
+     C           WHS#      IFNE *BLANKS                    <--+                 
+     C           WHSIM1    ANDNEWHS#                          |                 
+     C                     GOTO EXIT                          |                 
+     C                     END                             <--+                 
+     C           QT1IM1    IFEQ *ZEROS                     <--+                 
+     C           QT2IM1    ANDEQ*ZEROS                        |                 
+     C                     GOTO EXIT                          |                 
+     C                     END                             <--+                 
+     C*                                                                         
+     C*                 +-------------------+                                   
+     C*                 ¦   PRINT  DETAIL1  ¦                                   
+     C*                 +-------------------+                                   
+     C                     MOVELITNIM1    ITN@                                  
+     C*                    MOVE ITCIM1    CLS@                                  
+     C*                    MOVEL'-'       MAT@                                  
+     C*                    MOVE MATIM1    MAT@                                  
+     C*                    MOVEL'-'       COL@                                  
+     C*                    MOVE CLRIM1    COL@                                  
+     C*                    MOVEL'-'       WEG@                                  
+     C*                    MOVE WEGIM1    WEG@                                  
+     C*                    MOVEL'-'       WID@                                  
+     C*                    MOVE WIDIM1    WID@                                  
+     C*                    MOVE ITNIM1    IM1ITN                                
+     C*                    MOVE *BLANKS   IM1CLR                                
+     C*                    MOVE *BLANKS   IM1WEG                                
+     C*                    MOVE *BLANKS   IM1WID                                
+     C*                                                                         
+     C                     MOVE *BLANKS   KITN                                  
+     C*                    MOVE ITCIM1    KITC                                  
+     C                     MOVELITNIM1    KITN                                  
+     C           KRPM1     CHAINRPM1                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE *BLANKS   TN1PM1              |                 
+     C                     ENDIF                           <--+                 
+     C                     MOVELTN1PM1    PRDNM3                                
+     C                     MOVE *BLANKS   KCNO                                  
+     C                     MOVE '1'       KFMT                                  
+     C                     MOVE 'IC'      KCID                                  
+     C                     MOVE *BLANKS   KCNO                                  
+     C                     MOVE COLIM1    COL     4                             
+     C                     MOVELCOL       KCNO                                  
+     C           KRCDE     CHAINRCDE                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE *BLANKS   TNMCDE              |                 
+     C                     ENDIF                           <--+                 
+     C*                    MOVELUT1PM1    UT13@                                 
+     C*                    MOVELUT2PM1    UT23@                                 
+     C                     MOVELSERIM1    SERSTY                                
+     C           SERSTY    CHAINRSTY                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE *BLANKS   TATSTY              |                 
+     C                     MOVE *BLANKS   STYSNO              |                 
+     C                     ELSE                             *-+                 
+     C                     MOVELSNOSTY    STYSNO              |                 
+     C                     ENDIF                           <--+                 
+     C           *IN71     IFEQ '0'                        <--+                 
+     C           *IN81     OREQ '1'                           |                 
+     C                     EXSR PRTHDR                        |                 
+     C                     ENDIF                           <--+                 
+     C           *INL4     IFEQ '1'                        <----+               
+     C           *IN71     IFEQ '1'                        <--+ |               
+     C                     EXSR PRTHDR                        | |               
+     C                     ENDIF                           <--+ |               
+     C                     SETON                     71         |               
+     C                     END                             <----+               
+     C*                                                                         
+     C                     ADD  QT1IM1    TPDQT1                                
+     C                     ADD  QT2IM1    TPDQT2                                
+     C                     ADD  QT1IM1    TCMQT1                                
+     C                     ADD  QT2IM1    TCMQT2                                
+     C*                                                                         
+     C           ITNIM1    IFNE WITN                       <----+               
+     C                     MOVELITNIM1    WITN   20             |               
+     C*          ITCIM1    IFNE WITC                            |               
+     C*          ITNIM1    ORNE WITN                            |               
+     C*                    MOVELITCIM1    WITC    1             |               
+     C*                    MOVELITNIM1    WITN   14             |               
+     C                     WRITEDET1                            |               
+     C                     SETON                     71         |               
+     C                     GOTO EXIT                            |               
+     C                     END                             <----+               
+     C           SERIM1    IFNE WSER                       <----+               
+     C                     MOVELSERIM1    WSER   10             |               
+     C                     WRITEDET2                            |               
+     C                     SETON                     71         |               
+     C                     GOTO EXIT                            |               
+     C                     END                             <----+               
+     C*                                                                         
+     C                     WRITEDET3                                            
+     C                     SETON                     71                         
+     C           EXIT      TAG                                                  
+     C*                                                                         
+     CL2         TPDQT1    IFNE *ZEROS                                          
+     CL2         TPDQT2    ORNE *ZEROS                                          
+     CL2                   WRITETOTPRD                                          
+     CL2                   Z-ADD*ZEROS    TPDQT1                                
+     CL2                   Z-ADD*ZEROS    TPDQT2                                
+     CL2                   END                                                  
+     CLR                   WRITETOTCM                                           
+     CLR                   WRITETOT3                                            
+     C*                 +------------------+                                    
+     C*                 ¦   PRINT  HEADER  ¦                                    
+     C*                 +------------------+                                    
+     C           PRTHDR    BEGSR                                                
+     C                     MOVE *BLANKS   KCNO                                  
+     C                     MOVE '1'       KFMT                                  
+     C                     MOVE 'CM'      KCID                                  
+     C                     MOVELCMPIM1    KCNO                                  
+     C           KRCDE     CHAINRCDE                 51                         
+     C           *IN51     IFEQ '1'                        <--+                 
+     C                     MOVE *BLANKS   TNMCDE              ¦                 
+     C                     ENDIF                           ---+                 
+     C                     MOVELTNMCDE    CMPNM3                                
+     C                     WRITEHDR                                             
+     C                     SETOF                     81                         
+     C                     ENDSR                                                

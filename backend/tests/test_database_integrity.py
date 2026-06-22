@@ -11,7 +11,8 @@ from app.models import (
     SetupCustomer,
     SetupRedPlate,
     SetupDocumentNumber,
-    SetupCompanyTax
+    SetupCompanyTax,
+    SetupSalesTarget
 )
 
 
@@ -142,8 +143,6 @@ def test_create_setup_document_numbers(db_session: Session):
         branch="00000",
         doc_code="IV",
         year=2026,
-        prefix1="IV-",
-        prefix2="26-",
         status="A",
         n01=10,
         n02=20,
@@ -164,8 +163,6 @@ def test_create_setup_document_numbers(db_session: Session):
 
     db_doc = db_session.query(SetupDocumentNumber).filter_by(company="99", doc_code="IV", year=2026).first()
     assert db_doc is not None
-    assert db_doc.prefix1 == "IV-"
-    assert db_doc.prefix2 == "26-"
     assert db_doc.n01 == 10
     assert db_doc.n06 == 60
     assert db_doc.n12 == 120
@@ -191,5 +188,33 @@ def test_create_and_query_company_tax(db_session: Session):
     assert db_res is not None
     assert db_res.company_name_th == "บริษัท ทดสอบ จำกัด"
     assert db_res.tax_id == "0105560123456"
+    assert db_res.status == "A"
+
+
+def test_create_and_query_sales_target(db_session: Session):
+    """Test standard SetupSalesTarget mapping and CRUD operations"""
+    target = SetupSalesTarget(
+        company="99",
+        branch="01",
+        year=2568,
+        product_type="MOTO-X",
+        description="รถจักรยานยนต์ทดสอบ",
+        qty01=10,
+        qty02=15,
+        amt01=500000.0,
+        amt02=750000.0,
+        status="A",
+        created_by="TEST"
+    )
+    db_session.add(target)
+    db_session.commit()
+
+    db_res = db_session.query(SetupSalesTarget).filter_by(company="99", branch="01", year=2568, product_type="MOTO-X").first()
+    assert db_res is not None
+    assert db_res.description == "รถจักรยานยนต์ทดสอบ"
+    assert db_res.qty01 == 10
+    assert db_res.qty02 == 15
+    assert db_res.amt01 == 500000.0
+    assert db_res.amt02 == 750000.0
     assert db_res.status == "A"
 

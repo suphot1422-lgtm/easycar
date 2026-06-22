@@ -1,0 +1,45 @@
+     A*  LINE PER PAGE 66, SIZE 132, LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'Stock      - Ssr130'
+     A                                    50'Isuzu Andaman Sales Co.,Ltd.'
+     A                                   115'Page'
+     A                                   126PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    45'Listing Product & Material Information-
+     A                                       Run Book'
+     A                                   115'Proc.Date'
+     A                                   123DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   115'Time'
+     A                                   123TIME
+     A                                      SPACEA(2)
+     A                                     1'St'
+     A                                     5'Main'
+     A                                    10'Sub'
+     A                                    16'English Description'
+     A                                    66'Thai Description'
+     A                                   116'Abbr'
+     A                                      SPACEA(1)
+     A                                     1'--'
+     A                                     5'----'
+     A                                    10'-----'
+     A                                    16'-----------------------------------'
+     A                                    66'-----------------------------------'
+     A                                   116'----'
+     A                                      SPACEA(1)
+     A          R DET                       SPACEA(1)
+     A            STSCDE    R              1REFFLD(STSCDE GMKKREF)
+     A            CIDCDE    R              5REFFLD(CIDCDE GMKKREF)
+     A            CNOCDE    R             10REFFLD(CNOCDE GMKKREF)
+     A            ENMCDE    R             16REFFLD(ENMCDE GMKKREF)
+     A            TNMCDE    R             66REFFLD(TNMCDE GMKKREF)
+     A            ABBCDE    R            116REFFLD(ABBCDE GMKKREF)
+     A          R TOT                       SPACEB(2)
+     A                                     1'*** End Of Report'

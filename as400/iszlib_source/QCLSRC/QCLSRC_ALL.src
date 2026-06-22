@@ -1,0 +1,173 @@
+  PURMN1C:  PGM       PARM(&GETAUT)                                             
+            DCLF      FILE(TLMN01D) RCDFMT(*ALL)                                
+            DCL       &GETAUT   *LGL                                            
+            DCL       &GETPGM   *LGL                                            
+            DCL       &DSPNAME  *CHAR     LEN(10)                               
+            DCL       &USER     *CHAR     LEN(10)                               
+            DCL       &OBJNAME  *CHAR     LEN(10)                               
+            DCL       &CLRMSG   *CHAR     LEN(78) +                             
+            VALUE('                                                           ')
+            DCL       &STS      *CHAR     LEN(1)                                
+            DCL       &FAULT    *LGL      VALUE('0')                            
+            DCL       &TRUE     *LGL      VALUE('1')                            
+            DCL       &PGMVAR   *CHAR     LEN(10)                               
+            DCL       &PGM1     *CHAR     LEN(10) VALUE('APM170C   ')           
+            DCL       &PGM2     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM3     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM4     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM5     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM6     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM7     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM8     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM9     *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM10    *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM11    *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM98    *CHAR     LEN(10) VALUE('          ')           
+            DCL       &PGM99    *CHAR     LEN(10) VALUE('          ')           
+  BEGIN:    CHKOBJ    OBJ(TLMN01D)  OBJTYPE(*FILE)                              
+            MONMSG    MSGID(CPF9801) EXEC(GOTO FINAL)                           
+  START:    RTVJOBA   JOB(&DSPNAME) USER(&USER)        /* GET STATION NO. */    
+            SNDF      RCDFMT(DSPHDR)               /* DISPLAY DSPHDR */         
+  SE1EPT:   SNDRCVF   RCDFMT(ACPSEL) WAIT(*YES)    /* SE1EPT OPTION  */         
+            CHGVAR    VAR(&IN99) VALUE(&FAULT)                                  
+            CHGVAR    VAR(&MSG)  VALUE(&CLRMSG)                                 
+  /*-------------------------------------*/                                     
+  /*        CHECK INDICATORS             */                                     
+  /*-------------------------------------*/                                     
+            IF        (&IN03 *EQ &TRUE) +                                       
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&SEL) VALUE(00)                             
+                      GOTO      FINAL                                           
+                      ENDDO                                                     
+            IF        (&IN06 *EQ &TRUE) +                                       
+                      THEN(DO)                                                  
+                      WRKSPLF                                                   
+                      GOTO      START                                           
+                      ENDDO                                                     
+            IF        (&IN12 *EQ &TRUE) +                                       
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM98)                      
+                      GOTO      ERROR                                           
+                      ENDDO                                                     
+            IF        (&IN13 *EQ &TRUE) +                                       
+                      THEN(DO)                                                  
+                      WRKCFGSTS  CFGTYPE(*DEV)                                  
+                      GOTO      START                                           
+                      ENDDO                                                     
+            IF        (&IN21 *EQ &TRUE) +                                       
+                      THEN(DO)                                                  
+                      CALL      QUSCMDLN                                        
+                      GOTO      START                                           
+                      ENDDO                                                     
+  /*-------------------------------------*/                                     
+  /*        CHECK SELECT OPTIONS         */                                     
+  /*-------------------------------------*/                                     
+            IF        (&SEL *EQ 01) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM1)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 02) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM2)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 03) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM3)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 04) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM4)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 05) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM5)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 06) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM6)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 07) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM7)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 08) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM8)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 09) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM9)                       
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 10) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM10)                      
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 11) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM11)                      
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 98) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM98)                      
+                      GOTO      PROCESS                                         
+                      ENDDO                                                     
+            IF        (&SEL *EQ 99) +                                           
+                      THEN(DO)                                                  
+                      CHGVAR    VAR(&PGMVAR) VALUE(&PGM99)                      
+                      SIGNOFF                                                   
+                      ENDDO                                                     
+            CHGVAR    VAR(&MSG) VALUE('Message : Invalid selection')            
+            GOTO      ERROR                                                     
+  /*-------------------------------------*/                                     
+  PROCESS:  /* CALL DISTRIBUTED PROGRAM  */                                     
+            CHKOBJ    OBJ(&PGMVAR) OBJTYPE(*PGM)                                
+            MONMSG    MSGID(CPF9801) +                                          
+                      EXEC(DO)     /* 2'ND DO */                                
+                      CHGVAR    VAR(&MSG) +                                     
+                         VALUE('Message : (Program : ' *CAT &PGMVAR *CAT +      
+                                '..Not Found)')                                 
+                      GOTO      ERROR                                           
+                      ENDDO        /* 2'ND ENDDO */                             
+            IF        (%SST(&PGMVAR 1 8) *EQ &PGM99) THEN(DO)                   
+                      CALL   PGM(&PGMVAR) PARM(&STS)                            
+                      CHGVAR VAR(&SEL) VALUE(00)                                
+                      GOTO   FINAL                                              
+                      ENDDO                                                     
+            CALL      PGM(GETAUT) PARM(&USER &PGMVAR &GETPGM)                   
+            IF        (&GETPGM *EQ &GETAUT) THEN(DO)                            
+                      CHGVAR    VAR(&MSG) +                                     
+                                VALUE('** You are not authorized person **')    
+                      GOTO      ERROR                                           
+                      ENDDO                                                     
+            IF        (%SST(&PGMVAR 1 5) *EQ 'PURMN') THEN(DO)                  
+                      CALL   PGM(&PGMVAR) PARM(&GETAUT)                         
+                      CHGVAR VAR(&SEL) VALUE(00)                                
+                      GOTO      FINAL                                           
+                      ENDDO                                                     
+            CALL      PGM(&PGMVAR) PARM(&STS &OBJNAME)                          
+            IF        (&STS *EQ '1') THEN(GOTO NTFOBJ)                          
+            CHGVAR    VAR(&SEL) VALUE(00)                                       
+            GOTO      START                                                     
+  /*-------------------------------------*/                                     
+  /*        NOT  FOUND  OBJECT           */                                     
+  /*-------------------------------------*/                                     
+  NTFOBJ:   CHGVAR    VAR(%SST(&MSG  1 20)) VALUE('Message : (Object : ')       
+            CHGVAR    VAR(%SST(&MSG 21 10)) VALUE(&OBJNAME)                     
+            CHGVAR    VAR(%SST(&MSG 31 12)) VALUE('..Not Found)')               
+  /*-------------------------------------*/                                     
+  /*        CLEAR  ERROR  MESSAGE        */                                     
+  /*-------------------------------------*/                                     
+  ERROR:    CHGVAR    VAR(&IN99) VALUE(&TRUE)                                   
+            GOTO      START                                                     
+  FINAL:    ENDPGM                /* END OF CL-PROGRAM  */                      
