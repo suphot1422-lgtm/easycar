@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { TrendingDown, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
+import { TrendingDown, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,194 +14,320 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
 interface ApPayment {
-  id:number;company:string;branch:string;vend_no:string;doc_no:string
-  pay_doc_no:string|null;pay_date:string|null;pay_method:string|null
-  pay_amt:number;bank_code:string|null;cheque_no:string|null;note:string|null;status:string
+  id: number; company: string; branch: string; vend_no: string; doc_no: string
+  pay_doc_no: string | null; pay_date: string | null; pay_method: string | null
+  pay_amt: number; bank_code: string | null; cheque_no: string | null; note: string | null; status: string
 }
-const fmtAmt=(n:number)=>n.toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})
-const fmtDate=(d:string|null)=>d?d.split("T")[0]:"—"
-const emptyForm=():Partial<ApPayment>=>({company:"",branch:"",vend_no:"",doc_no:"",pay_doc_no:"",pay_date:null,pay_method:"CASH",pay_amt:0,bank_code:"",cheque_no:"",note:"",status:"A"})
-const PAY_METHODS=["CASH","CHEQUE","TRANSFER"]
+
+const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmtDate = (d: string | null) => d ? d.split("T")[0] : "—"
+
+const emptyForm = (): Partial<ApPayment> => ({
+  company: "88", branch: "00", vend_no: "", doc_no: "", pay_doc_no: "",
+  pay_date: null, pay_method: "CASH", pay_amt: 0, bank_code: "", cheque_no: "", note: "", status: "A"
+})
+
+const PAY_METHODS = ["CASH", "CHEQUE", "TRANSFER"]
+
+function rowKey(r: ApPayment) {
+  return String(r.id)
+}
 
 export default function SSM230Page() {
-  const [items,setItems]=useState<ApPayment[]>([])
-  const [total,setTotal]=useState(0)
-  const [page,setPage]=useState(1)
-  const [search,setSearch]=useState("")
-  const [loading,setLoading]=useState(false)
-  const [saving,setSaving]=useState(false)
-  const [dialogOpen,setDialogOpen]=useState(false)
-  const [deleteTarget,setDeleteTarget]=useState<ApPayment|null>(null)
-  const [editTarget,setEditTarget]=useState<ApPayment|null>(null)
-  const [form,setForm]=useState<Partial<ApPayment>>(emptyForm())
-  const [error,setError]=useState("")
-  const PAGE_SIZE=30
+  const router = useRouter()
+  const [items, setItems] = useState<ApPayment[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ApPayment | null>(null)
+  const [editTarget, setEditTarget] = useState<ApPayment | null>(null)
+  const [form, setForm] = useState<Partial<ApPayment>>(emptyForm())
+  const [error, setError] = useState("")
+  const [selected, setSelected] = useState<ApPayment | null>(null)
+  const PAGE_SIZE = 30
 
-  const fetchData=useCallback(async()=>{
+  const fetchData = useCallback(async () => {
     setLoading(true)
-    try{
-      const params=new URLSearchParams({page:String(page),page_size:String(PAGE_SIZE)})
-      if(search)params.set("search",search)
-      const res=await fetch(`${API}/api/v1/setup1/ap-payments?${params}`)
-      if(!res.ok)throw new Error()
-      const data=await res.json()
-      setItems(data.items);setTotal(data.total)
-    }catch{setError("โหลดข้อมูลล้มเหลว")}finally{setLoading(false)}
-  },[page,search])
+    try {
+      const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
+      if (search) params.set("search", search)
+      const res = await fetch(`${API}/api/v1/setup1/ap-payments?${params}`)
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setItems(data.items); setTotal(data.total)
+      setSelected(prev => {
+        if (!prev) return null
+        return data.items.find((i: ApPayment) => rowKey(i) === rowKey(prev)) || null
+      })
+    } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
+  }, [page, search])
 
-  useEffect(()=>{fetchData()},[fetchData])
-  const openAdd=()=>{setEditTarget(null);setForm(emptyForm());setDialogOpen(true)}
-  const openEdit=(t:ApPayment)=>{setEditTarget(t);setForm({...t});setDialogOpen(true)}
-  const setF=(k:keyof ApPayment,v:string|number|null)=>setForm(f=>({...f,[k]:v}))
+  useEffect(() => { fetchData() }, [fetchData])
 
-  const handleSave=async()=>{
-    setSaving(true);setError("")
-    try{
-      const url=editTarget?`${API}/api/v1/setup1/ap-payments/${editTarget.id}`:`${API}/api/v1/setup1/ap-payments`
-      const res=await fetch(url,{method:editTarget?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)})
-      if(!res.ok){const e=await res.json();throw new Error(e.detail||"บันทึกล้มเหลว")}
-      setDialogOpen(false);fetchData()
-    }catch(e:unknown){setError(e instanceof Error?e.message:"บันทึกล้มเหลว")}finally{setSaving(false)}
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
+  const openEdit = (t: ApPayment) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+  const setF = (k: keyof ApPayment, v: string | number | null) => setForm(f => ({ ...f, [k]: v }))
+
+  const handleSave = async () => {
+    setSaving(true); setError("")
+    try {
+      const url = editTarget ? `${API}/api/v1/setup1/ap-payments/${editTarget.id}` : `${API}/api/v1/setup1/ap-payments`
+      const res = await fetch(url, {
+        method: editTarget ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form)
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || "บันทึกล้มเหลว") }
+      setDialogOpen(false); fetchData()
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : "บันทึกล้มเหลว") }
+    finally { setSaving(false) }
   }
 
-  const handleDelete=async()=>{
-    if(!deleteTarget)return
-    try{await fetch(`${API}/api/v1/setup1/ap-payments/${deleteTarget.id}`,{method:"DELETE"});setDeleteTarget(null);fetchData()}
-    catch{setError("ลบข้อมูลล้มเหลว")}
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await fetch(`${API}/api/v1/setup1/ap-payments/${deleteTarget.id}`, { method: "DELETE" })
+      setDeleteTarget(null); setSelected(null); fetchData()
+    } catch { setError("ลบข้อมูลล้มเหลว") }
   }
 
-  const totalPages=Math.ceil(total/PAGE_SIZE)
-  const grandAmt=items.reduce((s,i)=>s+i.pay_amt,0)
-  const methodBadge=(m:string|null)=>{
-    if(!m)return null
-    const cls=m==="CASH"?"bg-emerald-500/10 text-emerald-600":m==="CHEQUE"?"bg-blue-500/10 text-blue-600":"bg-violet-500/10 text-violet-600"
-    const label=m==="CASH"?"เงินสด":m==="CHEQUE"?"เช็ค":"โอน"
-    return <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",cls)}>{label}</Badge>
+  // Keyboard Shortcuts (F1, F3, F5, F12)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        openAdd()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/setup1")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selected) {
+          openEdit(selected)
+        } else {
+          fetchData()
+        }
+      } else if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        setDialogOpen(false)
+        setDeleteTarget(null)
+      } else if (e.key === "Enter" && !dialogOpen && !deleteTarget && selected) {
+        e.preventDefault()
+        openEdit(selected)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [selected, dialogOpen, deleteTarget, router, fetchData])
+
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+  const grandAmt = items.reduce((s, i) => s + i.pay_amt, 0)
+
+  const methodBadge = (m: string | null, isSelected: boolean) => {
+    if (!m) return null
+    const cls = isSelected
+      ? "bg-primary-foreground/10 text-primary-foreground"
+      : m === "CASH" ? "bg-emerald-500/10 text-emerald-600" : m === "CHEQUE" ? "bg-blue-500/10 text-blue-600" : "bg-violet-500/10 text-violet-600"
+    const label = m === "CASH" ? "เงินสด" : m === "CHEQUE" ? "เช็ค" : "โอน"
+    return <Badge variant="outline" className={cn("text-[10px] font-semibold border-none", cls)}>{label}</Badge>
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"><ArrowLeft className="h-3.5 w-3.5"/>หน้าหลัก</Link>
-        <span className="text-muted-foreground/40">/</span>
-        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="text-xs font-medium">การชำระยอดค้างเจ้าหนี้</span>
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* Header — SSM230 */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold text-foreground tracking-wide">SSM230</span>
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-semibold text-foreground">บันทึก/แก้ไข การชำระยอดค้างเจ้าหนี้</span>
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">(Accounts Payable Payment Entry)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="ค้นหารหัสเจ้าหนี้, เลขที่เอกสาร..."
+                className="pl-8 h-7 text-xs w-64"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }}
+              />
+            </div>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={fetchData}>
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <Card className="border-none shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
-              <TrendingDown className="h-4.5 w-4.5 text-violet-500"/>
-            </div>
-            <div>
-              <CardTitle className="text-base font-semibold tracking-tight">บันทึก/แก้ไข การชำระยอดค้างเจ้าหนี้</CardTitle>
-              <p className="text-[10px] text-muted-foreground mt-0.5">SSM230 — AP Payment Entry · {total} รายการ</p>
-            </div>
-          </div>
-          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}><Plus className="mr-1.5 h-3.5 w-3.5"/>บันทึกการชำระ</Button>
-        </CardHeader>
-        <CardContent className="pt-4 space-y-3">
-          <div className="relative max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"/>
-            <Input placeholder="ค้นหารหัสเจ้าหนี้, เลขที่เอกสาร..." className="pl-8 h-8 text-xs" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/>
-          </div>
-          <div className="rounded-md border overflow-auto max-h-[650px]">
-            <Table className="text-xs">
-              <TableHeader className="bg-muted sticky top-0 z-10">
-                <TableRow>
-                  <TableHead className="font-semibold">#</TableHead>
-                  <TableHead className="font-semibold">รหัสเจ้าหนี้</TableHead>
-                  <TableHead className="font-semibold">เลขที่ AP</TableHead>
-                  <TableHead className="font-semibold">เลขที่ใบชำระ</TableHead>
-                  <TableHead className="font-semibold">วันที่ชำระ</TableHead>
-                  <TableHead className="font-semibold text-center">วิธีชำระ</TableHead>
-                  <TableHead className="font-semibold">เลขที่เช็ค</TableHead>
-                  <TableHead className="font-semibold text-right">ยอดชำระ</TableHead>
-                  <TableHead className="w-16"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading?(<TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin inline mr-2"/>กำลังโหลด...</TableCell></TableRow>)
-                :items.length===0?(<TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>)
-                :items.map((t, idx)=>(
-                  <TableRow key={`${t.id}-${idx}`} className="hover:bg-muted/30 transition-colors">
+      {/* Subfile Table */}
+      <div className="flex-1 overflow-auto">
+        <Table className="text-xs">
+          <TableHeader className="bg-muted/90 sticky top-0 z-10 backdrop-blur-sm">
+            <TableRow>
+              <TableHead className="w-6 text-[10px]"></TableHead>
+              <TableHead className="font-semibold w-16">ID</TableHead>
+              <TableHead className="font-semibold w-24">รหัสเจ้าหนี้</TableHead>
+              <TableHead className="font-semibold w-32">เลขที่ AP</TableHead>
+              <TableHead className="font-semibold w-32">เลขที่ใบชำระ</TableHead>
+              <TableHead className="font-semibold w-28 text-center">วันที่ชำระ</TableHead>
+              <TableHead className="font-semibold w-24 text-center">วิธีชำระ</TableHead>
+              <TableHead className="font-semibold w-32">เลขที่เช็ค</TableHead>
+              <TableHead className="font-semibold text-right w-32">ยอดชำระ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={9} className="h-40 text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-xs">กำลังโหลด...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} className="h-40 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูล
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((t, idx) => {
+                const isSelected = selected && rowKey(selected) === rowKey(t)
+                return (
+                  <TableRow
+                    key={`${t.id}-${idx}`}
+                    onClick={() => setSelected(t)}
+                    onDoubleClick={() => { setSelected(t); openEdit(t) }}
+                    className={cn(
+                      "cursor-pointer transition-colors border-b text-xs",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40",
+                      t.status !== "A" && !isSelected && "opacity-60"
+                    )}
+                  >
+                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
+                      {isSelected ? "▶" : ""}
+                    </TableCell>
                     <TableCell className="font-mono text-muted-foreground">{t.id}</TableCell>
                     <TableCell className="font-mono font-medium">{t.vend_no}</TableCell>
                     <TableCell className="font-mono">{t.doc_no}</TableCell>
-                    <TableCell className="font-mono font-medium text-primary">{t.pay_doc_no||"—"}</TableCell>
-                    <TableCell className="font-mono">{fmtDate(t.pay_date)}</TableCell>
-                    <TableCell className="text-center">{methodBadge(t.pay_method)}</TableCell>
-                    <TableCell className="font-mono">{t.cheque_no||"—"}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-violet-600">{fmtAmt(t.pay_amt)}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={()=>openEdit(t)}><Pencil className="h-3 w-3"/></Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={()=>setDeleteTarget(t)}><Trash2 className="h-3 w-3"/></Button>
-                      </div>
-                    </TableCell>
+                    <TableCell className={cn("font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>{t.pay_doc_no || "—"}</TableCell>
+                    <TableCell className="font-mono text-center">{fmtDate(t.pay_date)}</TableCell>
+                    <TableCell className="text-center">{methodBadge(t.pay_method, !!isSelected)}</TableCell>
+                    <TableCell className="font-mono">{t.cheque_no || "—"}</TableCell>
+                    <TableCell className={cn("text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-violet-600")}>{fmtAmt(t.pay_amt)}</TableCell>
                   </TableRow>
-                ))}
-                {items.length>0&&(<TableRow className="bg-muted/20 border-t-2">
-                  <TableCell colSpan={7} className="text-right text-xs font-semibold">รวมยอดชำระทั้งหมด</TableCell>
-                  <TableCell className="text-right font-mono font-bold text-violet-600">{fmtAmt(grandAmt)}</TableCell>
-                  <TableCell></TableCell>
-                </TableRow>)}
-              </TableBody>
-            </Table>
-          </div>
-          {totalPages>1&&(<div className="flex items-center justify-between pt-1">
-            <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total} รายการ</span>
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5"/></Button>
-              <span className="text-xs px-2">{page}/{totalPages}</span>
-              <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5"/></Button>
-            </div>
-          </div>)}
-        </CardContent>
-      </Card>
+                )
+              })
+            )}
+            {items.length > 0 && (
+              <TableRow className="bg-muted/25 border-t-2 font-bold">
+                <TableCell colSpan={8} className="text-right text-xs font-semibold">รวมยอดชำระทั้งหมด (ในหน้านี้)</TableCell>
+                <TableCell className="text-right font-mono text-violet-600">{fmtAmt(grandAmt)}</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
+      {/* Footer — Action Panel & Pagination */}
+      <div className="border-t bg-muted/5 shrink-0">
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
+          <span className="text-[10px] text-muted-foreground">
+            แสดง {items.length} จาก {total.toLocaleString()} รายการ
+          </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3 w-3" /></Button>
+              <span className="text-[10px] text-muted-foreground px-1">{page}/{totalPages}</span>
+              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-3 w-3" /></Button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button size="sm" className="h-7 text-[11px]" onClick={openAdd}>
+            <Plus className="h-3 w-3 mr-1" />บันทึกการชำระ (F1)
+          </Button>
+          <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
+            <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
+          </Button>
+          <div className="h-4 w-px bg-border mx-0.5" />
+          <Button variant="outline" size="sm" className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
+            <Trash2 className="h-3 w-3 mr-1" />ลบ
+          </Button>
+          <div className="flex-1" />
+          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
+            F3=ออก (กลับหน้าหลัก Setup1) · Double-click หรือ Enter เพื่อแก้ไข · F12=ยกเลิก
+          </span>
+        </div>
+      </div>
+
+      {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white"><TrendingDown className="h-3.5 w-3.5"/></span>
-              {editTarget?"แก้ไขการชำระเจ้าหนี้":"บันทึกการชำระเจ้าหนี้"}
+              <span className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white"><TrendingDown className="h-3.5 w-3.5" /></span>
+              {editTarget ? "แก้ไขการชำระเจ้าหนี้" : "บันทึกการชำระเจ้าหนี้"}
             </DialogTitle>
             <DialogDescription className="text-xs">SSM230 — บันทึกการชำระยอดค้างชำระเจ้าหนี้</DialogDescription>
           </DialogHeader>
-          {error&&<p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
+          {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
+
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1"><Label className="text-xs">รหัสบริษัท *</Label><Input className="h-8 text-xs font-mono" value={form.company||""} onChange={e=>setF("company",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">รหัสสาขา *</Label><Input className="h-8 text-xs font-mono" value={form.branch||""} onChange={e=>setF("branch",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">รหัสเจ้าหนี้ *</Label><Input className="h-8 text-xs font-mono" value={form.vend_no||""} onChange={e=>setF("vend_no",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">เลขที่ AP เดิม *</Label><Input className="h-8 text-xs font-mono" value={form.doc_no||""} onChange={e=>setF("doc_no",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">เลขที่ใบชำระ</Label><Input className="h-8 text-xs font-mono" value={form.pay_doc_no||""} onChange={e=>setF("pay_doc_no",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">วันที่ชำระ</Label><Input className="h-8 text-xs" type="date" value={form.pay_date?.split("T")[0]||""} onChange={e=>setF("pay_date",e.target.value||null)}/></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท * (CMPOM3)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.company || ""} onChange={e => setF("company", e.target.value.slice(0, 2).toUpperCase())} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา * (BRNOM3)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value.slice(0, 2).toUpperCase())} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสเจ้าหนี้ * (VNDOM3)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={7} value={form.vend_no || ""} onChange={e => setF("vend_no", e.target.value.slice(0, 7).toUpperCase())} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่ AP เดิม * (DNOOM3)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={30} value={form.doc_no || ""} onChange={e => setF("doc_no", e.target.value.slice(0, 30))} /></div>
+            <div className="space-y-1"><Label className="text-xs">เลขที่ใบชำระ (DNOOM3B)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={30} value={form.pay_doc_no || ""} onChange={e => setF("pay_doc_no", e.target.value.slice(0, 30))} /></div>
+            <div className="space-y-1"><Label className="text-xs">วันที่ชำระ</Label>
+              <Input className="h-8 text-xs font-mono" type="date" value={form.pay_date ? form.pay_date.split("T")[0] : ""} onChange={e => setF("pay_date", e.target.value || null)} /></div>
             <div className="space-y-1"><Label className="text-xs">วิธีชำระ</Label>
-              <select className="h-8 text-xs border rounded-md px-2 w-full bg-background" value={form.pay_method||"CASH"} onChange={e=>setF("pay_method",e.target.value)}>
-                {PAY_METHODS.map(m=><option key={m} value={m}>{m==="CASH"?"เงินสด":m==="CHEQUE"?"เช็ค":"โอนเงิน"}</option>)}
+              <select className="h-8 text-xs border rounded-md px-2 w-full bg-background" value={form.pay_method || "CASH"} onChange={e => setF("pay_method", e.target.value)}>
+                {PAY_METHODS.map(m => <option key={m} value={m}>{m === "CASH" ? "เงินสด" : m === "CHEQUE" ? "เช็ค" : "โอนเงิน"}</option>)}
               </select></div>
-            <div className="space-y-1"><Label className="text-xs">ยอดชำระ *</Label><Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.pay_amt||0} onChange={e=>setF("pay_amt",Number(e.target.value))}/></div>
-            <div className="space-y-1"><Label className="text-xs">รหัสธนาคาร</Label><Input className="h-8 text-xs font-mono" value={form.bank_code||""} onChange={e=>setF("bank_code",e.target.value)}/></div>
-            <div className="space-y-1"><Label className="text-xs">เลขที่เช็ค</Label><Input className="h-8 text-xs font-mono" value={form.cheque_no||""} onChange={e=>setF("cheque_no",e.target.value)}/></div>
-            <div className="space-y-1 col-span-2"><Label className="text-xs">หมายเหตุ</Label><Input className="h-8 text-xs" value={form.note||""} onChange={e=>setF("note",e.target.value)}/></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">ยอดชำระ *</Label>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.pay_amt || 0} onChange={e => setF("pay_amt", Number(e.target.value))} /></div>
+            <div className="space-y-1"><Label className="text-xs">รหัสธนาคาร</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.bank_code || ""} onChange={e => setF("bank_code", e.target.value.slice(0, 3).toUpperCase())} /></div>
+            <div className="space-y-1"><Label className="text-xs">เลขที่เช็ค</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={15} value={form.cheque_no || ""} onChange={e => setF("cheque_no", e.target.value.slice(0, 15))} /></div>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">หมายเหตุ</Label>
+              <Input className="h-8 text-xs" maxLength={40} value={form.note || ""} onChange={e => setF("note", e.target.value.slice(0, 40))} /></div>
           </div>
+
           <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}><X className="mr-1.5 h-3.5 w-3.5"/>ยกเลิก</Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>{saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
+              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)</Button>
+            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
+              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}บันทึก (Enter)</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!deleteTarget} onOpenChange={()=>setDeleteTarget(null)}>
+      {/* Delete Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
-            <DialogDescription className="text-xs">ต้องการลบรายการชำระ #<strong>{deleteTarget?.id}</strong>?</DialogDescription></DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
+            <DialogDescription className="text-xs">ต้องการลบรายการชำระ ID: <strong>{deleteTarget?.id}</strong>?</DialogDescription>
+          </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDeleteTarget(null)}>ยกเลิก (F12)</Button>
             <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
           </DialogFooter>
         </DialogContent>

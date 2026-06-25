@@ -4,7 +4,7 @@ Maps to the legacy Firebird CT_ERPCDE table which stores all reference/setup cod
 """
 from datetime import datetime
 from sqlalchemy import String, DateTime, Float, Integer, Numeric, func, literal
-from sqlalchemy.orm import Mapped, mapped_column, column_property
+from sqlalchemy.orm import Mapped, mapped_column, column_property, relationship
 from app.database import Base
 
 
@@ -810,7 +810,103 @@ class SetupSalesTarget(Base):
     def description(self, value: str | None) -> None:
         self._description_val = value
 
+    @property
+    def target_qty(self) -> float:
+        return float(sum(filter(None, [self.qty01, self.qty02, self.qty03, self.qty04,
+                                       self.qty05, self.qty06, self.qty07, self.qty08,
+                                       self.qty09, self.qty10, self.qty11, self.qty12])))
 
+    @property
+    def target_amt(self) -> float:
+        return float(sum(filter(None, [self.amt01, self.amt02, self.amt03, self.amt04,
+                                       self.amt05, self.amt06, self.amt07, self.amt08,
+                                       self.amt09, self.amt10, self.amt11, self.amt12])))
+
+
+class SetupCustomerSalesTarget(Base):
+    """
+    SSM160 — Monthly sales target per branch/product type/customer.
+    AS/400 source: BIKBG2 in iszdta schema.
+    """
+    __tablename__ = "BIKBG2"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    company:      Mapped[str] = mapped_column("CMPBG2", String(2), primary_key=True)
+    branch:       Mapped[str] = mapped_column("BRNBG2", String(2), primary_key=True)
+    product_type: Mapped[str] = mapped_column("PRDBG2", String(20), primary_key=True)
+    customer_no:  Mapped[str] = mapped_column("CNOBG2", String(7), primary_key=True)
+
+    # Monthly targets (units) Q01-Q12
+    qty01: Mapped[int] = mapped_column("Q01BG2", Integer, default=0); qty02: Mapped[int] = mapped_column("Q02BG2", Integer, default=0)
+    qty03: Mapped[int] = mapped_column("Q03BG2", Integer, default=0); qty04: Mapped[int] = mapped_column("Q04BG2", Integer, default=0)
+    qty05: Mapped[int] = mapped_column("Q05BG2", Integer, default=0); qty06: Mapped[int] = mapped_column("Q06BG2", Integer, default=0)
+    qty07: Mapped[int] = mapped_column("Q07BG2", Integer, default=0); qty08: Mapped[int] = mapped_column("Q08BG2", Integer, default=0)
+    qty09: Mapped[int] = mapped_column("Q09BG2", Integer, default=0); qty10: Mapped[int] = mapped_column("Q10BG2", Integer, default=0)
+    qty11: Mapped[int] = mapped_column("Q11BG2", Integer, default=0); qty12: Mapped[int] = mapped_column("Q12BG2", Integer, default=0)
+
+    # Monthly targets (amount/value) A01-A12
+    amt01: Mapped[float] = mapped_column("A01BG2", Float, default=0.0); amt02: Mapped[float] = mapped_column("A02BG2", Float, default=0.0)
+    amt03: Mapped[float] = mapped_column("A03BG2", Float, default=0.0); amt04: Mapped[float] = mapped_column("A04BG2", Float, default=0.0)
+    amt05: Mapped[float] = mapped_column("A05BG2", Float, default=0.0); amt06: Mapped[float] = mapped_column("A06BG2", Float, default=0.0)
+    amt07: Mapped[float] = mapped_column("A07BG2", Float, default=0.0); amt08: Mapped[float] = mapped_column("A08BG2", Float, default=0.0)
+    amt09: Mapped[float] = mapped_column("A09BG2", Float, default=0.0); amt10: Mapped[float] = mapped_column("A10BG2", Float, default=0.0)
+    amt11: Mapped[float] = mapped_column("A11BG2", Float, default=0.0); amt12: Mapped[float] = mapped_column("A12BG2", Float, default=0.0)
+
+    status: Mapped[str] = mapped_column("STSBG2", String(1), default="A", index=True)
+
+    from sqlalchemy.ext.hybrid import hybrid_property
+
+    @hybrid_property
+    def year(self) -> int:
+        return getattr(self, "_year_val", 2568)
+
+    @year.setter
+    def year(self, value: int) -> None:
+        self._year_val = value
+
+    @year.expression
+    def year(cls):
+        return literal(2568)
+
+    @property
+    def created_by(self) -> str:
+        return getattr(self, "_created_by_val", "SYSTEM")
+
+    @created_by.setter
+    def created_by(self, value: str) -> None:
+        self._created_by_val = value
+
+    @property
+    def created_date(self) -> datetime | None:
+        return getattr(self, "_created_date_val", None) or datetime.now()
+
+    @created_date.setter
+    def created_date(self, value: datetime | None) -> None:
+        self._created_date_val = value
+
+    @property
+    def modified_by(self) -> str:
+        return getattr(self, "_modified_by_val", "SYSTEM")
+
+    @modified_by.setter
+    def modified_by(self, value: str) -> None:
+        self._modified_by_val = value
+
+    @property
+    def modified_date(self) -> datetime | None:
+        return getattr(self, "_modified_date_val", None) or datetime.now()
+
+    @modified_date.setter
+    def modified_date(self, value: datetime | None) -> None:
+        self._modified_date_val = value
+
+    @property
+    def description(self) -> str | None:
+        return getattr(self, "_description_val", None)
+
+    @description.setter
+    def description(self, value: str | None) -> None:
+        self._description_val = value
 
     @property
     def target_qty(self) -> float:

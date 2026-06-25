@@ -7,13 +7,14 @@ SSM250 (Input Tax Outstanding)
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_
 from app.models import (
-    SetupSalesTarget, SetupOpeningInventory, SetupFrameNumber,
+    SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
     SetupArOutstanding, SetupArPayment,
     SetupApOutstanding, SetupApPayment,
     SetupInputTaxOutstanding,
 )
 from app.schemas.setup1 import (
     SetupSalesTargetCreate, SetupSalesTargetUpdate,
+    SetupCustomerSalesTargetCreate, SetupCustomerSalesTargetUpdate,
     SetupOpeningInventoryCreate, SetupOpeningInventoryUpdate,
     SetupFrameNumberCreate, SetupFrameNumberUpdate,
     SetupArOutstandingCreate, SetupArOutstandingUpdate,
@@ -80,6 +81,72 @@ def update_sales_target(
 
 def delete_sales_target(db: Session, company: str, branch: str, year: int, product_type: str) -> bool:
     obj = db.get(SetupSalesTarget, (company, branch, product_type))
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
+
+
+# ── SSM160: Customer Sales Targets ───────────────────────────────────────────
+
+def get_all_customer_sales_targets(
+    db: Session,
+    company: str | None = None,
+    branch: str | None = None,
+    year: int | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[int, list[SetupCustomerSalesTarget]]:
+    stmt = select(SetupCustomerSalesTarget)
+    if company:
+        stmt = stmt.where(SetupCustomerSalesTarget.company == company)
+    if branch:
+        stmt = stmt.where(SetupCustomerSalesTarget.branch == branch)
+    # Year filter skipped since BIKBG2 has no year column (virtual 2568)
+    if search:
+        stmt = stmt.where(
+            or_(
+                SetupCustomerSalesTarget.product_type.ilike(f"%{search}%"),
+                SetupCustomerSalesTarget.customer_no.ilike(f"%{search}%"),
+            )
+        )
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    stmt = stmt.order_by(SetupCustomerSalesTarget.company, SetupCustomerSalesTarget.product_type, SetupCustomerSalesTarget.customer_no)
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    return total, list(db.scalars(stmt).all())
+
+
+def get_customer_sales_target(db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str) -> SetupCustomerSalesTarget | None:
+    return db.get(SetupCustomerSalesTarget, (company, branch, product_type, customer_no))
+
+
+def create_customer_sales_target(db: Session, data: SetupCustomerSalesTargetCreate, user: str = "SYSTEM") -> SetupCustomerSalesTarget:
+    obj = SetupCustomerSalesTarget(**data.model_dump(), created_by=user)
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def update_customer_sales_target(
+    db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str,
+    data: SetupCustomerSalesTargetUpdate, user: str = "SYSTEM"
+) -> SetupCustomerSalesTarget | None:
+    obj = db.get(SetupCustomerSalesTarget, (company, branch, product_type, customer_no))
+    if not obj:
+        return None
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(obj, key, value)
+    obj.modified_by = user
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def delete_customer_sales_target(db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str) -> bool:
+    obj = db.get(SetupCustomerSalesTarget, (company, branch, product_type, customer_no))
     if not obj:
         return False
     db.delete(obj)
@@ -586,3 +653,41 @@ def delete_input_tax_outstanding(
     db.delete(obj)
     db.commit()
     return True
+
+
+# ── SSM260: Withdraw Reservation Setup ────────────────────────────────────────
+
+def get_all_reserved_chassis(
+    db: Session, search: str | None = None
+) -> list[SetupFrameNumber]:
+    # Query BIKSTY where CNOSTY (cust_no) is not empty/null
+    query = db.query(SetupFrameNumber).filter(
+        SetupFrameNumber.cust_no != None,
+        SetupFrameNumber.cust_no != ""
+    )
+    if search:
+        query = query.filter(
+            or_(
+                SetupFrameNumber.frame_no.ilike(f"%{search}%"),
+                SetupFrameNumber.cust_no.ilike(f"%{search}%"),
+                SetupFrameNumber.cust_name.ilike(f"%{search}%"),
+                SetupFrameNumber.cust_name_th.ilike(f"%{search}%")
+            )
+        )
+    return query.order_by(SetupFrameNumber.frame_no).all()
+
+
+def withdraw_chassis_reservation(
+    db: Session, frame_no: str, user: str = "SYSTEM"
+) -> SetupFrameNumber | None:
+    obj = db.get(SetupFrameNumber, frame_no)
+    if not obj:
+        return None
+    # Release reservation: clear customer fields
+    obj.cust_no = ""
+    obj.cust_name = ""
+    obj.cust_name_th = ""
+    db.commit()
+    db.refresh(obj)
+    return obj
+

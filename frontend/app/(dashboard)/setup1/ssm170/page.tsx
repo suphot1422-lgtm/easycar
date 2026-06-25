@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Warehouse, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -25,11 +26,12 @@ const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits:
 const fmt = (n: number) => n.toLocaleString("th-TH")
 
 const emptyForm = (): Partial<OpeningInventory> => ({
-  company: "", branch: "", year: new Date().getFullYear() + 543,
+  company: "99", branch: "01", year: 2568,
   whs_code: "", item_no: "", item_name: "", unit: "", qty: 0, unit_cost: 0, total_amt: 0, status: "A",
 })
 
 export default function SSM170Page() {
+  const router = useRouter()
   const [items, setItems] = useState<OpeningInventory[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -38,15 +40,20 @@ export default function SSM170Page() {
   const [whsFilter, setWhsFilter] = useState("")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [selected, setSelected] = useState<OpeningInventory | null>(null)
+  
+  // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<OpeningInventory | null>(null)
   const [editTarget, setEditTarget] = useState<OpeningInventory | null>(null)
   const [form, setForm] = useState<Partial<OpeningInventory>>(emptyForm())
   const [error, setError] = useState("")
+  
   const PAGE_SIZE = 30
 
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setError("")
     try {
       const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
       if (search) params.set("search", search)
@@ -55,11 +62,54 @@ export default function SSM170Page() {
       const res = await fetch(`${API}/api/v1/setup1/opening-inventory?${params}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      setItems(data.items); setTotal(data.total)
-    } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
+      setItems(data.items)
+      setTotal(data.total)
+      
+      setSelected(prev => {
+        if (!prev) return null
+        return data.items.find((i: any) => 
+          i.company === prev.company && 
+          i.branch === prev.branch && 
+          i.year === prev.year && 
+          i.whs_code === prev.whs_code && 
+          i.item_no === prev.item_no
+        ) || null
+      })
+    } catch { 
+      setError("โหลดข้อมูลล้มเหลว") 
+    } finally { 
+      setLoading(false) 
+    }
   }, [page, search, yearFilter, whsFilter])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  // Keyboard Shortcuts Listener (F1, F3, F5, F12)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        openAdd()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/setup1")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selected) {
+          openEdit(selected)
+        } else {
+          fetchData()
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        setDialogOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [selected, router, fetchData])
 
   const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
   const openEdit = (t: OpeningInventory) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
@@ -96,7 +146,7 @@ export default function SSM170Page() {
     if (!deleteTarget) return
     try {
       await fetch(`${API}/api/v1/setup1/opening-inventory/${deleteTarget.company}/${deleteTarget.branch}/${deleteTarget.year}/${deleteTarget.whs_code}/${deleteTarget.item_no}`, { method: "DELETE" })
-      setDeleteTarget(null); fetchData()
+      setDeleteTarget(null); setSelected(null); fetchData()
     } catch { setError("ลบข้อมูลล้มเหลว") }
   }
 
@@ -104,7 +154,7 @@ export default function SSM170Page() {
   const grandTotal = items.reduce((s, i) => s + i.total_amt, 0)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
@@ -116,7 +166,7 @@ export default function SSM170Page() {
       </div>
 
       <Card className="border-none shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
               <Warehouse className="h-4.5 w-4.5 text-orange-500" />
@@ -127,11 +177,11 @@ export default function SSM170Page() {
             </div>
           </div>
           <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มรายการ
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มรายการ (F1)
           </Button>
         </CardHeader>
 
-        <CardContent className="pt-4 space-y-3">
+        <CardContent className="pt-3 space-y-3">
           <div className="flex gap-2 flex-wrap">
             <div className="relative flex-1 min-w-[180px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -144,76 +194,97 @@ export default function SSM170Page() {
               onChange={e => { setWhsFilter(e.target.value); setPage(1) }} />
           </div>
 
-          <div className="rounded-md border overflow-auto max-h-[650px]">
+          <div className="rounded-md border overflow-auto max-h-[500px]">
             <Table className="text-xs">
               <TableHeader className="bg-muted sticky top-0 z-10">
-                <TableRow>
-                  <TableHead className="font-semibold">บ./สาขา</TableHead>
-                  <TableHead className="font-semibold">ปี</TableHead>
-                  <TableHead className="font-semibold">คลัง</TableHead>
-                  <TableHead className="font-semibold">รหัสสินค้า</TableHead>
-                  <TableHead className="font-semibold">ชื่อสินค้า</TableHead>
-                  <TableHead className="font-semibold text-right">จำนวน</TableHead>
-                  <TableHead className="font-semibold">หน่วย</TableHead>
-                  <TableHead className="font-semibold text-right">ต้นทุน/หน่วย</TableHead>
-                  <TableHead className="font-semibold text-right">มูลค่ารวม</TableHead>
-                  <TableHead className="font-semibold text-center">สถานะ</TableHead>
-                  <TableHead className="w-16"></TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="font-semibold text-slate-800">บ./สาขา</TableHead>
+                  <TableHead className="font-semibold text-slate-800">ปี</TableHead>
+                  <TableHead className="font-semibold text-slate-800">คลัง</TableHead>
+                  <TableHead className="font-semibold text-slate-800">รหัสสินค้า</TableHead>
+                  <TableHead className="font-semibold text-slate-800">ชื่อสินค้า</TableHead>
+                  <TableHead className="font-semibold text-right text-slate-800">จำนวน</TableHead>
+                  <TableHead className="font-semibold text-slate-800">หน่วย</TableHead>
+                  <TableHead className="font-semibold text-right text-slate-800">ต้นทุน/หน่วย</TableHead>
+                  <TableHead className="font-semibold text-right text-slate-800">มูลค่ารวม</TableHead>
+                  <TableHead className="font-semibold text-center text-slate-800">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
                   </TableCell></TableRow>
                 ) : items.length === 0 ? (
-                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
-                ) : items.map((t, i) => (
-                  <TableRow key={i} className="hover:bg-muted/30 transition-colors">
-                    <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
-                    <TableCell className="font-mono">{t.year}</TableCell>
-                    <TableCell className="font-mono font-medium">{t.whs_code}</TableCell>
-                    <TableCell className="font-mono font-medium">{t.item_no}</TableCell>
-                    <TableCell className="text-muted-foreground">{t.item_name || "—"}</TableCell>
-                    <TableCell className="text-right font-mono">{fmt(t.qty)}</TableCell>
-                    <TableCell className="text-muted-foreground">{t.unit || "—"}</TableCell>
-                    <TableCell className="text-right font-mono">{fmtAmt(t.unit_cost)}</TableCell>
-                    <TableCell className="text-right font-mono font-semibold">{fmtAmt(t.total_amt)}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",
-                        t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>
-                        {t.status === "A" ? "ใช้งาน" : "ระงับ"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(t)}><Pencil className="h-3 w-3" /></Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(t)}><Trash2 className="h-3 w-3" /></Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                  <TableRow><TableCell colSpan={10} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                ) : items.map((t, i) => {
+                  const isSelected = selected && selected.company === t.company && selected.branch === t.branch && selected.year === t.year && selected.whs_code === t.whs_code && selected.item_no === t.item_no
+                  return (
+                    <TableRow 
+                      key={i} 
+                      onClick={() => setSelected(t)}
+                      onDoubleClick={() => { setSelected(t); openEdit(t) }}
+                      className={cn(
+                        "cursor-pointer border-b transition-colors text-xs",
+                        isSelected 
+                          ? "bg-primary/10 text-primary hover:bg-primary/15" 
+                          : "hover:bg-muted/30"
+                      )}
+                    >
+                      <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
+                      <TableCell className="font-mono">{t.year}</TableCell>
+                      <TableCell className="font-mono font-medium">{t.whs_code}</TableCell>
+                      <TableCell className="font-mono font-semibold">{t.item_no}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[200px] truncate">{t.item_name || "—"}</TableCell>
+                      <TableCell className="text-right font-mono">{fmt(t.qty)}</TableCell>
+                      <TableCell className="text-muted-foreground">{t.unit || "—"}</TableCell>
+                      <TableCell className="text-right font-mono">{fmtAmt(t.unit_cost)}</TableCell>
+                      <TableCell className="text-right font-mono font-semibold">{fmtAmt(t.total_amt)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",
+                          t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>
+                          {t.status === "A" ? "ใช้งาน" : "ระงับ"}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
                 {items.length > 0 && (
                   <TableRow className="bg-muted/20 font-semibold border-t-2">
                     <TableCell colSpan={8} className="text-right text-xs font-semibold">รวมมูลค่าทั้งหมด</TableCell>
                     <TableCell className="text-right font-mono font-bold text-primary">{fmtAmt(grandTotal)}</TableCell>
-                    <TableCell colSpan={2}></TableCell>
+                    <TableCell colSpan={1}></TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total} รายการ</span>
+          {/* Footer Bar showing shortcuts & pagination */}
+          <div className="flex items-center justify-between border-t pt-2 mt-1">
+            {/* Shortcuts Panel */}
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold" onClick={openAdd}>
+                เพิ่ม (F1)
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
+                แก้ไข (F5)
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold text-rose-600 border-rose-200" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
+                ลบข้อมูล
+              </Button>
+              <span className="text-[10px] text-muted-foreground font-mono ml-2 hidden sm:inline">F3=ออก (กลับหน้า Setup1) · F12=ยกเลิก</span>
+            </div>
+
+            {totalPages > 1 && (
               <div className="flex items-center gap-1">
+                <span className="text-[10px] text-muted-foreground mr-1">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total}</span>
                 <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                <span className="text-xs px-2">{page}/{totalPages}</span>
+                <span className="text-xs px-1.5 font-medium">{page}/{totalPages}</span>
                 <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -253,10 +324,13 @@ export default function SSM170Page() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
-              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก</Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
-              {saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+            <span className="text-[10px] text-muted-foreground mr-auto mt-2.5">F12 ยกเลิกการบันทึกข้อมูล</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
+                <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)</Button>
+              <Button size="sm" className="h-8 text-xs bg-orange-600 hover:bg-orange-700 text-white" onClick={handleSave} disabled={saving}>
+                {saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -28,7 +28,7 @@ const menuItems: SetupMenuItem[] = [
     label: "ปรับปรุงรหัสเริ่มต้นของระบบ",
     labelEn: "System Initial Codes",
     code: "SSM110",
-    href: "/setup1/ssm110",
+    href: "/codes",
     icon: <Settings className="h-5 w-5" />,
     color: "text-rose-500",
     bgColor: "bg-rose-500/10 border-rose-500/20",
@@ -37,7 +37,7 @@ const menuItems: SetupMenuItem[] = [
   },
   {
     no: 2,
-    label: "ปรับปรุงเลขที่ระบบเลขที่เอกสาร",
+    label: "ปรับปรุงเลขที่ระบบเอกสาร",
     labelEn: "Document Numbers Setup",
     code: "SSM111",
     href: "/setup1/ssm111",
@@ -49,43 +49,31 @@ const menuItems: SetupMenuItem[] = [
   },
   {
     no: 3,
-    label: "ปรับปรุงรหัสและรายละเอียดเจ้าหนี้",
-    labelEn: "Creditors Master Setup",
-    code: "SSM120-VM",
-    href: "/creditors",
+    label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้/เจ้าหนี้",
+    labelEn: "Customers & Vendors Setup",
+    code: "SSM120",
+    href: "/setup1/ssm120",
     icon: <Users className="h-5 w-5" />,
     color: "text-emerald-500",
     bgColor: "bg-emerald-500/10 border-emerald-500/20",
     status: "active",
-    description: "ข้อมูล Master ผู้ขาย รหัสรายละเอียด และข้อมูลติดต่อ"
+    description: "ข้อมูลรายละเอียดลูกหนี้ และข้อมูลผู้ขาย/เจ้าหนี้การค้า"
   },
   {
     no: 4,
-    label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้",
-    labelEn: "Debtors Master Setup",
-    code: "SSM120-CM",
-    href: "/debtors",
-    icon: <Users className="h-5 w-5" />,
-    color: "text-emerald-500",
-    bgColor: "bg-emerald-500/10 border-emerald-500/20",
-    status: "active",
-    description: "ข้อมูล Master ลูกค้า รหัสรายละเอียด และข้อมูลวงเงิน"
-  },
-  {
-    no: 5,
     label: "ปรับปรุงรหัสและรายละเอียดสินค้า/วัตถุดิบ",
-    labelEn: "Product / Material Master",
+    labelEn: "Product & Material Master",
     code: "SSM130",
-    href: "/items",
+    href: "/setup1/ssm130",
     icon: <Package className="h-5 w-5" />,
     color: "text-amber-500",
     bgColor: "bg-amber-500/10 border-amber-500/20",
     status: "active",
-    description: "ข้อมูล Master สินค้า รถยนต์ อุปกรณ์ วัตถุดิบ"
+    description: "ข้อมูล Master สินค้า รถยนต์ อะไหล่ และวัตถุดิบ"
   },
   {
-    no: 6,
-    label: "กำหนดเป้าหมายขายระบบวิเคราะห์การขาย",
+    no: 5,
+    label: "กำหนดเป้ายอดขายระบบวิเคราะห์การขาย",
     labelEn: "Sales Target Analysis",
     code: "SSM160",
     href: "/setup1/ssm160",
@@ -96,7 +84,7 @@ const menuItems: SetupMenuItem[] = [
     description: "กำหนดเป้าหมายยอดขายรายเดือน/รายปี ต่อสาขา"
   },
   {
-    no: 7,
+    no: 6,
     label: "กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง",
     labelEn: "Opening Inventory Values",
     code: "SSM170",
@@ -108,7 +96,7 @@ const menuItems: SetupMenuItem[] = [
     description: "กำหนดมูลค่าสินค้าคงคลังยกมาต้นงวด"
   },
   {
-    no: 8,
+    no: 7,
     label: "ปรับปรุงรหัสและรายละเอียด Frame No.",
     labelEn: "Frame Number Registry",
     code: "SSM180",
@@ -120,7 +108,7 @@ const menuItems: SetupMenuItem[] = [
     description: "ทะเบียน Frame No. และรายละเอียดรถยนต์"
   },
   {
-    no: 9,
+    no: 8,
     label: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้",
     labelEn: "AR Outstanding Balance",
     code: "SSM200",
@@ -132,8 +120,8 @@ const menuItems: SetupMenuItem[] = [
     description: "บันทึกยอดค้างชำระลูกหนี้ยกมา"
   },
   {
-    no: 10,
-    label: "บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้",
+    no: 9,
+    label: "บันทึก/แก้ไข การชำระยอดค้างชำระของลูกหนี้",
     labelEn: "AR Payment Entry",
     code: "SSM210",
     href: "/setup1/ssm210",
@@ -144,7 +132,7 @@ const menuItems: SetupMenuItem[] = [
     description: "บันทึกการชำระยอดค้างชำระของลูกหนี้"
   },
   {
-    no: 11,
+    no: 10,
     label: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้",
     labelEn: "AP Outstanding Balance",
     code: "SSM220",
@@ -156,7 +144,7 @@ const menuItems: SetupMenuItem[] = [
     description: "บันทึกยอดค้างชำระเจ้าหนี้ยกมา"
   },
   {
-    no: 12,
+    no: 11,
     label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้",
     labelEn: "AP Payment Entry",
     code: "SSM230",
@@ -168,7 +156,7 @@ const menuItems: SetupMenuItem[] = [
     description: "บันทึกการชำระยอดค้างชำระเจ้าหนี้"
   },
   {
-    no: 13,
+    no: 12,
     label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ",
     labelEn: "Input Tax Outstanding",
     code: "SSM250",
@@ -181,10 +169,34 @@ const menuItems: SetupMenuItem[] = [
   },
   {
     no: 14,
-    label: "ไปหน้าจอพิมพ์รายงาน",
-    labelEn: "Reports",
+    label: "บันทึก ถอนจองนำออกจากระบบ",
+    labelEn: "Withdraw Reservation Setup",
     code: "SSM260",
     href: "/setup1/ssm260",
+    icon: <ShoppingCart className="h-5 w-5" />,
+    color: "text-rose-500",
+    bgColor: "bg-rose-500/10 border-rose-500/20",
+    status: "active",
+    description: "บันทึกถอนการจองและนำออกจากระบบงาน"
+  },
+  {
+    no: 15,
+    label: "กำหนดวันที่บันทึกข้อมูล",
+    labelEn: "Lock Entry Date Setup",
+    code: "SSM110",
+    href: "/codes?code=DA",
+    icon: <Settings className="h-5 w-5" />,
+    color: "text-rose-500",
+    bgColor: "bg-rose-500/10 border-rose-500/20",
+    status: "active",
+    description: "กำหนดวันที่ปิดบันทึกระบบย่อยต่างๆ (Lock Date)"
+  },
+  {
+    no: 22,
+    label: "ไปหน้าจอพิมพ์รายงาน",
+    labelEn: "Reports Printer Menu",
+    code: "SSR",
+    href: "/setup1/reports",
     icon: <Printer className="h-5 w-5" />,
     color: "text-gray-400",
     bgColor: "bg-gray-500/10 border-gray-500/20",
@@ -239,7 +251,7 @@ export default function Setup1Page() {
       {/* Menu Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {menuItems.map((item) => (
-          <Link key={item.code} href={item.href}>
+          <Link key={item.no} href={item.href}>
             <Card className="group cursor-pointer hover:shadow-md transition-all duration-200 hover:border-border border bg-card h-full">
               <CardContent className="p-4 flex items-start gap-3">
                 {/* Number Badge */}

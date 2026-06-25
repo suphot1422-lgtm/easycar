@@ -1,10 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import {
-  Search, Plus, RefreshCw, ChevronLeft, ChevronRight, Trash2, Tag, Edit
-} from "lucide-react"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react"
+import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -17,7 +15,7 @@ import {
   type MainCodeCategory, type SubCode,
   getMainCodeWithSubs, deleteSubCode
 } from "@/lib/api"
-import { cn, formatDate, formatNumber } from "@/lib/utils"
+import { cn, formatNumber } from "@/lib/utils"
 
 interface SubCodesPanelProps {
   mainCode: MainCodeCategory
@@ -27,7 +25,20 @@ interface SubCodesPanelProps {
   onBack: () => void
 }
 
-const PAGE_SIZE = 25
+const PAGE_SIZE = 15
+
+// Format BIKCDE numeric fields for display
+function fmtValue1(val: string | null | undefined): string {
+  if (!val || val.trim() === "" || val === "0") return ""
+  const n = parseInt(val, 10)
+  return isNaN(n) ? val : n.toLocaleString()
+}
+
+function fmtValue2(val: string | null | undefined): string {
+  if (!val || val.trim() === "" || val === "0") return ""
+  const n = parseFloat(val)
+  return isNaN(n) ? val : n.toFixed(4)
+}
 
 export function SubCodesPanel({
   mainCode,
@@ -43,7 +54,7 @@ export function SubCodesPanel({
   const [statusFilter, setStatusFilter] = useState<"" | "A" | "I">("")
   const [loading, setLoading] = useState(true)
   const [selectedSubCode, setSelectedSubCode] = useState<SubCode | null>(null)
-  
+
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<SubCode | null>(null)
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
@@ -59,12 +70,9 @@ export function SubCodesPanel({
       })
       setSubCodes(data.sub_codes)
       setTotal(data.sub_count)
-      
-      // Update or reset selected sub code
       setSelectedSubCode(prev => {
         if (!prev) return null
-        const updated = data.sub_codes.find(s => s.sub_code === prev.sub_code)
-        return updated || null
+        return data.sub_codes.find(s => s.sub_code === prev.sub_code) || null
       })
     } catch (e) {
       console.error(e)
@@ -74,17 +82,13 @@ export function SubCodesPanel({
   }, [mainCode.main_code, search, statusFilter, page])
 
   useEffect(() => {
-    setPage(1)
-    setSearch("")
-    setStatusFilter("")
-    setSelectedSubCode(null)
+    setPage(1); setSearch(""); setStatusFilter(""); setSelectedSubCode(null)
   }, [mainCode.main_code])
 
-  useEffect(() => {
-    loadSubCodes()
-  }, [loadSubCodes])
+  useEffect(() => { loadSubCodes() }, [loadSubCodes])
 
-  const handleDelete = async (subCode: string) => {
+  // F8 — ลบ รหัสย่อย
+  const handleDeleteSubCode = async (subCode: string) => {
     if (!confirm(`ยืนยันการลบรหัสย่อย "${subCode}"?`)) return
     setDeletingCode(subCode)
     try {
@@ -99,73 +103,87 @@ export function SubCodesPanel({
     }
   }
 
-  const handleEdit = (item: SubCode) => {
+  // เพิ่ม/แก้ไข รหัสย่อย (RTN004)
+  const handleOpenDialog = (item: SubCode | null) => {
     setEditTarget(item)
-    setDialogOpen(true)
-  }
-
-  const handleAdd = () => {
-    setEditTarget(null)
     setDialogOpen(true)
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <Card className="h-full flex flex-col border shadow-sm overflow-hidden">
-      {/* Read-only Parent Main Code info Card */}
-      <div className="p-3 border-b bg-muted/10 shrink-0 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-foreground">กำหนดรหัสเริ่มต้นระบบ (รหัสย่อย)</span>
-            <Badge variant="outline" className="text-[9px] font-mono h-4">CT_ERPCDE</Badge>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={onEditMainCode}>
-              แก้ไขรหัสหลัก
-            </Button>
-            <Button variant="outline" size="sm" className="h-7 text-[10px] text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={onDeleteMainCode}>
-              ลบรหัสหลัก
-            </Button>
-          </div>
-        </div>
+    <Card className="h-full flex flex-col border-0 rounded-none shadow-none overflow-hidden">
 
-        {/* Read-only fields */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase">รหัสหลัก</span>
-            <div className="h-7 px-2.5 py-1 bg-muted/40 border rounded text-xs font-mono font-bold text-primary flex items-center">
-              {mainCode.main_code}
+      {/* Header — รหัสหลักที่เลือก (RTN003 screen header) */}
+      <div className="px-3 py-2 border-b bg-card shrink-0">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {/* Back button — F12=ยกเลิก/กลับ */}
+            <Button
+              id="subcodes-back-btn"
+              variant="ghost"
+              size="sm"
+              className="h-6 w-6 p-0 text-muted-foreground"
+              onClick={onBack}
+              title="F12 กลับหน้าเดิม"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs font-bold text-foreground tracking-wide">SSM110</span>
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-semibold">ปรับปรุงรหัสย่อย</span>
+            {/* แสดงรหัสหลักที่เลือก */}
+            <div className="flex items-center gap-1.5 ml-1">
+              <span className="text-[10px] text-muted-foreground">รหัสหลัก:</span>
+              <span className="font-mono font-bold text-primary text-sm bg-primary/8 px-2 py-0.5 rounded border border-primary/20">
+                {mainCode.main_code}
+              </span>
+              {(mainCode.thai_name || mainCode.eng_name) && (
+                <span className="text-xs text-muted-foreground">
+                  — {mainCode.thai_name?.trim() || mainCode.eng_name}
+                </span>
+              )}
             </div>
           </div>
-          <div className="space-y-1">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase">คำอธิบายภาษาไทย (รหัสหลัก)</span>
-            <div className="h-7 px-2.5 py-1 bg-muted/40 border rounded text-xs flex items-center overflow-hidden truncate font-medium">
-              {mainCode.thai_name || "-"}
-            </div>
-          </div>
-          <div className="space-y-1">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase">คำอธิบายภาษาอังกฤษ (รหัสหลัก)</span>
-            <div className="h-7 px-2.5 py-1 bg-muted/40 border rounded text-xs text-muted-foreground flex items-center overflow-hidden truncate">
-              {mainCode.eng_name || "-"}
-            </div>
+          {/* แก้ไข/ลบ รหัสหลัก */}
+          <div className="flex items-center gap-1.5">
+            <Button
+              id="subcodes-edit-main-btn"
+              variant="outline"
+              size="sm"
+              className="h-6 text-[10px]"
+              onClick={onEditMainCode}
+            >
+              แก้ไข รหัสหลัก
+            </Button>
+            <Button
+              id="subcodes-delete-main-btn"
+              variant="outline"
+              size="sm"
+              className="h-6 text-[10px] text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+              onClick={onDeleteMainCode}
+            >
+              ลบ รหัสหลัก
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 px-3 py-2 border-b bg-muted/5 shrink-0">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหารหัสย่อย..."
-            className="pl-8 h-7 text-xs"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          />
-        </div>
-        <div className="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center gap-1">
+      {/* Search / Filter bar */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b bg-muted/5 shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-muted-foreground font-medium hidden sm:inline">ค้นหา:</span>
+          <div className="relative w-44">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              id="subcodes-search"
+              placeholder="รหัสย่อย / ชื่อ..."
+              className="pl-8 h-7 text-xs"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            />
+          </div>
+          <div className="flex items-center gap-0.5">
             {(["", "A", "I"] as const).map((s) => (
               <button
                 key={s}
@@ -181,191 +199,192 @@ export function SubCodesPanel({
               </button>
             ))}
           </div>
-          <span className="text-[10px] text-muted-foreground">
-            ทั้งหมด {total.toLocaleString()} รายการ
-          </span>
         </div>
+        <span className="text-[10px] text-muted-foreground">
+          ทั้งหมด {total.toLocaleString()} รายการ
+        </span>
       </div>
 
-      {/* Table */}
+      {/* Subfile Table (SCRN02) — รายการรหัสย่อย
+          Columns ตาม AS/400 (document_text.txt PGM-00001/3):
+          รหัสย่อย | คำอธิบายภาษาไทย | คำอธิบายภาษาอังกฤษ | ไม่มีทศนิยม | ทศนิยม 3 ตำแหน่ง | รหัสบัญชี | อักษรย่อ | สถานะ
+      */}
       <div className="flex-1 overflow-auto">
-        <div className="min-w-full inline-block align-middle">
-          <Table>
-            <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
-              <TableRow className="border-b">
-                <TableHead className="w-24 font-semibold">รหัสย่อย</TableHead>
-                <TableHead className="font-semibold">คำอธิบายภาษาไทย</TableHead>
-                <TableHead className="font-semibold">คำอธิบายภาษาอังกฤษ</TableHead>
-                <TableHead className="w-24 text-right font-semibold">มูลค่า-1</TableHead>
-                <TableHead className="w-24 text-right font-semibold">มูลค่า-2</TableHead>
-                <TableHead className="w-28 font-semibold">วันที่ 1</TableHead>
-                <TableHead className="w-28 font-semibold">วันที่ 2</TableHead>
-                <TableHead className="w-28 font-semibold">เลขบัญชี 1</TableHead>
-                <TableHead className="w-28 font-semibold">เลขบัญชี 2</TableHead>
-                <TableHead className="w-32 font-semibold">หมายเหตุ</TableHead>
-                <TableHead className="w-20 font-semibold">อักษรย่อ</TableHead>
-                <TableHead className="w-20 text-center font-semibold">สถานะ</TableHead>
+        <Table>
+          <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
+            <TableRow className="border-b hover:bg-transparent">
+              <TableHead className="w-8 text-[11px]"></TableHead>
+              <TableHead className="w-20 font-semibold text-[11px]">รหัสย่อย</TableHead>
+              <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาไทย</TableHead>
+              <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาอังกฤษ</TableHead>
+              <TableHead className="w-28 text-right font-semibold text-[11px]">ไม่มีทศนิยม</TableHead>
+              <TableHead className="w-32 text-right font-semibold text-[11px]">ทศนิยม 3 ตำแหน่ง</TableHead>
+              <TableHead className="w-24 font-semibold text-[11px]">รหัสบัญชี</TableHead>
+              <TableHead className="w-20 font-semibold text-[11px]">อักษรย่อ</TableHead>
+              <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={9} className="h-32 text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-xs">กำลังโหลด...</span>
+                  </div>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={12} className="h-32 text-center">
-                    <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                      <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-                      <span className="text-xs">กำลังโหลดรหัสย่อย...</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : subCodes.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={12} className="h-32 text-center text-xs text-muted-foreground">
-                    ไม่พบข้อมูลรหัสย่อย
-                  </TableCell>
-                </TableRow>
-              ) : (
-                subCodes.map((item) => {
-                  const isSelected = selectedSubCode?.sub_code === item.sub_code
-                  return (
-                    <TableRow
-                      key={item.sub_code}
-                      onClick={() => setSelectedSubCode(item)}
-                      onDoubleClick={() => {
-                        setSelectedSubCode(item)
-                        handleEdit(item)
-                      }}
-                      className={cn(
-                        "cursor-pointer hover:bg-muted/40 transition-colors border-b",
-                        isSelected ? "bg-primary/10 hover:bg-primary/15" : "",
-                        item.status === "I" && "opacity-60"
-                      )}
-                    >
-                      <TableCell className="font-mono font-bold text-primary text-xs">
-                        {item.sub_code}
-                      </TableCell>
-                      <TableCell className="text-xs font-medium text-foreground max-w-[150px] truncate">
-                        {item.thai_name || <span className="text-muted-foreground/30">-</span>}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate">
-                        {item.eng_name || "-"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs pr-2 font-semibold">
-                        {formatNumber(item.value1)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs pr-2 font-semibold">
-                        {formatNumber(item.value2)}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono">
-                        {formatDate(item.date1)}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono">
-                        {formatDate(item.date2)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {item.account1 || "-"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {item.account2 || "-"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate">
-                        {item.description || "-"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {item.abbreviation || "-"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant={item.status === "A" ? "active" : "inactive"}>
-                          {item.status === "A" ? "A" : "I"}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ) : subCodes.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} className="h-32 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูลรหัสย่อย สำหรับรหัสหลัก {mainCode.main_code}
+                </TableCell>
+              </TableRow>
+            ) : (
+              subCodes.map((item) => {
+                const isSelected = selectedSubCode?.sub_code === item.sub_code
+                return (
+                  <TableRow
+                    key={item.sub_code}
+                    onClick={() => setSelectedSubCode(item)}
+                    onDoubleClick={() => { setSelectedSubCode(item); handleOpenDialog(item) }}
+                    className={cn(
+                      "cursor-pointer transition-colors border-b text-xs",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40",
+                      item.status === "I" && !isSelected && "opacity-60"
+                    )}
+                  >
+                    {/* OPT */}
+                    <TableCell className="text-center font-mono text-[11px] py-1 px-2 text-muted-foreground">
+                      {isSelected ? "▶" : ""}
+                    </TableCell>
+                    {/* CNOCDE — รหัสย่อย */}
+                    <TableCell className={cn("font-mono font-bold text-xs py-1.5", isSelected ? "text-primary-foreground" : "text-primary")}>
+                      {item.sub_code?.trim()}
+                    </TableCell>
+                    {/* TNMCDE — คำอธิบายภาษาไทย */}
+                    <TableCell className={cn("text-xs py-1.5 max-w-[180px] truncate font-medium", isSelected ? "text-primary-foreground" : "")}>
+                      {item.thai_name?.trim() || <span className="text-muted-foreground/40">-</span>}
+                    </TableCell>
+                    {/* ENMCDE — คำอธิบายภาษาอังกฤษ */}
+                    <TableCell className={cn("text-xs py-1.5 max-w-[160px] truncate", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {item.eng_name?.trim() || "-"}
+                    </TableCell>
+                    {/* VA1CDE — ไม่มีทศนิยม */}
+                    <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
+                      {fmtValue1(item.value1)}
+                    </TableCell>
+                    {/* VA2CDE — ทศนิยม 3 ตำแหน่ง */}
+                    <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
+                      {fmtValue2(item.value2)}
+                    </TableCell>
+                    {/* account1 — รหัสบัญชี */}
+                    <TableCell className={cn("font-mono text-xs py-1.5", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {item.account1 || "-"}
+                    </TableCell>
+                    {/* ABBCDE — อักษรย่อ */}
+                    <TableCell className={cn("font-mono text-xs py-1.5", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {item.abbreviation?.trim() || "-"}
+                    </TableCell>
+                    {/* STSCDE — สถานะ */}
+                    <TableCell className="text-center py-1.5">
+                      <Badge
+                        variant={item.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
+                        className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}
+                      >
+                        {item.status === "A" ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
       </div>
 
-      {/* Footer bar with กลับหน้าเดิม on bottom-left, CRUD on bottom-right, and Pagination */}
-      <div className="flex flex-col sm:flex-row items-center justify-between border-t p-2.5 bg-muted/10 shrink-0 gap-3">
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={onBack}>
-            <ChevronLeft className="h-3 w-3" />
-            กลับหน้าเดิม
-          </Button>
+      {/* Footer — Function Keys ตาม AS/400 */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination */}
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/50">
           <span className="text-[10px] text-muted-foreground">
-            หน้า {page} จาก {totalPages || 1}
+            หน้า {page} จาก {totalPages || 1} (แสดง {subCodes.length} จาก {total} รายการ)
           </span>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-              >
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
                 <ChevronLeft className="h-3 w-3" />
               </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-              >
+              <span className="text-[10px] text-muted-foreground px-1">{page} / {totalPages}</span>
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
                 <ChevronRight className="h-3 w-3" />
               </Button>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+        {/* Action buttons — ตาม AS/400 Function Keys */}
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+          {/* เพิ่ม รหัสย่อย */}
           <Button
+            id="subcodes-add-btn"
+            size="sm"
+            className="h-7 text-[11px] font-medium"
+            onClick={() => handleOpenDialog(null)}
+          >
+            เพิ่ม รหัสย่อย
+          </Button>
+
+          {/* แก้ไข รหัสย่อย */}
+          <Button
+            id="subcodes-edit-btn"
             variant="outline"
             size="sm"
-            className="h-7 text-xs font-medium gap-1.5"
-            onClick={() => selectedSubCode && handleEdit(selectedSubCode)}
+            className="h-7 text-[11px] font-medium"
+            onClick={() => selectedSubCode && handleOpenDialog(selectedSubCode)}
             disabled={!selectedSubCode}
           >
-            ดูข้อมูล
+            แก้ไข รหัสย่อย
           </Button>
+
+          <div className="h-4 w-px bg-border mx-0.5" />
+
+          {/* F8 = ลบ รหัสย่อย */}
           <Button
-            size="sm"
-            className="h-7 text-xs font-medium gap-1.5"
-            onClick={handleAdd}
-          >
-            <Plus className="h-3 w-3" />
-            เพิ่มรหัสย่อย
-          </Button>
-          <Button
+            id="subcodes-delete-btn"
             variant="outline"
             size="sm"
-            className="h-7 text-xs font-medium gap-1.5"
-            onClick={() => selectedSubCode && handleEdit(selectedSubCode)}
-            disabled={!selectedSubCode}
+            className="h-7 text-[11px] font-medium text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => selectedSubCode && handleDeleteSubCode(selectedSubCode.sub_code)}
+            disabled={!selectedSubCode || !!deletingCode}
           >
-            แก้ไขรหัสย่อย
+            {deletingCode === selectedSubCode?.sub_code
+              ? <RefreshCw className="h-3 w-3 animate-spin mr-1" />
+              : null}
+            ลบ รหัสย่อย
           </Button>
+
+          <div className="flex-1" />
+
+          {/* F12 — กลับหน้าเดิม */}
           <Button
+            id="subcodes-back-footer-btn"
             variant="outline"
             size="sm"
-            className="h-7 text-xs font-medium gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => selectedSubCode && handleDelete(selectedSubCode.sub_code)}
-            disabled={!selectedSubCode || deletingCode === selectedSubCode.sub_code}
+            className="h-7 text-[11px] font-medium"
+            onClick={onBack}
           >
-            {deletingCode === selectedSubCode?.sub_code ? (
-              <RefreshCw className="h-3 w-3 animate-spin mr-1" />
-            ) : (
-              <Trash2 className="h-3 w-3" />
-            )}
-            ลบรหัสย่อย
+            <ChevronLeft className="h-3 w-3 mr-1" />
+            กลับ รหัสหลัก
           </Button>
         </div>
       </div>
 
-      {/* Dialog */}
+      {/* Dialog เพิ่ม/แก้ไข รหัสย่อย */}
       <SubCodeDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
@@ -380,4 +399,3 @@ export function SubCodesPanel({
     </Card>
   )
 }
-

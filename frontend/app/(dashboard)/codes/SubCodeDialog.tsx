@@ -18,38 +18,25 @@ interface SubCodeDialogProps {
   onSuccess: () => void
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  sub_code: "รหัสย่อย *",
-  thai_name: "ชื่อภาษาไทย",
-  eng_name: "ชื่อภาษาอังกฤษ",
-  abbreviation: "ตัวย่อ",
-  value1: "Value 1",
-  value2: "Value 2",
-  account1: "รหัสบัญชี 1",
-  account2: "รหัสบัญชี 2",
-}
-
 type FormData = {
-  sub_code: string
-  thai_name: string
-  eng_name: string
-  abbreviation: string
-  value1: string
-  value2: string
-  account1: string
-  account2: string
-  status: "A" | "I"
+  sub_code: string      // CNOCDE — รหัสย่อย (5 chars)
+  thai_name: string     // TNMCDE — คำอธิบายภาษาไทย (30 chars)
+  eng_name: string      // ENMCDE — คำอธิบายภาษาอังกฤษ (25 chars)
+  value1: string        // VA1CDE — ไม่มีทศนิยม (7 digits, 0 decimal)
+  value2: string        // VA2CDE — ทศนิยม 3 ตำแหน่ง (7 digits, 4 decimal)
+  account1: string      // รหัสบัญชี
+  abbreviation: string  // ABBCDE — อักษรย่อ (3 chars)
+  status: "A" | "I"    // STSCDE — สถานะ
 }
 
 const DEFAULT_FORM: FormData = {
   sub_code: "",
   thai_name: "",
   eng_name: "",
-  abbreviation: "",
   value1: "",
   value2: "",
   account1: "",
-  account2: "",
+  abbreviation: "",
   status: "A",
 }
 
@@ -66,15 +53,14 @@ export function SubCodeDialog({
       setError(null)
       if (editTarget) {
         setForm({
-          sub_code: editTarget.sub_code,
-          thai_name: editTarget.thai_name || "",
-          eng_name: editTarget.eng_name || "",
-          abbreviation: editTarget.abbreviation || "",
-          value1: editTarget.value1 || "",
-          value2: editTarget.value2 || "",
-          account1: editTarget.account1 || "",
-          account2: editTarget.account2 || "",
-          status: editTarget.status as "A" | "I",
+          sub_code: editTarget.sub_code?.trim() || "",
+          thai_name: editTarget.thai_name?.trim() || "",
+          eng_name: editTarget.eng_name?.trim() || "",
+          value1: editTarget.value1 && editTarget.value1 !== "0" ? editTarget.value1 : "",
+          value2: editTarget.value2 && editTarget.value2 !== "0" ? editTarget.value2 : "",
+          account1: editTarget.account1?.trim() || "",
+          abbreviation: editTarget.abbreviation?.trim() || "",
+          status: (editTarget.status as "A" | "I") || "A",
         })
       } else {
         setForm(DEFAULT_FORM)
@@ -85,7 +71,7 @@ export function SubCodeDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.sub_code.trim()) {
-      setError("กรุณาระบุรหัสย่อย")
+      setError("กรุณาระบุรหัสย่อย (CNOCDE)")
       return
     }
     setSaving(true)
@@ -104,50 +90,60 @@ export function SubCodeDialog({
     }
   }
 
-  const set = (field: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [field]: e.target.value }))
+  const setField = (field: keyof FormData) =>
+    (e: React.ChangeEvent<HTMLInputElement>) =>
+      setForm(f => ({ ...f, [field]: e.target.value }))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {isEdit ? `แก้ไขรหัสย่อย: ${editTarget?.sub_code}` : `เพิ่มรหัสย่อยใหม่ (${mainCode})`}
+          <DialogTitle className="text-sm font-bold">
+            {isEdit ? "แก้ไข รหัสย่อย" : "เพิ่ม รหัสย่อย"}
           </DialogTitle>
+          <p className="text-[10px] text-muted-foreground">
+            รหัสหลัก: <span className="font-mono font-bold text-primary">{mainCode}</span>
+            {isEdit && <> — กำลังแก้ไข: <span className="font-mono font-bold">{editTarget?.sub_code}</span></>}
+          </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Sub Code + Status */}
+        <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+
+          {/* Row 1: CNOCDE รหัสย่อย + STSCDE สถานะ */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-                รหัสย่อย *
+              <label className="text-[11px] font-semibold text-foreground">
+                รหัสย่อย <span className="text-destructive">*</span>
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(CNOCDE — 5 ตัว)</span>
               </label>
               <Input
+                id="subcode-cnocde"
                 value={form.sub_code}
-                onChange={set("sub_code")}
+                onChange={(e) => setForm(f => ({ ...f, sub_code: e.target.value.slice(0, 5) }))}
                 disabled={isEdit}
-                placeholder="เช่น BN01"
-                className="font-mono"
+                placeholder="เช่น 01, BN01"
+                className="font-mono h-8 text-sm tracking-wider uppercase"
+                maxLength={5}
+                autoFocus={!isEdit}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-                สถานะ
+              <label className="text-[11px] font-semibold text-foreground">
+                สถานะ <span className="text-[10px] text-muted-foreground font-normal">(STSCDE)</span>
               </label>
-              <div className="flex items-center gap-2 h-8">
+              <div className="flex items-center gap-1.5 h-8">
                 {(["A", "I"] as const).map((s) => (
                   <button
                     key={s}
                     type="button"
-                    onClick={() => setForm((f) => ({ ...f, status: s }))}
+                    onClick={() => setForm(f => ({ ...f, status: s }))}
                     className={cn(
-                      "flex-1 rounded-md border text-xs py-1.5 font-medium transition-colors",
+                      "flex-1 rounded border text-[11px] py-1.5 font-medium transition-colors",
                       form.status === s
                         ? s === "A"
-                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600"
-                          : "bg-rose-500/10 border-rose-500/30 text-rose-600"
-                        : "bg-muted text-muted-foreground hover:bg-accent"
+                          ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                          : "bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-400"
+                        : "bg-muted text-muted-foreground hover:bg-accent border-border"
                     )}
                   >
                     {s === "A" ? "Active" : "Inactive"}
@@ -157,48 +153,100 @@ export function SubCodeDialog({
             </div>
           </div>
 
-          {/* Thai + Eng Name */}
-          <div className="grid grid-cols-2 gap-3">
-            {(["thai_name", "eng_name"] as const).map((f) => (
-              <div key={f} className="space-y-1">
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-                  {FIELD_LABELS[f]}
-                </label>
-                <Input value={form[f]} onChange={set(f)} placeholder={FIELD_LABELS[f]} />
-              </div>
-            ))}
-          </div>
-
-          {/* Abbreviation */}
+          {/* Row 2: TNMCDE คำอธิบายภาษาไทย */}
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-              ตัวย่อ (Abbreviation)
+            <label className="text-[11px] font-semibold text-foreground">
+              คำอธิบายภาษาไทย
+              <span className="text-[10px] text-muted-foreground font-normal ml-1">(TNMCDE — สูงสุด 30 ตัวอักษร)</span>
             </label>
-            <Input value={form.abbreviation} onChange={set("abbreviation")} className="font-mono" placeholder="เช่น BN" />
+            <Input
+              id="subcode-tnmcde"
+              value={form.thai_name}
+              onChange={(e) => setForm(f => ({ ...f, thai_name: e.target.value.slice(0, 30) }))}
+              placeholder="คำอธิบายภาษาไทย"
+              className="h-8 text-xs"
+              maxLength={30}
+              autoFocus={isEdit}
+            />
           </div>
 
-          {/* Values */}
-          <div className="grid grid-cols-2 gap-3">
-            {(["value1", "value2"] as const).map((f) => (
-              <div key={f} className="space-y-1">
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-                  {FIELD_LABELS[f]}
-                </label>
-                <Input value={form[f]} onChange={set(f)} className="font-mono text-right" placeholder="0" />
-              </div>
-            ))}
+          {/* Row 3: ENMCDE คำอธิบายภาษาอังกฤษ */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-foreground">
+              คำอธิบายภาษาอังกฤษ
+              <span className="text-[10px] text-muted-foreground font-normal ml-1">(ENMCDE — สูงสุด 25 ตัวอักษร)</span>
+            </label>
+            <Input
+              id="subcode-enmcde"
+              value={form.eng_name}
+              onChange={(e) => setForm(f => ({ ...f, eng_name: e.target.value.slice(0, 25) }))}
+              placeholder="English description"
+              className="h-8 text-xs"
+              maxLength={25}
+            />
           </div>
 
-          {/* Accounts */}
+          {/* Row 4: VA1CDE ไม่มีทศนิยม + VA2CDE ทศนิยม 3 ตำแหน่ง */}
           <div className="grid grid-cols-2 gap-3">
-            {(["account1", "account2"] as const).map((f) => (
-              <div key={f} className="space-y-1">
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-                  {FIELD_LABELS[f]}
-                </label>
-                <Input value={form[f]} onChange={set(f)} className="font-mono" placeholder="รหัสบัญชี" />
-              </div>
-            ))}
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                ไม่มีทศนิยม
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(VA1CDE)</span>
+              </label>
+              <Input
+                id="subcode-va1cde"
+                value={form.value1}
+                onChange={setField("value1")}
+                placeholder="0"
+                className="font-mono h-8 text-xs text-right"
+                type="number"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                ทศนิยม 3 ตำแหน่ง
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(VA2CDE)</span>
+              </label>
+              <Input
+                id="subcode-va2cde"
+                value={form.value2}
+                onChange={setField("value2")}
+                placeholder="0.0000"
+                className="font-mono h-8 text-xs text-right"
+                type="number"
+                step="0.0001"
+              />
+            </div>
+          </div>
+
+          {/* Row 5: รหัสบัญชี + ABBCDE อักษรย่อ */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                รหัสบัญชี
+              </label>
+              <Input
+                id="subcode-account1"
+                value={form.account1}
+                onChange={setField("account1")}
+                placeholder="รหัสบัญชี"
+                className="font-mono h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                อักษรย่อ
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(ABBCDE — 3 ตัว)</span>
+              </label>
+              <Input
+                id="subcode-abbcde"
+                value={form.abbreviation}
+                onChange={(e) => setForm(f => ({ ...f, abbreviation: e.target.value.slice(0, 3) }))}
+                placeholder="เช่น BN"
+                className="font-mono h-8 text-xs uppercase"
+                maxLength={3}
+              />
+            </div>
           </div>
 
           {error && (
@@ -207,13 +255,28 @@ export function SubCodeDialog({
             </div>
           )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          {/* ยืนยัน / ยกเลิก — ตาม AS/400 */}
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              id="subcode-cancel"
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => onOpenChange(false)}
+              disabled={saving}
+            >
               ยกเลิก
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving && <RefreshCw className="h-3 w-3 animate-spin" />}
-              {isEdit ? "บันทึกการแก้ไข" : "เพิ่มรหัสย่อย"}
+            <Button
+              id="subcode-confirm"
+              type="submit"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={saving}
+            >
+              {saving && <RefreshCw className="h-3 w-3 animate-spin mr-1" />}
+              ยืนยัน
             </Button>
           </DialogFooter>
         </form>

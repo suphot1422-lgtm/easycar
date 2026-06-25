@@ -70,6 +70,67 @@ class SetupSalesTargetListResponse(BaseModel):
     items: list[SetupSalesTargetResponse]
 
 
+# ── SSM160: Customer Sales Targets ───────────────────────────────────────────
+
+class SetupCustomerSalesTargetBase(BaseModel):
+    company: str = Field(..., max_length=20, description="รหัสบริษัท")
+    branch: str = Field(..., max_length=20, description="รหัสสาขา")
+    year: int = Field(..., description="ปี พ.ศ.")
+    product_type: str = Field(..., max_length=20, description="ประเภทสินค้า/รุ่น")
+    customer_no: str = Field(..., max_length=7, description="รหัสลูกค้า")
+    description: Optional[str] = Field(None, max_length=200, description="คำอธิบาย")
+    qty01: int = Field(0, ge=0); qty02: int = Field(0, ge=0)
+    qty03: int = Field(0, ge=0); qty04: int = Field(0, ge=0)
+    qty05: int = Field(0, ge=0); qty06: int = Field(0, ge=0)
+    qty07: int = Field(0, ge=0); qty08: int = Field(0, ge=0)
+    qty09: int = Field(0, ge=0); qty10: int = Field(0, ge=0)
+    qty11: int = Field(0, ge=0); qty12: int = Field(0, ge=0)
+    amt01: float = Field(0.0, ge=0); amt02: float = Field(0.0, ge=0)
+    amt03: float = Field(0.0, ge=0); amt04: float = Field(0.0, ge=0)
+    amt05: float = Field(0.0, ge=0); amt06: float = Field(0.0, ge=0)
+    amt07: float = Field(0.0, ge=0); amt08: float = Field(0.0, ge=0)
+    amt09: float = Field(0.0, ge=0); amt10: float = Field(0.0, ge=0)
+    amt11: float = Field(0.0, ge=0); amt12: float = Field(0.0, ge=0)
+    status: str = Field("A", pattern="^[AI]$")
+
+
+class SetupCustomerSalesTargetCreate(SetupCustomerSalesTargetBase):
+    pass
+
+
+class SetupCustomerSalesTargetUpdate(BaseModel):
+    description: Optional[str] = Field(None, max_length=200)
+    qty01: Optional[int] = None; qty02: Optional[int] = None
+    qty03: Optional[int] = None; qty04: Optional[int] = None
+    qty05: Optional[int] = None; qty06: Optional[int] = None
+    qty07: Optional[int] = None; qty08: Optional[int] = None
+    qty09: Optional[int] = None; qty10: Optional[int] = None
+    qty11: Optional[int] = None; qty12: Optional[int] = None
+    amt01: Optional[float] = None; amt02: Optional[float] = None
+    amt03: Optional[float] = None; amt04: Optional[float] = None
+    amt05: Optional[float] = None; amt06: Optional[float] = None
+    amt07: Optional[float] = None; amt08: Optional[float] = None
+    amt09: Optional[float] = None; amt10: Optional[float] = None
+    amt11: Optional[float] = None; amt12: Optional[float] = None
+    status: Optional[str] = Field(None, pattern="^[AI]$")
+
+
+class SetupCustomerSalesTargetResponse(SetupCustomerSalesTargetBase):
+    status: Optional[str] = None
+    created_by: Optional[str] = None
+    created_date: Optional[datetime] = None
+    modified_by: Optional[str] = None
+    modified_date: Optional[datetime] = None
+    model_config = {"from_attributes": True}
+
+
+class SetupCustomerSalesTargetListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[SetupCustomerSalesTargetResponse]
+
+
 # ── SSM170: Opening Inventory ─────────────────────────────────────────────────
 
 class SetupOpeningInventoryBase(BaseModel):
@@ -448,3 +509,24 @@ class SetupInputTaxOutstandingListResponse(BaseModel):
     page: int
     page_size: int
     items: list[SetupInputTaxOutstandingResponse]
+
+
+# ── SSM260: Withdraw Reservation Setup ────────────────────────────────────────
+
+class SetupReservationSearchResponse(BaseModel):
+    frame_no: str = Field(..., description="เลขตัวถัง / Serial No. (SERSTY)")
+    cust_no: Optional[str] = Field(None, description="รหัสลูกค้า (CNOSTY)")
+    cust_name_en: Optional[str] = Field(None, description="ชื่อลูกค้าอังกฤษ (ECUSTY)")
+    cust_name_th: Optional[str] = Field(None, description="ชื่อลูกค้าไทย (TCUSTY)")
+    eng_desc_en: Optional[str] = Field(None, description="รายละเอียดเครื่องยนต์อังกฤษ (EATSTY)")
+    eng_desc_th: Optional[str] = Field(None, description="รายละเอียดเครื่องยนต์ไทย (TATSTY)")
+    status: Optional[str] = Field(None, description="สถานะ (STSSTY)")
+    seq: Optional[str] = Field(None, description="ลำดับ (SNOSTY)")
+    acc: Optional[str] = Field(None, description="บัญชี (ACCSTY)")
+    model_config = {"from_attributes": True}
+
+
+class SetupReservationSearchListResponse(BaseModel):
+    total: int
+    items: list[SetupReservationSearchResponse]
+

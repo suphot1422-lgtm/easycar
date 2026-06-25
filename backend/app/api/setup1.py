@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.setup1 import (
     SetupSalesTargetCreate, SetupSalesTargetUpdate, SetupSalesTargetResponse, SetupSalesTargetListResponse,
+    SetupCustomerSalesTargetCreate, SetupCustomerSalesTargetUpdate, SetupCustomerSalesTargetResponse, SetupCustomerSalesTargetListResponse,
     SetupOpeningInventoryCreate, SetupOpeningInventoryUpdate, SetupOpeningInventoryResponse, SetupOpeningInventoryListResponse,
     SetupFrameNumberCreate, SetupFrameNumberUpdate, SetupFrameNumberResponse, SetupFrameNumberListResponse,
     SetupArOutstandingCreate, SetupArOutstandingUpdate, SetupArOutstandingResponse, SetupArOutstandingListResponse,
@@ -16,9 +17,11 @@ from app.schemas.setup1 import (
     SetupApOutstandingCreate, SetupApOutstandingUpdate, SetupApOutstandingResponse, SetupApOutstandingListResponse,
     SetupApPaymentCreate, SetupApPaymentUpdate, SetupApPaymentResponse, SetupApPaymentListResponse,
     SetupInputTaxOutstandingCreate, SetupInputTaxOutstandingUpdate, SetupInputTaxOutstandingResponse, SetupInputTaxOutstandingListResponse,
+    SetupReservationSearchResponse, SetupReservationSearchListResponse,
 )
 from app.services.setup1 import (
     get_all_sales_targets, get_sales_target, create_sales_target, update_sales_target, delete_sales_target,
+    get_all_customer_sales_targets, get_customer_sales_target, create_customer_sales_target, update_customer_sales_target, delete_customer_sales_target,
     get_all_opening_inventory, get_opening_inventory, create_opening_inventory, update_opening_inventory, delete_opening_inventory,
     get_all_frame_numbers, get_frame_number, create_frame_number, update_frame_number, delete_frame_number,
     get_all_ar_outstanding, get_ar_outstanding, create_ar_outstanding, update_ar_outstanding, delete_ar_outstanding,
@@ -26,6 +29,7 @@ from app.services.setup1 import (
     get_all_ap_outstanding, get_ap_outstanding, create_ap_outstanding, update_ap_outstanding, delete_ap_outstanding,
     get_all_ap_payments, get_ap_payment, create_ap_payment, update_ap_payment, delete_ap_payment,
     get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
+    get_all_reserved_chassis, withdraw_chassis_reservation,
 )
 
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
@@ -67,6 +71,44 @@ def edit_sales_target(company: str, branch: str, year: int, product_type: str, d
 def remove_sales_target(company: str, branch: str, year: int, product_type: str, db: Session = Depends(get_db)):
     if not delete_sales_target(db, company, branch, year, product_type):
         raise HTTPException(status_code=404, detail="Sales target not found")
+
+
+# ── SSM160: Customer Sales Targets ───────────────────────────────────────────
+
+@router.get("/customer-sales-targets", response_model=SetupCustomerSalesTargetListResponse, summary="SSM160 — รายการเป้าหมายขายลูกค้า")
+def list_customer_sales_targets(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    year: int | None = Query(None),
+    search: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    total, items = get_all_customer_sales_targets(db, company=company, branch=branch, year=year, search=search, page=page, page_size=page_size)
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
+
+
+@router.post("/customer-sales-targets", response_model=SetupCustomerSalesTargetResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มเป้าหมายขายลูกค้า")
+def add_customer_sales_target(data: SetupCustomerSalesTargetCreate, db: Session = Depends(get_db)):
+    existing = get_customer_sales_target(db, data.company, data.branch, data.year, data.product_type, data.customer_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="Customer sales target already exists for this company/branch/year/product_type/customer_no")
+    return create_customer_sales_target(db, data)
+
+
+@router.put("/customer-sales-targets/{company}/{branch}/{year}/{product_type}/{customer_no}", response_model=SetupCustomerSalesTargetResponse, summary="แก้ไขเป้าหมายขายลูกค้า")
+def edit_customer_sales_target(company: str, branch: str, year: int, product_type: str, customer_no: str, data: SetupCustomerSalesTargetUpdate, db: Session = Depends(get_db)):
+    obj = update_customer_sales_target(db, company, branch, year, product_type, customer_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Customer sales target not found")
+    return obj
+
+
+@router.delete("/customer-sales-targets/{company}/{branch}/{year}/{product_type}/{customer_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบเป้าหมายขายลูกค้า")
+def remove_customer_sales_target(company: str, branch: str, year: int, product_type: str, customer_no: str, db: Session = Depends(get_db)):
+    if not delete_customer_sales_target(db, company, branch, year, product_type, customer_no):
+        raise HTTPException(status_code=404, detail="Customer sales target not found")
 
 
 # ── SSM170: Opening Inventory ────────────────────────────────────────────────
@@ -327,3 +369,51 @@ def edit_input_tax_outstanding(company: str, branch: str, vend_no: str, doc_no: 
 def remove_input_tax_outstanding(company: str, branch: str, vend_no: str, doc_no: str, db: Session = Depends(get_db)):
     if not delete_input_tax_outstanding(db, company, branch, vend_no, doc_no):
         raise HTTPException(status_code=404, detail="Input tax outstanding record not found")
+
+
+# ── SSM260: Withdraw Reservation Setup ────────────────────────────────────────
+
+@router.get("/ssm260/search", response_model=SetupReservationSearchListResponse, summary="SSM260 — ค้นหารถยนต์ที่จองไว้")
+def list_reserved_chassis(
+    search: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    items = get_all_reserved_chassis(db, search=search)
+    # Map to schema fields
+    mapped_items = [
+        {
+            "frame_no": r.frame_no,
+            "cust_no": r.cust_no,
+            "cust_name_en": r.cust_name,
+            "cust_name_th": r.cust_name_th,
+            "eng_desc_en": r.model_name,
+            "eng_desc_th": r.model_name_th,
+            "status": r.status,
+            "seq": r.reg_plate,
+            "acc": r.acc_code,
+        }
+        for r in items
+    ]
+    return {"total": len(mapped_items), "items": mapped_items}
+
+
+@router.post("/ssm260/withdraw/{frame_no}", response_model=SetupReservationSearchResponse, summary="SSM260 — ถอนการจองรถยนต์")
+def withdraw_reservation(
+    frame_no: str,
+    db: Session = Depends(get_db),
+):
+    obj = withdraw_chassis_reservation(db, frame_no)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Chassis record not found")
+    return {
+        "frame_no": obj.frame_no,
+        "cust_no": obj.cust_no,
+        "cust_name_en": obj.cust_name,
+        "cust_name_th": obj.cust_name_th,
+        "eng_desc_en": obj.model_name,
+        "eng_desc_th": obj.model_name_th,
+        "status": obj.status,
+        "seq": obj.reg_plate,
+        "acc": obj.acc_code,
+    }
+

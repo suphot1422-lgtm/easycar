@@ -1,510 +1,479 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
-import {
-  Hash, ArrowLeft, Search, Plus, Pencil, Trash2,
-  ChevronLeft, ChevronRight, RefreshCw, X, Check, Loader2
-} from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
-} from "@/components/ui/table"
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog"
-import { Label } from "@/components/ui/label"
+import {
+  Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow,
+} from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1"
-
-const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
-const N_KEYS = ["n01","n02","n03","n04","n05","n06","n07","n08","n09","n10","n11","n12"] as const
-type NKey = typeof N_KEYS[number]
-
-interface DocNumber {
-  company: string
-  branch: string
-  doc_code: string
-  year: number
-  status: string | null
+// ─────────────────────────────────────────────────
+// Types (ตรงตาม BIKNB1 AS/400)
+// ─────────────────────────────────────────────────
+interface DocNumberRow {
+  status: string    // STSNB1
+  company: string   // CMPNB1
+  branch: string    // BRNNB1
+  doc_code: string  // DCDNB1
+  year: number      // YARNB1
   n01: number; n02: number; n03: number; n04: number
   n05: number; n06: number; n07: number; n08: number
   n09: number; n10: number; n11: number; n12: number
-  created_by: string | null
-  created_date: string | null
-  modified_by: string | null
-  modified_date: string | null
 }
 
-interface ListResponse {
+interface DocNumberListResponse {
+  items: DocNumberRow[]
   total: number
   page: number
   page_size: number
-  items: DocNumber[]
 }
 
-type Toast = { id: number; msg: string; variant?: "error" | "ok" }
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const PAGE_SIZE = 20
 
-function statusBadge(s: string | null) {
-  if (s === "A") return (
-    <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 border text-[10px] font-semibold px-1.5 py-0">Active</Badge>
-  )
-  if (s === "I") return (
-    <Badge className="bg-slate-400/10 text-slate-500 border-slate-400/20 border text-[10px] font-semibold px-1.5 py-0">Inactive</Badge>
-  )
-  return <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">{s ?? "—"}</Badge>
+// ชื่อเดือนภาษาไทย (ตาม AS/400 column header)
+const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
+const MONTH_KEYS = ["n01","n02","n03","n04","n05","n06","n07","n08","n09","n10","n11","n12"] as const
+
+function rowKey(r: DocNumberRow) {
+  return `${r.company}|${r.branch}|${r.doc_code}|${r.year}`
 }
 
-const DEFAULT_FORM = {
-  company: "99", branch: "", doc_code: "", year: new Date().getFullYear(),
-  status: "A",
-  n01: 0, n02: 0, n03: 0, n04: 0, n05: 0, n06: 0,
-  n07: 0, n08: 0, n09: 0, n10: 0, n11: 0, n12: 0,
+// ─────────────────────────────────────────────────
+// SSM111 Form Dialog — เพิ่ม/แก้ไข รายการ
+// ─────────────────────────────────────────────────
+interface SSM111DialogProps {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  editTarget: DocNumberRow | null
+  onSuccess: () => void
 }
 
-export default function SSM111Page() {
-  // ── Toast (inline) ────────────────────────────────────────────
-  const [toasts, setToasts] = useState<Toast[]>([])
-  let toastId = 0
-  function addToast(msg: string, variant: "ok" | "error" = "ok") {
-    const id = ++toastId
-    setToasts(t => [...t, { id, msg, variant }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3000)
-  }
+const EMPTY_FORM: Omit<DocNumberRow, ""> = {
+  status: "A", company: "", branch: "", doc_code: "", year: 0,
+  n01:0, n02:0, n03:0, n04:0, n05:0, n06:0,
+  n07:0, n08:0, n09:0, n10:0, n11:0, n12:0,
+}
 
-  // ── List state ────────────────────────────────────────────────
-  const [items, setItems] = useState<DocNumber[]>([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const PAGE_SIZE = 25
-  const [loading, setLoading] = useState(false)
-
-  // ── Filters ───────────────────────────────────────────────────
-  const [search, setSearch] = useState("")
-  const [filterCompany, setFilterCompany] = useState("")
-  const [filterYear, setFilterYear] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111DialogProps) {
+  const [form, setForm] = useState<DocNumberRow>({ ...EMPTY_FORM })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const isEdit = !!editTarget
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 350)
-    return () => clearTimeout(t)
-  }, [search])
-
-  // ── Inline edit ───────────────────────────────────────────────
-  const [editingKey, setEditingKey] = useState<string | null>(null)
-  const [editValues, setEditValues] = useState<Partial<DocNumber & { [k: string]: unknown }>>({})
-  const [saving, setSaving] = useState(false)
-
-  // ── Add dialog ────────────────────────────────────────────────
-  const [addOpen, setAddOpen] = useState(false)
-  const [addForm, setAddForm] = useState({ ...DEFAULT_FORM })
-  const [addSaving, setAddSaving] = useState(false)
-
-  // ── Delete confirm ────────────────────────────────────────────
-  const [deleteTarget, setDeleteTarget] = useState<DocNumber | null>(null)
-  const [deleting, setDeleting] = useState(false)
-
-  const rowKey = (d: DocNumber) => `${d.company}|${d.branch}|${d.doc_code}|${d.year}`
-
-  // ── Fetch ─────────────────────────────────────────────────────
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page), page_size: String(PAGE_SIZE),
-        ...(debouncedSearch && { search: debouncedSearch }),
-        ...(filterCompany && { company: filterCompany }),
-      })
-      const res = await fetch(`${API}/doc-numbers?${params}`)
-      if (!res.ok) throw new Error()
-      const data: ListResponse = await res.json()
-      let filtered = data.items
-      if (filterYear) filtered = filtered.filter(i => String(i.year) === filterYear)
-      setItems(filtered)
-      setTotal(filterYear ? filtered.length : data.total)
-    } catch {
-      addToast("โหลดข้อมูลล้มเหลว", "error")
-    } finally {
-      setLoading(false)
+    if (open) {
+      setError(null)
+      setForm(editTarget ? { ...editTarget } : { ...EMPTY_FORM })
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, filterCompany, filterYear])
+  }, [open, editTarget])
 
-  useEffect(() => { fetchData() }, [fetchData])
-  useEffect(() => { setPage(1) }, [debouncedSearch, filterCompany, filterYear])
-
-  // ── Inline Edit ───────────────────────────────────────────────
-  function startEdit(d: DocNumber) {
-    setEditingKey(rowKey(d))
-    setEditValues({
-      status: d.status ?? "A",
-      n01: d.n01, n02: d.n02, n03: d.n03, n04: d.n04,
-      n05: d.n05, n06: d.n06, n07: d.n07, n08: d.n08,
-      n09: d.n09, n10: d.n10, n11: d.n11, n12: d.n12,
-    })
+  const set = (field: keyof DocNumberRow) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.type === "number" ? Number(e.target.value) : e.target.value
+    setForm(f => ({ ...f, [field]: val }))
   }
 
-  function cancelEdit() { setEditingKey(null); setEditValues({}) }
-
-  async function saveEdit(d: DocNumber) {
-    setSaving(true)
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.company.trim()) return setError("กรุณาระบุรหัสบริษัท (CMPNB1)")
+    if (!form.doc_code.trim()) return setError("กรุณาระบุรหัสเอกสาร (DCDNB1)")
+    setSaving(true); setError(null)
     try {
-      const res = await fetch(
-        `${API}/doc-numbers/${encodeURIComponent(d.company)}/${encodeURIComponent(d.branch)}/${encodeURIComponent(d.doc_code)}/${d.year}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            status: editValues.status,
-            n01: editValues.n01, n02: editValues.n02, n03: editValues.n03,
-            n04: editValues.n04, n05: editValues.n05, n06: editValues.n06,
-            n07: editValues.n07, n08: editValues.n08, n09: editValues.n09,
-            n10: editValues.n10, n11: editValues.n11, n12: editValues.n12,
-          }),
-        }
-      )
-      if (!res.ok) throw new Error()
-      addToast(`บันทึก ${d.doc_code}/${d.year} สำเร็จ`)
-      cancelEdit()
-      fetchData()
-    } catch {
-      addToast("บันทึกล้มเหลว", "error")
+      const url = isEdit
+        ? `${API}/api/v1/ssm111/${encodeURIComponent(form.company)}/${encodeURIComponent(form.branch)}/${encodeURIComponent(form.doc_code)}/${form.year}`
+        : `${API}/api/v1/ssm111`
+      const resp = await fetch(url, {
+        method: isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      })
+      if (!resp.ok) {
+        const d = await resp.json().catch(() => ({}))
+        throw new Error(d.detail || `Error ${resp.status}`)
+      }
+      onSuccess()
+    } catch (err: any) {
+      setError(err.message)
     } finally {
       setSaving(false)
     }
   }
 
-  // ── Add ───────────────────────────────────────────────────────
-  async function handleAdd() {
-    if (!addForm.doc_code.trim()) { addToast("กรุณากรอกรหัสเอกสาร", "error"); return }
-    setAddSaving(true)
-    try {
-      const res = await fetch(`${API}/doc-numbers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(addForm),
-      })
-      if (res.status === 409) { addToast("รหัสนี้มีอยู่แล้วในระบบ", "error"); return }
-      if (!res.ok) throw new Error()
-      addToast(`เพิ่ม ${addForm.doc_code}/${addForm.year} สำเร็จ`)
-      setAddOpen(false)
-      setAddForm({ ...DEFAULT_FORM })
-      fetchData()
-    } catch {
-      addToast("เพิ่มล้มเหลว", "error")
-    } finally {
-      setAddSaving(false)
-    }
-  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-sm font-bold">
+            {isEdit ? "แก้ไข เลขที่เอกสาร" : "เพิ่ม เลขที่เอกสาร"}
+          </DialogTitle>
+          <p className="text-[10px] text-muted-foreground">
+            SSM111 — Maintain Document Running Numbers (BIKNB1)
+          </p>
+        </DialogHeader>
 
-  // ── Delete ────────────────────────────────────────────────────
-  async function handleDelete() {
-    if (!deleteTarget) return
+        <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+          {/* Row 1: Key fields — CMPNB1 | BRNNB1 | DCDNB1 | YARNB1 */}
+          <div className="grid grid-cols-4 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold">
+                บริษัท <span className="text-destructive">*</span>
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(CMPNB1)</span>
+              </label>
+              <Input id="ssm111-company" value={form.company}
+                onChange={(e) => setForm(f => ({ ...f, company: e.target.value.slice(0,2).toUpperCase() }))}
+                disabled={isEdit} placeholder="99" className="font-mono h-8 text-sm" maxLength={2} autoFocus={!isEdit} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold">
+                สาขา
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(BRNNB1)</span>
+              </label>
+              <Input id="ssm111-branch" value={form.branch}
+                onChange={(e) => setForm(f => ({ ...f, branch: e.target.value.slice(0,2).toUpperCase() }))}
+                disabled={isEdit} placeholder="01" className="font-mono h-8 text-sm" maxLength={2} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold">
+                รหัสเอกสาร <span className="text-destructive">*</span>
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(DCDNB1)</span>
+              </label>
+              <Input id="ssm111-doccode" value={form.doc_code}
+                onChange={(e) => setForm(f => ({ ...f, doc_code: e.target.value.slice(0,3).toUpperCase() }))}
+                disabled={isEdit} placeholder="AST" className="font-mono h-8 text-sm tracking-widest" maxLength={3} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold">
+                ปี (2 หลัก)
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">(YARNB1)</span>
+              </label>
+              <Input id="ssm111-year" type="number" value={form.year}
+                onChange={(e) => setForm(f => ({ ...f, year: Math.min(99, Math.max(0, parseInt(e.target.value)||0)) }))}
+                disabled={isEdit} placeholder="26" className="font-mono h-8 text-sm" min={0} max={99} />
+            </div>
+          </div>
+
+          {/* สถานะ */}
+          <div className="flex items-center gap-3">
+            <label className="text-[11px] font-semibold">สถานะ (STSNB1):</label>
+            {(["A","I"] as const).map(s => (
+              <button type="button" key={s}
+                onClick={() => setForm(f => ({ ...f, status: s }))}
+                className={cn("px-3 py-1 rounded border text-[11px] font-medium transition-colors",
+                  form.status === s
+                    ? s === "A" ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                                : "bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-400"
+                    : "bg-muted text-muted-foreground border-border hover:bg-accent"
+                )}>
+                {s === "A" ? "Active" : "Inactive"}
+              </button>
+            ))}
+          </div>
+
+          {/* Running Numbers per Month — เลขที่ปัจจุบัน 12 เดือน */}
+          <div className="border rounded-lg p-3 space-y-2">
+            <p className="text-[11px] font-semibold text-foreground">เลขที่เอกสารปัจจุบัน (N01NB1–N12NB1)</p>
+            <div className="grid grid-cols-6 gap-2">
+              {MONTH_KEYS.map((key, i) => (
+                <div key={key} className="space-y-0.5">
+                  <label className="text-[10px] text-muted-foreground font-medium">{MONTHS[i]}</label>
+                  <Input id={`ssm111-${key}`} type="number" value={(form as any)[key]}
+                    onChange={set(key as keyof DocNumberRow)}
+                    className="font-mono h-7 text-xs text-right px-1.5" min={0} max={999999} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive">
+              {error}
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 pt-1">
+            <Button id="ssm111-cancel" type="button" variant="outline" size="sm" className="h-7 text-xs"
+              onClick={() => onOpenChange(false)} disabled={saving}>ยกเลิก</Button>
+            <Button id="ssm111-confirm" type="submit" size="sm" className="h-7 text-xs" disabled={saving}>
+              {saving && <RefreshCw className="h-3 w-3 animate-spin mr-1" />}ยืนยัน
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ─────────────────────────────────────────────────
+// SSM111 Main Page — Subfile (SCRDA01)
+// ─────────────────────────────────────────────────
+export default function SSM111Page() {
+  const router = useRouter()
+  const [items, setItems] = useState<DocNumberRow[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [yearFilter, setYearFilter] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState<DocNumberRow | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<DocNumberRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
+      if (search) params.set("search", search)
+      if (yearFilter) params.set("year", yearFilter)
+      const resp = await fetch(`${API}/api/v1/ssm111?${params}`)
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const data: DocNumberListResponse = await resp.json()
+      setItems(data.items)
+      setTotal(data.total)
+      setSelected(prev => {
+        if (!prev) return null
+        return data.items.find(i => rowKey(i) === rowKey(prev)) || null
+      })
+    } catch (e) { console.error(e) }
+    finally { setLoading(false) }
+  }, [page, search, yearFilter])
+
+  useEffect(() => { setPage(1) }, [search, yearFilter])
+  useEffect(() => { load() }, [load])
+
+  // Keyboard Shortcuts Listener (F1, F3, F5, F12)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        setEditTarget(null)
+        setDialogOpen(true)
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/setup1")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selected) {
+          setEditTarget(selected)
+          setDialogOpen(true)
+        } else {
+          load()
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        setDialogOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [selected, router, load])
+
+  const handleDelete = async () => {
+    if (!selected) return
+    if (!confirm(`ยืนยันลบ ${selected.company}/${selected.branch}/${selected.doc_code}/${selected.year}?`)) return
     setDeleting(true)
     try {
-      const d = deleteTarget
-      const res = await fetch(
-        `${API}/doc-numbers/${encodeURIComponent(d.company)}/${encodeURIComponent(d.branch)}/${encodeURIComponent(d.doc_code)}/${d.year}`,
-        { method: "DELETE" }
-      )
-      if (!res.ok) throw new Error()
-      addToast(`ลบ ${d.doc_code}/${d.year} สำเร็จ`)
-      setDeleteTarget(null)
-      fetchData()
-    } catch {
-      addToast("ลบล้มเหลว", "error")
-    } finally {
-      setDeleting(false)
-    }
+      await fetch(`${API}/api/v1/ssm111/${encodeURIComponent(selected.company)}/${encodeURIComponent(selected.branch)}/${encodeURIComponent(selected.doc_code)}/${selected.year}`, { method: "DELETE" })
+      setSelected(null)
+      await load()
+    } catch (e: any) { alert(e.message) }
+    finally { setDeleting(false) }
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <div className="space-y-4">
-      {/* ── Toast Stack ── */}
-      <div className="fixed top-4 right-4 z-50 space-y-2 pointer-events-none">
-        {toasts.map(t => (
-          <div key={t.id}
-            className={`px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium border pointer-events-auto transition-all
-              ${t.variant === "error"
-                ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800"
-                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800"}`}>
-            {t.msg}
-          </div>
-        ))}
-      </div>
+    <div className="flex flex-col h-full bg-background overflow-hidden">
 
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2">
-        <Link href="/setup1" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3.5 w-3.5" /> กำหนดค่าเริ่มต้นระบบ
-        </Link>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="text-xs font-medium text-foreground">SSM111</span>
-      </div>
-
-      {/* ── Main Card ── */}
-      <Card className="border-none shadow-sm">
-        <CardHeader className="pb-3 border-b flex flex-row items-center justify-between space-y-0">
+      {/* Header — SSM111 (SCRN00/SCRN01 header) */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <Hash className="h-4 w-4 text-blue-500" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-semibold tracking-tight">ปรับปรุงเลขที่เอกสาร</CardTitle>
-              <p className="text-[11px] text-muted-foreground mt-0.5">SSM111 — Document Running Numbers</p>
-            </div>
+            <span className="text-xs font-bold text-foreground tracking-wide">SSM111</span>
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-semibold text-foreground">ปรับปรุงเลขที่ระบบเลขเอกสาร</span>
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">(Maintain Document Running Numbers)</span>
           </div>
+          {/* ค้นหา — รหัสเอกสาร, Prefix */}
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={fetchData} disabled={loading}>
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-              รีเฟรช
-            </Button>
-            <Button size="sm" className="h-8 text-xs bg-blue-600 hover:bg-blue-700"
-              onClick={() => setAddOpen(true)}>
-              <Plus className="h-3.5 w-3.5 mr-1.5" /> เพิ่มรายการ
-            </Button>
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-3 space-y-3">
-          {/* Filters */}
-          <div className="flex flex-wrap gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input id="ssm111-search" placeholder="ค้นหารหัสเอกสาร, Prefix..."
-                className="pl-8 h-8 text-xs" value={search}
-                onChange={e => setSearch(e.target.value)} />
-              {search && (
-                <button onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input id="ssm111-search"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }}
+                placeholder="ค้นหารหัสเอกสาร, Prefix..."
+                className="pl-8 h-7 text-xs w-48" />
             </div>
-            <Input id="ssm111-filter-company" placeholder="บริษัท"
-              className="w-24 h-8 text-xs font-mono" value={filterCompany}
-              onChange={e => setFilterCompany(e.target.value)} />
-            <Input id="ssm111-filter-year" placeholder="ปี (ค.ศ.)"
-              className="w-28 h-8 text-xs font-mono" value={filterYear}
-              onChange={e => setFilterYear(e.target.value)} />
+            <Input id="ssm111-year-filter" type="number" value={yearFilter}
+              onChange={e => { setYearFilter(e.target.value); setPage(1) }}
+              placeholder="ปี (ค.ศ.)" className="font-mono h-7 text-xs w-20" min={0} max={99} />
+            <Button id="ssm111-refresh" variant="ghost" size="icon" className="h-7 w-7" onClick={load}>
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
           </div>
+        </div>
+      </div>
 
-          {/* Stats */}
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>พบ <strong className="text-foreground font-mono">{total.toLocaleString()}</strong> รายการ</span>
-            {totalPages > 1 && <span>หน้า {page} / {totalPages}</span>}
-          </div>
-
-          {/* Table */}
-          <div className="rounded-md border overflow-x-auto">
-            <Table className="text-xs min-w-max">
-              <TableHeader className="bg-muted/50 sticky top-0">
-                <TableRow>
-                  <TableHead className="font-semibold w-16 text-center">บ.</TableHead>
-                  <TableHead className="font-semibold w-14">สาขา</TableHead>
-                  <TableHead className="font-semibold w-28">รหัสเอกสาร</TableHead>
-                  <TableHead className="font-semibold w-16 text-center">ปี</TableHead>
-                  {MONTHS.map((m, i) => (
-                    <TableHead key={i} className="font-semibold text-right px-1 w-10">{m}</TableHead>
-                  ))}
-                  <TableHead className="font-semibold w-20 text-center">สถานะ</TableHead>
-                  <TableHead className="w-20 text-right pr-3">จัดการ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={21} className="text-center py-10 text-muted-foreground">
-                      <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" />
-                      กำลังโหลด...
+      {/* Subfile Table — SCRDA01 (ตาม AS/400 column order)
+          บริษัท | สาขา | รหัสเอกสาร | ปี | ม.ค.-ธ.ค. (12 คอล) | สถานะ */}
+      <div className="flex-1 overflow-auto">
+        <Table>
+          <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
+            <TableRow className="border-b hover:bg-transparent">
+              <TableHead className="w-6 text-[10px]"></TableHead>
+              <TableHead className="w-14 font-semibold text-[11px]">บริษัท</TableHead>
+              <TableHead className="w-14 font-semibold text-[11px]">สาขา</TableHead>
+              <TableHead className="w-20 font-semibold text-[11px]">รหัสเอกสาร</TableHead>
+              <TableHead className="w-10 font-semibold text-[11px] text-center">ปี</TableHead>
+              {MONTHS.map((m, i) => (
+                <TableHead key={i} className="w-14 text-right font-semibold text-[11px]">{m}</TableHead>
+              ))}
+              <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={18} className="h-40 text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-xs">กำลังโหลด...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={18} className="h-40 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูล{search ? ` "${search}"` : ""}
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map(item => {
+                const isSelected = selected && rowKey(selected) === rowKey(item)
+                return (
+                  <TableRow key={rowKey(item)}
+                    onClick={() => setSelected(item)}
+                    onDoubleClick={() => { setSelected(item); setEditTarget(item); setDialogOpen(true) }}
+                    className={cn(
+                      "cursor-pointer transition-colors border-b text-xs",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40",
+                      item.status !== "A" && !isSelected && "opacity-60"
+                    )}
+                  >
+                    {/* Opt indicator */}
+                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
+                      {isSelected ? "▶" : ""}
                     </TableCell>
-                  </TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={21} className="text-center py-10 text-muted-foreground">
-                      ไม่พบข้อมูล
+                    {/* CMPNB1 */}
+                    <TableCell className={cn("font-mono font-bold text-xs py-1.5 px-2", isSelected ? "text-primary-foreground" : "text-primary")}>
+                      {item.company}
                     </TableCell>
-                  </TableRow>
-                ) : items.map(d => {
-                  const key = rowKey(d)
-                  const isEditing = editingKey === key
-
-                  return (
-                    <TableRow key={key}
-                      className={`hover:bg-muted/30 transition-colors ${isEditing ? "bg-blue-50/40 dark:bg-blue-950/20" : ""}`}>
-
-                      <TableCell className="font-mono text-center text-muted-foreground">{d.company}</TableCell>
-                      <TableCell className="font-mono text-muted-foreground">{d.branch || "—"}</TableCell>
-                      <TableCell className="font-mono font-medium text-blue-600">{d.doc_code}</TableCell>
-                      <TableCell className="font-mono text-center">{d.year}</TableCell>
-
-                      {/* Monthly running numbers */}
-                      {N_KEYS.map(n => (
-                        <TableCell key={n} className="text-right font-mono px-1">
-                          {isEditing
-                            ? <Input type="number" min={0}
-                                className="h-6 text-xs px-1 w-12 text-right font-mono"
-                                value={Number(editValues[n] ?? 0)}
-                                onChange={e => setEditValues(v => ({ ...v, [n]: parseInt(e.target.value) || 0 }))} />
-                            : <span className={d[n as NKey] > 0 ? "text-foreground font-medium" : "text-muted-foreground/40"}>
-                                {d[n as NKey] > 0 ? d[n as NKey].toLocaleString() : "—"}
-                              </span>}
+                    {/* BRNNB1 */}
+                    <TableCell className={cn("font-mono text-xs py-1.5 px-2", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {item.branch || "—"}
+                    </TableCell>
+                    {/* DCDNB1 */}
+                    <TableCell className={cn("font-mono font-semibold text-xs py-1.5 tracking-widest", isSelected ? "text-primary-foreground" : "")}>
+                      {item.doc_code}
+                    </TableCell>
+                    {/* YARNB1 */}
+                    <TableCell className={cn("font-mono text-xs py-1.5 text-center", isSelected ? "text-primary-foreground" : "")}>
+                      {item.year === 0 ? "—" : String(item.year).padStart(2, "0")}
+                    </TableCell>
+                    {/* N01–N12 */}
+                    {MONTH_KEYS.map(key => {
+                      const val = (item as any)[key] as number
+                      return (
+                        <TableCell key={key} className={cn("font-mono text-xs py-1.5 text-right pr-2",
+                          isSelected ? "text-primary-foreground" : val > 0 ? "" : "text-muted-foreground/40"
+                        )}>
+                          {val > 0 ? val.toLocaleString() : "—"}
                         </TableCell>
-                      ))}
+                      )
+                    })}
+                    {/* STSNB1 */}
+                    <TableCell className="text-center py-1.5">
+                      <Badge
+                        variant={item.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
+                        className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}
+                      >
+                        {item.status === "A" ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
-                      {/* Status */}
-                      <TableCell className="text-center">
-                        {isEditing
-                          ? <select
-                              className="h-6 text-xs px-1 rounded border border-input bg-background w-20 font-medium"
-                              value={String(editValues.status ?? "A")}
-                              onChange={e => setEditValues(v => ({ ...v, status: e.target.value }))}>
-                              <option value="A">Active</option>
-                              <option value="I">Inactive</option>
-                            </select>
-                          : statusBadge(d.status)}
-                      </TableCell>
-
-                      {/* Actions */}
-                      <TableCell className="text-right pr-3">
-                        {isEditing ? (
-                          <div className="flex items-center justify-end gap-1">
-                            <Button size="icon" variant="ghost"
-                              className="h-6 w-6 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                              onClick={() => saveEdit(d)} disabled={saving}>
-                              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                            </Button>
-                            <Button size="icon" variant="ghost"
-                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={cancelEdit} disabled={saving}>
-                              <X className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-end gap-1">
-                            <Button size="icon" variant="ghost"
-                              className="h-6 w-6 text-blue-500 hover:text-blue-700 hover:bg-blue-50"
-                              onClick={() => startEdit(d)}>
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="icon" variant="ghost"
-                              className="h-6 w-6 text-rose-400 hover:text-rose-600 hover:bg-rose-50"
-                              onClick={() => setDeleteTarget(d)}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
+      {/* Footer — Function Keys + Pagination */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination */}
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
+          <span className="text-[10px] text-muted-foreground">
+            แสดง {items.length} จาก {total.toLocaleString()} รายการ
+          </span>
           {totalPages > 1 && (
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <Button variant="outline" size="icon" className="h-7 w-7"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1 || loading}>
-                <ChevronLeft className="h-4 w-4" />
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                <ChevronLeft className="h-3 w-3" />
               </Button>
-              <span className="text-xs text-muted-foreground">หน้า {page} / {totalPages}</span>
-              <Button variant="outline" size="icon" className="h-7 w-7"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages || loading}>
-                <ChevronRight className="h-4 w-4" />
+              <span className="text-[10px] text-muted-foreground px-1">{page} / {totalPages}</span>
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+                <ChevronRight className="h-3 w-3" />
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* ── Add Dialog ── */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-sm flex items-center gap-2">
-              <Hash className="h-4 w-4 text-blue-500" /> เพิ่มรายการเลขที่เอกสาร
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-3 py-2">
-            <div className="space-y-1">
-              <Label htmlFor="add-company" className="text-xs">รหัสบริษัท *</Label>
-              <Input id="add-company" className="h-8 text-xs font-mono" value={addForm.company}
-                onChange={e => setAddForm(f => ({ ...f, company: e.target.value.toUpperCase() }))} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="add-branch" className="text-xs">รหัสสาขา</Label>
-              <Input id="add-branch" className="h-8 text-xs font-mono" value={addForm.branch}
-                onChange={e => setAddForm(f => ({ ...f, branch: e.target.value.toUpperCase() }))} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="add-doc-code" className="text-xs">รหัสเอกสาร *</Label>
-              <Input id="add-doc-code" className="h-8 text-xs font-mono" placeholder="เช่น INV, PO, GR"
-                value={addForm.doc_code}
-                onChange={e => setAddForm(f => ({ ...f, doc_code: e.target.value.toUpperCase() }))} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="add-year" className="text-xs">ปี (ค.ศ.)</Label>
-              <Input id="add-year" type="number" className="h-8 text-xs font-mono" value={addForm.year}
-                onChange={e => setAddForm(f => ({ ...f, year: parseInt(e.target.value) || new Date().getFullYear() }))} />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <Label htmlFor="add-status" className="text-xs">สถานะ</Label>
-              <select id="add-status"
-                className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs font-medium ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={addForm.status}
-                onChange={e => setAddForm(f => ({ ...f, status: e.target.value }))}>
-                <option value="A">A — Active</option>
-                <option value="I">I — Inactive</option>
-              </select>
-            </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" className="text-xs h-8"
-              onClick={() => setAddOpen(false)} disabled={addSaving}>ยกเลิก</Button>
-            <Button size="sm" className="text-xs h-8 bg-blue-600 hover:bg-blue-700"
-              onClick={handleAdd} disabled={addSaving}>
-              {addSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-              บันทึก
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {/* Action Buttons — ตาม AS/400 Function Keys */}
+        <div className="flex items-center gap-2 px-3 py-2">
+          {/* เพิ่ม */}
+          <Button id="ssm111-add-btn" size="sm" className="h-7 text-[11px]"
+            onClick={() => { setEditTarget(null); setDialogOpen(true) }}>
+            <Plus className="h-3 w-3 mr-1" />เพิ่ม (F1)
+          </Button>
+          {/* แก้ไข */}
+          <Button id="ssm111-edit-btn" variant="outline" size="sm" className="h-7 text-[11px]"
+            onClick={() => { if (selected) { setEditTarget(selected); setDialogOpen(true) } }}
+            disabled={!selected}>
+            <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
+          </Button>
+          <div className="h-4 w-px bg-border mx-0.5" />
+          {/* F8 ลบ */}
+          <Button id="ssm111-delete-btn" variant="outline" size="sm"
+            className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+            onClick={handleDelete} disabled={!selected || deleting}>
+            {deleting ? <RefreshCw className="h-3 w-3 animate-spin mr-1" /> : <Trash2 className="h-3 w-3 mr-1" />}
+            ลบ
+          </Button>
+          <div className="flex-1" />
+          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">F3=ออก (กลับหน้า Setup1) · F12=ยกเลิก</span>
+        </div>
+      </div>
 
-      {/* ── Delete Confirm ── */}
-      <Dialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-sm flex items-center gap-2 text-rose-600">
-              <Trash2 className="h-4 w-4" /> ยืนยันการลบ
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-muted-foreground py-2">
-            ต้องการลบ{" "}
-            <strong className="font-mono text-foreground">{deleteTarget?.doc_code}</strong>{" "}
-            ปี <strong className="font-mono text-foreground">{deleteTarget?.year}</strong>{" "}
-            บริษัท <strong className="font-mono text-foreground">{deleteTarget?.company}</strong>{" "}
-            ใช่หรือไม่?
-          </p>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" className="text-xs h-8"
-              onClick={() => setDeleteTarget(null)} disabled={deleting}>ยกเลิก</Button>
-            <Button size="sm" className="text-xs h-8 bg-rose-600 hover:bg-rose-700"
-              onClick={handleDelete} disabled={deleting}>
-              {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Trash2 className="h-3.5 w-3.5 mr-1.5" />}
-              ลบ
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Dialog เพิ่ม/แก้ไข */}
+      <SSM111Dialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        editTarget={editTarget}
+        onSuccess={async () => { setDialogOpen(false); await load() }}
+      />
     </div>
   )
 }

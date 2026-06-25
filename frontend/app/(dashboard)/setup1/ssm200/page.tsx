@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { CreditCard, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
+import { CreditCard, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,12 +26,17 @@ const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits:
 const fmtDate = (d: string | null) => d ? d.split("T")[0] : "—"
 
 const emptyForm = (): Partial<ArOutstanding> => ({
-  company: "", branch: "", cust_no: "", doc_no: "", cust_name: "",
+  company: "88", branch: "00", cust_no: "", doc_no: "", cust_name: "",
   doc_date: null, due_date: null, doc_type: "", orig_amt: 0, paid_amt: 0, balance: 0,
   currency: "THB", status: "A",
 })
 
+function rowKey(r: ArOutstanding) {
+  return `${r.company}|${r.branch}|${r.cust_no}|${r.doc_no}`
+}
+
 export default function SSM200Page() {
+  const router = useRouter()
   const [items, setItems] = useState<ArOutstanding[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -42,6 +48,7 @@ export default function SSM200Page() {
   const [editTarget, setEditTarget] = useState<ArOutstanding | null>(null)
   const [form, setForm] = useState<Partial<ArOutstanding>>(emptyForm())
   const [error, setError] = useState("")
+  const [selected, setSelected] = useState<ArOutstanding | null>(null)
   const PAGE_SIZE = 30
 
   const fetchData = useCallback(async () => {
@@ -53,6 +60,10 @@ export default function SSM200Page() {
       if (!res.ok) throw new Error()
       const data = await res.json()
       setItems(data.items); setTotal(data.total)
+      setSelected(prev => {
+        if (!prev) return null
+        return data.items.find((i: ArOutstanding) => rowKey(i) === rowKey(prev)) || null
+      })
     } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
   }, [page, search])
 
@@ -83,119 +94,186 @@ export default function SSM200Page() {
     if (!deleteTarget) return
     try {
       await fetch(`${API}/api/v1/setup1/ar-outstanding/${deleteTarget.company}/${deleteTarget.branch}/${deleteTarget.cust_no}/${deleteTarget.doc_no}`, { method: "DELETE" })
-      setDeleteTarget(null); fetchData()
+      setDeleteTarget(null); setSelected(null); fetchData()
     } catch { setError("ลบข้อมูลล้มเหลว") }
   }
+
+  // Keyboard Shortcuts (F1, F3, F5, F12)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        openAdd()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/setup1")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selected) {
+          openEdit(selected)
+        } else {
+          fetchData()
+        }
+      } else if (e.key === "F12" || e.key === "Escape") {
+        e.preventDefault()
+        setDialogOpen(false)
+        setDeleteTarget(null)
+      } else if (e.key === "Enter" && !dialogOpen && !deleteTarget && selected) {
+        e.preventDefault()
+        openEdit(selected)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [selected, dialogOpen, deleteTarget, router, fetchData])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
   const grandBalance = items.reduce((s, i) => s + i.balance, 0)
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
-        </Link>
-        <span className="text-muted-foreground/40">/</span>
-        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="text-xs font-medium">ยอดค้างชำระลูกหนี้ยกมา</span>
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* Header — SSM200 (DSPF Control Format) */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold text-foreground tracking-wide">SSM200</span>
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-semibold text-foreground">บันทึก/แก้ไข ยอดค้างชำระลูกหนี้</span>
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">(Accounts Receivable Outstanding Balance)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="ค้นหารหัส/ชื่อลูกค้า, เลขที่เอกสาร..."
+                className="pl-8 h-7 text-xs w-64"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }}
+              />
+            </div>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={fetchData}>
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <Card className="border-none shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-teal-500/10 border border-teal-500/20 flex items-center justify-center">
-              <CreditCard className="h-4.5 w-4.5 text-teal-500" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-semibold tracking-tight">บันทึก/แก้ไข ยอดค้างชำระลูกหนี้</CardTitle>
-              <p className="text-[10px] text-muted-foreground mt-0.5">SSM200 — AR Outstanding Balance · {total} รายการ</p>
-            </div>
-          </div>
-          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มรายการ
-          </Button>
-        </CardHeader>
-
-        <CardContent className="pt-4 space-y-3">
-          <div className="relative max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input placeholder="ค้นหารหัส/ชื่อลูกค้า, เลขที่เอกสาร..." className="pl-8 h-8 text-xs" value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1) }} />
-          </div>
-
-          <div className="rounded-md border overflow-auto max-h-[650px]">
-            <Table className="text-xs">
-              <TableHeader className="bg-muted sticky top-0 z-10">
-                <TableRow>
-                  <TableHead className="font-semibold">รหัสลูกค้า</TableHead>
-                  <TableHead className="font-semibold">ชื่อลูกค้า</TableHead>
-                  <TableHead className="font-semibold">เลขที่เอกสาร</TableHead>
-                  <TableHead className="font-semibold">ประเภท</TableHead>
-                  <TableHead className="font-semibold">วันที่เอกสาร</TableHead>
-                  <TableHead className="font-semibold">ครบกำหนด</TableHead>
-                  <TableHead className="font-semibold text-right">ยอดเดิม</TableHead>
-                  <TableHead className="font-semibold text-right">ชำระแล้ว</TableHead>
-                  <TableHead className="font-semibold text-right">คงค้าง</TableHead>
-                  <TableHead className="font-semibold text-center">สถานะ</TableHead>
-                  <TableHead className="w-16"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...</TableCell></TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow><TableCell colSpan={11} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
-                ) : items.map((t, idx) => (
-                  <TableRow key={`${t.company}-${t.branch}-${t.cust_no}-${t.doc_no}-${idx}`} className="hover:bg-muted/30 transition-colors">
+      {/* Subfile Table */}
+      <div className="flex-1 overflow-auto">
+        <Table className="text-xs">
+          <TableHeader className="bg-muted/90 sticky top-0 z-10 backdrop-blur-sm">
+            <TableRow>
+              <TableHead className="w-6 text-[10px]"></TableHead>
+              <TableHead className="font-semibold w-24">รหัสลูกค้า</TableHead>
+              <TableHead className="font-semibold">ชื่อลูกค้า</TableHead>
+              <TableHead className="font-semibold w-32">เลขที่เอกสาร</TableHead>
+              <TableHead className="font-semibold w-16 text-center">ประเภท</TableHead>
+              <TableHead className="font-semibold w-24 text-center">วันที่เอกสาร</TableHead>
+              <TableHead className="font-semibold w-24 text-center">ครบกำหนด</TableHead>
+              <TableHead className="font-semibold text-right w-28">ยอดเดิม</TableHead>
+              <TableHead className="font-semibold text-right w-28">ชำระแล้ว</TableHead>
+              <TableHead className="font-semibold text-right w-28">คงค้าง</TableHead>
+              <TableHead className="font-semibold text-center w-20">สถานะ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={11} className="h-40 text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-xs">กำลังโหลด...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={11} className="h-40 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูล
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((t, idx) => {
+                const isSelected = selected && rowKey(selected) === rowKey(t)
+                return (
+                  <TableRow
+                    key={`${t.company}-${t.branch}-${t.cust_no}-${t.doc_no}-${idx}`}
+                    onClick={() => setSelected(t)}
+                    onDoubleClick={() => { setSelected(t); openEdit(t) }}
+                    className={cn(
+                      "cursor-pointer transition-colors border-b text-xs",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40",
+                      t.status !== "A" && !isSelected && "opacity-60"
+                    )}
+                  >
+                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
+                      {isSelected ? "▶" : ""}
+                    </TableCell>
                     <TableCell className="font-mono font-medium">{t.cust_no}</TableCell>
-                    <TableCell className="text-muted-foreground max-w-[150px] truncate">{t.cust_name || "—"}</TableCell>
+                    <TableCell className={cn("max-w-[200px] truncate", isSelected ? "text-primary-foreground/90" : "text-muted-foreground")}>{t.cust_name || "—"}</TableCell>
                     <TableCell className="font-mono font-medium">{t.doc_no}</TableCell>
-                    <TableCell><Badge variant="outline" className="font-mono text-[9px]">{t.doc_type || "—"}</Badge></TableCell>
-                    <TableCell className="font-mono">{fmtDate(t.doc_date)}</TableCell>
-                    <TableCell className="font-mono">{fmtDate(t.due_date)}</TableCell>
+                    <TableCell className="text-center"><Badge variant="outline" className={cn("font-mono text-[9px]", isSelected ? "border-primary-foreground/30 text-primary-foreground" : "")}>{t.doc_type || "—"}</Badge></TableCell>
+                    <TableCell className="font-mono text-center">{fmtDate(t.doc_date)}</TableCell>
+                    <TableCell className="font-mono text-center">{fmtDate(t.due_date)}</TableCell>
                     <TableCell className="text-right font-mono">{fmtAmt(t.orig_amt)}</TableCell>
-                    <TableCell className="text-right font-mono text-emerald-600">{fmtAmt(t.paid_amt)}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-rose-600">{fmtAmt(t.balance)}</TableCell>
+                    <TableCell className={cn("text-right font-mono", isSelected ? "text-primary-foreground" : "text-emerald-600")}>{fmtAmt(t.paid_amt)}</TableCell>
+                    <TableCell className={cn("text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-rose-600")}>{fmtAmt(t.balance)}</TableCell>
                     <TableCell className="text-center">
                       <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",
+                        isSelected ? "bg-primary-foreground/10 text-primary-foreground" :
                         t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-slate-500/10 text-slate-600")}>
                         {t.status === "A" ? "ใช้งาน" : "ระงับ"}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(t)}><Pencil className="h-3 w-3" /></Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(t)}><Trash2 className="h-3 w-3" /></Button>
-                      </div>
-                    </TableCell>
                   </TableRow>
-                ))}
-                {items.length > 0 && (
-                  <TableRow className="bg-muted/20 border-t-2">
-                    <TableCell colSpan={8} className="text-right text-xs font-semibold">รวมยอดคงค้างทั้งหมด</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-rose-600">{fmtAmt(grandBalance)}</TableCell>
-                    <TableCell colSpan={2}></TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                )
+              })
+            )}
+            {items.length > 0 && (
+              <TableRow className="bg-muted/25 border-t-2 font-bold">
+                <TableCell colSpan={9} className="text-right text-xs font-semibold">รวมยอดคงค้างทั้งหมด (ในหน้านี้)</TableCell>
+                <TableCell className="text-right font-mono text-rose-600">{fmtAmt(grandBalance)}</TableCell>
+                <TableCell></TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
+      {/* Footer — Action Panel & Pagination (DSPF Bottom Panel) */}
+      <div className="border-t bg-muted/5 shrink-0">
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
+          <span className="text-[10px] text-muted-foreground">
+            แสดง {items.length} จาก {total.toLocaleString()} รายการ
+          </span>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total} รายการ</span>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                <span className="text-xs px-2">{page}/{totalPages}</span>
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
-              </div>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3 w-3" /></Button>
+              <span className="text-[10px] text-muted-foreground px-1">{page}/{totalPages}</span>
+              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-3 w-3" /></Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button size="sm" className="h-7 text-[11px]" onClick={openAdd}>
+            <Plus className="h-3 w-3 mr-1" />เพิ่ม (F1)
+          </Button>
+          <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
+            <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
+          </Button>
+          <div className="h-4 w-px bg-border mx-0.5" />
+          <Button variant="outline" size="sm" className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
+            <Trash2 className="h-3 w-3 mr-1" />ลบ
+          </Button>
+          <div className="flex-1" />
+          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
+            F3=ออก (กลับหน้าหลัก Setup1) · Double-click หรือ Enter เพื่อแก้ไข · F12=ยกเลิก
+          </span>
+        </div>
+      </div>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -210,49 +288,50 @@ export default function SSM200Page() {
           {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1"><Label className="text-xs">รหัสบริษัท *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.company||""} onChange={e=>setF("company",e.target.value)} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs">รหัสสาขา *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.branch||""} onChange={e=>setF("branch",e.target.value)} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs">รหัสลูกค้า *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.cust_no||""} onChange={e=>setF("cust_no",e.target.value)} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs">เลขที่เอกสาร *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.doc_no||""} onChange={e=>setF("doc_no",e.target.value)} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท * (CMPAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.company || ""} onChange={e => setF("company", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา * (BRNAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสลูกค้า * (CNOAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={7} value={form.cust_no || ""} onChange={e => setF("cust_no", e.target.value.slice(0, 7).toUpperCase())} disabled={!!editTarget} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่เอกสาร * (DNOAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={30} value={form.doc_no || ""} onChange={e => setF("doc_no", e.target.value.slice(0, 30))} disabled={!!editTarget} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs">ชื่อลูกค้า</Label>
-              <Input className="h-8 text-xs" value={form.cust_name||""} onChange={e=>setF("cust_name",e.target.value)} /></div>
+              <Input className="h-8 text-xs" value={form.cust_name || ""} onChange={e => setF("cust_name", e.target.value)} /></div>
             <div className="space-y-1"><Label className="text-xs">วันที่เอกสาร</Label>
-              <Input className="h-8 text-xs" type="date" value={form.doc_date?.split("T")[0]||""} onChange={e=>setF("doc_date",e.target.value||null)} /></div>
+              <Input className="h-8 text-xs font-mono" type="date" value={form.doc_date ? form.doc_date.split("T")[0] : ""} onChange={e => setF("doc_date", e.target.value || null)} /></div>
             <div className="space-y-1"><Label className="text-xs">วันครบกำหนด</Label>
-              <Input className="h-8 text-xs" type="date" value={form.due_date?.split("T")[0]||""} onChange={e=>setF("due_date",e.target.value||null)} /></div>
-            <div className="space-y-1"><Label className="text-xs">ประเภทเอกสาร</Label>
-              <Input className="h-8 text-xs font-mono" value={form.doc_type||""} onChange={e=>setF("doc_type",e.target.value)} /></div>
-            <div className="space-y-1"><Label className="text-xs">สกุลเงิน</Label>
-              <Input className="h-8 text-xs font-mono" value={form.currency||"THB"} onChange={e=>setF("currency",e.target.value)} /></div>
+              <Input className="h-8 text-xs font-mono" type="date" value={form.due_date ? form.due_date.split("T")[0] : ""} onChange={e => setF("due_date", e.target.value || null)} /></div>
+            <div className="space-y-1"><Label className="text-xs">ประเภทเอกสาร (DCDAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.doc_type || ""} onChange={e => setF("doc_type", e.target.value.slice(0, 3).toUpperCase())} /></div>
+            <div className="space-y-1"><Label className="text-xs">สกุลเงิน (CYTAM1)</Label>
+              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.currency || "THB"} onChange={e => setF("currency", e.target.value.slice(0, 3).toUpperCase())} /></div>
             <div className="space-y-1"><Label className="text-xs">ยอดเดิม</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.orig_amt||0} onChange={e=>setF("orig_amt",Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.orig_amt || 0} onChange={e => setF("orig_amt", Number(e.target.value))} /></div>
             <div className="space-y-1"><Label className="text-xs">ยอดชำระแล้ว</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.paid_amt||0} onChange={e=>setF("paid_amt",Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.paid_amt || 0} onChange={e => setF("paid_amt", Number(e.target.value))} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs">ยอดคงค้าง</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.balance||0} onChange={e=>setF("balance",Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.balance || 0} onChange={e => setF("balance", Number(e.target.value))} /></div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
-              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก</Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
+              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)</Button>
             <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
-              {saving?<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin"/>:<Save className="mr-1.5 h-3.5 w-3.5"/>}บันทึก</Button>
+              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}บันทึก (Enter)</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!deleteTarget} onOpenChange={()=>setDeleteTarget(null)}>
+      {/* Delete Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
             <DialogDescription className="text-xs">ต้องการลบยอดค้างชำระ เลขที่ <strong>{deleteTarget?.doc_no}</strong> ลูกค้า <strong>{deleteTarget?.cust_no}</strong>?</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDeleteTarget(null)}>ยกเลิก</Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDeleteTarget(null)}>ยกเลิก (F12)</Button>
             <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
           </DialogFooter>
         </DialogContent>

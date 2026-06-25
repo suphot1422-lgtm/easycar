@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Target, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,8 +15,27 @@ import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
-interface SalesTarget {
-  company: string; branch: string; year: number; product_type: string
+interface ProductTarget {
+  company: string
+  branch: string
+  year: number
+  product_type: string
+  description: string | null
+  qty01: number; qty02: number; qty03: number; qty04: number
+  qty05: number; qty06: number; qty07: number; qty08: number
+  qty09: number; qty10: number; qty11: number; qty12: number
+  amt01: number; amt02: number; amt03: number; amt04: number
+  amt05: number; amt06: number; amt07: number; amt08: number
+  amt09: number; amt10: number; amt11: number; amt12: number
+  status: string
+}
+
+interface CustomerTarget {
+  company: string
+  branch: string
+  year: number
+  product_type: string
+  customer_no: string
   description: string | null
   qty01: number; qty02: number; qty03: number; qty04: number
   qty05: number; qty06: number; qty07: number; qty08: number
@@ -28,8 +48,17 @@ interface SalesTarget {
 
 const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
 
-const emptyForm = (): Partial<SalesTarget> => ({
-  company: "", branch: "", year: new Date().getFullYear() + 543, product_type: "", description: "",
+const emptyProductForm = (): Partial<ProductTarget> => ({
+  company: "99", branch: "01", year: 2568, product_type: "", description: "",
+  qty01: 0, qty02: 0, qty03: 0, qty04: 0, qty05: 0, qty06: 0,
+  qty07: 0, qty08: 0, qty09: 0, qty10: 0, qty11: 0, qty12: 0,
+  amt01: 0, amt02: 0, amt03: 0, amt04: 0, amt05: 0, amt06: 0,
+  amt07: 0, amt08: 0, amt09: 0, amt10: 0, amt11: 0, amt12: 0,
+  status: "A",
+})
+
+const emptyCustomerForm = (): Partial<CustomerTarget> => ({
+  company: "99", branch: "01", year: 2568, product_type: "", customer_no: "", description: "",
   qty01: 0, qty02: 0, qty03: 0, qty04: 0, qty05: 0, qty06: 0,
   qty07: 0, qty08: 0, qty09: 0, qty10: 0, qty11: 0, qty12: 0,
   amt01: 0, amt02: 0, amt03: 0, amt04: 0, amt05: 0, amt06: 0,
@@ -38,270 +67,636 @@ const emptyForm = (): Partial<SalesTarget> => ({
 })
 
 const fmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 0 })
-const sumQty = (t: SalesTarget) =>
-  [t.qty01,t.qty02,t.qty03,t.qty04,t.qty05,t.qty06,t.qty07,t.qty08,t.qty09,t.qty10,t.qty11,t.qty12].reduce((a,b)=>a+b,0)
-const sumAmt = (t: SalesTarget) =>
-  [t.amt01,t.amt02,t.amt03,t.amt04,t.amt05,t.amt06,t.amt07,t.amt08,t.amt09,t.amt10,t.amt11,t.amt12].reduce((a,b)=>a+b,0)
+
+const sumQty = (t: any) =>
+  [t.qty01, t.qty02, t.qty03, t.qty04, t.qty05, t.qty06, t.qty07, t.qty08, t.qty09, t.qty10, t.qty11, t.qty12].reduce((a, b) => (a || 0) + (b || 0), 0)
+
+const sumAmt = (t: any) =>
+  [t.amt01, t.amt02, t.amt03, t.amt04, t.amt05, t.amt06, t.amt07, t.amt08, t.amt09, t.amt10, t.amt11, t.amt12].reduce((a, b) => (a || 0) + (b || 0), 0)
 
 export default function SSM160Page() {
-  const [items, setItems] = useState<SalesTarget[]>([])
+  const router = useRouter()
+  const [activeTab, setActiveTab] = useState<"product" | "customer">("product")
+
+  // Data state
+  const [productItems, setProductItems] = useState<ProductTarget[]>([])
+  const [customerItems, setCustomerItems] = useState<CustomerTarget[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [yearFilter, setYearFilter] = useState("")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  // Selection state
+  const [selectedProduct, setSelectedProduct] = useState<ProductTarget | null>(null)
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerTarget | null>(null)
+
+  // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<SalesTarget | null>(null)
-  const [editTarget, setEditTarget] = useState<SalesTarget | null>(null)
-  const [form, setForm] = useState<Partial<SalesTarget>>(emptyForm())
+  const [deleteProductTarget, setDeleteProductTarget] = useState<ProductTarget | null>(null)
+  const [deleteCustomerTarget, setDeleteCustomerTarget] = useState<CustomerTarget | null>(null)
+  const [editProductTarget, setEditProductTarget] = useState<ProductTarget | null>(null)
+  const [editCustomerTarget, setEditCustomerTarget] = useState<CustomerTarget | null>(null)
+
+  // Form states
+  const [productForm, setProductForm] = useState<Partial<ProductTarget>>(emptyProductForm())
+  const [customerForm, setCustomerForm] = useState<Partial<CustomerTarget>>(emptyCustomerForm())
   const [error, setError] = useState("")
+
   const PAGE_SIZE = 20
 
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setError("")
     try {
       const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
       if (search) params.set("search", search)
       if (yearFilter) params.set("year", yearFilter)
-      const res = await fetch(`${API}/api/v1/setup1/sales-targets?${params}`)
-      if (!res.ok) throw new Error()
-      const data = await res.json()
-      setItems(data.items)
-      setTotal(data.total)
-    } catch { setError("โหลดข้อมูลล้มเหลว") }
-    finally { setLoading(false) }
-  }, [page, search, yearFilter])
 
-  useEffect(() => { fetchData() }, [fetchData])
+      if (activeTab === "product") {
+        const res = await fetch(`${API}/api/v1/setup1/sales-targets?${params}`)
+        if (!res.ok) throw new Error()
+        const data = await res.json()
+        setProductItems(data.items)
+        setTotal(data.total)
+        // Reset selection if item not found
+        if (selectedProduct && !data.items.some((i: any) => i.product_type === selectedProduct.product_type)) {
+          setSelectedProduct(null)
+        }
+      } else {
+        const res = await fetch(`${API}/api/v1/setup1/customer-sales-targets?${params}`)
+        if (!res.ok) throw new Error()
+        const data = await res.json()
+        setCustomerItems(data.items)
+        setTotal(data.total)
+        // Reset selection
+        if (selectedCustomer && !data.items.some((i: any) => i.product_type === selectedCustomer.product_type && i.customer_no === selectedCustomer.customer_no)) {
+          setSelectedCustomer(null)
+        }
+      }
+    } catch {
+      setError("โหลดข้อมูลล้มเหลว")
+    } finally {
+      setLoading(false)
+    }
+  }, [page, search, yearFilter, activeTab, selectedProduct, selectedCustomer])
 
-  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
-  const openEdit = (t: SalesTarget) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
+  const handleTabChange = (tab: "product" | "customer") => {
+    setActiveTab(tab)
+    setPage(1)
+    setSearch("")
+    setYearFilter("")
+  }
+
+  // Add/Edit trigger handlers
+  const openAdd = useCallback(() => {
+    setError("")
+    if (activeTab === "product") {
+      setEditProductTarget(null)
+      setProductForm(emptyProductForm())
+    } else {
+      setEditCustomerTarget(null)
+      setCustomerForm(emptyCustomerForm())
+    }
+    setDialogOpen(true)
+  }, [activeTab])
+
+  const openEdit = useCallback(() => {
+    setError("")
+    if (activeTab === "product") {
+      if (!selectedProduct) return
+      setEditProductTarget(selectedProduct)
+      setProductForm({ ...selectedProduct })
+    } else {
+      if (!selectedCustomer) return
+      setEditCustomerTarget(selectedCustomer)
+      setCustomerForm({ ...selectedCustomer })
+    }
+    setDialogOpen(true)
+  }, [activeTab, selectedProduct, selectedCustomer])
+
+  const openDelete = useCallback(() => {
+    if (activeTab === "product") {
+      if (!selectedProduct) return
+      setDeleteProductTarget(selectedProduct)
+    } else {
+      if (!selectedCustomer) return
+      setDeleteCustomerTarget(selectedCustomer)
+    }
+  }, [activeTab, selectedProduct, selectedCustomer])
+
+  // Save handler
   const handleSave = async () => {
-    setSaving(true); setError("")
+    setSaving(true)
+    setError("")
     try {
-      const url = editTarget
-        ? `${API}/api/v1/setup1/sales-targets/${editTarget.company}/${editTarget.branch}/${editTarget.year}/${editTarget.product_type}`
-        : `${API}/api/v1/setup1/sales-targets`
-      const method = editTarget ? "PUT" : "POST"
-      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.detail || "บันทึกล้มเหลว")
+      if (activeTab === "product") {
+        const url = editProductTarget
+          ? `${API}/api/v1/setup1/sales-targets/${editProductTarget.company}/${editProductTarget.branch}/${editProductTarget.year}/${editProductTarget.product_type}`
+          : `${API}/api/v1/setup1/sales-targets`
+        const method = editProductTarget ? "PUT" : "POST"
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(productForm),
+        })
+        if (!res.ok) {
+          const err = await res.json()
+          throw new Error(err.detail || "บันทึกล้มเหลว")
+        }
+        setSelectedProduct(null)
+      } else {
+        const url = editCustomerTarget
+          ? `${API}/api/v1/setup1/customer-sales-targets/${editCustomerTarget.company}/${editCustomerTarget.branch}/${editCustomerTarget.year}/${editCustomerTarget.product_type}/${editCustomerTarget.customer_no}`
+          : `${API}/api/v1/setup1/customer-sales-targets`
+        const method = editCustomerTarget ? "PUT" : "POST"
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(customerForm),
+        })
+        if (!res.ok) {
+          const err = await res.json()
+          throw new Error(err.detail || "บันทึกล้มเหลว")
+        }
+        setSelectedCustomer(null)
       }
       setDialogOpen(false)
       fetchData()
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "บันทึกล้มเหลว") }
-    finally { setSaving(false) }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "บันทึกล้มเหลว")
+    } finally {
+      setSaving(false)
+    }
   }
 
+  // Delete handler
   const handleDelete = async () => {
-    if (!deleteTarget) return
     try {
-      await fetch(`${API}/api/v1/setup1/sales-targets/${deleteTarget.company}/${deleteTarget.branch}/${deleteTarget.year}/${deleteTarget.product_type}`, { method: "DELETE" })
-      setDeleteTarget(null)
+      if (activeTab === "product") {
+        if (!deleteProductTarget) return
+        await fetch(
+          `${API}/api/v1/setup1/sales-targets/${deleteProductTarget.company}/${deleteProductTarget.branch}/${deleteProductTarget.year}/${deleteProductTarget.product_type}`,
+          { method: "DELETE" }
+        )
+        setDeleteProductTarget(null)
+        setSelectedProduct(null)
+      } else {
+        if (!deleteCustomerTarget) return
+        await fetch(
+          `${API}/api/v1/setup1/customer-sales-targets/${deleteCustomerTarget.company}/${deleteCustomerTarget.branch}/${deleteCustomerTarget.year}/${deleteCustomerTarget.product_type}/${deleteCustomerTarget.customer_no}`,
+          { method: "DELETE" }
+        )
+        setDeleteCustomerTarget(null)
+        setSelectedCustomer(null)
+      }
       fetchData()
-    } catch { setError("ลบข้อมูลล้มเหลว") }
+    } catch {
+      setError("ลบข้อมูลล้มเหลว")
+    }
   }
 
-  const setF = (k: keyof SalesTarget, v: string | number) => setForm(f => ({ ...f, [k]: v }))
+  // Keyboard shortcut listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // F1 = Add
+      if (e.key === "F1") {
+        e.preventDefault()
+        openAdd()
+      }
+      // F5 = Edit
+      if (e.key === "F5") {
+        e.preventDefault()
+        if (activeTab === "product" && selectedProduct) {
+          openEdit()
+        } else if (activeTab === "customer" && selectedCustomer) {
+          openEdit()
+        }
+      }
+      // F12 = Back or Cancel
+      if (e.key === "F12") {
+        e.preventDefault()
+        if (dialogOpen) {
+          setDialogOpen(false)
+        } else {
+          router.push("/setup1")
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [dialogOpen, activeTab, selectedProduct, selectedCustomer, openAdd, openEdit, router])
+
+  const setProductF = (k: keyof ProductTarget, v: any) => setProductForm(f => ({ ...f, [k]: v }))
+  const setCustomerF = (k: keyof CustomerTarget, v: any) => setCustomerForm(f => ({ ...f, [k]: v }))
+
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
+        <Link href="/dashboard" className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-3 w-3" /> หน้าหลัก
         </Link>
-        <span className="text-muted-foreground/40">/</span>
-        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="text-xs font-medium text-foreground">เป้าหมายขาย</span>
+        <span className="text-muted-foreground/30">/</span>
+        <Link href="/setup1" className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">ระบบควบคุมค่าระบบ (Setup1)</Link>
+        <span className="text-muted-foreground/30">/</span>
+        <span className="text-[11px] font-medium text-foreground">เป้าหมายขาย (SSM160)</span>
       </div>
 
-      <Card className="border-none shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
+      <div className="flex gap-2">
+        <button
+          onClick={() => handleTabChange("product")}
+          className={cn(
+            "px-4 py-1.5 text-xs font-semibold rounded-md transition-all",
+            activeTab === "product"
+              ? "bg-purple-600 text-white shadow-sm"
+              : "bg-white text-muted-foreground hover:text-foreground border"
+          )}
+        >
+          เป้าหมายตามประเภทสินค้า (BIKBG1)
+        </button>
+        <button
+          onClick={() => handleTabChange("customer")}
+          className={cn(
+            "px-4 py-1.5 text-xs font-semibold rounded-md transition-all",
+            activeTab === "customer"
+              ? "bg-purple-600 text-white shadow-sm"
+              : "bg-white text-muted-foreground hover:text-foreground border"
+          )}
+        >
+          เป้าหมายตามรายลูกค้า (BIKBG2)
+        </button>
+      </div>
+
+      <Card className="border shadow-sm bg-white">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b p-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Target className="h-4.5 w-4.5 text-purple-500" />
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
+              <Target className="h-4 w-4 text-purple-600" />
             </div>
             <div>
-              <CardTitle className="text-base font-semibold tracking-tight">กำหนดเป้าหมายขายสินค้า</CardTitle>
-              <p className="text-[10px] text-muted-foreground mt-0.5">SSM160 — Sales Target Analysis · {total} รายการ</p>
+              <CardTitle className="text-sm font-bold tracking-tight">
+                {activeTab === "product" ? "กำหนดเป้าหมายขายสินค้า (BIKBG1)" : "กำหนดเป้าหมายยอดขายรายลูกค้า (BIKBG2)"}
+              </CardTitle>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                โปรแกรม SSM160 · กำหนดตัวเลขเป้าหมายขายรายปี/รายเดือน · {total} รายการ
+              </p>
             </div>
           </div>
-          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มเป้าหมาย
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-medium" onClick={() => router.push("/setup1")}>
+              F12 ย้อนกลับ
+            </Button>
+            <Button size="sm" className="h-7 text-[10px] font-medium bg-purple-600 hover:bg-purple-700 text-white" onClick={openAdd}>
+              <Plus className="mr-1 h-3 w-3" /> F1 เพิ่มข้อมูล
+            </Button>
+          </div>
         </CardHeader>
 
-        <CardContent className="pt-4 space-y-3">
+        <CardContent className="p-4 space-y-3">
           {/* Filters */}
           <div className="flex gap-2">
             <div className="relative flex-1 max-w-xs">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input placeholder="ค้นหาประเภทสินค้า..." className="pl-8 h-8 text-xs" value={search}
-                onChange={e => { setSearch(e.target.value); setPage(1) }} />
+              <Input
+                placeholder={activeTab === "product" ? "ค้นหารุ่น/ประเภทสินค้า..." : "ค้นหารหัสลูกค้า/รุ่น..."}
+                className="pl-8 h-8 text-xs bg-muted/20 border-muted"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1) }}
+              />
             </div>
-            <Input placeholder="ปี พ.ศ." className="h-8 text-xs w-28 font-mono" value={yearFilter}
-              onChange={e => { setYearFilter(e.target.value); setPage(1) }} />
+            <Input
+              placeholder="ปี พ.ศ."
+              className="h-8 text-xs w-24 font-mono text-center bg-muted/20 border-muted"
+              value={yearFilter}
+              onChange={e => { setYearFilter(e.target.value); setPage(1) }}
+            />
           </div>
 
           {/* Table */}
-          <div className="rounded-md border overflow-auto">
-            <Table className="text-xs">
-              <TableHeader className="bg-muted/50 sticky top-0">
-                <TableRow>
-                  <TableHead className="font-semibold">บ./ สาขา</TableHead>
-                  <TableHead className="font-semibold">ปี พ.ศ.</TableHead>
-                  <TableHead className="font-semibold">ประเภทสินค้า</TableHead>
-                  <TableHead className="font-semibold">คำอธิบาย</TableHead>
-                  <TableHead className="font-semibold text-right">รวมเป้า (คัน)</TableHead>
-                  <TableHead className="font-semibold text-right">รวมเป้า (฿)</TableHead>
-                  <TableHead className="font-semibold text-center">สถานะ</TableHead>
-                  <TableHead className="w-20"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
-                  </TableCell></TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
-                ) : items.map((t, idx) => (
-                  <TableRow key={`${t.company}-${t.branch}-${t.year}-${t.product_type}-${idx}`} className="hover:bg-muted/30 transition-colors">
-                    <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
-                    <TableCell className="font-mono">{t.year}</TableCell>
-                    <TableCell className="font-semibold">{t.product_type}</TableCell>
-                    <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
-                    <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
-                    <TableCell className="text-right font-mono font-semibold">{fmt(sumAmt(t))}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge variant="outline" className={cn("text-[10px] font-semibold border-none",
-                        t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>
-                        {t.status === "A" ? "ใช้งาน" : "ระงับ"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(t)}>
-                          <Pencil className="h-3 w-3" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(t)}>
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </TableCell>
+          <div className="rounded-md border overflow-x-auto bg-white">
+            {activeTab === "product" ? (
+              <Table className="text-xs">
+                <TableHeader className="bg-muted/40 sticky top-0">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="font-semibold text-foreground w-20">บ./สาขา</TableHead>
+                    <TableHead className="font-semibold text-foreground w-16">ปี พ.ศ.</TableHead>
+                    <TableHead className="font-semibold text-foreground w-36">ประเภทสินค้า/รุ่น</TableHead>
+                    <TableHead className="font-semibold text-foreground">คำอธิบาย</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right w-28">รวมเป้า (คัน)</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right w-36">รวมเป้า (บาท)</TableHead>
+                    <TableHead className="font-semibold text-foreground text-center w-20">สถานะ</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
+                    </TableCell></TableRow>
+                  ) : productItems.length === 0 ? (
+                    <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                  ) : productItems.map((t, idx) => {
+                    const isSelected = selectedProduct?.company === t.company && selectedProduct?.branch === t.branch && selectedProduct?.product_type === t.product_type
+                    return (
+                      <TableRow
+                        key={`${t.company}-${t.branch}-${t.year}-${t.product_type}-${idx}`}
+                        onClick={() => setSelectedProduct(isSelected ? null : t)}
+                        onDoubleClick={() => { setSelectedProduct(t); setTimeout(openEdit, 50) }}
+                        className={cn(
+                          "cursor-pointer transition-colors border-b",
+                          isSelected
+                            ? "bg-purple-500/5 hover:bg-purple-500/10 border-l-2 border-l-purple-600"
+                            : "hover:bg-muted/20"
+                        )}
+                      >
+                        <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
+                        <TableCell className="font-mono">{t.year}</TableCell>
+                        <TableCell className="font-mono font-bold text-slate-800">{t.product_type}</TableCell>
+                        <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmt(sumAmt(t))}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0.5 font-bold border-none",
+                            t.status === "A" ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-700")}>
+                            {t.status === "A" ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            ) : (
+              <Table className="text-xs">
+                <TableHeader className="bg-muted/40 sticky top-0">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="font-semibold text-foreground w-20">บ./สาขา</TableHead>
+                    <TableHead className="font-semibold text-foreground w-16">ปี พ.ศ.</TableHead>
+                    <TableHead className="font-semibold text-foreground w-28">รหัสลูกค้า</TableHead>
+                    <TableHead className="font-semibold text-foreground w-36">ประเภทสินค้า/รุ่น</TableHead>
+                    <TableHead className="font-semibold text-foreground">คำอธิบาย</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right w-28">รวมเป้า (คัน)</TableHead>
+                    <TableHead className="font-semibold text-foreground text-right w-36">รวมเป้า (บาท)</TableHead>
+                    <TableHead className="font-semibold text-foreground text-center w-20">สถานะ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
+                    </TableCell></TableRow>
+                  ) : customerItems.length === 0 ? (
+                    <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                  ) : customerItems.map((t, idx) => {
+                    const isSelected = selectedCustomer?.company === t.company && selectedCustomer?.branch === t.branch && selectedCustomer?.product_type === t.product_type && selectedCustomer?.customer_no === t.customer_no
+                    return (
+                      <TableRow
+                        key={`${t.company}-${t.branch}-${t.year}-${t.product_type}-${t.customer_no}-${idx}`}
+                        onClick={() => setSelectedCustomer(isSelected ? null : t)}
+                        onDoubleClick={() => { setSelectedCustomer(t); setTimeout(openEdit, 50) }}
+                        className={cn(
+                          "cursor-pointer transition-colors border-b",
+                          isSelected
+                            ? "bg-purple-500/5 hover:bg-purple-500/10 border-l-2 border-l-purple-600"
+                            : "hover:bg-muted/20"
+                        )}
+                      >
+                        <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
+                        <TableCell className="font-mono">{t.year}</TableCell>
+                        <TableCell className="font-mono font-bold text-slate-800">{t.customer_no}</TableCell>
+                        <TableCell className="font-mono text-slate-700">{t.product_type}</TableCell>
+                        <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmt(sumAmt(t))}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0.5 font-bold border-none",
+                            t.status === "A" ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-700")}>
+                            {t.status === "A" ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-muted-foreground">แสดง {Math.min((page - 1) * PAGE_SIZE + 1, total)}–{Math.min(page * PAGE_SIZE, total)} จาก {total} รายการ</span>
+          {/* Bottom Action Footer & Pagination */}
+          <div className="flex items-center justify-between pt-2 border-t">
+            {/* AS400 Standard Footer Keys */}
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-[10px] font-semibold bg-slate-50 border-slate-200"
+                disabled={activeTab === "product" ? !selectedProduct : !selectedCustomer}
+                onClick={openEdit}
+              >
+                F5 แก้ไขข้อมูล
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-[10px] font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/50 hover:bg-rose-50 border-rose-200"
+                disabled={activeTab === "product" ? !selectedProduct : !selectedCustomer}
+                onClick={openDelete}
+              >
+                ลบเป้าหมาย
+              </Button>
+            </div>
+
+            {totalPages > 1 && (
               <div className="flex items-center gap-1">
+                <span className="text-[10px] text-muted-foreground mr-2">
+                  แสดง {Math.min((page - 1) * PAGE_SIZE + 1, total)}–{Math.min(page * PAGE_SIZE, total)} จาก {total}
+                </span>
                 <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </Button>
-                <span className="text-xs px-2">{page} / {totalPages}</span>
+                <span className="text-xs px-2 font-medium">{page} / {totalPages}</span>
                 <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </CardContent>
       </Card>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
+          <DialogHeader className="pb-2 border-b">
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-gradient-to-br from-purple-500 to-violet-600 text-white">
+              <span className="p-1 rounded-md bg-purple-600 text-white">
                 <Target className="h-3.5 w-3.5" />
               </span>
-              {editTarget ? "แก้ไขเป้าหมายขาย" : "เพิ่มเป้าหมายขายใหม่"}
+              {activeTab === "product"
+                ? (editProductTarget ? "แก้ไขข้อมูลเป้าหมายสินค้า" : "เพิ่มข้อมูลเป้าหมายสินค้าใหม่")
+                : (editCustomerTarget ? "แก้ไขข้อมูลเป้าหมายรายลูกค้า" : "เพิ่มข้อมูลเป้าหมายรายลูกค้าใหม่")
+              }
             </DialogTitle>
-            <DialogDescription className="text-xs">SSM160 — กำหนดเป้าหมายยอดขายสินค้าตามประเภทและสาขา</DialogDescription>
+            <DialogDescription className="text-[10px]">
+              ป้อนรายละเอียดเป้าหมายยอดขายเป็นรายเดือน เพื่อใช้ประเมินสถิติและเปรียบเทียบยอดขายจริง
+            </DialogDescription>
           </DialogHeader>
 
-          {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
+          {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-200 rounded px-2.5 py-1.5">{error}</p>}
 
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1">
-              <Label className="text-xs">รหัสบริษัท *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.company || ""} onChange={e => setF("company", e.target.value)} disabled={!!editTarget} />
+          {activeTab === "product" ? (
+            /* Product Target fields */
+            <div className="grid grid-cols-5 gap-2.5 text-xs pt-2">
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">บริษัท *</Label>
+                <Input className="h-7 text-xs font-mono" value={productForm.company || ""} onChange={e => setProductF("company", e.target.value)} disabled={!!editProductTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">สาขา *</Label>
+                <Input className="h-7 text-xs font-mono" value={productForm.branch || ""} onChange={e => setProductF("branch", e.target.value)} disabled={!!editProductTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">ปี พ.ศ. *</Label>
+                <Input className="h-7 text-xs font-mono" type="number" value={productForm.year || 2568} disabled />
+              </div>
+              <div className="space-y-1 col-span-2">
+                <Label className="text-[10px] font-semibold text-muted-foreground">รหัสประเภทสินค้า/รุ่น *</Label>
+                <Input className="h-7 text-xs font-mono" value={productForm.product_type || ""} onChange={e => setProductF("product_type", e.target.value)} disabled={!!editProductTarget} />
+              </div>
+              <div className="space-y-1 col-span-3">
+                <Label className="text-[10px] font-semibold text-muted-foreground">คำอธิบายรายละเอียด</Label>
+                <Input className="h-7 text-xs" value={productForm.description || ""} onChange={e => setProductF("description", e.target.value)} />
+              </div>
+              <div className="space-y-1 col-span-2">
+                <Label className="text-[10px] font-semibold text-muted-foreground">สถานะเป้าหมาย *</Label>
+                <select
+                  value={productForm.status || "A"}
+                  onChange={e => setProductF("status", e.target.value)}
+                  className="w-full h-7 rounded border border-input bg-transparent px-3 text-xs font-medium"
+                >
+                  <option value="A">Active (ใช้งาน)</option>
+                  <option value="I">Inactive (ปิดการใช้งาน)</option>
+                </select>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">รหัสสาขา *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.branch || ""} onChange={e => setF("branch", e.target.value)} disabled={!!editTarget} />
+          ) : (
+            /* Customer Target fields */
+            <div className="grid grid-cols-5 gap-2.5 text-xs pt-2">
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">บริษัท *</Label>
+                <Input className="h-7 text-xs font-mono" value={customerForm.company || ""} onChange={e => setCustomerF("company", e.target.value)} disabled={!!editCustomerTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">สาขา *</Label>
+                <Input className="h-7 text-xs font-mono" value={customerForm.branch || ""} onChange={e => setCustomerF("branch", e.target.value)} disabled={!!editCustomerTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">ปี พ.ศ. *</Label>
+                <Input className="h-7 text-xs font-mono" type="number" value={customerForm.year || 2568} disabled />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">รหัสลูกค้า *</Label>
+                <Input className="h-7 text-xs font-mono" value={customerForm.customer_no || ""} onChange={e => setCustomerF("customer_no", e.target.value)} disabled={!!editCustomerTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-semibold text-muted-foreground">ประเภทสินค้า/รุ่น *</Label>
+                <Input className="h-7 text-xs font-mono" value={customerForm.product_type || ""} onChange={e => setCustomerF("product_type", e.target.value)} disabled={!!editCustomerTarget} />
+              </div>
+              <div className="space-y-1 col-span-3">
+                <Label className="text-[10px] font-semibold text-muted-foreground">คำอธิบาย / รายละเอียดเพิ่มเติม</Label>
+                <Input className="h-7 text-xs" value={customerForm.description || ""} onChange={e => setCustomerF("description", e.target.value)} />
+              </div>
+              <div className="space-y-1 col-span-2">
+                <Label className="text-[10px] font-semibold text-muted-foreground">สถานะเป้าหมาย *</Label>
+                <select
+                  value={customerForm.status || "A"}
+                  onChange={e => setCustomerF("status", e.target.value)}
+                  className="w-full h-7 rounded border border-input bg-transparent px-3 text-xs font-medium"
+                >
+                  <option value="A">Active (ใช้งาน)</option>
+                  <option value="I">Inactive (ปิดการใช้งาน)</option>
+                </select>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">ปี พ.ศ. *</Label>
-              <Input className="h-8 text-xs font-mono" type="number" value={form.year || ""} onChange={e => setF("year", Number(e.target.value))} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">ประเภทสินค้า/รุ่น *</Label>
-              <Input className="h-8 text-xs font-mono" value={form.product_type || ""} onChange={e => setF("product_type", e.target.value)} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1 col-span-2">
-              <Label className="text-xs">คำอธิบาย</Label>
-              <Input className="h-8 text-xs" value={form.description || ""} onChange={e => setF("description", e.target.value)} />
-            </div>
-          </div>
+          )}
 
-          {/* Monthly Targets Table */}
-          <div className="space-y-2 mt-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">เป้าหมายรายเดือน</p>
-            <div className="rounded border overflow-auto">
+          {/* Monthly inputs table */}
+          <div className="space-y-1.5 mt-3">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">เป้าหมายจำนวน (คัน) & มูลค่า (บาท) รายเดือน</p>
+            <div className="rounded border overflow-x-auto bg-white">
               <Table className="text-xs">
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead className="font-semibold w-16">เดือน</TableHead>
-                    {MONTHS_TH.map(m => <TableHead key={m} className="font-semibold text-center w-20">{m}</TableHead>)}
-                    <TableHead className="font-semibold text-right">รวม</TableHead>
+                <TableHeader className="bg-muted/30">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="font-bold text-slate-800 w-16 text-center">หัวข้อ</TableHead>
+                    {MONTHS_TH.map(m => <TableHead key={m} className="font-bold text-slate-800 text-center w-[68px]">{m}</TableHead>)}
+                    <TableHead className="font-bold text-slate-800 text-right w-20">รวม</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {/* Qty row */}
-                  <TableRow>
-                    <TableCell className="font-semibold text-muted-foreground">คัน</TableCell>
+                  {/* Quantity row */}
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell className="font-bold text-slate-500 text-center bg-slate-50/50">คัน</TableCell>
                     {Array.from({ length: 12 }, (_, i) => {
-                      const k = `qty${String(i + 1).padStart(2, "0")}` as keyof SalesTarget
+                      const k = `qty${String(i + 1).padStart(2, "0")}`
+                      const val = activeTab === "product" ? (productForm as any)[k] : (customerForm as any)[k]
                       return (
                         <TableCell key={i} className="p-1">
-                          <Input className="h-7 text-xs text-right font-mono w-full" type="number" min={0}
-                            value={form[k] as number || 0}
-                            onChange={e => setF(k, Number(e.target.value))} />
+                          <Input
+                            className="h-7 text-xs text-right font-mono w-full p-1"
+                            type="number"
+                            min={0}
+                            value={val === undefined ? 0 : val}
+                            onChange={e => {
+                              const v = Number(e.target.value) || 0
+                              if (activeTab === "product") {
+                                setProductF(k as any, v)
+                              } else {
+                                setCustomerF(k as any, v)
+                              }
+                            }}
+                          />
                         </TableCell>
                       )
                     })}
-                    <TableCell className="text-right font-mono font-bold">
-                      {fmt([1,2,3,4,5,6,7,8,9,10,11,12].reduce((s,i) => s + (Number(form[`qty${String(i).padStart(2,"0")}` as keyof SalesTarget]) || 0), 0))}
+                    <TableCell className="text-right font-mono font-bold text-purple-600 bg-slate-50/30">
+                      {fmt(activeTab === "product" ? sumQty(productForm) : sumQty(customerForm))}
                     </TableCell>
                   </TableRow>
-                  {/* Amt row */}
-                  <TableRow>
-                    <TableCell className="font-semibold text-muted-foreground">฿ บาท</TableCell>
+
+                  {/* Amount row */}
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell className="font-bold text-slate-500 text-center bg-slate-50/50">บาท (฿)</TableCell>
                     {Array.from({ length: 12 }, (_, i) => {
-                      const k = `amt${String(i + 1).padStart(2, "0")}` as keyof SalesTarget
+                      const k = `amt${String(i + 1).padStart(2, "0")}`
+                      const val = activeTab === "product" ? (productForm as any)[k] : (customerForm as any)[k]
                       return (
                         <TableCell key={i} className="p-1">
-                          <Input className="h-7 text-xs text-right font-mono w-full" type="number" min={0}
-                            value={form[k] as number || 0}
-                            onChange={e => setF(k, Number(e.target.value))} />
+                          <Input
+                            className="h-7 text-xs text-right font-mono w-full p-1"
+                            type="number"
+                            min={0}
+                            value={val === undefined ? 0 : val}
+                            onChange={e => {
+                              const v = Number(e.target.value) || 0
+                              if (activeTab === "product") {
+                                setProductF(k as any, v)
+                              } else {
+                                setCustomerF(k as any, v)
+                              }
+                            }}
+                          />
                         </TableCell>
                       )
                     })}
-                    <TableCell className="text-right font-mono font-bold">
-                      {fmt([1,2,3,4,5,6,7,8,9,10,11,12].reduce((s,i) => s + (Number(form[`amt${String(i).padStart(2,"0")}` as keyof SalesTarget]) || 0), 0))}
+                    <TableCell className="text-right font-mono font-bold text-purple-600 bg-slate-50/30">
+                      {fmt(activeTab === "product" ? sumAmt(productForm) : sumAmt(customerForm))}
                     </TableCell>
                   </TableRow>
                 </TableBody>
@@ -309,31 +704,37 @@ export default function SSM160Page() {
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
-              <X className="mr-1.5 h-3.5 w-3.5" /> ยกเลิก
-            </Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
-              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-              บันทึก
-            </Button>
+          <DialogFooter className="mt-2 border-t pt-3 flex justify-between items-center">
+            <span className="text-[10px] text-muted-foreground mr-auto">F12 ยกเลิกการป้อนค่าและปิดฟอร์ม</span>
+            <div className="flex gap-1.5">
+              <Button variant="outline" size="sm" className="h-7 text-xs font-semibold" onClick={() => setDialogOpen(false)} disabled={saving}>
+                <X className="mr-1 h-3 w-3" /> F12 ยกเลิก
+              </Button>
+              <Button size="sm" className="h-7 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white" onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Save className="mr-1 h-3 w-3" />}
+                บันทึกเป้าหมาย
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Delete Dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+      <Dialog open={!!deleteProductTarget || !!deleteCustomerTarget} onOpenChange={() => { setDeleteProductTarget(null); setDeleteCustomerTarget(null) }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
-            <DialogDescription className="text-xs">
-              ต้องการลบเป้าหมายขาย <strong>{deleteTarget?.product_type}</strong> ปี <strong>{deleteTarget?.year}</strong>?
-              ข้อมูลจะหายถาวร
+            <DialogTitle className="text-xs font-bold text-rose-600">ยืนยันการลบข้อมูลเป้าหมาย</DialogTitle>
+            <DialogDescription className="text-[11px] pt-1 leading-relaxed">
+              {activeTab === "product" ? (
+                <span>ต้องการลบยอดขายเป้าหมายของประเภทสินค้า <strong>{deleteProductTarget?.product_type}</strong> หรือไม่? ข้อมูลจะถูกลบถาวร</span>
+              ) : (
+                <span>ต้องการลบยอดขายเป้าหมายรายลูกค้า <strong>{deleteCustomerTarget?.customer_no}</strong> (รุ่น {deleteCustomerTarget?.product_type}) หรือไม่? ข้อมูลจะถูกลบถาวร</span>
+              )}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDeleteTarget(null)}>ยกเลิก</Button>
-            <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
+          <DialogFooter className="pt-2">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { setDeleteProductTarget(null); setDeleteCustomerTarget(null) }}>ยกเลิก</Button>
+            <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={handleDelete}>ลบข้อมูล</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

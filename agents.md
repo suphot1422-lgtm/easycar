@@ -1,135 +1,184 @@
 # AGENTS.md - Accounting & Production Web Redesign & Modernization
 
-## Project Overview
-เราสร้างใหม่และออกแบบ UI ใหม่ให้กับระบบบัญชีและการผลิตที่มีอยู่เดิม ซึ่งมาจาก **IBM AS/400 (iSeries)** โดยตรง ระบบเดิมทำงานได้ปกติแต่ UI เก่าและล้าสมัย
+## ภาพรวมโปรเจ็ค
+เราสร้างใหม่และออกแบบ UI ใหม่ให้กับระบบบัญชีและการผลิตของบริษัท โดยมีต้นแบบมาจาก **IBM AS/400 (iSeries)** โดยตรง
 
-ภารกิจหลักของ AI Agent คือ **คัดลอก Business Logic, Workflow, และ Form Fields จากระบบ AS/400 มาสร้าง UI ใหม่ที่สวยงาม ทันสมัย** บน Next.js + FastAPI + PostgreSQL โดยใช้ **โครงสร้างเดิมที่มีอยู่** ไม่สร้างโปรเจ็คใหม่
+ภารกิจหลักของ AI Agent คือ **คัดลอก Business Logic, Workflow, และ Form Fields จาก AS/400 ต้นฉบับ มาสร้าง UI ใหม่ที่สวยงาม ทันสมัย** บน Next.js + FastAPI + PostgreSQL
 
-> **⚠️ Data Source Policy:** ข้อมูลทั้งหมดดึงมาจาก **AS/400 (iSeries) เท่านั้น** — ไม่ใช้ Legacy Firebird Database (ERP_DB.FDB) อีกต่อไป ข้อมูลจาก AS/400 จะถูก migrate และสร้างใหม่ใน **PostgreSQL** ทั้งหมด
+---
 
-## 🚨 AS/400 Golden Rules — อ่านก่อนทำทุกอย่าง
+## 🚨 กฎเหล็ก — อ่านก่อนทำทุกอย่าง ห้ามข้าม
 
-1. **AS/400 = READ-ONLY ต้นแบบเท่านั้น** — ห้ามเขียน ห้ามแก้ไข ห้าม INSERT/UPDATE/DELETE ใดๆ กลับไปที่ AS/400 เด็ดขาด
-2. **AS/400 คือต้นแบบ (Blueprint)** — ดู Field Layout, Business Logic, Workflow จาก AS/400 แล้วสร้างใหม่ใน PostgreSQL + Next.js
-3. **ห้ามอ้างอิง Firebird เด็ดขาด** — ตาราง schema โค้ด API ทุกอย่างที่เคยทำจาก Firebird ให้ถือว่า deprecated และไม่ใช้
-4. **ฐานข้อมูลของโปรแกรมใหม่คือ PostgreSQL** schema `iszdta` — ข้อมูลทั้งหมด migrate มาจาก AS/400 library `ISZDTA1`
-5. **โครงสร้างโปรเจ็คคงเดิม** — Next.js (frontend) + FastAPI (backend) + PostgreSQL ไม่เปลี่ยนแปลง
+### 1. AS/400 = READ-ONLY เท่านั้น
+- ห้ามเขียน ห้ามแก้ไข ห้าม INSERT / UPDATE / DELETE ไปที่ AS/400 **เด็ดขาด**
+- AS/400 คือ **blueprint** — ดูอย่างเดียว แล้วสร้างใหม่ใน PostgreSQL + Next.js
 
-## ไฟล์อ้างอิงสำคัญ
-* **AS/400 Schema Layout:** [as400_schema.txt](file:///c:/opSoft/as400_schema.txt) (auto-generated layout ของทุกตารางใน ISZDTA)
-* **Migration Script:** [as400/migrate_iszdta1.py](file:///c:/opSoft/as400/migrate_iszdta1.py)
-* **Legacy Screen Captures:** ดูได้ที่ http://localhost:8077/ (AS/400 web interface เดิม — เพื่อดู UI เท่านั้น)
+### 2. ทุก Field, Column, Layout ต้องมาจาก AS/400 เท่านั้น
+- **ก่อนทำหน้าไหน** ต้องอ่าน DSPF source หรือ schema ของหน้านั้นก่อนเสมอ
+- ห้ามเพิ่ม field ที่ไม่มีใน AS/400 DSPF / schema
+- ห้ามใช้ชื่อ column / label ที่ไม่ตรงกับ AS/400 ต้นฉบับ
+- ห้ามเพิ่ม button / tab ที่ไม่มีใน AS/400 Function Keys
 
-## 🗄️ Data Source & Migration
+### 3. ไม่มี Firebird / PC เดิมในโปรเจ็คนี้อีกต่อไป
+- ไฟล์ `ERP_DB.FDB`, `LOGDB.FDB` ถูกลบออกไปแล้ว — **ห้าม reference ทุกกรณี**
+- `db_schema.txt` (Firebird schema) ถูกลบแล้ว — **ห้ามใช้**
+- ตารางเก่าใน `public` schema ของ PostgreSQL (17 ตาราง เช่น `setup_vendors`, `setup_codes`) — **ห้าม reference ห้าม JOIN ห้าม query** ทิ้งไว้ให้เฉยๆ อย่าแตะ
+- **ข้อมูลทั้งหมดต้อง query จาก `iszdta` schema เท่านั้น**
 
-### 1. Primary Data Source — AS/400 (iSeries) READ-ONLY
+### 4. ฐานข้อมูลใหม่ = PostgreSQL schema `iszdta`
+- ข้อมูลทั้งหมด migrate มาจาก AS/400 library `ISZDTA1`
+- schema `iszdta` คือแหล่งข้อมูลเดียวของโปรแกรม
+
+---
+
+## 📋 ขั้นตอนบังคับก่อนทำทุกหน้า
+
+```
+ขั้นที่ 1 — อ่าน DSPF source ของหน้านั้น
+  ไฟล์อยู่ที่: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
+  สกัด: ชื่อ Record Format, columns ของ Subfile (SFL), fields ของแต่ละหน้าจอ, Function Keys
+
+ขั้นที่ 2 — อ่าน Schema ของตารางที่เกี่ยวข้อง
+  ไฟล์อยู่ที่: as400/iszdta/[TABLENAME].schema.json
+  ตรวจสอบ: field names จริง (AS/400), field types, field lengths
+
+ขั้นที่ 3 — เทียบกับ document_text.txt และ as400_schema.txt
+  ตรวจสอบ: label ภาษาไทยที่ถูกต้อง, ลำดับ fields, ลำดับ buttons
+
+  — ห้ามทำขั้นตอนใดๆ ก่อนครบ 3 ขั้นนี้ —
+```
+
+---
+
+## 🗂️ ไฟล์อ้างอิง AS/400 (ใช้เป็น Blueprint)
+
+| ไฟล์ | เนื้อหา | ใช้สำหรับ |
+|------|---------|-----------|
+| `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA (auto-generated) | ภาพรวม schema ทั้งหมด |
+| `as400/iszdta/[TABLE].schema.json` | โครงสร้าง field จาก AS/400 พร้อม PostgreSQL type mapping | Field types จริงของแต่ละตาราง |
+| `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
+| `as400/iszlib_source/APSRC/APSRC_ALL.src` | DSPF หน้าจอเจ้าหนี้ (APQ110) | Layout หน้า Creditors |
+| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | DSPF หน้าจอลูกหนี้ | Layout หน้า Debtors |
+| `as400/iszlib_source/DOCSRC/DOCSRC_ALL.src` | DSPF หน้าจอเอกสาร | Layout หน้า Documents |
+| `as400/iszlib_source/KBSRC1/KBSRC1_ALL.src` | DSPF สมุดบัญชี/stock | Layout หน้า Ledger/Stock |
+| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | DSPF ทะเบียนต่างๆ | Layout หน้า Registry |
+| `as400/iszlib_source/QTASRC/QTASRC_ALL.src` | DSPF quota/การขาย | Layout หน้า Sales |
+| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | DSPF ยานพาหนะ | Layout หน้า Vehicle |
+| `as400/prtf/*.prtf` | Print File layouts | Layout รายงาน (Report) |
+| `document_text.txt` | OCR จากหน้าจอ AS/400 (label ภาษาไทย) | ชื่อ label ภาษาไทย, ลำดับ buttons |
+| `all_main_codes_details.txt` | รหัสหลัก-รหัสย่อยทั้งหมด | Main Codes / Sub Codes reference |
+| `pt_codes.txt` | ประเภทเงินได้ (PT codes) | Withholding Tax types |
+| `layout.xlsx` | Layout mapping ของตาราง | Field mapping reference |
+| `as400/migrate_iszdta1.py` | Migration script | ดูวิธีการ migrate ข้อมูล |
+
+### วิธีอ่าน DSPF source (AS/400 Display File)
+```
+A  R SCRN01            = Record Format ชื่อ SCRN01 (= หน้าจอ/ส่วนหนึ่ง)
+A  R SCRDA01  SFL      = Subfile (รายการ scrollable เหมือน table)
+A  R SCRCT01  SFLCTL   = Subfile Control (header ของ table)
+A    VDTNM$  30A  O  5  2  = field ชื่อ VDTNM$, ขนาด 30 ตัวอักษร, แสดงที่ row 5 col 2
+A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
+```
+
+---
+
+## 🗄️ แหล่งข้อมูล AS/400 (Read-Only)
+
 | รายการ | รายละเอียด |
 |--------|------------|
-| **Host** | `192.168.2.11` (ต้องเปิด VPN ก่อน) |
+| **Host** | `192.168.2.11` (ต้องเปิด VPN) |
 | **Library หลัก** | `ISZDTA` (725 Physical Tables) |
 | **User** | `QUSER` / `QUSER` |
-| **Driver** | `IBM i Access ODBC Driver` |
-| **Mode** | READ-ONLY — ห้ามเขียนกลับเด็ดขาด |
+| **Driver** | `IBM i Access ODBC Driver` (pyodbc) |
+| **Mode** | **READ-ONLY อย่างเดียว — ห้ามเขียนกลับเด็ดขาด** |
 
-### 2. PostgreSQL — ฐานข้อมูลของโปรแกรมใหม่
+### วิธีเข้าถึง AS/400 ที่ถูกต้อง
+1. **5250 Terminal Emulator** — หน้าจอสีดำที่ user ใช้งานจริง (Session A)
+2. **ODBC (Python pyodbc)** — ต่อตรงที่ `192.168.2.11` ด้วย driver `IBM i Access ODBC Driver` สำหรับ query ข้อมูล (SELECT เท่านั้น)
+
+### ⛔ สิ่งที่ไม่ใช่ AS/400 — ห้ามสับสน
+
+> **`http://localhost:8077` ไม่ใช่ AS/400 web interface**
+> นั่นคือ **โปรแกรมเก่าบน PC (Firebird)** ที่ถูกลบทิ้งไปแล้ว
+> ห้าม reference และห้ามเข้าถึงทุกกรณี
+
+---
+
+## 🗄️ PostgreSQL — ฐานข้อมูลของโปรแกรมใหม่
+
 | Schema | ที่มา | วัตถุประสงค์ |
 |--------|-------|---------------|
-| `iszdta` | Migrate จาก AS/400 `ISZDTA1` | **ฐานข้อมูลหลักของโปรแกรม** |
-| `public` | สร้างใหม่ | Application tables (users, sessions, etc.) |
-| ~~`as400`~~ | ~~ISZLIB เก่า~~ | ~~Deprecated - ไม่ใช้~~ |
+| **`iszdta`** | Migrate จาก AS/400 `ISZDTA1` | **ฐานข้อมูลหลักของโปรแกรม — ใช้ที่นี่เท่านั้น** |
+| `public` | (เก่า — ห้ามแตะ) | ทิ้งไว้ ไม่ DROP ไม่ reference ไม่ JOIN |
 
-> ⛔ **public schema — ตารางเก่าจาก Firebird (17 ตาราง):** `setup_codes`, `setup_customers`, `setup_vendors`, `setup_products`, `setup_ar_outstanding`, `setup_ar_payments`, `setup_ap_outstanding`, `setup_ap_payments`, `setup_document_numbers`, `setup_company_tax`, `setup_frame_numbers`, `setup_opening_inventory`, `setup_sales_targets`, `setup_input_tax_outstanding`, `setup_red_plates`, `main_code_categories`, `setup_vendors`
-> — **ห้ามแตะ ห้ามดึงข้อมูลมาใช้เด็ดขาด** ทิ้งไว้อย่างนั้น ไม่ DROP ไม่ reference ไม่ JOIN
-> — ข้อมูลทั้งหมดต้อง query จาก **`iszdta` schema เท่านั้น**
+> ⛔ **`public` schema มีตารางเก่า 17 ตารางจากระบบเดิม:**
+> `setup_codes`, `setup_customers`, `setup_vendors`, `setup_products`,
+> `setup_ar_outstanding`, `setup_ap_outstanding`, `setup_ar_payments`, `setup_ap_payments`,
+> `setup_document_numbers`, `setup_company_tax`, `setup_frame_numbers`,
+> `setup_opening_inventory`, `setup_sales_targets`, `setup_input_tax_outstanding`,
+> `setup_red_plates`, `main_code_categories`, `setup_vendors`
+> **→ ห้ามแตะทุกกรณี ไม่ query ไม่ JOIN ไม่ DROP**
 
-> ❌ **Deprecated Forever:** Legacy Firebird Database (`ERP_DB.FDB`, `LOGDB.FDB`) — **ไม่ใช้แล้ว ห้าม reference เด็ดขาด**
-
-### 3. Reference Files
-* **AS/400 Schema Layout (Auto-generated):** [as400_schema.txt](file:///c:/opSoft/as400_schema.txt) — layout ทุก column ของทุกตาราง ISZDTA
-* **AS/400 Individual Table Layouts & Data:** อยู่ภายใต้ห้อง `as400/iszdta/` ประกอบไปด้วย:
-  * **`.schema.json`**: โครงสร้างฟิลด์และประเภทข้อมูลดั้งเดิมจาก AS/400 และการแมปเป็น PostgreSQL Type (เช่น [BIKCM1.schema.json](file:///c:/opSoft/as400/iszdta/BIKCM1.schema.json) และ [BIKCMY.schema.json](file:///c:/opSoft/as400/iszdta/BIKCMY.schema.json))
-  * **`.csv`**: ข้อมูลจริงที่ Dump มาจากตารางทางฝั่ง AS/400 เพื่อย้ายเข้าสู่ PostgreSQL `iszdta` schema
-* **Migration Script:** [as400/migrate_iszdta1.py](file:///c:/opSoft/as400/migrate_iszdta1.py)
-* **Main Codes & Sub Codes:** [all_main_codes_details.txt](file:///c:/opSoft/all_main_codes_details.txt)
-* **Withholding Tax Payment Types:** [pt_codes.txt](file:///c:/opSoft/pt_codes.txt)
-* **UI Screen Text Captures:** [document_text.txt](file:///c:/opSoft/document_text.txt) (OCR dump ของหน้าจอ AS/400 เดิม)
+---
 
 ## Tech Stack & Environment
+
 - **Frontend:** Next.js 15+ (App Router), TypeScript, Tailwind CSS, Shadcn/ui
-- **Backend (Back Office API):** Python 3.12+, FastAPI, SQLAlchemy 2.0+, Alembic
-- **Database:** PostgreSQL 16+
-- **Reporting & Data Processing:** Pandas, OpenPyXL (Excel), ReportLab (PDF)
+- **Backend:** Python 3.12+, FastAPI, SQLAlchemy 2.0+, Alembic
+- **Database:** PostgreSQL 16+ (schema `iszdta`)
+- **Reporting:** Pandas, OpenPyXL (Excel), ReportLab (PDF)
 - **Package Managers:** `bun` (Frontend), `poetry` (Backend)
 
 ---
 
-## 🎨 UI/UX Redesign Principles (Visual Transformation)
+## 🎨 หลักการออกแบบ UI
 
-When interpreting screen captures of the outdated web interface, the AI Agent must execute the following transformations to achieve a premium feel while maintaining high data utility:
+### ข้อบังคับ
+1. **ทุก field/column ต้องมาจาก AS/400** — ตรวจสอบจาก DSPF source หรือ schema.json ก่อนเสมอ
+2. **ชื่อ column header** ต้องตรงกับ label ใน DSPF (ภาษาอังกฤษ) และ document_text.txt (ภาษาไทย)
+3. **ลำดับ column** ต้องตรงกับลำดับ field ใน Subfile (SFL) ของ DSPF
+4. **ชื่อ button** ต้องตรงกับ Function Key ใน AS/400 (F1=..., F5=..., F12=...)
+5. **ห้ามเพิ่ม tab, section, หรือ field** ที่ไม่มีใน AS/400 ต้นฉบับ
 
-1. **Modern Aesthetic with High Data Density:**
-   - **Do not** make the UI too sparse or full of unnecessary whitespace (accounting users need to see data at a glance).
-   - Use **Shadcn/ui** components with tight padding (`p-2`, `space-y-2`) and clean corporate typography.
-   - Replace old, ugly HTML tables with polished, hover-effect tables featuring **Sticky Headers** for long financial/production lists.
+### แนวทาง Visual
+- ใช้ **Shadcn/ui** components — tight padding (`p-2`, `space-y-2`)
+- ตัวเลขบัญชีทุกตัวต้องใช้ `font-mono` และ `text-right`
+- ตัวเลขต้องมี thousand separator และทศนิยมที่ถูกต้อง เช่น `929,150.00`
+- Status badge ใช้ Shadcn `<Badge>` — สีเขียวสำหรับ Active, สีแดงสำหรับ Inactive
+- Table ทุกตัวต้องมี sticky header และ hover effect
 
-2. **Visual Hierarchy & Premium Components:**
-   - Implement clean corporate light/dark themes.
-   - Status indicators (e.g., Pending, Approved, Void, Active) must use subtle, professional badging via Shadcn `<Badge variant="outline">`. **Never use raw, bright, or neon text colors from the old system.**
-
-3. **Financial Data Formatting:**
-   - All accounting metrics, costs, and production numbers must use a **Monospace Font** (`font-mono`) and be **Right-Aligned** (`text-right`) to prevent misalignment.
-   - Numbers must be strictly formatted with thousand separators and exact decimals (e.g., `929,150.00`).
-
-### 🛠️ UI Transformation Blueprint for AI:
-
+### ตัวอย่าง Component มาตรฐาน
 ```tsx
-// ALWAYS transform ugly legacy web captures into clean, component-based professional layouts
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowDownToLine, FileSpreadsheet } from "lucide-react";
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-export default function RedesignedProductionReport() {
-  return (
-    <Card className="w-full border-none shadow-sm bg-background">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
-        <div>
-          <CardTitle className="text-lg font-semibold tracking-tight">Production Audit Ledger</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">Transformed from legacy web ledger view</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-8 text-xs font-medium">
-            <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Export Excel
-          </Button>
-          <Button size="sm" className="h-8 text-xs font-medium">
-            <ArrowDownToLine className="mr-1.5 h-3.5 w-3.5" /> Export PDF
-          </Button>
-        </div>
-      </CardHeader>
-      
-      <CardContent className="pt-4">
-        <Table className="text-xs">
-          <TableHeader className="bg-muted/50 sticky top-0"> {/* Sticky Header applied */}
-            <TableRow>
-              <TableHead className="font-semibold">Voucher No.</TableHead>
-              <TableHead className="font-semibold">Product Description</TableHead>
-              <TableHead className="font-semibold text-center">Status</TableHead>
-              <TableHead className="font-semibold text-right">Total Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow className="hover:bg-muted/30 transition-colors"> {/* Hover effect applied */}
-              <TableCell className="font-mono font-medium">VO-2026-00412</TableCell>
-              <TableCell className="text-muted-foreground">Premium Vegetable Core Tablets</TableCell>
-              <TableCell className="text-center">
-                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-none text-[10px] font-semibold">APPROVED</Badge>
-              </TableCell>
-              <TableCell className="text-right font-mono font-semibold text-foreground">929,150.00</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-}
+// List page pattern (ตาม AS/400 Subfile)
+<Table>
+  <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
+    <TableRow>
+      {/* columns ตรงตาม DSPF SFL fields — เรียงลำดับตาม AS/400 */}
+      <TableHead className="font-semibold">ชื่อ Column ตาม AS/400</TableHead>
+    </TableRow>
+  </TableHeader>
+  <TableBody>
+    <TableRow className="cursor-pointer hover:bg-muted/40 transition-colors border-b">
+      <TableCell className="font-mono text-xs">ข้อมูล</TableCell>
+    </TableRow>
+  </TableBody>
+</Table>
+
+// Footer buttons — ตาม AS/400 Function Keys
+<div className="flex items-center gap-2">
+  <Button variant="outline" size="sm" className="h-7 text-xs" disabled={!selectedItem}>
+    แก้ไข  {/* ตรงกับ F5 หรือ Function Key ใน AS/400 */}
+  </Button>
+  <Button size="sm" className="h-7 text-xs">
+    เพิ่ม   {/* ตรงกับ Function Key เพิ่มข้อมูล */}
+  </Button>
+  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive" disabled={!selectedItem}>
+    ลบ     {/* ตรงกับ Function Key ลบ */}
+  </Button>
+</div>
+```

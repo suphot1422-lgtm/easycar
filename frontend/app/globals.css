@@ -27,14 +27,14 @@
 }
 
 :root {
-  /* Sidebar tokens */
-  --sidebar-bg:        hsl(220 30% 12%);
-  --sidebar-fg:        hsl(220 15% 85%);
-  --sidebar-accent:    hsl(220 25% 18%);
-  --sidebar-accent-fg: hsl(220 15% 95%);
+  /* Sidebar tokens — Light / White */
+  --sidebar-bg:        hsl(0 0% 100%);
+  --sidebar-fg:        hsl(220 25% 18%);
+  --sidebar-accent:    hsl(220 15% 94%);
+  --sidebar-accent-fg: hsl(220 30% 10%);
   --sidebar-muted:     hsl(220 15% 55%);
-  --sidebar-border:    hsl(220 20% 20%);
-  --sidebar-brand:     hsl(220 65% 55%);
+  --sidebar-border:    hsl(220 15% 88%);
+  --sidebar-brand:     hsl(220 65% 50%);
 
   /* Layout */
   --sidebar-width: 260px;

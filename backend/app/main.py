@@ -18,6 +18,9 @@ from app.api.reports import router as reports_router
 from app.api.iszdta_codes import router as iszdta_codes_router   # ✅ ISZDTA source
 from app.api.iszdta_vendors import router as iszdta_vendors_router # ✅ ISZDTA source
 from app.api.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports — Lstset
+from app.api.ssm111 import router as ssm111_router             # ✅ SSM111 — Document Numbers
+from app.api.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
+from app.api.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
 from app.schemas import HealthResponse
 
 
@@ -60,6 +63,9 @@ app.include_router(reports_router,    prefix="/api/v1")
 app.include_router(iszdta_codes_router, prefix="/api/v1")
 app.include_router(iszdta_vendors_router, prefix="/api/v1")
 app.include_router(ssr_reports_router)                         # ✅ prefix built-in: /api/v1/reports
+app.include_router(ssm111_router)                              # ✅ prefix built-in: /api/v1/ssm111
+app.include_router(ssm120_router)                              # ✅ prefix built-in: /api/v1/ssm120
+app.include_router(ssm130_router)                              # ✅ prefix built-in: /api/v1/ssm130
 
 
 
