@@ -90,6 +90,15 @@ export function SubCodeDialog({
     }
   }
 
+  const handleBlurValue2 = () => {
+    if (form.value2 && form.value2.trim() !== "") {
+      const n = parseFloat(form.value2)
+      if (!isNaN(n)) {
+        setForm(f => ({ ...f, value2: n.toFixed(4) }))
+      }
+    }
+  }
+
   const setField = (field: keyof FormData) =>
     (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm(f => ({ ...f, [field]: e.target.value }))
@@ -211,10 +220,10 @@ export function SubCodeDialog({
                 id="subcode-va2cde"
                 value={form.value2}
                 onChange={setField("value2")}
+                onBlur={handleBlurValue2}
                 placeholder="0.0000"
                 className="font-mono h-8 text-xs text-right"
-                type="number"
-                step="0.0001"
+                type="text"
               />
             </div>
           </div>
