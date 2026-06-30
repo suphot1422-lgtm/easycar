@@ -37,7 +37,7 @@ function fmtValue1(val: string | null | undefined): string {
 function fmtValue2(val: string | null | undefined): string {
   if (!val || val.trim() === "" || val === "0") return ""
   const n = parseFloat(val)
-  return isNaN(n) ? val : n.toFixed(4)
+  return isNaN(n) ? val : n.toFixed(3)
 }
 
 export function SubCodesPanel({

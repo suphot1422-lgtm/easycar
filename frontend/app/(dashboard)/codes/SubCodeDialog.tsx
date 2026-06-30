@@ -57,7 +57,7 @@ export function SubCodeDialog({
           thai_name: editTarget.thai_name?.trim() || "",
           eng_name: editTarget.eng_name?.trim() || "",
           value1: editTarget.value1 && editTarget.value1 !== "0" ? editTarget.value1 : "",
-          value2: editTarget.value2 && editTarget.value2 !== "0" ? editTarget.value2 : "",
+          value2: editTarget.value2 && editTarget.value2 !== "0" ? parseFloat(editTarget.value2).toFixed(3) : "",
           account1: editTarget.account1?.trim() || "",
           abbreviation: editTarget.abbreviation?.trim() || "",
           status: (editTarget.status as "A" | "I") || "A",
@@ -211,10 +211,10 @@ export function SubCodeDialog({
                 id="subcode-va2cde"
                 value={form.value2}
                 onChange={setField("value2")}
-                placeholder="0.0000"
+                placeholder="0.000"
                 className="font-mono h-8 text-xs text-right"
                 type="number"
-                step="0.0001"
+                step="0.001"
               />
             </div>
           </div>
