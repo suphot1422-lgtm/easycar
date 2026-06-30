@@ -49,7 +49,7 @@ export default function SSM170Page() {
   const [form, setForm] = useState<Partial<OpeningInventory>>(emptyForm())
   const [error, setError] = useState("")
   
-  const PAGE_SIZE = 30
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -154,8 +154,8 @@ export default function SSM170Page() {
   const grandTotal = items.reduce((s, i) => s + i.total_amt, 0)
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col h-full bg-background overflow-hidden space-y-2 pb-1">
+      <div className="flex items-center gap-2 shrink-0">
         <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
         </Link>
@@ -165,8 +165,8 @@ export default function SSM170Page() {
         <span className="text-xs font-medium">กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง</span>
       </div>
 
-      <Card className="border-none shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b">
+      <Card className="border-none shadow-sm flex-1 flex flex-col overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 border-b shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
               <Warehouse className="h-4.5 w-4.5 text-orange-500" />
@@ -181,8 +181,8 @@ export default function SSM170Page() {
           </Button>
         </CardHeader>
 
-        <CardContent className="pt-3 space-y-3">
-          <div className="flex gap-2 flex-wrap">
+        <CardContent className="pt-2 flex-1 flex flex-col overflow-hidden space-y-2">
+          <div className="flex gap-2 flex-wrap shrink-0">
             <div className="relative flex-1 min-w-[180px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input placeholder="ค้นหารหัส/ชื่อสินค้า..." className="pl-8 h-8 text-xs" value={search}
@@ -194,7 +194,7 @@ export default function SSM170Page() {
               onChange={e => { setWhsFilter(e.target.value); setPage(1) }} />
           </div>
 
-          <div className="rounded-md border overflow-auto max-h-[500px]">
+          <div className="rounded-md border flex-1 overflow-auto">
             <Table className="text-xs">
               <TableHeader className="bg-muted sticky top-0 z-10">
                 <TableRow className="hover:bg-transparent">
@@ -261,7 +261,7 @@ export default function SSM170Page() {
           </div>
 
           {/* Footer Bar showing shortcuts & pagination */}
-          <div className="flex items-center justify-between border-t pt-2 mt-1">
+          <div className="flex items-center justify-between border-t pt-2 shrink-0">
             {/* Shortcuts Panel */}
             <div className="flex items-center gap-1.5">
               <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold" onClick={openAdd}>

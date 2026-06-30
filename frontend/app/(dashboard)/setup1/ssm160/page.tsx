@@ -104,7 +104,7 @@ export default function SSM160Page() {
   const [customerForm, setCustomerForm] = useState<Partial<CustomerTarget>>(emptyCustomerForm())
   const [error, setError] = useState("")
 
-  const PAGE_SIZE = 20
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -298,9 +298,9 @@ export default function SSM160Page() {
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full bg-background overflow-hidden space-y-2 pb-1">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <Link href="/dashboard" className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="h-3 w-3" /> หน้าหลัก
         </Link>
@@ -310,7 +310,7 @@ export default function SSM160Page() {
         <span className="text-[11px] font-medium text-foreground">เป้าหมายขาย (SSM160)</span>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 shrink-0">
         <button
           onClick={() => handleTabChange("product")}
           className={cn(
@@ -335,8 +335,8 @@ export default function SSM160Page() {
         </button>
       </div>
 
-      <Card className="border shadow-sm bg-white">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b p-4">
+      <Card className="border shadow-sm bg-white flex-1 flex flex-col overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b p-4 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
               <Target className="h-4 w-4 text-purple-600" />
@@ -360,9 +360,9 @@ export default function SSM160Page() {
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 space-y-3">
+        <CardContent className="p-4 flex-1 flex flex-col overflow-hidden space-y-3">
           {/* Filters */}
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <div className="relative flex-1 max-w-xs">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
@@ -381,7 +381,7 @@ export default function SSM160Page() {
           </div>
 
           {/* Table */}
-          <div className="rounded-md border overflow-x-auto bg-white">
+          <div className="rounded-md border flex-1 overflow-auto bg-white">
             {activeTab === "product" ? (
               <Table className="text-xs">
                 <TableHeader className="bg-muted/40 sticky top-0">

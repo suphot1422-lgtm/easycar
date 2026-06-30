@@ -49,7 +49,7 @@ export default function SSM200Page() {
   const [form, setForm] = useState<Partial<ArOutstanding>>(emptyForm())
   const [error, setError] = useState("")
   const [selected, setSelected] = useState<ArOutstanding | null>(null)
-  const PAGE_SIZE = 30
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)

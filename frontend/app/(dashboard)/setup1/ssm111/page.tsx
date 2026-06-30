@@ -38,7 +38,7 @@ interface DocNumberListResponse {
 }
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 20
+const PAGE_SIZE = 12
 
 // ชื่อเดือนภาษาไทย (ตาม AS/400 column header)
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]

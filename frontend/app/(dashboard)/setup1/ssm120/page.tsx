@@ -61,7 +61,7 @@ interface ListResponse<T> {
 }
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 20
+const PAGE_SIZE = 12
 
 const PT_CODES = [
   { code: "01", name: "ค่าจ้าง (Wage)" },

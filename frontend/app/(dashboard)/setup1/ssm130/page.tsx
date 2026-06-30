@@ -81,7 +81,7 @@ interface ProductListResponse {
 }
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 20
+const PAGE_SIZE = 12
 
 function rowKey(r: ProductRow) {
   return `${r.company}|${r.item_no}`
@@ -509,7 +509,7 @@ export default function SSM130Page() {
   const maxPages = Math.ceil(total / PAGE_SIZE) || 1
 
   return (
-    <div className="flex flex-col h-full bg-background text-foreground text-xs space-y-4">
+    <div className="flex flex-col h-full bg-background text-foreground text-xs space-y-4 overflow-hidden">
       {/* Header Panel */}
       <div className="flex items-center justify-between border-b pb-2 bg-white/60 backdrop-blur-md sticky top-0 z-10">
         <div>
@@ -599,7 +599,7 @@ export default function SSM130Page() {
 
       {/* Main Table Screen Layout */}
       <div className="flex-1 border rounded-lg overflow-hidden bg-white/70 shadow-sm flex flex-col min-h-[300px]">
-        <div className="flex-1 overflow-y-auto max-h-[50vh]">
+        <div className="flex-1 overflow-y-auto">
           <Table>
             <TableHeader className="sticky top-0 bg-slate-100/90 backdrop-blur-sm z-10">
               <TableRow className="hover:bg-transparent">

@@ -50,7 +50,7 @@ export default function SSM250Page() {
   const [form, setForm] = useState<Partial<InputTax>>(emptyForm())
   const [error, setError] = useState("")
   const [selected, setSelected] = useState<InputTax | null>(null)
-  const PAGE_SIZE = 30
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)

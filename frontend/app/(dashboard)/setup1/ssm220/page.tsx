@@ -48,7 +48,7 @@ export default function SSM220Page() {
   const [form, setForm] = useState<Partial<ApOutstanding>>(emptyForm())
   const [error, setError] = useState("")
   const [selected, setSelected] = useState<ApOutstanding | null>(null)
-  const PAGE_SIZE = 30
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)

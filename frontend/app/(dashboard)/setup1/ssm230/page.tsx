@@ -49,7 +49,7 @@ export default function SSM230Page() {
   const [form, setForm] = useState<Partial<ApPayment>>(emptyForm())
   const [error, setError] = useState("")
   const [selected, setSelected] = useState<ApPayment | null>(null)
-  const PAGE_SIZE = 30
+  const PAGE_SIZE = 12
 
   const fetchData = useCallback(async () => {
     setLoading(true)
