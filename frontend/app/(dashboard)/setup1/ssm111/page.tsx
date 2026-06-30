@@ -329,15 +329,15 @@ export default function SSM111Page() {
         <Table>
           <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
             <TableRow className="border-b hover:bg-transparent">
-              <TableHead className="w-6 text-[10px]"></TableHead>
-              <TableHead className="w-14 font-semibold text-[11px]">บริษัท</TableHead>
-              <TableHead className="w-14 font-semibold text-[11px]">สาขา</TableHead>
-              <TableHead className="w-20 font-semibold text-[11px]">รหัสเอกสาร</TableHead>
-              <TableHead className="w-10 font-semibold text-[11px] text-center">ปี</TableHead>
+              <TableHead className="w-6 px-1 text-[10px]"></TableHead>
+              <TableHead className="w-12 px-1 text-center font-semibold text-[11px]">บริษัท</TableHead>
+              <TableHead className="w-12 px-1 text-center font-semibold text-[11px]">สาขา</TableHead>
+              <TableHead className="w-16 px-1 text-center font-semibold text-[11px]">รหัสเอกสาร</TableHead>
+              <TableHead className="w-10 px-1 text-center font-semibold text-[11px]">ปี</TableHead>
               {MONTHS.map((m, i) => (
-                <TableHead key={i} className="w-14 text-right font-semibold text-[11px]">{m}</TableHead>
+                <TableHead key={i} className="w-[52px] px-1 text-right font-semibold text-[10px]">{m}</TableHead>
               ))}
-              <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
+              <TableHead className="w-16 px-1 text-center font-semibold text-[11px]">สถานะ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -376,26 +376,26 @@ export default function SSM111Page() {
                       {isSelected ? "▶" : ""}
                     </TableCell>
                     {/* CMPNB1 */}
-                    <TableCell className={cn("font-mono font-bold text-xs py-1.5 px-2", isSelected ? "text-primary-foreground" : "text-primary")}>
+                    <TableCell className={cn("font-mono font-bold text-[11px] py-1 px-1.5 text-center", isSelected ? "text-primary-foreground" : "text-primary")}>
                       {item.company}
                     </TableCell>
                     {/* BRNNB1 */}
-                    <TableCell className={cn("font-mono text-xs py-1.5 px-2", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                    <TableCell className={cn("font-mono text-[11px] py-1 px-1.5 text-center", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
                       {item.branch || "—"}
                     </TableCell>
                     {/* DCDNB1 */}
-                    <TableCell className={cn("font-mono font-semibold text-xs py-1.5 tracking-widest", isSelected ? "text-primary-foreground" : "")}>
+                    <TableCell className={cn("font-mono font-semibold text-[11px] py-1 px-1.5 text-center tracking-widest", isSelected ? "text-primary-foreground" : "")}>
                       {item.doc_code}
                     </TableCell>
                     {/* YARNB1 */}
-                    <TableCell className={cn("font-mono text-xs py-1.5 text-center", isSelected ? "text-primary-foreground" : "")}>
+                    <TableCell className={cn("font-mono text-[11px] py-1 px-1.5 text-center", isSelected ? "text-primary-foreground" : "")}>
                       {item.year === 0 ? "—" : String(item.year).padStart(2, "0")}
                     </TableCell>
                     {/* N01–N12 */}
                     {MONTH_KEYS.map(key => {
                       const val = (item as any)[key] as number
                       return (
-                        <TableCell key={key} className={cn("font-mono text-xs py-1.5 text-right pr-2",
+                        <TableCell key={key} className={cn("font-mono text-[10px] py-1 px-1 text-right",
                           isSelected ? "text-primary-foreground" : val > 0 ? "" : "text-muted-foreground/40"
                         )}>
                           {val > 0 ? val.toLocaleString() : "—"}
@@ -403,10 +403,10 @@ export default function SSM111Page() {
                       )
                     })}
                     {/* STSNB1 */}
-                    <TableCell className="text-center py-1.5">
+                    <TableCell className="text-center py-1 px-1.5">
                       <Badge
                         variant={item.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
-                        className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}
+                        className={cn("text-[9px] px-1 py-0 h-4", isSelected ? "border-primary-foreground/40 text-primary-foreground" : "")}
                       >
                         {item.status === "A" ? "Active" : "Inactive"}
                       </Badge>
