@@ -58,14 +58,26 @@ interface SSM111DialogProps {
   onSuccess: () => void
 }
 
-const EMPTY_FORM: Omit<DocNumberRow, ""> = {
+interface FormData {
+  status: string
+  company: string
+  branch: string
+  doc_code: string
+  year: number
+  n01: string; n02: string; n03: string; n04: string
+  n05: string; n06: string; n07: string; n08: string
+  n09: string; n10: string; n11: string; n12: string
+}
+
+const EMPTY_FORM: FormData = {
   status: "A", company: "", branch: "", doc_code: "", year: 0,
-  n01:0, n02:0, n03:0, n04:0, n05:0, n06:0,
-  n07:0, n08:0, n09:0, n10:0, n11:0, n12:0,
+  n01:"000000", n02:"000000", n03:"000000", n04:"000000", n05:"000000", n06:"000000",
+  n07:"000000", n08:"000000", n09:"000000", n10:"000000", n11:"000000", n12:"000000",
 }
 
 function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111DialogProps) {
-  const [form, setForm] = useState<DocNumberRow>({ ...EMPTY_FORM })
+  // Use a string-based typed form state for editing month inputs
+  const [form, setForm] = useState<FormData>({ ...EMPTY_FORM })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isEdit = !!editTarget
@@ -73,28 +85,57 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
   useEffect(() => {
     if (open) {
       setError(null)
-      setForm(editTarget ? { ...editTarget } : { ...EMPTY_FORM })
+      if (editTarget) {
+        const loadedForm = { ...editTarget } as any
+        MONTH_KEYS.forEach(key => {
+          const val = loadedForm[key] || 0
+          loadedForm[key] = String(val).padStart(6, '0')
+        })
+        setForm(loadedForm as FormData)
+      } else {
+        setForm({ ...EMPTY_FORM })
+      }
     }
   }, [open, editTarget])
 
-  const set = (field: keyof DocNumberRow) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const set = (field: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.type === "number" ? Number(e.target.value) : e.target.value
     setForm(f => ({ ...f, [field]: val }))
   }
 
+  const setMonthField = (field: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Only allow digits up to 6 characters
+    const val = e.target.value.replace(/\D/g, "").slice(0, 6)
+    setForm(f => ({ ...f, [field]: val }))
+  }
+
+  const handleBlurMonth = (field: keyof FormData) => () => {
+    setForm(f => {
+      const val = String(f[field] || "")
+      const padded = val.padStart(6, '0')
+      return { ...f, [field]: padded }
+    })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.company.trim()) return setError("กรุณาระบุรหัสบริษัท (CMPNB1)")
-    if (!form.doc_code.trim()) return setError("กรุณาระบุรหัสเอกสาร (DCDNB1)")
+    if (!form.company?.trim()) return setError("กรุณาระบุรหัสบริษัท (CMPNB1)")
+    if (!form.doc_code?.trim()) return setError("กรุณาระบุรหัสเอกสาร (DCDNB1)")
     setSaving(true); setError(null)
     try {
+      // Coerce month string values back to integers for backend payload
+      const payload = { ...form } as any
+      MONTH_KEYS.forEach(key => {
+        payload[key] = parseInt(payload[key] || "0", 10)
+      })
+
       const url = isEdit
-        ? `${API}/api/v1/ssm111/${encodeURIComponent(form.company)}/${encodeURIComponent(form.branch)}/${encodeURIComponent(form.doc_code)}/${form.year}`
+        ? `${API}/api/v1/ssm111/${encodeURIComponent(payload.company)}/${encodeURIComponent(payload.branch)}/${encodeURIComponent(payload.doc_code)}/${payload.year}`
         : `${API}/api/v1/ssm111`
       const resp = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       })
       if (!resp.ok) {
         const d = await resp.json().catch(() => ({}))
@@ -185,9 +226,11 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
               {MONTH_KEYS.map((key, i) => (
                 <div key={key} className="space-y-0.5">
                   <label className="text-[10px] text-muted-foreground font-medium">{MONTHS[i]}</label>
-                  <Input id={`ssm111-${key}`} type="number" value={(form as any)[key]}
-                    onChange={set(key as keyof DocNumberRow)}
-                    className="font-mono h-7 text-xs text-right px-1.5" min={0} max={999999} />
+                  <Input id={`ssm111-${key}`} type="text" value={(form as any)[key]}
+                    onChange={setMonthField(key as keyof FormData)}
+                    onBlur={handleBlurMonth(key as keyof FormData)}
+                    maxLength={6}
+                    className="font-mono h-7 text-xs text-right px-1.5" />
                 </div>
               ))}
             </div>
@@ -396,9 +439,9 @@ export default function SSM111Page() {
                       const val = (item as any)[key] as number
                       return (
                         <TableCell key={key} className={cn("font-mono text-[10px] py-1 px-1 text-right",
-                          isSelected ? "text-primary-foreground" : val > 0 ? "" : "text-muted-foreground/40"
+                          isSelected ? "text-primary-foreground" : ""
                         )}>
-                          {val > 0 ? val.toLocaleString() : "—"}
+                          {String(val || 0).padStart(6, "0")}
                         </TableCell>
                       )
                     })}
