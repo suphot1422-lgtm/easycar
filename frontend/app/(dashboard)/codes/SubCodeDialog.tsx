@@ -57,7 +57,7 @@ export function SubCodeDialog({
           thai_name: editTarget.thai_name?.trim() || "",
           eng_name: editTarget.eng_name?.trim() || "",
           value1: editTarget.value1 && editTarget.value1 !== "0" ? editTarget.value1 : "",
-          value2: editTarget.value2 && editTarget.value2 !== "0" ? parseFloat(editTarget.value2).toFixed(3) : "",
+          value2: editTarget.value2 && editTarget.value2 !== "0" ? parseFloat(editTarget.value2).toFixed(4) : "",
           account1: editTarget.account1?.trim() || "",
           abbreviation: editTarget.abbreviation?.trim() || "",
           status: (editTarget.status as "A" | "I") || "A",
@@ -204,17 +204,17 @@ export function SubCodeDialog({
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-foreground">
-                ทศนิยม 3 ตำแหน่ง
+                ทศนิยม 4 ตำแหน่ง
                 <span className="text-[10px] text-muted-foreground font-normal ml-1">(VA2CDE)</span>
               </label>
               <Input
                 id="subcode-va2cde"
                 value={form.value2}
                 onChange={setField("value2")}
-                placeholder="0.000"
+                placeholder="0.0000"
                 className="font-mono h-8 text-xs text-right"
                 type="number"
-                step="0.001"
+                step="0.0001"
               />
             </div>
           </div>

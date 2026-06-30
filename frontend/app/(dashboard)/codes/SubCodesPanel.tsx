@@ -37,7 +37,7 @@ function fmtValue1(val: string | null | undefined): string {
 function fmtValue2(val: string | null | undefined): string {
   if (!val || val.trim() === "" || val === "0") return ""
   const n = parseFloat(val)
-  return isNaN(n) ? val : n.toFixed(3)
+  return isNaN(n) ? val : n.toFixed(4)
 }
 
 export function SubCodesPanel({
@@ -218,7 +218,7 @@ export function SubCodesPanel({
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาไทย</TableHead>
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาอังกฤษ</TableHead>
               <TableHead className="w-28 text-right font-semibold text-[11px]">ไม่มีทศนิยม</TableHead>
-              <TableHead className="w-32 text-right font-semibold text-[11px]">ทศนิยม 3 ตำแหน่ง</TableHead>
+              <TableHead className="w-32 text-right font-semibold text-[11px]">ทศนิยม 4 ตำแหน่ง</TableHead>
               <TableHead className="w-24 font-semibold text-[11px]">รหัสบัญชี</TableHead>
               <TableHead className="w-20 font-semibold text-[11px]">อักษรย่อ</TableHead>
               <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
