@@ -300,8 +300,11 @@ class SetupArOutstandingListResponse(BaseModel):
 class SetupArPaymentBase(BaseModel):
     company: str = Field(..., max_length=2, description="รหัสบริษัท CMPAM2")
     branch: str = Field(..., max_length=2, description="รหัสสาขา BRNAM2")
-    cust_no: Optional[str] = Field(None, max_length=7, description="รหัสลูกค้า CNOAM2")
+    year_as400: int = Field(..., description="ปี YARAM2")
+    doc_type: str = Field(..., max_length=3, description="ประเภทใบรับเงิน RDCAM2")
     doc_no: str = Field(..., max_length=30, description="เลขที่ใบรับเงิน RDNAM2")
+    seq: int = Field(0, description="ลำดับที่ใบรับเงิน RSQAM2")
+    cust_no: Optional[str] = Field(None, max_length=7, description="รหัสลูกค้า CNOAM2")
     pay_date: Optional[datetime] = Field(None, description="วันที่รับชำระ (RDTAM2)")
     pay_method: Optional[str] = Field(None, max_length=1, description="วิธีชำระ 1-char code (PAYAM2)")
     pay_amt: float = Field(0.0, description="ยอดรับชำระ AMTAM2")
@@ -309,6 +312,9 @@ class SetupArPaymentBase(BaseModel):
     bank_code: Optional[str] = Field(None, max_length=3, description="รหัสธนาคาร BNKAM2")
     cheque_no: Optional[str] = Field(None, max_length=20, description="เลขที่เช็ค SERAM2")
     note: Optional[str] = Field(None, max_length=8, description="หมายเหตุ NTEAM2")
+    orig_doc_type: Optional[str] = Field(None, max_length=3, description="ประเภท AR DCDAM2")
+    orig_doc_no_n: Optional[int] = Field(None, description="เลขที่ AR DNOAM2")
+    orig_seq: Optional[int] = Field(None, description="ลำดับที่รายการ SEQAM2")
     status: Optional[str] = Field("A", max_length=1)
 
     @field_validator("doc_no", "cust_no", "bank_code", "cheque_no", "note", mode="before")
@@ -334,6 +340,12 @@ class SetupArPaymentUpdate(BaseModel):
 class SetupArPaymentResponse(SetupArPaymentBase):
     # Composite str id from model property
     id: str
+    doc_type: str
+    pay_doc_no: str
+    seq: int
+    orig_doc_type: Optional[str] = None
+    orig_doc_no_n: Optional[int] = None
+    orig_seq: Optional[int] = None
     # Raw YYMMDD date fields from AS/400
     pay_date: Optional[datetime] = None
     status: Optional[str] = None

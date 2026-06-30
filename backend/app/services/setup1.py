@@ -423,19 +423,30 @@ def get_ar_payment(db: Session, id: int) -> SetupArPayment | None:
 
 
 def create_ar_payment(db: Session, data: SetupArPaymentCreate, user: str = "SYSTEM") -> SetupArPayment:
+    rec_date_n = 0
+    if data.pay_date:
+        rec_date_n = int(data.pay_date.strftime("%y%m%d"))
+
     # Only map actual BIKAM2 columns
     obj = SetupArPayment(
         company=data.company,
         branch=data.branch,
-        cust_no=data.cust_no,
+        year_as400=data.year_as400,
+        doc_type=data.doc_type,
         pay_doc_no_n=data.doc_no,
+        seq=data.seq,
+        cust_no=data.cust_no,
+        rec_date_n=rec_date_n,
         pay_method=data.pay_method,
         pay_amt=data.pay_amt,
         adj_amt=data.adj_amt,
         bank_code=data.bank_code,
         cheque_no=data.cheque_no,
         note=data.note,
-        status=data.status,
+        orig_doc_type=data.orig_doc_type,
+        orig_doc_no_n=data.orig_doc_no_n,
+        orig_seq=data.orig_seq,
+        status=data.status or "A",
     )
     db.add(obj)
     db.commit()
