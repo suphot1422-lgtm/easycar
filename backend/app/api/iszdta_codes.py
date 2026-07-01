@@ -169,3 +169,119 @@ def get_sub_code(main_code: str, sub_code: str, db: Session = Depends(get_db)):
         "value2":       float(row.value2) if row.value2 is not None else 0.0,
         "abbreviation": _strip(row.abbreviation),
     }
+
+
+# ─── SSM110: CIDCDE-based endpoints (ตรงตาม AS/400 hierarchy) ────────────────
+# CIDCDE = Coding I.D. (2 chars) = กลุ่มรหัสหลัก
+# CNOCDE = Code No = รหัสย่อยภายในกลุ่ม
+
+@router.get("/groups", summary="SSM110 - รายการ Coding I.D. ทั้งหมด (CIDCDE)")
+def list_coding_ids(
+    search: str | None = Query(None, description="ค้นหาด้วยรหัสหรือชื่อ"),
+    db: Session = Depends(get_db),
+):
+    """
+    ดึง distinct CIDCDE จาก iszdta.BIKCDE (header rows ที่ CNOCDE = '')
+    ใช้โดย SSM110 หน้ารายการ SCRSD1
+    """
+    sql = text("""
+        SELECT
+            TRIM("CIDCDE")  AS cid,
+            TRIM("ENMCDE")  AS eng_name,
+            TRIM("TNMCDE")  AS thai_name,
+            TRIM("ABBCDE")  AS abbreviation,
+            TRIM("STSCDE")  AS status
+        FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") != ''
+          AND TRIM("CNOCDE") = ''
+        ORDER BY TRIM("CIDCDE")
+    """)
+    rows = db.execute(sql).fetchall()
+
+    items = []
+    for r in rows:
+        cid = _strip(r.cid)
+        eng = _strip(r.eng_name)
+        thai = _strip(r.thai_name)
+        if search:
+            s = search.upper()
+            if s not in cid.upper() and s not in eng.upper() and s not in thai.upper():
+                continue
+        items.append({
+            "cid":          cid,
+            "eng_name":     eng,
+            "thai_name":    thai,
+            "abbreviation": _strip(r.abbreviation),
+            "status":       _strip(r.status),
+        })
+
+    return {"total": len(items), "items": items}
+
+
+@router.get("/groups/{cid}", summary="SSM110 - รายการรหัสย่อย ของ Coding I.D. (SCRRCD subfile)")
+def list_cid_sub_codes(
+    cid: str,
+    search: str | None = Query(None),
+    status: str | None = Query(None, description="A=Active, I=Inactive"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """
+    ดึง Sub Codes ของ CIDCDE (rows ที่ CNOCDE != '')
+    ใช้โดย SSM110 SCRRCD subfile (ตาราง Sub Codes ด้านขวา)
+    """
+    offset = (page - 1) * page_size
+    cid_upper = cid.strip().upper()
+    params: dict = {"cid": cid_upper}
+
+    count_sql = text("""
+        SELECT COUNT(*) FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") != ''
+    """)
+    total = db.execute(count_sql, params).scalar()
+
+    data_sql = text("""
+        SELECT
+            TRIM("STSCDE")  AS status,
+            TRIM("CIDCDE")  AS cid,
+            TRIM("CNOCDE")  AS code_no,
+            TRIM("ENMCDE")  AS eng_name,
+            TRIM("TNMCDE")  AS thai_name,
+            "VA1CDE"        AS value1,
+            "VA2CDE"        AS value2,
+            TRIM("ABBCDE")  AS abbreviation
+        FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") != ''
+        ORDER BY TRIM("CNOCDE")
+        LIMIT :limit OFFSET :offset
+    """)
+    params["limit"] = page_size
+    params["offset"] = offset
+    rows = db.execute(data_sql, params).fetchall()
+
+    items = []
+    for r in rows:
+        item = {
+            "status":       _strip(r.status),
+            "cid":          _strip(r.cid),
+            "code_no":      _strip(r.code_no),
+            "eng_name":     _strip(r.eng_name),
+            "thai_name":    _strip(r.thai_name),
+            "value1":       float(r.value1) if r.value1 is not None else 0,
+            "value2":       float(r.value2) if r.value2 is not None else 0.0,
+            "abbreviation": _strip(r.abbreviation),
+        }
+        if search:
+            s = search.upper()
+            if not any(s in str(v).upper() for v in [item["code_no"], item["eng_name"], item["thai_name"]]):
+                continue
+        items.append(item)
+
+    return {
+        "cid":       cid_upper,
+        "total":     total,
+        "page":      page,
+        "page_size": page_size,
+        "items":     items,
+    }
