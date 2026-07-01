@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
@@ -10,12 +10,12 @@ import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
-// AS/400 A/R Detail Record Types (เธ•เธฒเธก DSPF SSM210)
+// AS/400 A/R Detail Record Types (ตาม DSPF SSM210)
 const DOC_TYPES = [
   { code: "01", label: "Debit Note Adjust Unit Price" },
   { code: "02", label: "Debit Note Adjust A/R Amount" },
   { code: "03", label: "Debit Note Adjust C/N Goods Return" },
-  { code: "04", label: "เธฃเธฑเธเน€เธเธดเธเธเธฒเธเธเธฒเธฃเธเธฒเธข" },
+  { code: "04", label: "รับเงินจากการขาย" },
   { code: "05", label: "Credit Note Adjust A/R Amount" },
   { code: "06", label: "Credit Note Goods Return" },
 ]
@@ -25,7 +25,7 @@ interface ArPayment {
   company: string
   branch: string
   cust_no: string | null
-  doc_no: string          // เน€เธฅเธเธ—เธตเนเน€เธญเธเธชเธฒเธฃ (Number เนเธ AS/400)
+  doc_no: string          // เลขที่เอกสาร (Number ใน AS/400)
   pay_date: string | null
   pay_method: string | null
   pay_amt: number
@@ -39,13 +39,13 @@ interface ArPayment {
 // Extract year from id format: "99-26-115-010001-0"
 const extractYear = (id: string) => id.split("-")[1] || "00"
 // Extract doc_type from id format
-const extractDocType = (id: string) => id.split("-")[2] || "โ€”"
+const extractDocType = (id: string) => id.split("-")[2] || "—"
 
 const fmtAmt = (n: number) =>
   n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const fmtDateCell = (d: string | null) => {
-  if (!d) return "โ€”"
+  if (!d) return "—"
   const dt = new Date(d)
   return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
 }
@@ -58,16 +58,16 @@ const PAGE_SIZE = 10
 export default function SSM210Page() {
   const router = useRouter()
 
-  // โ”€โ”€โ”€ Screen Step โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Screen Step ──────────────────────────────────────────
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
 
-  // โ”€โ”€โ”€ Step 1: Doc Type Selection โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 1: Doc Type Selection ───────────────────────────
   const [typeInput, setTypeInput] = useState("")
   const [typeError, setTypeError] = useState("")
   const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[0] | null>(null)
   const typeInputRef = useRef<HTMLInputElement>(null)
 
-  // โ”€โ”€โ”€ Step 2: Filter โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 2: Filter ───────────────────────────────────────
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
   const [filterCust, setFilterCust] = useState("")
@@ -75,14 +75,14 @@ export default function SSM210Page() {
   const [filterDept, setFilterDept] = useState("")
   const companyRef = useRef<HTMLInputElement>(null)
 
-  // โ”€โ”€โ”€ Step 3: Main Split Screen โ€” Table โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 3: Main Split Screen — Table ────────────────────
   const [items, setItems] = useState<ArPayment[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [selectedRow, setSelectedRow] = useState<ArPayment | null>(null)
 
-  // โ”€โ”€โ”€ Step 3: Main Split Screen โ€” Bottom Form โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 3: Main Split Screen — Bottom Form ──────────────
   const [formStep, setFormStep] = useState<FormStep>("docno")
   const [docNo, setDocNo] = useState("")
   const [dateStr, setDateStr] = useState("")
@@ -98,7 +98,7 @@ export default function SSM210Page() {
   const amountRef = useRef<HTMLInputElement>(null)
   const adjRef = useRef<HTMLInputElement>(null)
 
-  // โ”€โ”€โ”€ Fetch Data โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Fetch Data ───────────────────────────────────────────
   const fetchData = useCallback(async () => {
     if (screenStep !== "main") return
     setLoading(true)
@@ -114,7 +114,7 @@ export default function SSM210Page() {
       setItems(data.items)
       setTotal(data.total)
     } catch {
-      setSaveError("เนเธซเธฅเธ”เธเนเธญเธกเธนเธฅเธฅเนเธกเน€เธซเธฅเธง")
+      setSaveError("โหลดข้อมูลล้มเหลว")
     } finally {
       setLoading(false)
     }
@@ -122,7 +122,7 @@ export default function SSM210Page() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  // โ”€โ”€โ”€ Focus Management โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Focus Management ─────────────────────────────────────
   useEffect(() => {
     if (screenStep === "type-select") setTimeout(() => typeInputRef.current?.focus(), 100)
     if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
@@ -135,7 +135,7 @@ export default function SSM210Page() {
     if (formStep === "adjust") setTimeout(() => adjRef.current?.focus(), 50)
   }, [formStep])
 
-  // โ”€โ”€โ”€ Step 1 Handler โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 1 Handler ───────────────────────────────────────
   const handleTypeEnter = () => {
     const code = typeInput.trim().padStart(2, "0")
     const found = DOC_TYPES.find(t => t.code === code)
@@ -144,18 +144,18 @@ export default function SSM210Page() {
       setTypeError("")
       setScreenStep("filter")
     } else {
-      setTypeError("เธเธฃเธธเธ“เธฒเธเธฃเธญเธเธ•เธฑเธงเน€เธฅเธ 01 โ€” 06")
+      setTypeError("กรุณากรอกตัวเลข 01 — 06")
     }
   }
 
-  // โ”€โ”€โ”€ Step 2 Handler โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Step 2 Handler ───────────────────────────────────────
   const handleFilterEnter = () => {
     setScreenStep("main")
     setFormStep("docno")
     setSaveError("")
   }
 
-  // โ”€โ”€โ”€ Bottom Form Handlers โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Bottom Form Handlers ─────────────────────────────────
   const handleFormEnter = async () => {
     if (formStep === "docno") {
       if (!docNo.trim()) return
@@ -226,24 +226,24 @@ export default function SSM210Page() {
       })
       if (!res.ok) {
         const e = await res.json()
-        throw new Error(e.detail || "เธเธฑเธเธ—เธถเธเธฅเนเธกเน€เธซเธฅเธง")
+        throw new Error(e.detail || "บันทึกล้มเหลว")
       }
       resetForm()
       fetchData()
     } catch (e: unknown) {
-      setSaveError(e instanceof Error ? e.message : "เธเธฑเธเธ—เธถเธเธฅเนเธกเน€เธซเธฅเธง")
+      setSaveError(e instanceof Error ? e.message : "บันทึกล้มเหลว")
     } finally {
       setSaving(false)
     }
   }
 
-  // โ”€โ”€โ”€ Row Click โ’ Auto-fill bottom form โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Row Click → Auto-fill bottom form ──────────────────
   const handleRowClick = (t: ArPayment, idx: number) => {
     setSelectedRow(t)
-    // Fill Document No (เนเธเน doc_no เธเธฒเธ API)
+    // Fill Document No (ใช้ doc_no จาก API)
     setDocNo(t.doc_no?.trim() || "")
-    // Date เธงเธฑเธเธ—เธตเนเธฃเธฑเธเน€เธเธดเธ โ’ เธ•เนเธญเธเธเธฃเธญเธเน€เธญเธเน€เธชเธกเธญ (เนเธกเน auto-fill เธเธฒเธ invoice)
-    setDateStr("") // clear เน€เธชเธกเธญ เนเธซเนเธเธฃเธญเธเธงเธฑเธเธ—เธตเนเธฃเธฑเธเน€เธเธดเธเนเธซเธกเน
+    // Date วันที่รับเงิน → ต้องกรอกเองเสมอ (ไม่ auto-fill จาก invoice)
+    setDateStr("") // clear เสมอ ให้กรอกวันที่รับเงินใหม่
     // Fill Amount from invoice
     setDocAmt(String(t.pay_amt))
     setDocBalance(t.pay_amt)
@@ -262,7 +262,7 @@ export default function SSM210Page() {
     setTimeout(() => docNoRef.current?.focus(), 50)
   }
 
-  // โ”€โ”€โ”€ Global Keyboard โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€โ”€
+  // ─── Global Keyboard ──────────────────────────────────────
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (screenStep === "type-select") {
@@ -284,9 +284,9 @@ export default function SSM210Page() {
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
-  // SCREEN 1 โ€” Doc Type Selection
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 1 — Doc Type Selection
+  // ══════════════════════════════════════════════════════════
   if (screenStep === "type-select") {
     return (
       <div className="flex flex-col h-full bg-background items-center justify-center">
@@ -314,7 +314,7 @@ export default function SSM210Page() {
                     )}
                   >
                     <span className="w-4">{t.code}</span>
-                    <span>โ€”</span>
+                    <span>—</span>
                     <span>{t.label}</span>
                   </div>
                 ))}
@@ -357,9 +357,9 @@ export default function SSM210Page() {
     )
   }
 
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
-  // SCREEN 2 โ€” Filter
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 2 — Filter
+  // ══════════════════════════════════════════════════════════
   if (screenStep === "filter") {
     return (
       <div className="flex flex-col h-full bg-background items-center justify-center">
@@ -378,12 +378,12 @@ export default function SSM210Page() {
           </div>
 
           <div className="p-8 space-y-4">
-            {/* Filter fields โ€” เธ•เธฒเธก AS/400 layout */}
+            {/* Filter fields — ตาม AS/400 layout */}
             {[
               { label: "Enter  Company Code", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
               { label: "Branch Code", hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
               { label: "Customer Code", hint: "(Blank For All)", value: filterCust, ref: undefined, onChange: setFilterCust, maxLen: 7 },
-              { label: "Year / Invoice", hint: "(Blank โ€” All)", value: filterYear, ref: undefined, onChange: setFilterYear, maxLen: 2 },
+              { label: "Year / Invoice", hint: "(Blank — All)", value: filterYear, ref: undefined, onChange: setFilterYear, maxLen: 2 },
               { label: "Department Code", hint: "(Blank Fo All)", value: filterDept, ref: undefined, onChange: setFilterDept, maxLen: 3 },
             ].map(({ label, hint, value, ref, onChange, maxLen }) => (
               <div key={label} className="flex items-center gap-4">
@@ -403,7 +403,7 @@ export default function SSM210Page() {
 
             <div className="flex gap-3 pt-2">
               <Button className="flex-1 h-8 text-xs" onClick={handleFilterEnter}>
-                Enter โ€” Accept And Continue To Process
+                Enter — Accept And Continue To Process
               </Button>
             </div>
 
@@ -418,29 +418,29 @@ export default function SSM210Page() {
     )
   }
 
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
-  // SCREEN 3 โ€” Main Split Screen
-  // โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•โ•
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 3 — Main Split Screen
+  // ══════════════════════════════════════════════════════════
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
 
-      {/* โ”€โ”€ Header โ”€โ”€ */}
+      {/* ── Header ── */}
       <div className="border-b bg-card px-4 py-1.5 shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold">SSM210</span>
             <div className="h-3 w-px bg-border" />
-            <span className="text-xs font-semibold">เธเธฑเธเธ—เธถเธ/เนเธเนเนเธ เธเธฒเธฃเธเธณเธฃเธฐเธขเธญเธ”เธเนเธฒเธเธเธณเธฃเธฐเธฅเธนเธเธซเธเธตเน</span>
+            <span className="text-xs font-semibold">บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้</span>
             <span className="text-[10px] text-muted-foreground hidden lg:inline">
               (Post A/R Detail Record To Master File)
             </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
             <span>Company: <strong className="text-foreground">{filterCompany}</strong></span>
-            <span>เธชเธฒเธเธฒ: <strong className="text-foreground">{filterBranch}</strong></span>
-            {filterCust && <span>เธฅเธนเธเธเนเธฒ: <strong className="text-foreground">{filterCust}</strong></span>}
+            <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
+            {filterCust && <span>ลูกค้า: <strong className="text-foreground">{filterCust}</strong></span>}
             <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-primary/30 text-primary">
-              {selectedDocType?.code} โ€” {selectedDocType?.label}
+              {selectedDocType?.code} — {selectedDocType?.label}
             </Badge>
             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={fetchData}>
               <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
@@ -449,19 +449,19 @@ export default function SSM210Page() {
         </div>
       </div>
 
-      {/* โ”€โ”€ Table (Top Half) โ”€โ”€ */}
+      {/* ── Table (Top Half) ── */}
       <div className="flex-1 overflow-auto min-h-0">
         <table className="w-full text-[10px] border-collapse">
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
-              <th className="font-semibold px-2 text-left w-10">เธฅเธณเธ”เธฑเธ</th>
-              <th className="font-semibold px-1 text-center w-14">เธเธฃเธฐเน€เธ เธ—</th>
-              <th className="font-semibold px-1 text-center w-8">เธเธต</th>
-              <th className="font-semibold px-2 text-left w-32">เน€เธฅเธเธ—เธตเนเน€เธญเธเธชเธฒเธฃ</th>
-              <th className="font-semibold px-1 text-center w-20">เธงเธฑเธเธ—เธตเน Invoice</th>
-              <th className="font-semibold px-1 text-left w-24">เธฃเธซเธฑเธชเธฅเธนเธเธเนเธฒ</th>
-              <th className="font-semibold px-2 text-right w-32">เธขเธญเธ”เน€เธเธดเธ</th>
-              <th className="font-semibold px-2 text-right w-28">เธขเธญเธ”เธเธเน€เธซเธฅเธทเธญ</th>
+              <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
+              <th className="font-semibold px-1 text-center w-14">ประเภท</th>
+              <th className="font-semibold px-1 text-center w-8">ปี</th>
+              <th className="font-semibold px-2 text-left w-32">เลขที่เอกสาร</th>
+              <th className="font-semibold px-1 text-center w-20">วันที่ Invoice</th>
+              <th className="font-semibold px-1 text-left w-24">รหัสลูกค้า</th>
+              <th className="font-semibold px-2 text-right w-32">ยอดเงิน</th>
+              <th className="font-semibold px-2 text-right w-28">ยอดคงเหลือ</th>
             </tr>
           </thead>
           <tbody>
@@ -470,14 +470,14 @@ export default function SSM210Page() {
                 <td colSpan={8} className="h-32 text-center">
                   <div className="flex items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span className="text-xs">เธเธณเธฅเธฑเธเนเธซเธฅเธ”...</span>
+                    <span className="text-xs">กำลังโหลด...</span>
                   </div>
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
-                  เนเธกเนเธเธเธเนเธญเธกเธนเธฅ
+                  ไม่พบข้อมูล
                 </td>
               </tr>
             ) : (
@@ -503,10 +503,10 @@ export default function SSM210Page() {
                       {extractYear(t.id)}
                     </td>
                     <td className={cn("px-2 font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
-                      {t.doc_no?.trim() || "โ€”"}
+                      {t.doc_no?.trim() || "—"}
                     </td>
                     <td className="px-1 text-center font-mono">{fmtDateCell(t.pay_date)}</td>
-                    <td className="px-1 font-mono">{t.cust_no || "โ€”"}</td>
+                    <td className="px-1 font-mono">{t.cust_no || "—"}</td>
                     <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.pay_amt)}
                     </td>
@@ -521,10 +521,10 @@ export default function SSM210Page() {
         </table>
       </div>
 
-      {/* โ”€โ”€ Divider + Pagination (AS/400 style separator) โ”€โ”€ */}
+      {/* ── Divider + Pagination (AS/400 style separator) ── */}
       <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
         <span className="text-[9px] text-muted-foreground font-mono">
-          เนเธชเธ”เธ {items.length} เธเธฒเธ {total.toLocaleString()} เธฃเธฒเธขเธเธฒเธฃ
+          แสดง {items.length} จาก {total.toLocaleString()} รายการ
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
@@ -539,7 +539,7 @@ export default function SSM210Page() {
         )}
       </div>
 
-      {/* โ”€โ”€ Bottom Inline Form (เนเธกเนเนเธเน Dialog โ€” เธญเธขเธนเนเธ—เธตเนเธซเธเนเธฒเน€เธ”เธตเธขเธงเธเธฑเธ) โ”€โ”€ */}
+      {/* ── Bottom Inline Form (ไม่ใช่ Dialog — อยู่ที่หน้าเดียวกัน) ── */}
       <div className="border-t bg-card shrink-0 px-8 py-3">
         {saveError && (
           <p className="text-[10px] text-rose-500 mb-2 bg-rose-50 border border-rose-200 rounded px-2 py-1">
@@ -561,20 +561,20 @@ export default function SSM210Page() {
             onChange={e => setDocNo(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "docno"}
-            placeholder="เน€เธฅเธเธ—เธตเนเน€เธญเธเธชเธฒเธฃ"
+            placeholder="เลขที่เอกสาร"
           />
           <div className="flex items-center gap-4">
             {docBalance !== null && formStep !== "docno" && (
               <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">เธขเธญเธ”เธเธเน€เธซเธฅเธทเธญ</span>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">ยอดคงเหลือ</span>
                 <span className="font-mono text-emerald-600 font-bold text-xs">{fmtAmt(docBalance)}</span>
               </>
             )}
           </div>
 
-          {/* Row 2: เธงเธฑเธเธ—เธตเนเธฃเธฑเธเน€เธเธดเธ + เธญเนเธฒเธเธญเธดเธเธฅเธณเธ”เธฑเธ */}
+          {/* Row 2: วันที่รับเงิน + อ้างอิงลำดับ */}
           <span className="text-right font-semibold font-mono">
-            <span className="block">เธงเธฑเธเธ—เธตเนเธฃเธฑเธเน€เธเธดเธ</span>
+            <span className="block">วันที่รับเงิน</span>
             <span className="block text-[9px] font-normal text-muted-foreground">(DDMMYY)</span>
           </span>
           <Input
@@ -587,20 +587,20 @@ export default function SSM210Page() {
             onChange={e => setDateStr(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep === "docno"}
-            placeholder="DDMMYY โ€” เธเธฃเธญเธเธงเธฑเธเธ—เธตเนเธฃเธฑเธเน€เธเธดเธ"
+            placeholder="DDMMYY — กรอกวันที่รับเงิน"
             maxLength={6}
           />
           <div className="flex items-center gap-4">
             {referRecNo && formStep !== "docno" && (
               <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">เธญเนเธฒเธเธญเธดเธเธฅเธณเธ”เธฑเธเธ—เธตเน</span>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">อ้างอิงลำดับที่</span>
                 <span className="font-mono font-bold text-xs text-primary">{referRecNo}</span>
               </>
             )}
           </div>
 
-          {/* Row 3: เธขเธญเธ”เน€เธเธดเธ Invoice + เธขเธญเธ”เธฃเธฑเธเธเธณเธฃเธฐ */}
-          <span className="text-right font-semibold font-mono">เธขเธญเธ”เน€เธเธดเธ Invoice</span>
+          {/* Row 3: ยอดเงิน Invoice + ยอดรับชำระ */}
+          <span className="text-right font-semibold font-mono">ยอดเงิน Invoice</span>
           <Input
             ref={amountRef}
             className={cn(
@@ -616,7 +616,7 @@ export default function SSM210Page() {
           <div className="flex items-center gap-4">
             {formStep === "adjust" && (
               <>
-                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">เธขเธญเธ”เธฃเธฑเธเธเธณเธฃเธฐ</span>
+                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">ยอดรับชำระ</span>
                 <Input
                   ref={adjRef}
                   className="h-7 text-xs text-right font-mono w-40 border-primary ring-1 ring-primary bg-primary/5"
@@ -632,7 +632,7 @@ export default function SSM210Page() {
         </div>
       </div>
 
-      {/* โ”€โ”€ Footer: Function Keys โ”€โ”€ */}
+      {/* ── Footer: Function Keys ── */}
       <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
         <div className="flex items-center gap-2 text-[10px]">
           <Button
@@ -642,8 +642,8 @@ export default function SSM210Page() {
             disabled={saving}
           >
             {saving
-              ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />เธเธณเธฅเธฑเธเธเธฑเธเธ—เธถเธ...</>
-              : `Enter โ€” ${formStep === "adjust" ? "เธเธฑเธเธ—เธถเธ (Save)" : "Edit Input Data"}`
+              ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />กำลังบันทึก...</>
+              : `Enter — ${formStep === "adjust" ? "บันทึก (Save)" : "Edit Input Data"}`
             }
           </Button>
 
@@ -655,7 +655,7 @@ export default function SSM210Page() {
               onClick={handleSave}
               disabled={saving}
             >
-              F1 โ€” Process Advance Amt.Bal
+              F1 — Process Advance Amt.Bal
             </Button>
           )}
 
@@ -665,7 +665,7 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3"
             onClick={resetForm}
           >
-            F4 โ€” Cancel Document No.
+            F4 — Cancel Document No.
           </Button>
 
           <Button
@@ -674,13 +674,13 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3"
             onClick={() => setScreenStep("filter")}
           >
-            F12 โ€” Return To Company Code
+            F12 — Return To Company Code
           </Button>
 
           <div className="flex-1" />
 
           <span className="text-[9px] text-muted-foreground font-mono hidden md:inline">
-            Page โ€” Paging Information
+            Page — Paging Information
           </span>
 
           <Button
@@ -689,7 +689,7 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3 text-muted-foreground"
             onClick={() => router.push("/setup1")}
           >
-            F3 โ€” End Of Job
+            F3 — End Of Job
           </Button>
         </div>
       </div>
