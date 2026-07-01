@@ -1,19 +1,24 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Receipt, ArrowLeft, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save, Loader2, RefreshCw } from "lucide-react"
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
+// AS/400 A/R Detail Record Types (ตาม DSPF SSM210)
+const DOC_TYPES = [
+  { code: "01", label: "Debit Note Adjust Unit Price" },
+  { code: "02", label: "Debit Note Adjust A/R Amount" },
+  { code: "03", label: "Debit Note Adjust C/N Goods Return" },
+  { code: "04", label: "รับเงินจากการขาย" },
+  { code: "05", label: "Credit Note Adjust A/R Amount" },
+  { code: "06", label: "Credit Note Goods Return" },
+]
 
 interface ArPayment {
   id: string
@@ -37,402 +42,645 @@ interface ArPayment {
   status: string
 }
 
-const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const fmtDate = (d: string | null) => d ? d.split("T")[0] : "—"
+const fmtAmt = (n: number) =>
+  n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const emptyForm = (): Partial<ArPayment> => ({
-  company: "99", branch: "00", year_as400: 26, doc_type: "125", pay_doc_no: "", seq: 0,
-  cust_no: "", pay_date: null, pay_method: "L", pay_amt: 0, adj_amt: 0,
-  bank_code: "", cheque_no: "", note: "", orig_doc_type: "171", orig_doc_no_n: 0, orig_seq: 0, status: "A",
-})
-
-const PAY_METHODS = [
-  { code: "C", name: "C = CASH (เงินสด)" },
-  { code: "Q", name: "Q = CHEQUE (เช็ค)" },
-  { code: "L", name: "L = TRANSFER (โอนเงิน)" }
-]
-
-function rowKey(r: ArPayment) {
-  return String(r.id)
+const fmtDateCell = (d: string | null) => {
+  if (!d) return "—"
+  const dt = new Date(d)
+  return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
 }
+
+type ScreenStep = "type-select" | "filter" | "main"
+type FormStep = "docno" | "date" | "amount" | "adjust"
+
+const PAGE_SIZE = 10
 
 export default function SSM210Page() {
   const router = useRouter()
+
+  // ─── Screen Step ──────────────────────────────────────────
+  const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
+
+  // ─── Step 1: Doc Type Selection ───────────────────────────
+  const [typeInput, setTypeInput] = useState("")
+  const [typeError, setTypeError] = useState("")
+  const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[0] | null>(null)
+  const typeInputRef = useRef<HTMLInputElement>(null)
+
+  // ─── Step 2: Filter ───────────────────────────────────────
+  const [filterCompany, setFilterCompany] = useState("99")
+  const [filterBranch, setFilterBranch] = useState("00")
+  const [filterCust, setFilterCust] = useState("")
+  const [filterYear, setFilterYear] = useState("")
+  const [filterDept, setFilterDept] = useState("")
+  const companyRef = useRef<HTMLInputElement>(null)
+
+  // ─── Step 3: Main Split Screen — Table ────────────────────
   const [items, setItems] = useState<ArPayment[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<ArPayment | null>(null)
-  const [editTarget, setEditTarget] = useState<ArPayment | null>(null)
-  const [form, setForm] = useState<Partial<ArPayment>>(emptyForm())
-  const [error, setError] = useState("")
-  const [selected, setSelected] = useState<ArPayment | null>(null)
-  const PAGE_SIZE = 12
+  const [selectedRow, setSelectedRow] = useState<ArPayment | null>(null)
 
+  // ─── Step 3: Main Split Screen — Bottom Form ──────────────
+  const [formStep, setFormStep] = useState<FormStep>("docno")
+  const [docNo, setDocNo] = useState("")
+  const [dateStr, setDateStr] = useState("")
+  const [docAmt, setDocAmt] = useState("")
+  const [docBalance, setDocBalance] = useState<number | null>(null)
+  const [referRecNo, setReferRecNo] = useState("")
+  const [adjAmt, setAdjAmt] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState("")
+
+  const docNoRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const amountRef = useRef<HTMLInputElement>(null)
+  const adjRef = useRef<HTMLInputElement>(null)
+
+  // ─── Fetch Data ───────────────────────────────────────────
   const fetchData = useCallback(async () => {
+    if (screenStep !== "main") return
     setLoading(true)
     try {
-      const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
-      if (search) params.set("search", search)
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(PAGE_SIZE),
+      })
+      if (filterCust) params.set("search", filterCust)
       const res = await fetch(`${API}/api/v1/setup1/ar-payments?${params}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      setItems(data.items); setTotal(data.total)
-      setSelected(prev => {
-        if (!prev) return null
-        return data.items.find((i: ArPayment) => rowKey(i) === rowKey(prev)) || null
-      })
-    } catch { setError("โหลดข้อมูลล้มเหลว") } finally { setLoading(false) }
-  }, [page, search])
+      setItems(data.items)
+      setTotal(data.total)
+    } catch {
+      setSaveError("โหลดข้อมูลล้มเหลว")
+    } finally {
+      setLoading(false)
+    }
+  }, [screenStep, page, filterCust])
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
-  const openEdit = (t: ArPayment) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
-  const setF = (k: keyof ArPayment, v: string | number | null) => setForm(f => ({ ...f, [k]: v }))
+  // ─── Focus Management ─────────────────────────────────────
+  useEffect(() => {
+    if (screenStep === "type-select") setTimeout(() => typeInputRef.current?.focus(), 100)
+    if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
+    if (screenStep === "main") setTimeout(() => docNoRef.current?.focus(), 100)
+  }, [screenStep])
+
+  useEffect(() => {
+    if (formStep === "date") setTimeout(() => dateRef.current?.focus(), 50)
+    if (formStep === "amount") setTimeout(() => amountRef.current?.focus(), 50)
+    if (formStep === "adjust") setTimeout(() => adjRef.current?.focus(), 50)
+  }, [formStep])
+
+  // ─── Step 1 Handler ───────────────────────────────────────
+  const handleTypeEnter = () => {
+    const code = typeInput.trim().padStart(2, "0")
+    const found = DOC_TYPES.find(t => t.code === code)
+    if (found) {
+      setSelectedDocType(found)
+      setTypeError("")
+      setScreenStep("filter")
+    } else {
+      setTypeError("กรุณากรอกตัวเลข 01 — 06")
+    }
+  }
+
+  // ─── Step 2 Handler ───────────────────────────────────────
+  const handleFilterEnter = () => {
+    setScreenStep("main")
+    setFormStep("docno")
+    setSaveError("")
+  }
+
+  // ─── Bottom Form Handlers ─────────────────────────────────
+  const handleFormEnter = async () => {
+    if (formStep === "docno") {
+      if (!docNo.trim()) return
+      // Try to match against existing records in table
+      const matched = items.find(
+        i => i.pay_doc_no === docNo.trim() || String(i.orig_doc_no_n) === docNo.trim()
+      )
+      if (matched) {
+        setSelectedRow(matched)
+        setReferRecNo(String(matched.seq).padStart(3, "0"))
+        // Auto-fill date if available
+        if (matched.pay_date) {
+          const d = new Date(matched.pay_date)
+          const dd = String(d.getDate()).padStart(2, "0")
+          const mm = String(d.getMonth() + 1).padStart(2, "0")
+          const yy = String(d.getFullYear()).slice(-2)
+          setDateStr(`${dd}${mm}${yy}`)
+        }
+        setDocBalance(matched.pay_amt)
+      }
+      setFormStep("date")
+    } else if (formStep === "date") {
+      setFormStep("amount")
+    } else if (formStep === "amount") {
+      const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
+      setDocBalance(amt)
+      setFormStep("adjust")
+    } else if (formStep === "adjust") {
+      await handleSave()
+    }
+  }
 
   const handleSave = async () => {
-    setSaving(true); setError("")
+    setSaving(true)
+    setSaveError("")
     try {
-      // Map doc_no required by Backend Schema SetupArPaymentCreate
-      const payload = {
-        ...form,
-        doc_no: form.pay_doc_no,
+      const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
+      const adj = parseFloat(adjAmt.replace(/,/g, "")) || 0
+
+      // Parse DDMMYY date
+      let payDate: string | null = null
+      if (dateStr.length === 6) {
+        const dd = dateStr.slice(0, 2)
+        const mm = dateStr.slice(2, 4)
+        const yy = parseInt(dateStr.slice(4, 6))
+        payDate = `20${String(yy).padStart(2, "0")}-${mm}-${dd}`
       }
-      const url = editTarget ? `${API}/api/v1/setup1/ar-payments/${editTarget.id}` : `${API}/api/v1/setup1/ar-payments`
-      const res = await fetch(url, {
-        method: editTarget ? "PUT" : "POST",
+
+      const payload = {
+        company: filterCompany,
+        branch: filterBranch,
+        year_as400: filterYear ? parseInt(filterYear) : 26,
+        doc_type: selectedDocType?.code || "04",
+        pay_doc_no: docNo.trim(),
+        doc_no: docNo.trim(),
+        seq: 0,
+        cust_no: filterCust || null,
+        pay_date: payDate,
+        pay_method: "L",
+        pay_amt: amt,
+        adj_amt: adj,
+        bank_code: null,
+        cheque_no: null,
+        note: null,
+        orig_doc_type: selectedDocType?.code || null,
+        orig_doc_no_n: 0,
+        orig_seq: 0,
+        status: "A",
+      }
+
+      const res = await fetch(`${API}/api/v1/setup1/ar-payments`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
-      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || "บันทึกล้มเหลว") }
-      setDialogOpen(false); fetchData()
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "บันทึกล้มเหลว") }
-    finally { setSaving(false) }
+      if (!res.ok) {
+        const e = await res.json()
+        throw new Error(e.detail || "บันทึกล้มเหลว")
+      }
+      resetForm()
+      fetchData()
+    } catch (e: unknown) {
+      setSaveError(e instanceof Error ? e.message : "บันทึกล้มเหลว")
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      await fetch(`${API}/api/v1/setup1/ar-payments/${deleteTarget.id}`, { method: "DELETE" })
-      setDeleteTarget(null); setSelected(null); fetchData()
-    } catch { setError("ลบข้อมูลล้มเหลว") }
+  const resetForm = () => {
+    setDocNo(""); setDateStr(""); setDocAmt(""); setAdjAmt("")
+    setDocBalance(null); setReferRecNo(""); setSelectedRow(null)
+    setFormStep("docno")
+    setTimeout(() => docNoRef.current?.focus(), 50)
   }
 
-  // Keyboard Shortcuts (F1, F3, F5, F12)
+  // ─── Global Keyboard ──────────────────────────────────────
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") {
-        e.preventDefault()
-        openAdd()
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/setup1")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (selected) {
-          openEdit(selected)
-        } else {
-          fetchData()
-        }
-      } else if (e.key === "F12" || e.key === "Escape") {
-        e.preventDefault()
-        setDialogOpen(false)
-        setDeleteTarget(null)
-      } else if (e.key === "Enter" && !dialogOpen && !deleteTarget && selected) {
-        e.preventDefault()
-        openEdit(selected)
+    const handle = (e: KeyboardEvent) => {
+      if (screenStep === "type-select") {
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+      } else if (screenStep === "filter") {
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
+      } else if (screenStep === "main") {
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
+        if (e.key === "F4") { e.preventDefault(); resetForm() }
+        if (e.key === "F1") { e.preventDefault(); if (formStep === "adjust") handleSave() }
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selected, dialogOpen, deleteTarget, router, fetchData])
+    window.addEventListener("keydown", handle)
+    return () => window.removeEventListener("keydown", handle)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screenStep, formStep, docNo, dateStr, docAmt, adjAmt])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
-  const grandAmt = items.reduce((s, i) => s + i.pay_amt, 0)
 
-  const methodBadge = (m: string | null, isSelected: boolean) => {
-    if (!m) return null
-    const code = m.trim()
-    const cls = isSelected
-      ? "bg-primary-foreground/10 text-primary-foreground"
-      : code === "C" ? "bg-emerald-500/10 text-emerald-600" : code === "Q" ? "bg-blue-500/10 text-blue-600" : "bg-violet-500/10 text-violet-600"
-    const label = code === "C" ? "เงินสด" : code === "Q" ? "เช็ค" : "โอน"
-    return <Badge variant="outline" className={cn("text-[10px] font-semibold border-none", cls)}>{label}</Badge>
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 1 — Doc Type Selection
+  // ══════════════════════════════════════════════════════════
+  if (screenStep === "type-select") {
+    return (
+      <div className="flex flex-col h-full bg-background items-center justify-center">
+        <div className="w-[640px] border border-border rounded-lg bg-card shadow-lg overflow-hidden">
+          {/* Title bar */}
+          <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">Post A/R Detail Record To Master File</span>
+            <span className="text-xs font-bold text-primary">SSM210</span>
+          </div>
+
+          <div className="p-8 space-y-6">
+            {/* Doc type list */}
+            <div>
+              <div className="text-sm font-bold mb-4">A/R Detail Record Description :</div>
+              <div className="space-y-1.5 font-mono text-[13px] pl-6">
+                {DOC_TYPES.map(t => (
+                  <div
+                    key={t.code}
+                    onClick={() => { setTypeInput(t.code); setTypeError("") }}
+                    className={cn(
+                      "flex gap-3 cursor-pointer px-2 py-0.5 rounded transition-colors",
+                      typeInput.padStart(2, "0") === t.code
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-muted"
+                    )}
+                  >
+                    <span className="w-4">{t.code}</span>
+                    <span>—</span>
+                    <span>{t.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Input */}
+            <div className="flex items-center gap-4">
+              <span className="text-sm font-semibold whitespace-nowrap">Enter  Number of A/R Detail</span>
+              <Input
+                ref={typeInputRef}
+                className="w-20 h-8 font-mono text-center text-sm"
+                maxLength={2}
+                value={typeInput}
+                onChange={e => { setTypeInput(e.target.value); setTypeError("") }}
+                onKeyDown={e => e.key === "Enter" && handleTypeEnter()}
+                placeholder="01-06"
+              />
+              <Button size="sm" className="h-8 text-xs" onClick={handleTypeEnter}>
+                Enter
+              </Button>
+            </div>
+
+            {typeError && <p className="text-[11px] text-rose-500">{typeError}</p>}
+
+            {/* Function keys */}
+            <div className="border-t pt-4 text-[11px] text-muted-foreground grid grid-cols-2 gap-1">
+              <div>
+                <span className="text-primary font-bold mr-2">Press Enter</span>
+                : Process A/R Detail Record
+              </div>
+              <div>
+                <span className="text-rose-500 font-bold mr-2">F3</span>
+                : End Of Job
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 2 — Filter
+  // ══════════════════════════════════════════════════════════
+  if (screenStep === "filter") {
+    return (
+      <div className="flex flex-col h-full bg-background items-center justify-center">
+        <div className="w-[600px] border border-border rounded-lg bg-card shadow-lg overflow-hidden">
+          {/* Title */}
+          <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
+            <div>
+              <div className="text-xs font-bold">Post A/R Detail Record To Master File</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                Document&nbsp;
+                <span className="text-primary font-semibold">{selectedDocType?.code}</span>
+                &nbsp;{selectedDocType?.label}
+              </div>
+            </div>
+            <span className="text-xs font-bold text-primary">SSM210</span>
+          </div>
+
+          <div className="p-8 space-y-4">
+            {/* Filter fields — ตาม AS/400 layout */}
+            {[
+              { label: "Enter  Company Code", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
+              { label: "Branch Code", hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
+              { label: "Customer Code", hint: "(Blank For All)", value: filterCust, ref: undefined, onChange: setFilterCust, maxLen: 7 },
+              { label: "Year / Invoice", hint: "(Blank — All)", value: filterYear, ref: undefined, onChange: setFilterYear, maxLen: 2 },
+              { label: "Department Code", hint: "(Blank Fo All)", value: filterDept, ref: undefined, onChange: setFilterDept, maxLen: 3 },
+            ].map(({ label, hint, value, ref, onChange, maxLen }) => (
+              <div key={label} className="flex items-center gap-4">
+                <span className="text-sm w-44 text-right shrink-0">{label}</span>
+                <Input
+                  ref={ref as React.RefObject<HTMLInputElement> | undefined}
+                  className="w-36 h-8 text-sm font-mono"
+                  maxLength={maxLen}
+                  value={value}
+                  onChange={e => onChange(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleFilterEnter()}
+                  placeholder={hint || undefined}
+                />
+                {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+              </div>
+            ))}
+
+            <div className="flex gap-3 pt-2">
+              <Button className="flex-1 h-8 text-xs" onClick={handleFilterEnter}>
+                Enter — Accept And Continue To Process
+              </Button>
+            </div>
+
+            {/* Function keys */}
+            <div className="border-t pt-3 text-[11px] text-muted-foreground grid grid-cols-2 gap-1">
+              <div><span className="text-rose-500 font-bold mr-2">F3</span>: End Of Job</div>
+              <div><span className="text-amber-500 font-bold mr-2">F12</span>: Return To Select New Option</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // SCREEN 3 — Main Split Screen
+  // ══════════════════════════════════════════════════════════
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Header — SSM210 */}
-      <div className="border-b bg-card px-4 py-2 shrink-0">
-        <div className="flex items-center justify-between gap-4">
+
+      {/* ── Header ── */}
+      <div className="border-b bg-card px-4 py-1.5 shrink-0">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-foreground tracking-wide">SSM210</span>
-            <div className="h-4 w-px bg-border" />
-            <span className="text-xs font-semibold text-foreground">บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้</span>
-            <span className="text-[10px] text-muted-foreground hidden sm:inline">(Accounts Receivable Payment Entry)</span>
+            <span className="text-xs font-bold">SSM210</span>
+            <div className="h-3 w-px bg-border" />
+            <span className="text-xs font-semibold">บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้</span>
+            <span className="text-[10px] text-muted-foreground hidden lg:inline">
+              (Post A/R Detail Record To Master File)
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="ค้นหารหัสลูกค้า, เลขที่เอกสาร..."
-                className="pl-8 h-7 text-xs w-64"
-                value={search}
-                onChange={e => { setSearch(e.target.value); setPage(1) }}
-              />
-            </div>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={fetchData}>
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
+            <span>Company: <strong className="text-foreground">{filterCompany}</strong></span>
+            <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
+            {filterCust && <span>ลูกค้า: <strong className="text-foreground">{filterCust}</strong></span>}
+            <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-primary/30 text-primary">
+              {selectedDocType?.code} — {selectedDocType?.label}
+            </Badge>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={fetchData}>
+              <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Subfile Table */}
-      <div className="flex-1 overflow-auto">
-        <Table className="text-[10px]">
-          <TableHeader className="bg-muted/95 sticky top-0 z-10 backdrop-blur-sm">
-            <TableRow className="h-8">
-              <TableHead className="w-5 p-1 text-[9px]"></TableHead>
-              <TableHead className="font-semibold p-1 w-12 text-center">บ./สาขา</TableHead>
-              <TableHead className="font-semibold p-1 w-8 text-center">ปี</TableHead>
-              <TableHead className="font-semibold p-1 w-14 text-center">ประเภทใบรับ</TableHead>
-              <TableHead className="font-semibold p-1 w-24">เลขที่ใบรับเงิน</TableHead>
-              <TableHead className="font-semibold p-1 w-10 text-center">ลำดับ</TableHead>
-              <TableHead className="font-semibold p-1 w-16">รหัสลูกค้า</TableHead>
-              <TableHead className="font-semibold p-1 w-20 text-center">วันที่รับชำระ</TableHead>
-              <TableHead className="font-semibold p-1 w-14 text-center">ประเภท AR</TableHead>
-              <TableHead className="font-semibold p-1 w-16 text-center">เลขที่ AR</TableHead>
-              <TableHead className="font-semibold p-1 w-14 text-center">วิธีชำระ</TableHead>
-              <TableHead className="font-semibold p-1 w-10 text-center">ธนาคาร</TableHead>
-              <TableHead className="font-semibold p-1 w-20">เลขที่เช็ค</TableHead>
-              <TableHead className="font-semibold p-1 text-right w-24">ยอดรับชำระ</TableHead>
-              <TableHead className="font-semibold p-1 text-right w-20">ส่วนลด</TableHead>
-              <TableHead className="font-semibold p-1 text-center w-10">สถานะ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      {/* ── Table (Top Half) ── */}
+      <div className="flex-1 overflow-auto min-h-0">
+        <table className="w-full text-[10px] border-collapse">
+          <thead className="sticky top-0 z-10">
+            <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
+              <th className="font-semibold px-2 text-left w-10">Rc No</th>
+              <th className="font-semibold px-1 text-center w-14">Dep Cod</th>
+              <th className="font-semibold px-1 text-center w-8">Yr</th>
+              <th className="font-semibold px-2 text-left w-32">Number</th>
+              <th className="font-semibold px-1 text-center w-20">Date</th>
+              <th className="font-semibold px-1 text-left w-24">Cust. Code</th>
+              <th className="font-semibold px-2 text-right w-32">Amount</th>
+              <th className="font-semibold px-2 text-right w-28">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={16} className="h-40 text-center">
+              <tr>
+                <td colSpan={8} className="h-32 text-center">
                   <div className="flex items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     <span className="text-xs">กำลังโหลด...</span>
                   </div>
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : items.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={16} className="h-40 text-center text-xs text-muted-foreground">
+              <tr>
+                <td colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
                   ไม่พบข้อมูล
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : (
               items.map((t, idx) => {
-                const isSelected = selected && rowKey(selected) === rowKey(t)
+                const isSelected = selectedRow?.id === t.id
+                const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
                 return (
-                  <TableRow
-                    key={`${t.id}-${idx}`}
-                    onClick={() => setSelected(t)}
-                    onDoubleClick={() => { setSelected(t); openEdit(t) }}
+                  <tr
+                    key={t.id}
+                    onClick={() => setSelectedRow(t)}
                     className={cn(
-                      "cursor-pointer transition-colors border-b text-[10px] h-8",
+                      "cursor-pointer border-b h-7 transition-colors",
                       isSelected
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                        : "hover:bg-muted/40",
-                      t.status !== "A" && !isSelected && "opacity-60"
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-muted/40"
                     )}
                   >
-                    <TableCell className="text-center text-[9px] p-1 font-mono text-muted-foreground">
-                      {isSelected ? "▶" : ""}
-                    </TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.company}/{t.branch}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{String(t.year_as400 || 0).padStart(2, "0")}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.doc_type}</TableCell>
-                    <TableCell className={cn("font-mono font-medium p-1", isSelected ? "text-primary-foreground" : "text-primary")}>
-                      {t.pay_doc_no || "—"}
-                    </TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.seq}</TableCell>
-                    <TableCell className="font-mono font-medium p-1">{t.cust_no || "—"}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{fmtDate(t.pay_date)}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.orig_doc_type || "—"}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.orig_doc_no_n || "—"}</TableCell>
-                    <TableCell className="p-1 text-center">{methodBadge(t.pay_method, !!isSelected)}</TableCell>
-                    <TableCell className="font-mono p-1 text-center">{t.bank_code || "—"}</TableCell>
-                    <TableCell className="font-mono p-1">{t.cheque_no || "—"}</TableCell>
-                    <TableCell className={cn("text-right font-mono font-bold p-1", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
+                    <td className={cn("px-2 font-mono", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                      {rcNo}
+                    </td>
+                    <td className="px-1 text-center font-mono">{t.branch}</td>
+                    <td className="px-1 text-center font-mono">
+                      {String(t.year_as400 || 0).padStart(2, "0")}
+                    </td>
+                    <td className={cn("px-2 font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
+                      {t.pay_doc_no || (t.orig_doc_no_n ? String(t.orig_doc_no_n) : "—")}
+                    </td>
+                    <td className="px-1 text-center font-mono">{fmtDateCell(t.pay_date)}</td>
+                    <td className="px-1 font-mono">{t.cust_no || "—"}</td>
+                    <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.pay_amt)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono p-1">{fmtAmt(t.adj_amt)}</TableCell>
-                    <TableCell className="text-center p-1">
-                      <Badge variant="outline" className={cn(
-                        "text-[9px] font-semibold border-none px-1 py-0 h-4",
-                        t.status === "A" 
-                          ? (isSelected ? "bg-primary-foreground/20 text-primary-foreground" : "bg-emerald-500/10 text-emerald-600")
-                          : (isSelected ? "bg-primary-foreground/20 text-primary-foreground" : "bg-rose-500/10 text-rose-600")
-                      )}>
-                        {t.status === "A" ? "Active" : "Void"}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                    <td className={cn("px-2 text-right font-mono", isSelected ? "text-primary-foreground" : "text-amber-600")}>
+                      {fmtAmt(t.adj_amt)}
+                    </td>
+                  </tr>
                 )
               })
             )}
-            {items.length > 0 && (
-              <TableRow className="bg-muted/25 border-t-2 font-bold h-8 text-[10px]">
-                <TableCell colSpan={13} className="text-right p-1 font-semibold">รวมยอดรับชำระทั้งหมด (ในหน้านี้)</TableCell>
-                <TableCell className="text-right p-1 font-mono text-emerald-600">{fmtAmt(grandAmt)}</TableCell>
-                <TableCell colSpan={2}></TableCell>
-              </TableRow>
+          </tbody>
+        </table>
+      </div>
+
+      {/* ── Divider + Pagination (AS/400 style separator) ── */}
+      <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
+        <span className="text-[9px] text-muted-foreground font-mono">
+          แสดง {items.length} จาก {total.toLocaleString()} รายการ
+        </span>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
+            <Button variant="ghost" size="icon" className="h-4 w-4" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft className="h-2.5 w-2.5" />
+            </Button>
+            <span className="font-mono px-1">{page} / {totalPages}</span>
+            <Button variant="ghost" size="icon" className="h-4 w-4" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+              <ChevronRight className="h-2.5 w-2.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* ── Bottom Inline Form (ไม่ใช่ Dialog — อยู่ที่หน้าเดียวกัน) ── */}
+      <div className="border-t bg-card shrink-0 px-8 py-3">
+        {saveError && (
+          <p className="text-[10px] text-rose-500 mb-2 bg-rose-50 border border-rose-200 rounded px-2 py-1">
+            {saveError}
+          </p>
+        )}
+
+        <div className="grid grid-cols-[160px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
+
+          {/* Row 1: Document No. + Document Balance Left */}
+          <span className="text-right font-semibold font-mono">Enter  Document No.</span>
+          <Input
+            ref={docNoRef}
+            className={cn(
+              "h-7 text-xs font-mono",
+              formStep === "docno" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
             )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Footer — Action Panel & Pagination */}
-      <div className="border-t bg-muted/5 shrink-0">
-        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
-          <span className="text-[10px] text-muted-foreground">
-            แสดง {items.length} จาก {total.toLocaleString()} รายการ
-          </span>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3 w-3" /></Button>
-              <span className="text-[10px] text-muted-foreground px-1">{page}/{totalPages}</span>
-              <Button variant="outline" size="icon" className="h-5 w-5" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-3 w-3" /></Button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Button size="sm" className="h-7 text-[11px]" onClick={openAdd}>
-            <Plus className="h-3 w-3 mr-1" />บันทึกการชำระ (F1)
-          </Button>
-          <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
-            <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
-          </Button>
-          <div className="h-4 w-px bg-border mx-0.5" />
-          <Button variant="outline" size="sm" className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
-            <Trash2 className="h-3 w-3 mr-1" />ลบ
-          </Button>
-          <div className="flex-1" />
-          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
-            F3=ออก (กลับหน้าหลัก Setup1) · Double-click หรือ Enter เพื่อแก้ไข · F12=ยกเลิก
-          </span>
-        </div>
-      </div>
-
-      {/* Add/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 text-white"><Receipt className="h-3.5 w-3.5" /></span>
-              {editTarget ? "แก้ไขการชำระลูกหนี้" : "บันทึกการชำระลูกหนี้"}
-            </DialogTitle>
-            <DialogDescription className="text-xs">SSM210 — บันทึกการชำระยอดค้างชำระลูกหนี้</DialogDescription>
-          </DialogHeader>
-          {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
-
-          <div className="grid grid-cols-2 gap-3 text-[11px]">
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">รหัสบริษัท * (CMPAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.company || ""} onChange={e => setF("company", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">รหัสสาขา * (BRNAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ปี * (YARAM2)</Label>
-              <Input className="h-8 text-xs font-mono" type="number" min={0} max={99} value={form.year_as400 ?? 26} onChange={e => setF("year_as400", Number(e.target.value))} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ประเภทใบรับเงิน * (RDCAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.doc_type || ""} onChange={e => setF("doc_type", e.target.value.slice(0, 3))} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">เลขที่ใบรับเงิน * (RDNAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={30} value={form.pay_doc_no || ""} onChange={e => setF("pay_doc_no", e.target.value.slice(0, 30))} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ลำดับที่ใบรับ * (RSQAM2)</Label>
-              <Input className="h-8 text-xs font-mono" type="number" min={0} value={form.seq ?? 0} onChange={e => setF("seq", Number(e.target.value))} disabled={!!editTarget} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">รหัสลูกค้า * (CNOAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={7} value={form.cust_no || ""} onChange={e => setF("cust_no", e.target.value.slice(0, 7).toUpperCase())} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px]">วันที่รับชำระ</Label>
-              <Input className="h-8 text-xs font-mono" type="date" value={form.pay_date ? form.pay_date.split("T")[0] : ""} onChange={e => setF("pay_date", e.target.value || null)} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ประเภท AR * (DCDAM2)</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.orig_doc_type || ""} onChange={e => setF("orig_doc_type", e.target.value.slice(0, 3))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">เลขที่ AR * (DNOAM2)</Label>
-              <Input className="h-8 text-xs font-mono" type="number" min={0} value={form.orig_doc_no_n ?? 0} onChange={e => setF("orig_doc_no_n", Number(e.target.value))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ลำดับที่รายการ AR * (SEQAM2)</Label>
-              <Input className="h-8 text-xs font-mono" type="number" min={0} value={form.orig_seq ?? 0} onChange={e => setF("orig_seq", Number(e.target.value))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px]">วิธีชำระ</Label>
-              <select className="h-8 text-xs border rounded-md px-2 w-full bg-background font-mono" value={form.pay_method || "L"} onChange={e => setF("pay_method", e.target.value)}>
-                {PAY_METHODS.map(m => <option key={m.code} value={m.code}>{m.name}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">ยอดรับชำระ *</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.pay_amt || 0} onChange={e => setF("pay_amt", Number(e.target.value))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px]">ส่วนลด (ACYAM2)</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.adj_amt || 0} onChange={e => setF("adj_amt", Number(e.target.value))} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px]">รหัสธนาคาร</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={3} value={form.bank_code || ""} onChange={e => setF("bank_code", e.target.value.slice(0, 3).toUpperCase())} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-[11px]">เลขที่เช็ค</Label>
-              <Input className="h-8 text-xs font-mono" maxLength={20} value={form.cheque_no || ""} onChange={e => setF("cheque_no", e.target.value.slice(0, 20))} />
-            </div>
-            <div className="space-y-1 col-span-2">
-              <Label className="text-[11px]">หมายเหตุ</Label>
-              <Input className="h-8 text-xs" maxLength={8} value={form.note || ""} onChange={e => setF("note", e.target.value.slice(0, 8))} />
-            </div>
+            value={docNo}
+            onChange={e => setDocNo(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+            disabled={formStep !== "docno"}
+            placeholder="เลขที่เอกสาร"
+          />
+          <div className="flex items-center gap-4">
+            {docBalance !== null && formStep !== "docno" && (
+              <>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">Document Balance Left</span>
+                <span className="font-mono text-emerald-600 font-bold text-xs">{fmtAmt(docBalance)}</span>
+              </>
+            )}
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
-              <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)</Button>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
-              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}บันทึก (Enter)</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* Row 2: Date (DMY) + Refer Record No. */}
+          <span className="text-right font-semibold font-mono">Date (DMY)</span>
+          <Input
+            ref={dateRef}
+            className={cn(
+              "h-7 text-xs font-mono",
+              formStep === "date" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
+            )}
+            value={dateStr}
+            onChange={e => setDateStr(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+            disabled={formStep === "docno"}
+            placeholder="DDMMYY"
+            maxLength={6}
+          />
+          <div className="flex items-center gap-4">
+            {referRecNo && formStep !== "docno" && (
+              <>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">Refer  Record No.</span>
+                <span className="font-mono font-bold text-xs text-primary">{referRecNo}</span>
+              </>
+            )}
+          </div>
 
-      {/* Delete Dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-rose-600">ยืนยันการลบ</DialogTitle>
-            <DialogDescription className="text-xs">ต้องการลบรายการชำระ ID: <strong>{deleteTarget?.id}</strong>?</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDeleteTarget(null)}>ยกเลิก (F12)</Button>
-            <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={handleDelete}>ลบ</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* Row 3: Document Amount + Adjust Amount */}
+          <span className="text-right font-semibold font-mono">Document Amount</span>
+          <Input
+            ref={amountRef}
+            className={cn(
+              "h-7 text-xs text-right font-mono",
+              formStep === "amount" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
+            )}
+            value={docAmt}
+            onChange={e => setDocAmt(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+            disabled={formStep !== "amount" && formStep !== "adjust"}
+            placeholder="0.00"
+          />
+          <div className="flex items-center gap-4">
+            {formStep === "adjust" && (
+              <>
+                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">Adjust Amount</span>
+                <Input
+                  ref={adjRef}
+                  className="h-7 text-xs text-right font-mono w-40 border-primary ring-1 ring-primary bg-primary/5"
+                  value={adjAmt}
+                  onChange={e => setAdjAmt(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+                  placeholder="0.00"
+                />
+              </>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+      {/* ── Footer: Function Keys ── */}
+      <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
+        <div className="flex items-center gap-2 text-[10px]">
+          <Button
+            size="sm"
+            className="h-6 text-[10px] px-3"
+            onClick={handleFormEnter}
+            disabled={saving}
+          >
+            {saving
+              ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />กำลังบันทึก...</>
+              : `Enter — ${formStep === "adjust" ? "บันทึก (Save)" : "Edit Input Data"}`
+            }
+          </Button>
+
+          {formStep === "adjust" && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-6 text-[10px] px-3"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              F1 — Process Advance Amt.Bal
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3"
+            onClick={resetForm}
+          >
+            F4 — Cancel Document No.
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3"
+            onClick={() => setScreenStep("filter")}
+          >
+            F12 — Return To Company Code
+          </Button>
+
+          <div className="flex-1" />
+
+          <span className="text-[9px] text-muted-foreground font-mono hidden md:inline">
+            Page — Paging Information
+          </span>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 text-[10px] px-3 text-muted-foreground"
+            onClick={() => router.push("/setup1")}
+          >
+            F3 — End Of Job
+          </Button>
+        </div>
+      </div>
+
     </div>
   )
 }
