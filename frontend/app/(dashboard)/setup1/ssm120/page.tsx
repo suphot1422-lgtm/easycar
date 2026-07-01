@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, Suspense } from "react"
+import { useSearchParams } from "next/navigation"
 import { Search, RefreshCw, ChevronLeft, ChevronRight, Users, Building2, MapPin, Phone, Plus, Pencil, Trash2, ShieldAlert, Info, Tag, CreditCard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -301,7 +302,25 @@ function CustomerDetail({ c }: { c: CustomerRow }) {
 type Tab = "vendor" | "customer"
 
 export default function SSM120Page() {
+  return (
+    <Suspense fallback={<div className="p-4 text-xs text-muted-foreground">กำลังโหลด...</div>}>
+      <SSM120PageContent />
+    </Suspense>
+  )
+}
+
+function SSM120PageContent() {
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get("tab")
+
   const [tab, setTab] = useState<Tab>("vendor")
+
+  useEffect(() => {
+    if (tabParam === "customer" || tabParam === "vendor") {
+      setTab(tabParam)
+    }
+  }, [tabParam])
+
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)

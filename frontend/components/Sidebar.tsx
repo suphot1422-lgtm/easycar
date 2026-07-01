@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
   ChevronDown, ChevronRight, Search, Layers, LogOut, Settings,
   Settings2, ShoppingCart, Users, Package, BarChart2, ShoppingBag,
@@ -29,6 +29,7 @@ interface MenuSection {
 
 export function Sidebar() {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     setup1: true,
@@ -36,6 +37,21 @@ export function Sidebar() {
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const isLinkActive = (href: string | undefined): boolean => {
+    if (!href) return false
+    const [hPath, hQuery] = href.split("?")
+    if (pathname !== hPath) return false
+    if (!hQuery) {
+      // If menu link has no query param, check if pathname matches and there are no active query params in pathname
+      return Array.from(searchParams.keys()).length === 0
+    }
+    const hParams = new URLSearchParams(hQuery)
+    for (const [key, val] of hParams.entries()) {
+      if (searchParams.get(key) !== val) return false
+    }
+    return true
   }
 
   // ===================================================================
@@ -57,8 +73,8 @@ export function Sidebar() {
         { label: "── บันทึกข้อมูล ──",                                   href: "/setup1",         badge: "" },
         { label: "กำหนดข้อมูลรหัสพื้นฐานระบบ",                          href: "/setup1/ssm110",  badge: "SSM110" },
         { label: "กำหนดเลขที่เริ่มต้นของเอกสาร",                        href: "/setup1/ssm111",  badge: "SSM120" },
-        { label: "กำหนดรหัสและชื่อของลูกหนี้",                          href: "/setup1/ssm120",  badge: "SSM140" },
-        { label: "กำหนดรหัสและชื่อของเจ้าหนี้",                         href: "/setup1/ssm120",  badge: "SSM150" },
+        { label: "กำหนดรหัสและชื่อของลูกหนี้",                          href: "/setup1/ssm120?tab=customer",  badge: "SSM140" },
+        { label: "กำหนดรหัสและชื่อของเจ้าหนี้",                         href: "/setup1/ssm120?tab=vendor",    badge: "SSM150" },
         { label: "กำหนดรหัสและชื่อของสินค้า",                           href: "/setup1/ssm130",  badge: "SSM160" },
         { label: "กำหนดเป้าหมายของยอดขาย",                              href: "/setup1/ssm160",  badge: "SSM170" },
         { label: "กำหนดจำนวนของสินค้าคงเหลือต้นงวด",                    href: "/setup1/ssm170",  badge: "SSM180" },
@@ -457,9 +473,9 @@ export function Sidebar() {
 
         {filteredSections.map((section) => {
           const isExp = expanded[section.id] || searchQuery.length > 0
-          const hasActiveChild = section.children?.some((c) => c.href && pathname === c.href)
+          const hasActiveChild = section.children?.some((c) => c.href && isLinkActive(c.href))
 
-          const isActive = pathname === section.href
+          const isActive = isLinkActive(section.href)
 
           return (
             <div key={section.id} className="space-y-0.5">
@@ -525,7 +541,7 @@ export function Sidebar() {
               {section.children && isExp && (
                 <div className="pl-4 ml-2 border-l border-slate-200 space-y-0.5 transition-all">
                   {section.children.map((child) => {
-                    const isActive = pathname === child.href
+                    const isActive = isLinkActive(child.href)
                     return (
                       <Link
                         key={child.label}

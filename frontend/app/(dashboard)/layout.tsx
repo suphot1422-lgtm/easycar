@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, Suspense } from "react"
 import { Sidebar } from "@/components/Sidebar"
 import { LogOut, ShieldCheck, Building2, User, Clock } from "lucide-react"
 
@@ -33,7 +33,9 @@ export default function DashboardLayout({
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar />
+      <Suspense fallback={<div className="w-64 bg-slate-900 animate-pulse" />}>
+        <Sidebar />
+      </Suspense>
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Bar - Premium Red Accent Corporate Bar */}
         <header className="h-[52px] border-b border-border bg-card px-4 flex items-center justify-between shrink-0 shadow-sm relative overflow-hidden">
