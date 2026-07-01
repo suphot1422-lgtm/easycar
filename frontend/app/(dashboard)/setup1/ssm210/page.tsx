@@ -242,25 +242,17 @@ export default function SSM210Page() {
     setSelectedRow(t)
     // Fill Document No (ใช้ doc_no จาก API)
     setDocNo(t.doc_no?.trim() || "")
-    // Fill Date (DMY)
-    if (t.pay_date) {
-      const d = new Date(t.pay_date)
-      const dd = String(d.getDate()).padStart(2, "0")
-      const mm = String(d.getMonth() + 1).padStart(2, "0")
-      const yy = String(d.getFullYear()).slice(-2)
-      setDateStr(`${dd}${mm}${yy}`)
-    } else {
-      setDateStr("")
-    }
-    // Fill Amount
+    // Date วันที่รับเงิน → ต้องกรอกเองเสมอ (ไม่ auto-fill จาก invoice)
+    setDateStr("") // clear เสมอ ให้กรอกวันที่รับเงินใหม่
+    // Fill Amount from invoice
     setDocAmt(String(t.pay_amt))
     setDocBalance(t.pay_amt)
     // Fill Refer Record No
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    // Jump directly to Adjust Amount step
-    setFormStep("adjust")
-    setTimeout(() => adjRef.current?.focus(), 100)
+    // Jump to date step first (user must enter payment date)
+    setFormStep("date")
+    setTimeout(() => dateRef.current?.focus(), 100)
   }
 
   const resetForm = () => {
@@ -462,14 +454,14 @@ export default function SSM210Page() {
         <table className="w-full text-[10px] border-collapse">
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
-              <th className="font-semibold px-2 text-left w-10">Rc No</th>
-              <th className="font-semibold px-1 text-center w-14">Dep Cod</th>
-              <th className="font-semibold px-1 text-center w-8">Yr</th>
-              <th className="font-semibold px-2 text-left w-32">Number</th>
-              <th className="font-semibold px-1 text-center w-20">Date</th>
-              <th className="font-semibold px-1 text-left w-24">Cust. Code</th>
-              <th className="font-semibold px-2 text-right w-32">Amount</th>
-              <th className="font-semibold px-2 text-right w-28">Balance</th>
+              <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
+              <th className="font-semibold px-1 text-center w-14">ประเภท</th>
+              <th className="font-semibold px-1 text-center w-8">ปี</th>
+              <th className="font-semibold px-2 text-left w-32">เลขที่เอกสาร</th>
+              <th className="font-semibold px-1 text-center w-20">วันที่ Invoice</th>
+              <th className="font-semibold px-1 text-left w-24">รหัสลูกค้า</th>
+              <th className="font-semibold px-2 text-right w-32">ยอดเงิน</th>
+              <th className="font-semibold px-2 text-right w-28">ยอดคงเหลือ</th>
             </tr>
           </thead>
           <tbody>
@@ -574,14 +566,17 @@ export default function SSM210Page() {
           <div className="flex items-center gap-4">
             {docBalance !== null && formStep !== "docno" && (
               <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">Document Balance Left</span>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">ยอดคงเหลือ</span>
                 <span className="font-mono text-emerald-600 font-bold text-xs">{fmtAmt(docBalance)}</span>
               </>
             )}
           </div>
 
-          {/* Row 2: Date (DMY) + Refer Record No. */}
-          <span className="text-right font-semibold font-mono">Date (DMY)</span>
+          {/* Row 2: วันที่รับเงิน + อ้างอิงลำดับ */}
+          <span className="text-right font-semibold font-mono">
+            <span className="block">วันที่รับเงิน</span>
+            <span className="block text-[9px] font-normal text-muted-foreground">(DDMMYY)</span>
+          </span>
           <Input
             ref={dateRef}
             className={cn(
@@ -592,20 +587,20 @@ export default function SSM210Page() {
             onChange={e => setDateStr(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep === "docno"}
-            placeholder="DDMMYY"
+            placeholder="DDMMYY — กรอกวันที่รับเงิน"
             maxLength={6}
           />
           <div className="flex items-center gap-4">
             {referRecNo && formStep !== "docno" && (
               <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">Refer  Record No.</span>
+                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">อ้างอิงลำดับที่</span>
                 <span className="font-mono font-bold text-xs text-primary">{referRecNo}</span>
               </>
             )}
           </div>
 
-          {/* Row 3: Document Amount + Adjust Amount */}
-          <span className="text-right font-semibold font-mono">Document Amount</span>
+          {/* Row 3: ยอดเงิน Invoice + ยอดรับชำระ */}
+          <span className="text-right font-semibold font-mono">ยอดเงิน Invoice</span>
           <Input
             ref={amountRef}
             className={cn(
@@ -621,7 +616,7 @@ export default function SSM210Page() {
           <div className="flex items-center gap-4">
             {formStep === "adjust" && (
               <>
-                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">Adjust Amount</span>
+                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">ยอดรับชำระ</span>
                 <Input
                   ref={adjRef}
                   className="h-7 text-xs text-right font-mono w-40 border-primary ring-1 ring-primary bg-primary/5"
