@@ -54,7 +54,8 @@ export function Sidebar() {
       href: "/setup1",
       icon: <Settings2 className="h-4 w-4 text-rose-400" />,
       children: [
-        { label: "ปรับปรุงรหัสเริ่มต้นของระบบ",                        href: "/setup1",            badge: "SSM110" },
+        { label: "ปรับปรุงรหัสเริ่มต้นของระบบ",                        href: "/setup1/ssm110",    badge: "SSM110" },
+
         { label: "ปรับปรุงเลขที่ระบบเอกสาร",                          href: "/setup1/ssm111",     badge: "SSM111" },
         { label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้/เจ้าหนี้",         href: "/setup1/ssm120",     badge: "SSM120" },
         { label: "ปรับปรุงรหัสและรายละเอียดสินค้า/วัตถุดิบ",          href: "/setup1/ssm130",     badge: "SSM130" },
@@ -67,7 +68,7 @@ export function Sidebar() {
         { label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้",          href: "/setup1/ssm230",     badge: "SSM230" },
         { label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ",                     href: "/setup1/ssm250",     badge: "SSM250" },
         { label: "บันทึก ถอนจองนำออกจากระบบ",                        href: "/setup1/ssm260",     badge: "SSM260" },
-        { label: "กำหนดวันที่บันทึกข้อมูล",                           href: "/setup1",            badge: "SSM110" },
+
         { label: "ไปหน้าจอพิมพ์รายงาน",                              href: "/setup1/reports",    badge: "SSR" },
       ],
     },

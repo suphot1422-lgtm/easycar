@@ -28,7 +28,8 @@ const menuItems: SetupMenuItem[] = [
     label: "ปรับปรุงรหัสเริ่มต้นของระบบ",
     labelEn: "System Initial Codes",
     code: "SSM110",
-    href: "/setup1",
+    href: "/setup1/ssm110",
+
     icon: <Settings className="h-5 w-5" />,
     color: "text-rose-500",
     bgColor: "bg-rose-500/10 border-rose-500/20",
