@@ -298,26 +298,38 @@ class SetupArOutstandingListResponse(BaseModel):
 # ── SSM210: AR Payment (AS/400 BIKAM2) ─────────────────────────────────────
 
 class SetupArPaymentBase(BaseModel):
-    company: str = Field(..., max_length=2, description="รหัสบริษัท CMPAM2")
-    branch: str = Field(..., max_length=2, description="รหัสสาขา BRNAM2")
-    year_as400: int = Field(..., description="ปี YARAM2")
-    doc_type: str = Field(..., max_length=3, description="ประเภทใบรับเงิน RDCAM2")
-    doc_no: str = Field(..., max_length=30, description="เลขที่ใบรับเงิน RDNAM2")
-    seq: int = Field(0, description="ลำดับที่ใบรับเงิน RSQAM2")
-    cust_no: Optional[str] = Field(None, max_length=7, description="รหัสลูกค้า CNOAM2")
-    pay_date: Optional[datetime] = Field(None, description="วันที่รับชำระ (RDTAM2)")
-    pay_method: Optional[str] = Field(None, max_length=1, description="วิธีชำระ 1-char code (PAYAM2)")
-    pay_amt: float = Field(0.0, description="ยอดรับชำระ AMTAM2")
-    adj_amt: float = Field(0.0, description="ยอดปรับปรุง ACYAM2")
-    bank_code: Optional[str] = Field(None, max_length=3, description="รหัสธนาคาร BNKAM2")
-    cheque_no: Optional[str] = Field(None, max_length=20, description="เลขที่เช็ค SERAM2")
-    note: Optional[str] = Field(None, max_length=8, description="หมายเหตุ NTEAM2")
-    orig_doc_type: Optional[str] = Field(None, max_length=3, description="ประเภท AR DCDAM2")
-    orig_doc_no_n: Optional[int] = Field(None, description="เลขที่ AR DNOAM2")
-    orig_seq: Optional[int] = Field(None, description="ลำดับที่รายการ SEQAM2")
-    status: Optional[str] = Field("A", max_length=1)
+    """SSM210 — บันทึกการรับชำระ AR (BIKAM2 + BIKRT2 + UPDATE BIKAM1)"""
+    # Payment document identity (BIKAM2 PK)
+    company:       str   = Field(..., max_length=2,  description="รหัสบริษัท CMPAM2")
+    branch:        str   = Field(..., max_length=2,  description="รหัสสาขา BRNAM2")
+    pay_doc_type:  str   = Field(..., max_length=3,  description="ประเภทเอกสารชำระ DCDAM2")
+    pay_doc_no:    Optional[str] = Field(None, max_length=6, description="เลขที่เอกสารชำระ DNOAM2 (numeric string)")
+    seq:           int   = Field(0,   description="ลำดับที่ SEQAM2")
 
-    @field_validator("doc_no", "cust_no", "bank_code", "cheque_no", "note", mode="before")
+    # Document detail type (SNO#1 in AS/400) — maps to ATPAM2/ATPRT2
+    doc_detail_type: Optional[str] = Field("04", max_length=2,
+                                           description="ประเภทรายการ: 01-03=Debit 04-06=Credit (SNO#1)")
+
+    # Customer (ดึงจาก BIKAM1 อัตโนมัติถ้ามี inv_* fields)
+    cust_no:       Optional[str] = Field(None, max_length=7,  description="รหัสลูกค้า CNOAM2")
+
+    # Payment details
+    pay_date:      Optional[datetime] = Field(None, description="วันที่ชำระ → IDTAM2 (YYMMDD)")
+    pay_amt:       float = Field(0.0, description="ยอดรับชำระ AMTAM2")
+
+    # Invoice reference fields — ใช้ค้นหา BIKAM1 เพื่อ UPDATE balance
+    inv_company:   Optional[str] = Field(None, max_length=2,  description="บริษัท invoice CMPAM1")
+    inv_branch:    Optional[str] = Field(None, max_length=2,  description="สาขา invoice BRNAM1")
+    inv_year:      Optional[int] = Field(None,                description="ปี invoice YARAM1")
+    inv_cust_no:   Optional[str] = Field(None, max_length=7,  description="ลูกค้า invoice CNOAM1")
+    inv_doc_type:  Optional[str] = Field(None, max_length=3,  description="ประเภทเอกสาร invoice DCDAM1")
+    inv_doc_no:    Optional[str] = Field(None, max_length=30, description="เลขที่เอกสาร invoice DNOAM1")
+    inv_seq:       Optional[int] = Field(None,                description="ลำดับที่ invoice SEQAM1")
+
+    # Legacy / optional fields kept for API compatibility
+    status:        Optional[str] = Field("A", max_length=1)
+
+    @field_validator("cust_no", "inv_cust_no", "inv_doc_no", mode="before")
     @classmethod
     def strip_str(cls, v):
         return v.strip() if isinstance(v, str) else v
@@ -337,23 +349,72 @@ class SetupArPaymentUpdate(BaseModel):
     status: Optional[str] = Field(None, max_length=1)
 
 
-class SetupArPaymentResponse(SetupArPaymentBase):
-    # Composite str id from model property
-    id: str
-    doc_type: str
-    pay_doc_no: str
-    seq: int
-    orig_doc_type: Optional[str] = None
-    orig_doc_no_n: Optional[int] = None
-    orig_seq: Optional[int] = None
-    # Raw YYMMDD date fields from AS/400
-    pay_date: Optional[datetime] = None
-    status: Optional[str] = None
-    created_by: Optional[str] = None
-    created_date: Optional[datetime] = None
-    modified_by: Optional[str] = None
-    modified_date: Optional[datetime] = None
+class SetupArPaymentResponse(BaseModel):
+    """Response schema \u2014 maps from SetupArPayment model (BIKAM2 with new PK)"""
+    id:           str
+    company:      str
+    branch:       str
+    year_as400:   int
+    pay_doc_type: str                       # DCDAM2 — ประเภทเอกสารชำระ
+    pay_doc_no:   str                       # DNOAM2 string form
+    seq:          int
+    status:       Optional[str] = None
+    acc_type:     Optional[str] = None      # D or C
+
+    # Customer
+    cust_no:      Optional[str] = None
+
+    # Payment date
+    pay_date:     Optional[datetime] = None
+
+    # Financial
+    pay_amt:      float = 0.0
+    adj_amt:      float = 0.0
+
+    # Invoice reference (RDCAM2/RDNAM2/RSQAM2 — ชี้กลับ BIKAM1)
+    inv_doc_type: Optional[str] = None     # RDCAM2
+    inv_doc_no:   Optional[str] = None     # RDNAM2
+    inv_seq:      Optional[int] = None     # RSQAM2
+
+    # Legacy aliases for frontend compatibility
+    doc_no:       Optional[str] = None     # alias of pay_doc_no
+    doc_type:     Optional[str] = None     # alias of pay_doc_type
+
+    # Payment info (from BIKAM1 copy)
+    pay_method:   Optional[str] = None
+    bank_code:    Optional[str] = None
+    note:         Optional[str] = None
+    cheque_no:    Optional[str] = None
+
     model_config = {"from_attributes": True}
+
+    @classmethod
+    def from_model(cls, m: object) -> "SetupArPaymentResponse":
+        """Map SetupArPayment model instance to response schema."""
+        return cls(
+            id           = getattr(m, "id", ""),
+            company      = getattr(m, "company", ""),
+            branch       = getattr(m, "branch", ""),
+            year_as400   = getattr(m, "year_as400", 0),
+            pay_doc_type = getattr(m, "pay_doc_type", "") or "",
+            pay_doc_no   = str(getattr(m, "pay_doc_no_n", "") or ""),
+            seq          = getattr(m, "seq", 0),
+            status       = getattr(m, "status", None),
+            acc_type     = getattr(m, "acc_type", None),
+            cust_no      = getattr(m, "cust_no", None),
+            pay_date     = getattr(m, "pay_date", None),
+            pay_amt      = float(getattr(m, "pay_amt", 0) or 0),
+            adj_amt      = float(getattr(m, "adj_amt", 0) or 0),
+            inv_doc_type = getattr(m, "inv_doc_type", None),
+            inv_doc_no   = (getattr(m, "inv_doc_no", None) or "").strip() or None,
+            inv_seq      = getattr(m, "inv_seq", None),
+            doc_no       = str(getattr(m, "pay_doc_no_n", "") or ""),
+            doc_type     = getattr(m, "pay_doc_type", "") or "",
+            pay_method   = getattr(m, "pay_method", None),
+            bank_code    = getattr(m, "bank_code", None),
+            note         = getattr(m, "note", None),
+            cheque_no    = getattr(m, "serial_no", None),
+        )
 
 
 class SetupArPaymentListResponse(BaseModel):

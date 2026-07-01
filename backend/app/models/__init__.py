@@ -1011,7 +1011,6 @@ class SetupFrameNumber(Base):
     def allocated(self) -> str:
         return "N"
 
-    @property
     def sold(self) -> str:
         return "N"
 
@@ -1032,17 +1031,17 @@ class SetupFrameNumber(Base):
         return None
 
 
-# ── SSM200: AR Outstanding → AS/400 BIKAM1 ───────────────────────────────────
+# ── SSM200: AR Outstanding → AS/400 BIKAM1 ──────────────────────────────────────────────
 class SetupArOutstanding(Base):
     """
     SSM200 — AR outstanding (Accounts Receivable) transactions.
     AS/400 source: BIKAM1 in iszdta schema (ISZDTA1 migrated).
-    Columns: STSAM1,YARAM1,CMPAM1,BRNAM1,CNOAM1,DCDAM1,DNOAM1,SEQAM1,AMTAM1,BALAM1,IDTAM1,DDTAM1
+    All BIKAM1 columns included for correct copy to BIKAM2/BIKRT2.
     """
     __tablename__ = "BIKAM1"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    # Composite PK
+    # Composite PK (matches KAM12 key in SSM210 RPGLE)
     company:    Mapped[str] = mapped_column("CMPAM1", String(2),  primary_key=True)
     branch:     Mapped[str] = mapped_column("BRNAM1", String(2),  primary_key=True)
     year_as400: Mapped[int] = mapped_column("YARAM1", Integer,    primary_key=True)
@@ -1051,22 +1050,43 @@ class SetupArOutstanding(Base):
     doc_no:     Mapped[str] = mapped_column("DNOAM1", String(30), primary_key=True)
     seq:        Mapped[int] = mapped_column("SEQAM1", Integer,    primary_key=True)
 
-    # Financial fields
+    # Core financial fields
+    status:     Mapped[str]        = mapped_column("STSAM1", String(1),      default="A", index=True)
     orig_amt:   Mapped[float]      = mapped_column("AMTAM1", Numeric(11, 2), default=0)
+    adj_amt:    Mapped[float]      = mapped_column("ACYAM1", Numeric(11, 2), default=0)
     balance:    Mapped[float]      = mapped_column("BALAM1", Numeric(11, 2), default=0)
-    # doc_date and due_date stored as YYMMDD numeric in AS/400
-    doc_date_n: Mapped[int | None] = mapped_column("IDTAM1", Integer)  # YYMMDD
-    due_date_n: Mapped[int | None] = mapped_column("DDTAM1", Integer)  # YYMMDD
+    bal_cy:     Mapped[float]      = mapped_column("BCYAM1", Numeric(11, 2), default=0)
+    doc_date_n: Mapped[int | None] = mapped_column("IDTAM1", Integer)   # YYMMDD
+    due_date_n: Mapped[int | None] = mapped_column("DDTAM1", Integer)   # YYMMDD
     currency:   Mapped[str | None] = mapped_column("CYTAM1", String(3))
-    status:     Mapped[str]        = mapped_column("STSAM1", String(1), default="A", index=True)
+    proc_flag:  Mapped[str | None] = mapped_column("PRCAM1", String(1))  # P=Paid U=Unpaid
+    mod_flag:   Mapped[str | None] = mapped_column("FLGAM1", String(1))  # Y = modified
+
+    # Classification / routing fields (all needed for copy to BIKAM2/BIKRT2)
+    dep_code:   Mapped[str | None] = mapped_column("DEPAM1", String(2))
+    part_type:  Mapped[str | None] = mapped_column("PRTAM1", String(1))
+    acc_type:   Mapped[str | None] = mapped_column("ATPAM1", String(1))
+    reg_code:   Mapped[str | None] = mapped_column("REGAM1", String(1))
+    area_code:  Mapped[str | None] = mapped_column("AREAM1", String(1))
+    sub_code:   Mapped[str | None] = mapped_column("SUBAM1", String(1))
+    amp_code:   Mapped[str | None] = mapped_column("AMPAM1", String(2))
+    ctp_code:   Mapped[str | None] = mapped_column("CTPAM1", String(2))
+    dtl_code:   Mapped[str | None] = mapped_column("DTLAM1", String(4))
+    bil_code:   Mapped[str | None] = mapped_column("BILAM1", String(3))
+    cdt_date_n: Mapped[int | None] = mapped_column("CDTAM1", Integer)   # credit date YYMMDD
+    pay_method: Mapped[str | None] = mapped_column("PAYAM1", String(1))
+    bank_code:  Mapped[str | None] = mapped_column("BNKAM1", String(3))
+    note:       Mapped[str | None] = mapped_column("NTEAM1", String(8))
+    note_type:  Mapped[str | None] = mapped_column("NTYAM1", String(1))
+    abb_code:   Mapped[str | None] = mapped_column("ABBAM1", String(3))
+    serial_no:  Mapped[str | None] = mapped_column("SERAM1", String(20))
+    ship_no:    Mapped[str | None] = mapped_column("SHPAM1", String(7))
+    cert_no:    Mapped[int | None] = mapped_column("CRTAM1", Integer)
+    inv_no:     Mapped[int | None] = mapped_column("INVAM1", Integer)
 
     @property
     def paid_amt(self) -> float:
         return float((self.orig_amt or 0) - (self.balance or 0))
-
-    @property
-    def cust_name(self) -> str:
-        return ""  # join with BIKCM1 if needed
 
     @property
     def doc_date(self) -> datetime | None:
@@ -1077,65 +1097,21 @@ class SetupArOutstanding(Base):
         return parse_as400_date(self.due_date_n)
 
 
-
-# ── SSM210: AR Payment → AS/400 BIKAM2 ──────────────────────────────────────
+# ── SSM210: AR Payment → AS/400 BIKAM2 ──────────────────────────────────────────────
 class SetupArPayment(Base):
     """
-    SSM210 — AR Payment (receipt) records.
+    SSM210 — AR Payment detail records.
     AS/400 source: BIKAM2 in iszdta schema (ISZDTA1 migrated).
-    Columns: STSAM2,YARAM2,CMPAM2,BRNAM2,CNOAM2,RDTAM2,RDCAM2,RDNAM2,RSQAM2,
-             IDTAM2,DCDAM2,DNOAM2,SEQAM2,AMTAM2,ACYAM2,PAYAM2,BNKAM2,NTEAM2,SERAM2
+    PK = PAYMENT document key: (YARAM2, CMPAM2, BRNAM2, DCDAM2, DNOAM2, SEQAM2)
+    BIKAM2 links back to invoice via: RDCAM2/RDNAM2/RSQAM2
     """
     __tablename__ = "BIKAM2"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    # Composite PK — receipt: company+branch+year+doc_type+receipt_no+seq
+    # Composite PK — PAYMENT document key (matches KAM2 KLIST in SSM210)
+    year_as400:  Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
     company:     Mapped[str] = mapped_column("CMPAM2", String(2),  primary_key=True)
     branch:      Mapped[str] = mapped_column("BRNAM2", String(2),  primary_key=True)
-    year_as400:  Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
-    doc_type:    Mapped[str] = mapped_column("RDCAM2", String(3),  primary_key=True, comment="Receipt doc type (RDCAM2)")
-    pay_doc_no_n: Mapped[str] = mapped_column("RDNAM2", String(30), primary_key=True, comment="Receipt doc no (RDNAM2)")
-    seq:         Mapped[int] = mapped_column("RSQAM2", Integer,    primary_key=True)
-
-    # Key fields
-    cust_no:     Mapped[str | None] = mapped_column("CNOAM2", String(7), index=True, comment="Customer number (CNOAM2)")
-    rec_date_n:  Mapped[int | None] = mapped_column("RDTAM2", Integer, comment="Receipt date YYMMDD (RDTAM2)")
-    doc_date_n:  Mapped[int | None] = mapped_column("IDTAM2", Integer, comment="Original doc date YYMMDD (IDTAM2)")
-    orig_doc_type: Mapped[str | None] = mapped_column("DCDAM2", String(3), comment="Original doc type (DCDAM2)")
-    orig_doc_no_n: Mapped[int | None] = mapped_column("DNOAM2", Integer, comment="Original doc number (DNOAM2)")
-    orig_seq:    Mapped[int | None] = mapped_column("SEQAM2", Integer, comment="Original doc seq (SEQAM2)")
-
-    # Financial
-    pay_amt:     Mapped[float]      = mapped_column("AMTAM2", Numeric(11, 2), default=0, comment="Receipt amount (AMTAM2)")
-    adj_amt:     Mapped[float]      = mapped_column("ACYAM2", Numeric(11, 2), default=0, comment="Adjusted amount (ACYAM2)")
-    pay_method:  Mapped[str | None] = mapped_column("PAYAM2", String(1), comment="Payment method code (PAYAM2)")
-    bank_code:   Mapped[str | None] = mapped_column("BNKAM2", String(3), comment="Bank code (BNKAM2)")
-    note:        Mapped[str | None] = mapped_column("NTEAM2", String(8), comment="Note (NTEAM2)")
-    cheque_no:   Mapped[str | None] = mapped_column("SERAM2", String(20), comment="Cheque/ref number (SERAM2)")
-    status:      Mapped[str | None] = mapped_column("STSAM2", String(1), default="A", index=True)
-
-    # Synthetic properties for API compatibility
-    @property
-    def id(self) -> str:
-        doc = str(self.pay_doc_no_n or "").strip()
-        return f"{self.company}-{self.year_as400}-{self.doc_type}-{doc}-{self.seq}"
-
-    @property
-    def doc_no(self) -> str:
-        return str(self.orig_doc_no_n or "")
-
-    @property
-    def pay_doc_no(self) -> str:
-        return str(self.pay_doc_no_n or "").strip()
-
-    @property
-    def pay_date(self) -> datetime | None:
-        return parse_as400_date(self.rec_date_n)
-
-
-    @property
-    def created_by(self) -> str:
-        return "SYSTEM"
 
     @property
     def created_date(self) -> None:
@@ -1148,6 +1124,82 @@ class SetupArPayment(Base):
     @property
     def modified_date(self) -> None:
         return None
+
+
+# ── SSM210: AR Receipt Master → AS/400 BIKRT2 ────────────────────────────────────────────
+class ArReceipt(Base):
+    """
+    SSM210 — AR Receipt Master (เขียนพร้อมกับ BIKAM2).
+    AS/400 source: BIKRT2 in iszdta schema.
+    PK = PAYMENT document key same as BIKAM2: (YARRT2, CMPRT2, BRNRT2, DCDRT2, DNORT2, SEQRT2)
+    Written by SSM210 subroutine WRTRT2.
+    """
+    __tablename__ = "BIKRT2"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    # Composite PK (same key structure as BIKAM2)
+    year_as400:   Mapped[int] = mapped_column("YARRT2", Integer,    primary_key=True)
+    company:      Mapped[str] = mapped_column("CMPRT2", String(2),  primary_key=True)
+    branch:       Mapped[str] = mapped_column("BRNRT2", String(2),  primary_key=True)
+    pay_doc_type: Mapped[str] = mapped_column("DCDRT2", String(3),  primary_key=True)
+    pay_doc_no_n: Mapped[int] = mapped_column("DNORT2", Integer,    primary_key=True)
+    seq:          Mapped[int] = mapped_column("SEQRT2", Integer,    primary_key=True)
+
+    # Status
+    status:       Mapped[str]        = mapped_column("STSRT2", String(1), default="A", index=True)
+    acc_type:     Mapped[str | None] = mapped_column("ATPRT2", String(1),
+                                                     comment="D=Debit C=Credit")
+
+    # Customer & routing
+    cust_no:      Mapped[str | None] = mapped_column("CNORT2", String(7), index=True)
+    dep_code:     Mapped[str | None] = mapped_column("DEPRT2", String(2))
+
+    # Invoice reference (original AR doc)
+    inv_doc_type: Mapped[str | None] = mapped_column("RDCRT2", String(3))
+    inv_doc_no:   Mapped[str | None] = mapped_column("RDNRT2", String(30))
+    inv_seq:      Mapped[int | None] = mapped_column("RSQRT2", Integer)
+    inv_date_n:   Mapped[int | None] = mapped_column("RDTRT2", Integer)  # YYMMDD
+
+    # Payment date
+    pay_date_n:   Mapped[int | None] = mapped_column("IDTRT2", Integer)  # YYMMDD
+
+    # Financial
+    pay_amt:      Mapped[float]      = mapped_column("AMTRT2", Numeric(11, 2), default=0)
+    cat_amt:      Mapped[float]      = mapped_column("CATRT2", Numeric(11, 2), default=0)
+    cy_rate:      Mapped[float]      = mapped_column("CYRRT2", Numeric(7,  4), default=0)
+    currency:     Mapped[str | None] = mapped_column("CYTRT2", String(3))
+
+    # Classification (copied from BIKAM1 — WRTRT2 subroutine)
+    reg_code:     Mapped[str | None] = mapped_column("REGRT2", String(1))
+    area_code:    Mapped[str | None] = mapped_column("ARERT2", String(1))
+    sub_code:     Mapped[str | None] = mapped_column("SUBRT2", String(1))
+    amp_code:     Mapped[str | None] = mapped_column("AMPRT2", String(2))
+    ctp_code:     Mapped[str | None] = mapped_column("CTPRT2", String(2))
+    pay_method:   Mapped[str | None] = mapped_column("PINRT2", String(1),
+                                                     comment="PAYAM1 → PINRT2")
+    bank_code:    Mapped[str | None] = mapped_column("BAKRT2", String(3),
+                                                     comment="BNKAM1 → BAKRT2")
+    note:         Mapped[str | None] = mapped_column("NOTRT2", String(8),
+                                                     comment="NTEAM1 → NOTRT2")
+    note_type:    Mapped[str | None] = mapped_column("NTYRT2", String(1))
+    due_date_n:   Mapped[int | None] = mapped_column("DDTRT2", Integer)
+    cps_code:     Mapped[str | None] = mapped_column("CPSRT2", String(3))
+    tgl_flag:     Mapped[str | None] = mapped_column("TGLRT2", String(1))
+    rgc_code:     Mapped[str | None] = mapped_column("RGCRT2", String(3))
+    rgd_date_n:   Mapped[int | None] = mapped_column("RGDRT2", Integer)
+    rgs_seq:      Mapped[int | None] = mapped_column("RGSRT2", Integer)
+    tcf_flag:     Mapped[str | None] = mapped_column("TCFRT2", String(1))
+    narrative:    Mapped[str | None] = mapped_column("NARRT2", String(60))
+    rrc_no:       Mapped[str | None] = mapped_column("RRCRT2", String(15))
+    ptp_type:     Mapped[str | None] = mapped_column("PTPRT2", String(1))
+
+    @property
+    def id(self) -> str:
+        return f"{self.company}-{self.year_as400}-{self.pay_doc_type}-{self.pay_doc_no_n}-{self.seq}"
+
+    @property
+    def pay_date(self) -> datetime | None:
+        return parse_as400_date(self.pay_date_n)
 
 
 # ── SSM220: AP Outstanding → AS/400 BIKOM1 ───────────────────────────────────
