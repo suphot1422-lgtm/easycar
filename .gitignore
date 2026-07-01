@@ -55,4 +55,5 @@ env/
 # Local documents not for GitHub
 /README.md
 
-
+# Video files and extracted frames (local reference only, not for GitHub)
+/vdo/
