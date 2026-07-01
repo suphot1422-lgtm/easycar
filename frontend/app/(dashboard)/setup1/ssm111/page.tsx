@@ -369,7 +369,7 @@ export default function SSM111Page() {
       {/* Subfile Table — SCRDA01 (ตาม AS/400 column order)
           บริษัท | สาขา | รหัสเอกสาร | ปี | ม.ค.-ธ.ค. (12 คอล) | สถานะ */}
       <div className="flex-1 overflow-auto">
-        <Table>
+        <Table className="min-w-full">
           <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
             <TableRow className="border-b hover:bg-transparent">
               <TableHead className="w-6 px-1 text-[10px]"></TableHead>
@@ -378,7 +378,7 @@ export default function SSM111Page() {
               <TableHead className="w-16 px-1 text-center font-semibold text-[11px]">รหัสเอกสาร</TableHead>
               <TableHead className="w-10 px-1 text-center font-semibold text-[11px]">ปี</TableHead>
               {MONTHS.map((m, i) => (
-                <TableHead key={i} className="w-[52px] px-1 text-right font-semibold text-[10px]">{m}</TableHead>
+                <TableHead key={i} className="px-1 text-right font-semibold text-[10px]">{m}</TableHead>
               ))}
               <TableHead className="w-16 px-1 text-center font-semibold text-[11px]">สถานะ</TableHead>
             </TableRow>

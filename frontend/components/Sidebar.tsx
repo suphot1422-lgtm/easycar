@@ -54,7 +54,7 @@ export function Sidebar() {
       href: "/setup1",
       icon: <Settings2 className="h-4 w-4 text-rose-400" />,
       children: [
-        { label: "ปรับปรุงรหัสเริ่มต้นของระบบ",                        href: "/codes",             badge: "SSM110" },
+        { label: "ปรับปรุงรหัสเริ่มต้นของระบบ",                        href: "/setup1",            badge: "SSM110" },
         { label: "ปรับปรุงเลขที่ระบบเอกสาร",                          href: "/setup1/ssm111",     badge: "SSM111" },
         { label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้/เจ้าหนี้",         href: "/setup1/ssm120",     badge: "SSM120" },
         { label: "ปรับปรุงรหัสและรายละเอียดสินค้า/วัตถุดิบ",          href: "/setup1/ssm130",     badge: "SSM130" },
@@ -67,7 +67,7 @@ export function Sidebar() {
         { label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้",          href: "/setup1/ssm230",     badge: "SSM230" },
         { label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ",                     href: "/setup1/ssm250",     badge: "SSM250" },
         { label: "บันทึก ถอนจองนำออกจากระบบ",                        href: "/setup1/ssm260",     badge: "SSM260" },
-        { label: "กำหนดวันที่บันทึกข้อมูล",                           href: "/codes?code=DA",     badge: "SSM110" },
+        { label: "กำหนดวันที่บันทึกข้อมูล",                           href: "/setup1",            badge: "SSM110" },
         { label: "ไปหน้าจอพิมพ์รายงาน",                              href: "/setup1/reports",    badge: "SSR" },
       ],
     },
@@ -98,7 +98,7 @@ export function Sidebar() {
       label: "ระบบเจ้าหนี้การค้า",
       icon: <Users className="h-4 w-4 text-emerald-400" />,
       children: [
-        { label: "สอบถาม/บันทึก ข้อมูลเจ้าหนี้",   href: "/creditors",         badge: "APQ110" },
+        { label: "สอบถาม/บันทึก ข้อมูลเจ้าหนี้",   href: "/setup1/ssm120",     badge: "APQ110" },
         { label: "บันทึกเอกสารเจ้าหนี้",            href: "/ap/entry",          badge: "APM110" },
         { label: "ชำระเงินเจ้าหนี้",               href: "/ap/payment",        badge: "APM120" },
         { label: "รายงานเจ้าหนี้",                 href: "/ap/reports",        badge: "APR110" },
@@ -169,7 +169,7 @@ export function Sidebar() {
       label: "ระบบลูกหนี้การค้า",
       icon: <UserCheck className="h-4 w-4 text-purple-400" />,
       children: [
-        { label: "สอบถาม/บันทึก ข้อมูลลูกหนี้",  href: "/debtors",       badge: "ARQ110" },
+        { label: "สอบถาม/บันทึก ข้อมูลลูกหนี้",  href: "/setup1/ssm120", badge: "ARQ110" },
         { label: "บันทึกเอกสารลูกหนี้",           href: "/ar/entry",     badge: "ARM110" },
         { label: "รับชำระหนี้",                   href: "/ar/payment",   badge: "ARM210" },
         { label: "รายงานลูกหนี้",                href: "/ar/reports",   badge: "ARR110" },
