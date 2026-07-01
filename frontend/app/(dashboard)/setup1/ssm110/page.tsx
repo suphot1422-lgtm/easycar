@@ -1,262 +1,336 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import Link from "next/link"
-import { ArrowLeft, Search, Tag, ChevronRight, RefreshCw } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { useState, useEffect, useCallback, Suspense } from "react"
+import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react"
+import { useSearchParams } from "next/navigation"
+import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { SubCodesPanel } from "./SubCodesPanel"
+import { MainCodeDialog } from "./MainCodeDialog"
+import { getMainCodes, deleteMainCode, type MainCodeCategory } from "@/lib/api"
+import { cn } from "@/lib/utils"
 
-const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/v1/iszdta/codes`
-
-interface CodingId {
-  cid: string
-  eng_name: string
-  thai_name: string
-  abbreviation: string
-  status: string
-}
-
-interface SubCode {
-  status: string
-  cid: string
-  code_no: string
-  eng_name: string
-  thai_name: string
-  value1: number
-  value2: number
-  abbreviation: string
-}
-
-export default function SSM110Page() {
-  const [groups, setGroups]           = useState<CodingId[]>([])
-  const [subCodes, setSubCodes]       = useState<SubCode[]>([])
-  const [selectedCid, setSelectedCid] = useState<CodingId | null>(null)
-  const [loadingG, setLoadingG]       = useState(false)
-  const [loadingS, setLoadingS]       = useState(false)
-  const [searchG, setSearchG]         = useState("")
-  const [searchS, setSearchS]         = useState("")
-  const [errorG, setErrorG]           = useState("")
-  const [errorS, setErrorS]           = useState("")
-
-  const fetchGroups = useCallback(async () => {
-    setLoadingG(true); setErrorG("")
-    try {
-      const qs = searchG ? `?search=${encodeURIComponent(searchG)}` : ""
-      const res = await fetch(`${BASE}/groups${qs}`)
-      if (!res.ok) throw new Error(await res.text())
-      const data = await res.json()
-      setGroups(data.items ?? [])
-    } catch (e: unknown) {
-      setErrorG(e instanceof Error ? e.message : "โหลดรหัสหลักล้มเหลว")
-    } finally { setLoadingG(false) }
-  }, [searchG])
-
-  const fetchSubCodes = useCallback(async (cid: string) => {
-    setLoadingS(true); setErrorS(""); setSubCodes([])
-    try {
-      const qs = searchS ? `?search=${encodeURIComponent(searchS)}` : ""
-      const res = await fetch(`${BASE}/groups/${cid}${qs}`)
-      if (!res.ok) throw new Error(await res.text())
-      const data = await res.json()
-      setSubCodes(data.items ?? [])
-    } catch (e: unknown) {
-      setErrorS(e instanceof Error ? e.message : "โหลดรหัสย่อยล้มเหลว")
-    } finally { setLoadingS(false) }
-  }, [searchS])
-
-  useEffect(() => { fetchGroups() }, [fetchGroups])
-  useEffect(() => { if (selectedCid) fetchSubCodes(selectedCid.cid) }, [selectedCid, fetchSubCodes])
-
-  const filteredGroups = searchG
-    ? groups.filter(g =>
-        g.cid.toUpperCase().includes(searchG.toUpperCase()) ||
-        g.eng_name.toUpperCase().includes(searchG.toUpperCase()) ||
-        g.thai_name.toUpperCase().includes(searchG.toUpperCase()))
-    : groups
-
-  const filteredSub = searchS
-    ? subCodes.filter(s =>
-        s.code_no.toUpperCase().includes(searchS.toUpperCase()) ||
-        s.eng_name.toUpperCase().includes(searchS.toUpperCase()) ||
-        s.thai_name.toUpperCase().includes(searchS.toUpperCase()))
-    : subCodes
-
+export default function CodesPage() {
   return (
-    <div className="flex flex-col h-full gap-0">
+    <Suspense fallback={<div className="p-4 text-xs text-muted-foreground">กำลังโหลด...</div>}>
+      <CodesPageContent />
+    </Suspense>
+  )
+}
 
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b bg-background shrink-0">
-        <Link href="/setup1" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3.5 w-3.5" /> กลับ
-        </Link>
-        <span className="text-muted-foreground/40">/</span>
+function CodesPageContent() {
+  const searchParams = useSearchParams()
+  const codeParam = searchParams.get("code")
+  const [mainCodes, setMainCodes] = useState<MainCodeCategory[]>([])
+  const [filtered, setFiltered] = useState<MainCodeCategory[]>([])
+  const [search, setSearch] = useState("")
+  const [selectedCode, setSelectedCode] = useState<MainCodeCategory | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [viewMode, setViewMode] = useState<"main" | "sub">("main")
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 15
+
+  const [mainDialogOpen, setMainDialogOpen] = useState(false)
+  const [mainEditTarget, setMainEditTarget] = useState<MainCodeCategory | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const loadMainCodes = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await getMainCodes()
+      setMainCodes(data.items)
+      setFiltered(data.items)
+      setSelectedCode(prev => {
+        if (!prev) return null
+        return data.items.find(c => c.main_code === prev.main_code) || null
+      })
+    } catch (e: any) {
+      setError(e.message || "ไม่สามารถโหลดข้อมูลได้")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { loadMainCodes() }, [loadMainCodes])
+
+  useEffect(() => {
+    if (codeParam && mainCodes.length > 0) {
+      const found = mainCodes.find(c => c.main_code === codeParam)
+      if (found) {
+        setSelectedCode(found)
+        setViewMode("sub")
+      }
+    }
+  }, [codeParam, mainCodes])
+
+  useEffect(() => {
+    if (!search.trim()) {
+      setFiltered(mainCodes)
+    } else {
+      const q = search.toLowerCase()
+      setFiltered(
+        mainCodes.filter(c =>
+          c.main_code.toLowerCase().includes(q) ||
+          (c.thai_name || "").toLowerCase().includes(q) ||
+          (c.eng_name || "").toLowerCase().includes(q)
+        )
+      )
+    }
+    setPage(1)
+  }, [search, mainCodes])
+
+  // F2 — เพิ่ม/แก้ไข รหัสหลัก (SCRN02)
+  const handleAddOrEditMainCode = (editMode: boolean) => {
+    setMainEditTarget(editMode ? selectedCode : null)
+    setMainDialogOpen(true)
+  }
+
+  // F8 — ลบ รหัสหลัก
+  const handleDeleteMainCode = async () => {
+    if (!selectedCode) return
+    if (!confirm(`ยืนยันการลบรหัสหลัก "${selectedCode.main_code}" — ${selectedCode.thai_name || selectedCode.eng_name || ""}?`)) return
+    setDeleting(true)
+    try {
+      await deleteMainCode(selectedCode.main_code)
+      setSelectedCode(null)
+      loadMainCodes()
+    } catch (e: any) {
+      alert(e.message || "ลบรหัสหลักไม่สำเร็จ")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
+  const paginatedCodes = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  // หน้าจอรหัสย่อย (RTN003)
+  if (viewMode === "sub" && selectedCode) {
+    return (
+      <div className="h-[calc(100vh-52px-48px)]">
+        <SubCodesPanel
+          mainCode={selectedCode}
+          onRefreshParent={loadMainCodes}
+          onEditMainCode={() => handleAddOrEditMainCode(true)}
+          onDeleteMainCode={handleDeleteMainCode}
+          onBack={() => setViewMode("main")}
+        />
+        <MainCodeDialog
+          open={mainDialogOpen}
+          onOpenChange={setMainDialogOpen}
+          editTarget={mainEditTarget}
+          onSuccess={() => { setMainDialogOpen(false); loadMainCodes() }}
+        />
+      </div>
+    )
+  }
+
+  // หน้าจอหลัก (RTN001) — รายการรหัสหลัก (SCRDA01 Subfile)
+  return (
+    <div className="h-[calc(100vh-52px-48px)] flex flex-col gap-0">
+      {/* Header bar — ตาม AS/400 screen header */}
+      <div className="flex items-center justify-between px-3 py-2 border-b bg-card shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-bold text-foreground tracking-wide">SSM110</span>
+          <div className="h-4 w-px bg-border" />
+          <span className="text-xs font-semibold text-foreground">ปรับปรุงรหัสเริ่มต้นของระบบ</span>
+          <span className="text-[10px] text-muted-foreground hidden sm:inline">(Maintain Bicarsa Coding Table)</span>
+        </div>
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
-            <Tag className="h-3.5 w-3.5 text-rose-500" />
-          </div>
-          <span className="text-sm font-semibold">กำหนดข้อมูลรหัสพื้นฐานระบบ</span>
-          <Badge variant="outline" className="font-mono text-[10px] bg-rose-500/5 text-rose-600 border-rose-500/20">SSM110</Badge>
-        </div>
-      </div>
-
-      {/* Split layout */}
-      <div className="flex flex-1 min-h-0">
-
-        {/* Left: Coding I.D. list (SCRSD1) */}
-        <div className="w-[340px] border-r flex flex-col shrink-0">
-          <div className="px-3 py-2 border-b bg-muted/30 flex items-center gap-2">
-            <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          {/* ค้นหา — ตาม AS/400 Search field */}
+          <span className="text-[11px] text-muted-foreground font-medium hidden sm:inline">ค้นหา:</span>
+          <div className="relative w-52">
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              className="h-7 text-xs border-0 bg-transparent p-0 focus-visible:ring-0 placeholder:text-muted-foreground/60"
-              placeholder="ค้นหารหัสหลัก (Coding I.D.)…"
-              value={searchG}
-              onChange={e => setSearchG(e.target.value)}
+              id="ssm110-search"
+              placeholder="รหัสหลัก / ชื่อ..."
+              className="pl-8 h-7 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={fetchGroups}>
-              <RefreshCw className="h-3 w-3" />
-            </Button>
           </div>
-
-          <div className="grid grid-cols-[40px_1fr_28px] px-3 py-1.5 border-b bg-muted/20">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">ID</span>
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">ชื่อ (ENGLISH NAME)</span>
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">S</span>
-          </div>
-
-          <div className="flex-1 overflow-y-auto">
-            {loadingG ? (
-              <div className="flex items-center justify-center h-24 text-xs text-muted-foreground">กำลังโหลด…</div>
-            ) : errorG ? (
-              <div className="p-3 text-xs text-destructive">{errorG}</div>
-            ) : filteredGroups.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">ไม่พบข้อมูล</div>
-            ) : (
-              filteredGroups.map((g) => (
-                <button
-                  key={g.cid}
-                  onClick={() => setSelectedCid(g)}
-                  className={`w-full grid grid-cols-[40px_1fr_28px] px-3 py-1.5 text-left border-b transition-colors hover:bg-muted/40
-                    ${selectedCid?.cid === g.cid ? "bg-rose-50 border-l-2 border-l-rose-500" : ""}`}
-                >
-                  <span className="font-mono text-xs font-semibold text-rose-600">{g.cid}</span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-foreground truncate">{g.eng_name || "—"}</div>
-                    <div className="text-[10px] text-muted-foreground truncate">{g.thai_name || ""}</div>
-                  </div>
-                  <div className="flex items-center justify-end">
-                    {selectedCid?.cid === g.cid
-                      ? <ChevronRight className="h-3.5 w-3.5 text-rose-500" />
-                      : <Badge variant={g.status === "A" ? "default" : "secondary"} className="text-[9px] h-4 px-1">{g.status}</Badge>
-                    }
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-
-          <div className="px-3 py-1.5 border-t bg-muted/20 text-[10px] text-muted-foreground">
-            {filteredGroups.length} รายการ
-          </div>
-        </div>
-
-        {/* Right: Sub Codes (SCRRCD) */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="px-4 py-2 border-b bg-muted/20 flex items-center gap-3">
-            {selectedCid ? (
-              <>
-                <span className="font-mono text-sm font-bold text-rose-600">{selectedCid.cid}</span>
-                <span className="text-xs font-medium">{selectedCid.eng_name}</span>
-                {selectedCid.thai_name && (
-                  <span className="text-xs text-muted-foreground">({selectedCid.thai_name})</span>
-                )}
-                <div className="ml-auto flex items-center gap-2">
-                  <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    className="h-7 text-xs w-40 border-muted"
-                    placeholder="ค้นหารหัสย่อย…"
-                    value={searchS}
-                    onChange={e => setSearchS(e.target.value)}
-                  />
-                </div>
-              </>
-            ) : (
-              <span className="text-xs text-muted-foreground italic">← เลือก Coding I.D. ทางซ้ายเพื่อดูรหัสย่อย</span>
-            )}
-          </div>
-
-          {selectedCid ? (
-            <div className="flex-1 overflow-auto">
-              <Table>
-                <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
-                  <TableRow>
-                    <TableHead className="w-10 text-center font-semibold text-[11px] py-2">Rc#</TableHead>
-                    <TableHead className="w-20 font-semibold text-[11px] py-2">Code No</TableHead>
-                    <TableHead className="font-semibold text-[11px] py-2">English Name</TableHead>
-                    <TableHead className="font-semibold text-[11px] py-2">Thai Name</TableHead>
-                    <TableHead className="w-20 text-right font-semibold text-[11px] py-2">Value-1</TableHead>
-                    <TableHead className="w-24 text-right font-semibold text-[11px] py-2">Value-2</TableHead>
-                    <TableHead className="w-12 font-semibold text-[11px] py-2">Name</TableHead>
-                    <TableHead className="w-10 text-center font-semibold text-[11px] py-2">T</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingS ? (
-                    <TableRow><TableCell colSpan={8} className="text-center py-6 text-xs text-muted-foreground">กำลังโหลด…</TableCell></TableRow>
-                  ) : errorS ? (
-                    <TableRow><TableCell colSpan={8} className="text-center py-6 text-xs text-destructive">{errorS}</TableCell></TableRow>
-                  ) : filteredSub.length === 0 ? (
-                    <TableRow><TableCell colSpan={8} className="text-center py-6 text-xs text-muted-foreground">ไม่พบรหัสย่อย</TableCell></TableRow>
-                  ) : (
-                    filteredSub.map((s, idx) => (
-                      <TableRow key={`${s.cid}-${s.code_no}`} className="hover:bg-muted/30 transition-colors border-b">
-                        <TableCell className="font-mono text-xs text-center py-1.5 text-muted-foreground">{String(idx + 1).padStart(3, "0")}</TableCell>
-                        <TableCell className="font-mono text-xs font-semibold py-1.5">{s.code_no}</TableCell>
-                        <TableCell className="text-xs py-1.5">{s.eng_name || "—"}</TableCell>
-                        <TableCell className="text-xs py-1.5">{s.thai_name || ""}</TableCell>
-                        <TableCell className="font-mono text-xs text-right py-1.5">{s.value1 !== 0 ? s.value1.toLocaleString() : ""}</TableCell>
-                        <TableCell className="font-mono text-xs text-right py-1.5">{s.value2 !== 0 ? s.value2.toFixed(4) : ""}</TableCell>
-                        <TableCell className="font-mono text-xs py-1.5 text-muted-foreground">{s.abbreviation}</TableCell>
-                        <TableCell className="text-center py-1.5">
-                          <Badge variant={s.status === "A" ? "default" : "secondary"} className="text-[9px] h-4 px-1">{s.status}</Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto">
-                  <Tag className="h-6 w-6 text-rose-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Maintain Coding Table File</p>
-                  <p className="text-xs text-muted-foreground mt-1">เลือก Coding I.D. ทางซ้ายเพื่อดูรายการรหัสย่อย</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {selectedCid && (
-            <div className="px-4 py-1.5 border-t bg-muted/20 flex items-center gap-4 text-[10px] text-muted-foreground">
-              <span>Coding I.D.: <strong className="font-mono text-foreground">{selectedCid.cid}</strong></span>
-              <span>{filteredSub.length} รายการ</span>
-              <span className="ml-auto">F3 - กลับเมนู &nbsp; F12 - ออก</span>
-            </div>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 w-7 p-0"
+            onClick={loadMainCodes}
+            title="รีเฟรช"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          </Button>
         </div>
       </div>
+
+      {/* Subfile Table (SCRDA01) — รายการรหัสหลัก */}
+      <div className="flex-1 overflow-auto">
+        {loading ? (
+          <div className="flex items-center justify-center h-48 gap-2 text-muted-foreground">
+            <RefreshCw className="h-4 w-4 animate-spin" />
+            <span className="text-xs">กำลังโหลด...</span>
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center h-48 gap-2">
+            <p className="text-xs text-destructive">{error}</p>
+            <Button variant="outline" size="sm" onClick={loadMainCodes}>ลองใหม่</Button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
+            ไม่พบข้อมูลรหัสหลัก
+          </div>
+        ) : (
+          <Table>
+            {/* Subfile Header — ตาม AS/400 column order: CIDCDE | TNMCDE | ENMCDE | STSCDE */}
+            <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
+              <TableRow className="border-b hover:bg-transparent">
+                <TableHead className="w-8 font-semibold text-[11px] text-muted-foreground"></TableHead>
+                <TableHead className="w-20 font-semibold text-[11px]">รหัสหลัก</TableHead>
+                <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาไทย</TableHead>
+                <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาอังกฤษ</TableHead>
+                <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginatedCodes.map((code) => {
+                const isSelected = selectedCode?.main_code === code.main_code
+                return (
+                  <TableRow
+                    key={code.main_code}
+                    onClick={() => setSelectedCode(code)}
+                    onDoubleClick={() => { setSelectedCode(code); setViewMode("sub") }}
+                    className={cn(
+                      "cursor-pointer transition-colors border-b text-xs",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40"
+                    )}
+                  >
+                    {/* OPT column */}
+                    <TableCell className="text-center font-mono text-[11px] py-1 px-2 text-muted-foreground">
+                      {isSelected ? "▶" : ""}
+                    </TableCell>
+                    {/* CIDCDE — รหัสหลัก */}
+                    <TableCell className={cn("font-mono font-bold text-xs py-1.5", isSelected ? "text-primary-foreground" : "text-primary")}>
+                      {code.main_code}
+                    </TableCell>
+                    {/* TNMCDE — คำอธิบายภาษาไทย */}
+                    <TableCell className={cn("text-xs py-1.5 font-medium", isSelected ? "text-primary-foreground" : "")}>
+                      {code.thai_name?.trim() || <span className="text-muted-foreground/40">-</span>}
+                    </TableCell>
+                    {/* ENMCDE — คำอธิบายภาษาอังกฤษ */}
+                    <TableCell className={cn("text-xs py-1.5", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                      {code.eng_name?.trim() || "-"}
+                    </TableCell>
+                    {/* STSCDE — สถานะ */}
+                    <TableCell className="text-center py-1.5">
+                      <Badge variant={isSelected ? "outline" : "active"} className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}>
+                        Active
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      {/* Footer — Function Keys ตาม AS/400 */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination row */}
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/50">
+          <span className="text-[10px] text-muted-foreground">
+            แสดง {paginatedCodes.length} จาก {filtered.length} รายการ
+            {search && ` (ค้นหา: "${search}")`}
+          </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                <ChevronLeft className="h-3 w-3" />
+              </Button>
+              <span className="text-[10px] text-muted-foreground px-1">
+                {page} / {totalPages}
+              </span>
+              <Button variant="outline" size="icon" className="h-5 w-5"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+                <ChevronRight className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Action buttons — ตาม AS/400 Function Keys (document_text.txt บรรทัด 75-79)
+            ลำดับ: เพิ่ม/แก้ไข รหัสย่อย | ปิดโปรแกรม | เพิ่ม/แก้ไข รหัสหลัก | ลบ รหัสหลัก */}
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+          {/* บรรทัด 75: เพิ่ม/แก้ไข รหัสย่อย */}
+          <Button
+            id="ssm110-btn-subcodes"
+            variant="outline"
+            size="sm"
+            className="h-7 text-[11px] font-medium text-blue-600 border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950"
+            onClick={() => { if (selectedCode) setViewMode("sub") }}
+            disabled={!selectedCode}
+          >
+            เพิ่ม/แก้ไข รหัสย่อย
+          </Button>
+
+          <div className="h-4 w-px bg-border mx-0.5" />
+
+          {/* บรรทัด 78: เพิ่ม/แก้ไข รหัสหลัก */}
+          <Button
+            id="ssm110-btn-add-main"
+            size="sm"
+            className="h-7 text-[11px] font-medium"
+            onClick={() => handleAddOrEditMainCode(false)}
+          >
+            เพิ่ม รหัสหลัก
+          </Button>
+          <Button
+            id="ssm110-btn-edit-main"
+            variant="outline"
+            size="sm"
+            className="h-7 text-[11px] font-medium"
+            onClick={() => handleAddOrEditMainCode(true)}
+            disabled={!selectedCode}
+          >
+            แก้ไข รหัสหลัก
+          </Button>
+
+          <div className="h-4 w-px bg-border mx-0.5" />
+
+          {/* บรรทัด 79: ลบ รหัสหลัก */}
+          <Button
+            id="ssm110-btn-delete-main"
+            variant="outline"
+            size="sm"
+            className="h-7 text-[11px] font-medium text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+            onClick={handleDeleteMainCode}
+            disabled={!selectedCode || deleting}
+          >
+            ลบ รหัสหลัก
+          </Button>
+
+          <div className="flex-1" />
+
+          {/* บรรทัด 76: F3=ปิดโปรแกรม */}
+          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
+            F3=ปิดโปรแกรม
+          </span>
+        </div>
+      </div>
+
+      <MainCodeDialog
+        open={mainDialogOpen}
+        onOpenChange={setMainDialogOpen}
+        editTarget={mainEditTarget}
+        onSuccess={() => { setMainDialogOpen(false); loadMainCodes() }}
+      />
     </div>
   )
 }
