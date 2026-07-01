@@ -267,13 +267,16 @@ def remove_ar_payment(id: int, db: Session = Depends(get_db)):
 def list_ap_outstanding(
     company: str | None = Query(None),
     branch: str | None = Query(None),
+    year: int | None = Query(None, description="ปี AS/400 2-digit (เช่น 68)"),
+    vend_no: str | None = Query(None, description="รหัสเจ้าหนี้"),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
-    total, items = get_all_ap_outstanding(db, company=company, branch=branch, search=search, page=page, page_size=page_size)
+    total, items = get_all_ap_outstanding(db, company=company, branch=branch, year=year, vend_no=vend_no, search=search, page=page, page_size=page_size)
     return {"total": total, "page": page, "page_size": page_size, "items": items}
+
 
 
 @router.post("/ap-outstanding", response_model=SetupApOutstandingResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มยอดค้างชำระเจ้าหนี้")

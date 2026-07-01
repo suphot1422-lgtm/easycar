@@ -4,11 +4,13 @@ SSM160 (Sales Targets), SSM170 (Opening Inventory), SSM180 (Frame Numbers),
 SSM200/210 (AR Outstanding/Payment), SSM220/230 (AP Outstanding/Payment),
 SSM250 (Input Tax Outstanding)
 """
+from __future__ import annotations
+from decimal import Decimal
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_
 from app.models import (
     SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
-    SetupArOutstanding, SetupArPayment,
+    SetupArOutstanding, SetupArPayment, ArReceipt,
     SetupApOutstanding, SetupApPayment,
     SetupInputTaxOutstanding,
 )
@@ -379,7 +381,16 @@ def delete_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, 
     return True
 
 
-# ── SSM210: AR Payment (AS/400 BIKAM2) ──────────────────────────────────────
+# ── SSM210: AR Payment + Receipt ─────────────────────────────────────────────
+
+def _sno_to_atp(sno: str) -> str:
+    """
+    SSM210 rule: SNO#1 (doc detail type) → ATPAM2/ATPRT2
+      01,02,03 → 'D' (Debit — เพิ่มยอดหนี้)
+      04,05,06 → 'C' (Credit — ลดยอดหนี้ = รับชำระ)
+    """
+    return "D" if sno in ("01", "02", "03") else "C"
+
 
 def get_all_ar_payments(
     db: Session,
@@ -401,8 +412,8 @@ def get_all_ar_payments(
         stmt = stmt.where(
             or_(
                 SetupArPayment.cust_no.ilike(f"%{search}%"),
-                SetupArPayment.pay_doc_no_n.ilike(f"%{search}%"),  # receipt doc no
-                SetupArPayment.cheque_no.ilike(f"%{search}%"),
+                SetupArPayment.pay_doc_no_n.cast(func.text()).ilike(f"%{search}%"),  # receipt doc no
+                SetupArPayment.note.ilike(f"%{search}%"),
             )
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
@@ -417,53 +428,225 @@ def get_all_ar_payments(
 
 
 def get_ar_payment(db: Session, id: int) -> SetupArPayment | None:
-    # BIKAM2 has no integer id; this function kept for API compatibility
-    # In practice lookup is by composite PK via direct get
+    # BIKAM2 has composite PK only; no integer id
     return None
 
 
-def create_ar_payment(db: Session, data: SetupArPaymentCreate, user: str = "SYSTEM") -> SetupArPayment:
-    rec_date_n = 0
-    if data.pay_date:
-        rec_date_n = int(data.pay_date.strftime("%y%m%d"))
+def create_ar_payment(
+    db: Session,
+    data: SetupArPaymentCreate,
+    user: str = "SYSTEM",
+) -> SetupArPayment:
+    """
+    SSM210 Business Logic — Post A/R Detail Record To Master File
 
-    # Only map actual BIKAM2 columns
-    obj = SetupArPayment(
-        company=data.company,
-        branch=data.branch,
-        year_as400=data.year_as400,
-        doc_type=data.doc_type,
-        pay_doc_no_n=data.doc_no,
-        seq=data.seq,
-        cust_no=data.cust_no,
-        rec_date_n=rec_date_n,
-        pay_method=data.pay_method,
-        pay_amt=data.pay_amt,
-        adj_amt=data.adj_amt,
-        bank_code=data.bank_code,
-        cheque_no=data.cheque_no,
-        note=data.note,
-        orig_doc_type=data.orig_doc_type,
-        orig_doc_no_n=data.orig_doc_no_n,
-        orig_seq=data.orig_seq,
-        status=data.status or "A",
+    Replicates 4 subroutines in 1 transaction:
+      1. UPDAM1  → UPDATE iszdta.BIKAM1  (balance +/-, PRCAM1, FLGAM1)
+      2. WRTAM2  → INSERT/UPDATE iszdta.BIKAM2  (payment detail)
+      3. WRTRT2  → INSERT/UPDATE iszdta.BIKRT2  (receipt master)
+      4. UPDAM3  → UPDATE iszdta.BIKAM3 skipped (read-only migrated data)
+
+    doc_detail_type: '01'-'06' maps ATPAM2/ATPRT2 to D or C.
+    """
+    sno = data.doc_detail_type or "04"   # default = รับเงินจากการขาย
+    atp = _sno_to_atp(sno)               # 'D' or 'C'
+    amount = Decimal(str(data.pay_amt or 0))
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 1: UPDAM1 — ค้น invoice จาก BIKAM1 แล้ว UPDATE ยอดคงเหลือ
+    # ─────────────────────────────────────────────────────────────────
+    invoice: SetupArOutstanding | None = None
+    if (data.inv_company and data.inv_branch and data.inv_year is not None
+            and data.inv_doc_type and data.inv_doc_no and data.inv_seq is not None):
+        invoice = db.get(
+            SetupArOutstanding,
+            (data.inv_company, data.inv_branch, data.inv_year,
+             data.inv_cust_no or "", data.inv_doc_type, data.inv_doc_no, data.inv_seq),
+        )
+
+    if invoice is not None:
+        bal    = Decimal(str(invoice.balance or 0))
+        bal_cy = Decimal(str(invoice.bal_cy or 0))
+        if atp == "D":     # Debit — เพิ่มยอดหนี้ (01/02/03)
+            bal    += amount
+            bal_cy += amount
+        else:              # Credit — ลดยอดหนี้ = รับชำระ (04/05/06)
+            bal    -= amount
+            bal_cy -= amount
+        invoice.balance   = float(bal)
+        invoice.bal_cy    = float(bal_cy)
+        invoice.mod_flag  = "Y"                     # FLGAM1 = 'Y'
+        invoice.proc_flag = "P" if bal <= 0 else "U"  # PRCAM1: P=Paid U=Unpaid
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 2: WRTAM2 — บันทึก BIKAM2 (payment detail)
+    # ─────────────────────────────────────────────────────────────────
+    # วันที่ชำระ → AS/400 YYMMDD numeric (SDTE = SYY*10000 + SMM*100 + SDD)
+    pay_date_n: int = 0
+    if data.pay_date:
+        d = data.pay_date
+        yy = d.year % 100
+        pay_date_n = yy * 10000 + d.month * 100 + d.day
+
+    # YARAM2 = year from payment date (2-digit)
+    year_as400 = (data.pay_date.year % 100) if data.pay_date else 0
+
+    # DNOAM2 = DECIMAL(6,0) — ต้องเป็น numeric
+    pay_doc_no_n = int(data.pay_doc_no or 0) if data.pay_doc_no else 0
+
+    # Lookup existing BIKAM2 by composite PK (KAM2 KLIST)
+    am2_pk = (
+        year_as400,
+        data.company,
+        data.branch,
+        data.pay_doc_type or "",
+        pay_doc_no_n,
+        data.seq or 0,
     )
-    db.add(obj)
+    existing_am2 = db.get(SetupArPayment, am2_pk)
+
+    # Fields copied from BIKAM1 → BIKAM2 (WRTAM2 subroutine)
+    def _am2_fields_from_inv(inv: SetupArOutstanding | None) -> dict:
+        if inv is None:
+            return {}
+        return {
+            "cust_no":      inv.cust_no,
+            "dep_code":     inv.dep_code,
+            "part_type":    inv.part_type,
+            "inv_doc_type": inv.doc_type,
+            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],   # MOVEL (left-justify)
+            "inv_seq":      inv.seq,
+            "inv_date_n":   inv.doc_date_n,
+            "reg_code":     inv.reg_code,
+            "area_code":    inv.area_code,
+            "sub_code":     inv.sub_code,
+            "amp_code":     inv.amp_code,
+            "ctp_code":     inv.ctp_code,
+            "dtl_code":     inv.dtl_code,
+            "bil_code":     inv.bil_code,
+            "cdt_date_n":   inv.cdt_date_n,
+            "pay_method":   inv.pay_method,
+            "bank_code":    inv.bank_code,
+            "note":         inv.note,
+            "note_type":    inv.note_type,
+            "abb_code":     inv.abb_code,
+            "due_date_n":   inv.due_date_n,
+            "serial_no":    inv.serial_no,
+        }
+
+    inv_fields = _am2_fields_from_inv(invoice)
+
+    if existing_am2:
+        # N51 branch — UPDATE
+        existing_am2.status     = "A"
+        existing_am2.acc_type   = atp
+        existing_am2.pay_amt    = float(amount)
+        existing_am2.adj_amt    = float(amount)
+        existing_am2.pay_date_n = pay_date_n
+        for k, v in inv_fields.items():
+            setattr(existing_am2, k, v)
+        ar_payment = existing_am2
+    else:
+        # 51 branch — WRITE (new)
+        ar_payment = SetupArPayment(
+            year_as400   = year_as400,
+            company      = data.company,
+            branch       = data.branch,
+            pay_doc_type = data.pay_doc_type or "",
+            pay_doc_no_n = pay_doc_no_n,
+            seq          = data.seq or 0,
+            status       = "A",
+            acc_type     = atp,
+            pay_amt      = float(amount),
+            adj_amt      = float(amount),
+            pay_date_n   = pay_date_n,
+            cust_no      = inv_fields.get("cust_no") or data.cust_no,
+            **{k: v for k, v in inv_fields.items() if k != "cust_no"},
+        )
+        db.add(ar_payment)
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 3: WRTRT2 — บันทึก BIKRT2 (receipt master) — same PK as BIKAM2
+    # NOTE: field names differ: PINRT2←PAYAM1, BAKRT2←BNKAM1, NOTRT2←NTEAM1
+    # ─────────────────────────────────────────────────────────────────
+    def _rt2_fields_from_inv(inv: SetupArOutstanding | None) -> dict:
+        if inv is None:
+            return {}
+        return {
+            "cust_no":      inv.cust_no,
+            "dep_code":     inv.dep_code,
+            "inv_doc_type": inv.doc_type,
+            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],
+            "inv_seq":      inv.seq,
+            "inv_date_n":   inv.doc_date_n,
+            "reg_code":     inv.reg_code,
+            "area_code":    inv.area_code,
+            "sub_code":     inv.sub_code,
+            "amp_code":     inv.amp_code,
+            "ctp_code":     inv.ctp_code,
+            "due_date_n":   inv.due_date_n,
+            "pay_method":   inv.pay_method,   # PAYAM1 → PINRT2
+            "bank_code":    inv.bank_code,    # BNKAM1 → BAKRT2
+            "note":         inv.note,         # NTEAM1 → NOTRT2
+            "note_type":    inv.note_type,
+            # DTLAM1/BILAM1/CDTAM1 NOT copied to RT2 (commented out in source)
+        }
+
+    rt2_fields = _rt2_fields_from_inv(invoice)
+    rt2_pk = (
+        year_as400,
+        data.company,
+        data.branch,
+        data.pay_doc_type or "",
+        pay_doc_no_n,
+        data.seq or 0,
+    )
+    existing_rt2 = db.get(ArReceipt, rt2_pk)
+
+    if existing_rt2:
+        # N51 branch — UPDATE
+        existing_rt2.status     = "A"
+        existing_rt2.acc_type   = atp
+        existing_rt2.pay_amt    = float(amount)
+        existing_rt2.pay_date_n = pay_date_n
+        for k, v in rt2_fields.items():
+            setattr(existing_rt2, k, v)
+    else:
+        # 51 branch — WRITE (new)
+        receipt = ArReceipt(
+            year_as400   = year_as400,
+            company      = data.company,
+            branch       = data.branch,
+            pay_doc_type = data.pay_doc_type or "",
+            pay_doc_no_n = pay_doc_no_n,
+            seq          = data.seq or 0,
+            status       = "A",
+            acc_type     = atp,
+            pay_amt      = float(amount),
+            pay_date_n   = pay_date_n,
+            cust_no      = rt2_fields.get("cust_no") or data.cust_no,
+            **{k: v for k, v in rt2_fields.items() if k != "cust_no"},
+        )
+        db.add(receipt)
+
+    # STEP 4: UPDAM3 skipped — BIKAM3 accumulated totals ไม่อยู่ใน scope Setup module
+
     db.commit()
-    db.refresh(obj)
-    return obj
+    db.refresh(ar_payment)
+    return ar_payment
 
 
 def update_ar_payment(
     db: Session, id: int, data: SetupArPaymentUpdate, user: str = "SYSTEM"
 ) -> SetupArPayment | None:
-    # BIKAM2 is AS/400 migrated data; no simple integer id; update not supported
+    # BIKAM2 uses composite PK; simple int-id update not supported
     return None
 
 
 def delete_ar_payment(db: Session, id: int) -> bool:
-    # BIKAM2 is AS/400 migrated data; no simple integer id; delete not supported
     return False
+
+
 
 
 # ── SSM220: AP Outstanding ────────────────────────────────────────────────────
@@ -472,6 +655,8 @@ def get_all_ap_outstanding(
     db: Session,
     company: str | None = None,
     branch: str | None = None,
+    year: int | None = None,
+    vend_no: str | None = None,
     search: str | None = None,
     page: int = 1,
     page_size: int = 50,
@@ -481,13 +666,16 @@ def get_all_ap_outstanding(
         stmt = stmt.where(SetupApOutstanding.company == company)
     if branch:
         stmt = stmt.where(SetupApOutstanding.branch == branch)
+    if year:
+        # year_as400 is 2-digit AS/400 year (e.g. 68 for 2568)
+        stmt = stmt.where(SetupApOutstanding.year_as400 == year)
+    if vend_no:
+        stmt = stmt.where(SetupApOutstanding.vend_no.ilike(f"%{vend_no}%"))
     if search:
         stmt = stmt.where(
-            # vend_name, doc_no are properties; filter on actual columns
             SetupApOutstanding.vend_no.ilike(f"%{search}%")
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    # doc_no is a property over doc_no_n; order by vend_no and actual numeric doc_no_n
     stmt = stmt.order_by(SetupApOutstanding.vend_no, SetupApOutstanding.doc_no_n)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     return total, list(db.scalars(stmt).all())
