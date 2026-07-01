@@ -237,22 +237,22 @@ export default function SSM210Page() {
     }
   }
 
-  // ─── Row Click → Auto-fill bottom form ──────────────────
+  // ─── Row Click → เลือก Invoice — สรุปยอดเงินให้ form ────────────────
   const handleRowClick = (t: ArPayment, idx: number) => {
     setSelectedRow(t)
-    // Fill Document No (ใช้ doc_no จาก API)
-    setDocNo(t.doc_no?.trim() || "")
-    // Date วันที่รับเงิน → ต้องกรอกเองเสมอ (ไม่ auto-fill จาก invoice)
-    setDateStr("") // clear เสมอ ให้กรอกวันที่รับเงินใหม่
-    // Fill Amount from invoice
+    // Enter Document No. = เลขที่เอกสารใหม่ (ใบรับชำระ) → พิมพ์เองเสมอ
+    setDocNo("")       // blank — user must type their own payment doc number
+    // วันที่รับเงิน → พิมพ์เองเสมอ
+    setDateStr("")     // blank — user must type payment date
+    // ยอดเงิน Invoice → ดึงจากแถวที่เลือก (auto)
     setDocAmt(String(t.pay_amt))
     setDocBalance(t.pay_amt)
-    // Fill Refer Record No
+    // ลำดับอ้างอิง
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    // Jump to date step first (user must enter payment date)
-    setFormStep("date")
-    setTimeout(() => dateRef.current?.focus(), 100)
+    // Focus บน Document No. field — user type first
+    setFormStep("docno")
+    setTimeout(() => docNoRef.current?.focus(), 100)
   }
 
   const resetForm = () => {
@@ -457,7 +457,7 @@ export default function SSM210Page() {
               <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
               <th className="font-semibold px-1 text-center w-14">ประเภท</th>
               <th className="font-semibold px-1 text-center w-8">ปี</th>
-              <th className="font-semibold px-2 text-left w-32">เลขที่เอกสาร</th>
+              <th className="font-semibold px-2 text-left w-32">เลขที่ใบกำกับภาษี</th>
               <th className="font-semibold px-1 text-center w-20">วันที่ Invoice</th>
               <th className="font-semibold px-1 text-left w-24">รหัสลูกค้า</th>
               <th className="font-semibold px-2 text-right w-32">ยอดเงิน</th>
