@@ -7,7 +7,7 @@ import {
   ChevronDown, ChevronRight, Search, Layers, LogOut, Settings,
   Settings2, ShoppingCart, Users, Package, BarChart2, ShoppingBag,
   UserCheck, TrendingUp, BookOpen, Wallet, Car, Shield,
-  ClipboardList, Calendar, CalendarRange, Power
+  ClipboardList, Power, Banknote, Landmark, Receipt, UserCog, Building2
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -39,280 +39,370 @@ export function Sidebar() {
   }
 
   // ===================================================================
-  // โครงสร้างเมนูตาม AS/400 Main Menu (หน้าจอหลัก) — READ FROM AS/400
-  // Source: BIKAUT table + screenshot จาก 5250 emulator
+  // โครงสร้างเมนูตาม AS/400 Main Menu — ตรงตาม Excel Menu-OB
+  // Source: Menu-OB.xlsx (ออกแบบโดยทีม AS/400) · Menu.01 = รายการหลัก
   // ===================================================================
   const menuSections: MenuSection[] = [
-    // ─────────────────────────────────────────────────
-    // 1. กำหนดค่าเริ่มต้นระบบ — SETUP1 (SE1)
-    // ─────────────────────────────────────────────────
+
+    // ─── 1. กำหนดค่าเริ่มต้นระบบ ─── Menu.02-04 ───────────────────────
     {
       id: "setup1",
       number: "1",
-      menuCode: "SETUP1",
+      menuCode: "SETMNU",
       label: "กำหนดค่าเริ่มต้นระบบ",
       href: "/setup1",
       icon: <Settings2 className="h-4 w-4 text-rose-400" />,
       children: [
-        { label: "ปรับปรุงรหัสเริ่มต้นของระบบ",                        href: "/setup1/ssm110",    badge: "SSM110" },
-
-        { label: "ปรับปรุงเลขที่ระบบเอกสาร",                          href: "/setup1/ssm111",     badge: "SSM111" },
-        { label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้/เจ้าหนี้",         href: "/setup1/ssm120",     badge: "SSM120" },
-        { label: "ปรับปรุงรหัสและรายละเอียดสินค้า/วัตถุดิบ",          href: "/setup1/ssm130",     badge: "SSM130" },
-        { label: "กำหนดเป้ายอดขายระบบวิเคราะห์การขาย",                href: "/setup1/ssm160",     badge: "SSM160" },
-        { label: "กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง",               href: "/setup1/ssm170",     badge: "SSM170" },
-        { label: "ปรับปรุงรหัสและรายละเอียด Frame No.",               href: "/setup1/ssm180",     badge: "SSM180" },
-        { label: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้",                  href: "/setup1/ssm200",     badge: "SSM200" },
-        { label: "บันทึก/แก้ไข การชำระยอดค้างชำระของลูกหนี้",         href: "/setup1/ssm210",     badge: "SSM210" },
-        { label: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้",                 href: "/setup1/ssm220",     badge: "SSM220" },
-        { label: "บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้",          href: "/setup1/ssm230",     badge: "SSM230" },
-        { label: "บันทึก/แก้ไข ยอดค้างภาษีซื้อ",                     href: "/setup1/ssm250",     badge: "SSM250" },
-        { label: "บันทึก ถอนจองนำออกจากระบบ",                        href: "/setup1/ssm260",     badge: "SSM260" },
-
-        { label: "ไปหน้าจอพิมพ์รายงาน",                              href: "/setup1/reports",    badge: "SSR" },
+        // ── บันทึกข้อมูล (Menu.03) ──
+        { label: "── บันทึกข้อมูล ──",                                   href: "/setup1",         badge: "" },
+        { label: "กำหนดข้อมูลรหัสพื้นฐานระบบ",                          href: "/setup1/ssm110",  badge: "SSM110" },
+        { label: "กำหนดเลขที่เริ่มต้นของเอกสาร",                        href: "/setup1/ssm111",  badge: "SSM120" },
+        { label: "กำหนดรหัสและชื่อของลูกหนี้",                          href: "/setup1/ssm120",  badge: "SSM140" },
+        { label: "กำหนดรหัสและชื่อของเจ้าหนี้",                         href: "/setup1/ssm120",  badge: "SSM150" },
+        { label: "กำหนดรหัสและชื่อของสินค้า",                           href: "/setup1/ssm130",  badge: "SSM160" },
+        { label: "กำหนดเป้าหมายของยอดขาย",                              href: "/setup1/ssm160",  badge: "SSM170" },
+        { label: "กำหนดจำนวนของสินค้าคงเหลือต้นงวด",                    href: "/setup1/ssm170",  badge: "SSM180" },
+        { label: "กำหนดรหัสและชื่อของชนิดงาน",                          href: "/setup1/ssm180",  badge: "SSM190" },
+        { label: "บันทึกรายละเอียดยอดลูกหนี้คงเหลือ",                   href: "/setup1/ssm200",  badge: "SSM200" },
+        { label: "บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด",           href: "/setup1/ssm210",  badge: "SSM210" },
+        { label: "บันทึกรายละเอียดยอดเจ้าหนี้คงเหลือ",                  href: "/setup1/ssm220",  badge: "SSM220" },
+        { label: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",         href: "/setup1/ssm230",  badge: "SSM230" },
+        // ── รายงาน (Menu.04) ──
+        { label: "── รายงาน ──",                                         href: "/setup1/reports", badge: "" },
+        { label: "รายงาน",                                               href: "/setup1/reports", badge: "SSR" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 2. ระบบจัดซื้อ — PURORD (PUR)
-    // ─────────────────────────────────────────────────
+    // ─── 2. ระบบจัดซื้อและรับสินค้า ─── Menu.05-09 ────────────────────
     {
       id: "purord",
       number: "2",
-      menuCode: "PURORD",
-      label: "ระบบจัดซื้อ",
+      menuCode: "PURMNU",
+      label: "ระบบจัดซื้อและรับสินค้า",
       icon: <ShoppingCart className="h-4 w-4 text-blue-400" />,
       children: [
-        { label: "เมนูสั่งซื้อ",          href: "/purchasing",        badge: "PURMN1" },
-        { label: "เมนูชำระเงิน",          href: "/purchasing/payment", badge: "PURMN2" },
-        { label: "เมนู VAT",              href: "/purchasing/vat",    badge: "PURMN3" },
+        { label: "── บันทึกข้อมูล ──",                                         href: "/purchasing",              badge: "" },
+        { label: "เปิดและพิมพ์ใบขอเสนอซื้อ",                                   href: "/purchasing/rfq",          badge: "PUM110" },
+        { label: "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",                  href: "/purchasing/po-rfq",       badge: "PUM120" },
+        { label: "บันทึกและพิมพ์ใบสั่งซื้อ ไม่อ้างใบขอเสนอซื้อ",               href: "/purchasing/po",           badge: "PUM130" },
+        { label: "พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า",                        href: "/purchasing/po-cancel",   badge: "PUM140" },
+        { label: "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ",                href: "/purchasing/receive-po",  badge: "PUM150" },
+        { label: "บันทึกและพิมพ์ใบรับสินค้าไม่อ้างใบสั่งซื้อ",                 href: "/purchasing/receive",     badge: "PUM160" },
+        { label: "ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย",                    href: "/purchasing/tax-release", badge: "PUM170" },
+        { label: "── ประมวลผล ──",                                             href: "/purchasing/process",     badge: "" },
+        { label: "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ",           href: "/purchasing/process",     badge: "PUP110" },
+        { label: "── รายงานตรวจสอบประจำวัน ──",                                href: "/purchasing/daily",       badge: "" },
+        { label: "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",                   href: "/purchasing/daily",       badge: "PUR110" },
+        { label: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",            href: "/purchasing/daily-ap",    badge: "PUR120" },
+        { label: "── รายงาน ──",                                               href: "/purchasing/reports",     badge: "" },
+        { label: "รายงานใบสั่งซื้อคงค้าง",                                     href: "/purchasing/reports",     badge: "PUR210" },
+        { label: "รายงานการรับสินค้าตามใบสั่งซื้อ",                            href: "/purchasing/reports",     badge: "PUR220" },
+        { label: "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",                   href: "/purchasing/reports",     badge: "PUR230" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 3. ระบบเจ้าหนี้การค้า — ACCPAY (ACC)
-    // ─────────────────────────────────────────────────
+    // ─── 3. ระบบตั้งเบิกและจ่ายเงิน ─── Menu.10-12 ────────────────────
+    {
+      id: "disbur",
+      number: "3",
+      menuCode: "DISMNU",
+      label: "ระบบตั้งเบิกและจ่ายเงิน",
+      icon: <Banknote className="h-4 w-4 text-emerald-400" />,
+      children: [
+        { label: "── บันทึกข้อมูล ──",                                   href: "/disbursement",           badge: "" },
+        { label: "จัดทำใบอนุมัติการจ่ายเงิน",                           href: "/disbursement/approve",   badge: "DIM110" },
+        { label: "ปล่อยใบอนุมัติการจ่ายเงิน",                          href: "/disbursement/release",   badge: "DIM120" },
+        { label: "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ",                    href: "/disbursement/pay-ref",   badge: "DIM130" },
+        { label: "จัดทำใบจ่ายเงินไม่อ้างถึงใบอนุมัติ",                 href: "/disbursement/pay-noref", badge: "DIM140" },
+        { label: "จัดทำใบจ่ายเงินสด",                                  href: "/disbursement/cash",      badge: "DIM150" },
+        { label: "จัดทำการโอนเงินระหว่างธนาคาร",                       href: "/disbursement/transfer",  badge: "DIM160" },
+        { label: "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร",               href: "/disbursement/check",     badge: "DIM170" },
+        { label: "ทำการเปลี่ยนหรือแลกเช็ค",                            href: "/disbursement/swap",      badge: "DIM180" },
+        { label: "── รายงานตรวจสอบประจำวัน ──",                        href: "/disbursement/daily",     badge: "" },
+        { label: "รายงาน ตรวจสอบการจ่ายเงินประจำวัน",                  href: "/disbursement/daily",     badge: "DIR110" },
+      ],
+    },
+
+    // ─── 4. ระบบเจ้าหนี้การค้า ─── Menu.13-15 ─────────────────────────
     {
       id: "accpay",
-      number: "3",
-      menuCode: "ACCPAY",
-      label: "ระบบเจ้าหนี้การค้า",
-      icon: <Users className="h-4 w-4 text-emerald-400" />,
-      children: [
-        { label: "สอบถาม/บันทึก ข้อมูลเจ้าหนี้",   href: "/setup1/ssm120",     badge: "APQ110" },
-        { label: "บันทึกเอกสารเจ้าหนี้",            href: "/ap/entry",          badge: "APM110" },
-        { label: "ชำระเงินเจ้าหนี้",               href: "/ap/payment",        badge: "APM120" },
-        { label: "รายงานเจ้าหนี้",                 href: "/ap/reports",        badge: "APR110" },
-      ],
-    },
-
-    // ─────────────────────────────────────────────────
-    // 4. ระบบสินค้าคงคลัง — INVENT (INV)
-    // ─────────────────────────────────────────────────
-    {
-      id: "invent",
       number: "4",
-      menuCode: "INVENT",
-      label: "ระบบสินค้าคงคลัง",
-      icon: <Package className="h-4 w-4 text-amber-400" />,
+      menuCode: "APMNU",
+      label: "ระบบเจ้าหนี้การค้า",
+      icon: <Users className="h-4 w-4 text-indigo-400" />,
       children: [
-        { label: "บันทึกรายการรับสินค้า",     href: "/inventory/receive",  badge: "ICM110" },
-        { label: "บันทึกรายการจ่ายสินค้า",    href: "/inventory/issue",    badge: "ICM120" },
-        { label: "โอนสินค้าระหว่างสาขา",      href: "/inventory/transfer", badge: "ICM210" },
-        { label: "สอบถามสินค้าคงคลัง",       href: "/inventory/inquiry",  badge: "ICQ110" },
-        { label: "รายงานสินค้าคงคลัง",       href: "/inventory/reports",  badge: "ICR110" },
+        { label: "── รายงาน ──",                                          href: "/ap/reports",  badge: "" },
+        { label: "รายงานเจ้าหนี้คงค้าง",                                  href: "/ap/reports",  badge: "APR110" },
+        { label: "รายงานเช็คล่วงหน้าคงค้าง",                             href: "/ap/reports",  badge: "APR120" },
+        { label: "รายงานวิเคราะห์อายุเจ้าหนี้",                           href: "/ap/reports",  badge: "APR130" },
+        { label: "รายงานรายละเอียดความเคลื่อนไหวเจ้าหนี้",               href: "/ap/reports",  badge: "APR140" },
+        { label: "รายงานสรุปความเคลื่อนไหวเจ้าหนี้",                     href: "/ap/reports",  badge: "APR150" },
+        { label: "รายงานใบอนุมัติคงค้าง",                                href: "/ap/reports",  badge: "APR160" },
+        { label: "รายงานความเคลื่อนไหวใบอนุมัติ",                        href: "/ap/reports",  badge: "APR170" },
+        { label: "── สอบถามข้อมูล ──",                                   href: "/ap/inquiry", badge: "" },
+        { label: "สอบถามข้อมูลระบบเจ้าหนี้",                             href: "/ap/inquiry", badge: "APQ110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 5. ระบบวิเคราะห์จัดซื้อ — RECANL (REC)
-    // ─────────────────────────────────────────────────
+    // ─── 5. ระบบวิเคราะห์จัดซื้อ ─── Menu.16-18 ───────────────────────
     {
       id: "recanl",
       number: "5",
-      menuCode: "RECANL",
+      menuCode: "PAMNU",
       label: "ระบบวิเคราะห์จัดซื้อ",
-      icon: <BarChart2 className="h-4 w-4 text-indigo-400" />,
+      icon: <BarChart2 className="h-4 w-4 text-sky-400" />,
       children: [
-        { label: "สอบถามการวิเคราะห์จัดซื้อ",   href: "/receipt-analysis",           badge: "PAQ110" },
-        { label: "รายงานวิเคราะห์จัดซื้อ",       href: "/receipt-analysis/reports",   badge: "PAR110" },
+        { label: "── รายงาน ──",                                          href: "/purchase-analysis/reports",  badge: "" },
+        { label: "รายงานการรับสินค้ารายวัน",                               href: "/purchase-analysis/reports",  badge: "PAR110" },
+        { label: "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสเจ้าหนี้",         href: "/purchase-analysis/reports",  badge: "PAR120" },
+        { label: "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสสินค้า",           href: "/purchase-analysis/reports",  badge: "PAR130" },
+        { label: "รายงานวิเคราะห์อันดับยอดรับสินค้า",                     href: "/purchase-analysis/reports",  badge: "PAR140" },
+        { label: "รายงานวิเคราะห์อันดับราคาสั่งซื้อ",                     href: "/purchase-analysis/reports",  badge: "PAR150" },
+        { label: "── สอบถามข้อมูล ──",                                   href: "/purchase-analysis/inquiry", badge: "" },
+        { label: "สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า",                  href: "/purchase-analysis/inquiry", badge: "PAQ110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 6. ระบบขาย — CUSORD (CUS)
-    //    Submenus: CARSAL, SORDER, CUSPAY, CKBMNU, CUSREG, REDPAT, CARCKB
-    // ─────────────────────────────────────────────────
+    // ─── 6. ระบบสินค้าคงคลัง ─── Menu.19-23 ───────────────────────────
     {
-      id: "cusord",
+      id: "invent",
       number: "6",
-      menuCode: "CUSORD",
-      label: "ระบบขาย",
-      icon: <ShoppingBag className="h-4 w-4 text-red-400" />,
+      menuCode: "ICMNU",
+      label: "ระบบสินค้าคงคลัง",
+      icon: <Package className="h-4 w-4 text-amber-400" />,
       children: [
-        { label: "ระบบขายรถยนต์",                       href: "/sales/car",         badge: "CARSAL" },
-        { label: "ระบบขายสินค้าทั่วไป",                 href: "/sales/general",     badge: "SORDER" },
-        { label: "ระบบรับเงิน",                         href: "/sales/payment",     badge: "CUSPAY" },
-        { label: "ระบบเงินจ่ายคืน",                    href: "/sales/refund",      badge: "CKBMNU" },
-        { label: "ระบบทะเบียน",                        href: "/sales/registration", badge: "CUSREG" },
-        { label: "ระบบป้ายแดง",                        href: "/sales/red-plates",  badge: "REDPAT" },
-        { label: "เชื่อมข้อมูลแคมเปญ/เงินจ่ายคืน",    href: "/sales/campaign",    badge: "CARCKB" },
+        { label: "── บันทึกข้อมูล ──",                                    href: "/inventory",              badge: "" },
+        { label: "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท",                   href: "/inventory/receive",      badge: "ICM110" },
+        { label: "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา",                  href: "/inventory/transfer-out", badge: "ICM120" },
+        { label: "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา",                  href: "/inventory/transfer-in",  badge: "ICM130" },
+        { label: "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",               href: "/inventory/move",         badge: "ICM140" },
+        { label: "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า",                    href: "/inventory/print",        badge: "ICM150" },
+        { label: "── รายงานตรวจสอบประจำวัน ──",                         href: "/inventory/daily",        badge: "" },
+        { label: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า",        href: "/inventory/daily",        badge: "ICR110" },
+        { label: "── รายงาน ──",                                         href: "/inventory/reports",      badge: "" },
+        { label: "รายงานสินค้าคงเหลือ",                                  href: "/inventory/reports",      badge: "ICR210" },
+        { label: "รายงานความเคลื่อนไหวสินค้าประจำเดือน",                 href: "/inventory/reports",      badge: "ICR220" },
+        { label: "รายงานวิเคราะห์อายุสินค้าคงคลัง",                      href: "/inventory/reports",      badge: "ICR230" },
+        { label: "── สอบถามข้อมูล ──",                                   href: "/inventory/inquiry",      badge: "" },
+        { label: "สอบถามข้อมูลระบบสินค้าคงคลัง",                        href: "/inventory/inquiry",      badge: "ICQ110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 7. ระบบลูกหนี้การค้า — ACCREC (ACR)
-    // ─────────────────────────────────────────────────
+    // ─── 7. ระบบขายรถยนต์ ─── Menu.24-27 ─────────────────────────────
     {
-      id: "accrec",
+      id: "carsal",
       number: "7",
-      menuCode: "ACCREC",
-      label: "ระบบลูกหนี้การค้า",
-      icon: <UserCheck className="h-4 w-4 text-purple-400" />,
+      menuCode: "CARMNU",
+      label: "ระบบขายรถยนต์",
+      icon: <Car className="h-4 w-4 text-red-400" />,
       children: [
-        { label: "สอบถาม/บันทึก ข้อมูลลูกหนี้",  href: "/setup1/ssm120", badge: "ARQ110" },
-        { label: "บันทึกเอกสารลูกหนี้",           href: "/ar/entry",     badge: "ARM110" },
-        { label: "รับชำระหนี้",                   href: "/ar/payment",   badge: "ARM210" },
-        { label: "รายงานลูกหนี้",                href: "/ar/reports",   badge: "ARR110" },
+        { label: "── บันทึกรหัสลูกค้า ──",                                href: "/car-sales/customer",     badge: "" },
+        { label: "บันทึก/แก้ไข ประวัติลูกค้า",                           href: "/car-sales/customer",     badge: "CRM110" },
+        { label: "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน",                     href: "/car-sales/guarantor",    badge: "CRM120" },
+        { label: "── บันทึกข้อมูล ──",                                   href: "/car-sales",              badge: "" },
+        { label: "บันทึก/แก้ไข ใบขอซื้อรถยนต์",                         href: "/car-sales",              badge: "CRM210" },
+        { label: "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง",           href: "/car-sales/accessories",  badge: "CRM220" },
+        { label: "บันทึก/แก้ไข เงินรับแทนล่วงหน้า",                     href: "/car-sales/advance",      badge: "CRM230" },
+        { label: "บันทึก การอนุมัติขายรถยนต์",                           href: "/car-sales/approve",      badge: "CRM240" },
+        { label: "── รายงาน ──",                                         href: "/car-sales/reports",      badge: "" },
+        { label: "รายงานใบขอซื้อรถยนต์ประจำวัน",                        href: "/car-sales/reports",      badge: "CRR110" },
+        { label: "รายงานการอนุมัติขายรถยนต์ประจำวัน",                    href: "/car-sales/reports",      badge: "CRR120" },
+        { label: "รายงานค่าคอมมิสชั่น ตามพนักงานขาย",                   href: "/car-sales/reports",      badge: "CRR130" },
+        { label: "รายงานใบขอซื้อรถยนต์คงค้าง",                          href: "/car-sales/reports",      badge: "CRR140" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 8. ระบบวิเคราะห์การขาย — SALES (SAL)
-    // ─────────────────────────────────────────────────
+    // ─── 8. ระบบขายสินค้าทั่วไป ─── Menu.28-32 ───────────────────────
     {
-      id: "sales",
+      id: "gensale",
       number: "8",
-      menuCode: "SALES",
-      label: "ระบบวิเคราะห์การขาย",
-      icon: <TrendingUp className="h-4 w-4 text-cyan-400" />,
+      menuCode: "SLMNU",
+      label: "ระบบขายสินค้าทั่วไป",
+      icon: <ShoppingBag className="h-4 w-4 text-orange-400" />,
       children: [
-        { label: "สอบถามการวิเคราะห์การขาย",   href: "/sales-analysis",          badge: "SAQ110" },
-        { label: "รายงานวิเคราะห์การขาย",      href: "/sales-analysis/reports",  badge: "SAR110" },
+        { label: "── บันทึกข้อมูล ──",                                       href: "/sales",              badge: "" },
+        { label: "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า",                       href: "/sales",              badge: "SLM110" },
+        { label: "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อ",              href: "/sales/approve",      badge: "SLM120" },
+        { label: "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อ",         href: "/sales/invoice-ref",  badge: "SLM130" },
+        { label: "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อ",      href: "/sales/invoice",      badge: "SLM140" },
+        { label: "เปิดใบรับคืน/ส่งคืนสินค้า",                               href: "/sales/return",       badge: "SLM150" },
+        { label: "── ประมวลผล ──",                                           href: "/sales/process",      badge: "" },
+        { label: "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",           href: "/sales/process",      badge: "SLP110" },
+        { label: "── รายงานตรวจสอบประจำวัน ──",                             href: "/sales/daily",        badge: "" },
+        { label: "รายงาน ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน",             href: "/sales/daily",        badge: "SLR110" },
+        { label: "รายงาน ตรวจสอบใบส่งสินค้าประจำวัน",                      href: "/sales/daily",        badge: "SLR120" },
+        { label: "── รายงาน ──",                                             href: "/sales/reports",      badge: "" },
+        { label: "รายงานใบคำสั่งซื้อจากลูกค้าคงค้าง",                       href: "/sales/reports",      badge: "SLR210" },
+        { label: "รายงานการส่งของตามใบคำสั่งซื้อจากลูกค้า",                 href: "/sales/reports",      badge: "SLR220" },
+        { label: "รายงานแสดงผลกำไรขาดทุนตามรหัสงาน",                        href: "/sales/reports",      badge: "SLR230" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 9. ระบบบัญชีและการเงิน — GLMAIN (GLF/FNM)
-    // ─────────────────────────────────────────────────
+    // ─── 9. ระบบรับเงิน ─────────────────────────────────────────────
     {
-      id: "glmain",
+      id: "cuspay",
       number: "9",
-      menuCode: "GLMAIN",
-      label: "ระบบบัญชีและการเงิน",
-      icon: <BookOpen className="h-4 w-4 text-teal-400" />,
+      menuCode: "PAYMNU",
+      label: "ระบบรับเงิน",
+      icon: <Wallet className="h-4 w-4 text-teal-400" />,
       children: [
-        { label: "บันทึกเอกสารบัญชี",              href: "/gl/entry",    badge: "GLM110" },
-        { label: "สอบถามข้อมูลบัญชี",             href: "/gl/inquiry",  badge: "GLQ110" },
-        { label: "รายงานบัญชีและการเงิน",          href: "/gl/reports",  badge: "GLR110" },
-        { label: "รายงานการเงิน",                  href: "/finance",     badge: "FNR110" },
+        { label: "── บันทึกข้อมูล ──",                                  href: "/payment",       badge: "" },
+        { label: "บันทึกข้อมูลการรับเงิน",                              href: "/payment",       badge: "PAM110" },
+        { label: "── รายงานตรวจสอบประจำวัน ──",                        href: "/payment/daily", badge: "" },
+        { label: "รายงานตรวจสอบการรับเงินประจำวัน",                     href: "/payment/daily", badge: "PAR110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 10. ระบบเงินเดือน — PAYROL (PAY)
-    //     Submenus: PAYSET, PAYDAY, PAYREP, PAYEND
-    // ─────────────────────────────────────────────────
+    // ─── 10. ระบบทะเบียน ────────────────────────────────────────────
     {
-      id: "payrol",
+      id: "cusreg",
       number: "10",
-      menuCode: "PAYROL",
-      label: "ระบบเงินเดือน",
-      icon: <Wallet className="h-4 w-4 text-green-400" />,
-      children: [
-        { label: "กำหนดค่าเริ่มต้นระบบ",                         href: "/payroll/setup",     badge: "PAYSET" },
-        { label: "ประมวลผลข้อมูลประจำเดือน",                    href: "/payroll/process",   badge: "PAYDAY" },
-        { label: "รายงาน & สอบถาม ระบบเงินเดือน",               href: "/payroll/reports",   badge: "PAYREP" },
-        { label: "ลบข้อมูลและปิดสิ้นเดือน/ปี",                  href: "/payroll/yearend",   badge: "PAYEND" },
-      ],
-    },
-
-    // ─────────────────────────────────────────────────
-    // 11. ระบบกาฬี — KCK (Kickback)
-    // ─────────────────────────────────────────────────
-    {
-      id: "kickback",
-      number: "11",
-      menuCode: "KCK",
-      label: "ระบบกาฬี",
-      icon: <Car className="h-4 w-4 text-orange-400" />,
-      children: [
-        { label: "บันทึก/แก้ไข รับเงิน",              href: "/kickback/receive",  badge: "KBM210" },
-        { label: "บันทึก/แก้ไข รับเงิน ทางธนาคาร",   href: "/kickback/bank",     badge: "KBM220" },
-        { label: "บันทึก/แก้ไข หน้า/เงินส่ง",        href: "/kickback/send",     badge: "KBM230" },
-        { label: "รายงานตรวจสอบ",                     href: "/kickback/reports",  badge: "KBR110" },
-      ],
-    },
-
-    // ─────────────────────────────────────────────────
-    // 12. ระบบติดตามบริการต่อประกัน — PMTMNU (INS)
-    // ─────────────────────────────────────────────────
-    {
-      id: "pmtmnu",
-      number: "12",
-      menuCode: "PMTMNU",
-      label: "ระบบติดตามบริการต่อประกัน",
-      icon: <Shield className="h-4 w-4 text-sky-400" />,
-      children: [
-        { label: "บันทึก/แก้ไข สถานะข้อมูลการต่อประกัน ปีถัดไป",   href: "/insurance/status",   badge: "PMM110" },
-        { label: "บันทึก/แก้ไข เงินรับค่าต่อประกัน ปีถัดไป",       href: "/insurance/receive",  badge: "PMM120" },
-        { label: "รายงาน ข้อมูลประกันภัยจากการขายรถใหม่",           href: "/insurance/new-car",  badge: "PMR110" },
-        { label: "รายงาน สถานะค่าต่อประกัน ปีถัดไป",               href: "/insurance/status-r", badge: "PMR120" },
-        { label: "รายงาน การรับเงินค่าต่อประกัน ปีถัดไป",           href: "/insurance/rcv-r",    badge: "PMR130" },
-        { label: "รายงาน เตือนไหวค่าต่อประกัน",                    href: "/insurance/alert",    badge: "PMR140" },
-        { label: "รายงาน วิเคราะห์ผลกำไรค่าบริการต่อประกัน/คัน",   href: "/insurance/profit",   badge: "PMR150" },
-        { label: "บันทึก/แก้ไข ยอดค้างชำระลูกหนี้",               href: "/insurance/ar",       badge: "PMM210" },
-        { label: "บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้",              href: "/insurance/ap",       badge: "PMM220" },
-        { label: "บันทึก/แก้ไข ยอดลูกหนี้ออกระบบ",               href: "/insurance/ar-off",   badge: "PMM230" },
-        { label: "สอบถามข้อมูล",                                   href: "/insurance/inquiry",  badge: "PMQ110" },
-        { label: "กำหนดส่วนลดให้ทางบริษัท",                       href: "/insurance/discount", badge: "PMM130" },
-      ],
-    },
-
-    // ─────────────────────────────────────────────────
-    // 14. ระบบทะเบียน — PAYROL (ROU)
-    // ─────────────────────────────────────────────────
-    {
-      id: "routing",
-      number: "14",
-      menuCode: "PAYROL",
+      menuCode: "REGMNU",
       label: "ระบบทะเบียน",
       icon: <ClipboardList className="h-4 w-4 text-lime-400" />,
       children: [
-        { label: "เมนูระบบทะเบียน", href: "/routing", badge: "ROUMNU" },
+        { label: "── บันทึกข้อมูล ──",                                  href: "/registration",          badge: "" },
+        { label: "บันทึกข้อมูลทะเบียนรถ",                              href: "/registration",          badge: "REM110" },
+        { label: "── รายงาน ──",                                         href: "/registration/reports",  badge: "" },
+        { label: "รายงานข้อมูลทะเบียนรถ",                               href: "/registration/reports",  badge: "RER110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 22. ปิดสิ้นวัน — DAYEND (DAY)
-    // ─────────────────────────────────────────────────
+    // ─── 11. ระบบป้ายแดง ────────────────────────────────────────────
     {
-      id: "dayend",
-      number: "22",
-      menuCode: "DAYEND",
-      label: "ปิดสิ้นวัน",
-      icon: <Calendar className="h-4 w-4 text-yellow-400" />,
+      id: "redpat",
+      number: "11",
+      menuCode: "RDPMNU",
+      label: "ระบบป้ายแดง",
+      icon: <Shield className="h-4 w-4 text-rose-400" />,
       children: [
-        { label: "ปิดสิ้นวัน ระบบจัดซื้อ",   href: "/dayend/purchasing", badge: "DAYMN1" },
-        { label: "ปิดสิ้นวัน ระบบขาย",      href: "/dayend/sales",      badge: "DAYMN2" },
-        { label: "ปิดสิ้นวัน ระบบผลิต",     href: "/dayend/production", badge: "DAYMN3" },
+        { label: "── บันทึกข้อมูล ──",                                  href: "/red-plate",          badge: "" },
+        { label: "บันทึกข้อมูลป้ายแดง",                                href: "/red-plate",          badge: "RPM110" },
+        { label: "── รายงาน ──",                                         href: "/red-plate/reports",  badge: "" },
+        { label: "รายงานข้อมูลป้ายแดง",                                 href: "/red-plate/reports",  badge: "RPR110" },
       ],
     },
 
-    // ─────────────────────────────────────────────────
-    // 23. ปิดสิ้นเดือนสิ้นปี — MONEND (MON)
-    // ─────────────────────────────────────────────────
+    // ─── 12. ระบบลูกหนี้การค้า ────────────────────────────────────
     {
-      id: "monend",
-      number: "23",
-      menuCode: "MONEND",
-      label: "ปิดสิ้นเดือนสิ้นปี",
-      icon: <CalendarRange className="h-4 w-4 text-pink-400" />,
+      id: "accrec",
+      number: "12",
+      menuCode: "ARMNU",
+      label: "ระบบลูกหนี้การค้า",
+      icon: <UserCheck className="h-4 w-4 text-purple-400" />,
       children: [
-        { label: "ปิดสิ้นเดือน ระบบเจ้าหนี้",    href: "/monthend/ap",        badge: "APP130" },
-        { label: "ปิดสิ้นเดือน ระบบลูกหนี้",     href: "/monthend/ar",        badge: "ARP130" },
-        { label: "ปิดสิ้นเดือน ระบบสินค้า",      href: "/monthend/inventory", badge: "ICM210" },
-        { label: "ปิดสิ้นเดือน ระบบขาย",         href: "/monthend/sales",     badge: "SAP110" },
+        { label: "── รายงาน ──",                                         href: "/ar/reports",   badge: "" },
+        { label: "รายงานลูกหนี้คงค้าง",                                  href: "/ar/reports",   badge: "ARR110" },
+        { label: "รายงานวิเคราะห์อายุลูกหนี้",                           href: "/ar/reports",   badge: "ARR120" },
+        { label: "รายงานรายละเอียดความเคลื่อนไหวลูกหนี้",               href: "/ar/reports",   badge: "ARR130" },
+        { label: "รายงานสรุปความเคลื่อนไหวลูกหนี้",                     href: "/ar/reports",   badge: "ARR140" },
+        { label: "── สอบถามข้อมูล ──",                                   href: "/ar/inquiry",  badge: "" },
+        { label: "สอบถามข้อมูลระบบลูกหนี้",                              href: "/ar/inquiry",  badge: "ARQ110" },
+      ],
+    },
+
+    // ─── 13. ระบบวิเคราะห์ขาย ─────────────────────────────────────
+    {
+      id: "salanl",
+      number: "13",
+      menuCode: "SAMNU",
+      label: "ระบบวิเคราะห์ขาย",
+      icon: <TrendingUp className="h-4 w-4 text-cyan-400" />,
+      children: [
+        { label: "── รายงาน ──",                                         href: "/sales-analysis/reports", badge: "" },
+        { label: "รายงานการขายรายวัน",                                   href: "/sales-analysis/reports", badge: "SAR110" },
+        { label: "รายงานยอดขายต่อเดือน/ปี ตามรหัสลูกค้า",               href: "/sales-analysis/reports", badge: "SAR120" },
+        { label: "รายงานยอดขายต่อเดือน/ปี ตามรหัสสินค้า",               href: "/sales-analysis/reports", badge: "SAR130" },
+        { label: "รายงานวิเคราะห์อันดับยอดขาย",                         href: "/sales-analysis/reports", badge: "SAR140" },
+      ],
+    },
+
+    // ─── 14. ระบบบัญชี ────────────────────────────────────────────
+    {
+      id: "glmain",
+      number: "14",
+      menuCode: "GLMNU",
+      label: "ระบบบัญชี",
+      icon: <BookOpen className="h-4 w-4 text-blue-400" />,
+      children: [
+        { label: "── กำหนดค่าเริ่มต้น ──",                              href: "/accounting/setup",       badge: "" },
+        { label: "กำหนดค่าเริ่มต้นระบบบัญชี",                           href: "/accounting/setup",       badge: "GLM110" },
+        { label: "── บันทึกข้อมูล ──",                                  href: "/accounting",             badge: "" },
+        { label: "บันทึกเอกสารบัญชี",                                   href: "/accounting",             badge: "GLM210" },
+        { label: "── รายงาน ──",                                         href: "/accounting/reports",     badge: "" },
+        { label: "รายงานบัญชีและงบการเงิน",                              href: "/accounting/reports",     badge: "GLR110" },
+        { label: "── สอบถามข้อมูล ──",                                   href: "/accounting/inquiry",     badge: "" },
+        { label: "สอบถามข้อมูลบัญชี",                                   href: "/accounting/inquiry",     badge: "GLQ110" },
+        { label: "── การปิดสิ้นเดือน ──",                               href: "/accounting/month-end",   badge: "" },
+        { label: "ปิดสิ้นเดือนระบบบัญชี",                               href: "/accounting/month-end",   badge: "GLP110" },
+        { label: "── การปิดสิ้นปี ──",                                  href: "/accounting/year-end",    badge: "" },
+        { label: "ปิดสิ้นปีระบบบัญชี",                                  href: "/accounting/year-end",    badge: "GLP120" },
+      ],
+    },
+
+    // ─── 15. ระบบการเงิน ──────────────────────────────────────────
+    {
+      id: "finance",
+      number: "15",
+      menuCode: "FNMNU",
+      label: "ระบบการเงิน",
+      icon: <Landmark className="h-4 w-4 text-violet-400" />,
+      children: [
+        { label: "── กำหนดรูปแบบรายงาน ──",                             href: "/finance/setup",      badge: "" },
+        { label: "กำหนดรูปแบบรายงานการเงิน",                            href: "/finance/setup",      badge: "FNM110" },
+        { label: "── คำนวณ ──",                                          href: "/finance/calculate",  badge: "" },
+        { label: "คำนวณงบการเงิน",                                      href: "/finance/calculate",  badge: "FNP110" },
+        { label: "── รูปแบบรายงาน ──",                                  href: "/finance/reports",    badge: "" },
+        { label: "รายงานงบการเงิน",                                     href: "/finance/reports",    badge: "FNR110" },
+        { label: "── ปิดสิ้นเดือน ──",                                  href: "/finance/month-end",  badge: "" },
+        { label: "ปิดสิ้นเดือนระบบการเงิน",                             href: "/finance/month-end",  badge: "FNP210" },
+        { label: "── ปิดสิ้นปี ──",                                     href: "/finance/year-end",   badge: "" },
+        { label: "ปิดสิ้นปีระบบการเงิน",                                href: "/finance/year-end",   badge: "FNP220" },
+      ],
+    },
+
+    // ─── 16. ระบบทรัพย์สิน ────────────────────────────────────────
+    {
+      id: "assets",
+      number: "16",
+      menuCode: "ASSMNU",
+      label: "ระบบทรัพย์สิน",
+      icon: <Building2 className="h-4 w-4 text-amber-400" />,
+      children: [
+        { label: "── บันทึกข้อมูล ──",                                  href: "/assets",          badge: "" },
+        { label: "บันทึกข้อมูลทรัพย์สิน",                               href: "/assets",          badge: "ASM110" },
+        { label: "── รายงาน ──",                                         href: "/assets/reports",  badge: "" },
+        { label: "รายงานทรัพย์สิน",                                     href: "/assets/reports",  badge: "ASR110" },
+      ],
+    },
+
+    // ─── 17. ระบบภาษี ─────────────────────────────────────────────
+    {
+      id: "taxsys",
+      number: "17",
+      menuCode: "TAXMNU",
+      label: "ระบบภาษี",
+      icon: <Receipt className="h-4 w-4 text-pink-400" />,
+      children: [
+        { label: "── ระบบจัดซื้อ ──",                                   href: "/tax/purchasing", badge: "" },
+        { label: "ภาษีซื้อ",                                            href: "/tax/purchasing", badge: "TXP110" },
+        { label: "── ระบบขาย ──",                                        href: "/tax/sales",      badge: "" },
+        { label: "ภาษีขาย",                                             href: "/tax/sales",      badge: "TXS110" },
+        { label: "── รายงานตรวจสอบ ──",                                  href: "/tax/reports",    badge: "" },
+        { label: "รายงานตรวจสอบภาษี",                                   href: "/tax/reports",    badge: "TXR110" },
+      ],
+    },
+
+    // ─── 18. กำหนดสิทธิผู้ใช้โปรแกรม ─────────────────────────────
+    {
+      id: "usrset",
+      number: "18",
+      menuCode: "USRMNU",
+      label: "กำหนดสิทธิผู้ใช้โปรแกรม",
+      icon: <UserCog className="h-4 w-4 text-slate-400" />,
+      children: [
+        { label: "── บันทึกข้อมูล ──",                                  href: "/user-rights",  badge: "" },
+        { label: "กำหนดสิทธิผู้ใช้งานระบบ",                             href: "/user-rights",  badge: "USM110" },
       ],
     },
   ]
