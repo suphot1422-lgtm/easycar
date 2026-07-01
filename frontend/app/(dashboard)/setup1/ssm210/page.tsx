@@ -24,11 +24,8 @@ interface ArPayment {
   id: string
   company: string
   branch: string
-  year_as400: number
-  doc_type: string
-  pay_doc_no: string
-  seq: number
   cust_no: string | null
+  doc_no: string          // เลขที่เอกสาร (Number ใน AS/400)
   pay_date: string | null
   pay_method: string | null
   pay_amt: number
@@ -36,11 +33,13 @@ interface ArPayment {
   bank_code: string | null
   cheque_no: string | null
   note: string | null
-  orig_doc_type: string | null
-  orig_doc_no_n: number | null
-  orig_seq: number | null
   status: string
 }
+
+// Extract year from id format: "99-26-115-010001-0"
+const extractYear = (id: string) => id.split("-")[1] || "00"
+// Extract doc_type from id format
+const extractDocType = (id: string) => id.split("-")[2] || "—"
 
 const fmtAmt = (n: number) =>
   n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -208,11 +207,7 @@ export default function SSM210Page() {
       const payload = {
         company: filterCompany,
         branch: filterBranch,
-        year_as400: filterYear ? parseInt(filterYear) : 26,
-        doc_type: selectedDocType?.code || "04",
-        pay_doc_no: docNo.trim(),
         doc_no: docNo.trim(),
-        seq: 0,
         cust_no: filterCust || null,
         pay_date: payDate,
         pay_method: "L",
@@ -220,10 +215,7 @@ export default function SSM210Page() {
         adj_amt: adj,
         bank_code: null,
         cheque_no: null,
-        note: null,
-        orig_doc_type: selectedDocType?.code || null,
-        orig_doc_no_n: 0,
-        orig_seq: 0,
+        note: docNo.trim(),
         status: "A",
       }
 
@@ -243,6 +235,32 @@ export default function SSM210Page() {
     } finally {
       setSaving(false)
     }
+  }
+
+  // ─── Row Click → Auto-fill bottom form ──────────────────
+  const handleRowClick = (t: ArPayment, idx: number) => {
+    setSelectedRow(t)
+    // Fill Document No (ใช้ doc_no จาก API)
+    setDocNo(t.doc_no?.trim() || "")
+    // Fill Date (DMY)
+    if (t.pay_date) {
+      const d = new Date(t.pay_date)
+      const dd = String(d.getDate()).padStart(2, "0")
+      const mm = String(d.getMonth() + 1).padStart(2, "0")
+      const yy = String(d.getFullYear()).slice(-2)
+      setDateStr(`${dd}${mm}${yy}`)
+    } else {
+      setDateStr("")
+    }
+    // Fill Amount
+    setDocAmt(String(t.pay_amt))
+    setDocBalance(t.pay_amt)
+    // Fill Refer Record No
+    const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
+    setReferRecNo(rcNo)
+    // Jump directly to Adjust Amount step
+    setFormStep("adjust")
+    setTimeout(() => adjRef.current?.focus(), 100)
   }
 
   const resetForm = () => {
@@ -477,7 +495,7 @@ export default function SSM210Page() {
                 return (
                   <tr
                     key={t.id}
-                    onClick={() => setSelectedRow(t)}
+                    onClick={() => handleRowClick(t, idx)}
                     className={cn(
                       "cursor-pointer border-b h-7 transition-colors",
                       isSelected
@@ -488,12 +506,12 @@ export default function SSM210Page() {
                     <td className={cn("px-2 font-mono", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {rcNo}
                     </td>
-                    <td className="px-1 text-center font-mono">{t.branch}</td>
+                    <td className="px-1 text-center font-mono">{extractDocType(t.id)}</td>
                     <td className="px-1 text-center font-mono">
-                      {String(t.year_as400 || 0).padStart(2, "0")}
+                      {extractYear(t.id)}
                     </td>
                     <td className={cn("px-2 font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
-                      {t.pay_doc_no || (t.orig_doc_no_n ? String(t.orig_doc_no_n) : "—")}
+                      {t.doc_no?.trim() || "—"}
                     </td>
                     <td className="px-1 text-center font-mono">{fmtDateCell(t.pay_date)}</td>
                     <td className="px-1 font-mono">{t.cust_no || "—"}</td>
