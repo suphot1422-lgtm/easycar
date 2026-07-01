@@ -24,17 +24,28 @@ interface ArPayment {
   id: string
   company: string
   branch: string
-  cust_no: string | null
-  doc_no: string          // เลขที่เอกสาร (Number ใน AS/400)
-  pay_date: string | null
+  year_as400: number          // YARAM2 — ปี (2-digit)
+  pay_doc_type: string        // DCDAM2 — ประเภทเอกสารชำระ
+  pay_doc_no: string          // DNOAM2 — เลขที่เอกสารชำระ
+  seq: number                 // SEQAM2
+  cust_no: string | null      // CNOAM2
+  pay_date: string | null     // IDTAM2 → ISO date
+  pay_amt: number             // AMTAM2
+  adj_amt: number             // ACYAM2
+  status: string
+  // Invoice reference (from RDCAM2/RDNAM2/RSQAM2 — ชี้กลับ BIKAM1)
+  inv_doc_type: string | null // RDCAM2
+  inv_doc_no: string | null   // RDNAM2
+  inv_seq: number | null      // RSQAM2
+  // Legacy aliases (kept for display)
+  doc_no: string              // alias for pay_doc_no
+  doc_type: string            // alias for pay_doc_type
   pay_method: string | null
-  pay_amt: number
-  adj_amt: number
   bank_code: string | null
   cheque_no: string | null
   note: string | null
-  status: string
 }
+
 
 // Extract year from id format: "99-26-115-010001-0"
 const extractYear = (id: string) => id.split("-")[1] || "00"
@@ -161,7 +172,7 @@ export default function SSM210Page() {
       if (!docNo.trim()) return
       // Try to match against existing records in table
       const matched = items.find(
-        i => i.pay_doc_no === docNo.trim() || String(i.orig_doc_no_n) === docNo.trim()
+        i => i.pay_doc_no === docNo.trim() || i.inv_doc_no === docNo.trim()
       )
       if (matched) {
         setSelectedRow(matched)
@@ -204,19 +215,34 @@ export default function SSM210Page() {
         payDate = `20${String(yy).padStart(2, "0")}-${mm}-${dd}`
       }
 
+      // AMTA#2 = ยอดรวมในใบเสร็จ (receipt total — user พิมพ์เอง)
+      // ADJA#3 = ยอดที่ตัดให้ invoice นี้ (adjust — อาจน้อยกว่า AMTA#2)
+      // API pay_amt = ADJA#3 (ยอดที่ตัดจริง) — ใช้ adj ถ้ากรอก, fallback amt
+      const payAmt = adj > 0 ? adj : amt
+
       const payload = {
-        company: filterCompany,
-        branch: filterBranch,
-        doc_no: docNo.trim(),
-        cust_no: filterCust || null,
-        pay_date: payDate,
-        pay_method: "L",
-        pay_amt: amt,
-        adj_amt: adj,
-        bank_code: null,
-        cheque_no: null,
-        note: docNo.trim(),
-        status: "A",
+        company:          filterCompany,
+        branch:           filterBranch,
+        // Payment document identity (BIKAM2 PK fields)
+        pay_doc_type:     selectedDocType?.code === "04" ? "171" : selectedDocType?.code || "171",
+        pay_doc_no:       docNo.trim(),
+        seq:              0,
+        doc_detail_type:  selectedDocType?.code || "04",
+        // Customer
+        cust_no:          filterCust || (selectedRow?.cust_no ?? null),
+        // Payment date
+        pay_date:         payDate,
+        // pay_amt = ADJA#3 (amount applied to this invoice)
+        pay_amt:          payAmt,
+        // Invoice reference — ใช้ค้นหา BIKAM1 เพื่อ UPDATE balance
+        inv_company:      selectedRow ? filterCompany : null,
+        inv_branch:       selectedRow ? filterBranch : null,
+        inv_year:         selectedRow?.year_as400 ?? null,
+        inv_cust_no:      selectedRow?.cust_no ?? null,
+        inv_doc_type:     selectedRow?.doc_type ?? null,
+        inv_doc_no:       selectedRow?.pay_doc_no ?? null,
+        inv_seq:          selectedRow?.seq ?? null,
+        status:           "A",
       }
 
       const res = await fetch(`${API}/api/v1/setup1/ar-payments`, {
@@ -237,20 +263,17 @@ export default function SSM210Page() {
     }
   }
 
-  // ─── Row Click → เลือก Invoice — สรุปยอดเงินให้ form ────────────────
+  // ─── Row Click → เลือก Invoice — เก็บไว้เป็น reference ────────────────
   const handleRowClick = (t: ArPayment, idx: number) => {
     setSelectedRow(t)
-    // Enter Document No. = เลขที่เอกสารใหม่ (ใบรับชำระ) → พิมพ์เองเสมอ
-    setDocNo("")       // blank — user must type their own payment doc number
-    // วันที่รับเงิน → พิมพ์เองเสมอ
-    setDateStr("")     // blank — user must type payment date
-    // ยอดเงิน Invoice → ดึงจากแถวที่เลือก (auto)
-    setDocAmt(String(t.pay_amt))
-    setDocBalance(t.pay_amt)
-    // ลำดับอ้างอิง
+    setDocNo("")       // เลขที่ใบเสร็จ — user พิมพ์เอง
+    setDateStr("")     // วันที่รับเงิน — user พิมพ์เอง
+    setDocAmt("")      // AMTA#2 — user พิมพ์เอง (ยอดในใบเสร็จ ≠ ยอด invoice)
+    setAdjAmt("")      // ADJA#3 — user พิมพ์เอง (ยอดที่ตัดให้ invoice นี้)
+    setDocBalance(t.pay_amt)   // เก็บ invoice balance ไว้แสดงเป็น reference
+    // Refer Record No. = ลำดับแถวใน subfile
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    // Focus บน Document No. field — user type first
     setFormStep("docno")
     setTimeout(() => docNoRef.current?.focus(), 100)
   }
@@ -549,8 +572,8 @@ export default function SSM210Page() {
 
         <div className="grid grid-cols-[160px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
 
-          {/* Row 1: Document No. + Document Balance Left */}
-          <span className="text-right font-semibold font-mono">Enter  Document No.</span>
+          {/* Row 1: เลขที่เอกสาร + Document Balance Left */}
+          <span className="text-right font-semibold font-mono">เลขที่เอกสาร</span>
           <Input
             ref={docNoRef}
             className={cn(
@@ -586,7 +609,6 @@ export default function SSM210Page() {
             value={dateStr}
             onChange={e => setDateStr(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            disabled={formStep === "docno"}
             placeholder="DDMMYY — กรอกวันที่รับเงิน"
             maxLength={6}
           />
@@ -599,8 +621,11 @@ export default function SSM210Page() {
             )}
           </div>
 
-          {/* Row 3: ยอดเงิน Invoice + ยอดรับชำระ */}
-          <span className="text-right font-semibold font-mono">ยอดเงิน Invoice</span>
+          {/* Row 3: ยอดเงินในใบเสร็จ (AMTA#2) — user พิมพ์เอง */}
+          <span className="text-right font-semibold font-mono">
+            <span className="block">ยอดเงินในใบเสร็จ</span>
+            <span className="block text-[9px] font-normal text-muted-foreground">(AMTA#2)</span>
+          </span>
           <Input
             ref={amountRef}
             className={cn(
@@ -611,23 +636,45 @@ export default function SSM210Page() {
             onChange={e => setDocAmt(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "amount" && formStep !== "adjust"}
-            placeholder="0.00"
+            placeholder="กรอกยอดรวมในใบเสร็จ"
           />
-          <div className="flex items-center gap-4">
-            {formStep === "adjust" && (
+          <div className="flex items-center gap-3 text-[10px]">
+            {/* Invoice balance — แสดงเป็น reference เสมอหลัง row click */}
+            {selectedRow && formStep !== "docno" && docBalance !== null && (
               <>
-                <span className="text-[10px] font-semibold font-mono whitespace-nowrap">ยอดรับชำระ</span>
-                <Input
-                  ref={adjRef}
-                  className="h-7 text-xs text-right font-mono w-40 border-primary ring-1 ring-primary bg-primary/5"
-                  value={adjAmt}
-                  onChange={e => setAdjAmt(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                  placeholder="0.00"
-                />
+                <span className="text-muted-foreground font-mono whitespace-nowrap">Invoice Balance:</span>
+                <span className="font-mono font-bold text-amber-600">{fmtAmt(docBalance)}</span>
               </>
             )}
           </div>
+
+          {/* Row 4: ADJA#3 — ยอดชำระ Invoice นี้ (Adjust Amount) — แสดงเมื่อ step = adjust */}
+          {formStep === "adjust" && (
+            <>
+              <span className="text-right font-semibold font-mono">
+                <span className="block">ยอดชำระ Invoice นี้</span>
+                <span className="block text-[9px] font-normal text-muted-foreground">(ADJA#3)</span>
+              </span>
+              <Input
+                ref={adjRef}
+                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
+                value={adjAmt}
+                onChange={e => setAdjAmt(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+                placeholder="ยอดที่ตัดให้ invoice นี้ (≤ ยอดในใบเสร็จ)"
+              />
+              <div className="flex items-center gap-3 text-[10px]">
+                {docAmt && (
+                  <>
+                    <span className="text-muted-foreground font-mono whitespace-nowrap">Document Balance Left:</span>
+                    <span className="font-mono font-bold text-emerald-600">
+                      {fmtAmt(Math.max(0, (parseFloat(docAmt.replace(/,/g,"")) || 0) - (parseFloat(adjAmt.replace(/,/g,"")) || 0)))}
+                    </span>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
         </div>
       </div>

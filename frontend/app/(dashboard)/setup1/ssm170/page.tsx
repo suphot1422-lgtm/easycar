@@ -86,6 +86,9 @@ export default function SSM170Page() {
     fetchData()
   }, [fetchData])
 
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
+  const openEdit = (t: OpeningInventory) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+
   // Keyboard Shortcuts Listener (F1, F3, F5, F12)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -109,10 +112,7 @@ export default function SSM170Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selected, router, fetchData])
-
-  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
-  const openEdit = (t: OpeningInventory) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+  }, [selected, router, fetchData, openAdd, openEdit])
 
   // Auto-calc total_amt when qty or unit_cost changes
   const setF = (k: keyof OpeningInventory, v: string | number) => {

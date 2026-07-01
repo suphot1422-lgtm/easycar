@@ -86,6 +86,9 @@ export default function SSM180Page() {
     fetchData() 
   }, [fetchData])
 
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
+  const openEdit = (t: FrameNumber) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
+
   // Keyboard Shortcuts Listener (F1, F3, F5, F12)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -109,10 +112,8 @@ export default function SSM180Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selected, router, fetchData])
+  }, [selected, router, fetchData, openAdd, openEdit])
 
-  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true) }
-  const openEdit = (t: FrameNumber) => { setEditTarget(t); setForm({ ...t }); setDialogOpen(true) }
   const setF = (k: keyof FrameNumber, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   const handleSave = async () => {
