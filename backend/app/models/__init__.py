@@ -1011,6 +1011,7 @@ class SetupFrameNumber(Base):
     def allocated(self) -> str:
         return "N"
 
+    @property
     def sold(self) -> str:
         return "N"
 
