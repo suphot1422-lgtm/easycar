@@ -1,0 +1,66 @@
+[
+  {
+    "column_name": "STSCM3",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPCM3",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNCM3",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ENMCM3",
+    "data_type": "CHAR",
+    "length": 35,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(35)"
+  },
+  {
+    "column_name": "TNMCM3",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "TA1CM3",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "TA2CM3",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "TIDCM3",
+    "data_type": "CHAR",
+    "length": 12,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(12)"
+  }
+]

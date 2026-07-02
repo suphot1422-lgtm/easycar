@@ -22,6 +22,7 @@ from app.api.ssm111 import router as ssm111_router             # ✅ SSM111 — 
 from app.api.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
 from app.api.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
 from app.schemas import HealthResponse
+from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
 
 
 @asynccontextmanager
@@ -58,6 +59,10 @@ async def lifespan(app: FastAPI):
                     conn.execute(text(sql))
                     
     Base.metadata.create_all(bind=engine)
+
+    # Auto-seed BIKCM3 (Company Master) + BIKOM3 (AP Payments) if not yet in DB
+    seed_missing_tables(engine)
+
     yield
 
 
