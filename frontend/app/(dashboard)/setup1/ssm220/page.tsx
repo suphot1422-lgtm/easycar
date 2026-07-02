@@ -18,6 +18,7 @@ interface ApOutstanding {
   vend_name: string | null; doc_date: string | null; due_date: string | null
   doc_type: string | null; orig_amt: number; paid_amt: number; balance: number
   currency: string | null; status: string; year_as400?: number | null
+  dep_code?: string | null; vtp_code?: string | null; po_no?: number | null; chassis_no?: string | null
 }
 
 const fmtAmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -30,7 +31,7 @@ function docTypeLabel(t: string | null) {
   return { label: t || "—", color: "text-muted-foreground bg-muted/40" }
 }
 function emptyForm(): Partial<ApOutstanding> {
-  return { company: "88", branch: "00", vend_no: "", doc_no: "", vend_name: "", doc_date: null, due_date: null, doc_type: "1", orig_amt: 0, paid_amt: 0, balance: 0, currency: "THB", status: "A" }
+  return { company: "88", branch: "00", vend_no: "", doc_no: "", vend_name: "", doc_date: null, due_date: null, doc_type: "1", orig_amt: 0, paid_amt: 0, balance: 0, currency: "THB", status: "A", dep_code: "", vtp_code: "", po_no: null, chassis_no: "" }
 }
 
 export default function SSM220Page() {
@@ -305,9 +306,13 @@ export default function SSM220Page() {
                   <option value="2">2 — Credit Note / DN (251)</option>
                 </select>
               </div>
-              <div className="space-y-1 col-span-2">
+              <div className="space-y-1">
                 <Label className="text-xs">ชื่อเจ้าหนี้ <span className="font-mono text-[10px] text-muted-foreground">(VNOTNM)</span></Label>
                 <Input className="h-8 text-xs" value={form.vend_name || ""} onChange={e => setF("vend_name", e.target.value)} placeholder="ชื่อเจ้าหนี้" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">ประเภทผู้ขาย <span className="font-mono text-[10px] text-muted-foreground">(VTYP#)</span></Label>
+                <Input className="h-8 text-xs font-mono" maxLength={2} value={form.vtp_code || ""} onChange={e => setF("vtp_code", e.target.value.toUpperCase())} placeholder="ประเภทผู้ขาย" />
               </div>
             </div>
           </div>
@@ -335,6 +340,18 @@ export default function SSM220Page() {
               <div className="space-y-1">
                 <Label className="text-xs">รหัสสาขา <span className="font-mono text-[10px] text-muted-foreground">(BRN#)</span></Label>
                 <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value)} disabled={!!editTarget} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">รหัสแผนก <span className="font-mono text-[10px] text-muted-foreground">(DEP#)</span></Label>
+                <Input className="h-8 text-xs font-mono" maxLength={2} value={form.dep_code || ""} onChange={e => setF("dep_code", e.target.value.toUpperCase())} placeholder="รหัสแผนก" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">เลขที่ใบสั่งซื้อ <span className="font-mono text-[10px] text-muted-foreground">(PO#)</span></Label>
+                <Input className="h-8 text-xs font-mono" type="number" value={form.po_no || ""} onChange={e => setF("po_no", e.target.value ? parseInt(e.target.value) : null)} placeholder="PO No" />
+              </div>
+              <div className="space-y-1 col-span-2">
+                <Label className="text-xs">เลขตัวถัง <span className="font-mono text-[10px] text-muted-foreground">(SNO# / Frame No)</span></Label>
+                <Input className="h-8 text-xs font-mono" maxLength={20} value={form.chassis_no || ""} onChange={e => setF("chassis_no", e.target.value.toUpperCase())} placeholder="เลขตัวถัง / คัสซี" />
               </div>
             </div>
           </div>

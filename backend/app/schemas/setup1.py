@@ -440,6 +440,12 @@ class SetupApOutstandingBase(BaseModel):
     balance: float = Field(0.0, description="ยอดค้างชำระ")
     currency: Optional[str] = Field("THB", max_length=3)
     status: str = Field("A", pattern="^[AI]$")
+    
+    # Additional BIKYM1 fields for AS/400 alignment
+    dep_code: Optional[str] = Field(None, max_length=2, description="รหัสแผนก DEPYM1")
+    vtp_code: Optional[str] = Field(None, max_length=2, description="ประเภทผู้ขาย VTPYM1")
+    po_no: Optional[int] = Field(None, description="เลขที่ใบสั่งซื้อ POYM1")
+    chassis_no: Optional[str] = Field(None, max_length=20, description="เลขตัวถัง SERYM1")
 
 
 class SetupApOutstandingCreate(SetupApOutstandingBase):
@@ -456,6 +462,10 @@ class SetupApOutstandingUpdate(BaseModel):
     balance: Optional[float] = None
     currency: Optional[str] = Field(None, max_length=3)
     status: Optional[str] = Field(None, pattern="^[AI]$")
+    dep_code: Optional[str] = Field(None, max_length=2)
+    vtp_code: Optional[str] = Field(None, max_length=2)
+    po_no: Optional[int] = Field(None)
+    chassis_no: Optional[str] = Field(None, max_length=20)
 
 
 class SetupApOutstandingResponse(SetupApOutstandingBase):

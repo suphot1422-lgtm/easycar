@@ -1092,9 +1092,25 @@ class SetupArOutstanding(Base):
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
 
+    @doc_date.setter
+    def doc_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.doc_date_n = None
+        else:
+            yy = val.year % 100
+            self.doc_date_n = yy * 10000 + val.month * 100 + val.day
+
     @property
     def due_date(self) -> datetime | None:
         return parse_as400_date(self.due_date_n)
+
+    @due_date.setter
+    def due_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.due_date_n = None
+        else:
+            yy = val.year % 100
+            self.due_date_n = yy * 10000 + val.month * 100 + val.day
 
 
 # ── SSM210: AR Payment → AS/400 BIKAM2 ──────────────────────────────────────────────
@@ -1202,33 +1218,36 @@ class ArReceipt(Base):
         return parse_as400_date(self.pay_date_n)
 
 
-# ── SSM220: AP Outstanding → AS/400 BIKOM1 ───────────────────────────────────
+# ── SSM220: AP Outstanding → AS/400 BIKYM1 ───────────────────────────────────
 class SetupApOutstanding(Base):
     """
-    SSM220 — AP (Accounts Payable) outstanding purchase orders.
-    AS/400 source: BIKOM1 in iszdta schema (ISZDTA1 migrated).
-    Columns: STSOM1,CMPOM1,BRNOM1,YAROM1,DCDOM1,ORDOM1,SEQOM1,CNOOM1,ODTOM1,NATOM1,SATOM1
+    SSM220 — AP (Accounts Payable) outstanding balances.
+    AS/400 source: BIKYM1 in iszdta schema (ISZDTA1 migrated).
+    Columns: STSYM1, YARYM1, VNOYM1, CMPYM1, BRNYM1, IDTYM1, DCDYM1, DNOYM1, SEQYM1, AMTYM1, BALYM1, SERYM1, DDTYM1, POYM1
     """
-    __tablename__ = "BIKOM1"
+    __tablename__ = "BIKYM1"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
     # Composite PK
-    company:    Mapped[str] = mapped_column("CMPOM1", String(2),  primary_key=True)
-    branch:     Mapped[str] = mapped_column("BRNOM1", String(2),  primary_key=True)
-    year_as400: Mapped[int] = mapped_column("YAROM1", Integer,    primary_key=True)
-    doc_type:   Mapped[str] = mapped_column("DCDOM1", String(3),  primary_key=True)
-    doc_no_n:   Mapped[int] = mapped_column("ORDOM1", Integer,    primary_key=True)  # numeric order no
-    seq:        Mapped[int] = mapped_column("SEQOM1", Integer,    primary_key=True)
+    company:    Mapped[str] = mapped_column("CMPYM1", String(2),  primary_key=True)
+    branch:     Mapped[str] = mapped_column("BRNYM1", String(2),  primary_key=True)
+    year_as400: Mapped[int] = mapped_column("YARYM1", Integer,    primary_key=True)
+    vend_no:    Mapped[str] = mapped_column("VNOYM1", String(5),  primary_key=True)
+    doc_type:   Mapped[str] = mapped_column("DCDYM1", String(3),  primary_key=True)
+    doc_no:     Mapped[str] = mapped_column("DNOYM1", String(15), primary_key=True)
+    seq:        Mapped[int] = mapped_column("SEQYM1", Integer,    primary_key=True)
 
-    vend_no:    Mapped[str | None] = mapped_column("CNOOM1", String(7), index=True)
-    doc_date_n: Mapped[int | None] = mapped_column("ODTOM1", Integer)  # YYMMDD
-    orig_amt:   Mapped[float]      = mapped_column("NATOM1", Numeric(11, 2), default=0)
-    balance:    Mapped[float]      = mapped_column("SATOM1", Numeric(11, 2), default=0)
-    status:     Mapped[str]        = mapped_column("STSOM1", String(1), default="A", index=True)
+    status:     Mapped[str]        = mapped_column("STSYM1", String(1),      default="A", index=True)
+    doc_date_n: Mapped[int | None] = mapped_column("IDTYM1", Integer)        # YYMMDD
+    due_date_n: Mapped[int | None] = mapped_column("DDTYM1", Integer)        # YYMMDD
+    orig_amt:   Mapped[float]      = mapped_column("AMTYM1", Numeric(11, 2), default=0)
+    balance:    Mapped[float]      = mapped_column("BALYM1", Numeric(11, 2), default=0)
 
-    @property
-    def doc_no(self) -> str:
-        return str(self.doc_no_n or "")
+    # Additional AS/400 fields for matching SCRN02
+    dep_code:   Mapped[str | None] = mapped_column("DEPYM1", String(2))
+    vtp_code:   Mapped[str | None] = mapped_column("VTPYM1", String(2))      # Vendor Type
+    po_no:      Mapped[int | None] = mapped_column("POYM1", Integer)
+    chassis_no: Mapped[str | None] = mapped_column("SERYM1", String(20))     # Frame No / Chassis No
 
     @property
     def paid_amt(self) -> float:
@@ -1236,16 +1255,31 @@ class SetupApOutstanding(Base):
 
     @property
     def vend_name(self) -> str:
-        return ""  # join with BIKCMX if needed
+        return ""  # join with BIKVM1 if needed
 
     @property
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
 
+    @doc_date.setter
+    def doc_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.doc_date_n = None
+        else:
+            yy = val.year % 100
+            self.doc_date_n = yy * 10000 + val.month * 100 + val.day
 
     @property
-    def due_date(self):
-        return None
+    def due_date(self) -> datetime | None:
+        return parse_as400_date(self.due_date_n)
+
+    @due_date.setter
+    def due_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.due_date_n = None
+        else:
+            yy = val.year % 100
+            self.due_date_n = yy * 10000 + val.month * 100 + val.day
 
     @property
     def currency(self) -> str:

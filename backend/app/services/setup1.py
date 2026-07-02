@@ -346,7 +346,15 @@ def get_all_ar_outstanding(
 
 
 def get_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc_no: str) -> SetupArOutstanding | None:
-    return db.get(SetupArOutstanding, (company, branch, cust_no, doc_no))
+    return db.scalars(
+        select(SetupArOutstanding)
+        .where(
+            SetupArOutstanding.company == company,
+            SetupArOutstanding.branch == branch,
+            SetupArOutstanding.cust_no == cust_no,
+            SetupArOutstanding.doc_no == doc_no
+        )
+    ).first()
 
 
 def create_ar_outstanding(db: Session, data: SetupArOutstandingCreate, user: str = "SYSTEM") -> SetupArOutstanding:
@@ -361,7 +369,7 @@ def update_ar_outstanding(
     db: Session, company: str, branch: str, cust_no: str, doc_no: str,
     data: SetupArOutstandingUpdate, user: str = "SYSTEM"
 ) -> SetupArOutstanding | None:
-    obj = db.get(SetupArOutstanding, (company, branch, cust_no, doc_no))
+    obj = get_ar_outstanding(db, company, branch, cust_no, doc_no)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -373,7 +381,7 @@ def update_ar_outstanding(
 
 
 def delete_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc_no: str) -> bool:
-    obj = db.get(SetupArOutstanding, (company, branch, cust_no, doc_no))
+    obj = get_ar_outstanding(db, company, branch, cust_no, doc_no)
     if not obj:
         return False
     db.delete(obj)
@@ -668,7 +676,11 @@ def get_all_ap_outstanding(
         stmt = stmt.where(SetupApOutstanding.branch == branch)
     if year:
         # year_as400 is 2-digit AS/400 year (e.g. 68 for 2568)
-        stmt = stmt.where(SetupApOutstanding.year_as400 == year)
+        # Convert Thai year to Western year if input is BE
+        query_year = year
+        if query_year > 50:
+            query_year -= 43
+        stmt = stmt.where(SetupApOutstanding.year_as400 == query_year)
     if vend_no:
         stmt = stmt.where(SetupApOutstanding.vend_no.ilike(f"%{vend_no}%"))
     if search:
@@ -676,13 +688,21 @@ def get_all_ap_outstanding(
             SetupApOutstanding.vend_no.ilike(f"%{search}%")
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(SetupApOutstanding.vend_no, SetupApOutstanding.doc_no_n)
+    stmt = stmt.order_by(SetupApOutstanding.vend_no, SetupApOutstanding.doc_no)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     return total, list(db.scalars(stmt).all())
 
 
 def get_ap_outstanding(db: Session, company: str, branch: str, vend_no: str, doc_no: str) -> SetupApOutstanding | None:
-    return db.get(SetupApOutstanding, (company, branch, vend_no, doc_no))
+    return db.scalars(
+        select(SetupApOutstanding)
+        .where(
+            SetupApOutstanding.company == company,
+            SetupApOutstanding.branch == branch,
+            SetupApOutstanding.vend_no == vend_no,
+            SetupApOutstanding.doc_no == doc_no
+        )
+    ).first()
 
 
 def create_ap_outstanding(db: Session, data: SetupApOutstandingCreate, user: str = "SYSTEM") -> SetupApOutstanding:
@@ -697,7 +717,7 @@ def update_ap_outstanding(
     db: Session, company: str, branch: str, vend_no: str, doc_no: str,
     data: SetupApOutstandingUpdate, user: str = "SYSTEM"
 ) -> SetupApOutstanding | None:
-    obj = db.get(SetupApOutstanding, (company, branch, vend_no, doc_no))
+    obj = get_ap_outstanding(db, company, branch, vend_no, doc_no)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -709,7 +729,7 @@ def update_ap_outstanding(
 
 
 def delete_ap_outstanding(db: Session, company: str, branch: str, vend_no: str, doc_no: str) -> bool:
-    obj = db.get(SetupApOutstanding, (company, branch, vend_no, doc_no))
+    obj = get_ap_outstanding(db, company, branch, vend_no, doc_no)
     if not obj:
         return False
     db.delete(obj)
