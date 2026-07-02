@@ -14,10 +14,11 @@ from app.schemas.setup1 import (
     SetupFrameNumberCreate, SetupFrameNumberUpdate, SetupFrameNumberResponse, SetupFrameNumberListResponse,
     SetupArOutstandingCreate, SetupArOutstandingUpdate, SetupArOutstandingResponse, SetupArOutstandingListResponse,
     SetupArPaymentCreate, SetupArPaymentUpdate, SetupArPaymentResponse, SetupArPaymentListResponse,
-    SetupApOutstandingCreate, SetupApOutstandingUpdate, SetupApOutstandingResponse, SetupApOutstandingListResponse,
-    SetupApPaymentCreate, SetupApPaymentUpdate, SetupApPaymentResponse, SetupApPaymentListResponse,
+    SetupApOutstandingCreate, SetupApOutstandingUpdate,
+    SetupApPaymentCreate, SetupApPaymentUpdate,
     SetupInputTaxOutstandingCreate, SetupInputTaxOutstandingUpdate, SetupInputTaxOutstandingResponse, SetupInputTaxOutstandingListResponse,
     SetupReservationSearchResponse, SetupReservationSearchListResponse,
+    ApOutstandingResponse, ApOutstandingListResponse, ApPaymentCreateRequest, ApPaymentResponse,
 )
 from app.services.setup1 import (
     get_all_sales_targets, get_sales_target, create_sales_target, update_sales_target, delete_sales_target,
@@ -26,10 +27,9 @@ from app.services.setup1 import (
     get_all_frame_numbers, get_frame_number, create_frame_number, update_frame_number, delete_frame_number,
     get_all_ar_outstanding, get_ar_outstanding, create_ar_outstanding, update_ar_outstanding, delete_ar_outstanding,
     get_all_ar_payments, get_ar_payment, create_ar_payment, update_ar_payment, delete_ar_payment,
-    get_all_ap_outstanding, get_ap_outstanding, create_ap_outstanding, update_ap_outstanding, delete_ap_outstanding,
-    get_all_ap_payments, get_ap_payment, create_ap_payment, update_ap_payment, delete_ap_payment,
     get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
     get_all_reserved_chassis, withdraw_chassis_reservation,
+    get_ap_outstanding_list, create_ap_payment,
 )
 
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
@@ -426,3 +426,69 @@ def withdraw_reservation(
         "acc": obj.acc_code,
     }
 
+
+# ── SSM230: AP Outstanding / AP Payment ──────────────────────────────────────
+
+@router.get("/ap-outstanding", response_model=ApOutstandingListResponse, summary="SSM230 — รายการยอดค้างชำระเจ้าหนี้ (BIKYM1)")
+def list_ap_outstanding(
+    company: str = Query(...),
+    branch: str = Query(...),
+    vend_no: str | None = Query(None),
+    doc_type: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """SFLDSP equivalent for SSM230 SCRN02 — lists AP invoices with outstanding balance."""
+    total, items = get_ap_outstanding_list(
+        db, company=company, branch=branch, vend_no=vend_no, doc_type=doc_type, page=page, page_size=page_size
+    )
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [
+            {
+                "company":    r.company,
+                "branch":     r.branch,
+                "year_as400": r.year_as400,
+                "vend_no":    r.vend_no.strip() if r.vend_no else "",
+                "doc_type":   r.doc_type.strip() if r.doc_type else "",
+                "doc_no":     r.doc_no.strip() if r.doc_no else "",
+                "seq":        r.seq,
+                "status":     r.status,
+                "proc_flag":  r.proc_flag,
+                "dep_code":   r.dep_code,
+                "acc_type":   r.acc_type,
+                "doc_date_n": r.doc_date_n,
+                "due_date_n": r.due_date_n,
+                "doc_date":   r.doc_date,
+                "due_date":   r.due_date,
+                "orig_amt":   float(r.orig_amt or 0),
+                "balance":    float(r.balance or 0),
+            }
+            for r in items
+        ],
+    }
+
+
+@router.post("/ap-payments", response_model=ApPaymentResponse, status_code=status.HTTP_201_CREATED,
+             summary="SSM230 — บันทึกจ่ายชำระเจ้าหนี้ (BIKYM2+BIKST2+BIKYM1+BIKYM3)")
+def save_ap_payment(
+    data: ApPaymentCreateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    SSM230 RTN004 — บันทึกจ่ายชำระเจ้าหนี้ → เขียน 3 ตาราง พร้อมกัน:
+    - BIKYM2 (AP Payment Detail)
+    - BIKST2 (AP Payment Summary)
+    - Update BIKYM1 (AP Outstanding balance)
+    - Update BIKYM3 (AP Ledger Balance)
+    """
+    try:
+        result = create_ap_payment(db, data)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")

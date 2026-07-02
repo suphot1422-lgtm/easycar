@@ -11,7 +11,7 @@ from sqlalchemy import select, func, or_, cast, String
 from app.models import (
     SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
     SetupArOutstanding, SetupArPayment, ArReceipt,
-    SetupApOutstanding, SetupApPayment,
+    SetupApOutstanding, SetupApPaymentDetail, SetupApPaymentSummary, SetupApLedger,
     SetupInputTaxOutstanding,
 )
 from app.schemas.setup1 import (
@@ -24,6 +24,7 @@ from app.schemas.setup1 import (
     SetupApOutstandingCreate, SetupApOutstandingUpdate,
     SetupApPaymentCreate, SetupApPaymentUpdate,
     SetupInputTaxOutstandingCreate, SetupInputTaxOutstandingUpdate,
+    ApPaymentCreateRequest,
 )
 
 
@@ -1180,3 +1181,155 @@ def withdraw_chassis_reservation(
     db.refresh(obj)
     return obj
 
+
+# ── SSM230: AP Outstanding (BIKYM1) ──────────────────────────────────────────────
+
+def get_ap_outstanding_list(
+    db: Session,
+    company: str,
+    branch: str,
+    vend_no: str | None = None,
+    doc_type: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[int, list[SetupApOutstanding]]:
+    """SFLDSP equivalent for SSM230 SCRN02 — AP invoices with outstanding balance."""
+    stmt = (
+        select(SetupApOutstanding)
+        .where(
+            SetupApOutstanding.company == company,
+            SetupApOutstanding.branch == branch,
+            SetupApOutstanding.status == "A",
+            SetupApOutstanding.balance > 0,
+        )
+    )
+    if vend_no:
+        stmt = stmt.where(func.trim(SetupApOutstanding.vend_no) == vend_no.strip())
+    if doc_type:
+        stmt = stmt.where(func.trim(SetupApOutstanding.doc_type) == doc_type.strip())
+    else:
+        stmt = stmt.where(func.trim(SetupApOutstanding.doc_type) == "602")
+
+    count_stmt = select(func.count()).select_from(stmt.subquery())
+    total: int = db.scalar(count_stmt) or 0
+    stmt = stmt.order_by(SetupApOutstanding.year_as400, SetupApOutstanding.vend_no, SetupApOutstanding.doc_no)
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    return total, list(db.scalars(stmt).all())
+
+
+def _year_from_date_n_ap(dt_n: int | None) -> int:
+    if not dt_n:
+        return 0
+    return int(str(int(dt_n)).zfill(6)[0:2])
+
+
+def create_ap_payment(
+    db: Session,
+    data: "ApPaymentCreateRequest",
+    user: str = "SYSTEM",
+) -> dict:
+    """
+    SSM230 RTN004 — Atomic write: UPDYM1 + WRTYM2 + WRTST2 + UPDYM3.
+    บันทึกจ่ายชำระเจ้าหนี้ → เขียน 3 ตาราง พร้อมกัน (BIKYM2, BIKST2, update BIKYM1+BIKYM3).
+    """
+    company       = data.company
+    branch        = data.branch
+    vend_no       = data.vend_no.strip()
+    doc_type      = data.doc_type
+    doc_no_n      = data.doc_no_n
+    pay_date_n    = data.pay_date_n
+    adjust_amt    = Decimal(str(data.adjust_amt))
+    seq           = data.seq
+    pay_type      = data.pay_type or ""
+    pin_type      = data.pin_type or ""
+    bank_code     = data.bank_code or ""
+    cheque_no     = data.cheque_no or ""
+    cheque_date_n = data.cheque_date_n or 0
+    detail_type   = data.detail_type or "04"
+    acc_type      = "D" if detail_type in ("01", "02", "03") else "C"
+
+    # ── UPDYM1: update AP outstanding balance ─────────────────────────────
+    inv = db.get(
+        SetupApOutstanding,
+        (company, branch, data.inv_year_as400, vend_no, data.inv_doc_type, data.inv_doc_no, data.inv_seq)
+    )
+    if not inv:
+        raise ValueError(f"AP invoice not found: {data.inv_doc_no}")
+
+    bal_before = float(inv.balance)
+    if acc_type == "D":
+        inv.balance = float(inv.balance) + float(adjust_amt)
+        inv.bcy_amt = float(inv.bcy_amt) + float(adjust_amt)
+    else:
+        inv.balance = float(inv.balance) - float(adjust_amt)
+        inv.bcy_amt = float(inv.bcy_amt) - float(adjust_amt)
+    inv.flag      = "Y"
+    inv.proc_flag = "P" if inv.balance <= 0 else "U"
+
+    # ── WRTYM2: write payment detail to BIKYM2 ────────────────────────────
+    pay_year = _year_from_date_n_ap(pay_date_n)
+    existing_ym2 = db.get(SetupApPaymentDetail, (pay_year, company, branch, doc_type, doc_no_n, seq))
+    ym2_data = dict(
+        year_as400=pay_year, company=company, branch=branch, doc_type=doc_type,
+        doc_no_n=doc_no_n, seq=seq, status="A", acc_type=acc_type,
+        vend_no=vend_no, dep_code=inv.dep_code,
+        inv_doc_type="602", inv_doc_no=inv.doc_no, inv_seq=inv.seq, inv_date_n=inv.doc_date_n,
+        doc_date_n=pay_date_n, due_date_n=cheque_date_n,
+        pay_amt=float(adjust_amt), accy_amt=float(adjust_amt),
+        reg_code=inv.reg_code, area_code=inv.area_code, sub_code=inv.sub_code,
+        amp_code=inv.amp_code, vtp_code=str(inv.year_as400).zfill(2), cps_code=inv.cps_code,
+        pin_type=pin_type, bank_code=bank_code, cheque_no=cheque_no,
+        pay_type=pay_type, abb_code="CHQ", cqd_date_n=cheque_date_n,
+    )
+    if existing_ym2:
+        for k, v in ym2_data.items():
+            setattr(existing_ym2, k, v)
+    else:
+        db.add(SetupApPaymentDetail(**ym2_data))
+
+    # ── WRTST2: write payment summary to BIKST2 ──────────────────────────
+    existing_st2 = db.get(SetupApPaymentSummary, (company, branch, doc_type, doc_no_n, seq))
+    st2_data = dict(
+        company=company, branch=branch, doc_type=doc_type, doc_no_n=doc_no_n,
+        seq=seq, status="A", acc_type=acc_type, vend_no=vend_no, dep_code=inv.dep_code,
+        doc_date_n=pay_date_n, pay_amt=float(adjust_amt),
+        pay_type=pay_type, bank_code=bank_code, cheque_no=cheque_no,
+        ntp_type=pin_type, cqd_date_n=cheque_date_n,
+        reg_code=inv.reg_code, area_code=inv.area_code, sub_code=inv.sub_code,
+        amp_code=inv.amp_code, vtp_code=inv.vtp_code, cps_code=inv.cps_code,
+        crt_code=inv.crt_code, due_date_n=cheque_date_n, ref_date_n=0,
+        inv_doc_type=inv.doc_type, inv_doc_no=inv.doc_no, inv_year=inv.doc_date_n,
+        abb_code=inv.abb_code,
+    )
+    if existing_st2:
+        for k, v in st2_data.items():
+            setattr(existing_st2, k, v)
+    else:
+        db.add(SetupApPaymentSummary(**st2_data))
+
+    # ── UPDYM3: update AP ledger balance in BIKYM3 ────────────────────────
+    acc_key = (inv.dep_code or "").strip()[:2].ljust(2) + company
+    ledger = db.get(SetupApLedger, (vend_no, acc_key))
+    if ledger:
+        if acc_type == "D":
+            ledger.mdny_amt = float(ledger.mdny_amt) + float(adjust_amt)
+        else:
+            ledger.mcny_amt = float(ledger.mcny_amt) + float(adjust_amt)
+
+    db.commit()
+
+    return {
+        "id":             f"{pay_year}-{company}-{branch}-{doc_type}-{doc_no_n}-{seq}",
+        "vend_no":        vend_no,
+        "doc_type":       doc_type,
+        "doc_no_n":       doc_no_n,
+        "seq":            seq,
+        "pay_amt":        float(adjust_amt),
+        "bal_before":     bal_before,
+        "bal_after":      float(inv.balance),
+        "inv_doc_no":     inv.doc_no,
+        "inv_doc_type":   inv.doc_type,
+        "bikym2_written": True,
+        "bikst2_written": True,
+        "bikym1_updated": True,
+    }

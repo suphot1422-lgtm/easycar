@@ -635,3 +635,103 @@ class SetupReservationSearchListResponse(BaseModel):
     total: int
     items: list[SetupReservationSearchResponse]
 
+
+# ── SSM230: AP Outstanding / AP Payment ───────────────────────────────────────
+
+# Stub classes needed by service imports (not full CRUD, just stubs)
+class SetupApOutstandingCreate(BaseModel):
+    model_config = {"from_attributes": True}
+
+class SetupApOutstandingUpdate(BaseModel):
+    model_config = {"from_attributes": True}
+
+class SetupApPaymentCreate(BaseModel):
+    model_config = {"from_attributes": True}
+
+class SetupApPaymentUpdate(BaseModel):
+    model_config = {"from_attributes": True}
+
+
+class ApOutstandingResponse(BaseModel):
+    """Response for one AP invoice (BIKYM1 row) — maps to SCRSFL subfile."""
+    company:     str
+    branch:      str
+    year_as400:  int
+    vend_no:     str
+    doc_type:    str
+    doc_no:      str
+    seq:         int
+
+    status:      Optional[str] = None
+    proc_flag:   Optional[str] = None   # P=Paid, U=Unpaid
+    dep_code:    Optional[str] = None
+    acc_type:    Optional[str] = None
+
+    doc_date_n:  Optional[int] = None
+    due_date_n:  Optional[int] = None
+    doc_date:    Optional[datetime] = None
+    due_date:    Optional[datetime] = None
+
+    orig_amt:    float = 0.0
+    balance:     float = 0.0
+
+    model_config = {"from_attributes": True}
+
+
+class ApOutstandingListResponse(BaseModel):
+    total:     int
+    page:      int
+    page_size: int
+    items:     list[ApOutstandingResponse]
+
+
+class ApPaymentCreateRequest(BaseModel):
+    """
+    SSM230 payment save request — SCRN03/RTN004 inputs.
+    Writes: BIKYM2 + BIKST2, Updates: BIKYM1 + BIKYM3.
+    """
+    # Company / Branch
+    company:        str = Field(..., description="รหัสบริษัท (CMPST2)")
+    branch:         str = Field(..., description="รหัสสาขา (BRNST2)")
+    vend_no:        str = Field(..., description="รหัสเจ้าหนี้ (VNOST2)")
+
+    # Payment document (SCRN02 inputs)
+    doc_type:       str = Field(..., description="ประเภทเอกสารจ่าย เช่น '171'")
+    doc_no_n:       int = Field(..., description="เลขที่เอกสารจ่าย (DNOA#2)")
+    pay_date_n:     int = Field(..., description="วันที่จ่าย YYMMDD (IDTA#2)")
+    pay_amt:        float = Field(..., description="ยอดเอกสาร (AMTA#2)")
+    adjust_amt:     float = Field(..., description="ยอดที่จ่ายให้ invoice นี้ (ADJA#3)")
+    seq:            int = Field(1, description="ลำดับ (SEQ$)")
+    detail_type:    str = Field("04", description="ประเภท AP Detail 01-06 จาก SCRN01")
+
+    # Payment method (SCRN02 inputs)
+    pay_type:       Optional[str] = Field(None, description="วิธีชำระ 1=Cash 2=Draft 3=Cheque (PTP#)")
+    pin_type:       Optional[str] = Field(None, description="L=Local U=Upcountry (PINTP#)")
+    bank_code:      Optional[str] = Field(None, description="รหัสธนาคาร (BKCD#)")
+    cheque_no:      Optional[str] = Field(None, description="เลขที่เช็ค (CQNO#)")
+    cheque_date_n:  Optional[int] = Field(None, description="วันที่เช็ค YYMMDD (CQDTE#)")
+
+    # Invoice reference — which BIKYM1 row to apply payment to
+    inv_year_as400: int = Field(..., description="ปี (YARYM1) ของ invoice ที่เลือก")
+    inv_doc_type:   str = Field(..., description="ประเภทเอกสาร invoice (DCDYM1)")
+    inv_doc_no:     str = Field(..., description="เลขที่ invoice (DNOYM1)")
+    inv_seq:        int = Field(1, description="ลำดับ invoice (SEQYM1)")
+
+
+class ApPaymentResponse(BaseModel):
+    """Response after successful AP payment save."""
+    id:             str
+    vend_no:        str
+    doc_type:       str
+    doc_no_n:       int
+    seq:            int
+    pay_amt:        float
+    bal_before:     float
+    bal_after:      float
+    inv_doc_no:     str
+    inv_doc_type:   str
+    bikym2_written: bool
+    bikst2_written: bool
+    bikym1_updated: bool
+
+    model_config = {"from_attributes": True}

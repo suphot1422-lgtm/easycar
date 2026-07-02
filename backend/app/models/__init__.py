@@ -1526,3 +1526,214 @@ class SetupInputTaxOutstanding(Base):
     @property
     def acc_code(self) -> str:
         return ""
+
+
+# ── SSM230: AP Outstanding (BIKYM1) ────────────────────────────────────────
+class SetupApOutstanding(Base):
+    """
+    AP Outstanding balance — BIKYM1
+    Stores AP invoices with outstanding balance for vendor payments (SSM230).
+    Composite PK: (CMPYM1, BRNYM1, YARYM1, VNOYM1, DCDYM1, DNOYM1, SEQYM1)
+    """
+    __tablename__ = "BIKYM1"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    # Composite Primary Key
+    company:    Mapped[str] = mapped_column("CMPYM1", String(2),  primary_key=True)
+    branch:     Mapped[str] = mapped_column("BRNYM1", String(2),  primary_key=True)
+    year_as400: Mapped[int] = mapped_column("YARYM1", Integer,    primary_key=True)
+    vend_no:    Mapped[str] = mapped_column("VNOYM1", String(5),  primary_key=True)
+    doc_type:   Mapped[str] = mapped_column("DCDYM1", String(3),  primary_key=True)
+    doc_no:     Mapped[str] = mapped_column("DNOYM1", String(15), primary_key=True)
+    seq:        Mapped[int] = mapped_column("SEQYM1", Integer,    primary_key=True)
+
+    # Status & process fields
+    status:     Mapped[str] = mapped_column("STSYM1", String(1),  default="A", index=True)
+    proc_flag:  Mapped[str | None] = mapped_column("PRCYM1", String(1))   # P=Paid, U=Unpaid
+    flag:       Mapped[str | None] = mapped_column("FLGYM1", String(1))
+
+    # Dates (YYMMDD numeric)
+    doc_date_n: Mapped[int | None] = mapped_column("IDTYM1", Integer)
+    due_date_n: Mapped[int | None] = mapped_column("DDTYM1", Integer)
+
+    # Department & Account
+    dep_code:   Mapped[str | None] = mapped_column("DEPYM1", String(2))
+    acc_type:   Mapped[str | None] = mapped_column("ATPYM1", String(1))   # C=Credit, D=Debit
+
+    # Amounts
+    orig_amt:   Mapped[float] = mapped_column("AMTYM1", Numeric(11, 2), default=0.0)
+    balance:    Mapped[float] = mapped_column("BALYM1", Numeric(11, 2), default=0.0)
+    accy_amt:   Mapped[float] = mapped_column("ACYYM1", Numeric(11, 2), default=0.0)
+    bcy_amt:    Mapped[float] = mapped_column("BCYYM1", Numeric(11, 2), default=0.0)
+    avc_amt:    Mapped[float] = mapped_column("AVCYM1", Numeric(11, 2), default=0.0)
+    avb_amt:    Mapped[float] = mapped_column("AVBYM1", Numeric(11, 2), default=0.0)
+
+    # Classification
+    reg_code:   Mapped[str | None] = mapped_column("REGYM1", String(1))
+    area_code:  Mapped[str | None] = mapped_column("AREYM1", String(1))
+    sub_code:   Mapped[str | None] = mapped_column("SUBYM1", String(1))
+    amp_code:   Mapped[str | None] = mapped_column("AMPYM1", String(2))
+    vtp_code:   Mapped[str | None] = mapped_column("VTPYM1", String(2))
+    cps_code:   Mapped[str | None] = mapped_column("CPSYM1", String(4))
+    crt_code:   Mapped[int | None] = mapped_column("CRTYM1", Integer)
+    prt_flag:   Mapped[str | None] = mapped_column("PRTYM1", String(1))
+    abb_code:   Mapped[str | None] = mapped_column("ABBYM1", String(3))
+    serial_no:  Mapped[str | None] = mapped_column("SERYM1", String(20))
+    inv_no:     Mapped[str | None] = mapped_column("INVYM1", String(6))
+    inv_type:   Mapped[str | None] = mapped_column("ITPYM1", String(1))
+
+    # Payment fields
+    bank_code:  Mapped[str | None] = mapped_column("BNKYM1", String(3))
+    note:       Mapped[str | None] = mapped_column("NTEYM1", String(8))
+    pin_type:   Mapped[str | None] = mapped_column("PINYM1", String(1))
+    ntp_type:   Mapped[str | None] = mapped_column("NTPYM1", String(1))
+    cqp_flag:   Mapped[str | None] = mapped_column("CQPYM1", String(1))
+    cqs_flag:   Mapped[str | None] = mapped_column("CQSYM1", String(1))
+    cqd_date_n: Mapped[int | None] = mapped_column("CQDYM1", Integer)
+    po_no:      Mapped[int | None] = mapped_column("POYM1",  Integer)
+    currency:   Mapped[str | None] = mapped_column("CYTYM1", String(3))
+    cur_rate:   Mapped[int | None] = mapped_column("CYRYM1", Integer)
+    cdt_date_n: Mapped[int | None] = mapped_column("CDTYM1", Integer)
+
+    @property
+    def doc_date(self) -> datetime | None:
+        return parse_as400_date(self.doc_date_n)
+
+    @property
+    def due_date(self) -> datetime | None:
+        return parse_as400_date(self.due_date_n)
+
+
+# ── SSM230: AP Payment Detail (BIKYM2) ────────────────────────────────────
+class SetupApPaymentDetail(Base):
+    """
+    AP Payment Detail — BIKYM2
+    Written by WRTYM2 subroutine in SSM230.
+    Composite PK: (YARYM2, CMPYM2, BRNYM2, DCDYM2, DNOYM2, SEQYM2)
+    """
+    __tablename__ = "BIKYM2"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    year_as400: Mapped[int] = mapped_column("YARYM2", Integer,   primary_key=True)
+    company:    Mapped[str] = mapped_column("CMPYM2", String(2), primary_key=True)
+    branch:     Mapped[str] = mapped_column("BRNYM2", String(2), primary_key=True)
+    doc_type:   Mapped[str] = mapped_column("DCDYM2", String(3), primary_key=True)
+    doc_no_n:   Mapped[int] = mapped_column("DNOYM2", Integer,   primary_key=True)
+    seq:        Mapped[int] = mapped_column("SEQYM2", Integer,   primary_key=True)
+
+    status:     Mapped[str] = mapped_column("STSYM2", String(1), default="A", index=True)
+    acc_type:   Mapped[str | None] = mapped_column("ATPYM2", String(1))
+    vend_no:    Mapped[str | None] = mapped_column("VNOYM2", String(5), index=True)
+    dep_code:   Mapped[str | None] = mapped_column("DEPYM2", String(2))
+
+    # Invoice reference (BIKYM1)
+    inv_doc_type: Mapped[str | None] = mapped_column("RDCYM2", String(3))
+    inv_doc_no:   Mapped[str | None] = mapped_column("RDNYM2", String(15))
+    inv_seq:      Mapped[int | None] = mapped_column("RSQYM2", Integer)
+    inv_date_n:   Mapped[int | None] = mapped_column("RDTYM2", Integer)
+
+    doc_date_n: Mapped[int | None] = mapped_column("IDTYM2", Integer)
+    due_date_n: Mapped[int | None] = mapped_column("DDTYM2", Integer)
+
+    pay_amt:    Mapped[float] = mapped_column("AMTYM2", Numeric(11, 2), default=0.0)
+    accy_amt:   Mapped[float] = mapped_column("ACYYM2", Numeric(11, 2), default=0.0)
+
+    reg_code:   Mapped[str | None] = mapped_column("REGYM2", String(1))
+    area_code:  Mapped[str | None] = mapped_column("AREYM2", String(1))
+    sub_code:   Mapped[str | None] = mapped_column("SUBYM2", String(1))
+    amp_code:   Mapped[str | None] = mapped_column("AMPYM2", String(2))
+    vtp_code:   Mapped[str | None] = mapped_column("VTPYM2", String(2))
+    cps_code:   Mapped[str | None] = mapped_column("CPSYM2", String(4))
+
+    pin_type:   Mapped[str | None] = mapped_column("PINYM2", String(1))
+    bank_code:  Mapped[str | None] = mapped_column("BNKYM2", String(3))
+    cheque_no:  Mapped[str | None] = mapped_column("NTEYM2", String(8))
+    pay_type:   Mapped[str | None] = mapped_column("NTPYM2", String(1))
+    abb_code:   Mapped[str | None] = mapped_column("ABBYM2", String(3))
+    cqd_date_n: Mapped[int | None] = mapped_column("CQDYM2", Integer)
+
+    @property
+    def doc_no(self) -> str:
+        return str(self.doc_no_n or "")
+
+
+# ── SSM230: AP Payment Summary (BIKST2) ───────────────────────────────────
+class SetupApPaymentSummary(Base):
+    """
+    AP Payment Summary — BIKST2
+    Written by WRTST2 subroutine in SSM230.
+    Composite PK: (CMPST2, BRNST2, DCDST2, DNOST2, SEQST2)
+    """
+    __tablename__ = "BIKST2"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    company:    Mapped[str] = mapped_column("CMPST2", String(2), primary_key=True)
+    branch:     Mapped[str] = mapped_column("BRNST2", String(2), primary_key=True)
+    doc_type:   Mapped[str] = mapped_column("DCDST2", String(3), primary_key=True)
+    doc_no_n:   Mapped[int] = mapped_column("DNOST2", Integer,   primary_key=True)
+    seq:        Mapped[int] = mapped_column("SEQST2", Integer,   primary_key=True)
+
+    status:     Mapped[str] = mapped_column("STSST2", String(1), default="A", index=True)
+    acc_type:   Mapped[str | None] = mapped_column("ATPST2", String(1))
+    vend_no:    Mapped[str | None] = mapped_column("VNOST2", String(5), index=True)
+    dep_code:   Mapped[str | None] = mapped_column("DEPST2", String(2))
+    doc_date_n: Mapped[int | None] = mapped_column("IDTST2", Integer)
+    pay_amt:    Mapped[float] = mapped_column("AMTST2", Numeric(11, 2), default=0.0)
+
+    pay_type:   Mapped[str | None] = mapped_column("PINST2", String(1))
+    bank_code:  Mapped[str | None] = mapped_column("BNKST2", String(3))
+    cheque_no:  Mapped[str | None] = mapped_column("NTEST2", String(8))
+    ntp_type:   Mapped[str | None] = mapped_column("NTPST2", String(1))
+    cqd_date_n: Mapped[int | None] = mapped_column("CQDST2", Integer)
+
+    reg_code:   Mapped[str | None] = mapped_column("REGST2", String(1))
+    area_code:  Mapped[str | None] = mapped_column("AREST2", String(1))
+    sub_code:   Mapped[str | None] = mapped_column("SUBST2", String(1))
+    amp_code:   Mapped[str | None] = mapped_column("AMPST2", String(1))
+    vtp_code:   Mapped[str | None] = mapped_column("VTPST2", String(2))
+    cps_code:   Mapped[str | None] = mapped_column("CPSST2", String(4))
+
+    crt_code:   Mapped[int | None] = mapped_column("CRTST2", Integer)
+    due_date_n: Mapped[int | None] = mapped_column("DDTST2", Integer)
+    ref_date_n: Mapped[int | None] = mapped_column("RDTST2", Integer)
+    inv_doc_type: Mapped[str | None] = mapped_column("RDCST2", String(3))
+    inv_doc_no:   Mapped[str | None] = mapped_column("RDNST2", String(15))
+    inv_year:     Mapped[int | None] = mapped_column("RDEST2", Integer)
+    abb_code:   Mapped[str | None] = mapped_column("ABBST2", String(3))
+
+    @property
+    def doc_no(self) -> str:
+        return str(self.doc_no_n or "")
+
+    @property
+    def doc_date(self) -> datetime | None:
+        return parse_as400_date(self.doc_date_n)
+
+
+# ── SSM230: AP Ledger Balance (BIKYM3) ────────────────────────────────────
+class SetupApLedger(Base):
+    """
+    AP Ledger Balance — BIKYM3
+    Updated by UPDYM3 subroutine in SSM230.
+    PK: (CNOYM3, ACCYM3)
+    """
+    __tablename__ = "BIKYM3"
+    __table_args__ = {"schema": "iszdta", "extend_existing": True}
+
+    vend_no:    Mapped[str] = mapped_column("CNOYM3", String(5), primary_key=True)
+    acc_type:   Mapped[str] = mapped_column("ACCYM3", String(4), primary_key=True)
+
+    dep_code:   Mapped[str | None] = mapped_column("DEPYM3", String(2))
+    reg_code:   Mapped[str | None] = mapped_column("REGYM3", String(1))
+    area_code:  Mapped[str | None] = mapped_column("AREYM3", String(1))
+    sub_code:   Mapped[str | None] = mapped_column("SUBYM3", String(1))
+    amp_code:   Mapped[str | None] = mapped_column("AMPYM3", String(2))
+    vtp_code:   Mapped[str | None] = mapped_column("VTPYM3", String(2))
+    cps_code:   Mapped[str | None] = mapped_column("CPSYM3", String(4))
+
+    # Running balance fields
+    acny_amt:   Mapped[float] = mapped_column("ACNYM3", Numeric(11, 2), default=0.0)
+    mcny_amt:   Mapped[float] = mapped_column("MCNYM3", Numeric(11, 2), default=0.0)
+    adny_amt:   Mapped[float] = mapped_column("ADNYM3", Numeric(11, 2), default=0.0)
+    mdny_amt:   Mapped[float] = mapped_column("MDNYM3", Numeric(11, 2), default=0.0)
+
