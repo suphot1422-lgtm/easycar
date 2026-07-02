@@ -239,12 +239,18 @@ def list_ar_payments(
     db: Session = Depends(get_db),
 ):
     total, items = get_all_ar_payments(db, company=company, branch=branch, cust_no=cust_no, search=search, page=page, page_size=page_size)
-    return {"total": total, "page": page, "page_size": page_size, "items": items}
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [SetupArPaymentResponse.from_model(x) for x in items]
+    }
 
 
 @router.post("/ar-payments", response_model=SetupArPaymentResponse, status_code=status.HTTP_201_CREATED, summary="บันทึกการชำระลูกหนี้")
 def add_ar_payment(data: SetupArPaymentCreate, db: Session = Depends(get_db)):
-    return create_ar_payment(db, data)
+    obj = create_ar_payment(db, data)
+    return SetupArPaymentResponse.from_model(obj)
 
 
 @router.put("/ar-payments/{id}", response_model=SetupArPaymentResponse, summary="แก้ไขการชำระลูกหนี้")

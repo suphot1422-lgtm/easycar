@@ -7,7 +7,7 @@ SSM250 (Input Tax Outstanding)
 from __future__ import annotations
 from decimal import Decimal
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, cast, String
 from app.models import (
     SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
     SetupArOutstanding, SetupArPayment, ArReceipt,
@@ -420,7 +420,7 @@ def get_all_ar_payments(
         stmt = stmt.where(
             or_(
                 SetupArPayment.cust_no.ilike(f"%{search}%"),
-                SetupArPayment.pay_doc_no_n.cast(func.text()).ilike(f"%{search}%"),  # receipt doc no
+                cast(SetupArPayment.pay_doc_no_n, String).ilike(f"%{search}%"),  # receipt doc no
                 SetupArPayment.note.ilike(f"%{search}%"),
             )
         )

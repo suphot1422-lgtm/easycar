@@ -350,14 +350,14 @@ class SetupArPaymentUpdate(BaseModel):
 
 
 class SetupArPaymentResponse(BaseModel):
-    """Response schema \u2014 maps from SetupArPayment model (BIKAM2 with new PK)"""
-    id:           str
-    company:      str
-    branch:       str
-    year_as400:   int
-    pay_doc_type: str                       # DCDAM2 — ประเภทเอกสารชำระ
-    pay_doc_no:   str                       # DNOAM2 string form
-    seq:          int
+    """Response schema — maps from SetupArPayment model (BIKAM2 with new PK)"""
+    id:           Optional[str] = ""
+    company:      Optional[str] = ""
+    branch:       Optional[str] = ""
+    year_as400:   Optional[int] = 0
+    pay_doc_type: Optional[str] = ""                       # DCDAM2 — ประเภทเอกสารชำระ
+    pay_doc_no:   Optional[str] = ""                       # DNOAM2 string form
+    seq:          Optional[int] = 0
     status:       Optional[str] = None
     acc_type:     Optional[str] = None      # D or C
 
@@ -391,14 +391,15 @@ class SetupArPaymentResponse(BaseModel):
     @classmethod
     def from_model(cls, m: object) -> "SetupArPaymentResponse":
         """Map SetupArPayment model instance to response schema."""
+        pay_doc_no_val = str(getattr(m, "pay_doc_no_n", "") or "") if getattr(m, "pay_doc_no_n", None) is not None else ""
         return cls(
-            id           = getattr(m, "id", ""),
-            company      = getattr(m, "company", ""),
-            branch       = getattr(m, "branch", ""),
-            year_as400   = getattr(m, "year_as400", 0),
+            id           = getattr(m, "id", "") or "",
+            company      = getattr(m, "company", "") or "",
+            branch       = getattr(m, "branch", "") or "",
+            year_as400   = getattr(m, "year_as400", 0) or 0,
             pay_doc_type = getattr(m, "pay_doc_type", "") or "",
-            pay_doc_no   = str(getattr(m, "pay_doc_no_n", "") or ""),
-            seq          = getattr(m, "seq", 0),
+            pay_doc_no   = pay_doc_no_val,
+            seq          = getattr(m, "seq", 0) or 0,
             status       = getattr(m, "status", None),
             acc_type     = getattr(m, "acc_type", None),
             cust_no      = getattr(m, "cust_no", None),
@@ -408,12 +409,12 @@ class SetupArPaymentResponse(BaseModel):
             inv_doc_type = getattr(m, "inv_doc_type", None),
             inv_doc_no   = (getattr(m, "inv_doc_no", None) or "").strip() or None,
             inv_seq      = getattr(m, "inv_seq", None),
-            doc_no       = str(getattr(m, "pay_doc_no_n", "") or ""),
+            doc_no       = pay_doc_no_val,
             doc_type     = getattr(m, "pay_doc_type", "") or "",
             pay_method   = getattr(m, "pay_method", None),
             bank_code    = getattr(m, "bank_code", None),
             note         = getattr(m, "note", None),
-            cheque_no    = getattr(m, "serial_no", None),
+            cheque_no    = getattr(m, "cheque_no", None) or getattr(m, "serial_no", None),
         )
 
 

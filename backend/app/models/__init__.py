@@ -1125,9 +1125,59 @@ class SetupArPayment(Base):
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
     # Composite PK — PAYMENT document key (matches KAM2 KLIST in SSM210)
-    year_as400:  Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
-    company:     Mapped[str] = mapped_column("CMPAM2", String(2),  primary_key=True)
-    branch:      Mapped[str] = mapped_column("BRNAM2", String(2),  primary_key=True)
+    year_as400:   Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
+    company:      Mapped[str] = mapped_column("CMPAM2", String(2),  primary_key=True)
+    branch:       Mapped[str] = mapped_column("BRNAM2", String(2),  primary_key=True)
+    pay_doc_type: Mapped[str] = mapped_column("DCDAM2", String(3),  primary_key=True)
+    pay_doc_no_n: Mapped[int] = mapped_column("DNOAM2", Integer,    primary_key=True)
+    seq:          Mapped[int] = mapped_column("SEQAM2", Integer,    primary_key=True)
+
+    # Status & type
+    status:       Mapped[str]        = mapped_column("STSAM2", String(1), default="A", index=True)
+    acc_type:     Mapped[str | None] = mapped_column("ATPAM2", String(1), comment="D=Debit C=Credit")
+
+    # Customer
+    cust_no:      Mapped[str | None] = mapped_column("CNOAM2", String(7), index=True)
+
+    # Dates (YYMMDD numeric)
+    pay_date_n:     Mapped[int | None] = mapped_column("IDTAM2", Integer)
+    due_date_n:     Mapped[int | None] = mapped_column("DDTAM2", Integer)
+    receipt_date_n: Mapped[int | None] = mapped_column("RDTAM2", Integer)
+
+    # Financials
+    pay_amt:      Mapped[float]      = mapped_column("AMTAM2", Numeric(11, 2), default=0.0)
+    adj_amt:      Mapped[float]      = mapped_column("ACYAM2", Numeric(11, 2), default=0.0)
+
+    # Invoice Reference (links back to BIKAM1)
+    inv_doc_type: Mapped[str | None] = mapped_column("RDCAM2", String(3))
+    inv_doc_no:   Mapped[str | None] = mapped_column("RDNAM2", String(30))
+    inv_seq:      Mapped[int | None] = mapped_column("RSQAM2", Integer)
+
+    # Classification & routing (copied from BIKAM1)
+    dep_code:     Mapped[str | None] = mapped_column("DEPAM2", String(2))
+    part_type:    Mapped[str | None] = mapped_column("PRTAM2", String(1))
+    reg_code:     Mapped[str | None] = mapped_column("REGAM2", String(1))
+    area_code:    Mapped[str | None] = mapped_column("AREAM2", String(1))
+    sub_code:     Mapped[str | None] = mapped_column("SUBAM2", String(1))
+    amp_code:     Mapped[str | None] = mapped_column("AMPAM2", String(2))
+    ctp_code:     Mapped[str | None] = mapped_column("CTPAM2", String(2))
+    dtl_code:     Mapped[str | None] = mapped_column("DTLAM2", String(4))
+    bil_code:     Mapped[str | None] = mapped_column("BILAM2", String(3))
+    cdt_date_n:   Mapped[int | None] = mapped_column("CDTAM2", Integer)
+
+    # Payment details
+    pay_method:   Mapped[str | None] = mapped_column("PAYAM2", String(1))
+    bank_code:    Mapped[str | None] = mapped_column("BNKAM2", String(3))
+    note:         Mapped[str | None] = mapped_column("NTEAM2", String(8))
+    note_type:    Mapped[str | None] = mapped_column("NTPAM2", String(1))
+    abb_code:     Mapped[str | None] = mapped_column("ABBAM2", String(3))
+    cheque_no:    Mapped[str | None] = mapped_column("SERAM2", String(20))
+
+    # Helper property for frontend API compatibility
+    @property
+    def id(self) -> str:
+        """Composite ID representation for frontend routing."""
+        return f"{self.year_as400}-{self.company}-{self.branch}-{self.pay_doc_type}-{self.pay_doc_no_n}-{self.seq}"
 
     @property
     def created_date(self) -> None:
