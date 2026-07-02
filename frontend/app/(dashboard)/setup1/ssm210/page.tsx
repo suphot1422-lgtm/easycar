@@ -107,6 +107,7 @@ export default function SSM210Page() {
   const docNoRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
+  const referRecNoRef = useRef<HTMLInputElement>(null)
   const adjRef = useRef<HTMLInputElement>(null)
 
   // ─── Fetch Data ───────────────────────────────────────────
@@ -143,7 +144,7 @@ export default function SSM210Page() {
   useEffect(() => {
     if (formStep === "date") setTimeout(() => dateRef.current?.focus(), 50)
     if (formStep === "amount") setTimeout(() => amountRef.current?.focus(), 50)
-    if (formStep === "adjust") setTimeout(() => adjRef.current?.focus(), 50)
+    if (formStep === "adjust") setTimeout(() => referRecNoRef.current?.focus(), 50)
   }, [formStep])
 
   // ─── Step 1 Handler ───────────────────────────────────────
@@ -170,14 +171,12 @@ export default function SSM210Page() {
   const handleFormEnter = async () => {
     if (formStep === "docno") {
       if (!docNo.trim()) return
-      // Try to match against existing records in table
       const matched = items.find(
         i => i.pay_doc_no === docNo.trim() || i.inv_doc_no === docNo.trim()
       )
       if (matched) {
         setSelectedRow(matched)
         setReferRecNo(String(matched.seq).padStart(3, "0"))
-        // Auto-fill date if available
         if (matched.pay_date) {
           const d = new Date(matched.pay_date)
           const dd = String(d.getDate()).padStart(2, "0")
@@ -189,13 +188,30 @@ export default function SSM210Page() {
       }
       setFormStep("date")
     } else if (formStep === "date") {
+      if (!dateStr.trim() || dateStr.length !== 6) return
       setFormStep("amount")
     } else if (formStep === "amount") {
+      if (!docAmt.trim()) return
       const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
       setDocBalance(amt)
       setFormStep("adjust")
+      setTimeout(() => referRecNoRef.current?.focus(), 50)
     } else if (formStep === "adjust") {
-      await handleSave()
+      if (document.activeElement === referRecNoRef.current) {
+        const idx = parseInt(referRecNo) - 1
+        if (idx >= 0 && idx < items.length) {
+          const matched = items[idx]
+          setSelectedRow(matched)
+          if (!adjAmt.trim()) {
+            setAdjAmt(String(matched.pay_amt))
+          }
+          setTimeout(() => adjRef.current?.focus(), 50)
+        } else {
+          setSaveError("Invalid Refer Record No.")
+        }
+      } else {
+        await handleSave()
+      }
     }
   }
 
@@ -266,16 +282,15 @@ export default function SSM210Page() {
   // ─── Row Click → เลือก Invoice — เก็บไว้เป็น reference ────────────────
   const handleRowClick = (t: ArPayment, idx: number) => {
     setSelectedRow(t)
-    setDocNo("")       // เลขที่ใบเสร็จ — user พิมพ์เอง
-    setDateStr("")     // วันที่รับเงิน — user พิมพ์เอง
-    setDocAmt("")      // AMTA#2 — user พิมพ์เอง (ยอดในใบเสร็จ ≠ ยอด invoice)
-    setAdjAmt("")      // ADJA#3 — user พิมพ์เอง (ยอดที่ตัดให้ invoice นี้)
-    setDocBalance(t.pay_amt)   // เก็บ invoice balance ไว้แสดงเป็น reference
-    // Refer Record No. = ลำดับแถวใน subfile
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    setFormStep("docno")
-    setTimeout(() => docNoRef.current?.focus(), 100)
+    setDocBalance(t.pay_amt)
+    if (formStep === "docno") {
+      setTimeout(() => docNoRef.current?.focus(), 100)
+    } else if (formStep === "adjust") {
+      setAdjAmt(String(t.pay_amt))
+      setTimeout(() => adjRef.current?.focus(), 100)
+    }
   }
 
   const resetForm = () => {
@@ -570,10 +585,10 @@ export default function SSM210Page() {
           </p>
         )}
 
-        <div className="grid grid-cols-[160px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
+        <div className="grid grid-cols-[180px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
 
-          {/* Row 1: เลขที่เอกสาร + Document Balance Left */}
-          <span className="text-right font-semibold font-mono">เลขที่เอกสาร</span>
+          {/* Row 1: Document No. */}
+          <span className="text-right font-semibold font-mono">Document No.</span>
           <Input
             ref={docNoRef}
             className={cn(
@@ -584,21 +599,13 @@ export default function SSM210Page() {
             onChange={e => setDocNo(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "docno"}
-            placeholder="เลขที่เอกสาร"
+            placeholder="Document No."
           />
-          <div className="flex items-center gap-4">
-            {docBalance !== null && formStep !== "docno" && (
-              <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">ยอดคงเหลือ</span>
-                <span className="font-mono text-emerald-600 font-bold text-xs">{fmtAmt(docBalance)}</span>
-              </>
-            )}
-          </div>
+          <div className="flex items-center gap-4" />
 
-          {/* Row 2: วันที่รับเงิน + อ้างอิงลำดับ */}
+          {/* Row 2: Date (DMY) */}
           <span className="text-right font-semibold font-mono">
-            <span className="block">วันที่รับเงิน</span>
-            <span className="block text-[9px] font-normal text-muted-foreground">(DDMMYY)</span>
+            <span className="block">Date (DMY)</span>
           </span>
           <Input
             ref={dateRef}
@@ -609,23 +616,14 @@ export default function SSM210Page() {
             value={dateStr}
             onChange={e => setDateStr(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            placeholder="DDMMYY — กรอกวันที่รับเงิน"
+            placeholder="DDMMYY"
+            disabled={formStep !== "date"}
             maxLength={6}
           />
-          <div className="flex items-center gap-4">
-            {referRecNo && formStep !== "docno" && (
-              <>
-                <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap">อ้างอิงลำดับที่</span>
-                <span className="font-mono font-bold text-xs text-primary">{referRecNo}</span>
-              </>
-            )}
-          </div>
+          <div className="flex items-center gap-4" />
 
-          {/* Row 3: ยอดเงินในใบเสร็จ (AMTA#2) — user พิมพ์เอง */}
-          <span className="text-right font-semibold font-mono">
-            <span className="block">ยอดเงินในใบเสร็จ</span>
-            <span className="block text-[9px] font-normal text-muted-foreground">(AMTA#2)</span>
-          </span>
+          {/* Row 3: Document Amount */}
+          <span className="text-right font-semibold font-mono">Document Amount</span>
           <Input
             ref={amountRef}
             className={cn(
@@ -635,44 +633,61 @@ export default function SSM210Page() {
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            disabled={formStep !== "amount" && formStep !== "adjust"}
-            placeholder="กรอกยอดรวมในใบเสร็จ"
+            disabled={formStep !== "amount"}
+            placeholder="Document Amount"
           />
-          <div className="flex items-center gap-3 text-[10px]">
-            {/* Invoice balance — แสดงเป็น reference เสมอหลัง row click */}
-            {selectedRow && formStep !== "docno" && docBalance !== null && (
-              <>
-                <span className="text-muted-foreground font-mono whitespace-nowrap">Invoice Balance:</span>
-                <span className="font-mono font-bold text-amber-600">{fmtAmt(docBalance)}</span>
-              </>
-            )}
-          </div>
+          <div className="flex items-center gap-3 text-[10px]" />
 
-          {/* Row 4: ADJA#3 — ยอดชำระ Invoice นี้ (Adjust Amount) — แสดงเมื่อ step = adjust */}
+          {/* Row 4: Document Balance Left (only shown in adjust step) */}
           {formStep === "adjust" && (
             <>
-              <span className="text-right font-semibold font-mono">
-                <span className="block">ยอดชำระ Invoice นี้</span>
-                <span className="block text-[9px] font-normal text-muted-foreground">(ADJA#3)</span>
-              </span>
+              <span className="text-right font-semibold font-mono text-muted-foreground">Document Balance Left</span>
+              <div className="h-7 flex items-center">
+                <span className="font-mono font-bold text-amber-600 text-sm">
+                  {fmtAmt(Math.max(0, (parseFloat(docAmt.replace(/,/g,"")) || 0) - (parseFloat(adjAmt.replace(/,/g,"")) || 0)))}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-[10px]" />
+            </>
+          )}
+
+          {/* Row 5: Refer Record No. (only shown in adjust step) */}
+          {formStep === "adjust" && (
+            <>
+              <span className="text-right font-semibold font-mono">Refer Record No.</span>
+              <Input
+                ref={referRecNoRef}
+                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
+                value={referRecNo}
+                onChange={e => setReferRecNo(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+                placeholder="000"
+                maxLength={3}
+              />
+              <div className="flex items-center gap-3 text-[10px]">
+                {selectedRow && (
+                  <>
+                    <span className="text-muted-foreground font-mono">Invoice Balance:</span>
+                    <span className="font-mono font-bold text-rose-600">{fmtAmt(selectedRow.pay_amt)}</span>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Row 6: Adjust Amount (only shown in adjust step) */}
+          {formStep === "adjust" && (
+            <>
+              <span className="text-right font-semibold font-mono">Adjust Amount</span>
               <Input
                 ref={adjRef}
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                placeholder="ยอดที่ตัดให้ invoice นี้ (≤ ยอดในใบเสร็จ)"
+                placeholder="Adjust Amount"
               />
-              <div className="flex items-center gap-3 text-[10px]">
-                {docAmt && (
-                  <>
-                    <span className="text-muted-foreground font-mono whitespace-nowrap">Document Balance Left:</span>
-                    <span className="font-mono font-bold text-emerald-600">
-                      {fmtAmt(Math.max(0, (parseFloat(docAmt.replace(/,/g,"")) || 0) - (parseFloat(adjAmt.replace(/,/g,"")) || 0)))}
-                    </span>
-                  </>
-                )}
-              </div>
+              <div className="flex items-center gap-3 text-[10px]" />
             </>
           )}
 
