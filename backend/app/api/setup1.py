@@ -267,79 +267,72 @@ def remove_ar_payment(id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="AR payment not found")
 
 
-# ── SSM220: AP Outstanding ───────────────────────────────────────────────────
+# ── SSM220/SSM230: AP Outstanding (BIKYM1) + AP Payment ──────────────────────
 
-@router.get("/ap-outstanding", response_model=SetupApOutstandingListResponse, summary="SSM220 — ยอดค้างชำระเจ้าหนี้ยกมา")
+@router.get("/ap-outstanding", response_model=ApOutstandingListResponse,
+            summary="SSM220/230 — ยอดค้างชำระเจ้าหนี้ (BIKYM1)")
 def list_ap_outstanding(
-    company: str | None = Query(None),
-    branch: str | None = Query(None),
-    year: int | None = Query(None, description="ปี AS/400 2-digit (เช่น 68)"),
-    vend_no: str | None = Query(None, description="รหัสเจ้าหนี้"),
-    search: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=500),
-    db: Session = Depends(get_db),
-):
-    total, items = get_all_ap_outstanding(db, company=company, branch=branch, year=year, vend_no=vend_no, search=search, page=page, page_size=page_size)
-    return {"total": total, "page": page, "page_size": page_size, "items": items}
-
-
-
-@router.post("/ap-outstanding", response_model=SetupApOutstandingResponse, status_code=status.HTTP_201_CREATED, summary="เพิ่มยอดค้างชำระเจ้าหนี้")
-def add_ap_outstanding(data: SetupApOutstandingCreate, db: Session = Depends(get_db)):
-    existing = get_ap_outstanding(db, data.company, data.branch, data.vend_no, data.doc_no)
-    if existing:
-        raise HTTPException(status_code=409, detail="AP outstanding record already exists")
-    return create_ap_outstanding(db, data)
-
-
-@router.put("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", response_model=SetupApOutstandingResponse, summary="แก้ไขยอดค้างชำระเจ้าหนี้")
-def edit_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, data: SetupApOutstandingUpdate, db: Session = Depends(get_db)):
-    obj = update_ap_outstanding(db, company, branch, vend_no, doc_no, data)
-    if not obj:
-        raise HTTPException(status_code=404, detail="AP outstanding record not found")
-    return obj
-
-
-@router.delete("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบยอดค้างชำระเจ้าหนี้")
-def remove_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, db: Session = Depends(get_db)):
-    if not delete_ap_outstanding(db, company, branch, vend_no, doc_no):
-        raise HTTPException(status_code=404, detail="AP outstanding record not found")
-
-
-# ── SSM230: AP Payments ──────────────────────────────────────────────────────
-
-@router.get("/ap-payments", response_model=SetupApPaymentListResponse, summary="SSM230 — การชำระเจ้าหนี้")
-def list_ap_payments(
-    company: str | None = Query(None),
-    branch: str | None = Query(None),
+    company: str = Query(...),
+    branch: str = Query(...),
     vend_no: str | None = Query(None),
-    search: str | None = Query(None),
+    doc_type: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
-    total, items = get_all_ap_payments(db, company=company, branch=branch, vend_no=vend_no, search=search, page=page, page_size=page_size)
-    return {"total": total, "page": page, "page_size": page_size, "items": items}
+    """SFLDSP equivalent for SSM230 SCRN02 — AP invoices with outstanding balance."""
+    total, items = get_ap_outstanding_list(
+        db, company=company, branch=branch, vend_no=vend_no, doc_type=doc_type, page=page, page_size=page_size
+    )
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [
+            {
+                "company":    r.company,
+                "branch":     r.branch,
+                "year_as400": r.year_as400,
+                "vend_no":    r.vend_no.strip() if r.vend_no else "",
+                "doc_type":   r.doc_type.strip() if r.doc_type else "",
+                "doc_no":     r.doc_no.strip() if r.doc_no else "",
+                "seq":        r.seq,
+                "status":     r.status,
+                "proc_flag":  r.proc_flag,
+                "dep_code":   r.dep_code,
+                "acc_type":   r.acc_type,
+                "doc_date_n": r.doc_date_n,
+                "due_date_n": r.due_date_n,
+                "doc_date":   r.doc_date,
+                "due_date":   r.due_date,
+                "orig_amt":   float(r.orig_amt or 0),
+                "balance":    float(r.balance or 0),
+            }
+            for r in items
+        ],
+    }
 
 
-@router.post("/ap-payments", response_model=SetupApPaymentResponse, status_code=status.HTTP_201_CREATED, summary="บันทึกการชำระเจ้าหนี้")
-def add_ap_payment(data: SetupApPaymentCreate, db: Session = Depends(get_db)):
-    return create_ap_payment(db, data)
-
-
-@router.put("/ap-payments/{id}", response_model=SetupApPaymentResponse, summary="แก้ไขการชำระเจ้าหนี้")
-def edit_ap_payment(id: str, data: SetupApPaymentUpdate, db: Session = Depends(get_db)):
-    obj = update_ap_payment(db, id, data)
-    if not obj:
-        raise HTTPException(status_code=404, detail="AP payment not found")
-    return obj
-
-
-@router.delete("/ap-payments/{id}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบการชำระเจ้าหนี้")
-def remove_ap_payment(id: str, db: Session = Depends(get_db)):
-    if not delete_ap_payment(db, id):
-        raise HTTPException(status_code=404, detail="AP payment not found")
+@router.post("/ap-payments", response_model=ApPaymentResponse, status_code=status.HTTP_201_CREATED,
+             summary="SSM230 — บันทึกจ่ายชำระเจ้าหนี้ (BIKYM2+BIKST2+BIKYM1+BIKYM3)")
+def save_ap_payment_entry(
+    data: ApPaymentCreateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    SSM230 RTN004 — บันทึกจ่ายชำระเจ้าหนี้ → เขียน 3 ตาราง พร้อมกัน:
+    - BIKYM2 (AP Payment Detail)
+    - BIKST2 (AP Payment Summary)
+    - Update BIKYM1 (AP Outstanding balance)
+    - Update BIKYM3 (AP Ledger Balance)
+    """
+    try:
+        result = create_ap_payment(db, data)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
 
 
 # ── SSM250: Input Tax Outstanding ────────────────────────────────────────────
@@ -425,70 +418,3 @@ def withdraw_reservation(
         "seq": obj.reg_plate,
         "acc": obj.acc_code,
     }
-
-
-# ── SSM230: AP Outstanding / AP Payment ──────────────────────────────────────
-
-@router.get("/ap-outstanding", response_model=ApOutstandingListResponse, summary="SSM230 — รายการยอดค้างชำระเจ้าหนี้ (BIKYM1)")
-def list_ap_outstanding(
-    company: str = Query(...),
-    branch: str = Query(...),
-    vend_no: str | None = Query(None),
-    doc_type: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=500),
-    db: Session = Depends(get_db),
-):
-    """SFLDSP equivalent for SSM230 SCRN02 — lists AP invoices with outstanding balance."""
-    total, items = get_ap_outstanding_list(
-        db, company=company, branch=branch, vend_no=vend_no, doc_type=doc_type, page=page, page_size=page_size
-    )
-    return {
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "items": [
-            {
-                "company":    r.company,
-                "branch":     r.branch,
-                "year_as400": r.year_as400,
-                "vend_no":    r.vend_no.strip() if r.vend_no else "",
-                "doc_type":   r.doc_type.strip() if r.doc_type else "",
-                "doc_no":     r.doc_no.strip() if r.doc_no else "",
-                "seq":        r.seq,
-                "status":     r.status,
-                "proc_flag":  r.proc_flag,
-                "dep_code":   r.dep_code,
-                "acc_type":   r.acc_type,
-                "doc_date_n": r.doc_date_n,
-                "due_date_n": r.due_date_n,
-                "doc_date":   r.doc_date,
-                "due_date":   r.due_date,
-                "orig_amt":   float(r.orig_amt or 0),
-                "balance":    float(r.balance or 0),
-            }
-            for r in items
-        ],
-    }
-
-
-@router.post("/ap-payments", response_model=ApPaymentResponse, status_code=status.HTTP_201_CREATED,
-             summary="SSM230 — บันทึกจ่ายชำระเจ้าหนี้ (BIKYM2+BIKST2+BIKYM1+BIKYM3)")
-def save_ap_payment(
-    data: ApPaymentCreateRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    SSM230 RTN004 — บันทึกจ่ายชำระเจ้าหนี้ → เขียน 3 ตาราง พร้อมกัน:
-    - BIKYM2 (AP Payment Detail)
-    - BIKST2 (AP Payment Summary)
-    - Update BIKYM1 (AP Outstanding balance)
-    - Update BIKYM3 (AP Ledger Balance)
-    """
-    try:
-        result = create_ap_payment(db, data)
-        return result
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
