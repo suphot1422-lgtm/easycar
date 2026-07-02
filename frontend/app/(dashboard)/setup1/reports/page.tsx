@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect, useCallback, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Printer, FileSpreadsheet, ArrowLeft, Search, Loader2, FileText, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -125,10 +125,14 @@ const REPORT_TYPES: ReportConfig[] = [
   }
 ]
 
-export default function ReportsPage() {
+export function ReportsPageInner() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [mounted, setMounted] = useState<boolean>(false)
-  const [reportType, setReportType] = useState<string>("ssr110")
+  const [reportType, setReportType] = useState<string>(() => {
+    // init จาก query param ?r= (sidebar link)
+    return "ssr110"
+  })
   const [company, setCompany] = useState<string>("99")
   const [branch, setBranch] = useState<string>("00")
   const [claimed, setClaimed] = useState<string>("")
@@ -138,7 +142,14 @@ export default function ReportsPage() {
   const [items, setItems] = useState<any[]>([])
   const [total, setTotal] = useState<number>(0)
   const [error, setError] = useState<string>("")
-  
+
+  // อ่าน ?r= จาก sidebar link และตั้ง reportType
+  useEffect(() => {
+    const r = searchParams.get("r")
+    if (r && REPORT_TYPES.find(rt => rt.value === r)) {
+      setReportType(r)
+    }
+  }, [searchParams])
   const currentReport = REPORT_TYPES.find(r => r.value === reportType) || REPORT_TYPES[0]
 
   const fetchPreview = useCallback(async () => {
@@ -744,5 +755,13 @@ export default function ReportsPage() {
         </span>
       </div>
     </div>
+  )
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">โหลดรายงาน...</div>}>
+      <ReportsPageInner />
+    </Suspense>
   )
 }
