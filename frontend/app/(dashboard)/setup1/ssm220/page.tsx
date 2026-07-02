@@ -146,11 +146,14 @@ export default function SSM220Page() {
     } finally {
       setLoading(false)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filterCompany, filterBranch])
 
+  // ─── fetch เฉพาะเมื่ออยู่ใน list step เท่านั้น ───────────────
   useEffect(() => {
     if (screenStep === "list") fetchData()
-  }, [fetchData, screenStep])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screenStep, page, filterCompany, filterBranch])
 
   // ─── Focus Management ─────────────────────────────────────────
   useEffect(() => {
@@ -322,7 +325,11 @@ export default function SSM220Page() {
                   onChange={e => onChange(e.target.value)}
                   onKeyDown={e => {
                     if (e.key === "Enter") {
+                      e.preventDefault()
+                      e.stopPropagation()
                       setPage(1)
+                      setItems([])
+                      setSelected(null)
                       setScreenStep("list")
                     }
                   }}
@@ -331,7 +338,12 @@ export default function SSM220Page() {
             ))}
 
             <div className="flex gap-3 pt-2">
-              <Button className="flex-1 h-8 text-xs" onClick={() => { setPage(1); setScreenStep("list") }}>
+              <Button className="flex-1 h-8 text-xs" onClick={() => { 
+              setPage(1)
+              setItems([])
+              setSelected(null)
+              setScreenStep("list") 
+            }}>
                 Enter — Accept And Continue To Process
               </Button>
             </div>
@@ -658,8 +670,10 @@ export default function SSM220Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // SCRN02 Display — List View (Subfile)
+  // List Screen (Subfile) — guard: only render when step === "list"
   // ════════════════════════════════════════════════════════════
+  if (screenStep !== "list") return null
+
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
 
