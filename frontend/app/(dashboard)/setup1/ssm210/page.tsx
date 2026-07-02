@@ -20,37 +20,22 @@ const DOC_TYPES = [
   { code: "06", label: "Credit Note Goods Return" },
 ]
 
-interface ArPayment {
-  id: string
-  company: string
-  branch: string
-  year_as400: number          // YARAM2 — ปี (2-digit)
-  pay_doc_type: string        // DCDAM2 — ประเภทเอกสารชำระ
-  pay_doc_no: string          // DNOAM2 — เลขที่เอกสารชำระ
-  seq: number                 // SEQAM2
-  cust_no: string | null      // CNOAM2
-  pay_date: string | null     // IDTAM2 → ISO date
-  pay_amt: number             // AMTAM2
-  adj_amt: number             // ACYAM2
-  status: string
-  // Invoice reference (from RDCAM2/RDNAM2/RSQAM2 — ชี้กลับ BIKAM1)
-  inv_doc_type: string | null // RDCAM2
-  inv_doc_no: string | null   // RDNAM2
-  inv_seq: number | null      // RSQAM2
-  // Legacy aliases (kept for display)
-  doc_no: string              // alias for pay_doc_no
-  doc_type: string            // alias for pay_doc_type
-  pay_method: string | null
-  bank_code: string | null
-  cheque_no: string | null
-  note: string | null
+// ── SSM210 แสดงข้อมูลจาก BIKAM1 (ใบหนี้ค้างชำระ) ──
+// ตาม AS/400 SFLDSP subroutine — READ RAM1 (= BIKAM101) และกรอง BALAM1 > 1
+interface ArOutstanding {
+  company: string        // CMPAM1
+  branch: string         // BRNAM1
+  year_as400: number     // YARAM1
+  cust_no: string        // CNOAM1
+  doc_no: string         // DNOAM1
+  doc_type: string | null // DCDAM1
+  doc_date: string | null // IDTAM1 → ISO date
+  due_date: string | null
+  orig_amt: number       // AMTAM1
+  balance: number        // BALAM1 — ยอดค้างชำระ
+  cust_name: string | null
+  status: string | null
 }
-
-
-// Extract year from id format: "99-26-115-010001-0"
-const extractYear = (id: string) => id.split("-")[1] || "00"
-// Extract doc_type from id format
-const extractDocType = (id: string) => id.split("-")[2] || "—"
 
 const fmtAmt = (n: number) =>
   n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -87,19 +72,18 @@ export default function SSM210Page() {
   const companyRef = useRef<HTMLInputElement>(null)
 
   // ─── Step 3: Main Split Screen — Table ────────────────────
-  const [items, setItems] = useState<ArPayment[]>([])
+  // ข้อมูลมาจาก BIKAM1 (ar-outstanding) ตามต้นฉบับ AS/400
+  const [items, setItems] = useState<ArOutstanding[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
-  const [selectedRow, setSelectedRow] = useState<ArPayment | null>(null)
+  const [selectedRow, setSelectedRow] = useState<ArOutstanding | null>(null)
 
   // ─── Step 3: Main Split Screen — Bottom Form ──────────────
   const [formStep, setFormStep] = useState<FormStep>("docno")
   const [docNo, setDocNo] = useState("")
   const [dateStr, setDateStr] = useState("")
   const [docAmt, setDocAmt] = useState("")
-  const [docBalance, setDocBalance] = useState<number | null>(null)
-  const [referRecNo, setReferRecNo] = useState("")
   const [adjAmt, setAdjAmt] = useState("")
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
@@ -109,8 +93,10 @@ export default function SSM210Page() {
   const amountRef = useRef<HTMLInputElement>(null)
   const referRecNoRef = useRef<HTMLInputElement>(null)
   const adjRef = useRef<HTMLInputElement>(null)
+  const [referRecNo, setReferRecNo] = useState("")
 
-  // ─── Fetch Data ───────────────────────────────────────────
+  // ─── Fetch Data จาก BIKAM1 (ar-outstanding) ───────────────
+  // ตาม AS/400 SFLDSP: READ RAM1 กรองด้วย BRNAM1, DCDAM1 ∈ {112,115}, BALAM1 > 1
   const fetchData = useCallback(async () => {
     if (screenStep !== "main") return
     setLoading(true)
@@ -118,19 +104,23 @@ export default function SSM210Page() {
       const params = new URLSearchParams({
         page: String(page),
         page_size: String(PAGE_SIZE),
+        company: filterCompany,
+        branch: filterBranch,
       })
       if (filterCust) params.set("search", filterCust)
-      const res = await fetch(`${API}/api/v1/setup1/ar-payments?${params}`)
+      const res = await fetch(`${API}/api/v1/setup1/ar-outstanding?${params}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      setItems(data.items)
+      // กรอง balance > 0 ที่ฝั่ง client (ตรงกับ AS/400: BALAM1 IFLE 1 → GOTO skip)
+      const filtered = (data.items as ArOutstanding[]).filter(i => i.balance > 1)
+      setItems(filtered)
       setTotal(data.total)
     } catch {
       setSaveError("โหลดข้อมูลล้มเหลว")
     } finally {
       setLoading(false)
     }
-  }, [screenStep, page, filterCust])
+  }, [screenStep, page, filterCompany, filterBranch, filterCust])
 
   useEffect(() => { fetchData() }, [fetchData])
 
@@ -171,20 +161,13 @@ export default function SSM210Page() {
   const handleFormEnter = async () => {
     if (formStep === "docno") {
       if (!docNo.trim()) return
+      // ค้นหา invoice จาก doc_no ที่กรอก (ตรงกับ DNOAM1)
       const matched = items.find(
-        i => i.pay_doc_no === docNo.trim() || i.inv_doc_no === docNo.trim()
+        i => i.doc_no.trim() === docNo.trim() || i.doc_no.trim().endsWith(docNo.trim())
       )
       if (matched) {
         setSelectedRow(matched)
-        setReferRecNo(String(matched.seq).padStart(3, "0"))
-        if (matched.pay_date) {
-          const d = new Date(matched.pay_date)
-          const dd = String(d.getDate()).padStart(2, "0")
-          const mm = String(d.getMonth() + 1).padStart(2, "0")
-          const yy = String(d.getFullYear()).slice(-2)
-          setDateStr(`${dd}${mm}${yy}`)
-        }
-        setDocBalance(matched.pay_amt)
+        setReferRecNo(String(items.indexOf(matched) + 1 + (page - 1) * PAGE_SIZE).padStart(3, "0"))
       }
       setFormStep("date")
     } else if (formStep === "date") {
@@ -192,18 +175,17 @@ export default function SSM210Page() {
       setFormStep("amount")
     } else if (formStep === "amount") {
       if (!docAmt.trim()) return
-      const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
-      setDocBalance(amt)
       setFormStep("adjust")
       setTimeout(() => referRecNoRef.current?.focus(), 50)
     } else if (formStep === "adjust") {
       if (document.activeElement === referRecNoRef.current) {
-        const idx = parseInt(referRecNo) - 1
+        // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
+        const idx = parseInt(referRecNo) - 1 - (page - 1) * PAGE_SIZE
         if (idx >= 0 && idx < items.length) {
           const matched = items[idx]
           setSelectedRow(matched)
           if (!adjAmt.trim()) {
-            setAdjAmt(String(matched.pay_amt))
+            setAdjAmt(String(matched.balance))
           }
           setTimeout(() => adjRef.current?.focus(), 50)
         } else {
@@ -219,45 +201,39 @@ export default function SSM210Page() {
     setSaving(true)
     setSaveError("")
     try {
-      const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
-      const adj = parseFloat(adjAmt.replace(/,/g, "")) || 0
+      // แปลง dateStr DDMMYY → ISO date YYYY-MM-DD
+      const dd = dateStr.slice(0, 2)
+      const mm = dateStr.slice(2, 4)
+      const yy = dateStr.slice(4, 6)
+      const fullYear = parseInt(yy) + 2000
+      const payDate = `${fullYear}-${mm}-${dd}`
 
-      // Parse DDMMYY date
-      let payDate: string | null = null
-      if (dateStr.length === 6) {
-        const dd = dateStr.slice(0, 2)
-        const mm = dateStr.slice(2, 4)
-        const yy = parseInt(dateStr.slice(4, 6))
-        payDate = `20${String(yy).padStart(2, "0")}-${mm}-${dd}`
-      }
+      const payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
 
-      // AMTA#2 = ยอดรวมในใบเสร็จ (receipt total — user พิมพ์เอง)
-      // ADJA#3 = ยอดที่ตัดให้ invoice นี้ (adjust — อาจน้อยกว่า AMTA#2)
-      // API pay_amt = ADJA#3 (ยอดที่ตัดจริง) — ใช้ adj ถ้ากรอก, fallback amt
-      const payAmt = adj > 0 ? adj : amt
-
+      // ── Payload ถูกต้องตาม AS/400 Business Logic ──
+      // WRTAM2 ต้องการ RDCAM2/RDNAM2/RSQAM2 = ประเภท/เลขที่/ลำดับใบกำกับภาษี (จาก BIKAM1)
       const payload = {
         company:          filterCompany,
         branch:           filterBranch,
         // Payment document identity (BIKAM2 PK fields)
-        pay_doc_type:     selectedDocType?.code === "04" ? "171" : selectedDocType?.code || "171",
+        pay_doc_type:     "171",   // รับเงิน = 171 ใน ISZDTA
         pay_doc_no:       docNo.trim(),
         seq:              0,
         doc_detail_type:  selectedDocType?.code || "04",
-        // Customer
-        cust_no:          filterCust || (selectedRow?.cust_no ?? null),
+        // Customer — ดึงจาก invoice ที่เลือก
+        cust_no:          selectedRow?.cust_no ?? filterCust ?? null,
         // Payment date
         pay_date:         payDate,
-        // pay_amt = ADJA#3 (amount applied to this invoice)
+        // pay_amt = จำนวนที่ตัดยอด
         pay_amt:          payAmt,
-        // Invoice reference — ใช้ค้นหา BIKAM1 เพื่อ UPDATE balance
+        // Invoice reference — ส่งข้อมูลจาก BIKAM1 (selectedRow) ให้หลังบ้านหาตัดยอดได้ถูกต้อง
         inv_company:      selectedRow ? filterCompany : null,
         inv_branch:       selectedRow ? filterBranch : null,
         inv_year:         selectedRow?.year_as400 ?? null,
         inv_cust_no:      selectedRow?.cust_no ?? null,
-        inv_doc_type:     selectedRow?.doc_type ?? null,
-        inv_doc_no:       selectedRow?.pay_doc_no ?? null,
-        inv_seq:          selectedRow?.seq ?? null,
+        inv_doc_type:     selectedRow?.doc_type ?? null,  // DCDAM1 → RDCAM2
+        inv_doc_no:       selectedRow?.doc_no ?? null,    // DNOAM1 → RDNAM2 (ค่าจริงพร้อมศูนย์นำหน้า)
+        inv_seq:          0,                              // SEQAM1 default 0
         status:           "A",
       }
 
@@ -271,7 +247,7 @@ export default function SSM210Page() {
         const errorMsg = typeof e.detail === "string"
           ? e.detail
           : Array.isArray(e.detail)
-            ? e.detail.map((d: any) => `${d.loc.join('.')}: ${d.msg}`).join(", ")
+            ? e.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.join('.')}: ${d.msg}`).join(", ")
             : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
         throw new Error(errorMsg)
       }
@@ -284,23 +260,20 @@ export default function SSM210Page() {
     }
   }
 
-  // ─── Row Click → เลือก Invoice — เก็บไว้เป็น reference ────────────────
-  const handleRowClick = (t: ArPayment, idx: number) => {
+  // ─── Row Click → เลือก Invoice ────────────────────────────
+  const handleRowClick = (t: ArOutstanding, idx: number) => {
     setSelectedRow(t)
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    setDocBalance(t.pay_amt)
-    if (formStep === "docno") {
-      setTimeout(() => docNoRef.current?.focus(), 100)
-    } else if (formStep === "adjust") {
-      setAdjAmt(String(t.pay_amt))
+    if (formStep === "adjust") {
+      setAdjAmt(String(t.balance))
       setTimeout(() => adjRef.current?.focus(), 100)
     }
   }
 
   const resetForm = () => {
     setDocNo(""); setDateStr(""); setDocAmt(""); setAdjAmt("")
-    setDocBalance(null); setReferRecNo(""); setSelectedRow(null)
+    setReferRecNo(""); setSelectedRow(null)
     setFormStep("docno")
     setTimeout(() => docNoRef.current?.focus(), 50)
   }
@@ -492,7 +465,7 @@ export default function SSM210Page() {
         </div>
       </div>
 
-      {/* ── Table (Top Half) ── */}
+      {/* ── Table (Top Half) — แสดงใบหนี้ค้างชำระจาก BIKAM1 ── */}
       <div className="flex-1 overflow-auto min-h-0">
         <table className="w-full text-[10px] border-collapse">
           <thead className="sticky top-0 z-10">
@@ -525,11 +498,11 @@ export default function SSM210Page() {
               </tr>
             ) : (
               items.map((t, idx) => {
-                const isSelected = selectedRow?.id === t.id
+                const isSelected = selectedRow?.doc_no === t.doc_no && selectedRow?.cust_no === t.cust_no
                 const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
                 return (
                   <tr
-                    key={t.id}
+                    key={`${t.company}-${t.branch}-${t.year_as400}-${t.cust_no}-${t.doc_no}`}
                     onClick={() => handleRowClick(t, idx)}
                     className={cn(
                       "cursor-pointer border-b h-7 transition-colors",
@@ -541,20 +514,20 @@ export default function SSM210Page() {
                     <td className={cn("px-2 font-mono", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {rcNo}
                     </td>
-                    <td className="px-1 text-center font-mono">{extractDocType(t.id)}</td>
+                    <td className="px-1 text-center font-mono">{t.doc_type || "—"}</td>
                     <td className="px-1 text-center font-mono">
-                      {extractYear(t.id)}
+                      {t.year_as400 ? String(t.year_as400).slice(-2) : "—"}
                     </td>
                     <td className={cn("px-2 font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
                       {t.doc_no?.trim() || "—"}
                     </td>
-                    <td className="px-1 text-center font-mono">{fmtDateCell(t.pay_date)}</td>
+                    <td className="px-1 text-center font-mono">{fmtDateCell(t.doc_date)}</td>
                     <td className="px-1 font-mono">{t.cust_no || "—"}</td>
                     <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
-                      {fmtAmt(t.pay_amt)}
+                      {fmtAmt(t.orig_amt)}
                     </td>
                     <td className={cn("px-2 text-right font-mono", isSelected ? "text-primary-foreground" : "text-amber-600")}>
-                      {fmtAmt(t.adj_amt)}
+                      {fmtAmt(t.balance)}
                     </td>
                   </tr>
                 )
@@ -567,7 +540,7 @@ export default function SSM210Page() {
       {/* ── Divider + Pagination (AS/400 style separator) ── */}
       <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
         <span className="text-[9px] text-muted-foreground font-mono">
-          แสดง {items.length} จาก {total.toLocaleString()} รายการ
+          แสดง {items.length} จาก {total.toLocaleString()} รายการ (ยอดค้างชำระ &gt; 0)
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
@@ -643,7 +616,7 @@ export default function SSM210Page() {
           />
           <div className="flex items-center gap-3 text-[10px]" />
 
-          {/* Row 4: Document Balance Left (only shown in adjust step) */}
+          {/* Row 4: Document Balance Left */}
           {formStep === "adjust" && (
             <>
               <span className="text-right font-semibold font-mono text-muted-foreground">Document Balance Left</span>
@@ -656,7 +629,7 @@ export default function SSM210Page() {
             </>
           )}
 
-          {/* Row 5: Refer Record No. (only shown in adjust step) */}
+          {/* Row 5: Refer Record No. */}
           {formStep === "adjust" && (
             <>
               <span className="text-right font-semibold font-mono">Refer Record No.</span>
@@ -673,14 +646,15 @@ export default function SSM210Page() {
                 {selectedRow && (
                   <>
                     <span className="text-muted-foreground font-mono">Invoice Balance:</span>
-                    <span className="font-mono font-bold text-rose-600">{fmtAmt(selectedRow.pay_amt)}</span>
+                    {/* แสดงยอดค้างชำระจริงจาก BIKAM1 */}
+                    <span className="font-mono font-bold text-rose-600">{fmtAmt(selectedRow.balance)}</span>
                   </>
                 )}
               </div>
             </>
           )}
 
-          {/* Row 6: Adjust Amount (only shown in adjust step) */}
+          {/* Row 6: Adjust Amount */}
           {formStep === "adjust" && (
             <>
               <span className="text-right font-semibold font-mono">Adjust Amount</span>

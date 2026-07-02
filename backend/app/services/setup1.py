@@ -462,15 +462,34 @@ def create_ar_payment(
 
     # ─────────────────────────────────────────────────────────────────
     # STEP 1: UPDAM1 — ค้น invoice จาก BIKAM1 แล้ว UPDATE ยอดคงเหลือ
+    # ตาม AS/400: KAM12 CHAIN RAM12 (KYARAM/KCMPAM/KBRNAM/KDCDAM/KDNOAM/KSEQAM)
+    # ใช้ query แทน db.get() เพื่อรับมือ DNOAM1 ที่มี leading space ต่างกัน
     # ─────────────────────────────────────────────────────────────────
     invoice: SetupArOutstanding | None = None
     if (data.inv_company and data.inv_branch and data.inv_year is not None
-            and data.inv_doc_type and data.inv_doc_no and data.inv_seq is not None):
-        invoice = db.get(
-            SetupArOutstanding,
-            (data.inv_company, data.inv_branch, data.inv_year,
-             data.inv_cust_no or "", data.inv_doc_type, data.inv_doc_no, data.inv_seq),
-        )
+            and data.inv_doc_type and data.inv_doc_no):
+        inv_doc_no_stripped = (data.inv_doc_no or "").strip()
+        invoice = db.scalars(
+            select(SetupArOutstanding).where(
+                SetupArOutstanding.company    == data.inv_company,
+                SetupArOutstanding.branch     == data.inv_branch,
+                SetupArOutstanding.year_as400 == data.inv_year,
+                SetupArOutstanding.doc_type   == data.inv_doc_type,
+                func.trim(SetupArOutstanding.doc_no) == inv_doc_no_stripped,
+            )
+        ).first()
+        # ถ้า cust_no ระบุมา ให้ตรวจสอบเพิ่มเติม
+        if invoice is None and data.inv_cust_no:
+            invoice = db.scalars(
+                select(SetupArOutstanding).where(
+                    SetupArOutstanding.company    == data.inv_company,
+                    SetupArOutstanding.branch     == data.inv_branch,
+                    SetupArOutstanding.year_as400 == data.inv_year,
+                    SetupArOutstanding.cust_no    == data.inv_cust_no,
+                    SetupArOutstanding.doc_type   == data.inv_doc_type,
+                    func.trim(SetupArOutstanding.doc_no) == inv_doc_no_stripped,
+                )
+            ).first()
 
     if invoice is not None:
         bal    = Decimal(str(invoice.balance or 0))
@@ -514,16 +533,30 @@ def create_ar_payment(
     existing_am2 = db.get(SetupArPayment, am2_pk)
 
     # Fields copied from BIKAM1 → BIKAM2 (WRTAM2 subroutine)
+    # ตาม AS/400 source บรรทัด 1309-1349:
+    #   CNOAM2←CNOAM1, RDTAM2←IDTAM1, RDCAM2←DCDAM1, RDNAM2←DNOAM1, RSQAM2←SEQAM1
+    #   PRTAM2←PRTAM1, DEPAM2←DEPAM1, REGAM2←REGAM1, AREAM2←AREAM1, SUBAM2←SUBAM1
+    #   AMPAM2←AMPAM1, CTPAM2←CTPAM1, DTLAM2←DTLAM1, BILAM2←BILAM1, CDTAM2←CDTAM1
+    #   PAYAM2←PAYAM1, BNKAM2←BNKAM1, NTEAM2←NTEAM1, NTPAM2←NTYAM1, ABBAM2←ABBAM1
+    #   DDTAM2←DDTAM1, SERAM2←SERAM1
+    # RDCAM2 (inv_doc_type) is NOT NULL — ต้องมีค่าเสมอ
     def _am2_fields_from_inv(inv: SetupArOutstanding | None) -> dict:
+        # หาก invoice ไม่พบ ให้ใช้ข้อมูลจาก data payload แทน
+        # เพื่อป้องกัน NOT NULL violation บน RDCAM2
         if inv is None:
-            return {}
+            return {
+                "inv_doc_type": (data.inv_doc_type or "").strip() or "",  # RDCAM2 — NOT NULL
+                "inv_doc_no":   (data.inv_doc_no or "").ljust(30)[:30],   # RDNAM2
+                "inv_seq":      data.inv_seq or 0,                         # RSQAM2
+            }
         return {
             "cust_no":      inv.cust_no,
             "dep_code":     inv.dep_code,
             "part_type":    inv.part_type,
-            "inv_doc_type": inv.doc_type,
-            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],   # MOVEL (left-justify)
-            "inv_seq":      inv.seq,
+            "inv_doc_type": (inv.doc_type or ""),            # RDCAM2 ← DCDAM1
+            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],  # RDNAM2 ← DNOAM1 (MOVEL)
+            "inv_seq":      inv.seq,                          # RSQAM2 ← SEQAM1
+            "inv_date_n":   inv.doc_date_n,                   # RDTAM2 ← IDTAM1
             "reg_code":     inv.reg_code,
             "area_code":    inv.area_code,
             "sub_code":     inv.sub_code,
@@ -576,16 +609,29 @@ def create_ar_payment(
     # STEP 3: WRTRT2 — บันทึก BIKRT2 (receipt master) — same PK as BIKAM2
     # NOTE: field names differ: PINRT2←PAYAM1, BAKRT2←BNKAM1, NOTRT2←NTEAM1
     # ─────────────────────────────────────────────────────────────────
+    # Fields copied from BIKAM1 → BIKRT2 (WRTRT2 subroutine)
+    # ตาม AS/400 source บรรทัด 1368-1408:
+    #   CNORT2←CNOAM1, RDTRT2←IDTAM1, RDCRT2←DCDAM1, RDNRT2←DNOAM1, RSQRT2←SEQAM1
+    #   DEPRT2←DEPAM1, REGRT2←REGAM1, ARERT2←AREAM1, SUBRT2←SUBAM1
+    #   AMPRT2←AMPAM1, CTPRT2←CTPAM1
+    #   PINRT2←PAYAM1 (ชื่อต่างจาก BIKAM2!), BAKRT2←BNKAM1, NOTRT2←NTEAM1, NTYRT2←NTYAM1
+    #   DDTRT2←DDTAM1
+    #   DTLAM1/BILAM1/CDTAM1/ABBAM1/SERAM1 ถูก comment out ใน AS/400 — ไม่คัดลอก
     def _rt2_fields_from_inv(inv: SetupArOutstanding | None) -> dict:
         if inv is None:
-            return {}
+            # ต้องมี inv_doc_type เพื่อป้องกัน NOT NULL บน RDCRT2 (ถ้ามี constraint)
+            return {
+                "inv_doc_type": (data.inv_doc_type or "").strip() or "",
+                "inv_doc_no":   (data.inv_doc_no or "").ljust(30)[:30],
+                "inv_seq":      data.inv_seq or 0,
+            }
         return {
             "cust_no":      inv.cust_no,
             "dep_code":     inv.dep_code,
-            "inv_doc_type": inv.doc_type,
-            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],
-            "inv_seq":      inv.seq,
-            "inv_date_n":   inv.doc_date_n,
+            "inv_doc_type": (inv.doc_type or ""),            # RDCRT2 ← DCDAM1
+            "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],  # RDNRT2 ← DNOAM1 (MOVEL)
+            "inv_seq":      inv.seq,                          # RSQRT2 ← SEQAM1
+            "inv_date_n":   inv.doc_date_n,                   # RDTRT2 ← IDTAM1
             "reg_code":     inv.reg_code,
             "area_code":    inv.area_code,
             "sub_code":     inv.sub_code,
@@ -596,7 +642,7 @@ def create_ar_payment(
             "bank_code":    inv.bank_code,    # BNKAM1 → BAKRT2
             "note":         inv.note,         # NTEAM1 → NOTRT2
             "note_type":    inv.note_type,
-            # DTLAM1/BILAM1/CDTAM1 NOT copied to RT2 (commented out in source)
+            # DTLAM1/BILAM1/CDTAM1/ABBAM1/SERAM1 NOT copied to RT2 (commented out in AS/400 source)
         }
 
     rt2_fields = _rt2_fields_from_inv(invoice)
