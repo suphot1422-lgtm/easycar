@@ -34,6 +34,11 @@ export function Sidebar() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     setup1: true,
   })
+  // ติดตามว่า sub-section ไหนขยาย (key = sectionId + "|" + dividerLabel)
+  const [subExpanded, setSubExpanded] = useState<Record<string, boolean>>({
+    "setup1|── บันทึกข้อมูล ──": true,
+    "setup1|── รายงาน ──": true,
+  })
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -547,38 +552,91 @@ export function Sidebar() {
                 )}
               </div>
 
-              {/* Sub items */}
-              {section.children && isExp && (
-                <div className="pl-4 ml-2 border-l border-slate-200 space-y-0.5 transition-all">
-                  {section.children.map((child) => {
-                    const isActive = isLinkActive(child.href)
-                    return (
-                      <Link
-                        key={child.label}
-                        href={child.href || "#"}
-                        className={cn(
-                          "flex items-center justify-between px-2 py-1 rounded text-[11px] transition-colors group",
-                          isActive
-                            ? "bg-red-600 text-white font-medium shadow-sm"
-                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                        )}
-                      >
-                        <span className="truncate">{child.label}</span>
-                        {child.badge && (
-                          <span className={cn(
-                            "text-[8px] font-mono px-1 rounded border shrink-0 ml-1",
-                            isActive
-                              ? "border-white/30 text-white bg-white/10"
-                              : "border-slate-200 text-slate-400 bg-slate-50"
-                          )}>
-                            {child.badge}
-                          </span>
-                        )}
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
+              {/* Sub items — แบ่ง group ตาม divider และทำ collapsible */}
+              {section.children && isExp && (() => {
+                // สร้าง groups: แต่ละ group เริ่มต้นด้วย divider
+                const groups: { divider: MenuItem; items: MenuItem[] }[] = []
+                let current: { divider: MenuItem; items: MenuItem[] } | null = null
+
+                for (const child of section.children!) {
+                  const isDivider = child.label.startsWith("──") && child.label.endsWith("──")
+                  if (isDivider) {
+                    current = { divider: child, items: [] }
+                    groups.push(current)
+                  } else if (current) {
+                    current.items.push(child)
+                  } else {
+                    // รายการก่อน divider แรก — ใส่ group แบบไม่มี header
+                    if (groups.length === 0) groups.push({ divider: { label: "" }, items: [] })
+                    groups[0].items.push(child)
+                  }
+                }
+
+                return (
+                  <div className="pl-4 ml-2 border-l border-slate-200 space-y-0.5 transition-all">
+                    {groups.map((group) => {
+                      const subKey = `${section.id}|${group.divider.label}`
+                      const isSubExp = subExpanded[subKey] !== false // default = true
+                      const hasDivider = group.divider.label !== ""
+                      const anyChildActive = group.items.some(c => isLinkActive(c.href))
+
+                      return (
+                        <div key={subKey}>
+                          {/* Sub-section header (divider) — คลิกย่อ/ขยาย */}
+                          {hasDivider && (
+                            <button
+                              onClick={() =>
+                                setSubExpanded(prev => ({ ...prev, [subKey]: !isSubExp }))
+                              }
+                              className={cn(
+                                "w-full flex items-center justify-between px-2 py-0.5 mt-1 rounded text-[10px] font-bold tracking-wider transition-colors",
+                                anyChildActive
+                                  ? "text-rose-600 bg-rose-50"
+                                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                              )}
+                            >
+                              <span>{group.divider.label}</span>
+                              {isSubExp
+                                ? <ChevronDown className="h-2.5 w-2.5 shrink-0" />
+                                : <ChevronRight className="h-2.5 w-2.5 shrink-0" />
+                              }
+                            </button>
+                          )}
+
+                          {/* Items ใน group */}
+                          {(!hasDivider || isSubExp) && group.items.map((child) => {
+                            const isActive = isLinkActive(child.href)
+                            return (
+                              <Link
+                                key={child.label}
+                                href={child.href || "#"}
+                                className={cn(
+                                  "flex items-center justify-between px-2 py-1 rounded text-[11px] transition-colors group",
+                                  isActive
+                                    ? "bg-red-600 text-white font-medium shadow-sm"
+                                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                                )}
+                              >
+                                <span className="truncate">{child.label}</span>
+                                {child.badge && (
+                                  <span className={cn(
+                                    "text-[8px] font-mono px-1 rounded border shrink-0 ml-1",
+                                    isActive
+                                      ? "border-white/30 text-white bg-white/10"
+                                      : "border-slate-200 text-slate-400 bg-slate-50"
+                                  )}>
+                                    {child.badge}
+                                  </span>
+                                )}
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
             </div>
           )
         })}
