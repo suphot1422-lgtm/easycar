@@ -556,7 +556,7 @@ def create_ar_payment(
             "inv_doc_type": (inv.doc_type or ""),            # RDCAM2 ← DCDAM1
             "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],  # RDNAM2 ← DNOAM1 (MOVEL)
             "inv_seq":      inv.seq,                          # RSQAM2 ← SEQAM1
-            "inv_date_n":   inv.doc_date_n,                   # RDTAM2 ← IDTAM1
+            "receipt_date_n": inv.doc_date_n,                 # RDTAM2 ← IDTAM1
             "reg_code":     inv.reg_code,
             "area_code":    inv.area_code,
             "sub_code":     inv.sub_code,
