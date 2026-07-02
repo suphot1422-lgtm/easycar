@@ -516,3 +516,145 @@ def ssr230_export(company: str | None = Query(None), branch: str | None = Query(
     headers = ["สถานะ", "ปี", "บริษัท", "สาขา", "ประเภทเอกสาร", "เลขที่ใบสำคัญ", "ลำดับ", "วันที่จ่ายชำระ", "รหัสเจ้าหนี้", "ยอดเงินที่จ่าย", "หมายเหตุ", "ประเภทการชำระ"]
     rows = [[d["status"],d["year"],d["company"],d["branch"],d["doc_type"],d["doc_no"],d["seq"],d["pay_date"],d["vend_no"],d["pay_amt"],d["note"],d["pay_type"]] for d in data]
     return excel_response(make_excel("SSR230 การเคลื่อนไหวเจ้าหนี้", headers, rows), f"SSR230_{ts()}.xlsx")
+
+
+# ── SSR220: ยอดค้างชำระลูกหนี้คงเหลือ (BIKAM1) ────────────────────────────────
+
+@router.get("/ssr220", summary="SSR220 — รายงานความเคลื่อนไหวระบบลูกหนี้ (AR Outstanding)")
+def ssr220(
+    company: str | None = Query(None), branch: str | None = Query(None),
+    cust_no: str | None = Query(None), status: str | None = Query(None),
+    balance_only: bool = Query(False, description="แสดงเฉพาะที่มียอดค้าง > 0"),
+    page: int = Query(1, ge=1), page_size: int = Query(100, le=500),
+    db: Session = Depends(get_db),
+):
+    """รายงานยอดค้างชำระลูกหนี้คงเหลือ — BIKAM1 (AR Outstanding)"""
+    conds, params = [], {}
+    if company: conds.append('"CMPAM1" = :cmp'); params["cmp"] = company
+    if branch:  conds.append('"BRNAM1" = :brn'); params["brn"] = branch
+    if cust_no: conds.append('"CNOAM1" ILIKE :cn'); params["cn"] = f"%{cust_no}%"
+    if status:  conds.append('"STSAM1" = :sts'); params["sts"] = status
+    if balance_only: conds.append('"BALAM1" > 0')
+    where = ("AND " + " AND ".join(conds)) if conds else ""
+
+    base = f'FROM iszdta."BIKAM1" WHERE 1=1 {where}'
+    total = db.execute(text(f"SELECT COUNT(*) {base}"), params).scalar() or 0
+    rows = db.execute(text(
+        f'SELECT "STSAM1","YARAM1","CMPAM1","BRNAM1","CNOAM1","DCDAM1","DNOAM1","SEQAM1",'
+        f'"AMTAM1","BALAM1","IDTAM1","DDTAM1","DEPAM1","PAYAM1" '
+        f'FROM iszdta."BIKAM1" '
+        f'WHERE 1=1 {where} ORDER BY "YARAM1","CMPAM1","BRNAM1","CNOAM1","DNOAM1" '
+        f'LIMIT :lim OFFSET :off'
+    ), {**params, "lim": page_size, "off": (page - 1) * page_size}).fetchall()
+
+    def fmt_date(n):
+        if not n: return None
+        ns = str(int(n)).zfill(6)
+        yy, mm, dd = ns[0:2], ns[2:4], ns[4:6]
+        return f"{dd}/{mm}/{yy}"
+
+    return {
+        "report": "SSR220", "title": "รายงานยอดค้างชำระลูกหนี้คงเหลือ (AR Outstanding)",
+        "total": total, "page": page, "page_size": page_size,
+        "data": [
+            {
+                "status": s(r.STSAM1), "year": r.YARAM1,
+                "company": s(r.CMPAM1), "branch": s(r.BRNAM1),
+                "cust_no": s(r.CNOAM1), "doc_type": s(r.DCDAM1),
+                "doc_no": s(r.DNOAM1), "seq": r.SEQAM1,
+                "orig_amt": float(r.AMTAM1 or 0), "balance": float(r.BALAM1 or 0),
+                "doc_date": fmt_date(r.IDTAM1), "due_date": fmt_date(r.DDTAM1),
+                "dep_code": s(r.DEPAM1), "pay_method": s(r.PAYAM1),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr220/export")
+def ssr220_export(
+    company: str | None = Query(None), branch: str | None = Query(None),
+    cust_no: str | None = Query(None), status: str | None = Query(None),
+    balance_only: bool = Query(False), db: Session = Depends(get_db),
+):
+    data = ssr220(company=company, branch=branch, cust_no=cust_no, status=status,
+                  balance_only=balance_only, page=1, page_size=5000, db=db)["data"]
+    headers = ["สถานะ", "ปี", "บริษัท", "สาขา", "รหัสลูกค้า", "ประเภทเอกสาร",
+               "เลขที่เอกสาร", "ลำดับ", "ยอดเงินต้น", "ยอดคงเหลือ",
+               "วันที่เอกสาร", "ครบกำหนด", "แผนก", "วิธีชำระ"]
+    rows = [[d["status"],d["year"],d["company"],d["branch"],d["cust_no"],d["doc_type"],
+             d["doc_no"],d["seq"],d["orig_amt"],d["balance"],
+             d["doc_date"],d["due_date"],d["dep_code"],d["pay_method"]] for d in data]
+    return excel_response(make_excel("SSR220 ยอดค้างชำระลูกหนี้", headers, rows), f"SSR220_{ts()}.xlsx")
+
+
+# ── SSR240: ยอดค้างชำระเจ้าหนี้คงเหลือ (BIKYM1) ────────────────────────────────
+
+@router.get("/ssr240", summary="SSR240 — รายงานความเคลื่อนไหวระบบเจ้าหนี้ (AP Outstanding)")
+def ssr240(
+    company: str | None = Query(None), branch: str | None = Query(None),
+    vend_no: str | None = Query(None), status: str | None = Query(None),
+    balance_only: bool = Query(False, description="แสดงเฉพาะที่มียอดค้าง > 0"),
+    page: int = Query(1, ge=1), page_size: int = Query(100, le=500),
+    db: Session = Depends(get_db),
+):
+    """รายงานยอดค้างชำระเจ้าหนี้คงเหลือ — BIKYM1 (AP Outstanding)"""
+    conds, params = [], {}
+    if company: conds.append('"CMPOM1" = :cmp'); params["cmp"] = company
+    if branch:  conds.append('"BRNOM1" = :brn'); params["brn"] = branch
+    if vend_no: conds.append('"VNDOM1" ILIKE :vn'); params["vn"] = f"%{vend_no}%"
+    if status:  conds.append('"STSOM1" = :sts'); params["sts"] = status
+    if balance_only: conds.append('"BALOM1" > 0')
+    where = ("AND " + " AND ".join(conds)) if conds else ""
+
+    base = f'FROM iszdta."BIKYM1" WHERE 1=1 {where}'
+    total = db.execute(text(f"SELECT COUNT(*) {base}"), params).scalar() or 0
+    rows = db.execute(text(
+        f'SELECT "STSOM1","YAROM1","CMPOM1","BRNOM1","VNDOM1","DOCOM1","DCDOM1",'
+        f'"MIOOM1","BALOM1","TRDOM1","DUDOM1","DEPOM1","VTPOM1","POOM1","SNOOM1" '
+        f'FROM iszdta."BIKYM1" '
+        f'WHERE 1=1 {where} '
+        f'ORDER BY "YAROM1","CMPOM1","BRNOM1","VNDOM1","DOCOM1" '
+        f'LIMIT :lim OFFSET :off'
+    ), {**params, "lim": page_size, "off": (page - 1) * page_size}).fetchall()
+
+    def fmt_date_n(n):
+        if not n or n == 0: return None
+        ns = str(int(n)).zfill(6)
+        yy, mm, dd = ns[0:2], ns[2:4], ns[4:6]
+        return f"{dd}/{mm}/{yy}"
+
+    return {
+        "report": "SSR240", "title": "รายงานยอดค้างชำระเจ้าหนี้คงเหลือ (AP Outstanding)",
+        "total": total, "page": page, "page_size": page_size,
+        "data": [
+            {
+                "status": s(r.STSOM1), "year": r.YAROM1,
+                "company": s(r.CMPOM1), "branch": s(r.BRNOM1),
+                "vend_no": s(r.VNDOM1), "doc_no": s(r.DOCOM1),
+                "doc_type": s(r.DCDOM1),
+                "orig_amt": float(r.MIOOM1 or 0), "balance": float(r.BALOM1 or 0),
+                "doc_date": fmt_date_n(r.TRDOM1), "due_date": fmt_date_n(r.DUDOM1),
+                "dep_code": s(r.DEPOM1), "vend_type": s(r.VTPOM1),
+                "po_no": r.POOM1, "chassis_no": s(r.SNOOM1),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr240/export")
+def ssr240_export(
+    company: str | None = Query(None), branch: str | None = Query(None),
+    vend_no: str | None = Query(None), status: str | None = Query(None),
+    balance_only: bool = Query(False), db: Session = Depends(get_db),
+):
+    data = ssr240(company=company, branch=branch, vend_no=vend_no, status=status,
+                  balance_only=balance_only, page=1, page_size=5000, db=db)["data"]
+    headers = ["สถานะ", "ปี", "บริษัท", "สาขา", "รหัสเจ้าหนี้", "เลขที่เอกสาร",
+               "ประเภทเอกสาร", "ยอดเงินต้น", "ยอดคงเหลือ",
+               "วันที่เอกสาร", "ครบกำหนด", "แผนก", "ประเภทผู้ขาย", "เลขที่ P.O.", "เลขตัวถัง"]
+    rows = [[d["status"],d["year"],d["company"],d["branch"],d["vend_no"],d["doc_no"],
+             d["doc_type"],d["orig_amt"],d["balance"],
+             d["doc_date"],d["due_date"],d["dep_code"],d["vend_type"],d["po_no"],d["chassis_no"]] for d in data]
+    return excel_response(make_excel("SSR240 ยอดค้างชำระเจ้าหนี้", headers, rows), f"SSR240_{ts()}.xlsx")

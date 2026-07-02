@@ -28,47 +28,54 @@ interface ReportConfig {
   sumFields: string[]
 }
 
-const SSR_REPORTS = new Set(["ssr110","ssr120","ssr130","ssr140","ssr160","ssr170","ssr180","ssr210","ssr230"])
+const SSR_REPORTS = new Set(["ssr110","ssr120","ssr130","ssr140","ssr160","ssr170","ssr180","ssr210","ssr220","ssr230","ssr240"])
 
+// รายงานตาม Menu.YY ใน Menu-OB.xlsx (กำหนดค่าเริ่มต้นระบบ)
 const REPORT_TYPES: ReportConfig[] = [
+  // ─── กลุ่มที่ 1: รหัสพื้นฐาน ─────────────────────────────────────────────
   {
     value: "ssr110",
-    label: "รายงาน รหัสเริ่มต้นของระบบ (SSR110)",
+    label: "SSR110 — รายงานข้อมูลรหัสพื้นฐานของระบบ",
     endpoint: "/api/v1/reports/ssr110",
     headers: ["สถานะ", "Format", "รหัสหลัก", "รหัสย่อย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "อักษรย่อ"],
     sumFields: []
   },
+  // ─── กลุ่มที่ 2: ลูกหนี้ ─────────────────────────────────────────────────
   {
     value: "ssr120",
-    label: "รายงาน รหัสและรายละเอียดลูกหนี้ (SSR120)",
+    label: "SSR120 — รายงานรหัสและชื่อของลูกหนี้ (เรียงตามรหัสลูกหนี้)",
     endpoint: "/api/v1/reports/ssr120",
     headers: ["รหัสลูกค้า", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ผู้ทำเอกสาร", "สกุลเงิน", "วิธีจัดส่ง", "สถานะ"],
     sumFields: []
   },
-  {
-    value: "ssr130",
-    label: "รายงาน รหัสและรายละเอียดสินค้า/วัตถุดิบ (SSR130)",
-    endpoint: "/api/v1/reports/ssr130",
-    headers: ["สถานะ", "รหัสหลัก", "รหัสย่อย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "อักษรย่อ"],
-    sumFields: []
-  },
+  // ─── กลุ่มที่ 3: เจ้าหนี้ ─────────────────────────────────────────────────
   {
     value: "ssr140",
-    label: "รายงาน รหัสและรายละเอียดเจ้าหนี้ (SSR140)",
+    label: "SSR140 — รายงานรหัสและชื่อของเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้)",
     endpoint: "/api/v1/reports/ssr140",
     headers: ["สถานะ", "บริษัท", "สาขา", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "เลขประจำตัวผู้เสียภาษี"],
     sumFields: []
   },
+  // ─── กลุ่มที่ 4: สินค้า ──────────────────────────────────────────────────
+  {
+    value: "ssr130",
+    label: "SSR130 — รายงานรหัสและชื่อของสินค้า/วัตถุดิบ",
+    endpoint: "/api/v1/reports/ssr130",
+    headers: ["สถานะ", "รหัสหลัก", "รหัสย่อย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "อักษรย่อ"],
+    sumFields: []
+  },
+  // ─── กลุ่มที่ 5: เป้าหมายยอดขาย ─────────────────────────────────────────
   {
     value: "ssr160",
-    label: "รายงาน เป้ายอดขายระบบวิเคราะห์การขาย (SSR160)",
+    label: "SSR160 — รายงานเป้าหมายของยอดขาย (เรียงตามรหัสสินค้า)",
     endpoint: "/api/v1/reports/ssr160",
     headers: ["สถานะ", "รหัสเป้าหมาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "มูลค่าเป้าหมาย 1", "มูลค่าเป้าหมาย 2", "อักษรย่อ"],
     sumFields: []
   },
+  // ─── กลุ่มที่ 6: สินค้าคงคลัง ────────────────────────────────────────────
   {
     value: "ssr170",
-    label: "รายงาน มูลค่าเริ่มต้นของสินค้าคงคลัง (SSR170)",
+    label: "SSR170 — รายงานสินค้าคงเหลือต้นงวด",
     endpoint: "/api/v1/reports/ssr170",
     headers: [
       "สถานะ", "บริษัท", "สาขา", "รหัสสินค้า",
@@ -79,23 +86,39 @@ const REPORT_TYPES: ReportConfig[] = [
     ],
     sumFields: []
   },
+  // ─── กลุ่มที่ 7: ชนิดงาน / Frame No. ────────────────────────────────────
   {
     value: "ssr180",
-    label: "รายงาน รหัสและรายละเอียด Frame No. (SSR180)",
+    label: "SSR180 — รายงานรหัสและชื่อของชนิดงาน (Frame No.)",
     endpoint: "/api/v1/reports/ssr180",
     headers: ["สถานะ", "เลขเครื่อง/ตัวถัง", "รายละเอียดเครื่องยนต์ EN", "รายละเอียดเครื่องยนต์ TH", "ชื่อลูกค้า EN", "ชื่อลูกค้า TH", "รหัสลูกค้า", "บัญชี", "ลำดับ"],
     sumFields: []
   },
+  // ─── กลุ่มที่ 8: ความเคลื่อนไหว AR/AP ───────────────────────────────────
+  {
+    value: "ssr220",
+    label: "SSR220 — รายงานความเคลื่อนไหวระบบลูกหนี้ (AR Outstanding)",
+    endpoint: "/api/v1/reports/ssr220",
+    headers: ["สถานะ", "ปี", "บริษัท", "สาขา", "รหัสลูกค้า", "ประเภทเอกสาร", "เลขที่เอกสาร", "ลำดับ", "ยอดเงินต้น", "ยอดคงเหลือ", "วันที่เอกสาร", "ครบกำหนด", "แผนก", "วิธีชำระ"],
+    sumFields: ["orig_amt", "balance"]
+  },
   {
     value: "ssr210",
-    label: "รายงาน การเคลื่อนไหวของระบบลูกหนี้ (SSR210)",
+    label: "SSR210 — รายงานการรับชำระเงินของระบบลูกหนี้",
     endpoint: "/api/v1/reports/ssr210",
     headers: ["สถานะ", "ปี", "บริษัท", "สาขา", "รหัสลูกค้า", "เลขที่เอกสาร", "ลำดับ", "วันที่ชำระ", "ประเภทเอกสาร", "อ้างอิงเอกสารเดิม", "ยอดรับชำระ", "ยอดปรับปรุง/ส่วนลด", "วิธีการชำระเงิน", "ธนาคาร", "เลขที่เช็ค"],
     sumFields: ["pay_amt", "adj_amt"]
   },
   {
+    value: "ssr240",
+    label: "SSR240 — รายงานความเคลื่อนไหวระบบเจ้าหนี้ (AP Outstanding)",
+    endpoint: "/api/v1/reports/ssr240",
+    headers: ["สถานะ", "ปี", "บริษัท", "สาขา", "รหัสเจ้าหนี้", "เลขที่เอกสาร", "ประเภทเอกสาร", "ยอดเงินต้น", "ยอดคงเหลือ", "วันที่เอกสาร", "ครบกำหนด", "แผนก", "ประเภทผู้ขาย", "P.O. No.", "เลขตัวถัง"],
+    sumFields: ["orig_amt", "balance"]
+  },
+  {
     value: "ssr230",
-    label: "รายงาน การเคลื่อนไหวของระบบเจ้าหนี้ (SSR230)",
+    label: "SSR230 — รายงานการจ่ายชำระเงินของระบบเจ้าหนี้",
     endpoint: "/api/v1/reports/ssr230",
     headers: ["สถานะ", "ปี", "บริษัท", "สาขา", "ประเภทเอกสาร", "เลขที่ใบสำคัญ", "ลำดับ", "วันที่จ่ายชำระ", "รหัสเจ้าหนี้", "ยอดเงินที่จ่าย", "หมายเหตุ", "ประเภทการชำระ"],
     sumFields: ["pay_amt"]
@@ -106,9 +129,10 @@ export default function ReportsPage() {
   const router = useRouter()
   const [mounted, setMounted] = useState<boolean>(false)
   const [reportType, setReportType] = useState<string>("ssr110")
-  const [company, setCompany] = useState<string>("88")
+  const [company, setCompany] = useState<string>("99")
   const [branch, setBranch] = useState<string>("00")
   const [claimed, setClaimed] = useState<string>("")
+  const [balanceOnly, setBalanceOnly] = useState<boolean>(false)
   const [search, setSearch] = useState<string>("")
   const [loading, setLoading] = useState<boolean>(false)
   const [items, setItems] = useState<any[]>([])
@@ -121,27 +145,22 @@ export default function ReportsPage() {
     setLoading(true)
     setError("")
     try {
-      const isSSR = SSR_REPORTS.has(reportType)
       const params = new URLSearchParams()
-      
-      if (isSSR) {
-        if (company) params.set("company", company)
-        if (branch) params.set("branch", branch)
-        if (search) params.set("search", search)
-      } else {
-        params.set("page", "1")
-        params.set("page_size", "100")
-        if (company) params.set("company", company)
-        if (branch) params.set("branch", branch)
-        if (claimed && reportType === "input-tax-outstanding") params.set("claimed", claimed)
-        if (search) params.set("search", search)
+      params.set("page", "1")
+      params.set("page_size", "100")
+      if (company) params.set("company", company)
+      if (branch) params.set("branch", branch)
+      if (search) params.set("search", search)
+      if (claimed && reportType === "input-tax-outstanding") params.set("claimed", claimed)
+      if (balanceOnly && (reportType === "ssr220" || reportType === "ssr240")) {
+        params.set("balance_only", "true")
       }
-      
+
       const res = await fetch(`${API}${currentReport.endpoint}?${params}`)
       if (!res.ok) throw new Error("โหลดตัวอย่างรายงานล้มเหลว")
       
       const data = await res.json()
-      setItems(isSSR ? (data.data || []) : (data.items || []))
+      setItems(data.data || data.items || [])
       setTotal(data.total || 0)
     } catch (e: any) {
       setError(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล")
@@ -150,7 +169,7 @@ export default function ReportsPage() {
     } finally {
       setLoading(false)
     }
-  }, [currentReport, company, branch, claimed, search, reportType])
+  }, [currentReport, company, branch, claimed, search, reportType, balanceOnly])
 
   useEffect(() => {
     setMounted(true)
@@ -169,9 +188,10 @@ export default function ReportsPage() {
       } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         setSearch("")
-        setCompany("88")
+        setCompany("99")
         setBranch("00")
         setClaimed("")
+        setBalanceOnly(false)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
@@ -180,15 +200,12 @@ export default function ReportsPage() {
 
   const handleExportExcel = () => {
     const params = new URLSearchParams()
-    const isSSR = SSR_REPORTS.has(reportType)
     if (company) params.set("company", company)
     if (branch) params.set("branch", branch)
-    if (!isSSR && claimed && reportType === "input-tax-outstanding") params.set("claimed", claimed)
     if (search) params.set("search", search)
-    
-    const url = isSSR
-      ? `${API}${currentReport.endpoint}/export?${params.toString()}`
-      : `${API}/api/v1/setup1/reports/${reportType}/export?${params.toString()}`
+    if (claimed && reportType === "input-tax-outstanding") params.set("claimed", claimed)
+    if (balanceOnly && (reportType === "ssr220" || reportType === "ssr240")) params.set("balance_only", "true")
+    const url = `${API}${currentReport.endpoint}/export?${params.toString()}`
     window.open(url, "_blank")
   }
 
@@ -345,6 +362,49 @@ export default function ReportsPage() {
             <TableCell className="text-center">{item.pay_type || "—"}</TableCell>
           </>
         )
+      case "ssr220":
+        return (
+          <>
+            <TableCell className="text-center">
+              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
+            </TableCell>
+            <TableCell className="font-mono text-center">{item.year}</TableCell>
+            <TableCell className="font-mono text-center">{item.company}</TableCell>
+            <TableCell className="font-mono text-center">{item.branch}</TableCell>
+            <TableCell className="font-mono font-semibold">{item.cust_no}</TableCell>
+            <TableCell className="font-mono text-center">{item.doc_type || "—"}</TableCell>
+            <TableCell className="font-mono">{item.doc_no}</TableCell>
+            <TableCell className="font-mono text-center">{item.seq}</TableCell>
+            <TableCell className="text-right font-mono">{fmtAmt(item.orig_amt)}</TableCell>
+            <TableCell className={cn("text-right font-mono font-bold", item.balance > 0 ? "text-rose-600" : "text-muted-foreground")}>{fmtAmt(item.balance)}</TableCell>
+            <TableCell className="font-mono text-center">{item.doc_date || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.due_date || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.dep_code || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.pay_method || "—"}</TableCell>
+          </>
+        )
+      case "ssr240":
+        return (
+          <>
+            <TableCell className="text-center">
+              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
+            </TableCell>
+            <TableCell className="font-mono text-center">{item.year}</TableCell>
+            <TableCell className="font-mono text-center">{item.company}</TableCell>
+            <TableCell className="font-mono text-center">{item.branch}</TableCell>
+            <TableCell className="font-mono font-semibold">{item.vend_no}</TableCell>
+            <TableCell className="font-mono">{item.doc_no}</TableCell>
+            <TableCell className="font-mono text-center">{item.doc_type || "—"}</TableCell>
+            <TableCell className="text-right font-mono">{fmtAmt(item.orig_amt)}</TableCell>
+            <TableCell className={cn("text-right font-mono font-bold", item.balance > 0 ? "text-rose-600" : "text-muted-foreground")}>{fmtAmt(item.balance)}</TableCell>
+            <TableCell className="font-mono text-center">{item.doc_date || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.due_date || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.dep_code || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.vend_type || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.po_no || "—"}</TableCell>
+            <TableCell className="font-mono">{item.chassis_no || "—"}</TableCell>
+          </>
+        )
       default:
         return null
     }
@@ -374,6 +434,26 @@ export default function ReportsPage() {
           <TableCell colSpan={9} className="text-right text-xs font-sans">รวมยอดพรีวิว ({items.length} รายการ)</TableCell>
           <TableCell className="text-right text-violet-600">{fmtAmt(sums["pay_amt"])}</TableCell>
           <TableCell colSpan={2}></TableCell>
+        </TableRow>
+      )
+    }
+    if (reportType === "ssr220") {
+      return (
+        <TableRow className="bg-muted/30 border-t-2 font-bold font-mono">
+          <TableCell colSpan={8} className="text-right text-xs font-sans">รวมยอดพรีวิว ({items.length} รายการ)</TableCell>
+          <TableCell className="text-right text-emerald-600">{fmtAmt(sums["orig_amt"])}</TableCell>
+          <TableCell className="text-right text-rose-600">{fmtAmt(sums["balance"])}</TableCell>
+          <TableCell colSpan={4}></TableCell>
+        </TableRow>
+      )
+    }
+    if (reportType === "ssr240") {
+      return (
+        <TableRow className="bg-muted/30 border-t-2 font-bold font-mono">
+          <TableCell colSpan={7} className="text-right text-xs font-sans">รวมยอดพรีวิว ({items.length} รายการ)</TableCell>
+          <TableCell className="text-right text-emerald-600">{fmtAmt(sums["orig_amt"])}</TableCell>
+          <TableCell className="text-right text-rose-600">{fmtAmt(sums["balance"])}</TableCell>
+          <TableCell colSpan={6}></TableCell>
         </TableRow>
       )
     }
@@ -506,6 +586,23 @@ export default function ReportsPage() {
                     <option value="N">ยังไม่ใช้สิทธิ์</option>
                     <option value="Y">ใช้สิทธิ์แล้ว</option>
                   </select>
+                </div>
+              )}
+              {(reportType === "ssr220" || reportType === "ssr240") && (
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">ตัวกรองยอดคงเหลือ</Label>
+                  <div className="flex items-center h-8 gap-2">
+                    <input
+                      id="balance-only"
+                      type="checkbox"
+                      checked={balanceOnly}
+                      onChange={e => setBalanceOnly(e.target.checked)}
+                      className="h-3.5 w-3.5"
+                    />
+                    <label htmlFor="balance-only" className="text-xs cursor-pointer">
+                      แสดงเฉพาะที่มียอดค้าง &gt; 0
+                    </label>
+                  </div>
                 </div>
               )}
             </div>
