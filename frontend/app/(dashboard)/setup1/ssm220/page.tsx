@@ -14,22 +14,20 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 interface ApOutstanding {
   company: string
   branch: string
-  vend_no: string    // VNDOM1
-  doc_no: string     // DOCOM1
-  vend_name: string | null
-  doc_date: string | null  // TRDT#
-  due_date: string | null  // DDT#
-  doc_type: string | null  // TYP# (1=Invoice, 2=Credit Note)
-  orig_amt: number   // AMT#
-  paid_amt: number
-  balance: number    // BALOM1
-  currency: string | null
-  status: string     // STS# (A/I)
+  vend_no: string
+  doc_no: string
+  doc_date: string | null
+  due_date: string | null
+  doc_type: string | null
+  orig_amt: number
+  balance: number
+  status: string
   year_as400?: number | null
   dep_code?: string | null
   vtp_code?: string | null
   po_no?: number | null
   chassis_no?: string | null
+  paid_amt?: number
 }
 
 // SCRN02 form data
@@ -37,27 +35,31 @@ interface FormData {
   company: string
   branch: string
   vend_no: string
-  doc_type: string        // "1"=Invoice, "2"=Credit Note
-  doc_no: string          // INV# (Tax Invoice No.)
-  doc_date: string        // TRDT# DDMMYY
-  due_date: string        // DDT# DDMMYY
-  vend_type: string       // VTYP#
-  dep_code: string        // DEP#
-  po_no: string           // PO#
-  chassis_no: string      // SNO# Frame No.
-  status: string          // STS# A/I
-  orig_amt: string        // AMT#
-  vat_flag: string        // VAT# Y/N
-  vat_amt: string         // VATAT#
+  doc_type: string
+  doc_no: string
+  doc_date: string
+  due_date: string
+  vend_type: string
+  dep_code: string
+  po_no: string
+  chassis_no: string
+  status: string
+  orig_amt: string
+  vat_flag: string
+  vat_amt: string
 }
 
-const fmtAmt = (n: number) =>
-  n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmtAmt = (n: number | undefined | null) =>
+  (n ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const fmtDate = (d: string | null) => {
+const fmtDate = (d: string | null | undefined) => {
   if (!d) return "—"
-  const dt = new Date(d)
-  return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
+  try {
+    const dt = new Date(d)
+    return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
+  } catch {
+    return "—"
+  }
 }
 
 const parseDMY = (s: string): string | null => {
@@ -78,28 +80,22 @@ function emptyForm(company = "99", branch = "00"): FormData {
 }
 
 type ScreenStep = "filter" | "list" | "form" | "confirm"
-type FormField = "vend_no" | "doc_type" | "doc_no" | "doc_date" | "due_date" | "vend_type" | "dep_code" | "po_no" | "chassis_no" | "status" | "orig_amt" | "vat_flag" | "vat_amt"
-
-const FORM_FIELDS: FormField[] = [
-  "doc_type", "doc_no", "doc_date", "vend_no", "vend_type",
-  "dep_code", "po_no", "chassis_no", "due_date", "orig_amt",
-  "vat_flag", "vat_amt",
-]
 
 const PAGE_SIZE = 15
 
 export default function SSM220Page() {
   const router = useRouter()
 
-  // ─── Screen Steps ────────────────────────────────────────────
+  // ─── Screen Step ────────────────────────────────────────────
   const [screenStep, setScreenStep] = useState<ScreenStep>("filter")
 
-  // ─── SCRN01: Filter ──────────────────────────────────────────
+  // ─── SCRN01: Filter ─────────────────────────────────────────
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch]   = useState("00")
   const companyRef = useRef<HTMLInputElement>(null)
+  const branchRef  = useRef<HTMLInputElement>(null)
 
-  // ─── List ────────────────────────────────────────────────────
+  // ─── List ───────────────────────────────────────────────────
   const [items, setItems]         = useState<ApOutstanding[]>([])
   const [total, setTotal]         = useState(0)
   const [page, setPage]           = useState(1)
@@ -107,26 +103,22 @@ export default function SSM220Page() {
   const [selected, setSelected]   = useState<ApOutstanding | null>(null)
   const [listError, setListError] = useState("")
 
-  // ─── SCRN02: Form ────────────────────────────────────────────
+  // ─── SCRN02: Form ───────────────────────────────────────────
   const [form, setForm]           = useState<FormData>(emptyForm())
   const [editTarget, setEditTarget] = useState<ApOutstanding | null>(null)
-  const [fieldIdx, setFieldIdx]   = useState(0)   // sequential form field focus
   const [formError, setFormError] = useState("")
   const [saving, setSaving]       = useState(false)
 
-  // ─── Delete confirm ──────────────────────────────────────────
+  // ─── Delete confirm ─────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = useState<ApOutstanding | null>(null)
 
   // Refs for form fields
-  const vendRef   = useRef<HTMLInputElement>(null)
-  const invRef    = useRef<HTMLInputElement>(null)
-  const dtRef     = useRef<HTMLInputElement>(null)
-  const ddtRef    = useRef<HTMLInputElement>(null)
-  const amtRef    = useRef<HTMLInputElement>(null)
-  const vatRef    = useRef<HTMLInputElement>(null)
+  const vendRef = useRef<HTMLInputElement>(null)
 
-  // ─── Fetch Data ───────────────────────────────────────────────
+  // ─── Fetch Data ─────────────────────────────────────────────
+  // guard ข้างใน: ถ้าไม่ใช่ list step ไม่ fetch
   const fetchData = useCallback(async () => {
+    if (screenStep !== "list") return
     setLoading(true)
     setListError("")
     try {
@@ -137,43 +129,44 @@ export default function SSM220Page() {
         branch: filterBranch,
       })
       const res = await fetch(`${API}/api/v1/setup1/ap-outstanding?${params}`)
-      if (!res.ok) throw new Error()
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
-      setItems(data.items || [])
-      setTotal(data.total || 0)
-    } catch {
+      setItems(Array.isArray(data.items) ? data.items : [])
+      setTotal(typeof data.total === "number" ? data.total : 0)
+    } catch (err) {
+      console.error("SSM220 fetch error:", err)
       setListError("โหลดข้อมูลล้มเหลว")
     } finally {
       setLoading(false)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterCompany, filterBranch])
-
-  // ─── fetch เฉพาะเมื่ออยู่ใน list step เท่านั้น ───────────────
-  useEffect(() => {
-    if (screenStep === "list") fetchData()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenStep, page, filterCompany, filterBranch])
 
-  // ─── Focus Management ─────────────────────────────────────────
+  useEffect(() => { fetchData() }, [fetchData])
+
+  // ─── Focus Management ───────────────────────────────────────
   useEffect(() => {
     if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
-    if (screenStep === "form") setTimeout(() => vendRef.current?.focus(), 100)
+    if (screenStep === "form")   setTimeout(() => vendRef.current?.focus(), 100)
   }, [screenStep])
 
-  // ─── Keyboard ─────────────────────────────────────────────────
+  // ─── Keyboard Handler ───────────────────────────────────────
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
+      // อย่า intercept ถ้า focus อยู่ใน input/textarea
+      const tag = (e.target as HTMLElement)?.tagName
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
+
       if (screenStep === "filter") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
       } else if (screenStep === "list") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3")  { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
-        if (e.key === "F1") { e.preventDefault(); openAdd() }
-        if (e.key === "F5") { e.preventDefault(); if (selected) openEdit(selected) }
+        if (e.key === "F1")  { e.preventDefault(); openAdd() }
+        if (e.key === "F5")  { e.preventDefault(); if (selected) openEdit(selected) }
       } else if (screenStep === "form") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3")  { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("list") }
+        if (!inInput && e.key === "Enter") { e.preventDefault(); setScreenStep("confirm") }
       } else if (screenStep === "confirm") {
         if (e.key === "F12") { e.preventDefault(); setScreenStep("form") }
         if (e.key === "Enter") { e.preventDefault(); handleSave() }
@@ -182,46 +175,46 @@ export default function SSM220Page() {
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, selected, form])
+  }, [screenStep, selected])
 
-  // ─── Open Add ─────────────────────────────────────────────────
+  // ─── Open Add ──────────────────────────────────────────────
   const openAdd = () => {
     setEditTarget(null)
     setForm(emptyForm(filterCompany, filterBranch))
-    setFieldIdx(0)
     setFormError("")
     setScreenStep("form")
   }
 
-  // ─── Open Edit ────────────────────────────────────────────────
+  // ─── Open Edit ─────────────────────────────────────────────
   const openEdit = (t: ApOutstanding) => {
     setEditTarget(t)
-    const docDate = t.doc_date ? new Date(t.doc_date) : null
-    const dueDate = t.due_date ? new Date(t.due_date) : null
-    const toDMY = (d: Date | null) => d
-      ? `${String(d.getDate()).padStart(2,"0")}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getFullYear()).slice(-2)}`
-      : ""
+    const toDMY = (d: string | null | undefined) => {
+      if (!d) return ""
+      try {
+        const dt = new Date(d)
+        return `${String(dt.getDate()).padStart(2,"0")}${String(dt.getMonth()+1).padStart(2,"0")}${String(dt.getFullYear()).slice(-2)}`
+      } catch { return "" }
+    }
     setForm({
       company: t.company, branch: t.branch,
-      vend_no: t.vend_no?.trim() || "",
+      vend_no: (t.vend_no ?? "").trim(),
       doc_type: t.doc_type === "602" || t.doc_type === "1" ? "1" : "2",
-      doc_no: t.doc_no?.trim() || "",
-      doc_date: toDMY(docDate),
-      due_date: toDMY(dueDate),
+      doc_no: (t.doc_no ?? "").trim(),
+      doc_date: toDMY(t.doc_date),
+      due_date: toDMY(t.due_date),
       vend_type: t.vtp_code || "",
       dep_code: t.dep_code || "",
       po_no: t.po_no ? String(t.po_no) : "",
-      chassis_no: t.chassis_no || "",
+      chassis_no: (t.chassis_no ?? "").trim(),
       status: t.status || "A",
-      orig_amt: String(t.orig_amt),
+      orig_amt: String(t.orig_amt ?? 0),
       vat_flag: "N", vat_amt: "",
     })
-    setFieldIdx(0)
     setFormError("")
     setScreenStep("form")
   }
 
-  // ─── Save ─────────────────────────────────────────────────────
+  // ─── Save ──────────────────────────────────────────────────
   const handleSave = async () => {
     setSaving(true); setFormError("")
     try {
@@ -233,8 +226,7 @@ export default function SSM220Page() {
       const docTypeCode = form.doc_type === "1" ? "602" : "251"
 
       const payload: Record<string, unknown> = {
-        company: form.company,
-        branch: form.branch,
+        company: form.company, branch: form.branch,
         vend_no: form.vend_no.trim(),
         doc_no: form.doc_no.trim(),
         doc_type: docTypeCode,
@@ -250,11 +242,10 @@ export default function SSM220Page() {
         chassis_no: form.chassis_no || null,
         currency: "THB",
       }
-      // Remove undefined
       Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k])
 
       const url = editTarget
-        ? `${API}/api/v1/setup1/ap-outstanding/${editTarget.company}/${editTarget.branch}/${encodeURIComponent(editTarget.vend_no.trim())}/${encodeURIComponent(editTarget.doc_no.trim())}`
+        ? `${API}/api/v1/setup1/ap-outstanding/${editTarget.company}/${editTarget.branch}/${encodeURIComponent((editTarget.vend_no ?? "").trim())}/${encodeURIComponent((editTarget.doc_no ?? "").trim())}`
         : `${API}/api/v1/setup1/ap-outstanding`
 
       const res = await fetch(url, {
@@ -264,8 +255,7 @@ export default function SSM220Page() {
       })
       if (!res.ok) {
         const e = await res.json()
-        const msg = typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail)
-        throw new Error(msg)
+        throw new Error(typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail))
       }
       setScreenStep("list")
       fetchData()
@@ -277,12 +267,12 @@ export default function SSM220Page() {
     }
   }
 
-  // ─── Delete ───────────────────────────────────────────────────
+  // ─── Delete ────────────────────────────────────────────────
   const handleDelete = async () => {
     if (!deleteTarget) return
     try {
       await fetch(
-        `${API}/api/v1/setup1/ap-outstanding/${deleteTarget.company}/${deleteTarget.branch}/${encodeURIComponent(deleteTarget.vend_no.trim())}/${encodeURIComponent(deleteTarget.doc_no.trim())}`,
+        `${API}/api/v1/setup1/ap-outstanding/${deleteTarget.company}/${deleteTarget.branch}/${encodeURIComponent((deleteTarget.vend_no ?? "").trim())}/${encodeURIComponent((deleteTarget.doc_no ?? "").trim())}`,
         { method: "DELETE" }
       )
       setDeleteTarget(null); setSelected(null); fetchData()
@@ -292,11 +282,10 @@ export default function SSM220Page() {
   }
 
   const setF = (k: keyof FormData, v: string) => setForm(f => ({ ...f, [k]: v }))
-
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // ════════════════════════════════════════════════════════════
-  // SCRN01 — Filter (Company / Branch)
+  // SCRN01 — Filter
   // ════════════════════════════════════════════════════════════
   if (screenStep === "filter") {
     return (
@@ -311,39 +300,57 @@ export default function SSM220Page() {
           </div>
 
           <div className="p-8 space-y-4">
-            {[
-              { label: "Enter  Company Code", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
-              { label: "Branch Code",         value: filterBranch,  ref: undefined,   onChange: setFilterBranch,  maxLen: 2 },
-            ].map(({ label, value, ref, onChange, maxLen }) => (
-              <div key={label} className="flex items-center gap-4">
-                <span className="text-sm w-44 text-right shrink-0">{label}</span>
-                <Input
-                  ref={ref as React.RefObject<HTMLInputElement> | undefined}
-                  className="w-36 h-8 text-sm font-mono"
-                  maxLength={maxLen}
-                  value={value}
-                  onChange={e => onChange(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      setPage(1)
-                      setItems([])
-                      setSelected(null)
-                      setScreenStep("list")
-                    }
-                  }}
-                />
-              </div>
-            ))}
+            <div className="flex items-center gap-4">
+              <span className="text-sm w-44 text-right shrink-0">Enter  Company Code</span>
+              <Input
+                ref={companyRef}
+                className="w-36 h-8 text-sm font-mono"
+                maxLength={2}
+                value={filterCompany}
+                onChange={e => setFilterCompany(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    branchRef.current?.focus()
+                  }
+                  if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+                }}
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-sm w-44 text-right shrink-0">Branch Code</span>
+              <Input
+                ref={branchRef}
+                className="w-36 h-8 text-sm font-mono"
+                maxLength={2}
+                value={filterBranch}
+                onChange={e => setFilterBranch(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    // เปลี่ยน step → list (fetch จะ trigger จาก useEffect[fetchData])
+                    setPage(1)
+                    setItems([])
+                    setSelected(null)
+                    setListError("")
+                    setScreenStep("list")
+                  }
+                  if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+                }}
+              />
+            </div>
 
             <div className="flex gap-3 pt-2">
-              <Button className="flex-1 h-8 text-xs" onClick={() => { 
-              setPage(1)
-              setItems([])
-              setSelected(null)
-              setScreenStep("list") 
-            }}>
+              <Button
+                className="flex-1 h-8 text-xs"
+                onClick={() => {
+                  setPage(1)
+                  setItems([])
+                  setSelected(null)
+                  setListError("")
+                  setScreenStep("list")
+                }}
+              >
                 Enter — Accept And Continue To Process
               </Button>
             </div>
@@ -359,13 +366,36 @@ export default function SSM220Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // SCRN02 — Form (Add / Edit)
+  // SCRN02 — Form (Add / Edit / Confirm)
   // ════════════════════════════════════════════════════════════
   if (screenStep === "form" || screenStep === "confirm") {
-    const baseAmt = parseFloat(form.orig_amt.replace(/,/g, "")) || 0
-    const vatAmt  = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
+    const baseAmt  = parseFloat(form.orig_amt.replace(/,/g, "")) || 0
+    const vatAmt   = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
     const totalAmt = baseAmt + vatAmt
     const isConfirm = screenStep === "confirm"
+
+    const Field = ({
+      label, name, placeholder = "", maxLen, disabled = false, hint = "",
+    }: {
+      label: string; name: keyof FormData; placeholder?: string; maxLen?: number;
+      disabled?: boolean; hint?: string;
+    }) => (
+      <>
+        <span className="text-right font-semibold font-mono text-[11px]">{label}</span>
+        <Input
+          className={cn("h-7 text-xs font-mono",
+            disabled || isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+          )}
+          value={form[name]}
+          onChange={e => !isConfirm && setF(name, e.target.value)}
+          onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
+          disabled={disabled || isConfirm}
+          placeholder={placeholder}
+          maxLength={maxLen}
+        />
+        <span className="text-[10px] text-muted-foreground font-mono">{hint}</span>
+      </>
+    )
 
     return (
       <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -391,7 +421,7 @@ export default function SSM220Page() {
           </div>
         </div>
 
-        {/* Form Fields — ตาม SCRN02 layout */}
+        {/* Form Fields */}
         <div className="flex-1 overflow-auto p-6">
           {formError && (
             <p className="text-[10px] text-rose-500 mb-4 bg-rose-50 border border-rose-200 rounded px-3 py-2">
@@ -400,14 +430,47 @@ export default function SSM220Page() {
           )}
 
           <div className="grid grid-cols-[200px_260px_1fr] gap-x-6 gap-y-3 items-center text-[11px]">
+            {/* Vendor No */}
+            <span className="text-right font-semibold font-mono">Vendor No.</span>
+            <Input
+              ref={vendRef}
+              className={cn("h-7 text-xs font-mono",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              )}
+              value={form.vend_no}
+              onChange={e => !isConfirm && setF("vend_no", e.target.value)}
+              disabled={isConfirm}
+              placeholder="รหัสเจ้าหนี้"
+            />
+            <span />
+
+            {/* Doc Type */}
+            <span className="text-right font-semibold font-mono">Document Type</span>
+            <div className="flex gap-2 h-7 items-center">
+              {[{ v: "1", l: "Invoice" }, { v: "2", l: "Credit Note" }].map(({ v, l }) => (
+                <Button key={v} type="button" size="sm"
+                  variant={form.doc_type === v ? "default" : "outline"}
+                  className="h-6 text-[10px] px-3"
+                  onClick={() => !isConfirm && setF("doc_type", v)}
+                  disabled={isConfirm}
+                >
+                  {v} = {l}
+                </Button>
+              ))}
+            </div>
+            <span className="text-[10px] text-muted-foreground">602=Invoice / 251=Credit Note</span>
+
+            {/* Tax Invoice No */}
+            <Field label="Tax Invoice No." name="doc_no" placeholder="เลขที่ใบกำกับภาษี" />
 
             {/* Transaction Date */}
             <span className="text-right font-semibold font-mono">Transaction Date</span>
             <Input
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5")}
+              className={cn("h-7 text-xs font-mono",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              )}
               value={form.doc_date}
-              onChange={e => setF("doc_date", e.target.value)}
-              onKeyDown={e => e.key === "Enter" && dtRef.current?.focus()}
+              onChange={e => !isConfirm && setF("doc_date", e.target.value)}
               disabled={isConfirm}
               placeholder="DDMMYY"
               maxLength={6}
@@ -416,14 +479,39 @@ export default function SSM220Page() {
               {form.doc_date.length === 6 ? parseDMY(form.doc_date) || "" : "(DD/MM/YY)"}
             </span>
 
+            {/* Due Date */}
+            <span className="text-right font-semibold font-mono">Due Date</span>
+            <Input
+              className={cn("h-7 text-xs font-mono",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              )}
+              value={form.due_date}
+              onChange={e => !isConfirm && setF("due_date", e.target.value)}
+              disabled={isConfirm}
+              placeholder="DDMMYY"
+              maxLength={6}
+            />
+            <span className="text-[10px] text-muted-foreground font-mono">
+              {form.due_date.length === 6 ? parseDMY(form.due_date) || "" : "(DD/MM/YY)"}
+            </span>
+
+            {/* Vendor Type */}
+            <Field label="Vendor Type" name="vend_type" placeholder="ประเภทผู้ขาย" maxLen={2} />
+
+            {/* Dept Code */}
+            <Field label="Department Code" name="dep_code" placeholder="รหัสแผนก" maxLen={4} />
+
+            {/* PO No */}
+            <Field label="P.O. Number" name="po_no" placeholder="เลขที่ P.O." />
+
+            {/* Chassis / Frame No */}
+            <Field label="Chassis No. (Frame No.)" name="chassis_no" placeholder="เลขตัวถัง" />
+
             {/* Status */}
             <span className="text-right font-semibold font-mono">Status</span>
             <div className="flex gap-2 h-7 items-center">
               {["A", "I"].map(v => (
-                <Button
-                  key={v}
-                  type="button"
-                  size="sm"
+                <Button key={v} type="button" size="sm"
                   variant={form.status === v ? "default" : "outline"}
                   className="h-6 text-[10px] px-3"
                   onClick={() => !isConfirm && setF("status", v)}
@@ -432,221 +520,76 @@ export default function SSM220Page() {
                   {v}
                 </Button>
               ))}
-              <span className="text-[10px] text-muted-foreground">(A/I)</span>
             </div>
-            <span className="text-[10px] text-muted-foreground">{form.status === "A" ? "Active — รอชำระ" : "Inactive — ระงับ"}</span>
-
-            {/* Doc Code */}
-            <span className="text-right font-semibold font-mono">Doc.Code</span>
-            <div className="flex gap-2 h-7 items-center">
-              {[{v:"1",l:"1-Invoice"},{v:"2",l:"2-Credit Note"}].map(({v,l}) => (
-                <Button
-                  key={v}
-                  type="button"
-                  size="sm"
-                  variant={form.doc_type === v ? "default" : "outline"}
-                  className="h-6 text-[10px] px-3"
-                  onClick={() => !isConfirm && setF("doc_type", v)}
-                  disabled={isConfirm || !!editTarget}
-                >
-                  {l}
-                </Button>
-              ))}
-            </div>
-            <span className="text-[10px] text-muted-foreground">(1-Invoice 2-Credit Note)</span>
-
-            {/* Tax Invoice No. */}
-            <span className="text-right font-semibold font-mono">Tax Invoice No.</span>
-            <Input
-              ref={invRef}
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5")}
-              value={form.doc_no}
-              onChange={e => setF("doc_no", e.target.value)}
-              disabled={isConfirm || !!editTarget}
-              placeholder="เลขที่ใบกำกับภาษี"
-              maxLength={15}
-            />
-            <div />
-
-            {/* Date (DMY) */}
-            <span className="text-right font-semibold font-mono">Date (DMY)</span>
-            <Input
-              ref={dtRef}
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "")}
-              value={form.doc_date}
-              onChange={e => setF("doc_date", e.target.value)}
-              disabled={isConfirm}
-              placeholder="DDMMYY"
-              maxLength={6}
-            />
-            <span className="text-[10px] text-muted-foreground font-mono">
-              {form.doc_date.length === 6 ? parseDMY(form.doc_date) || "" : ""}
-            </span>
-
-            {/* Vendor Code */}
-            <span className="text-right font-semibold font-mono">Vendor Code</span>
-            <Input
-              ref={vendRef}
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "")}
-              value={form.vend_no}
-              onChange={e => setF("vend_no", e.target.value)}
-              disabled={isConfirm || !!editTarget}
-              placeholder="รหัสเจ้าหนี้"
-              maxLength={5}
-            />
-            <div />
-
-            {/* Vendor Type */}
-            <span className="text-right font-semibold font-mono text-muted-foreground">Vendor Type</span>
-            <Input
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-muted/20")}
-              value={form.vend_type}
-              onChange={e => setF("vend_type", e.target.value)}
-              disabled={isConfirm}
-              placeholder="ประเภทผู้ขาย"
-              maxLength={2}
-            />
-            <div />
-
-            {/* Department Code */}
-            <span className="text-right font-semibold font-mono text-muted-foreground">Department Code</span>
-            <Input
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-muted/20")}
-              value={form.dep_code}
-              onChange={e => setF("dep_code", e.target.value)}
-              disabled={isConfirm}
-              placeholder="รหัสแผนก"
-              maxLength={2}
-            />
-            <div />
-
-            {/* P.O. No. */}
-            <span className="text-right font-semibold font-mono text-muted-foreground">P.O. No.</span>
-            <Input
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-muted/20")}
-              value={form.po_no}
-              onChange={e => setF("po_no", e.target.value)}
-              disabled={isConfirm}
-              placeholder="เลขที่ใบสั่งซื้อ"
-            />
-            <div />
-
-            {/* Frame No. */}
-            <span className="text-right font-semibold font-mono text-muted-foreground">Frame No.</span>
-            <Input
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-muted/20")}
-              value={form.chassis_no}
-              onChange={e => setF("chassis_no", e.target.value)}
-              disabled={isConfirm}
-              placeholder="เลขตัวถัง/คัสซี"
-              maxLength={20}
-            />
-            <div />
-
-            {/* Due Date */}
-            <span className="text-right font-semibold font-mono">Due Date</span>
-            <Input
-              ref={ddtRef}
-              className={cn("h-7 text-xs font-mono", isConfirm ? "bg-muted/30" : "")}
-              value={form.due_date}
-              onChange={e => setF("due_date", e.target.value)}
-              disabled={isConfirm}
-              placeholder="DDMMYY"
-              maxLength={6}
-            />
-            <span className="text-[10px] text-muted-foreground font-mono">
-              {form.due_date.length === 6 ? parseDMY(form.due_date) || "" : ""}
-            </span>
+            <span className="text-[10px] text-muted-foreground">A=Active / I=Inactive</span>
 
             {/* Amount */}
-            <span className="text-right font-semibold font-mono">Amount</span>
+            <span className="text-right font-semibold font-mono">Outstanding Amount</span>
             <Input
-              ref={amtRef}
-              className={cn("h-7 text-xs font-mono text-right", isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5")}
+              className={cn("h-7 text-xs font-mono text-right",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              )}
               value={form.orig_amt}
-              onChange={e => setF("orig_amt", e.target.value)}
+              onChange={e => !isConfirm && setF("orig_amt", e.target.value)}
               disabled={isConfirm}
               placeholder="0.00"
             />
-            <div />
+            <span className="text-[10px] text-muted-foreground font-mono text-right">
+              {baseAmt > 0 ? fmtAmt(baseAmt) : ""}
+            </span>
 
-            {/* V.A.T. */}
-            <span className="text-right font-semibold font-mono">V.A.T.</span>
+            {/* VAT */}
+            <span className="text-right font-semibold font-mono">VAT</span>
             <div className="flex gap-2 h-7 items-center">
-              {["Y","N"].map(v => (
-                <Button
-                  key={v}
-                  type="button"
-                  size="sm"
+              {["Y", "N"].map(v => (
+                <Button key={v} type="button" size="sm"
                   variant={form.vat_flag === v ? "default" : "outline"}
                   className="h-6 text-[10px] px-3"
                   onClick={() => !isConfirm && setF("vat_flag", v)}
                   disabled={isConfirm}
                 >
-                  {v}
+                  {v === "Y" ? "Y = มี VAT" : "N = ไม่มี VAT"}
                 </Button>
               ))}
-              <span className="text-[10px] text-muted-foreground">(Y/N)</span>
             </div>
-            <div />
+            <span />
 
-            {/* V.A.T. Amount */}
             {form.vat_flag === "Y" && (
               <>
-                <span className="text-right font-semibold font-mono">V.A.T. Amount</span>
-                <Input
-                  ref={vatRef}
-                  className={cn("h-7 text-xs font-mono text-right", isConfirm ? "bg-muted/30" : "")}
-                  value={form.vat_amt}
-                  onChange={e => setF("vat_amt", e.target.value)}
-                  disabled={isConfirm}
-                  placeholder="0.00"
-                />
-                <div />
+                <Field label="VAT Amount" name="vat_amt" placeholder="0.00" />
               </>
             )}
 
-            {/* Summary */}
-            {(baseAmt !== 0 || vatAmt !== 0) && (
-              <>
-                <span className="text-right font-semibold font-mono text-muted-foreground">ยอดรวมสุทธิ</span>
-                <div className="h-7 flex items-center">
-                  <span className="font-mono font-bold text-emerald-600 text-sm">
-                    {fmtAmt(totalAmt)}
-                  </span>
-                </div>
-                <div />
-              </>
-            )}
-
+            {/* Total */}
+            <span className="text-right font-semibold font-mono text-emerald-600">Total Amount</span>
+            <span className="font-mono font-bold text-sm text-emerald-600 text-right">{fmtAmt(totalAmt)}</span>
+            <span />
           </div>
         </div>
 
         {/* Footer */}
         <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
-          <div className="flex items-center gap-2 text-[10px]">
+          <div className="flex items-center gap-2">
             {isConfirm ? (
               <Button
-                size="sm"
-                className="h-6 text-[10px] px-3"
+                size="sm" className="h-6 text-[10px] px-3"
                 onClick={handleSave}
                 disabled={saving}
               >
-                {saving ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />กำลังบันทึก...</> : "Enter — Accept And Continue To Process"}
+                {saving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : null}
+                Enter — ยืนยันบันทึก
               </Button>
             ) : (
               <Button
-                size="sm"
-                className="h-6 text-[10px] px-3"
-                onClick={() => { setFormError(""); setScreenStep("confirm") }}
+                size="sm" className="h-6 text-[10px] px-3"
+                onClick={() => setScreenStep("confirm")}
               >
-                Enter — Edit Input Data
+                Enter — ตรวจสอบข้อมูล
               </Button>
             )}
 
             <Button
-              variant="outline"
-              size="sm"
+              variant="outline" size="sm"
               className="h-6 text-[10px] px-3"
               onClick={() => isConfirm ? setScreenStep("form") : setScreenStep("list")}
             >
@@ -656,8 +599,7 @@ export default function SSM220Page() {
             <div className="flex-1" />
 
             <Button
-              variant="ghost"
-              size="sm"
+              variant="ghost" size="sm"
               className="h-6 text-[10px] px-3 text-muted-foreground"
               onClick={() => router.push("/setup1")}
             >
@@ -670,7 +612,7 @@ export default function SSM220Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // List Screen (Subfile) — guard: only render when step === "list"
+  // List Screen (Subfile) — guard: only when screenStep === "list"
   // ════════════════════════════════════════════════════════════
   if (screenStep !== "list") return null
 
@@ -702,7 +644,7 @@ export default function SSM220Page() {
       {deleteTarget && (
         <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 shrink-0 flex items-center justify-between">
           <span className="text-xs text-rose-700">
-            ยืนยันการลบ: เจ้าหนี้ <strong>{deleteTarget.vend_no?.trim()}</strong> เลขที่ <strong>{deleteTarget.doc_no?.trim()}</strong> ?
+            ยืนยันการลบ: เจ้าหนี้ <strong>{(deleteTarget.vend_no ?? "").trim()}</strong> เลขที่ <strong>{(deleteTarget.doc_no ?? "").trim()}</strong> ?
           </span>
           <div className="flex gap-2">
             <Button variant="destructive" size="sm" className="h-6 text-[10px] px-3" onClick={handleDelete}>ยืนยันลบ</Button>
@@ -724,14 +666,13 @@ export default function SSM220Page() {
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
               <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
-              <th className="font-semibold px-1 text-left w-16">Vendor</th>
+              <th className="font-semibold px-1 text-left w-20">Vendor</th>
               <th className="font-semibold px-1 text-center w-16">ประเภท</th>
               <th className="font-semibold px-2 text-left w-44">Tax Invoice No.</th>
               <th className="font-semibold px-1 text-center w-20">วันที่วางบิล</th>
               <th className="font-semibold px-1 text-center w-20">Due Date</th>
               <th className="font-semibold px-1 text-center w-10">Dept</th>
               <th className="font-semibold px-2 text-right w-28">ยอดเงิน</th>
-              <th className="font-semibold px-2 text-right w-28">ชำระแล้ว</th>
               <th className="font-semibold px-2 text-right w-28">คงค้าง</th>
               <th className="font-semibold px-1 text-center w-12">สถานะ</th>
             </tr>
@@ -739,7 +680,7 @@ export default function SSM220Page() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={11} className="h-32 text-center">
+                <td colSpan={10} className="h-32 text-center">
                   <div className="flex items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     <span className="text-xs">กำลังโหลด...</span>
@@ -748,14 +689,14 @@ export default function SSM220Page() {
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={11} className="h-32 text-center text-xs text-muted-foreground">
+                <td colSpan={10} className="h-32 text-center text-xs text-muted-foreground">
                   ไม่พบข้อมูลยอดค้างชำระเจ้าหนี้
                 </td>
               </tr>
             ) : (
               items.map((t, idx) => {
                 const isSel = selected?.doc_no === t.doc_no && selected?.vend_no === t.vend_no
-                const docTypeLabel = t.doc_type === "602" || t.doc_type === "1" ? "Invoice" : "Credit Note"
+                const docTypeLabel = (t.doc_type === "602" || t.doc_type === "1") ? "Invoice" : "C/N"
                 return (
                   <tr
                     key={`${t.company}-${t.branch}-${t.vend_no}-${t.doc_no}-${idx}`}
@@ -770,7 +711,7 @@ export default function SSM220Page() {
                       {String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")}
                     </td>
                     <td className={cn("px-1 font-mono", isSel ? "text-primary-foreground" : "text-primary font-medium")}>
-                      {t.vend_no?.trim() || "—"}
+                      {(t.vend_no ?? "").trim() || "—"}
                     </td>
                     <td className="px-1 text-center font-mono">
                       <Badge variant="outline" className={cn(
@@ -782,18 +723,15 @@ export default function SSM220Page() {
                       </Badge>
                     </td>
                     <td className={cn("px-2 font-mono font-medium", isSel ? "text-primary-foreground" : "text-primary")}>
-                      {t.doc_no?.trim() || "—"}
+                      {(t.doc_no ?? "").trim() || "—"}
                     </td>
                     <td className="px-1 text-center font-mono">{fmtDate(t.doc_date)}</td>
                     <td className="px-1 text-center font-mono">{fmtDate(t.due_date)}</td>
-                    <td className="px-1 text-center font-mono">{t.dep_code?.trim() || "—"}</td>
+                    <td className="px-1 text-center font-mono">{(t.dep_code ?? "").trim() || "—"}</td>
                     <td className={cn("px-2 text-right font-mono font-bold", isSel ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.orig_amt)}
                     </td>
-                    <td className={cn("px-2 text-right font-mono", isSel ? "text-primary-foreground" : "text-indigo-600")}>
-                      {fmtAmt(t.paid_amt)}
-                    </td>
-                    <td className={cn("px-2 text-right font-mono", isSel ? "text-primary-foreground" : t.balance > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
+                    <td className={cn("px-2 text-right font-mono", isSel ? "text-primary-foreground" : (t.balance ?? 0) > 0 ? "text-rose-600 font-bold" : "text-muted-foreground")}>
                       {fmtAmt(t.balance)}
                     </td>
                     <td className="px-1 text-center">
@@ -813,13 +751,13 @@ export default function SSM220Page() {
         </table>
       </div>
 
-      {/* Pagination bar */}
+      {/* Pagination */}
       <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
         <span className="text-[9px] text-muted-foreground font-mono">
           แสดง {items.length} จาก {total.toLocaleString()} รายการ
-          {items.some(i => i.balance > 0) && (
+          {items.some(i => (i.balance ?? 0) > 0) && (
             <span className="ml-2 text-rose-600 font-bold">
-              · คงค้างรวม: {fmtAmt(items.reduce((s, i) => s + i.balance, 0))}
+              · คงค้างรวม: {fmtAmt(items.reduce((s, i) => s + (i.balance ?? 0), 0))}
             </span>
           )}
         </span>
@@ -843,27 +781,21 @@ export default function SSM220Page() {
             <Plus className="h-3 w-3 mr-1" />F1 — เพิ่มข้อมูล
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-[10px] px-3"
+            variant="outline" size="sm" className="h-6 text-[10px] px-3"
             onClick={() => selected && openEdit(selected)}
             disabled={!selected}
           >
             <Pencil className="h-3 w-3 mr-1" />F5 — แก้ไข
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-[10px] px-3 text-destructive border-destructive/30"
+            variant="outline" size="sm" className="h-6 text-[10px] px-3 text-destructive border-destructive/30"
             onClick={() => selected && setDeleteTarget(selected)}
             disabled={!selected}
           >
             <Trash2 className="h-3 w-3 mr-1" />ลบ
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-[10px] px-3"
+            variant="outline" size="sm" className="h-6 text-[10px] px-3"
             onClick={() => setScreenStep("filter")}
           >
             F12 — Return To Company Code
@@ -872,9 +804,7 @@ export default function SSM220Page() {
           <div className="flex-1" />
 
           <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[10px] px-3 text-muted-foreground"
+            variant="ghost" size="sm" className="h-6 text-[10px] px-3 text-muted-foreground"
             onClick={() => router.push("/setup1")}
           >
             F3 — End Of Job
