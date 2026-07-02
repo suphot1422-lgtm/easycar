@@ -41,11 +41,11 @@ async def lifespan(app: FastAPI):
         for table_name, table in Base.metadata.tables.items():
             schema = table.schema or "public"
             # Check if table exists in DB first
-            if not inspector.has_table(table_name, schema=schema):
+            if not inspector.has_table(table.name, schema=schema):
                 continue
                 
             # Get existing columns in DB
-            db_cols = {col["name"].upper() for col in inspector.get_columns(table_name, schema=schema)}
+            db_cols = {col["name"].upper() for col in inspector.get_columns(table.name, schema=schema)}
             
             # Compare and add missing columns
             for col in table.columns:
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
                     col_spec = str(CreateColumn(col).compile(dialect=postgresql.dialect()))
                     # Strip NOT NULL constraint to avoid errors on tables with existing rows
                     col_spec = col_spec.replace("NOT NULL", "")
-                    sql = f'ALTER TABLE "{schema}"."{table_name}" ADD COLUMN IF NOT EXISTS {col_spec}'
+                    sql = f'ALTER TABLE "{schema}"."{table.name}" ADD COLUMN IF NOT EXISTS {col_spec}'
                     conn.execute(text(sql))
                     
     Base.metadata.create_all(bind=engine)
