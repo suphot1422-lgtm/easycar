@@ -600,21 +600,21 @@ def ssr240(
 ):
     """รายงานยอดค้างชำระเจ้าหนี้คงเหลือ — BIKYM1 (AP Outstanding)"""
     conds, params = [], {}
-    if company: conds.append('"CMPOM1" = :cmp'); params["cmp"] = company
-    if branch:  conds.append('"BRNOM1" = :brn'); params["brn"] = branch
-    if vend_no: conds.append('"VNDOM1" ILIKE :vn'); params["vn"] = f"%{vend_no}%"
-    if status:  conds.append('"STSOM1" = :sts'); params["sts"] = status
-    if balance_only: conds.append('"BALOM1" > 0')
+    if company: conds.append('"CMPYM1" = :cmp'); params["cmp"] = company
+    if branch:  conds.append('"BRNYM1" = :brn'); params["brn"] = branch
+    if vend_no: conds.append('"VNOYM1" ILIKE :vn'); params["vn"] = f"%{vend_no}%"
+    if status:  conds.append('"STSYM1" = :sts'); params["sts"] = status
+    if balance_only: conds.append('"BALYM1" > 0')
     where = ("AND " + " AND ".join(conds)) if conds else ""
 
     base = f'FROM iszdta."BIKYM1" WHERE 1=1 {where}'
     total = db.execute(text(f"SELECT COUNT(*) {base}"), params).scalar() or 0
     rows = db.execute(text(
-        f'SELECT "STSOM1","YAROM1","CMPOM1","BRNOM1","VNDOM1","DOCOM1","DCDOM1",'
-        f'"MIOOM1","BALOM1","TRDOM1","DUDOM1","DEPOM1","VTPOM1","POOM1","SNOOM1" '
+        f'SELECT "STSYM1","YARYM1","CMPYM1","BRNYM1","VNOYM1","DNOYM1","DCDYM1",'
+        f'"AMTYM1","BALYM1","IDTYM1","DDTYM1","DEPYM1","VTPYM1","POYM1","SERYM1" '
         f'FROM iszdta."BIKYM1" '
         f'WHERE 1=1 {where} '
-        f'ORDER BY "YAROM1","CMPOM1","BRNOM1","VNDOM1","DOCOM1" '
+        f'ORDER BY "YARYM1","CMPYM1","BRNYM1","VNOYM1","DNOYM1" '
         f'LIMIT :lim OFFSET :off'
     ), {**params, "lim": page_size, "off": (page - 1) * page_size}).fetchall()
 
@@ -629,14 +629,14 @@ def ssr240(
         "total": total, "page": page, "page_size": page_size,
         "data": [
             {
-                "status": s(r.STSOM1), "year": r.YAROM1,
-                "company": s(r.CMPOM1), "branch": s(r.BRNOM1),
-                "vend_no": s(r.VNDOM1), "doc_no": s(r.DOCOM1),
-                "doc_type": s(r.DCDOM1),
-                "orig_amt": float(r.MIOOM1 or 0), "balance": float(r.BALOM1 or 0),
-                "doc_date": fmt_date_n(r.TRDOM1), "due_date": fmt_date_n(r.DUDOM1),
-                "dep_code": s(r.DEPOM1), "vend_type": s(r.VTPOM1),
-                "po_no": r.POOM1, "chassis_no": s(r.SNOOM1),
+                "status": s(r.STSYM1), "year": r.YARYM1,
+                "company": s(r.CMPYM1), "branch": s(r.BRNYM1),
+                "vend_no": s(r.VNOYM1), "doc_no": s(r.DNOYM1),
+                "doc_type": s(r.DCDYM1),
+                "orig_amt": float(r.AMTYM1 or 0), "balance": float(r.BALYM1 or 0),
+                "doc_date": fmt_date_n(r.IDTYM1), "due_date": fmt_date_n(r.DDTYM1),
+                "dep_code": s(r.DEPYM1), "vend_type": s(r.VTPYM1),
+                "po_no": r.POYM1, "chassis_no": s(r.SERYM1),
             }
             for r in rows
         ],
@@ -658,3 +658,4 @@ def ssr240_export(
              d["doc_type"],d["orig_amt"],d["balance"],
              d["doc_date"],d["due_date"],d["dep_code"],d["vend_type"],d["po_no"],d["chassis_no"]] for d in data]
     return excel_response(make_excel("SSR240 ยอดค้างชำระเจ้าหนี้", headers, rows), f"SSR240_{ts()}.xlsx")
+
