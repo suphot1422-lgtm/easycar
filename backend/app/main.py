@@ -30,41 +30,33 @@ async def lifespan(app: FastAPI):
     with engine.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS iszdta"))
         
-        # BIKAM2 columns migration
-        bikam2_cols = {
-            "ATPAM2": "CHAR(1)",
-            "DDTAM2": "NUMERIC(6)",
-            "DEPAM2": "CHAR(2)",
-            "PRTAM2": "CHAR(1)",
-            "REGAM2": "CHAR(1)",
-            "AREAM2": "CHAR(1)",
-            "SUBAM2": "CHAR(1)",
-            "AMPAM2": "CHAR(2)",
-            "CTPAM2": "CHAR(2)",
-            "DTLAM2": "CHAR(4)",
-            "BILAM2": "CHAR(3)",
-            "CDTAM2": "NUMERIC(6)",
-            "NTPAM2": "CHAR(1)",
-            "ABBAM2": "CHAR(3)"
-        }
-        for col, col_type in bikam2_cols.items():
-            conn.execute(text(f'ALTER TABLE iszdta."BIKAM2" ADD COLUMN IF NOT EXISTS "{col}" {col_type}'))
+    # Import all models to ensure they register in metadata
+    import app.models
+    from sqlalchemy.engine import reflection
+    from sqlalchemy.schema import CreateColumn
+    from sqlalchemy.dialects import postgresql
+    
+    inspector = reflection.Inspector.from_engine(engine)
+    with engine.begin() as conn:
+        for table_name, table in Base.metadata.tables.items():
+            schema = table.schema or "public"
+            # Check if table exists in DB first
+            if not inspector.has_table(table_name, schema=schema):
+                continue
+                
+            # Get existing columns in DB
+            db_cols = {col["name"].upper() for col in inspector.get_columns(table_name, schema=schema)}
             
-        # BIKRT2 columns migration
-        bikrt2_cols = {
-            "ATPRT2": "CHAR(1)",
-            "DEPRT2": "CHAR(2)",
-            "RDTRT2": "NUMERIC(6)",
-            "REGRT2": "CHAR(1)",
-            "ARERT2": "CHAR(1)",
-            "SUBRT2": "CHAR(1)",
-            "AMPRT2": "CHAR(2)",
-            "CTPRT2": "CHAR(2)",
-            "PINRT2": "CHAR(1)"
-        }
-        for col, col_type in bikrt2_cols.items():
-            conn.execute(text(f'ALTER TABLE iszdta."BIKRT2" ADD COLUMN IF NOT EXISTS "{col}" {col_type}'))
-            
+            # Compare and add missing columns
+            for col in table.columns:
+                col_name_upper = col.name.upper()
+                if col_name_upper not in db_cols:
+                    col_spec = str(CreateColumn(col).compile(dialect=postgresql.dialect()))
+                    # Strip NOT NULL constraint to avoid errors on tables with existing rows
+                    col_spec = col_spec.replace("NOT NULL", "")
+                    sql = f'ALTER TABLE "{schema}"."{table_name}" ADD COLUMN IF NOT EXISTS {col_spec}'
+                    conn.execute(text(sql))
+                    
     Base.metadata.create_all(bind=engine)
     yield
 
