@@ -34,9 +34,11 @@
 ## 📋 ขั้นตอนบังคับก่อนทำทุกหน้า
 
 ```
-ขั้นที่ 1 — อ่าน DSPF source ของหน้านั้น
-  ไฟล์อยู่ที่: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
-  สกัด: ชื่อ Record Format, columns ของ Subfile (SFL), fields ของแต่ละหน้าจอ, Function Keys
+ขั้นที่ 1 — อ่าน RPG/DSPF source ของหน้านั้น
+  สำหรับ Setup1 (SSM*): as400/iszlib_source/SETSRC_members/[SSMxxx].src  ← RPGLE (ใหม่ ถูกต้อง)
+  สำหรับหน้าอื่นๆ:      as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
+  ⛔ ห้ามอ่าน RPGSRC — เป็น RPG/III (เก่า ไม่ใช่ version ที่ใช้งานจริง)
+  สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Format, SFL fields, Function Keys
 
 ขั้นที่ 2 — อ่าน Schema ของตารางที่เกี่ยวข้อง
   ไฟล์อยู่ที่: as400/iszdta/[TABLENAME].schema.json
@@ -57,6 +59,7 @@
 | `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA (auto-generated) | ภาพรวม schema ทั้งหมด |
 | `as400/iszdta/[TABLE].schema.json` | โครงสร้าง field จาก AS/400 พร้อม PostgreSQL type mapping | Field types จริงของแต่ละตาราง |
 | `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
+| **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE source ของ Setup1 ทุกโปรแกรม (SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
 | `as400/iszlib_source/APSRC/APSRC_ALL.src` | DSPF หน้าจอเจ้าหนี้ (APQ110) | Layout หน้า Creditors |
 | `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | DSPF หน้าจอลูกหนี้ | Layout หน้า Debtors |
 | `as400/iszlib_source/DOCSRC/DOCSRC_ALL.src` | DSPF หน้าจอเอกสาร | Layout หน้า Documents |
