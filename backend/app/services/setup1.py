@@ -759,7 +759,7 @@ def get_all_ap_payments(
         stmt = stmt.where(SetupApPayment.vend_no.ilike(f"%{search}%"))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     # id is a property; order by actual columns
-    stmt = stmt.order_by(SetupApPayment.year_as400.desc(), SetupApPayment.doc_no_n.desc(), SetupApPayment.seq)
+    stmt = stmt.order_by(SetupApPayment.year_as400.desc(), SetupApPayment.pay_doc_no_n.desc(), SetupApPayment.seq)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     return total, list(db.scalars(stmt).all())
 
