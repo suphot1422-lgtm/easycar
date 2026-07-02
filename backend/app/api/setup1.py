@@ -323,7 +323,7 @@ def add_ap_payment(data: SetupApPaymentCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/ap-payments/{id}", response_model=SetupApPaymentResponse, summary="แก้ไขการชำระเจ้าหนี้")
-def edit_ap_payment(id: int, data: SetupApPaymentUpdate, db: Session = Depends(get_db)):
+def edit_ap_payment(id: str, data: SetupApPaymentUpdate, db: Session = Depends(get_db)):
     obj = update_ap_payment(db, id, data)
     if not obj:
         raise HTTPException(status_code=404, detail="AP payment not found")
@@ -331,7 +331,7 @@ def edit_ap_payment(id: int, data: SetupApPaymentUpdate, db: Session = Depends(g
 
 
 @router.delete("/ap-payments/{id}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบการชำระเจ้าหนี้")
-def remove_ap_payment(id: int, db: Session = Depends(get_db)):
+def remove_ap_payment(id: str, db: Session = Depends(get_db)):
     if not delete_ap_payment(db, id):
         raise HTTPException(status_code=404, detail="AP payment not found")
 

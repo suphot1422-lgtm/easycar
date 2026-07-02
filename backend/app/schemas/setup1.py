@@ -488,19 +488,39 @@ class SetupApOutstandingListResponse(BaseModel):
 # ── SSM230: AP Payment ───────────────────────────────────────────────────────
 
 class SetupApPaymentBase(BaseModel):
-    company: str = Field(..., max_length=20)
-    branch: str = Field(..., max_length=20)
-    # AS/400 BIKOM3.VNOOM3 อาจ NULL
-    vend_no: Optional[str] = Field(None, max_length=10)
-    doc_no: str = Field(..., max_length=20, description="เลขที่เอกสาร AP เดิม")
-    pay_doc_no: Optional[str] = Field(None, max_length=20, description="เลขที่ใบชำระเงิน")
-    pay_date: Optional[datetime] = Field(None, description="วันที่ชำระ")
-    pay_method: Optional[str] = Field(None, max_length=10, description="วิธีชำระ")
-    pay_amt: float = Field(0.0, ge=0, description="ยอดที่ชำระ")
-    bank_code: Optional[str] = Field(None, max_length=10)
-    cheque_no: Optional[str] = Field(None, max_length=20)
-    note: Optional[str] = Field(None, max_length=500)
-    status: str = Field("A", pattern="^[AI]$")
+    """SSM230 — บันทึกการจ่ายชำระ AP (BIKYM2 + BIKST2 + UPDATE BIKYM1)"""
+    company:       str   = Field(..., max_length=2,  description="รหัสบริษัท CMPYM2")
+    branch:        str   = Field(..., max_length=2,  description="รหัสสาขา BRNYM2")
+    pay_doc_type:  str   = Field(..., max_length=3,  description="ประเภทเอกสารชำระ DCDYM2")
+    pay_doc_no:    Optional[str] = Field(None, max_length=6, description="เลขที่เอกสารชำระ DNOYM2 (numeric string)")
+    seq:           int   = Field(0,   description="ลำดับที่ SEQYM2")
+
+    doc_detail_type: Optional[str] = Field("04", max_length=2, description="ประเภทรายการ: 04=Payment Tax Invoice (SNO#1)")
+    vend_no:       Optional[str] = Field(None, max_length=5,  description="รหัสเจ้าหนี้ VNOYM2")
+
+    # Payment details
+    pay_date:      Optional[datetime] = Field(None, description="วันที่ชำระ → IDTYM2 (YYMMDD)")
+    pay_amt:       float = Field(0.0, description="ยอดที่ชำระ AMTYM2")
+    pay_method:    Optional[str] = Field(None, max_length=1, description="วิธีชำระ: 1=Cash, 2=Draft, 3=Cheque")
+    bank_code:     Optional[str] = Field(None, max_length=3)
+    cheque_no:     Optional[str] = Field(None, max_length=8)
+    cheque_date:   Optional[datetime] = Field(None, description="วันที่เช็ค → CQDYM2 (YYMMDD)")
+    note:          Optional[str] = Field(None, max_length=8)
+    status:        Optional[str] = Field("A", max_length=1)
+
+    # Invoice reference fields — ใช้ค้นหา BIKYM1 เพื่อ UPDATE balance
+    inv_company:   Optional[str] = Field(None, max_length=2)
+    inv_branch:    Optional[str] = Field(None, max_length=2)
+    inv_year:      Optional[int] = Field(None)
+    inv_vend_no:   Optional[str] = Field(None, max_length=5)
+    inv_doc_type:  Optional[str] = Field(None, max_length=3)
+    inv_doc_no:    Optional[str] = Field(None, max_length=15)
+    inv_seq:       Optional[int] = Field(None)
+
+    @field_validator("vend_no", "inv_vend_no", "inv_doc_no", mode="before")
+    @classmethod
+    def strip_str(cls, v):
+        return v.strip() if isinstance(v, str) else v
 
 
 class SetupApPaymentCreate(SetupApPaymentBase):
@@ -508,20 +528,14 @@ class SetupApPaymentCreate(SetupApPaymentBase):
 
 
 class SetupApPaymentUpdate(BaseModel):
-    pay_doc_no: Optional[str] = Field(None, max_length=20)
-    pay_date: Optional[datetime] = None
-    pay_method: Optional[str] = Field(None, max_length=10)
-    pay_amt: Optional[float] = Field(None, ge=0)
-    bank_code: Optional[str] = Field(None, max_length=10)
-    cheque_no: Optional[str] = Field(None, max_length=20)
-    note: Optional[str] = Field(None, max_length=500)
-    status: Optional[str] = Field(None, pattern="^[AI]$")
+    pay_method: Optional[str] = Field(None, max_length=1)
+    pay_amt: Optional[float] = None
+    adj_amt: Optional[float] = None
+    status: Optional[str] = Field(None, max_length=1)
 
 
 class SetupApPaymentResponse(SetupApPaymentBase):
-    # AS/400 BIKOM3 ไม่มี id column — model property คืน composite str key เช่น '99-26-501-10459-1'
     id: str
-    # No pattern — Response allows any value (AS/400 migration may have non-standard status)
     status: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None

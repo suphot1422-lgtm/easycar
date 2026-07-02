@@ -765,22 +765,247 @@ def get_all_ap_payments(
     return total, list(db.scalars(stmt).all())
 
 
-def get_ap_payment(db: Session, id: int) -> SetupApPayment | None:
-    return db.get(SetupApPayment, id)
+def parse_ap_payment_id(id_str: str) -> tuple[str, int, str, int, int] | None:
+    try:
+        parts = id_str.split("-")
+        if len(parts) == 5:
+            # company, year_as400, doc_type, doc_no_n, seq
+            return parts[0], int(parts[1]), parts[2], int(parts[3]), int(parts[4])
+    except Exception:
+        pass
+    return None
 
 
-def create_ap_payment(db: Session, data: SetupApPaymentCreate, user: str = "SYSTEM") -> SetupApPayment:
-    obj = SetupApPayment(**data.model_dump(), created_by=user)
-    db.add(obj)
+def get_ap_payment(db: Session, id_str: str) -> SetupApPayment | None:
+    parsed = parse_ap_payment_id(id_str)
+    if not parsed:
+        return None
+    company, year_as400, doc_type, doc_no_n, seq = parsed
+    return db.scalars(
+        select(SetupApPayment)
+        .where(
+            SetupApPayment.company == company,
+            SetupApPayment.year_as400 == year_as400,
+            SetupApPayment.pay_doc_type == doc_type,
+            SetupApPayment.pay_doc_no_n == doc_no_n,
+            SetupApPayment.seq == seq
+        )
+    ).first()
+
+
+def create_ap_payment(
+    db: Session,
+    data: SetupApPaymentCreate,
+    user: str = "SYSTEM",
+) -> SetupApPayment:
+    """
+    SSM230 Business Logic — Post A/P Detail Record To Master File
+    Replicates 3 updates:
+      1. UPDATE iszdta.BIKYM1 (balance, status)
+      2. INSERT/UPDATE iszdta.BIKYM2 (payment detail)
+      3. INSERT/UPDATE iszdta.BIKST2 (voucher master)
+    """
+    amount = Decimal(str(data.pay_amt or 0))
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 1: UPDYM1 — ค้น invoice จาก BIKYM1 แล้ว UPDATE ยอดคงเหลือ
+    # ─────────────────────────────────────────────────────────────────
+    invoice: SetupApOutstanding | None = None
+    if (data.inv_company and data.inv_branch and data.inv_year is not None
+            and data.inv_doc_type and data.inv_doc_no and data.inv_seq is not None):
+        invoice = db.scalars(
+            select(SetupApOutstanding)
+            .where(
+                SetupApOutstanding.company == data.inv_company,
+                SetupApOutstanding.branch == data.inv_branch,
+                SetupApOutstanding.year_as400 == data.inv_year,
+                SetupApOutstanding.vend_no == (data.inv_vend_no or ""),
+                SetupApOutstanding.doc_type == data.inv_doc_type,
+                SetupApOutstanding.doc_no == data.inv_doc_no,
+                SetupApOutstanding.seq == data.inv_seq
+            )
+        ).first()
+
+    if invoice is not None:
+        bal = Decimal(str(invoice.balance or 0))
+        # Credit/Payment: ลดยอดหนี้คงเหลือ
+        bal -= amount
+        invoice.balance = float(bal)
+        invoice.status = "P" if bal <= 0 else "A"  # P=Paid/Close, A=Active
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 2: WRTYM2 — บันทึก BIKYM2 (payment detail allocation)
+    # ─────────────────────────────────────────────────────────────────
+    pay_date_n: int = 0
+    if data.pay_date:
+        d = data.pay_date
+        yy = d.year % 100
+        pay_date_n = yy * 10000 + d.month * 100 + d.day
+
+    year_as400 = (data.pay_date.year % 100) if data.pay_date else 0
+    pay_doc_no_n = int(data.pay_doc_no or 0) if data.pay_doc_no else 0
+
+    cheque_date_n = 0
+    if data.cheque_date:
+        cd = data.cheque_date
+        cyy = cd.year % 100
+        cheque_date_n = cyy * 10000 + cd.month * 100 + cd.day
+
+    # Lookup existing BIKYM2 by composite PK
+    existing_ym2 = db.scalars(
+        select(SetupApPayment)
+        .where(
+            SetupApPayment.company == data.company,
+            SetupApPayment.branch == data.branch,
+            SetupApPayment.year_as400 == year_as400,
+            SetupApPayment.pay_doc_type == data.pay_doc_type,
+            SetupApPayment.pay_doc_no_n == pay_doc_no_n,
+            SetupApPayment.seq == data.seq
+        )
+    ).first()
+
+    # Fields copied from BIKYM1 → BIKYM2
+    def _ym2_fields_from_inv(inv: SetupApOutstanding | None) -> dict:
+        if inv is None:
+            return {}
+        return {
+            "inv_doc_type": inv.doc_type,
+            "inv_doc_no":   inv.doc_no,
+            "inv_seq":      inv.seq,
+            "inv_date_n":   inv.doc_date_n,
+            "due_date_n":   inv.due_date_n,
+            "dep_code":     inv.dep_code,
+            "vtp_code":     inv.vtp_code,
+        }
+
+    inv_fields = _ym2_fields_from_inv(invoice)
+
+    if existing_ym2:
+        # Update
+        existing_ym2.status       = "A"
+        existing_ym2.acc_type     = "C" # Credit
+        existing_ym2.pay_amt      = float(amount)
+        existing_ym2.adj_amt      = float(amount)
+        existing_ym2.pay_date_n   = pay_date_n
+        existing_ym2.pay_method   = data.pay_method
+        existing_ym2.bank_code    = data.bank_code
+        existing_ym2.note         = data.note
+        existing_ym2.cqd_date_n   = cheque_date_n
+        for k, v in inv_fields.items():
+            setattr(existing_ym2, k, v)
+        ap_payment = existing_ym2
+    else:
+        # Write (new)
+        ap_payment = SetupApPayment(
+            year_as400   = year_as400,
+            company      = data.company,
+            branch       = data.branch,
+            pay_doc_type = data.pay_doc_type,
+            pay_doc_no_n = pay_doc_no_n,
+            seq          = data.seq,
+            status       = "A",
+            acc_type     = "C",
+            pay_amt      = float(amount),
+            adj_amt      = float(amount),
+            pay_date_n   = pay_date_n,
+            vend_no      = data.vend_no or (invoice.vend_no if invoice else None),
+            pay_method   = data.pay_method,
+            bank_code    = data.bank_code,
+            note         = data.note,
+            cqd_date_n   = cheque_date_n,
+            **inv_fields
+        )
+        db.add(ap_payment)
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 3: WRTST2 — บันทึก BIKST2 (payment header voucher master)
+    # ─────────────────────────────────────────────────────────────────
+    existing_st2 = db.scalars(
+        select(SetupApPaymentHeader)
+        .where(
+            SetupApPaymentHeader.company == data.company,
+            SetupApPaymentHeader.branch == data.branch,
+            SetupApPaymentHeader.pay_doc_type == data.pay_doc_type,
+            SetupApPaymentHeader.pay_doc_no_n == pay_doc_no_n,
+            SetupApPaymentHeader.seq == data.seq
+        )
+    ).first()
+
+    st2_fields = {
+        "status":     "A",
+        "acc_type":   "C",
+        "vend_no":    data.vend_no or (invoice.vend_no if invoice else None),
+        "pay_date_n": pay_date_n,
+        "pay_amt":    float(amount),
+        "pay_method": data.pay_method,
+        "bank_code":  data.bank_code,
+        "note":       data.note,
+        "cheque_date_n": cheque_date_n,
+        "chassis_no": invoice.chassis_no if invoice else None,
+        "vtp_code":   invoice.vtp_code if invoice else None,
+        "dep_code":   invoice.dep_code if invoice else None,
+    }
+
+    if existing_st2:
+        for k, v in st2_fields.items():
+            setattr(existing_st2, k, v)
+    else:
+        st2_header = SetupApPaymentHeader(
+            company      = data.company,
+            branch       = data.branch,
+            pay_doc_type = data.pay_doc_type,
+            pay_doc_no_n = pay_doc_no_n,
+            seq          = data.seq,
+            **st2_fields
+        )
+        db.add(st2_header)
+
+    # ─────────────────────────────────────────────────────────────────
+    # STEP 4: PREPAYMENT / ADVANCE — ถ้าไม่มีการเลือก invoice
+    # ─────────────────────────────────────────────────────────────────
+    if invoice is None and amount > 0:
+        # สร้างเป็นเอกสารค้างชำระติดลบใน BIKYM1 (Prepayment)
+        # เช็คว่ามี record prepayment นี้หรือยัง
+        prepayment_no = f"ADV-{data.pay_doc_no}"
+        existing_prepayment = db.scalars(
+            select(SetupApOutstanding)
+            .where(
+                SetupApOutstanding.company == data.company,
+                SetupApOutstanding.branch == data.branch,
+                SetupApOutstanding.year_as400 == year_as400,
+                SetupApOutstanding.vend_no == (data.vend_no or ""),
+                SetupApOutstanding.doc_type == data.pay_doc_type,
+                SetupApOutstanding.doc_no == prepayment_no
+            )
+        ).first()
+
+        if not existing_prepayment:
+            new_prepay = SetupApOutstanding(
+                company      = data.company,
+                branch       = data.branch,
+                year_as400   = year_as400,
+                vend_no      = data.vend_no or "",
+                doc_type     = data.pay_doc_type,
+                doc_no       = prepayment_no,
+                seq          = 0,
+                status       = "A",
+                orig_amt     = float(-amount),
+                balance      = float(-amount),
+                doc_date_n   = pay_date_n,
+                due_date_n   = pay_date_n,
+                created_by   = user
+            )
+            db.add(new_prepay)
+
     db.commit()
-    db.refresh(obj)
-    return obj
+    db.refresh(ap_payment)
+    return ap_payment
 
 
 def update_ap_payment(
-    db: Session, id: int, data: SetupApPaymentUpdate, user: str = "SYSTEM"
+    db: Session, id_str: str, data: SetupApPaymentUpdate, user: str = "SYSTEM"
 ) -> SetupApPayment | None:
-    obj = db.get(SetupApPayment, id)
+    obj = get_ap_payment(db, id_str)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -791,8 +1016,8 @@ def update_ap_payment(
     return obj
 
 
-def delete_ap_payment(db: Session, id: int) -> bool:
-    obj = db.get(SetupApPayment, id)
+def delete_ap_payment(db: Session, id_str: str) -> bool:
+    obj = get_ap_payment(db, id_str)
     if not obj:
         return False
     db.delete(obj)
