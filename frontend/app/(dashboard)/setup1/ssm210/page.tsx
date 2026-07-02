@@ -268,7 +268,12 @@ export default function SSM210Page() {
       })
       if (!res.ok) {
         const e = await res.json()
-        throw new Error(e.detail || "บันทึกล้มเหลว")
+        const errorMsg = typeof e.detail === "string"
+          ? e.detail
+          : Array.isArray(e.detail)
+            ? e.detail.map((d: any) => `${d.loc.join('.')}: ${d.msg}`).join(", ")
+            : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
+        throw new Error(errorMsg)
       }
       resetForm()
       fetchData()
