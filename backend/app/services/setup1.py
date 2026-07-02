@@ -524,7 +524,6 @@ def create_ar_payment(
             "inv_doc_type": inv.doc_type,
             "inv_doc_no":   (inv.doc_no or "").ljust(30)[:30],   # MOVEL (left-justify)
             "inv_seq":      inv.seq,
-            "inv_date_n":   inv.doc_date_n,
             "reg_code":     inv.reg_code,
             "area_code":    inv.area_code,
             "sub_code":     inv.sub_code,

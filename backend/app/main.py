@@ -26,9 +26,45 @@ from app.schemas import HealthResponse
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Create tables on startup"""
+    """Create tables and verify schemas on startup"""
     with engine.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS iszdta"))
+        
+        # BIKAM2 columns migration
+        bikam2_cols = {
+            "ATPAM2": "CHAR(1)",
+            "DDTAM2": "NUMERIC(6)",
+            "DEPAM2": "CHAR(2)",
+            "PRTAM2": "CHAR(1)",
+            "REGAM2": "CHAR(1)",
+            "AREAM2": "CHAR(1)",
+            "SUBAM2": "CHAR(1)",
+            "AMPAM2": "CHAR(2)",
+            "CTPAM2": "CHAR(2)",
+            "DTLAM2": "CHAR(4)",
+            "BILAM2": "CHAR(3)",
+            "CDTAM2": "NUMERIC(6)",
+            "NTPAM2": "CHAR(1)",
+            "ABBAM2": "CHAR(3)"
+        }
+        for col, col_type in bikam2_cols.items():
+            conn.execute(text(f'ALTER TABLE iszdta."BIKAM2" ADD COLUMN IF NOT EXISTS "{col}" {col_type}'))
+            
+        # BIKRT2 columns migration
+        bikrt2_cols = {
+            "ATPRT2": "CHAR(1)",
+            "DEPRT2": "CHAR(2)",
+            "RDTRT2": "NUMERIC(6)",
+            "REGRT2": "CHAR(1)",
+            "ARERT2": "CHAR(1)",
+            "SUBRT2": "CHAR(1)",
+            "AMPRT2": "CHAR(2)",
+            "CTPRT2": "CHAR(2)",
+            "PINRT2": "CHAR(1)"
+        }
+        for col, col_type in bikrt2_cols.items():
+            conn.execute(text(f'ALTER TABLE iszdta."BIKRT2" ADD COLUMN IF NOT EXISTS "{col}" {col_type}'))
+            
     Base.metadata.create_all(bind=engine)
     yield
 

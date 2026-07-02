@@ -32,19 +32,7 @@ from app.services.setup1 import (
     get_all_reserved_chassis, withdraw_chassis_reservation,
 )
 
-from sqlalchemy import text
-
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
-
-@router.get("/check-db-columns")
-def check_db_columns(db: Session = Depends(get_db)):
-    res = db.execute(text("""
-        SELECT column_name, data_type 
-        FROM information_schema.columns 
-        WHERE table_schema = 'iszdta' AND table_name = 'BIKAM2'
-    """))
-    return {r[0]: r[1] for r in res}
-
 
 
 # ── SSM160: Sales Targets ────────────────────────────────────────────────────
