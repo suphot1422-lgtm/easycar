@@ -281,6 +281,13 @@ class SetupArOutstandingUpdate(BaseModel):
 class SetupArOutstandingResponse(SetupArOutstandingBase):
     # No pattern — Response allows any value (AS/400 migration may have non-standard status)
     status: Optional[str] = None
+    # PK fields that frontend needs for SSM210 inv_* payload
+    year_as400: Optional[int] = None    # YARAM1 — ปี AS/400 (2-digit)
+    seq: Optional[int] = None           # SEQAM1
+    # Additional fields for SSM210
+    doc_date_n: Optional[int] = None    # IDTAM1 — วันที่เอกสาร YYMMDD
+    due_date_n: Optional[int] = None    # DDTAM1
+    dep_code: Optional[str] = None      # DEPAM1
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
     modified_by: Optional[str] = None
