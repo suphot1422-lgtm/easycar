@@ -571,7 +571,7 @@ def create_ar_payment(
             "note_type":    inv.note_type,
             "abb_code":     inv.abb_code,
             "due_date_n":   inv.due_date_n,
-            "serial_no":    inv.serial_no,
+            "cheque_no":    inv.serial_no,   # SERAM2 ← SERAM1 (SetupArPayment.cheque_no)
         }
 
     inv_fields = _am2_fields_from_inv(invoice)
