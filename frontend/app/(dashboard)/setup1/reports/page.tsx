@@ -28,7 +28,7 @@ interface ReportConfig {
   sumFields: string[]
 }
 
-const SSR_REPORTS = new Set(["ssr110","ssr120","ssr130","ssr140","ssr160","ssr170","ssr180","ssr210","ssr220","ssr230","ssr240"])
+const SSR_REPORTS = new Set(["ssr110","ssr120","ssr121","ssr130","ssr140","ssr141","ssr142","ssr150","ssr151","ssr160","ssr161","ssr170","ssr180","ssr210","ssr220","ssr230","ssr240"])
 
 // รายงานตาม Menu.YY ใน Menu-OB.xlsx (กำหนดค่าเริ่มต้นระบบ)
 const REPORT_TYPES: ReportConfig[] = [
@@ -48,12 +48,33 @@ const REPORT_TYPES: ReportConfig[] = [
     headers: ["รหัสลูกค้า", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ผู้ทำเอกสาร", "สกุลเงิน", "วิธีจัดส่ง", "สถานะ"],
     sumFields: []
   },
+  {
+    value: "ssr121",
+    label: "SSR121 — รายงานรหัสและชื่อของลูกหนี้ (เรียงตามรหัสลูกหนี้และแผนก)",
+    endpoint: "/api/v1/reports/ssr121",
+    headers: ["รหัสลูกค้า", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ผู้ทำเอกสาร", "สกุลเงิน", "วิธีจัดส่ง", "สถานะ"],
+    sumFields: []
+  },
   // ─── กลุ่มที่ 3: เจ้าหนี้ ─────────────────────────────────────────────────
   {
     value: "ssr140",
     label: "SSR140 — รายงานรหัสและชื่อของเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้)",
     endpoint: "/api/v1/reports/ssr140",
-    headers: ["สถานะ", "บริษัท", "สาขา", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "เลขประจำตัวผู้เสียภาษี"],
+    headers: ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"],
+    sumFields: []
+  },
+  {
+    value: "ssr141",
+    label: "SSR141 — รายงานรหัสและชื่อของเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้และแผนก)",
+    endpoint: "/api/v1/reports/ssr141",
+    headers: ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"],
+    sumFields: []
+  },
+  {
+    value: "ssr142",
+    label: "SSR142 — รายงานรหัสและชื่อของเจ้าหนี้ (เรียงตามชื่อของเจ้าหนี้)",
+    endpoint: "/api/v1/reports/ssr142",
+    headers: ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"],
     sumFields: []
   },
   // ─── กลุ่มที่ 4: สินค้า ──────────────────────────────────────────────────
@@ -72,7 +93,29 @@ const REPORT_TYPES: ReportConfig[] = [
     headers: ["สถานะ", "รหัสเป้าหมาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "มูลค่าเป้าหมาย 1", "มูลค่าเป้าหมาย 2", "อักษรย่อ"],
     sumFields: []
   },
-  // ─── กลุ่มที่ 6: สินค้าคงคลัง ────────────────────────────────────────────
+  {
+    value: "ssr161",
+    label: "SSR161 — รายงานเป้าหมายของยอดขาย (เรียงตามรหัสลูกค้าและรหัสสินค้า)",
+    endpoint: "/api/v1/reports/ssr161",
+    headers: ["สถานะ", "บริษัท", "สาขา", "รหัสลูกค้า", "ชื่อลูกค้า", "รหัสสินค้า", "เป้าหมาย ม.ค.", "เป้าหมาย ก.พ.", "เป้าหมาย มี.ค.", "เป้าหมาย เม.ย.", "เป้าหมาย พ.ค.", "เป้าหมาย มิ.ย.", "เป้าหมาย ก.ค.", "เป้าหมาย ส.ค.", "เป้าหมาย ก.ย.", "เป้าหมาย ต.ค.", "เป้าหมาย พ.ย.", "เป้าหมาย ธ.ค."],
+    sumFields: []
+  },
+  // ─── กลุ่มที่ 6: สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า ─────────────
+  {
+    value: "ssr150",
+    label: "SSR150 — รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (สินค้าประเภททั่วไป)",
+    endpoint: "/api/v1/reports/ssr150",
+    headers: ["สถานะ", "บริษัท", "รหัสสินค้า", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "หน่วยนับ", "ทุนมาตรฐาน", "ทุนเฉลี่ย", "ราคาขาย", "คลังสินค้าหลัก"],
+    sumFields: []
+  },
+  {
+    value: "ssr151",
+    label: "SSR151 — รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (สินค้าประเภททรัพย์สิน)",
+    endpoint: "/api/v1/reports/ssr151",
+    headers: ["สถานะ", "บริษัท", "รหัสสินค้า", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "หน่วยนับ", "ทุนมาตรฐาน", "ทุนเฉลี่ย", "ราคาขาย", "คลังสินค้าหลัก"],
+    sumFields: []
+  },
+  // ─── กลุ่มที่ 7: สินค้าคงคลังต้นงวด ──────────────────────────────────────
   {
     value: "ssr170",
     label: "SSR170 — รายงานสินค้าคงเหลือต้นงวด",
@@ -86,7 +129,7 @@ const REPORT_TYPES: ReportConfig[] = [
     ],
     sumFields: []
   },
-  // ─── กลุ่มที่ 7: ชนิดงาน / Frame No. ────────────────────────────────────
+  // ─── กลุ่มที่ 8: ชนิดงาน / Frame No. ────────────────────────────────────
   {
     value: "ssr180",
     label: "SSR180 — รายงานรหัสและชื่อของชนิดงาน (Frame No.)",
@@ -94,7 +137,7 @@ const REPORT_TYPES: ReportConfig[] = [
     headers: ["สถานะ", "เลขเครื่อง/ตัวถัง", "รายละเอียดเครื่องยนต์ EN", "รายละเอียดเครื่องยนต์ TH", "ชื่อลูกค้า EN", "ชื่อลูกค้า TH", "รหัสลูกค้า", "บัญชี", "ลำดับ"],
     sumFields: []
   },
-  // ─── กลุ่มที่ 8: ความเคลื่อนไหว AR/AP ───────────────────────────────────
+  // ─── กลุ่มที่ 9: ความเคลื่อนไหว AR/AP ───────────────────────────────────
   {
     value: "ssr220",
     label: "SSR220 — รายงานความเคลื่อนไหวระบบลูกหนี้ (AR Outstanding)",
@@ -241,6 +284,7 @@ export function ReportsPageInner() {
           </>
         )
       case "ssr120":
+      case "ssr121":
         return (
           <>
             <TableCell className="font-mono font-semibold">{item.cust_no}</TableCell>
@@ -272,17 +316,22 @@ export function ReportsPageInner() {
           </>
         )
       case "ssr140":
+      case "ssr141":
+      case "ssr142":
         return (
           <>
-            <TableCell className="text-center">
-              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
-            </TableCell>
-            <TableCell className="font-mono font-semibold">{item.company}</TableCell>
-            <TableCell className="font-mono">{item.branch}</TableCell>
+            <TableCell className="font-mono font-semibold">{item.vend_no}</TableCell>
             <TableCell>{item.name_en || "—"}</TableCell>
             <TableCell>{item.name_th || "—"}</TableCell>
             <TableCell className="max-w-[150px] truncate text-muted-foreground">{item.address || "—"}</TableCell>
-            <TableCell className="font-mono text-center">{item.tax_id || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.region || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.area || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.amphoe || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.zip || "—"}</TableCell>
+            <TableCell className="font-mono text-center">{item.vend_type || "—"}</TableCell>
+            <TableCell className="text-center">
+              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
+            </TableCell>
           </>
         )
       case "ssr160":
@@ -297,6 +346,40 @@ export function ReportsPageInner() {
             <TableCell className="font-mono text-right">{item.val1 || "—"}</TableCell>
             <TableCell className="font-mono text-right">{item.val2 || "—"}</TableCell>
             <TableCell className="font-mono text-center text-muted-foreground">{item.abbr || "—"}</TableCell>
+          </>
+        )
+      case "ssr161":
+        return (
+          <>
+            <TableCell className="text-center">
+              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
+            </TableCell>
+            <TableCell className="font-mono">{item.company}</TableCell>
+            <TableCell className="font-mono">{item.branch}</TableCell>
+            <TableCell className="font-mono font-semibold">{item.cust_no}</TableCell>
+            <TableCell className="truncate max-w-[120px]">{item.cust_name || "—"}</TableCell>
+            <TableCell className="font-mono font-semibold text-primary">{item.product}</TableCell>
+            {(item.qty || []).map((q: number, idx: number) => (
+              <TableCell key={idx} className="font-mono text-right">{q || 0}</TableCell>
+            ))}
+          </>
+        )
+      case "ssr150":
+      case "ssr151":
+        return (
+          <>
+            <TableCell className="text-center">
+              <Badge variant="outline" className={item.status === "A" ? "bg-emerald-500/10 text-emerald-600 border-none" : "bg-slate-500/10 text-slate-500 border-none"}>{item.status || "—"}</Badge>
+            </TableCell>
+            <TableCell className="font-mono">{item.company}</TableCell>
+            <TableCell className="font-mono font-semibold text-primary">{item.item_no}</TableCell>
+            <TableCell>{item.thai_name || "—"}</TableCell>
+            <TableCell>{item.eng_name || "—"}</TableCell>
+            <TableCell className="text-center">{item.unit || "—"}</TableCell>
+            <TableCell className="font-mono text-right">{fmtAmt(item.std_cost)}</TableCell>
+            <TableCell className="font-mono text-right">{fmtAmt(item.avg_cost)}</TableCell>
+            <TableCell className="font-mono text-right">{fmtAmt(item.price)}</TableCell>
+            <TableCell className="font-mono text-center">{item.def_whs || "—"}</TableCell>
           </>
         )
       case "ssr170":

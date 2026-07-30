@@ -90,16 +90,25 @@ export function Sidebar() {
         { label: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",         href: "/setup1/ssm230",  badge: "SSM230" },
         // ── รายงาน (Menu.04) ──
         { label: "── รายงาน ──",                                                    href: "/setup1/reports",             badge: "" },
-        { label: "รายงานข้อมูลรหัสพื้นฐานของระบบ",                                href: "/setup1/reports?r=ssr110",    badge: "SSR110" },
-        { label: "รายงานรหัสและชื่อของลูกหนี้",                                    href: "/setup1/reports?r=ssr120",    badge: "SSR120" },
-        { label: "รายงานรหัสและชื่อของเจ้าหนี้",                                   href: "/setup1/reports?r=ssr140",    badge: "SSR140" },
-        { label: "รายงานรหัสและชื่อของสินค้า",                                     href: "/setup1/reports?r=ssr130",    badge: "SSR130" },
+        { label: "รายงานข้อมูลรหัสพื้นฐานของระบบ",                                  href: "/setup1/reports?r=ssr110",    badge: "SSR110" },
+        { label: "รายงานรหัสและชื่อของลูกหนี้",                                     href: "/setup1/reports?r=ssr120",    badge: "SSR120" },
+        { label: "  - เรียงตามรหัสลูกหนี้",                                         href: "/setup1/reports?r=ssr120",    badge: "SSR120" },
+        { label: "  - เรียงตามรหัสลูกหนี้และแผนก",                                   href: "/setup1/reports?r=ssr121",    badge: "SSR121" },
+        { label: "รายงานรหัสและชื่อของเจ้าหนี้",                                    href: "/setup1/reports?r=ssr140",    badge: "SSR140" },
+        { label: "  - เรียงตามรหัสเจ้าหนี้",                                        href: "/setup1/reports?r=ssr140",    badge: "SSR140" },
+        { label: "  - เรียงตามรหัสเจ้าหนี้และแผนก",                                  href: "/setup1/reports?r=ssr141",    badge: "SSR141" },
+        { label: "  - เรียงตามชื่อของเจ้าหนี้",                                     href: "/setup1/reports?r=ssr142",    badge: "SSR142" },
+        { label: "รายงานรหัสและชื่อของสินค้า",                                      href: "/setup1/reports?r=ssr130",    badge: "SSR130" },
         { label: "รายงานเป้าหมายของยอดขาย",                                         href: "/setup1/reports?r=ssr160",    badge: "SSR160" },
-        { label: "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",            href: "/setup1/reports?r=ssr150",    badge: "SSR150" },
-        { label: "รายงานสินค้าคงเหลือต้นงวด",                                      href: "/setup1/reports?r=ssr170",    badge: "SSR170" },
-        { label: "รายงานรหัสและชื่อของชนิดงาน",                                    href: "/setup1/reports?r=ssr180",    badge: "SSR180" },
-        { label: "รายงานความเคลื่อนไหวระบบลูกหนี้",                                href: "/setup1/reports?r=ssr210",    badge: "SSR210" },
-        { label: "รายงานความเคลื่อนไหวระบบเจ้าหนี้",                               href: "/setup1/reports?r=ssr230",    badge: "SSR230" },
+        { label: "  - เรียงตามรหัสสินค้า",                                          href: "/setup1/reports?r=ssr160",    badge: "SSR160" },
+        { label: "  - เรียงตามรหัสลูกค้าและรหัสสินค้า",                              href: "/setup1/reports?r=ssr161",    badge: "SSR161" },
+        { label: "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",              href: "/setup1/reports?r=ssr150",    badge: "SSR150" },
+        { label: "  - สินค้าประเภททั่วไป",                                         href: "/setup1/reports?r=ssr150",    badge: "SSR150" },
+        { label: "  - สินค้าประเภททรัพย์สิน",                                       href: "/setup1/reports?r=ssr151",    badge: "SSR151" },
+        { label: "รายงานสินค้าคงเหลือต้นงวด",                                       href: "/setup1/reports?r=ssr170",    badge: "SSR170" },
+        { label: "รายงานรหัสและชื่อของชนิดงาน",                                     href: "/setup1/reports?r=ssr180",    badge: "SSR180" },
+        { label: "รายงานความเคลื่อนไหวระบบลูกหนี้",                                 href: "/setup1/reports?r=ssr210",    badge: "SSR210" },
+        { label: "รายงานความเคลื่อนไหวระบบเจ้าหนี้",                                href: "/setup1/reports?r=ssr230",    badge: "SSR230" },
       ],
     },
 
@@ -777,12 +786,14 @@ export function Sidebar() {
                           {/* Items ใน group */}
                           {(!hasDivider || isSubExp) && group.items.map((child) => {
                             const isActive = isLinkActive(child.href)
+                            const isSubItem = child.label.trim().startsWith("-")
                             return (
                               <Link
                                 key={child.label}
                                 href={child.href || "#"}
                                 className={cn(
                                   "flex items-center justify-between px-2 py-1 rounded text-[11px] transition-colors group",
+                                  isSubItem ? "pl-5 text-slate-500 font-normal" : "",
                                   isActive
                                     ? "bg-red-600 text-white font-medium shadow-sm"
                                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"

@@ -186,7 +186,7 @@ def ssr110_export(
 
 # ── SSR120: รายละเอียดลูกหนี้ (BIKCM1) ──────────────────────────────────────
 
-@router.get("/ssr120", summary="SSR120 — รหัสและรายละเอียดลูกหนี้")
+@router.get("/ssr120", summary="SSR120 — รหัสและรายละเอียดลูกหนี้ (เรียงตามรหัสลูกหนี้)")
 def ssr120(
     status: str | None = Query(None),
     cust_type: str | None = Query(None),
@@ -199,7 +199,7 @@ def ssr120(
                "CURCM1","SHPCM1","SPRCM1"
         FROM iszdta."BIKCM1"
         WHERE 1=1 {where}
-        ORDER BY "CTPCM1","CNOCM1"
+        ORDER BY "CNOCM1"
     """
     conditions, params = [], {}
     if status:
@@ -211,9 +211,8 @@ def ssr120(
         params["s"] = f"%{search}%"
     where = ("AND " + " AND ".join(conditions)) if conditions else ""
     rows = db.execute(text(sql.format(where=where)), params).fetchall()
-    cols = [c for c in rows[0]._fields] if rows else []
     return {
-        "report": "SSR120", "title": "รายงานรหัสและรายละเอียดลูกหนี้",
+        "report": "SSR120", "title": "รายงานรหัสและรายละเอียดลูกหนี้ (เรียงตามรหัสลูกหนี้)",
         "total": len(rows),
         "data": [
             {
@@ -236,6 +235,60 @@ def ssr120_export(status: str | None = Query(None), cust_type: str | None = Quer
     headers = ["รหัสลูกค้า", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ผู้ทำเอกสาร", "สกุลเงิน", "วิธีจัดส่ง", "สถานะ"]
     rows = [[d["cust_no"], d["name_en"], d["name_th"], d["address1"], d["region"], d["area"], d["amphoe"], d["detailer"], d["currency"], d["ship"], d["status"]] for d in data]
     return excel_response(make_excel("SSR120 รายละเอียดลูกหนี้", headers, rows), f"SSR120_{ts()}.xlsx")
+
+
+# ── SSR121: รายละเอียดลูกหนี้ (BIKCM1+BIKAM3) ───────────────────────────────
+
+@router.get("/ssr121", summary="SSR121 — รหัสและรายละเอียดลูกหนี้ (เรียงตามรหัสลูกหนี้และแผนก)")
+def ssr121(
+    status: str | None = Query(None),
+    cust_type: str | None = Query(None),
+    search: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    sql = """
+        SELECT c."STSCM1", c."CNOCM1", c."ENMCM1", c."TNMCM1", c."TA1CM1", c."TA2CM1",
+               c."REGCM1", c."ARECM1", c."AMPCM1", c."CTPCM1", c."DTLCM1", c."CPSCM1",
+               c."CURCM1", c."SHPCM1"
+        FROM iszdta."BIKCM1" c
+        LEFT JOIN iszdta."BIKAM3" a ON c."CNOCM1" = a."CNOAM3"
+        WHERE 1=1 {where}
+        ORDER BY c."CNOCM1", c."DTLCM1"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('c."STSCM1" = :status'); params["status"] = status
+    if cust_type:
+        conditions.append('c."CTPCM1" ILIKE :ct'); params["ct"] = f"%{cust_type}%"
+    if search:
+        conditions.append('(c."CNOCM1" ILIKE :s OR c."ENMCM1" ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    return {
+        "report": "SSR121", "title": "รายงานรหัสและรายละเอียดลูกหนี้ (เรียงตามรหัสลูกหนี้และแผนก)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.STSCM1), "cust_no": s(r.CNOCM1),
+                "name_en": s(r.ENMCM1), "name_th": s(r.TNMCM1),
+                "address1": s(r.TA1CM1), "address2": s(r.TA2CM1),
+                "region": s(r.REGCM1), "area": s(r.ARECM1), "amphoe": s(r.AMPCM1),
+                "cust_type": s(r.CTPCM1), "detailer": s(r.DTLCM1),
+                "postal": s(r.CPSCM1), "currency": s(r.CURCM1),
+                "ship": s(r.SHPCM1),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr121/export", summary="SSR121 — Export Excel")
+def ssr121_export(status: str | None = Query(None), cust_type: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr121(status=status, cust_type=cust_type, search=search, db=db)["data"]
+    headers = ["รหัสลูกค้า", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ผู้ทำเอกสาร", "สกุลเงิน", "วิธีจัดส่ง", "สถานะ"]
+    rows = [[d["cust_no"], d["name_en"], d["name_th"], d["address1"], d["region"], d["area"], d["amphoe"], d["detailer"], d["currency"], d["ship"], d["status"]] for d in data]
+    return excel_response(make_excel("SSR121 รายละเอียดลูกหนี้", headers, rows), f"SSR121_{ts()}.xlsx")
 
 
 # ── SSR130: รายละเอียดสินค้า/วัตถุดิบ (BIKCDE: IT/IS/IM) ───────────────────
@@ -271,41 +324,147 @@ def ssr130_export(status: str | None = Query(None), search: str | None = Query(N
     return excel_response(make_excel("SSR130 รายละเอียดสินค้า", headers, rows), f"SSR130_{ts()}.xlsx")
 
 
-# ── SSR140: รายละเอียดเจ้าหนี้ (BIKCM3) ─────────────────────────────────────
+# ── SSR140: รายละเอียดเจ้าหนี้ (BIKVM1) ─────────────────────────────────────
 
-@router.get("/ssr140", summary="SSR140 — รหัสและรายละเอียดเจ้าหนี้")
+@router.get("/ssr140", summary="SSR140 — รหัสและรายละเอียดเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้)")
 def ssr140(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
     sql = """
-        SELECT "STSCM3","CMPCM3","BRNCM3","ENMCM3","TNMCM3","TA1CM3","TA2CM3","TIDCM3"
-        FROM iszdta."BIKCM3"
+        SELECT "STSVM1", "VNOVM1", "ENMVM1", "TNMVM1", "TA1VM1", "TA2VM1", "TA3VM1", "REGVM1", "AREVM1", "AMPVM1", "ZIPVM1", "VTPVM1"
+        FROM iszdta."BIKVM1"
         WHERE 1=1 {where}
-        ORDER BY "CMPCM3","BRNCM3","ENMCM3"
+        ORDER BY "VNOVM1"
     """
     conditions, params = [], {}
     if status:
-        conditions.append('"STSCM3" = :status'); params["status"] = status
+        conditions.append('"STSVM1" = :status'); params["status"] = status
     if search:
-        conditions.append('("ENMCM3" ILIKE :s OR "TNMCM3" ILIKE :s OR "TA1CM3" ILIKE :s)'); params["s"] = f"%{search}%"
+        conditions.append('("ENMVM1" ILIKE :s OR "TNMVM1" ILIKE :s OR "TA1VM1" ILIKE :s)'); params["s"] = f"%{search}%"
     where = ("AND " + " AND ".join(conditions)) if conditions else ""
     rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    
+    def get_addr(r):
+        return s(r.TA1VM1) + " " + s(r.TA2VM1) + " " + s(r.TA3VM1)
+        
     return {
-        "report": "SSR140", "title": "รายงานรหัสและรายละเอียดเจ้าหนี้",
+        "report": "SSR140", "title": "รายงานรหัสและรายละเอียดเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้)",
         "total": len(rows),
-        "data": [{"status":s(r.STSCM3),"company":s(r.CMPCM3),"branch":s(r.BRNCM3),"name_en":s(r.ENMCM3),"name_th":s(r.TNMCM3),"address":s(r.TA1CM3),"tax_id":s(r.TA2CM3)} for r in rows],
+        "data": [
+            {
+                "status": s(r.STSVM1), "vend_no": s(r.VNOVM1),
+                "name_en": s(r.ENMVM1), "name_th": s(r.TNMVM1),
+                "address": get_addr(r),
+                "region": s(r.REGVM1), "area": s(r.AREVM1),
+                "amphoe": s(r.AMPVM1), "zip": s(r.ZIPVM1),
+                "vend_type": s(r.VTPVM1)
+            }
+            for r in rows
+        ],
     }
 
 
 @router.get("/ssr140/export")
 def ssr140_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
     data = ssr140(status=status, search=search, db=db)["data"]
-    headers = ["สถานะ", "บริษัท", "สาขา", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "เลขภาษี"]
-    rows = [[d["status"],d["company"],d["branch"],d["name_en"],d["name_th"],d["address"],d["tax_id"]] for d in data]
+    headers = ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"]
+    rows = [[d["vend_no"], d["name_en"], d["name_th"], d["address"], d["region"], d["area"], d["amphoe"], d["zip"], d["vend_type"], d["status"]] for d in data]
     return excel_response(make_excel("SSR140 รายละเอียดเจ้าหนี้", headers, rows), f"SSR140_{ts()}.xlsx")
 
 
-# ── SSR160: เป้าหมายขาย (BIKCDE: QS) ────────────────────────────────────────
+# ── SSR141: รายละเอียดเจ้าหนี้ (BIKVM1+BIKYM3) ───────────────────────────────
 
-@router.get("/ssr160", summary="SSR160 — เป้าหมายขายระบบวิเคราะห์การขาย")
+@router.get("/ssr141", summary="SSR141 — รหัสและรายละเอียดเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้และแผนก)")
+def ssr141(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    sql = """
+        SELECT m1."STSVM1", m1."VNOVM1", m1."ENMVM1", m1."TNMVM1", m1."TA1VM1", m1."TA2VM1", m1."TA3VM1",
+               m1."REGVM1", m1."AREVM1", m1."AMPVM1", m1."ZIPVM1", m1."VTPVM1"
+        FROM iszdta."BIKYM3" ym3
+        LEFT JOIN iszdta."BIKVM1" m1 ON ym3."VNOYM3" = m1."VNOVM1"
+        WHERE 1=1 {where}
+        ORDER BY ym3."VNOYM3", ym3."ACCYM3"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('m1."STSVM1" = :status'); params["status"] = status
+    if search:
+        conditions.append('(m1."ENMVM1" ILIKE :s OR m1."TNMVM1" ILIKE :s OR m1."TA1VM1" ILIKE :s)'); params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    
+    def get_addr(r):
+        return s(r.TA1VM1) + " " + s(r.TA2VM1) + " " + s(r.TA3VM1)
+        
+    return {
+        "report": "SSR141", "title": "รายงานรหัสและรายละเอียดเจ้าหนี้ (เรียงตามรหัสเจ้าหนี้และแผนก)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.STSVM1), "vend_no": s(r.VNOVM1),
+                "name_en": s(r.ENMVM1), "name_th": s(r.TNMVM1),
+                "address": get_addr(r),
+                "region": s(r.REGVM1), "area": s(r.AREVM1),
+                "amphoe": s(r.AMPVM1), "zip": s(r.ZIPVM1),
+                "vend_type": s(r.VTPVM1)
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr141/export")
+def ssr141_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr141(status=status, search=search, db=db)["data"]
+    headers = ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"]
+    rows = [[d["vend_no"], d["name_en"], d["name_th"], d["address"], d["region"], d["area"], d["amphoe"], d["zip"], d["vend_type"], d["status"]] for d in data]
+    return excel_response(make_excel("SSR141 รายละเอียดเจ้าหนี้", headers, rows), f"SSR141_{ts()}.xlsx")
+
+
+# ── SSR142: รายละเอียดเจ้าหนี้ (BIKVM1) ─────────────────────────────────────
+
+@router.get("/ssr142", summary="SSR142 — รหัสและรายละเอียดเจ้าหนี้ (เรียงตามชื่อของเจ้าหนี้)")
+def ssr142(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    sql = """
+        SELECT "STSVM1", "VNOVM1", "ENMVM1", "TNMVM1", "TA1VM1", "TA2VM1", "TA3VM1", "REGVM1", "AREVM1", "AMPVM1", "ZIPVM1", "VTPVM1"
+        FROM iszdta."BIKVM1"
+        WHERE 1=1 {where}
+        ORDER BY "TNMVM1", "VNOVM1"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('"STSVM1" = :status'); params["status"] = status
+    if search:
+        conditions.append('("ENMVM1" ILIKE :s OR "TNMVM1" ILIKE :s OR "TA1VM1" ILIKE :s)'); params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    
+    def get_addr(r):
+        return s(r.TA1VM1) + " " + s(r.TA2VM1) + " " + s(r.TA3VM1)
+        
+    return {
+        "report": "SSR142", "title": "รายงานรหัสและรายละเอียดเจ้าหนี้ (เรียงตามชื่อของเจ้าหนี้)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.STSVM1), "vend_no": s(r.VNOVM1),
+                "name_en": s(r.ENMVM1), "name_th": s(r.TNMVM1),
+                "address": get_addr(r),
+                "region": s(r.REGVM1), "area": s(r.AREVM1),
+                "amphoe": s(r.AMPVM1), "zip": s(r.ZIPVM1),
+                "vend_type": s(r.VTPVM1)
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr142/export")
+def ssr142_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr142(status=status, search=search, db=db)["data"]
+    headers = ["รหัสผู้ขาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "ที่อยู่", "ภาค", "เขต", "อำเภอ/จังหวัด", "ไปรษณีย์", "ประเภทผู้ขาย", "สถานะ"]
+    rows = [[d["vend_no"], d["name_en"], d["name_th"], d["address"], d["region"], d["area"], d["amphoe"], d["zip"], d["vend_type"], d["status"]] for d in data]
+    return excel_response(make_excel("SSR142 รายละเอียดเจ้าหนี้", headers, rows), f"SSR142_{ts()}.xlsx")
+
+
+@router.get("/ssr160", summary="SSR160 — เป้าหมายขายระบบวิเคราะห์การขาย (เรียงตามรหัสสินค้า)")
 def ssr160(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
     sql = """
         SELECT "STSCDE","CIDCDE","CNOCDE","ENMCDE","TNMCDE","VA1CDE","VA2CDE","ABBCDE"
@@ -322,7 +481,7 @@ def ssr160(status: str | None = Query(None), search: str | None = Query(None), d
     where = ("AND " + " AND ".join(conditions)) if conditions else ""
     rows = db.execute(text(sql.format(where=where)), params).fetchall()
     return {
-        "report": "SSR160", "title": "รายงานเป้าหมายขายระบบวิเคราะห์การขาย",
+        "report": "SSR160", "title": "รายงานเป้าหมายขายระบบวิเคราะห์การขาย (เรียงตามรหัสสินค้า)",
         "total": len(rows),
         "data": [{"status":s(r.STSCDE),"code":s(r.CNOCDE),"name_en":s(r.ENMCDE),"name_th":s(r.TNMCDE),"val1":s(r.VA1CDE),"val2":s(r.VA2CDE),"abbr":s(r.ABBCDE)} for r in rows],
     }
@@ -334,6 +493,50 @@ def ssr160_export(status: str | None = Query(None), search: str | None = Query(N
     headers = ["สถานะ", "รหัสเป้าหมาย", "ชื่อภาษาอังกฤษ", "ชื่อภาษาไทย", "มูลค่าเป้าหมาย 1", "มูลค่าเป้าหมาย 2", "อักษรย่อ"]
     rows = [[d["status"],d["code"],d["name_en"],d["name_th"],d["val1"],d["val2"],d["abbr"]] for d in data]
     return excel_response(make_excel("SSR160 เป้าหมายขาย", headers, rows), f"SSR160_{ts()}.xlsx")
+
+
+# ── SSR161: เป้าหมายขาย (BIKBG2+BIKCM1) ─────────────────────────────────────
+
+@router.get("/ssr161", summary="SSR161 — เป้าหมายขายระบบวิเคราะห์การขาย (เรียงตามรหัสลูกค้าและรหัสสินค้า)")
+def ssr161(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    sql = """
+        SELECT g."STSBG2", g."CMPBG2", g."BRNBG2", g."PRDBG2", g."CNOBG2", c."TNMCM1",
+               g."Q01BG2", g."Q02BG2", g."Q03BG2", g."Q04BG2", g."Q05BG2", g."Q06BG2",
+               g."Q07BG2", g."Q08BG2", g."Q09BG2", g."Q10BG2", g."Q11BG2", g."Q12BG2"
+        FROM iszdta."BIKBG2" g
+        LEFT JOIN iszdta."BIKCM1" c ON g."CNOBG2" = c."CNOCM1"
+        WHERE 1=1 {where}
+        ORDER BY g."CNOBG2", g."PRDBG2"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('g."STSBG2" = :status'); params["status"] = status
+    if search:
+        conditions.append('(g."CNOBG2" ILIKE :s OR g."PRDBG2" ILIKE :s OR c."TNMCM1" ILIKE :s)'); params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    
+    return {
+        "report": "SSR161", "title": "รายงานเป้าหมายขายระบบวิเคราะห์การขาย (เรียงตามรหัสลูกค้าและรหัสสินค้า)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.STSBG2), "company": s(r.CMPBG2), "branch": s(r.BRNBG2),
+                "cust_no": s(r.CNOBG2), "cust_name": s(r.TNMCM1), "product": s(r.PRDBG2),
+                "qty": [int(getattr(r, f"Q{str(m).zfill(2)}BG2", 0) or 0) for m in range(1, 13)]
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr161/export")
+def ssr161_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr161(status=status, search=search, db=db)["data"]
+    months = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."]
+    headers = ["สถานะ", "บริษัท", "สาขา", "รหัสลูกค้า", "ชื่อลูกค้า", "รหัสสินค้า"] + [f"เป้าหมาย {m}" for m in months]
+    rows = [[d["status"], d["company"], d["branch"], d["cust_no"], d["cust_name"], d["product"]] + d["qty"] for d in data]
+    return excel_response(make_excel("SSR161 เป้าหมายขายแยกตามสินค้าลูกค้า", headers, rows), f"SSR161_{ts()}.xlsx")
 
 
 # ── SSR170: มูลค่าเริ่มต้นสินค้าคงคลัง (BIKBG1) ─────────────────────────────
@@ -658,4 +861,86 @@ def ssr240_export(
              d["doc_type"],d["orig_amt"],d["balance"],
              d["doc_date"],d["due_date"],d["dep_code"],d["vend_type"],d["po_no"],d["chassis_no"]] for d in data]
     return excel_response(make_excel("SSR240 ยอดค้างชำระเจ้าหนี้", headers, rows), f"SSR240_{ts()}.xlsx")
+
+
+# ── SSR150: สินค้าและวัตถุดิบคงเหลือ (ทั่วไป) ───────────────────────────────
+
+@router.get("/ssr150", summary="SSR150 — สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ทั่วไป)")
+def ssr150(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    sql = """
+        SELECT "status", "company", "item_no", "thai_name_line1", "eng_name_line1", "unit_name_th1", "std_cost1", "avg_cost1", "price1", "def_whs"
+        FROM iszdta.setup_products
+        WHERE cal_depreciation = 'N' {where}
+        ORDER BY "item_no"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('"status" = :status'); params["status"] = status
+    if search:
+        conditions.append('("item_no" ILIKE :s OR "thai_name_line1" ILIKE :s OR "eng_name_line1" ILIKE :s)'); params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    return {
+        "report": "SSR150", "title": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (สินค้าประเภททั่วไป)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.status), "company": s(r.company), "item_no": s(r.item_no),
+                "thai_name": s(r.thai_name_line1), "eng_name": s(r.eng_name_line1),
+                "unit": s(r.unit_name_th1), "std_cost": float(r.std_cost1 or 0),
+                "avg_cost": float(r.avg_cost1 or 0), "price": float(r.price1 or 0),
+                "def_whs": s(r.def_whs)
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr150/export")
+def ssr150_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr150(status=status, search=search, db=db)["data"]
+    headers = ["สถานะ", "บริษัท", "รหัสสินค้า", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "หน่วยนับ", "ทุนมาตรฐาน", "ทุนเฉลี่ย", "ราคาขาย", "คลังสินค้าหลัก"]
+    rows = [[d["status"], d["company"], d["item_no"], d["thai_name"], d["eng_name"], d["unit"], d["std_cost"], d["avg_cost"], d["price"], d["def_whs"]] for d in data]
+    return excel_response(make_excel("SSR150 สินค้าทั่วไปคงเหลือเพื่อตรวจนับ", headers, rows), f"SSR150_{ts()}.xlsx")
+
+
+# ── SSR151: สินค้าและวัตถุดิบคงเหลือ (ทรัพย์สิน) ─────────────────────────────
+
+@router.get("/ssr151", summary="SSR151 — สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ทรัพย์สิน)")
+def ssr151(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    sql = """
+        SELECT "status", "company", "item_no", "thai_name_line1", "eng_name_line1", "unit_name_th1", "std_cost1", "avg_cost1", "price1", "def_whs"
+        FROM iszdta.setup_products
+        WHERE cal_depreciation = 'Y' {where}
+        ORDER BY "item_no"
+    """
+    conditions, params = [], {}
+    if status:
+        conditions.append('"status" = :status'); params["status"] = status
+    if search:
+        conditions.append('("item_no" ILIKE :s OR "thai_name_line1" ILIKE :s OR "eng_name_line1" ILIKE :s)'); params["s"] = f"%{search}%"
+    where = ("AND " + " AND ".join(conditions)) if conditions else ""
+    rows = db.execute(text(sql.format(where=where)), params).fetchall()
+    return {
+        "report": "SSR151", "title": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (สินค้าประเภททรัพย์สิน)",
+        "total": len(rows),
+        "data": [
+            {
+                "status": s(r.status), "company": s(r.company), "item_no": s(r.item_no),
+                "thai_name": s(r.thai_name_line1), "eng_name": s(r.eng_name_line1),
+                "unit": s(r.unit_name_th1), "std_cost": float(r.std_cost1 or 0),
+                "avg_cost": float(r.avg_cost1 or 0), "price": float(r.price1 or 0),
+                "def_whs": s(r.def_whs)
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/ssr151/export")
+def ssr151_export(status: str | None = Query(None), search: str | None = Query(None), db: Session = Depends(get_db)):
+    data = ssr151(status=status, search=search, db=db)["data"]
+    headers = ["สถานะ", "บริษัท", "รหัสสินค้า", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "หน่วยนับ", "ทุนมาตรฐาน", "ทุนเฉลี่ย", "ราคาขาย", "คลังสินค้าหลัก"]
+    rows = [[d["status"], d["company"], d["item_no"], d["thai_name"], d["eng_name"], d["unit"], d["std_cost"], d["avg_cost"], d["price"], d["def_whs"]] for d in data]
+    return excel_response(make_excel("SSR151 สินค้าทรัพย์สินคงเหลือเพื่อตรวจนับ", headers, rows), f"SSR151_{ts()}.xlsx")
 
