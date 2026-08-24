@@ -35,8 +35,10 @@
 
 ```
 ขั้นที่ 1 — อ่าน RPG/DSPF source ของหน้านั้น
-  สำหรับ Setup1 (SSM*): as400/iszlib_source/SETSRC_members/[SSMxxx].src  ← RPGLE (ใหม่ ถูกต้อง)
-  สำหรับหน้าอื่นๆ:      as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
+  Library หลัก: as400/iszlib_source/  (เทียบเท่า Library ISZLIB รวมทุกระบบใน AS/400)
+  แยกโฟลเดอร์ตามระบบย่อย (1 ระบบ = 1 โฟลเดอร์ / Attribute PF-SRC):
+    - ระบบ Setup1 (SETSRC): as400/iszlib_source/SETSRC/[SSMxxx].src (RPGLE/DSPF)
+    - ระบบอื่นๆ ([XXXSRC]):  as400/iszlib_source/[XXXSRC]/[MEMBER].src (เช่น APSRC, ARSRC, CARSRC รวม 20 ระบบ)
   ⛔ ห้ามอ่าน RPGSRC — เป็น RPG/III (เก่า ไม่ใช่ version ที่ใช้งานจริง)
   สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Format, SFL fields, Function Keys
 
@@ -59,14 +61,14 @@
 | `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA (auto-generated) | ภาพรวม schema ทั้งหมด |
 | `as400/iszdta/[TABLE].schema.json` | โครงสร้าง field จาก AS/400 พร้อม PostgreSQL type mapping | Field types จริงของแต่ละตาราง |
 | `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
-| **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE source ของ Setup1 ทุกโปรแกรม (SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
-| `as400/iszlib_source/APSRC/APSRC_ALL.src` | DSPF หน้าจอเจ้าหนี้ (APQ110) | Layout หน้า Creditors |
-| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | DSPF หน้าจอลูกหนี้ | Layout หน้า Debtors |
-| `as400/iszlib_source/DOCSRC/DOCSRC_ALL.src` | DSPF หน้าจอเอกสาร | Layout หน้า Documents |
-| `as400/iszlib_source/KBSRC1/KBSRC1_ALL.src` | DSPF สมุดบัญชี/stock | Layout หน้า Ledger/Stock |
-| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | DSPF ทะเบียนต่างๆ | Layout หน้า Registry |
-| `as400/iszlib_source/QTASRC/QTASRC_ALL.src` | DSPF quota/การขาย | Layout หน้า Sales |
-| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | DSPF ยานพาหนะ | Layout หน้า Vehicle |
+| **`as400/iszlib_source/SETSRC/[SSMxxx].src`** | **RPGLE/DSPF source ของ Setup1 ทุกโปรแกรม (SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
+| `as400/iszlib_source/APSRC/[MEMBER].src` | Source/DSPF หน้าจอเจ้าหนี้ (APQ110) | Layout หน้า Creditors |
+| `as400/iszlib_source/ARSRC/[MEMBER].src` | Source/DSPF หน้าจอลูกหนี้ | Layout หน้า Debtors |
+| `as400/iszlib_source/DOCSRC/[MEMBER].src` | Source/DSPF หน้าจอเอกสาร | Layout หน้า Documents |
+| `as400/iszlib_source/KBSRC1/[MEMBER].src` | Source/DSPF สมุดบัญชี/stock | Layout หน้า Ledger/Stock |
+| `as400/iszlib_source/REGSRC/[MEMBER].src` | Source/DSPF ทะเบียนต่างๆ | Layout หน้า Registry |
+| `as400/iszlib_source/QTASRC/[MEMBER].src` | Source/DSPF quota/การขาย | Layout หน้า Sales |
+| `as400/iszlib_source/CARSRC/[MEMBER].src` | Source/DSPF ยานพาหนะ | Layout หน้า Vehicle |
 | `as400/prtf/*.prtf` | Print File layouts | Layout รายงาน (Report) |
 | `document_text.txt` | OCR จากหน้าจอ AS/400 (label ภาษาไทย) | ชื่อ label ภาษาไทย, ลำดับ buttons |
 | `all_main_codes_details.txt` | รหัสหลัก-รหัสย่อยทั้งหมด | Main Codes / Sub Codes reference |
