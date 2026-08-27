@@ -698,7 +698,7 @@ export default function SSM210Page() {
               onClick={handleSave}
               disabled={saving}
             >
-              F1 — Process Advance Amt.Bal
+              บันทึก (F1)
             </Button>
           )}
 
@@ -708,7 +708,7 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3"
             onClick={resetForm}
           >
-            F4 — Cancel Document No.
+            ยกเลิก (F4)
           </Button>
 
           <Button

@@ -355,9 +355,10 @@ export default function SSM220Page() {
               </Button>
             </div>
 
-            <div className="border-t pt-3 text-[11px] text-muted-foreground grid grid-cols-2 gap-1">
-              <div><span className="text-rose-500 font-bold mr-2">F3</span>: End Of Job</div>
-              <div><span className="text-amber-500 font-bold mr-2">F2</span>: Search Company Code</div>
+            <div className="border-t pt-3 flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+                ออก (F3)
+              </Button>
             </div>
           </div>
         </div>
@@ -593,17 +594,17 @@ export default function SSM220Page() {
               className="h-6 text-[10px] px-3"
               onClick={() => isConfirm ? setScreenStep("form") : setScreenStep("list")}
             >
-              F12 — {isConfirm ? "Return To Edit Input Data" : "Return To Select New Option"}
+              {isConfirm ? "แก้ไข (F12)" : "เลือกใหม่ (F12)"}
             </Button>
 
             <div className="flex-1" />
 
             <Button
-              variant="ghost" size="sm"
-              className="h-6 text-[10px] px-3 text-muted-foreground"
+              variant="outline" size="sm"
+              className="h-6 text-[10px] px-3"
               onClick={() => router.push("/setup1")}
             >
-              F3 — End Of Job
+              ออก (F3)
             </Button>
           </div>
         </div>
@@ -778,14 +779,14 @@ export default function SSM220Page() {
       <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
         <div className="flex items-center gap-2 text-[10px]">
           <Button size="sm" className="h-6 text-[10px] px-3" onClick={openAdd}>
-            <Plus className="h-3 w-3 mr-1" />F1 — เพิ่มข้อมูล
+            <Plus className="h-3 w-3 mr-1" />เพิ่ม (F1)
           </Button>
           <Button
             variant="outline" size="sm" className="h-6 text-[10px] px-3"
             onClick={() => selected && openEdit(selected)}
             disabled={!selected}
           >
-            <Pencil className="h-3 w-3 mr-1" />F5 — แก้ไข
+            <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
           </Button>
           <Button
             variant="outline" size="sm" className="h-6 text-[10px] px-3 text-destructive border-destructive/30"
@@ -798,16 +799,16 @@ export default function SSM220Page() {
             variant="outline" size="sm" className="h-6 text-[10px] px-3"
             onClick={() => setScreenStep("filter")}
           >
-            F12 — Return To Company Code
+            กลับตั้งค่า (F12)
           </Button>
 
           <div className="flex-1" />
 
           <Button
-            variant="ghost" size="sm" className="h-6 text-[10px] px-3 text-muted-foreground"
+            variant="outline" size="sm" className="h-6 text-[10px] px-3"
             onClick={() => router.push("/setup1")}
           >
-            F3 — End Of Job
+            ออก (F3)
           </Button>
         </div>
       </div>

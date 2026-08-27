@@ -1,138 +1,138 @@
-# AGENTS.md - Accounting & Production Web Redesign & Modernization
+﻿# AGENTS.md - Accounting & Production Web Redesign & Modernization
 
-## ภาพรวมโปรเจ็ค
-เราสร้างใหม่และออกแบบ UI ใหม่ให้กับระบบบัญชีและการผลิตของบริษัท โดยมีต้นแบบมาจาก **IBM AS/400 (iSeries)** โดยตรง
+## เธ เธฒเธเธฃเธงเธกเนเธเธฃเน€เธเนเธ
+เน€เธฃเธฒเธชเธฃเนเธฒเธเนเธซเธกเนเนเธฅเธฐเธญเธญเธเนเธเธ UI เนเธซเธกเนเนเธซเนเธเธฑเธเธฃเธฐเธเธเธเธฑเธเธเธตเนเธฅเธฐเธเธฒเธฃเธเธฅเธดเธ•เธเธญเธเธเธฃเธดเธฉเธฑเธ— เนเธ”เธขเธกเธตเธ•เนเธเนเธเธเธกเธฒเธเธฒเธ **IBM AS/400 (iSeries)** เนเธ”เธขเธ•เธฃเธ
 
-ภารกิจหลักของ AI Agent คือ **คัดลอก Business Logic, Workflow, และ Form Fields จาก AS/400 ต้นฉบับ มาสร้าง UI ใหม่ที่สวยงาม ทันสมัย** บน Next.js + FastAPI + PostgreSQL
-
----
-
-## 🚨 กฎเหล็ก — อ่านก่อนทำทุกอย่าง ห้ามข้าม
-
-### 1. AS/400 = READ-ONLY เท่านั้น
-- ห้ามเขียน ห้ามแก้ไข ห้าม INSERT / UPDATE / DELETE ไปที่ AS/400 **เด็ดขาด**
-- AS/400 คือ **blueprint** — ดูอย่างเดียว แล้วสร้างใหม่ใน PostgreSQL + Next.js
-
-### 2. ทุก Field, Column, Layout ต้องมาจาก AS/400 เท่านั้น
-- **ก่อนทำหน้าไหน** ต้องอ่าน DSPF source หรือ schema ของหน้านั้นก่อนเสมอ
-- ห้ามเพิ่ม field ที่ไม่มีใน AS/400 DSPF / schema
-- ห้ามใช้ชื่อ column / label ที่ไม่ตรงกับ AS/400 ต้นฉบับ
-- ห้ามเพิ่ม button / tab ที่ไม่มีใน AS/400 Function Keys
-
-### 3. ไม่มี Firebird / PC เดิมในโปรเจ็คนี้อีกต่อไป
-- ไฟล์ `ERP_DB.FDB`, `LOGDB.FDB` ถูกลบออกไปแล้ว — **ห้าม reference ทุกกรณี**
-- `db_schema.txt` (Firebird schema) ถูกลบแล้ว — **ห้ามใช้**
-- ตารางเก่าใน `public` schema ของ PostgreSQL (17 ตาราง เช่น `setup_vendors`, `setup_codes`) — **ห้าม reference ห้าม JOIN ห้าม query** ทิ้งไว้ให้เฉยๆ อย่าแตะ
-- **ข้อมูลทั้งหมดต้อง query จาก `iszdta` schema เท่านั้น**
-
-### 4. ฐานข้อมูลใหม่ = PostgreSQL schema `iszdta`
-- ข้อมูลทั้งหมด migrate มาจาก AS/400 library `ISZDTA1`
-- schema `iszdta` คือแหล่งข้อมูลเดียวของโปรแกรม
+เธ เธฒเธฃเธเธดเธเธซเธฅเธฑเธเธเธญเธ AI Agent เธเธทเธญ **เธเธฑเธ”เธฅเธญเธ Business Logic, Workflow, เนเธฅเธฐ Form Fields เธเธฒเธ AS/400 เธ•เนเธเธเธเธฑเธ เธกเธฒเธชเธฃเนเธฒเธ UI เนเธซเธกเนเธ—เธตเนเธชเธงเธขเธเธฒเธก เธ—เธฑเธเธชเธกเธฑเธข** เธเธ Next.js + FastAPI + PostgreSQL
 
 ---
 
-## 📋 ขั้นตอนบังคับก่อนทำทุกหน้า
+## ๐จ เธเธเน€เธซเธฅเนเธ โ€” เธญเนเธฒเธเธเนเธญเธเธ—เธณเธ—เธธเธเธญเธขเนเธฒเธ เธซเนเธฒเธกเธเนเธฒเธก
+
+### 1. AS/400 = READ-ONLY เน€เธ—เนเธฒเธเธฑเนเธ
+- เธซเนเธฒเธกเน€เธเธตเธขเธ เธซเนเธฒเธกเนเธเนเนเธ เธซเนเธฒเธก INSERT / UPDATE / DELETE เนเธเธ—เธตเน AS/400 **เน€เธ”เนเธ”เธเธฒเธ”**
+- AS/400 เธเธทเธญ **blueprint** โ€” เธ”เธนเธญเธขเนเธฒเธเน€เธ”เธตเธขเธง เนเธฅเนเธงเธชเธฃเนเธฒเธเนเธซเธกเนเนเธ PostgreSQL + Next.js
+
+### 2. เธ—เธธเธ Field, Column, Layout เธ•เนเธญเธเธกเธฒเธเธฒเธ AS/400 เน€เธ—เนเธฒเธเธฑเนเธ
+- **เธเนเธญเธเธ—เธณเธซเธเนเธฒเนเธซเธ** เธ•เนเธญเธเธญเนเธฒเธ DSPF source เธซเธฃเธทเธญ schema เธเธญเธเธซเธเนเธฒเธเธฑเนเธเธเนเธญเธเน€เธชเธกเธญ
+- เธซเนเธฒเธกเน€เธเธดเนเธก field เธ—เธตเนเนเธกเนเธกเธตเนเธ AS/400 DSPF / schema
+- เธซเนเธฒเธกเนเธเนเธเธทเนเธญ column / label เธ—เธตเนเนเธกเนเธ•เธฃเธเธเธฑเธ AS/400 เธ•เนเธเธเธเธฑเธ
+- เธซเนเธฒเธกเน€เธเธดเนเธก button / tab เธ—เธตเนเนเธกเนเธกเธตเนเธ AS/400 Function Keys
+
+### 3. เนเธกเนเธกเธต Firebird / PC เน€เธ”เธดเธกเนเธเนเธเธฃเน€เธเนเธเธเธตเนเธญเธตเธเธ•เนเธญเนเธ
+- เนเธเธฅเน `ERP_DB.FDB`, `LOGDB.FDB` เธ–เธนเธเธฅเธเธญเธญเธเนเธเนเธฅเนเธง โ€” **เธซเนเธฒเธก reference เธ—เธธเธเธเธฃเธ“เธต**
+- `db_schema.txt` (Firebird schema) เธ–เธนเธเธฅเธเนเธฅเนเธง โ€” **เธซเนเธฒเธกเนเธเน**
+- เธ•เธฒเธฃเธฒเธเน€เธเนเธฒเนเธ `public` schema เธเธญเธ PostgreSQL (17 เธ•เธฒเธฃเธฒเธ เน€เธเนเธ `setup_vendors`, `setup_codes`) โ€” **เธซเนเธฒเธก reference เธซเนเธฒเธก JOIN เธซเนเธฒเธก query** เธ—เธดเนเธเนเธงเนเนเธซเนเน€เธเธขเน เธญเธขเนเธฒเนเธ•เธฐ
+- **เธเนเธญเธกเธนเธฅเธ—เธฑเนเธเธซเธกเธ”เธ•เนเธญเธ query เธเธฒเธ `iszdta` schema เน€เธ—เนเธฒเธเธฑเนเธ**
+
+### 4. เธเธฒเธเธเนเธญเธกเธนเธฅเนเธซเธกเน = PostgreSQL schema `iszdta`
+- เธเนเธญเธกเธนเธฅเธ—เธฑเนเธเธซเธกเธ” migrate เธกเธฒเธเธฒเธ AS/400 library `ISZDTA1`
+- schema `iszdta` เธเธทเธญเนเธซเธฅเนเธเธเนเธญเธกเธนเธฅเน€เธ”เธตเธขเธงเธเธญเธเนเธเธฃเนเธเธฃเธก
+
+---
+
+## ๐“ เธเธฑเนเธเธ•เธญเธเธเธฑเธเธเธฑเธเธเนเธญเธเธ—เธณเธ—เธธเธเธซเธเนเธฒ
 
 ```
-ขั้นที่ 1 — อ่าน RPG/DSPF source ของหน้านั้น
-  Library หลัก: as400/iszlib_source/  (เทียบเท่า Library ISZLIB รวมทุกระบบใน AS/400)
-  โครงสร้างโฟลเดอร์บน PC (ตรวจสอบแล้ว):
-    - ระบบ Setup1 (SETSRC) → ไฟล์แยก member: as400/iszlib_source/SETSRC_members/[SSMxxx].src  (119 ไฟล์ เช่น SSM110.src, SSR110.src)
-                            → bundle รวม:      as400/iszlib_source/SETSRC/SETSRC_ALL.src
-    - ระบบอื่นๆ ([XXXSRC]) → bundle รวมทุก member: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
-                              รวม 20 ระบบจาก Library ISZLIB ได้แก่:
+เธเธฑเนเธเธ—เธตเน 1 โ€” เธญเนเธฒเธ RPG/DSPF source เธเธญเธเธซเธเนเธฒเธเธฑเนเธ
+  Library เธซเธฅเธฑเธ: as400/iszlib_source/  (เน€เธ—เธตเธขเธเน€เธ—เนเธฒ Library ISZLIB เธฃเธงเธกเธ—เธธเธเธฃเธฐเธเธเนเธ AS/400)
+  เนเธเธฃเธเธชเธฃเนเธฒเธเนเธเธฅเน€เธ”เธญเธฃเนเธเธ PC (เธ•เธฃเธงเธเธชเธญเธเนเธฅเนเธง):
+    - เธฃเธฐเธเธ Setup1 (SETSRC) โ’ เนเธเธฅเนเนเธขเธ member: as400/iszlib_source/SETSRC_members/[SSMxxx].src  (119 เนเธเธฅเน เน€เธเนเธ SSM110.src, SSR110.src)
+                            โ’ bundle เธฃเธงเธก:      as400/iszlib_source/SETSRC/SETSRC_ALL.src
+    - เธฃเธฐเธเธเธญเธทเนเธเน ([XXXSRC]) โ’ bundle เธฃเธงเธกเธ—เธธเธ member: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
+                              เธฃเธงเธก 20 เธฃเธฐเธเธเธเธฒเธ Library ISZLIB เนเธ”เนเนเธเน:
                               APSRC, ARSRC, AUTSRC, CARSRC, CUSSRC, DAYSRC,
                               GLSRC, IDEASRC, INVSRC, KBSRC, MONSRC, PAYSRC,
                               PMTSRC, PURSRC, RECSRC, REDSRC, REGSRC,
                               SALSRC, SERVSRC, SETSRC
-  ⛔ ห้ามอ่าน RPGSRC / ROUTSRC / QCLSRC / MNUSRC / REFSRC — เป็น utility/reference ไม่ใช่ระบบงาน
-  สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Format, SFL fields, Function Keys
+  โ” เธซเนเธฒเธกเธญเนเธฒเธ RPGSRC / ROUTSRC / QCLSRC / MNUSRC / REFSRC โ€” เน€เธเนเธ utility/reference เนเธกเนเนเธเนเธฃเธฐเธเธเธเธฒเธ
+  เธชเธเธฑเธ”: F-specs (เธ•เธฒเธฃเธฒเธเธ—เธตเนเธญเนเธฒเธ/เน€เธเธตเธขเธ), D-specs, Record Format, SFL fields, Function Keys
 
-ขั้นที่ 2 — อ่าน Schema ของตารางที่เกี่ยวข้อง
-  ไฟล์อยู่ที่: as400/iszdta/[TABLENAME].schema.json
-  ตรวจสอบ: field names จริง (AS/400), field types, field lengths
+เธเธฑเนเธเธ—เธตเน 2 โ€” เธญเนเธฒเธ Schema เธเธญเธเธ•เธฒเธฃเธฒเธเธ—เธตเนเน€เธเธตเนเธขเธงเธเนเธญเธ
+  เนเธเธฅเนเธญเธขเธนเนเธ—เธตเน: as400/iszdta/[TABLENAME].schema.json
+  เธ•เธฃเธงเธเธชเธญเธ: field names เธเธฃเธดเธ (AS/400), field types, field lengths
 
-ขั้นที่ 3 — เทียบกับ document_text.txt และ as400_schema.txt
-  ตรวจสอบ: label ภาษาไทยที่ถูกต้อง, ลำดับ fields, ลำดับ buttons
+เธเธฑเนเธเธ—เธตเน 3 โ€” เน€เธ—เธตเธขเธเธเธฑเธ document_text.txt เนเธฅเธฐ as400_schema.txt
+  เธ•เธฃเธงเธเธชเธญเธ: label เธ เธฒเธฉเธฒเนเธ—เธขเธ—เธตเนเธ–เธนเธเธ•เนเธญเธ, เธฅเธณเธ”เธฑเธ fields, เธฅเธณเธ”เธฑเธ buttons
 
-  — ห้ามทำขั้นตอนใดๆ ก่อนครบ 3 ขั้นนี้ —
+  โ€” เธซเนเธฒเธกเธ—เธณเธเธฑเนเธเธ•เธญเธเนเธ”เน เธเนเธญเธเธเธฃเธ 3 เธเธฑเนเธเธเธตเน โ€”
 ```
 
 ---
 
-## 🗂️ ไฟล์อ้างอิง AS/400 (ใช้เป็น Blueprint)
+## ๐—๏ธ เนเธเธฅเนเธญเนเธฒเธเธญเธดเธ AS/400 (เนเธเนเน€เธเนเธ Blueprint)
 
-| ไฟล์ | เนื้อหา | ใช้สำหรับ |
+| เนเธเธฅเน | เน€เธเธทเนเธญเธซเธฒ | เนเธเนเธชเธณเธซเธฃเธฑเธ |
 |------|---------|-----------|
-| `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA (auto-generated) | ภาพรวม schema ทั้งหมด |
-| `as400/iszdta/[TABLE].schema.json` | โครงสร้าง field จาก AS/400 พร้อม PostgreSQL type mapping | Field types จริงของแต่ละตาราง |
-| `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
-| **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE/DSPF source ของ Setup1 แยกไฟล์ (119 members: SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
-| `as400/iszlib_source/SETSRC/SETSRC_ALL.src` | Bundle รวมทุก member ของ SETSRC (ใช้ค้นหาข้ามไฟล์) | ภาพรวม SETSRC ทั้งหมด |
-| `as400/iszlib_source/APSRC/APSRC_ALL.src` | Source/DSPF หน้าจอเจ้าหนี้ (Accounts Payable) | Layout หน้า AP |
-| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | Source/DSPF หน้าจอลูกหนี้ (Accounts Receivable) | Layout หน้า AR |
-| `as400/iszlib_source/GLSRC/GLSRC_ALL.src` | Source/DSPF G/L & Financial Reports | Layout หน้า GL |
-| `as400/iszlib_source/PURSRC/PURSRC_ALL.src` | Source/DSPF ใบสั่งซื้อ (Purchasing Order) | Layout หน้า PO |
-| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | Source/DSPF ยานพาหนะ (Car Sales) | Layout หน้า Vehicle |
-| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | Source/DSPF ทะเบียนต่างๆ (Registration) | Layout หน้า Registry |
-| `as400/iszlib_source/RECSRC/RECSRC_ALL.src` | Source/DSPF วิเคราะห์ใบสั่งซื้อ (PO Analysis) | Layout หน้า Rec |
-| `as400/iszlib_source/KBSRC/KBSRC_ALL.src` | Source/DSPF Kick Back Control | Layout หน้า KB |
-| `as400/iszlib_source/SALSRC/SALSRC_ALL.src` | Source/DSPF Sales Analysis | Layout หน้า Sales |
-| `as400/iszlib_source/SERVSRC/SERVSRC_ALL.src` | Source/DSPF Parts & Service System | Layout หน้า Service |
-| `as400/prtf/*.prtf` | Print File layouts | Layout รายงาน (Report) |
-| `document_text.txt` | OCR จากหน้าจอ AS/400 (label ภาษาไทย) | ชื่อ label ภาษาไทย, ลำดับ buttons |
-| `all_main_codes_details.txt` | รหัสหลัก-รหัสย่อยทั้งหมด | Main Codes / Sub Codes reference |
-| `pt_codes.txt` | ประเภทเงินได้ (PT codes) | Withholding Tax types |
-| `layout.xlsx` | Layout mapping ของตาราง | Field mapping reference |
-| `as400/migrate_iszdta1.py` | Migration script | ดูวิธีการ migrate ข้อมูล |
+| `as400_schema.txt` | Layout เธ—เธธเธ column เธ—เธธเธเธ•เธฒเธฃเธฒเธเนเธ ISZDTA (auto-generated) | เธ เธฒเธเธฃเธงเธก schema เธ—เธฑเนเธเธซเธกเธ” |
+| `as400/iszdta/[TABLE].schema.json` | เนเธเธฃเธเธชเธฃเนเธฒเธ field เธเธฒเธ AS/400 เธเธฃเนเธญเธก PostgreSQL type mapping | Field types เธเธฃเธดเธเธเธญเธเนเธ•เนเธฅเธฐเธ•เธฒเธฃเธฒเธ |
+| `as400/iszdta/[TABLE].csv` | เธเนเธญเธกเธนเธฅเธเธฃเธดเธเธเธฒเธ AS/400 (เนเธเน migrate เน€เธเนเธฒ PostgreSQL) | เธเนเธญเธกเธนเธฅ seed / เธ•เธฃเธงเธเธชเธญเธ |
+| **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE/DSPF source เธเธญเธ Setup1 เนเธขเธเนเธเธฅเน (119 members: SSM110โ€“SSM260, SSR*)** | **Business Logic + F-specs เธเธญเธเธฃเธฐเธเธเธเธณเธซเธเธ”เธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธ** |
+| `as400/iszlib_source/SETSRC/SETSRC_ALL.src` | Bundle เธฃเธงเธกเธ—เธธเธ member เธเธญเธ SETSRC (เนเธเนเธเนเธเธซเธฒเธเนเธฒเธกเนเธเธฅเน) | เธ เธฒเธเธฃเธงเธก SETSRC เธ—เธฑเนเธเธซเธกเธ” |
+| `as400/iszlib_source/APSRC/APSRC_ALL.src` | Source/DSPF เธซเธเนเธฒเธเธญเน€เธเนเธฒเธซเธเธตเน (Accounts Payable) | Layout เธซเธเนเธฒ AP |
+| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | Source/DSPF เธซเธเนเธฒเธเธญเธฅเธนเธเธซเธเธตเน (Accounts Receivable) | Layout เธซเธเนเธฒ AR |
+| `as400/iszlib_source/GLSRC/GLSRC_ALL.src` | Source/DSPF G/L & Financial Reports | Layout เธซเธเนเธฒ GL |
+| `as400/iszlib_source/PURSRC/PURSRC_ALL.src` | Source/DSPF เนเธเธชเธฑเนเธเธเธทเนเธญ (Purchasing Order) | Layout เธซเธเนเธฒ PO |
+| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | Source/DSPF เธขเธฒเธเธเธฒเธซเธเธฐ (Car Sales) | Layout เธซเธเนเธฒ Vehicle |
+| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | Source/DSPF เธ—เธฐเน€เธเธตเธขเธเธ•เนเธฒเธเน (Registration) | Layout เธซเธเนเธฒ Registry |
+| `as400/iszlib_source/RECSRC/RECSRC_ALL.src` | Source/DSPF เธงเธดเน€เธเธฃเธฒเธฐเธซเนเนเธเธชเธฑเนเธเธเธทเนเธญ (PO Analysis) | Layout เธซเธเนเธฒ Rec |
+| `as400/iszlib_source/KBSRC/KBSRC_ALL.src` | Source/DSPF Kick Back Control | Layout เธซเธเนเธฒ KB |
+| `as400/iszlib_source/SALSRC/SALSRC_ALL.src` | Source/DSPF Sales Analysis | Layout เธซเธเนเธฒ Sales |
+| `as400/iszlib_source/SERVSRC/SERVSRC_ALL.src` | Source/DSPF Parts & Service System | Layout เธซเธเนเธฒ Service |
+| `as400/prtf/*.prtf` | Print File layouts | Layout เธฃเธฒเธขเธเธฒเธ (Report) |
+| `document_text.txt` | OCR เธเธฒเธเธซเธเนเธฒเธเธญ AS/400 (label เธ เธฒเธฉเธฒเนเธ—เธข) | เธเธทเนเธญ label เธ เธฒเธฉเธฒเนเธ—เธข, เธฅเธณเธ”เธฑเธ buttons |
+| `all_main_codes_details.txt` | เธฃเธซเธฑเธชเธซเธฅเธฑเธ-เธฃเธซเธฑเธชเธขเนเธญเธขเธ—เธฑเนเธเธซเธกเธ” | Main Codes / Sub Codes reference |
+| `pt_codes.txt` | เธเธฃเธฐเน€เธ เธ—เน€เธเธดเธเนเธ”เน (PT codes) | Withholding Tax types |
+| `layout.xlsx` | Layout mapping เธเธญเธเธ•เธฒเธฃเธฒเธ | Field mapping reference |
+| `as400/migrate_iszdta1.py` | Migration script | เธ”เธนเธงเธดเธเธตเธเธฒเธฃ migrate เธเนเธญเธกเธนเธฅ |
 
-### วิธีอ่าน DSPF source (AS/400 Display File)
+### เธงเธดเธเธตเธญเนเธฒเธ DSPF source (AS/400 Display File)
 ```
-A  R SCRN01            = Record Format ชื่อ SCRN01 (= หน้าจอ/ส่วนหนึ่ง)
-A  R SCRDA01  SFL      = Subfile (รายการ scrollable เหมือน table)
-A  R SCRCT01  SFLCTL   = Subfile Control (header ของ table)
-A    VDTNM$  30A  O  5  2  = field ชื่อ VDTNM$, ขนาด 30 ตัวอักษร, แสดงที่ row 5 col 2
-A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
+A  R SCRN01            = Record Format เธเธทเนเธญ SCRN01 (= เธซเธเนเธฒเธเธญ/เธชเนเธงเธเธซเธเธถเนเธ)
+A  R SCRDA01  SFL      = Subfile (เธฃเธฒเธขเธเธฒเธฃ scrollable เน€เธซเธกเธทเธญเธ table)
+A  R SCRCT01  SFLCTL   = Subfile Control (header เธเธญเธ table)
+A    VDTNM$  30A  O  5  2  = field เธเธทเนเธญ VDTNM$, เธเธเธฒเธ” 30 เธ•เธฑเธงเธญเธฑเธเธฉเธฃ, เนเธชเธ”เธเธ—เธตเน row 5 col 2
+A    CF01(01 'SEARCH NAME')  = F1 key = เธเธธเนเธกเนเธเธซเธเนเธฒเธเธญ
 ```
 
 ---
 
-## 🗄️ แหล่งข้อมูล AS/400 (Read-Only)
+## ๐—๏ธ เนเธซเธฅเนเธเธเนเธญเธกเธนเธฅ AS/400 (Read-Only)
 
-| รายการ | รายละเอียด |
+| เธฃเธฒเธขเธเธฒเธฃ | เธฃเธฒเธขเธฅเธฐเน€เธญเธตเธขเธ” |
 |--------|------------|
-| **Host** | `192.168.2.11` (ต้องเปิด VPN) |
-| **Library หลัก** | `ISZDTA` (725 Physical Tables) |
+| **Host** | `192.168.2.11` (เธ•เนเธญเธเน€เธเธดเธ” VPN) |
+| **Library เธซเธฅเธฑเธ** | `ISZDTA` (725 Physical Tables) |
 | **User** | `QUSER` / `QUSER` |
 | **Driver** | `IBM i Access ODBC Driver` (pyodbc) |
-| **Mode** | **READ-ONLY อย่างเดียว — ห้ามเขียนกลับเด็ดขาด** |
+| **Mode** | **READ-ONLY เธญเธขเนเธฒเธเน€เธ”เธตเธขเธง โ€” เธซเนเธฒเธกเน€เธเธตเธขเธเธเธฅเธฑเธเน€เธ”เนเธ”เธเธฒเธ”** |
 
-### วิธีเข้าถึง AS/400 ที่ถูกต้อง
-1. **5250 Terminal Emulator** — หน้าจอสีดำที่ user ใช้งานจริง (Session A)
-2. **ODBC (Python pyodbc)** — ต่อตรงที่ `192.168.2.11` ด้วย driver `IBM i Access ODBC Driver` สำหรับ query ข้อมูล (SELECT เท่านั้น)
+### เธงเธดเธเธตเน€เธเนเธฒเธ–เธถเธ AS/400 เธ—เธตเนเธ–เธนเธเธ•เนเธญเธ
+1. **5250 Terminal Emulator** โ€” เธซเธเนเธฒเธเธญเธชเธตเธ”เธณเธ—เธตเน user เนเธเนเธเธฒเธเธเธฃเธดเธ (Session A)
+2. **ODBC (Python pyodbc)** โ€” เธ•เนเธญเธ•เธฃเธเธ—เธตเน `192.168.2.11` เธ”เนเธงเธข driver `IBM i Access ODBC Driver` เธชเธณเธซเธฃเธฑเธ query เธเนเธญเธกเธนเธฅ (SELECT เน€เธ—เนเธฒเธเธฑเนเธ)
 
-### ⛔ สิ่งที่ไม่ใช่ AS/400 — ห้ามสับสน
+### โ” เธชเธดเนเธเธ—เธตเนเนเธกเนเนเธเน AS/400 โ€” เธซเนเธฒเธกเธชเธฑเธเธชเธ
 
-> **`http://localhost:8077` ไม่ใช่ AS/400 web interface**
-> นั่นคือ **โปรแกรมเก่าบน PC (Firebird)** ที่ถูกลบทิ้งไปแล้ว
-> ห้าม reference และห้ามเข้าถึงทุกกรณี
+> **`http://localhost:8077` เนเธกเนเนเธเน AS/400 web interface**
+> เธเธฑเนเธเธเธทเธญ **เนเธเธฃเนเธเธฃเธกเน€เธเนเธฒเธเธ PC (Firebird)** เธ—เธตเนเธ–เธนเธเธฅเธเธ—เธดเนเธเนเธเนเธฅเนเธง
+> เธซเนเธฒเธก reference เนเธฅเธฐเธซเนเธฒเธกเน€เธเนเธฒเธ–เธถเธเธ—เธธเธเธเธฃเธ“เธต
 
 ---
 
-## 🗄️ PostgreSQL — ฐานข้อมูลของโปรแกรมใหม่
+## ๐—๏ธ PostgreSQL โ€” เธเธฒเธเธเนเธญเธกเธนเธฅเธเธญเธเนเธเธฃเนเธเธฃเธกเนเธซเธกเน
 
-| Schema | ที่มา | วัตถุประสงค์ |
+| Schema | เธ—เธตเนเธกเธฒ | เธงเธฑเธ•เธ–เธธเธเธฃเธฐเธชเธเธเน |
 |--------|-------|---------------|
-| **`iszdta`** | Migrate จาก AS/400 `ISZDTA1` | **ฐานข้อมูลหลักของโปรแกรม — ใช้ที่นี่เท่านั้น** |
-| `public` | (เก่า — ห้ามแตะ) | ทิ้งไว้ ไม่ DROP ไม่ reference ไม่ JOIN |
+| **`iszdta`** | Migrate เธเธฒเธ AS/400 `ISZDTA1` | **เธเธฒเธเธเนเธญเธกเธนเธฅเธซเธฅเธฑเธเธเธญเธเนเธเธฃเนเธเธฃเธก โ€” เนเธเนเธ—เธตเนเธเธตเนเน€เธ—เนเธฒเธเธฑเนเธ** |
+| `public` | (เน€เธเนเธฒ โ€” เธซเนเธฒเธกเนเธ•เธฐ) | เธ—เธดเนเธเนเธงเน เนเธกเน DROP เนเธกเน reference เนเธกเน JOIN |
 
-> ⛔ **`public` schema มีตารางเก่า 17 ตารางจากระบบเดิม:**
+> โ” **`public` schema เธกเธตเธ•เธฒเธฃเธฒเธเน€เธเนเธฒ 17 เธ•เธฒเธฃเธฒเธเธเธฒเธเธฃเธฐเธเธเน€เธ”เธดเธก:**
 > `setup_codes`, `setup_customers`, `setup_vendors`, `setup_products`,
 > `setup_ar_outstanding`, `setup_ap_outstanding`, `setup_ar_payments`, `setup_ap_payments`,
 > `setup_document_numbers`, `setup_company_tax`, `setup_frame_numbers`,
 > `setup_opening_inventory`, `setup_sales_targets`, `setup_input_tax_outstanding`,
 > `setup_red_plates`, `main_code_categories`, `setup_vendors`
-> **→ ห้ามแตะทุกกรณี ไม่ query ไม่ JOIN ไม่ DROP**
+> **โ’ เธซเนเธฒเธกเนเธ•เธฐเธ—เธธเธเธเธฃเธ“เธต เนเธกเน query เนเธกเน JOIN เนเธกเน DROP**
 
 ---
 
@@ -146,138 +146,107 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 
 ---
 
-## 🎨 หลักการออกแบบ UI
+## ๐จ เธซเธฅเธฑเธเธเธฒเธฃเธญเธญเธเนเธเธ UI
 
-### ข้อบังคับ
-1. **ทุก field/column ต้องมาจาก AS/400** — ตรวจสอบจาก DSPF source หรือ schema.json ก่อนเสมอ
-2. **ชื่อ column header** ต้องตรงกับ label ใน DSPF (ภาษาอังกฤษ) และ document_text.txt (ภาษาไทย)
-3. **ลำดับ column** ต้องตรงกับลำดับ field ใน Subfile (SFL) ของ DSPF
-4. **ชื่อ button** ต้องตรงกับ Function Key ใน AS/400 (F1=..., F5=..., F12=...)
-5. **ห้ามเพิ่ม tab, section, หรือ field** ที่ไม่มีใน AS/400 ต้นฉบับ
+### เธเนเธญเธเธฑเธเธเธฑเธ
+1. **เธ—เธธเธ field/column เธ•เนเธญเธเธกเธฒเธเธฒเธ AS/400** โ€” เธ•เธฃเธงเธเธชเธญเธเธเธฒเธ DSPF source เธซเธฃเธทเธญ schema.json เธเนเธญเธเน€เธชเธกเธญ
+2. **เธเธทเนเธญ column header** เธ•เนเธญเธเธ•เธฃเธเธเธฑเธ label เนเธ DSPF (เธ เธฒเธฉเธฒเธญเธฑเธเธเธคเธฉ) เนเธฅเธฐ document_text.txt (เธ เธฒเธฉเธฒเนเธ—เธข)
+3. **เธฅเธณเธ”เธฑเธ column** เธ•เนเธญเธเธ•เธฃเธเธเธฑเธเธฅเธณเธ”เธฑเธ field เนเธ Subfile (SFL) เธเธญเธ DSPF
+4. **เธเธทเนเธญ button** เธ•เนเธญเธเธ•เธฃเธเธเธฑเธ Function Key เนเธ AS/400 (F1=..., F5=..., F12=...)
+5. **เธซเนเธฒเธกเน€เธเธดเนเธก tab, section, เธซเธฃเธทเธญ field** เธ—เธตเนเนเธกเนเธกเธตเนเธ AS/400 เธ•เนเธเธเธเธฑเธ
 
-### แนวทาง Visual
-- ใช้ **Shadcn/ui** components — tight padding (`p-2`, `space-y-2`)
-- ตัวเลขบัญชีทุกตัวต้องใช้ `font-mono` และ `text-right`
-- ตัวเลขต้องมี thousand separator และทศนิยมที่ถูกต้อง เช่น `929,150.00`
-- Status badge ใช้ Shadcn `<Badge>` — สีเขียวสำหรับ Active, สีแดงสำหรับ Inactive
-- Table ทุกตัวต้องมี sticky header และ hover effect
+### เนเธเธงเธ—เธฒเธ Visual
+- เนเธเน **Shadcn/ui** components โ€” tight padding (`p-2`, `space-y-2`)
+- เธ•เธฑเธงเน€เธฅเธเธเธฑเธเธเธตเธ—เธธเธเธ•เธฑเธงเธ•เนเธญเธเนเธเน `font-mono` เนเธฅเธฐ `text-right`
+- เธ•เธฑเธงเน€เธฅเธเธ•เนเธญเธเธกเธต thousand separator เนเธฅเธฐเธ—เธจเธเธดเธขเธกเธ—เธตเนเธ–เธนเธเธ•เนเธญเธ เน€เธเนเธ `929,150.00`
+- Status badge เนเธเน Shadcn `<Badge>` โ€” เธชเธตเน€เธเธตเธขเธงเธชเธณเธซเธฃเธฑเธ Active, เธชเธตเนเธ”เธเธชเธณเธซเธฃเธฑเธ Inactive
+- Table เธ—เธธเธเธ•เธฑเธงเธ•เนเธญเธเธกเธต sticky header เนเธฅเธฐ hover effect
 
 ---
 
 ## 🎹 Function Keys — กฎการแสดงปุ่ม F-Key (บังคับทุกหน้า)
 
-### ❌ ห้ามทำ — F-Key เป็นข้อความธรรมดา
-```tsx
-// ❌ ผิด — ห้ามแสดง F-key เป็น <span> หรือข้อความ
-<span className="text-muted-foreground font-mono">F3=ปิดโปรแกรม</span>
-<span>F3=ออก · F12=ยกเลิก</span>
-<span>F12 ยกเลิกการบันทึกข้อมูล</span>
-```
+### ❌ รูปแบบที่ห้ามใช้ทั้งหมด (Anti-patterns)
 
-### ✅ ถูกต้อง — F-Key ต้องเป็น `<Button>` ที่กดได้เสมอ
-```tsx
-// ✅ ถูก — ทุก F-key ต้องเป็น <Button> พร้อม onClick
-<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-  ออก (F3)
-</Button>
-<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-  ยกเลิก (F12)
-</Button>
-```
+**1. span / div ข้อความธรรมดา — ห้ามเด็ดขาด**
 
-### 📋 รูปแบบชื่อปุ่มบังคับ
-- **รูปแบบ**: `[ชื่อภาษาไทย] (F{n})` — ชื่อไทยก่อน ตามด้วย F-key ในวงเล็บ
-- **ตัวอย่างที่ถูกต้อง**: `ออก (F3)`, `ยกเลิก (F12)`, `เพิ่ม (F1)`, `แก้ไข (F5)`, `รีเฟรช (F5)`, `ค้นหา (F5)`, `ล้างค่า (F12)`
+**2. ชื่อปุ่มขึ้นต้นด้วย F{n} — ผิดรูปแบบ**
+- ห้ามใช้: F3 — End Of Job, F12 — Return To Company Code, F1 — เพิ่มข้อมูล, F5 — แก้ไข
 
-### 🎨 Variant ของปุ่มตาม Action
-| Action | Variant | สี | ตัวอย่าง |
-|--------|---------|-----|---------|
-| บันทึก / ยืนยัน | `default` (primary) | สีน้ำเงิน/แบรนด์ | `บันทึก`, `ยืนยัน` |
-| แก้ไข / รีเฟรช / เพิ่ม | `outline` | ขอบ | `เพิ่ม (F1)`, `แก้ไข (F5)`, `รีเฟรช (F5)` |
-| ยกเลิก / ออก / ปิด | `outline` | ขอบ | `ออก (F3)`, `ยกเลิก (F12)` |
-| ลบ / ถอน | `outline` + `text-destructive` | แดง | `ลบ`, `ถอนการจอง` |
+**3. variant="ghost" สำหรับ F-key — ห้ามทุกกรณี**
+- F-key ห้ามใช้ variant ghost เพราะดูเหมือนข้อความไม่ใช่ปุ่ม
 
-### 🔗 Action ที่ต้องเชื่อมกับ F-Key มาตรฐาน
-| F-Key | Action | onClick |
-|-------|--------|---------|
-| F3 | ออก / ปิดโปรแกรม / กลับหน้าหลัก | `router.back()` |
-| F12 | ยกเลิก / ปิด dialog / กลับ | `router.back()` หรือ `setDialogOpen(false)` ขึ้นกับ context |
-| F1 | เพิ่มข้อมูล | `openAdd()` หรือ `setDialogOpen(true)` |
-| F5 | แก้ไข / รีเฟรช / ค้นหา | `openEdit()` หรือ `load()` / `refetch()` |
-| F8 | ลบ | `handleDelete()` |
+### ✅ รูปแบบบังคับ — F-Key ทุกตัวต้องเป็น Button ที่กดได้
 
-### ตัวอย่าง Footer มาตรฐาน (List Page)
-```tsx
-// Footer ของ List Page — ปุ่มทุกตัวต้องกดได้
-<div className="flex items-center gap-1.5 flex-wrap">
-  <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
-    <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
-  </Button>
-  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
-    <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
-  </Button>
-  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
-    <Trash2 className="mr-1 h-3 w-3" />ลบ
-  </Button>
-  <div className="flex-1" />
-  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-    ออก (F3)
-  </Button>
-</div>
-```
+### 📋 กฎชื่อปุ่มบังคับ
 
-### ตัวอย่าง DialogFooter มาตรฐาน
-```tsx
-// DialogFooter — ห้ามมี <span> F-key แสดงเป็นข้อความ
-<DialogFooter>
-  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
-    <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)
-  </Button>
-  <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
-    {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-    บันทึก
-  </Button>
-</DialogFooter>
-```
+- **รูปแบบ**: [ชื่อภาษาไทย] (F{n}) — ชื่อไทยก่อนเสมอ เว้นวรรค วงเล็บ F-key
+- **ห้ามใช้**: F{n} — ชื่อ / F{n}=ชื่อ / F{n} ชื่อ / ชื่อ · F{n}=ชื่อ
+- **ตัวอย่างถูกต้อง**: ออก (F3), ยกเลิก (F12), เพิ่ม (F1), แก้ไข (F5), รีเฟรช (F5), บันทึก (F1), ยกเลิก (F4), กลับตั้งค่า (F12)
+
+### 🎨 Variant ของปุ่มตาม Action (บังคับ)
+
+| Action | Variant | ตัวอย่าง |
+|--------|---------|---------|
+| บันทึก / ยืนยัน / เพิ่ม | default (primary สีน้ำเงิน) | บันทึก, เพิ่ม (F1) |
+| ออก / ยกเลิก / แก้ไข / รีเฟรช / กลับ | outline | ออก (F3), ยกเลิก (F12), แก้ไข (F5) |
+| ลบ / ถอน | outline + text-destructive border-destructive/30 | ลบ |
+| ghost | ห้ามใช้กับ F-key ทุกกรณี | — |
+
+### 🔗 F-Key Action Mapping มาตรฐาน
+
+| F-Key | ความหมาย | onClick | ชื่อปุ่ม |
+|-------|---------|---------|---------|
+| F1 | เพิ่ม / บันทึก / Process | openAdd() / handleSave() | เพิ่ม (F1) / บันทึก (F1) |
+| F3 | ออก / End Of Job / กลับหน้าหลัก | router.back() หรือ router.push("/setup1") | ออก (F3) |
+| F4 | ยกเลิกรายการ / Cancel Doc No. | resetForm() | ยกเลิก (F4) |
+| F5 | แก้ไข / รีเฟรช / ค้นหา | openEdit() / fetchData() / load() | แก้ไข (F5) / รีเฟรช (F5) |
+| F8 | ลบ | handleDelete() | ลบ (F8) |
+| F12 | ยกเลิก / กลับ screen ก่อน / ปิด dialog | setDialogOpen(false) / setScreenStep(prev) / router.back() | ยกเลิก (F12) / กลับตั้งค่า (F12) / เลือกใหม่ (F12) |
+
+### 🚨 กฎพิเศษ Multi-Screen Pages (SSM210/SSM220/SSM230 pattern)
+
+หน้าที่มีหลาย screenStep ทุก screen ต้องมี F-key เป็นปุ่มครบ ห้ามมีแม้แต่ screen เดียวที่ใช้ span/div
 
 ---
+---
 
-### ตัวอย่าง Component มาตรฐาน
+### เธ•เธฑเธงเธญเธขเนเธฒเธ Component เธกเธฒเธ•เธฃเธเธฒเธ
 ```tsx
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-// List page pattern (ตาม AS/400 Subfile)
+// List page pattern (เธ•เธฒเธก AS/400 Subfile)
 <Table>
   <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
     <TableRow>
-      {/* columns ตรงตาม DSPF SFL fields — เรียงลำดับตาม AS/400 */}
-      <TableHead className="font-semibold">ชื่อ Column ตาม AS/400</TableHead>
+      {/* columns เธ•เธฃเธเธ•เธฒเธก DSPF SFL fields โ€” เน€เธฃเธตเธขเธเธฅเธณเธ”เธฑเธเธ•เธฒเธก AS/400 */}
+      <TableHead className="font-semibold">เธเธทเนเธญ Column เธ•เธฒเธก AS/400</TableHead>
     </TableRow>
   </TableHeader>
   <TableBody>
     <TableRow className="cursor-pointer hover:bg-muted/40 transition-colors border-b">
-      <TableCell className="font-mono text-xs">ข้อมูล</TableCell>
+      <TableCell className="font-mono text-xs">เธเนเธญเธกเธนเธฅ</TableCell>
     </TableRow>
   </TableBody>
 </Table>
 
-// Footer buttons — ตาม AS/400 Function Keys (ทุก F-key ต้องเป็น <Button> ที่กดได้)
+// Footer buttons โ€” เธ•เธฒเธก AS/400 Function Keys (เธ—เธธเธ F-key เธ•เนเธญเธเน€เธเนเธ <Button> เธ—เธตเนเธเธ”เนเธ”เน)
 <div className="flex items-center gap-2">
   <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
-    <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
+    <Plus className="mr-1 h-3 w-3" />เน€เธเธดเนเธก (F1)
   </Button>
   <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
-    <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
+    <Pencil className="mr-1 h-3 w-3" />เนเธเนเนเธ (F5)
   </Button>
   <Button variant="outline" size="sm" className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
-    <Trash2 className="mr-1 h-3 w-3" />ลบ
+    <Trash2 className="mr-1 h-3 w-3" />เธฅเธ
   </Button>
   <div className="flex-1" />
   <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-    ออก (F3)
+    เธญเธญเธ (F3)
   </Button>
 </div>
 ```

@@ -712,7 +712,7 @@ export default function SSM230Page() {
             className="h-6 text-[10px] px-3"
             onClick={resetForm}
           >
-            F4 — Cancel Document No.
+            ยกเลิก (F4)
           </Button>
 
           <Button
