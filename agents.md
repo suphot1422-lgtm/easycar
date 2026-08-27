@@ -1,4 +1,4 @@
-﻿# AGENTS.md - Accounting & Production Web Redesign & Modernization
+# AGENTS.md - Accounting & Production Web Redesign & Modernization
 
 ## เธ เธฒเธเธฃเธงเธกเนเธเธฃเน€เธเนเธ
 เน€เธฃเธฒเธชเธฃเนเธฒเธเนเธซเธกเนเนเธฅเธฐเธญเธญเธเนเธเธ UI เนเธซเธกเนเนเธซเนเธเธฑเธเธฃเธฐเธเธเธเธฑเธเธเธตเนเธฅเธฐเธเธฒเธฃเธเธฅเธดเธ•เธเธญเธเธเธฃเธดเธฉเธฑเธ— เนเธ”เธขเธกเธตเธ•เนเธเนเธเธเธกเธฒเธเธฒเธ **IBM AS/400 (iSeries)** เนเธ”เธขเธ•เธฃเธ
@@ -164,51 +164,12 @@ A    CF01(01 'SEARCH NAME')  = F1 key = เธเธธเนเธกเน
 
 ---
 
-## 🎹 Function Keys — กฎการแสดงปุ่ม F-Key (บังคับทุกหน้า)
+## Function Keys — กฎบังคับทุกหน้า
 
-### ❌ รูปแบบที่ห้ามใช้ทั้งหมด (Anti-patterns)
+ทุก F-key ที่ปรากฏบนหน้าจอ **ต้องเป็น `<Button>` ที่กดได้จริง** ห้ามเป็น `<span>`/`<div>` ข้อความธรรมดา และห้ามใช้ `variant="ghost"` เด็ดขาด ชื่อปุ่มต้องใช้รูปแบบ **"ชื่อไทย (Fn)"** เท่านั้น เช่น `ออก (F3)`, `ยกเลิก (F12)`, `เพิ่ม (F1)` ห้ามขึ้นต้นด้วย F-key (เช่น `F3 — End Of Job`, `F1 — เพิ่มข้อมูล`) หน้าที่มีหลาย screenStep ต้องมีปุ่มครบ **ทุก screen** ไม่ใช่แค่ screen หลัก
 
-**1. span / div ข้อความธรรมดา — ห้ามเด็ดขาด**
+Variant: บันทึก/เพิ่ม = `default` | ออก/ยกเลิก/แก้ไข/กลับ = `outline` | ลบ = `outline text-destructive` | F1 = `openAdd()`/`handleSave()` | F3 = `router.back()` หรือ `router.push("/setup1")` | F4 = `resetForm()` | F5 = `openEdit()`/`fetchData()` | F8 = `handleDelete()` | F12 = `setDialogOpen(false)` / `setScreenStep(prev)` / `router.back()`
 
-**2. ชื่อปุ่มขึ้นต้นด้วย F{n} — ผิดรูปแบบ**
-- ห้ามใช้: F3 — End Of Job, F12 — Return To Company Code, F1 — เพิ่มข้อมูล, F5 — แก้ไข
-
-**3. variant="ghost" สำหรับ F-key — ห้ามทุกกรณี**
-- F-key ห้ามใช้ variant ghost เพราะดูเหมือนข้อความไม่ใช่ปุ่ม
-
-### ✅ รูปแบบบังคับ — F-Key ทุกตัวต้องเป็น Button ที่กดได้
-
-### 📋 กฎชื่อปุ่มบังคับ
-
-- **รูปแบบ**: [ชื่อภาษาไทย] (F{n}) — ชื่อไทยก่อนเสมอ เว้นวรรค วงเล็บ F-key
-- **ห้ามใช้**: F{n} — ชื่อ / F{n}=ชื่อ / F{n} ชื่อ / ชื่อ · F{n}=ชื่อ
-- **ตัวอย่างถูกต้อง**: ออก (F3), ยกเลิก (F12), เพิ่ม (F1), แก้ไข (F5), รีเฟรช (F5), บันทึก (F1), ยกเลิก (F4), กลับตั้งค่า (F12)
-
-### 🎨 Variant ของปุ่มตาม Action (บังคับ)
-
-| Action | Variant | ตัวอย่าง |
-|--------|---------|---------|
-| บันทึก / ยืนยัน / เพิ่ม | default (primary สีน้ำเงิน) | บันทึก, เพิ่ม (F1) |
-| ออก / ยกเลิก / แก้ไข / รีเฟรช / กลับ | outline | ออก (F3), ยกเลิก (F12), แก้ไข (F5) |
-| ลบ / ถอน | outline + text-destructive border-destructive/30 | ลบ |
-| ghost | ห้ามใช้กับ F-key ทุกกรณี | — |
-
-### 🔗 F-Key Action Mapping มาตรฐาน
-
-| F-Key | ความหมาย | onClick | ชื่อปุ่ม |
-|-------|---------|---------|---------|
-| F1 | เพิ่ม / บันทึก / Process | openAdd() / handleSave() | เพิ่ม (F1) / บันทึก (F1) |
-| F3 | ออก / End Of Job / กลับหน้าหลัก | router.back() หรือ router.push("/setup1") | ออก (F3) |
-| F4 | ยกเลิกรายการ / Cancel Doc No. | resetForm() | ยกเลิก (F4) |
-| F5 | แก้ไข / รีเฟรช / ค้นหา | openEdit() / fetchData() / load() | แก้ไข (F5) / รีเฟรช (F5) |
-| F8 | ลบ | handleDelete() | ลบ (F8) |
-| F12 | ยกเลิก / กลับ screen ก่อน / ปิด dialog | setDialogOpen(false) / setScreenStep(prev) / router.back() | ยกเลิก (F12) / กลับตั้งค่า (F12) / เลือกใหม่ (F12) |
-
-### 🚨 กฎพิเศษ Multi-Screen Pages (SSM210/SSM220/SSM230 pattern)
-
-หน้าที่มีหลาย screenStep ทุก screen ต้องมี F-key เป็นปุ่มครบ ห้ามมีแม้แต่ screen เดียวที่ใช้ span/div
-
----
 ---
 
 ### เธ•เธฑเธงเธญเธขเนเธฒเธ Component เธกเธฒเธ•เธฃเธเธฒเธ
