@@ -357,15 +357,13 @@ export default function SSM210Page() {
             {typeError && <p className="text-[11px] text-rose-500">{typeError}</p>}
 
             {/* Function keys */}
-            <div className="border-t pt-4 text-[11px] text-muted-foreground grid grid-cols-2 gap-1">
-              <div>
-                <span className="text-primary font-bold mr-2">Press Enter</span>
-                : Process A/R Detail Record
-              </div>
-              <div>
-                <span className="text-rose-500 font-bold mr-2">F3</span>
-                : End Of Job
-              </div>
+            <div className="border-t pt-4 flex items-center gap-2">
+              <Button className="h-7 text-xs" onClick={handleTypeEnter}>
+                Process (Enter)
+              </Button>
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+                ออก (F3)
+              </Button>
             </div>
           </div>
         </div>
@@ -424,9 +422,13 @@ export default function SSM210Page() {
             </div>
 
             {/* Function keys */}
-            <div className="border-t pt-3 text-[11px] text-muted-foreground grid grid-cols-2 gap-1">
-              <div><span className="text-rose-500 font-bold mr-2">F3</span>: End Of Job</div>
-              <div><span className="text-amber-500 font-bold mr-2">F12</span>: Return To Select New Option</div>
+            <div className="border-t pt-3 flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+                ออก (F3)
+              </Button>
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setScreenStep("type-select")}>
+                เลือกใหม่ (F12)
+              </Button>
             </div>
           </div>
         </div>
@@ -715,22 +717,18 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3"
             onClick={() => setScreenStep("filter")}
           >
-            F12 — Return To Company Code
+            กลับตั้งค่า (F12)
           </Button>
 
           <div className="flex-1" />
 
-          <span className="text-[9px] text-muted-foreground font-mono hidden md:inline">
-            Page — Paging Information
-          </span>
-
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
-            className="h-6 text-[10px] px-3 text-muted-foreground"
+            className="h-6 text-[10px] px-3"
             onClick={() => router.push("/setup1")}
           >
-            F3 — End Of Job
+            ออก (F3)
           </Button>
         </div>
       </div>
