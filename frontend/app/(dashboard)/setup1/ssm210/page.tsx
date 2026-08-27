@@ -322,8 +322,14 @@ export default function SSM210Page() {
                   <div
                     key={t.code}
                     onClick={() => { setTypeInput(t.code); setTypeError("") }}
+                    onDoubleClick={() => {
+                      setTypeInput(t.code)
+                      setSelectedDocType(t)
+                      setTypeError("")
+                      setScreenStep("filter")
+                    }}
                     className={cn(
-                      "flex gap-3 cursor-pointer px-2 py-0.5 rounded transition-colors",
+                      "flex gap-3 cursor-pointer px-2 py-0.5 rounded transition-colors select-none",
                       typeInput.padStart(2, "0") === t.code
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-muted"

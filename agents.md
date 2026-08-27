@@ -161,6 +161,9 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 - ตัวเลขต้องมี thousand separator และทศนิยมที่ถูกต้อง เช่น `929,150.00`
 - Status badge ใช้ Shadcn `<Badge>` — สีเขียวสำหรับ Active, สีแดงสำหรับ Inactive
 - Table ทุกตัวต้องมี sticky header และ hover effect
+- **การเลือกรายการ (Single & Double Click)**:
+  - *Single Click*: ไฮไลต์รายการและนำรหัสไปใส่ในช่องกรอก (Input)
+  - *Double Click*: เลือกและประมวลผลเข้าสู่หน้าถัดไปทันที (เสมือนกด Enter) โดยไม่ต้องกดปุ่มยืนยันซ้ำ
 
 ---
 
