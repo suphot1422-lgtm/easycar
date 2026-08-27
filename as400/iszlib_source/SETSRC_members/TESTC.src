@@ -1,0 +1,65 @@
+* ISZLIB/SETSRC(TESTC) — READ ONLY via FTP
+* Lines: 62
+
+  TESTC:    PGM
+             RSTLIB     SAVLIB(HPPDTATTTE) DEV(TAP01) +
+                          SEQNBR(*SEARCH) ENDOPT(*UNLOAD)
+             RSTLIB     SAVLIB(DBPCNTDTA) DEV(TAP01) SEQNBR(4) +
+                          ENDOPT(*UNLOAD)
+             RSTLIB     SAVLIB(DBPDTA) DEV(TAP01) SEQNBR(*SEARCH) +
+                          ENDOPT(*UNLOAD)
+             RSTLIB     SAVLIB(DBPDTAE) DEV(TAP01) SEQNBR(7) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(DBPDTATTT) DEV(TAP01) SEQNBR(8) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(DBPDTATTTE) DEV(TAP01) SEQNBR(9) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(DBPDTATYT) DEV(TAP01) SEQNBR(10) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQDTATTTE) DEV(TAP01) SEQNBR(11) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQPDTA) DEV(TAP01) SEQNBR(12) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQPDTAE) DEV(TAP01) SEQNBR(13) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQPDTATTT) DEV(TAP01) SEQNBR(14) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQDTATTTE) DEV(TAP01) SEQNBR(15) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQPDTATYT) DEV(TAP01) SEQNBR(16) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSHDTATTT) DEV(TAP01) SEQNBR(17) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSHDTATTTE) DEV(TAP01) SEQNBR(18) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSHDTATYT) DEV(TAP01) SEQNBR(19) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSHUATDTA) DEV(TAP01) SEQNBR(20) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSPDTATTT) DEV(TAP01) SEQNBR(21) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSPDTATTTE) DEV(TAP01) SEQNBR(22) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSPDTATYT) DEV(TAP01) SEQNBR(23) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CSUATDTA) DEV(TAP01) SEQNBR(24) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(GLCENTER) DEV(TAP01) SEQNBR(25) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(GLPRODTTT) DEV(TAP01) SEQNBR(26) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(GLPRODTYT) DEV(TAP01) SEQNBR(27) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(GLPRODPTY) DEV(TAP01) SEQNBR(28) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(GLPRODDB) DEV(TAP01) SEQNBR(29) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(BACKDTA) DEV(TAP01) SEQNBR(30) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(CHQUATDTA) DEV(TAP01) SEQNBR(31) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(DBUATDTA) DEV(TAP01) SEQNBR(32) +
+                          ENDOPT(*LEAVE)
+             RSTLIB     SAVLIB(HPUATDTA) DEV(TAP01) SEQNBR(33) +
+                          ENDOPT(*LEAVE)
+  FINAL:    ENDPGM

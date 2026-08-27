@@ -1,0 +1,98 @@
+* ISZLIB/SETSRC(SSR130) — READ ONLY via FTP
+* Lines: 95
+
+     H DFTNAME(SSR130)
+     FBIKPM151  IP   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FSSR130P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D                 DS
+     D  ITN@                   1     19
+     D  CLS@                   1      1
+     D  SIT@                   2      4
+     D  MAT@                   5     10
+     D  SMT@                  11     13
+     D  CLR@                  14     19
+     I*
+     I*                                      21  34 ITNPM1
+     I*                                      21  22 SITPM1
+     I*                                      23  27 MATPM1
+     I*                                      28  29 SMTPM1
+     I*                                      30  34 CLRPM1
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C     *IN70         IFEQ      '0'
+     C     *IN81         OREQ      '1'
+     C                   WRITE     PHDR
+     C                   SETON                                        70
+     C                   SETOFF                                       81
+     C                   END
+     C**
+     C*                    MOVE ITCPM1    CLS@
+     C*                    MOVEL'-'       SIT@
+     C*                    MOVE SITPM1    SIT@
+     C*                    MOVEL'-'       MAT@
+     C*                    MOVE MATPM1    MAT@
+     C*                    MOVEL'-'       SMT@
+     C*                    MOVE SMTPM1    SMT@
+     C*                    MOVEL'-'       CLR@
+     C*                    MOVE CLRPM1    CLR@
+     C                   MOVEL     ITNPM1        ITN@
+     C                   MOVEL     UT1PM1        UT13@
+     C                   MOVEL     UT2PM1        UT23@
+     C** Chain Document Code In BIKCDE File **
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'IT'          KCID
+     C                   MOVEL     ITCPM1        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C                   MOVE      *BLANKS       ITCNAM
+     C  N51              MOVEL     TNMCDE        ITCNAM
+     C*
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'BD'          KCID
+     C                   MOVEL     BRDPM1        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C                   MOVE      *BLANKS       BRDNAM
+     C  N51              MOVEL     TNMCDE        BRDNAM
+     C*
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'IF'          KCID
+     C                   MOVEL     BRDPM1        KCN4              4
+     C                   MOVE      SRSPM1        KCN4
+     C                   MOVEL     KCN4          KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C                   MOVE      *BLANKS       SRSNAM
+     C  N51              MOVEL     TNMCDE        SRSNAM
+     C*
+     C                   WRITE     PDET
+     C*
+     CLR                 WRITE     PTOT
+     C*
+     C     EXIT          TAG

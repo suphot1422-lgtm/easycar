@@ -1,0 +1,1486 @@
+* ISZLIB/SETSRC(SSM210) — READ ONLY via FTP
+* Lines: 1483
+
+     H DFTNAME(SSM210)
+     F****************************************************************
+     F*       PROGRAM NAME   -  SSM210                               *
+     F*       WRITTEN BY     -  W. PHATTHARA                         *
+     F****************************************************************
+     FSSM210S   CF   E             WORKSTN
+     F                                     SFILE(SCRSFL:RCN@)
+     FBIKAM101  UF A E           K DISK
+     F                                     RENAME(RAM1:RAM12)
+     FBIKAM151  IF   E           K DISK
+     FBIKAM204  UF A E           K DISK
+     FBIKRT201  UF A E           K DISK
+     FBIKAM352  UF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FBIKST1    IF   E           K DISK
+     F*IKST1  UF  E           K        DISK                      A
+     D*
+     D                SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USER                 254    263
+     D                 DS
+     D  CUS                    1      7
+     D  CUS1                   1      1
+     D  CUS2                   2      7
+     D                 DS
+     D  DCUS                   1      8
+     D  DCUS1                  1      1
+     D  CFLG                   2      2
+     D  DCUS2                  3      8
+     D                 DS
+     D  TYP                    1      4
+     D  TYP1                   1      2
+     D  TYP2                   3      4
+     D                 DS
+     D  ACCTYP                 1      4
+     D  TCMP                   1      2
+     D  TDEP                   3      4
+     D                 DS
+     D  SDTE                   1      6  0
+     D  SYY                    1      2  0
+     D  SMM                    3      4  0
+     D  SDD                    5      6  0
+     D                 DS
+     D  CDTE                   1      6  0
+     D  DD                     1      2  0
+     D  MM                     3      4  0
+     D  YY                     5      6  0
+     D                 DS
+     D  DUEDTE                 1      6  0
+     D  DDD                    1      2  0
+     D  DMM                    3      4  0
+     D  DYY                    5      6  0
+     C*
+     C******************** <---------------->
+     C**   KEY  FIELD   **  DEFINE KEY-FIELD
+     C******************** <---------------->
+     C*
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KAM1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KINV              6 0
+     C     KAM2          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              4 0
+     C     KAM3          KLIST
+     C                   KFLD                    KCUS              7
+     C                   KFLD                    KACC              4
+     C     KST1          KLIST
+     C                   KFLD                    KCMPST            2
+     C                   KFLD                    KBRNST            2
+     C                   KFLD                    KDCDST            3
+     C                   KFLD                    KDNOST            6 0
+     C                   KFLD                    KSEQST            3 0
+     C     KAM12         KLIST
+     C                   KFLD                    KYARAM            2 0
+     C                   KFLD                    KCMPAM            2
+     C                   KFLD                    KBRNAM            2
+     C                   KFLD                    KDCDAM            3
+     C                   KFLD                    KDNOAM           30
+     C                   KFLD                    KSEQAM            3 0
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C********************* PARAMETER FOR SEND DATE **************
+     C     CHKDMY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    ERR#              1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C********************* VARIABLE USE IN PGM. *****************
+     C                   Z-ADD     0             SEQ$              3 0
+     C                   Z-ADD     0             SIBB$             9 2
+     C                   Z-ADD     0             SIAB$             9 2
+     C                   Z-ADD     0             INVB$            11 2
+     C                   Z-ADD     0             DOCAMT           11 2
+     C                   Z-ADD     0             DOCDTE            6 0
+     C*
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C******************* STATUS CONTROL PROGRAM ******************
+     C                   MOVE      '01'          RPGSTS            2
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      *BLANKS       RTNF12            1
+     C******************* ROUTINE CONTROL PROGRAM *****************
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       EERR
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '01'          RTN001
+     C     RPGSTS        CASEQ     '02'          RTN002
+     C     RPGSTS        CASEQ     '03'          RTN003
+     C     RPGSTS        CASEQ     '04'          RTN004
+     C     RPGSTS        CASEQ     '06'          RTN006
+     C                   ENDCS
+     C     RPGSTS        IFEQ      '00'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   ENDDO
+     C*********** END PROCESS PROGRAM AND EXIT PROGRAM ************
+     C                   SETON                                        LR
+     C*************************************************************
+     C*          ACP-CFM =  (CONFIRM)                 *
+     C*************************************************************
+     C     CONFRM        BEGSR
+     C*
+     C                   EXFMT     ACPCFM
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '01' PERFORM...RTN001                  *
+     C*************************************************************
+     C     RTN001        BEGSR
+     C                   SETOFF                                       2161
+     C                   MOVE      '1'           KFMT
+     C     ACP001        TAG
+     C                   EXFMT     SCRN01
+     C                   MOVE      *BLANKS       MSG#
+     C                   SETOFF                                       2161
+     C*** CHECK FUNCTION KEY ***
+     C     *IN03         IFEQ      '1'
+     C                   MOVE      '00'          RPGSTS
+     C                   GOTO      EXT001
+     C                   END
+     C*** CHECK AFTER ENTER ***
+     C                   EXSR      CHKNUM
+     C*** CHECK INDICATOR ***
+     C     *IN61         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0153'        MSG#
+     C                   GOTO      ACP001
+     C                   END
+     C*
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   MOVE      *BLANKS       CIDC#0
+     C                   MOVE      *BLANKS       TNMC@0
+     C                   MOVE      '06'          RPGSTS
+     C     EXT001        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          CHK-ENT = CHECK ENTER SCRN01                     *
+     C*************************************************************
+     C     CHKNUM        BEGSR
+     C*
+     C                   SETOFF                                       61
+     C     SNO#1         IFEQ      '01'
+     C                   MOVE      '131'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '02'
+     C                   MOVE      '132'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '03'
+     C                   MOVE      '133'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '04'
+     C                   MOVE      '171'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '05'
+     C                   MOVE      '152'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '06'
+     C                   MOVE      '153'         DOC
+     C                   ELSE
+     C     SNO#1         IFEQ      '07'
+     C                   MOVE      '154'         DOC
+     C                   ELSE
+     C                   SETON                                        61
+     C                   MOVE      *BLANKS       DOC
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C** CHAIN BIKCDE FILE **
+     C                   MOVEL     *BLANK        SNO#NM
+     C     *IN61         IFEQ      '0'
+     C                   MOVE      *BLANK        KCNO
+     C                   MOVE      'DC'          KCID
+     C                   MOVEL     DOC           KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        SNO#NM
+     C                   ELSE
+     C                   SETON                                        61
+     C                   END
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '06'   PERFORM..R000 (ACCEPT COMPANY)  *
+     C*************************************************************
+     C     RTN006        BEGSR
+     C                   SETOFF                                       2161
+     C                   MOVE      *BLANKS       MSG#
+     C     ACP006        TAG
+     C                   EXFMT     SCRN00
+     C                   MOVE      *BLANKS       MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       63
+     C*
+     C     *IN03         IFEQ      '1'
+     C                   MOVE      '00'          RPGSTS
+     C                   GOTO      EXT006
+     C                   END
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT006
+     C                   END
+     C** Chain Company Code In Bikcde File **
+     C                   MOVE      *BLANKS       TNMC@0
+     C                   MOVE      *BLANK        KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CIDC#0        KCNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVE      '0017'        MSG#
+     C                   GOTO      ACP006
+     C                   ELSE
+     C                   SETOFF                                       61
+     C                   MOVEL     TNMCDE        TNMC@0
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       BRNNM$
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CIDC#0        WWCNO             4
+     C                   MOVE      BRNCD#        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      '0283'        MSG#
+     C                   SETON                                        2162
+     C                   GOTO      ACP006
+     C                   ELSE
+     C                   MOVEL     TNMCDE        BRNNM$
+     C                   END
+     C*
+     C     CUS#0         IFEQ      *BLANKS
+     C                   MOVE      '0130'        MSG#
+     C                   SETON                                        2163
+     C                   GOTO      ACP006
+     C                   END
+     C*
+     C     *IN62         IFEQ      '0'
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USER          KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C                   MOVE      BRNCD#        WWCNO
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      '0270'        MSG#
+     C                   SETON                                        6221
+     C                   GOTO      ACP006
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNCD#        COMP      BRNSBN                             6262
+     C   62              MOVE      '0270'        MSG#
+     C   62              SETON                                        21
+     C   62              GOTO      ACP006
+     C                   END
+     C                   END
+     C                   END
+     C*
+     C*** RPG-STS FOR NEXT ROUTINE ***
+     C                   MOVE      *ZEROS        DNOA#2
+     C                   MOVE      *ZEROS        IDTA#2
+     C                   MOVE      *ZEROS        AMTA#2
+     C                   MOVE      '02'          RPGSTS
+     C     EXT006        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '02' PERFORM...RTN002                  *
+     C*************************************************************
+     C     RTN002        BEGSR
+     C                   SETOFF                                       21
+     C                   SETOFF                                       616263
+     C                   MOVE      *BLANKS       STS04             1
+     C                   MOVE      *BLANKS       MSG#
+     C     RTNF12        IFEQ      'Y'
+     C                   MOVE      *BLANKS       RTNF12
+     C                   ELSE
+     C                   Z-ADD     1             SFREC#
+     C                   Z-ADD     1             SEQ$
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C*                    MOVELCIDC#0    KCMP
+     C*                    MOVELBRNCD#    KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   MOVEL     *BLANKS       KDEP
+     C                   Z-ADD     *ZEROS        KINV
+     C     KAM1          SETLL     RAM1
+     C*          '0'       DSPLY
+     C                   EXSR      SUBSFL
+     C                   ENDIF
+     C*** ACCEPT SCREEN ***
+     C     ACP002        TAG
+     C                   EXFMT     SCRN02
+     C                   SETOFF                                       21
+     C                   SETOFF                                       616263
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '06'          RPGSTS
+     C                   GOTO      EXT002
+     C                   END
+     C                   MOVE      *BLANKS       STS04
+     C     *IN04         IFEQ      '1'
+     C                   MOVE      'Y'           STS04
+     C                   END
+     C*** CHECK AFTER ENTER PRESSED ***
+     C                   EXSR      CHK02
+     C*** CHECK INDICATOR ***
+     C     *IN61         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0030'        MSG#
+     C                   GOTO      ACP002
+     C                   END
+     C     *IN62         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0039'        MSG#
+     C                   GOTO      ACP002
+     C                   ENDIF
+     C     AMTA#2        IFEQ      *ZEROS
+     C                   SETON                                        21
+     C                   MOVE      '0040'        MSG#
+     C                   GOTO      ACP002
+     C                   ENDIF
+     C*
+     C                   SETOFF                                       21
+     C                   SETOFF                                       616263
+     C                   Z-ADD     AMTA#2        AMTA@3
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   WRITE     SCRN02
+     C     STS04         IFEQ      'Y'
+     C                   MOVE      *BLANKS       STS04
+     C                   MOVE      *ZEROS        DOCAMT
+     C                   MOVE      '0246'        MSG#
+     C                   GOTO      ACP012
+     C                   ELSE
+     C                   MOVE      *BLANKS       STS04
+     C                   MOVE      *ZEROS        RCN#3
+     C                   MOVE      *ZEROS        ADJA#3
+     C                   MOVE      *BLANKS       DEP#3
+     C                   MOVE      *BLANKS       CUS#3
+     C     DOCAMT        IFNE      *ZEROS
+     C                   MOVE      '0248'        MSG#
+     C                   GOTO      ACP012
+     C                   ELSE
+     C                   MOVE      '03'          RPGSTS
+     C                   GOTO      EXT002
+     C                   END
+     C                   END
+     C*** CHECK CANCEL DATA ***
+     C     ACP012        TAG
+     C                   EXSR      CONFRM
+     C                   MOVE      *BLANKS       MSG#
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      ACP002
+     C                   END
+     C                   SETOFF                                       21
+     C                   EXSR      CHKRT5
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C     DOCAMT        IFEQ      *ZEROS
+     C                   MOVE      '0209'        MSG#
+     C                   MOVE      *BLANKS       SNO#1
+     C                   MOVE      '01'          RPGSTS
+     C                   ELSE
+     C                   Z-ADD     1             SFREC#
+     C                   Z-ADD     1             SEQ$
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C*                    MOVELCIDC#0    KCMP                |
+     C*                    MOVELBRNCD#    KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   MOVEL     *BLANKS       KDEP
+     C                   Z-ADD     *ZEROS        KINV
+     C     KAM1          SETLL     RAM1
+     C                   EXSR      SUBSFL
+     C                   MOVE      '03'          RPGSTS
+     C                   ENDIF
+     C     EXT002        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*                      **  SUBSFL   **                      *
+     C*************************************************************
+     C     SUBSFL        BEGSR
+     C*
+     C     SUB#01        TAG
+     C                   EXSR      SFLCLR
+     C                   EXSR      SFLDSP
+     C     SUB#02        TAG
+     C                   WRITE     SCRCTL
+     C                   MOVE      '1'           *IN81
+     C*                    MOVE '1'       *IN41
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*                      **  SFLCLR   **                      *
+     C*************************************************************
+     C     SFLCLR        BEGSR
+     C*
+     C                   WRITE     CL0512
+     C                   SETOFF                                       818288
+     C                   MOVE      '1'           *IN83
+     C                   WRITE     SCRCTL
+     C                   MOVE      '0'           *IN83
+     C                   SETON                                        818288
+     C                   Z-ADD     *ZEROS        RRN               7 0
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*                      **  SFLDSP   **                      *
+     C*************************************************************
+     C     SFLDSP        BEGSR
+     C*
+     C     RD#A01        TAG
+     C                   READ      RAM1                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#A01
+     C                   END
+     C*          CMPAM1    IFNE CIDC#0                     <--+
+     C*                    GOTO EX#A01                        |
+     C*                    END                             <--+
+     C     BRNAM1        IFNE      BRNCD#
+     C                   GOTO      RD#A01
+     C                   END
+     C     DCDAM1        IFNE      '112'
+     C     DCDAM1        ANDNE     '115'
+     C                   GOTO      RD#A01
+     C                   END
+     C     CUS#0         IFNE      *BLANKS
+     C     CNOAM1        ANDNE     CUS#0
+     C                   GOTO      RD#A01
+     C                   END
+     C     YEAR#         IFNE      *ZEROS
+     C     YARAM1        ANDNE     YEAR#
+     C                   GOTO      RD#A01
+     C                   END
+     C     DEP#0         IFNE      *BLANKS
+     C     DEPAM1        ANDNE     DEP#0
+     C                   GOTO      RD#A01
+     C                   END
+     C     BALAM1        IFLE      1
+     C                   GOTO      RD#A01
+     C                   END
+     C*          DNOAM1    DSPLY
+     C*
+     C                   ADD       1             RRN
+     C                   Z-ADD     RRN           RCN@
+     C                   MOVE      DEPAM1        DEP@
+     C*                    MOVE INVAM1    INV@
+     C*
+     C                   MOVE      IDTAM1        SDTE
+     C                   MOVE      SDD           DD
+     C                   MOVE      SMM           MM
+     C                   MOVE      SYY           YY
+     C                   MOVE      CDTE          DTEIN@
+     C                   Z-ADD     YARAM1        YAR@
+     C                   MOVEL     DNOAM1        INV@
+     C*                    MOVELDNOAM1    DNO@
+     C*                    MOVE SERAM1    STY@
+     C                   MOVEL     CNOAM1        DCUS1
+     C                   MOVE      '-'           CFLG
+     C                   MOVE      CNOAM1        DCUS2
+     C                   MOVE      DCUS          CUS@
+     C*                    MOVE DDTAM1    SDTE
+     C*                    MOVE SDD       DDD
+     C*                    MOVE SMM       DMM
+     C*                    MOVE SYY       DYY
+     C*                    MOVE DUEDTE    DTEDU@
+     C*
+     C                   MOVE      AMTAM1        INVA@
+     C                   MOVE      BALAM1        INVB@
+     C                   MOVE      DCDAM1        DCD@
+     C                   MOVE      SEQAM1        SEQ@
+     C                   WRITE     SCRSFL
+     C*
+     C                   GOTO      RD#A01
+     C*** EXIT ROUTINE READ ***
+     C     EX#A01        TAG
+     C     RRN           IFEQ      *ZERO
+     C                   MOVE      '0'           *IN81
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK ENTER CHK02                      *
+     C*============================================================
+     C     CHK02         BEGSR
+     C                   SETOFF                                       21
+     C                   SETOFF                                       616263
+     C*
+     C     DNOA#2        IFEQ      *ZEROS
+     C                   SETON                                        61
+     C                   GOTO      EX#C02
+     C                   ELSE
+     C                   EXSR      CHKRT2
+     C                   ENDIF
+     C*
+     C     IDTA#2        IFEQ      *ZEROS
+     C                   SETON                                        62
+     C                   GOTO      EX#C02
+     C                   ELSE
+     C                   MOVE      IDTA#2        DTE
+     C                   CALL      'CHKDAY'      CHKDMY
+     C     ERR#          IFEQ      'E'
+     C                   SETON                                        62
+     C                   GOTO      EX#C02
+     C                   END
+     C                   END
+     C*
+     C     AMTA#2        IFEQ      *ZEROS
+     C                   SETON                                        63
+     C                   END
+     C*
+     C     EX#C02        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK RETURN FROM CHKRT2               *
+     C*============================================================
+     C     CHKRT2        BEGSR
+     C*
+     C                   MOVE      CIDC#0        KCMPST
+     C                   MOVE      BRNCD#        KBRNST
+     C                   MOVE      DOC           KDCDST
+     C                   Z-ADD     DNOA#2        KDNOST
+     C                   Z-ADD     0             KSEQST
+     C                   Z-ADD     0             DOCAMT
+     C     KST1          SETLL     RST1                               51
+     C     *IN51         IFEQ      '0'
+     C                   READ      RST1                                   51
+     C     *IN51         DOWEQ     '0'
+     C     CMPST1        IFEQ      KCMPST
+     C     BRNST1        ANDEQ     KBRNST
+     C     DCDST1        ANDEQ     KDCDST
+     C     DNOST1        ANDEQ     KDNOST
+     C     STSST1        ANDEQ     'A'
+     C                   ADD       AMTST1        DOCAMT
+     C                   Z-ADD     IDTST1        DOCDTE
+     C                   ENDIF
+     C                   READ      RST1                                   51
+     C     CMPST1        IFNE      CIDC#0
+     C                   SETON                                        51
+     C                   ENDIF
+     C     BRNST1        IFNE      BRNCD#
+     C                   SETON                                        51
+     C                   ENDIF
+     C                   ENDDO
+     C                   END
+     C     DOCAMT        IFNE      *ZEROS
+     C     IDTA#2        IFEQ      *ZEROS
+     C                   Z-ADD     DOCDTE        SDTE
+     C                   Z-ADD     SDD           DD
+     C                   Z-ADD     SMM           MM
+     C                   Z-ADD     SYY           YY
+     C                   Z-ADD     CDTE          IDTA#2
+     C                   ENDIF
+     C     AMTA#2        IFEQ      *ZEROS
+     C                   Z-ADD     DOCAMT        AMTA#2
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK RETURN FROM CHKRT5               *
+     C*============================================================
+     C     CHKRT5        BEGSR
+     C*
+     C                   MOVE      CIDC#0        KCMPST
+     C                   MOVE      BRNCD#        KBRNST
+     C                   MOVE      DOC           KDCDST
+     C                   Z-ADD     DNOA#2        KDNOST
+     C                   Z-ADD     0             KSEQST
+     C                   SETOFF                                           51
+     C     KST1          SETLL     RST1                               51
+     C     *IN51         IFEQ      '0'
+     C                   READ      RST1                                   51
+     C     *IN51         DOWEQ     '0'
+     C     CMPST1        IFEQ      KCMPST
+     C     BRNST1        ANDEQ     KBRNST
+     C     DCDST1        ANDEQ     KDCDST
+     C     DNOST1        ANDEQ     KDNOST
+     C     STSST1        ANDEQ     'A'
+     C*                                                            | |      |
+     C                   EXSR      UPAM15
+     C*                                                            | |      |
+     C                   MOVEL     IDTST1        KYAR
+     C                   MOVE      CMPST1        KCMP
+     C                   MOVE      BRNST1        KBRN
+     C                   MOVE      DCDST1        KDCD
+     C                   Z-ADD     DNOST1        KDNO
+     C                   Z-ADD     SEQST1        KSEQ
+     C     KAM2          CHAIN     RAM2                               70
+     C     *IN70         IFEQ      '0'
+     C     YARAM2        IFEQ      KYAR
+     C     CMPAM2        ANDEQ     CMPST1
+     C     BRNAM2        ANDEQ     BRNST1
+     C     DCDAM2        ANDEQ     DCDST1
+     C     DNOAM2        ANDEQ     DNOST1
+     C     SEQAM2        ANDEQ     SEQST1
+     C     STSAM2        ANDEQ     'A'
+     C                   MOVE      'I'           STSAM2
+     C                   UPDATE    RAM2
+     C                   ENDIF
+     C                   ENDIF
+     C*                                                            | |      |
+     C                   MOVEL     IDTST1        KYAR
+     C                   MOVE      CMPST1        KCMP
+     C                   MOVE      BRNST1        KBRN
+     C                   MOVE      DCDST1        KDCD
+     C                   Z-ADD     DNOST1        KDNO
+     C                   Z-ADD     SEQST1        KSEQ
+     C     KAM2          CHAIN     RRT2                               70
+     C     *IN70         IFEQ      '0'
+     C     YARRT2        IFEQ      KYAR
+     C     CMPRT2        ANDEQ     CMPST1
+     C     BRNRT2        ANDEQ     BRNST1
+     C     DCDRT2        ANDEQ     DCDST1
+     C     DNORT2        ANDEQ     DNOST1
+     C     SEQRT2        ANDEQ     SEQST1
+     C     STSRT2        ANDEQ     'A'
+     C                   MOVE      'I'           STSRT2
+     C                   UPDATE    RRT2
+     C                   ENDIF
+     C                   ENDIF
+     C                   EXSR      UPAM35
+     C                   MOVE      'I'           STSST1
+     C*                    UPDATRST1                               | |      |
+     C                   SETON                                            55
+     C                   ENDIF
+     C                   READ      RST1                                   51
+     C     CMPST1        IFNE      CIDC#0
+     C                   SETON                                        51
+     C                   ENDIF
+     C                   ENDDO
+     C   55              MOVE      '02'          RPGSTS
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM15                    *
+     C*============================================================
+     C     UPAM15        BEGSR
+     C*
+     C                   MOVEL     RDEST1        KYARAM
+     C                   MOVE      CMPST1        KCMPAM
+     C                   MOVE      BRNST1        KBRNAM
+     C                   MOVE      RDCST1        KDCDAM
+     C                   MOVEL     RDNST1        KDNOAM
+     C                   Z-ADD     *ZEROS        KSEQAM
+     C     KAM12         CHAIN     RAM12                              60
+     C     *IN60         IFEQ      '0'
+     C     RDCST1        IFEQ      DCDST1
+     C                   MOVE      'I'           STSAM1
+     C                   ELSE
+     C     ATPST1        IFEQ      'D'
+     C     BALAM1        SUB       AMTST1        BALAM1
+     C     BCYAM1        SUB       AMTST1        BCYAM1
+     C                   ELSE
+     C     BALAM1        ADD       AMTST1        BALAM1
+     C     BCYAM1        ADD       AMTST1        BCYAM1
+     C                   END
+     C     BALAM1        IFLE      *ZEROS
+     C                   MOVE      'P'           PRCAM1
+     C                   ELSE
+     C                   MOVE      'U'           PRCAM1
+     C                   END
+     C                   ENDIF
+     C                   UPDATE    RAM12
+     C                   END
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM35                    *
+     C*============================================================
+     C     UPAM35        BEGSR
+     C*
+     C                   MOVE      CMPST1        TCMP
+     C                   MOVE      DEPST1        TDEP
+     C                   MOVE      ACCTYP        KACC
+     C                   MOVE      CNOST1        KCUS
+     C     KAM3          CHAIN     RAM3                               80
+     C     *IN80         IFEQ      '0'
+     C     ATPST1        IFEQ      'D'
+     C     RDCST1        IFEQ      DOC
+     C     ADNAM3        SUB       AMTST1        ADNAM3
+     C                   ELSE
+     C     MDNAM3        SUB       AMTST1        MDNAM3
+     C                   END
+     C                   ELSE
+     C     RDCST1        IFEQ      DOC
+     C     ACNAM3        SUB       AMTST1        ACNAM3
+     C                   ELSE
+     C     MCNAM3        SUB       AMTST1        MCNAM3
+     C                   END
+     C                   END
+     C                   UPDATE    RAM3
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '03' PERFORM...RTN003                  *
+     C*************************************************************
+     C     RTN003        BEGSR
+     C*
+     C                   SETOFF                                       2167
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       646566
+     C                   MOVE      *BLANKS       MSG#
+     C*** ACCEPT SCREEN ***
+     C     ACP003        TAG
+     C                   EXFMT     SCRN03
+     C                   SETOFF                                       2167
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       646566
+     C*** CHECK INDICATOR ***
+     C     *IN12         IFEQ      '1'
+     C     AMTA@3        IFNE      AMTA#2
+     C                   SETON                                        21
+     C                   MOVE      '0210'        MSG#
+     C                   GOTO      ACP003
+     C                   ELSE
+     C                   MOVE      'Y'           RTNF12
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      EXT003
+     C                   END
+     C                   END
+     C*** PROCESS ADVANCE AMOUNT BALANCE (F1) ***
+     C     *IN01         IFEQ      '1'
+     C                   EXSR      CHKPAA
+     C     *IN66         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0109'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN63         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0152'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN64         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0130'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN65         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0154'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C                   MOVE      *ZEROS        DNOA#2
+     C                   MOVE      *ZEROS        IDTA#2
+     C                   MOVE      *ZEROS        AMTA#2
+     C                   MOVE      *ZEROS        RCN#3
+     C                   MOVE      *ZEROS        ADJA#3
+     C                   MOVE      *BLANKS       DEP#3
+     C                   MOVE      *BLANKS       CUS#3
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      EXT003
+     C                   END
+     C*** CANCEL DOCUMENT BAL.LEFT (F4) ***
+     C     *IN04         IFEQ      '1'
+     C                   EXSR      CHKRT3
+     C                   MOVE      *ZEROS        RCN#3
+     C                   MOVE      *ZEROS        ADJA#3
+     C                   MOVE      *BLANKS       DEP#3
+     C                   MOVE      *BLANKS       CUS#3
+     C                   MOVE      *BLANKS       MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C*
+     C     ADJA#3        IFGT      AMTA@3
+     C                   SETON                                        2162
+     C                   MOVE      '0068'        MSG#
+     C                   GOTO      ACP003
+     C                   ENDIF
+     C*** CHECK AFTER ENTER PRESSED ***
+     C                   EXSR      CHK03
+     C*** CHECK INDICATOR ***
+     C                   SETON                                        21
+     C     *IN67         IFEQ      '1'
+     C                   MOVE      '0249'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN61         IFEQ      '1'
+     C                   MOVE      '0051'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN62         IFEQ      '1'
+     C                   MOVE      '0041'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C*
+     C                   SETOFF                                       21
+     C                   WRITE     SCRN03
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   MOVE      '04'          RPGSTS
+     C     EXT003        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...PROCESS ADVANCE AMOUNT BALANCE         *
+     C*-----------------------------------------------------------*
+     C     CHKPAA        BEGSR
+     C*
+     C                   SETOFF                                       636465
+     C                   SETOFF                                       66
+     C     AMTA@3        IFEQ      *ZEROS
+     C                   SETON                                        66
+     C                   ELSE
+     C     DEP#3         IFEQ      *BLANKS
+     C                   SETON                                        63
+     C                   ELSE
+     C     CUS#3         IFEQ      *BLANKS
+     C                   SETON                                        64
+     C                   ELSE
+     C                   EXSR      WRTAM3
+     C                   END
+     C                   END
+     C                   END
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER WRTAM3                     *
+     C*============================================================
+     C     WRTAM3        BEGSR
+     C*
+     C     CUS#3         CHAIN     RCM1                               51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        63
+     C                   GOTO      END#1
+     C                   END
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'DP'          KCID
+     C                   MOVEL     DEP#3         KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        64
+     C                   GOTO      END#1
+     C                   END
+     C                   MOVE      CUS#3         KCUS
+     C                   MOVE      DEP#3         KACC
+     C                   MOVEL     CIDC#0        KACC
+     C     KAM3          CHAIN     RAM3                               51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        65
+     C                   GOTO      END#1
+     C                   ELSE
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C*          MDNAM3    ADD  AMTA@3    MDNAM3              |  |
+     C     ADNAM3        ADD       AMTA@3        ADNAM3
+     C                   ELSE
+     C*          MCNAM3    ADD  AMTA@3    MCNAM3              |  |
+     C     ACNAM3        ADD       AMTA@3        ACNAM3
+     C                   END
+     C                   UPDATE    RAM3
+     C                   END
+     C                   EXSR      WRTAM1
+     C*                    Z-ADD1         SEQ$
+     C                   Z-ADD     AMTA@3        ADJA#3
+     C                   EXSR      WRTST1
+     C*
+     C     END#1         TAG
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER WRTAM1                     *
+     C*-----------------------------------------------------------*
+     C     WRTAM1        BEGSR
+     C*
+     C                   Z-ADD     IDTA#2        KYARAM
+     C                   MOVE      CIDC#0        KCMPAM
+     C                   MOVE      BRNCD#        KBRNAM
+     C                   MOVE      DOC           KDCDAM
+     C                   MOVEL     DNOA#2        KDNOAM
+     C                   Z-ADD     1             KSEQAM
+     C     KAM12         CHAIN     RAM12                              51
+     C                   Z-ADD     IDTA#2        YARAM1
+     C                   MOVE      'A'           STSAM1
+     C                   MOVE      CNOAM3        CNOAM1
+     C                   MOVE      ACCAM3        TYP
+     C                   MOVE      TYP1          CMPAM1
+     C                   MOVE      TYP2          DEPAM1
+     C                   MOVE      BRNCD#        BRNAM1
+     C                   MOVE      IDTA#2        CDTE
+     C                   MOVE      DD            SDD
+     C                   MOVE      MM            SMM
+     C                   MOVE      YY            SYY
+     C                   MOVE      SDTE          IDTAM1
+     C                   MOVE      DOC           DCDAM1
+     C                   MOVEL     DNOA#2        DNOAM1
+     C                   Z-ADD     *ZEROS        SEQAM1
+     C                   MOVE      'Y'           PRTAM1
+     C                   MOVE      'U'           PRCAM1
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C                   MOVE      'D'           ATPAM1
+     C                   ELSE
+     C                   MOVE      'C'           ATPAM1
+     C                   END
+     C                   MOVE      *BLANKS       CYTAM1
+     C                   MOVE      *ZEROS        CYRAM1
+     C     AMTA@3        MULT      -1            ACYAM1
+     C     AMTA@3        MULT      -1            BCYAM1
+     C     AMTA@3        MULT      -1            AMTAM1
+     C     AMTA@3        MULT      -1            BALAM1
+     C                   MOVE      REGAM3        REGAM1
+     C                   MOVE      AREAM3        AREAM1
+     C                   MOVE      SUBAM3        SUBAM1
+     C                   MOVE      AMPAM3        AMPAM1
+     C                   MOVE      CTPAM3        CTPAM1
+     C                   MOVE      DTLAM3        DTLAM1
+     C                   MOVE      *BLANKS       BILAM1
+     C                   MOVE      *BLANKS       SHPAM1
+     C                   MOVE      *ZEROS        SDTAM1
+     C                   Z-ADD     CRTAM3        CRTAM1
+     C                   MOVE      *ZEROS        CDTAM1
+     C                   MOVE      *BLANKS       BNKAM1
+     C                   MOVE      *BLANKS       NTEAM1
+     C                   MOVE      *BLANKS       PAYAM1
+     C                   MOVE      *BLANKS       NTYAM1
+     C                   MOVE      *ZEROS        CPDAM1
+     C                   MOVE      *BLANKS       FLGAM1
+     C                   MOVE      *ZEROS        ORDAM1
+     C                   MOVE      SDTE          DDTAM1
+     C                   MOVE      DNOA#2        INVAM1
+     C                   MOVE      'C'           ITPAM1
+     C                   MOVE      *BLANKS       SERAM1
+     C  N51              UPDATE    RAM12
+     C   51              WRITE     RAM12
+     C                   MOVE      CMPAM1        KCMPST
+     C                   MOVE      DCDAM1        KDCDST
+     C                   MOVEL     DNOAM1        KDNOST
+     C                   Z-ADD     SEQ$          KSEQST
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK RETURN FROM CHKRT3               *
+     C*============================================================
+     C     CHKRT3        BEGSR
+     C*
+     C                   MOVE      CIDC#0        KCMPST
+     C                   MOVE      BRNCD#        KBRNST
+     C                   MOVE      DOC           KDCDST
+     C                   Z-ADD     DNOA#2        KDNOST
+     C                   Z-ADD     0             KSEQST
+     C     KST1          SETLL     RST1                               51
+     C     *IN51         IFEQ      '0'
+     C                   READ      RST1                                   51
+     C     *IN51         DOWEQ     '0'
+     C     CMPST1        IFEQ      KCMPST
+     C     DCDST1        ANDEQ     KDCDST
+     C     DNOST1        ANDEQ     KDNOST
+     C     STSST1        ANDEQ     'A'
+     C     AMTA@3        ADD       AMTST1        AMTA@3
+     C*                                                            | |      |
+     C                   EXSR      UPAM12
+     C*                                                            | |      |
+     C                   MOVEL     IDTST1        KYAR
+     C                   MOVE      CMPST1        KCMP
+     C                   MOVE      BRNST1        KBRN
+     C                   MOVE      DCDST1        KDCD
+     C                   Z-ADD     DNOST1        KDNO
+     C                   Z-ADD     SEQST1        KSEQ
+     C     KAM2          CHAIN     RAM2                               70
+     C     *IN70         IFEQ      '0'
+     C     YARAM2        IFEQ      KYAR
+     C     CMPAM2        ANDEQ     CMPST1
+     C     DCDAM2        ANDEQ     DCDST1
+     C     DNOAM2        ANDEQ     DNOST1
+     C     SEQAM2        ANDEQ     SEQST1
+     C                   MOVE      'I'           STSAM2
+     C                   UPDATE    RAM2
+     C                   ENDIF
+     C                   ENDIF
+     C*                                                            | |      |
+     C                   MOVEL     IDTST1        KYAR
+     C                   MOVE      CMPST1        KCMP
+     C                   MOVE      BRNST1        KBRN
+     C                   MOVE      DCDST1        KDCD
+     C                   Z-ADD     DNOST1        KDNO
+     C                   Z-ADD     SEQST1        KSEQ
+     C     KAM2          CHAIN     RRT2                               70
+     C     *IN70         IFEQ      '0'
+     C     YARRT2        IFEQ      KYAR
+     C     CMPRT2        ANDEQ     CMPST1
+     C     DCDRT2        ANDEQ     DCDST1
+     C     DNORT2        ANDEQ     DNOST1
+     C     SEQRT2        ANDEQ     SEQST1
+     C                   MOVE      'I'           STSRT2
+     C                   UPDATE    RRT2
+     C                   ENDIF
+     C                   ENDIF
+     C                   EXSR      UPAM31
+     C                   MOVE      'I'           STSST1
+     C*                    UPDATRST1                               | |      |
+     C                   ENDIF
+     C                   READ      RST1                                   51
+     C     CMPST1        IFNE      CIDC#0
+     C                   SETON                                        51
+     C                   ENDIF
+     C                   ENDDO
+     C                   ENDIF
+     C*
+     C                   Z-ADD     1             SFREC#
+     C                   Z-ADD     1             SEQ$
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C*                    MOVELCIDC#0    KCMP
+     C*                    MOVELBRNCD#    KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   MOVEL     *BLANKS       KDEP
+     C                   Z-ADD     *ZEROS        KINV
+     C     KAM1          SETLL     RAM1
+     C                   EXSR      SUBSFL
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM12                    *
+     C*============================================================
+     C     UPAM12        BEGSR
+     C                   MOVEL     RDEST1        KYARAM
+     C                   MOVE      CMPST1        KCMPAM
+     C                   MOVE      BRNST1        KBRNAM
+     C                   MOVE      RDCST1        KDCDAM
+     C                   MOVEL     RDNST1        KDNOAM
+     C                   Z-ADD     *ZEROS        KSEQAM
+     C     KAM12         CHAIN     RAM12                              60
+     C     *IN60         IFEQ      '0'
+     C     RDCST1        IFEQ      DCDST1
+     C                   MOVE      'I'           STSAM1
+     C                   ELSE
+     C     ATPST1        IFEQ      'D'
+     C     BCYAM1        SUB       AMTST1        BCYAM1
+     C     BALAM1        SUB       AMTST1        BALAM1
+     C                   ELSE
+     C     BCYAM1        ADD       AMTST1        BCYAM1
+     C     BALAM1        ADD       AMTST1        BALAM1
+     C                   END
+     C     BALAM1        IFLE      *ZEROS
+     C                   MOVE      'P'           PRCAM1
+     C                   ELSE
+     C                   MOVE      'U'           PRCAM1
+     C                   END
+     C                   ENDIF
+     C                   UPDATE    RAM12
+     C                   END
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM31                    *
+     C*============================================================
+     C     UPAM31        BEGSR
+     C*
+     C                   MOVE      CMPST1        TCMP
+     C                   MOVE      DEPST1        TDEP
+     C                   MOVE      ACCTYP        KACC
+     C                   MOVE      CNOST1        KCUS
+     C     KAM3          CHAIN     RAM3                               80
+     C     *IN80         IFEQ      '0'
+     C     ATPST1        IFEQ      'D'
+     C     RDCST1        IFEQ      DOC
+     C     ADNAM3        SUB       AMTST1        ADNAM3
+     C                   ELSE
+     C     MDNAM3        SUB       AMTST1        MDNAM3
+     C                   END
+     C                   ELSE
+     C     RDCST1        IFEQ      DOC
+     C     ACNAM3        SUB       AMTST1        ACNAM3
+     C                   ELSE
+     C     MCNAM3        SUB       AMTST1        MCNAM3
+     C                   END
+     C                   END
+     C                   UPDATE    RAM3
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK ENTER CHK03                      *
+     C*============================================================
+     C     CHK03         BEGSR
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       646566
+     C                   SETOFF                                       67
+     C*
+     C     RCN#3         IFEQ      *ZERO
+     C                   SETON                                        61
+     C                   GOTO      EX#C03
+     C                   ELSE
+     C     RCN#3         CHAIN     SCRSFL                             51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        61
+     C                   GOTO      EX#C03
+     C                   ELSE
+     C     ADJA#3        IFEQ      *ZEROS
+     C     AMTA@3        IFLE      INVB@
+     C                   MOVE      AMTA@3        ADJA#3
+     C                   ELSE
+     C                   MOVE      INVB@         ADJA#3
+     C                   ENDIF
+     C                   ENDIF
+     C     SNO#1         IFEQ      '04'
+     C     SNO#1         OREQ      '05'
+     C     SNO#1         OREQ      '06'
+     C     SNO#1         OREQ      '07'
+     C     INVB@         IFLE      *ZEROS
+     C                   SETON                                        6167
+     C                   GOTO      EX#C03
+     C*                    ELSE                                |   |    |
+     C*          INVB@     IFLT ADJA#3                         |   |    |
+     C*                    SETON                     6267      |   |    |
+     C*                    GOTO EX#C03                         |   |    |
+     C*                    ENDIF                               |   |    |
+     C                   ENDIF
+     C                   END
+     C                   Z-ADD     INVB@         SIBB$
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C     INVB@         ADD       ADJA#3        SIAB$
+     C                   ELSE
+     C     INVB@         SUB       ADJA#3        SIAB$
+     C                   END
+     C                   END
+     C                   END
+     C*
+     C     ADJA#3        IFEQ      *ZEROS
+     C                   SETON                                        62
+     C                   GOTO      EX#C03
+     C                   END
+     C*
+     C     AMTA@3        SUB       ADJA#3        AMTA@3
+     C*
+     C     EX#C03        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '04' PERFORM...RTN004                  *
+     C*************************************************************
+     C     RTN004        BEGSR
+     C                   MOVE      '0217'        MSG#
+     C                   Z-ADD     SIBB$         SIBB@4
+     C                   Z-ADD     SIAB$         SIAB@4
+     C*** DISPLAY SCREEN ***
+     C                   WRITE     SCRN04
+     C     ACP004        TAG
+     C                   EXSR      CONFRM
+     C                   MOVE      *BLANKS       MSG#
+     C     *IN12         IFEQ      '1'
+     C     AMTA@3        ADD       ADJA#3        AMTA@3
+     C                   MOVE      '03'          RPGSTS
+     C                   GOTO      EXT004
+     C                   END
+     C                   SETOFF                                       21
+     C                   EXSR      CHK04
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C     AMTA@3        IFEQ      *ZEROS
+     C                   MOVE      *ZEROS        DNOA#2
+     C                   MOVE      *ZEROS        IDTA#2
+     C                   MOVE      *ZEROS        AMTA#2
+     C                   MOVE      '02'          RPGSTS
+     C                   ELSE
+     C                   MOVE      *ZEROS        RCN#3
+     C                   MOVE      *ZEROS        ADJA#3
+     C                   MOVE      *BLANKS       DEP#3
+     C                   MOVE      *BLANKS       CUS#3
+     C                   MOVE      '03'          RPGSTS
+     C                   END
+     C     EXT004        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          ROUTINE...CHECK ENTER CHK04                      *
+     C*-----------------------------------------------------------*
+     C     CHK04         BEGSR
+     C*
+     C     RCN#3         CHAIN     SCRSFL                             51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        61
+     C                   ELSE
+     C                   Z-ADD     INVB@         SIBB$
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C     INVB@         ADD       ADJA#3        INVB@
+     C                   ELSE
+     C     INVB@         SUB       ADJA#3        INVB@
+     C                   END
+     C                   UPDATE    SCRSFL
+     C                   Z-ADD     INVB@         SIAB$
+     C                   Z-ADD     YAR@          KYARAM
+     C                   MOVE      CIDC#0        KCMPAM
+     C                   MOVE      DCD@          KDCDAM
+     C                   MOVE      *BLANKS       KDNOAM
+     C                   MOVEL     INV@          KDNOAM
+     C                   Z-ADD     SEQ@          KSEQAM
+     C                   EXSR      UPDAM1
+     C                   EXSR      WRTAM2
+     C                   EXSR      WRTST1
+     C                   EXSR      UPDAM3
+     C     AMTA@3        IFNE      *ZEROS
+     C                   ADD       1             SEQ$
+     C                   Z-ADD     RCN#3         SFREC#
+     C                   WRITE     SCRCTL
+     C                   END
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM1                     *
+     C*-----------------------------------------------------------*
+     C     UPDAM1        BEGSR
+     C*
+     C                   Z-ADD     YAR@          KYARAM
+     C                   MOVE      CIDC#0        KCMPAM
+     C                   MOVE      BRNCD#        KBRNAM
+     C                   MOVE      DCD@          KDCDAM
+     C                   MOVE      *BLANKS       KDNOAM
+     C                   MOVEL     INV@          KDNOAM
+     C                   Z-ADD     SEQ@          KSEQAM
+     C     KAM12         CHAIN     RAM12                              51
+     C     *IN51         IFEQ      '0'
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C     BALAM1        ADD       ADJA#3        BALAM1
+     C     BCYAM1        ADD       ADJA#3        BCYAM1
+     C                   ELSE
+     C     BALAM1        SUB       ADJA#3        BALAM1
+     C     BCYAM1        SUB       ADJA#3        BCYAM1
+     C                   END
+     C                   MOVE      'Y'           FLGAM1
+     C     BALAM1        IFLE      *ZEROS
+     C                   MOVE      'P'           PRCAM1
+     C                   ELSE
+     C                   MOVE      'U'           PRCAM1
+     C                   END
+     C                   UPDATE    RAM12
+     C                   Z-ADD     IDTA#2        KYAR
+     C                   MOVE      CIDC#0        KCMP
+     C                   MOVE      DOC           KDCD
+     C                   Z-ADD     DNOA#2        KDNO
+     C                   Z-ADD     SEQ$          KSEQ
+     C                   MOVE      DOC           KDCDST
+     C                   Z-ADD     DNOA#2        KDNOST
+     C                   Z-ADD     SEQ$          KSEQST
+     C                   END
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER WRTAM2                     *
+     C*-----------------------------------------------------------*
+     C     WRTAM2        BEGSR
+     C*
+     C                   Z-ADD     IDTA#2        KYAR
+     C                   MOVE      CIDC#0        KCMP
+     C                   MOVE      BRNCD#        KBRN
+     C                   MOVE      DOC           KDCD
+     C                   MOVE      DNOA#2        KDNO
+     C                   Z-ADD     SEQ$          KSEQ
+     C     KAM2          CHAIN     RAM2                               51
+     C                   Z-ADD     IDTA#2        YARAM2
+     C                   MOVE      'A'           STSAM2
+     C                   MOVE      CNOAM1        CNOAM2
+     C                   MOVE      CIDC#0        CMPAM2
+     C                   MOVE      BRNCD#        BRNAM2
+     C                   MOVE      IDTAM1        RDTAM2
+     C                   MOVE      DCDAM1        RDCAM2
+     C                   MOVEL     DNOAM1        RDNAM2
+     C                   MOVE      SEQAM1        RSQAM2
+     C                   MOVE      PRTAM1        PRTAM2
+     C                   MOVE      DEPAM1        DEPAM2
+     C                   MOVE      IDTA#2        CDTE
+     C                   MOVE      DD            SDD
+     C                   MOVE      MM            SMM
+     C                   MOVE      YY            SYY
+     C                   MOVE      SDTE          IDTAM2
+     C                   MOVE      DOC           DCDAM2
+     C                   MOVE      DNOA#2        DNOAM2
+     C                   Z-ADD     SEQ$          SEQAM2
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C                   MOVE      'D'           ATPAM2
+     C                   ELSE
+     C                   MOVE      'C'           ATPAM2
+     C                   END
+     C                   Z-ADD     ADJA#3        ACYAM2
+     C                   Z-ADD     ADJA#3        AMTAM2
+     C                   MOVE      REGAM1        REGAM2
+     C                   MOVE      AREAM1        AREAM2
+     C                   MOVE      SUBAM1        SUBAM2
+     C                   MOVE      AMPAM1        AMPAM2
+     C                   MOVE      CTPAM1        CTPAM2
+     C                   MOVE      DTLAM1        DTLAM2
+     C                   MOVE      BILAM1        BILAM2
+     C                   MOVE      CDTAM1        CDTAM2
+     C                   MOVE      PAYAM1        PAYAM2
+     C                   MOVE      BNKAM1        BNKAM2
+     C                   MOVE      NTEAM1        NTEAM2
+     C                   MOVE      NTYAM1        NTPAM2
+     C                   MOVE      ABBAM1        ABBAM2
+     C                   MOVE      DDTAM1        DDTAM2
+     C                   MOVE      SERAM1        SERAM2
+     C  N51              UPDATE    RAM2
+     C   51              WRITE     RAM2
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER WRTRT2                     *
+     C*-----------------------------------------------------------*
+     C     WRTRT2        BEGSR
+     C*
+     C                   Z-ADD     IDTA#2        KYAR
+     C                   MOVE      CIDC#0        KCMP
+     C                   MOVE      BRNCD#        KBRN
+     C                   MOVE      DOC           KDCD
+     C                   MOVE      DNOA#2        KDNO
+     C                   Z-ADD     SEQ$          KSEQ
+     C     KAM2          CHAIN     RRT2                               51
+     C                   Z-ADD     IDTA#2        YARRT2
+     C                   MOVE      'A'           STSRT2
+     C                   MOVE      CNOAM1        CNORT2
+     C                   MOVE      CIDC#0        CMPRT2
+     C                   MOVE      BRNCD#        BRNRT2
+     C                   MOVE      IDTAM1        RDTRT2
+     C                   MOVE      DCDAM1        RDCRT2
+     C                   MOVEL     DNOAM1        RDNRT2
+     C                   MOVE      SEQAM1        RSQRT2
+     C*                    MOVE PRTAM1    PRTRT2
+     C                   MOVE      DEPAM1        DEPRT2
+     C                   MOVE      IDTA#2        CDTE
+     C                   MOVE      DD            SDD
+     C                   MOVE      MM            SMM
+     C                   MOVE      YY            SYY
+     C                   MOVE      SDTE          IDTRT2
+     C                   MOVE      DOC           DCDRT2
+     C                   MOVE      DNOA#2        DNORT2
+     C                   Z-ADD     SEQ$          SEQRT2
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C                   MOVE      'D'           ATPRT2
+     C                   ELSE
+     C                   MOVE      'C'           ATPRT2
+     C                   END
+     C*                    Z-ADDADJA#3    ACYRT2
+     C                   Z-ADD     ADJA#3        AMTRT2
+     C                   MOVE      REGAM1        REGRT2
+     C                   MOVE      AREAM1        ARERT2
+     C                   MOVE      SUBAM1        SUBRT2
+     C                   MOVE      AMPAM1        AMPRT2
+     C                   MOVE      CTPAM1        CTPRT2
+     C*                    MOVE DTLAM1    DTLRT2
+     C*                    MOVE BILAM1    BILRT2
+     C*                    MOVE CDTAM1    CDTRT2
+     C                   MOVE      PAYAM1        PINRT2
+     C                   MOVE      BNKAM1        BAKRT2
+     C                   MOVE      NTEAM1        NOTRT2
+     C                   MOVE      NTYAM1        NTYRT2
+     C*                    MOVE ABBAM1    ABBRT2
+     C                   MOVE      DDTAM1        DDTRT2
+     C*                    MOVE SERAM1    SERRT2
+     C  N51              UPDATE    RRT2
+     C   51              WRITE     RRT2
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER WRTST1                     *
+     C*-----------------------------------------------------------*
+     C     WRTST1        BEGSR
+     C*
+     C     KST1          CHAIN     RST1                               51
+     C                   MOVE      'A'           STSST1
+     C                   MOVE      DOC           DCDST1
+     C                   MOVE      DNOA#2        DNOST1
+     C                   Z-ADD     SEQ$          SEQST1
+     C                   MOVE      IDTA#2        CDTE
+     C                   MOVE      DD            SDD
+     C                   MOVE      MM            SMM
+     C                   MOVE      YY            SYY
+     C                   MOVE      SDTE          IDTST1
+     C                   MOVE      CMPAM1        CMPST1
+     C                   MOVE      BRNAM1        BRNST1
+     C                   MOVE      DEPAM1        DEPST1
+     C                   MOVE      SERAM1        SERST1
+     C                   MOVE      CNOAM1        CNOST1
+     C                   MOVE      REGAM1        REGST1
+     C                   MOVE      AREAM1        AREST1
+     C                   MOVE      SUBAM1        SUBST1
+     C                   MOVE      AMPAM1        AMPST1
+     C                   MOVE      CTPAM1        CTPST1
+     C                   MOVE      DTLAM1        DTLST1
+     C                   MOVE      BILAM1        BILST1
+     C                   MOVE      SHPAM1        SHPST1
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C                   MOVE      'D'           ATPST1
+     C                   ELSE
+     C                   MOVE      'C'           ATPST1
+     C                   END
+     C                   Z-ADD     ADJA#3        AMTST1
+     C                   MOVE      CRTAM1        CRTST1
+     C                   MOVE      SDTE          DDTST1
+     C                   MOVE      *ZEROS        RDTST1
+     C                   MOVE      DCDAM1        RDCST1
+     C                   MOVEL     DNOAM1        RDNST1
+     C                   MOVE      IDTAM1        RDEST1
+     C                   MOVE      ABBAM1        ABBST1
+     C* N51                UPDATRST1
+     C*  51                WRITERST1
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          ROUTINE...CHECK ENTER UPDAM3                     *
+     C*-----------------------------------------------------------*
+     C     UPDAM3        BEGSR
+     C*
+     C                   MOVE      CNOAM1        KCUS
+     C                   MOVE      CMPAM1        TYP1
+     C                   MOVE      DEPAM1        TYP2
+     C                   MOVE      TYP           KACC
+     C     KAM3          CHAIN     RAM3                               51
+     C     *IN51         IFEQ      '0'
+     C     SNO#1         IFEQ      '01'
+     C     SNO#1         OREQ      '02'
+     C     SNO#1         OREQ      '03'
+     C     MDNAM3        ADD       ADJA#3        MDNAM3
+     C*          ADNAM3    ADD  ADJA#3    ADNAM3              |  |
+     C                   ELSE
+     C     MCNAM3        ADD       ADJA#3        MCNAM3
+     C*          ACNAM3    ADD  ADJA#3    ACNAM3              |  |
+     C                   END
+     C                   UPDATE    RAM3
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*********  E N D   O F  S O U R C E  P R O G R A M  *********
+     C*************************************************************

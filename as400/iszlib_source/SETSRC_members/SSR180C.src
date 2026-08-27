@@ -1,0 +1,47 @@
+* ISZLIB/SETSRC(SSR180C) — READ ONLY via FTP
+* Lines: 44
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    SSR180C                            */
+     /*  APPLICATION ID      -    SSR180                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+  SSR180C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(SSR180S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&REP#)    TYPE(*CHAR) VALUE(' ')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR180    ')
+  BEGIN:    CHKOBJ    OBJ(SSR180)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SSR18001)
+            CHGDTAARA  DTAARA(*LDA (1  8))    VALUE(&SER#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  IF  COND((&REP# = '1') *OR (&REP# = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      SSR180
+                      MONMSG    MSGID(CPF0000)
+            ENDDO
+  IF  COND((&REP# = '2') *OR (&REP# = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      SSR181
+                      MONMSG    MSGID(CPF0000)
+            ENDDO
+  EXIT:     ENDPGM

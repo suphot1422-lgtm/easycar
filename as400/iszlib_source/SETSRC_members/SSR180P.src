@@ -1,0 +1,55 @@
+* ISZLIB/SETSRC(SSR180P) — READ ONLY via FTP
+* Lines: 52
+
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'System       - SSR180'
+     A                                    50'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   127'Page'
+     A                                   142PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    46'Listing Style No. Fixed Informatio-
+     A                                      n Run Book'
+     A                                   127'Proc.Date'
+     A                                   138DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   127'Time'
+     A                                   138TIME
+     A                                      SPACEA(1)
+     A                                     8'Frame'
+     A                                    24'Engine'
+     A                                   117'Cust.'
+     A                                   140'Acct'
+     A                                      SPACEA(1)
+     A                                     9'No.'
+     A                                    26'No.'
+     A                                    48'Description Thai Name'
+     A                                    86'Description English Name'
+     A                                   117'Code'
+     A                                   126'Cus.Name'
+     A                                   140'Type'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------'
+     A                                      SPACEA(1)
+     A          R DTL
+     A            SERSTY    R              1
+     A            SNOSTY    R             22
+     A            TATSTY    R             43
+     A            EATSTY    R             84
+     A            CNO@           8       115
+     A            CNOTNM        15       124
+     A            ACC@           5       140
+     A                                      SPACEA(1)
+     A          R TOT
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

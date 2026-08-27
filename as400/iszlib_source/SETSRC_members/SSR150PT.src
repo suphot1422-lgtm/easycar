@@ -1,0 +1,85 @@
+* ISZLIB/SETSRC(SSR150PT) — READ ONLY via FTP
+* Lines: 82
+
+     A*  LINE PER PAGE 88, SIZE 114(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'System       - Ssr150'
+     A                                    38'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    96'Page'
+     A                                   110PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    36'Listing Basic Quota Year Informati-
+     A                                      on Run Book'
+     A                                    96'Proc.Date'
+     A                                   106DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    96'Time'
+     A                                   106TIME
+     A                                      SPACEA(1)
+     A                                     1'Exporter Code'
+     A            EXPQM1    R             16
+     A            EXPTNM        40        19
+     A                                      SPACEA(1)
+     A                                     1'Year'
+     A            YARQM1    R             13
+     A                                      SPACEA(1)
+     A                                     1'<--------- C a t e g o r y --------
+     A                                      ->'
+     A                                    39'<-------- A r e a -------->'
+     A                                    67'Convt'
+     A                                    73'<- Unit Name ->'
+     A                                    89'<-Basic Quota->'
+     A                                   106'Process'
+     A                                      SPACEA(1)
+     A                                     2'Code'
+     A                                    16'Description'
+     A                                    39'Cd'
+     A                                    68'Qty.'
+     A                                    75'#1'
+     A                                    83'#2'
+     A                                    92'Qty#1'
+     A                                    99'Qty#2'
+     A                                   107'Date'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      --------'
+     A                                      SPACEA(1)
+     A          R DTL11
+     A            CATQM1    R              1
+     A            CATTNM        30         8
+     A            AREQM1    R             39
+     A            ARETNM        25        41
+     A            CVTCT1    R             67EDTCDE(Z)
+     A            UE1CT1    R             73
+     A            UE2CT1    R             81
+     A            QB1QM1    R             89EDTCDE(2)
+     A            QB2QM1    R             99EDTCDE(2)
+     A            PDTQM1    R            105EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A          R DTL12
+     A            AREQM1    R             39
+     A            ARETNM        25        41
+     A            CVTCT1    R             67EDTCDE(Z)
+     A            UE1CT1    R             73
+     A            UE2CT1    R             81
+     A            QB1QM1    R             89EDTCDE(2)
+     A            QB2QM1    R             99EDTCDE(2)
+     A            PDTQM1    R            105EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A          R TOT11
+     A                                    60'*** Total By Cat No.'
+     A            CAT@           5        81
+     A            TOTQB1         7  0     89EDTCDE(2)
+     A            TOTQB2         4  0     99EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT12
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

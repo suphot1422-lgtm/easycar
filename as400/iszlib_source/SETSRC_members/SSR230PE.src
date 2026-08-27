@@ -1,0 +1,104 @@
+* ISZLIB/SETSRC(SSR230PE) — READ ONLY via FTP
+* Lines: 101
+
+     A*  LINE PER PAGE 88, SIZE 193(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(2)
+     A                                     1'System       - Ssr230'
+     A            CMPHDR        35A       79
+     A*                                   78'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   173'Page'
+     A                                   190PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    73'Listing Daily Post A/P Transaction-
+     A                                       For Auditing'
+     A                                   173'Prod.Date'
+     A                                   186DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   173'Time :'
+     A                                   186TIME
+     A                                      SPACEA(1)
+     A                                     1'Company Code'
+     A            CMPYM1    R             16REFFLD(CMPYM1 GMKKREF)
+     A            CMPENM        30A       20
+     A                                    55'Branch Code'
+     A            BRNYM1         2        68
+     A            BRNENM        30        72
+     A                                      SPACEA(1)
+     A                                     2'Dp'
+     A                                    14'<---- Document ----->'
+     A*                                   30'Delive'
+     A                                    38'Purch.'
+     A                                    48'Engine'
+     A                                    80'Due'
+     A                                    88'Vend.'
+     A                                   181'Total By'
+     A                                      SPACEA(1)
+     A                                     2'Cd'
+     A                                     8'Date'
+     A                                    15'Cde'
+     A                                    20' No.'
+     A                                    29'Date'
+     A*                                   30'No.'
+     A                                    40'No.'
+     A                                    49'No.'
+     A                                    61'Chassis'
+     A                                    80'Date'
+     A                                    88'Code'
+     A                                   106'Vendor Name'
+     A                                   140'Dr-Amt'
+     A                                   154'Cr-Amt'
+     A                                   167'Balance'
+     A                                   180'Department'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-------------'
+     A          R DET21
+     A                                      SPACEB(1)
+     A            DEP@           2         2
+     A            YM1IDT    R              6REFFLD(IDTYM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DOCCD$    R             15REFFLD(DCDYM1 GMKKREF)
+     A            DNOYM1    R             19REFFLD(DNOYM1 GMKKREF)
+     A*                                     EDTCDE(4)
+     A*           DEVYM1    R             30REFFLD(DEVYM1 GMKKREF)
+     A*                                     EDTCDE(4)
+     A            POYM1     R             38REFFLD(POYM1 GMKKREF)
+     A                                      EDTCDE(4)
+     A*           SER@           8        46
+     A*           SERENM        20        56
+     A            SER@          10        46
+     A            SNOTNM        20        57
+     A            DDTYM1    R             78REFFLD(DDTYM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            VNO@           5        88
+     A            VNOENM        40        95
+     A            AMTYM1    R            137REFFLD(AMTYM1 GMKKREF)
+     A                                      EDTCDE(J)
+     A          R DET22
+     A                                      SPACEB(1)
+     A            DOCCD$    R             15REFFLD(DCDYM2 GMKKREF)
+     A            DNOYM2    R             19REFFLD(DNOYM2 GMKKREF)
+     A*                                     EDTCDE(4)
+     A            IDTYM2    R             26REFFLD(IDTYM2 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DRYM2         11  2    137EDTCDE(2)
+     A            CRYM2         11  2    151EDTCDE(2)
+     A          R TOT21
+     A            BAL@           9  2    165EDTCDE(K)
+     A          R TOT22
+     A            TDEP@         11  2    180EDTCDE(K)
+     A          R TOT23                     SPACEB(2)
+     A                                     1'*** End Of Report'

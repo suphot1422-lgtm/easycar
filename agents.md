@@ -40,8 +40,12 @@
     - ระบบ Setup1 (SETSRC) → ไฟล์แยก member: as400/iszlib_source/SETSRC_members/[SSMxxx].src  (119 ไฟล์ เช่น SSM110.src, SSR110.src)
                             → bundle รวม:      as400/iszlib_source/SETSRC/SETSRC_ALL.src
     - ระบบอื่นๆ ([XXXSRC]) → bundle รวมทุก member: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
-                              (เช่น APSRC, ARSRC, CARSRC, DOCSRC, KBSRC1, REGSRC, QTASRC รวม 34 ระบบ)
-  ⛔ ห้ามอ่าน RPGSRC — เป็น RPG/III (เก่า ไม่ใช่ version ที่ใช้งานจริง)
+                              รวม 20 ระบบจาก Library ISZLIB ได้แก่:
+                              APSRC, ARSRC, AUTSRC, CARSRC, CUSSRC, DAYSRC,
+                              GLSRC, IDEASRC, INVSRC, KBSRC, MONSRC, PAYSRC,
+                              PMTSRC, PURSRC, RECSRC, REDSRC, REGSRC,
+                              SALSRC, SERVSRC, SETSRC
+  ⛔ ห้ามอ่าน RPGSRC / ROUTSRC / QCLSRC / MNUSRC / REFSRC — เป็น utility/reference ไม่ใช่ระบบงาน
   สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Format, SFL fields, Function Keys
 
 ขั้นที่ 2 — อ่าน Schema ของตารางที่เกี่ยวข้อง
@@ -65,13 +69,16 @@
 | `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
 | **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE/DSPF source ของ Setup1 แยกไฟล์ (119 members: SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
 | `as400/iszlib_source/SETSRC/SETSRC_ALL.src` | Bundle รวมทุก member ของ SETSRC (ใช้ค้นหาข้ามไฟล์) | ภาพรวม SETSRC ทั้งหมด |
-| `as400/iszlib_source/APSRC/APSRC_ALL.src` | Source/DSPF หน้าจอเจ้าหนี้ (bundle รวมทุก member) | Layout หน้า Creditors |
-| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | Source/DSPF หน้าจอลูกหนี้ (bundle รวมทุก member) | Layout หน้า Debtors |
-| `as400/iszlib_source/DOCSRC/DOCSRC_ALL.src` | Source/DSPF หน้าจอเอกสาร (bundle รวมทุก member) | Layout หน้า Documents |
-| `as400/iszlib_source/KBSRC1/KBSRC1_ALL.src` | Source/DSPF สมุดบัญชี/stock (bundle รวมทุก member) | Layout หน้า Ledger/Stock |
-| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | Source/DSPF ทะเบียนต่างๆ (bundle รวมทุก member) | Layout หน้า Registry |
-| `as400/iszlib_source/QTASRC/QTASRC_ALL.src` | Source/DSPF quota/การขาย (bundle รวมทุก member) | Layout หน้า Sales |
-| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | Source/DSPF ยานพาหนะ (bundle รวมทุก member) | Layout หน้า Vehicle |
+| `as400/iszlib_source/APSRC/APSRC_ALL.src` | Source/DSPF หน้าจอเจ้าหนี้ (Accounts Payable) | Layout หน้า AP |
+| `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | Source/DSPF หน้าจอลูกหนี้ (Accounts Receivable) | Layout หน้า AR |
+| `as400/iszlib_source/GLSRC/GLSRC_ALL.src` | Source/DSPF G/L & Financial Reports | Layout หน้า GL |
+| `as400/iszlib_source/PURSRC/PURSRC_ALL.src` | Source/DSPF ใบสั่งซื้อ (Purchasing Order) | Layout หน้า PO |
+| `as400/iszlib_source/CARSRC/CARSRC_ALL.src` | Source/DSPF ยานพาหนะ (Car Sales) | Layout หน้า Vehicle |
+| `as400/iszlib_source/REGSRC/REGSRC_ALL.src` | Source/DSPF ทะเบียนต่างๆ (Registration) | Layout หน้า Registry |
+| `as400/iszlib_source/RECSRC/RECSRC_ALL.src` | Source/DSPF วิเคราะห์ใบสั่งซื้อ (PO Analysis) | Layout หน้า Rec |
+| `as400/iszlib_source/KBSRC/KBSRC_ALL.src` | Source/DSPF Kick Back Control | Layout หน้า KB |
+| `as400/iszlib_source/SALSRC/SALSRC_ALL.src` | Source/DSPF Sales Analysis | Layout หน้า Sales |
+| `as400/iszlib_source/SERVSRC/SERVSRC_ALL.src` | Source/DSPF Parts & Service System | Layout หน้า Service |
 | `as400/prtf/*.prtf` | Print File layouts | Layout รายงาน (Report) |
 | `document_text.txt` | OCR จากหน้าจอ AS/400 (label ภาษาไทย) | ชื่อ label ภาษาไทย, ลำดับ buttons |
 | `all_main_codes_details.txt` | รหัสหลัก-รหัสย่อยทั้งหมด | Main Codes / Sub Codes reference |
@@ -155,6 +162,86 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 - Status badge ใช้ Shadcn `<Badge>` — สีเขียวสำหรับ Active, สีแดงสำหรับ Inactive
 - Table ทุกตัวต้องมี sticky header และ hover effect
 
+---
+
+## 🎹 Function Keys — กฎการแสดงปุ่ม F-Key (บังคับทุกหน้า)
+
+### ❌ ห้ามทำ — F-Key เป็นข้อความธรรมดา
+```tsx
+// ❌ ผิด — ห้ามแสดง F-key เป็น <span> หรือข้อความ
+<span className="text-muted-foreground font-mono">F3=ปิดโปรแกรม</span>
+<span>F3=ออก · F12=ยกเลิก</span>
+<span>F12 ยกเลิกการบันทึกข้อมูล</span>
+```
+
+### ✅ ถูกต้อง — F-Key ต้องเป็น `<Button>` ที่กดได้เสมอ
+```tsx
+// ✅ ถูก — ทุก F-key ต้องเป็น <Button> พร้อม onClick
+<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+  ออก (F3)
+</Button>
+<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+  ยกเลิก (F12)
+</Button>
+```
+
+### 📋 รูปแบบชื่อปุ่มบังคับ
+- **รูปแบบ**: `[ชื่อภาษาไทย] (F{n})` — ชื่อไทยก่อน ตามด้วย F-key ในวงเล็บ
+- **ตัวอย่างที่ถูกต้อง**: `ออก (F3)`, `ยกเลิก (F12)`, `เพิ่ม (F1)`, `แก้ไข (F5)`, `รีเฟรช (F5)`, `ค้นหา (F5)`, `ล้างค่า (F12)`
+
+### 🎨 Variant ของปุ่มตาม Action
+| Action | Variant | สี | ตัวอย่าง |
+|--------|---------|-----|---------|
+| บันทึก / ยืนยัน | `default` (primary) | สีน้ำเงิน/แบรนด์ | `บันทึก`, `ยืนยัน` |
+| แก้ไข / รีเฟรช / เพิ่ม | `outline` | ขอบ | `เพิ่ม (F1)`, `แก้ไข (F5)`, `รีเฟรช (F5)` |
+| ยกเลิก / ออก / ปิด | `outline` | ขอบ | `ออก (F3)`, `ยกเลิก (F12)` |
+| ลบ / ถอน | `outline` + `text-destructive` | แดง | `ลบ`, `ถอนการจอง` |
+
+### 🔗 Action ที่ต้องเชื่อมกับ F-Key มาตรฐาน
+| F-Key | Action | onClick |
+|-------|--------|---------|
+| F3 | ออก / ปิดโปรแกรม / กลับหน้าหลัก | `router.back()` |
+| F12 | ยกเลิก / ปิด dialog / กลับ | `router.back()` หรือ `setDialogOpen(false)` ขึ้นกับ context |
+| F1 | เพิ่มข้อมูล | `openAdd()` หรือ `setDialogOpen(true)` |
+| F5 | แก้ไข / รีเฟรช / ค้นหา | `openEdit()` หรือ `load()` / `refetch()` |
+| F8 | ลบ | `handleDelete()` |
+
+### ตัวอย่าง Footer มาตรฐาน (List Page)
+```tsx
+// Footer ของ List Page — ปุ่มทุกตัวต้องกดได้
+<div className="flex items-center gap-1.5 flex-wrap">
+  <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
+    <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
+  </Button>
+  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
+    <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
+  </Button>
+  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
+    <Trash2 className="mr-1 h-3 w-3" />ลบ
+  </Button>
+  <div className="flex-1" />
+  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+    ออก (F3)
+  </Button>
+</div>
+```
+
+### ตัวอย่าง DialogFooter มาตรฐาน
+```tsx
+// DialogFooter — ห้ามมี <span> F-key แสดงเป็นข้อความ
+<DialogFooter>
+  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setDialogOpen(false)} disabled={saving}>
+    <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)
+  </Button>
+  <Button size="sm" className="h-8 text-xs" onClick={handleSave} disabled={saving}>
+    {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+    บันทึก
+  </Button>
+</DialogFooter>
+```
+
+---
+
 ### ตัวอย่าง Component มาตรฐาน
 ```tsx
 import { Badge } from "@/components/ui/badge"
@@ -177,16 +264,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
   </TableBody>
 </Table>
 
-// Footer buttons — ตาม AS/400 Function Keys
+// Footer buttons — ตาม AS/400 Function Keys (ทุก F-key ต้องเป็น <Button> ที่กดได้)
 <div className="flex items-center gap-2">
-  <Button variant="outline" size="sm" className="h-7 text-xs" disabled={!selectedItem}>
-    แก้ไข  {/* ตรงกับ F5 หรือ Function Key ใน AS/400 */}
+  <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
+    <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
   </Button>
-  <Button size="sm" className="h-7 text-xs">
-    เพิ่ม   {/* ตรงกับ Function Key เพิ่มข้อมูล */}
+  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
+    <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
   </Button>
-  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive" disabled={!selectedItem}>
-    ลบ     {/* ตรงกับ Function Key ลบ */}
+  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
+    <Trash2 className="mr-1 h-3 w-3" />ลบ
+  </Button>
+  <div className="flex-1" />
+  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+    ออก (F3)
   </Button>
 </div>
 ```

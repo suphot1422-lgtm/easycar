@@ -1,0 +1,17 @@
+* ISZLIB/SETSRC(SSM200C) — READ ONLY via FTP
+* Lines: 14
+
+  SSM200C:  PGM       PARM(&STS &OBJNAME) /*  SSM200 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(SSM200) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM200    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(SSM200)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

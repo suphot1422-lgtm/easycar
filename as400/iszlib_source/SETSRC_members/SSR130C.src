@@ -1,0 +1,50 @@
+* ISZLIB/SETSRC(SSR130C) — READ ONLY via FTP
+* Lines: 47
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    SSR130C                            */
+     /*  APPLICATION ID      -    SSR130                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+  SSR130C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(SSR130S)
+            DCL       VAR(&IN03)    TYPE(*LGL)  VALUE('0')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR130    ')
+  BEGIN:    CHKOBJ    OBJ(SSR130) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SSR13001)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT = ' ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      SSR130
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT *NE ' ') THEN(DO)
+                      OVRDBF    FILE(BIKPM151)  SHARE(*YES)
+             OPNQRYF    FILE((BIKPM151)) QRYSLT('ITCPM1 *EQ ' *CAT +
+                          '"' *CAT &SELECT *CAT '"') KEYFLD(*FILE)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      PGM(SSR130)
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKPM151)
+                      ENDDO
+  EXIT:     ENDPGM

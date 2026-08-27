@@ -1,0 +1,161 @@
+* ISZLIB/SETSRC(SSR210PT) — READ ONLY via FTP
+* Lines: 158
+
+     A*  LINE PER PAGE 88, SIZE 190(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'System       - Ssr210'
+     A            CMPHDR        35A       79
+     A*                                   78'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   167'Page'
+     A                                   184PAGNBR EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10A       16
+     A                                    70
+     A                                      'Listing Daily Post A/R Transaction-
+     A                                       For Auditing'
+     A                                   167
+     A                                      'Prod.Date'
+     A                                   180
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10A       16
+     A                                    76
+     A                                      'From Date'
+     A            FDMY@          6  0     87
+     A                                      EDTWRD('  /  /  ')
+     A                                    97
+     A                                      '-'
+     A            TDMY@          6  0     99
+     A                                      EDTWRD('  /  /  ')
+     A                                   167
+     A                                      'Time :'
+     A                                   180
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company Code'
+     A            CMPAM1    R             16
+     A                                      REFFLD(CMPAM1 GMKKREF)
+     A            CMPTNM        30A       20
+     A                                    55'Branch Code'
+     A            BRNAM1         2        68
+     A            BRNTNM        30        72
+     A                                      SPACEA(001)
+     A                                     2
+     A                                      'Dp'
+     A                                     4
+     A                                      '<------------ D o c u'
+     A                                    25
+     A                                      ' m e n t ------------->'
+     A                                    55
+     A                                      'Serial'
+     A                                    72
+     A                                      'Cust.'
+     A                                   114
+     A                                      '<- Currency ->'
+     A                                   162
+     A                                      'Total By'
+     A                                      SPACEA(001)
+     A                                     2
+     A                                      'Cd'
+     A                                     4
+     A                                      ' Cde          Number'
+     A                                    43
+     A                                      'Date'
+     A                                    57
+     A                                      'No.'
+     A*                                   62
+     A*                                     'Article'
+     A                                    72
+     A                                      'Code'
+     A                                    90
+     A                                      'Customer Name'
+     A                                   114
+     A                                      ' Typ   Rate'
+     A                                   133
+     A                                      'Dr-Amt'
+     A                                   148
+     A                                      'Cr-Amt'
+     A                                   162
+     A                                      'Balance'
+     A                                   174
+     A                                      'Department'
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '--------------------'
+     A                                    21
+     A                                      '--------------------'
+     A                                    41
+     A                                      '--------------------'
+     A                                    61
+     A                                      '--------------------'
+     A                                    81
+     A                                      '--------------------'
+     A                                   101
+     A                                      '--------------------'
+     A                                   121
+     A                                      '--------------------'
+     A                                   141
+     A                                      '--------------------'
+     A                                   161
+     A                                      '--------------------'
+     A                                   181
+     A                                      '-------'
+     A          R DET11
+     A                                      SPACEB(001)
+     A            DEP@           2         2
+     A            ABBCDE    R              5
+     A                                      REFFLD(ABBCDE GMKKREF)
+     A            DNOAM1    R              9
+     A                                      REFFLD(DNOAM1 GMKKREF)
+     A            AM1IDT    R             40
+     A                                      REFFLD(IDTAM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            SERAM1    R             49
+     A                                      REFFLD(SERST1 GMKKREF)
+     A*           SERTNM        19        58
+     A            CNO@           8        70
+     A            CNOTNM        35        79
+     A            CYTAM1    R            115
+     A                                      REFFLD(CYTAM1 GMKKREF)
+     A            CYRAM1    R            119
+     A                                      REFFLD(CYRAM1 GMKKREF)
+     A                                      EDTCDE(M)
+     A            AMTAM1    R            128
+     A                                      REFFLD(AMTAM1 GMKKREF)
+     A                                      EDTCDE(J)
+     A          R DET12
+     A                                      SPACEB(001)
+     A            ABBCDE    R              5
+     A                                      REFFLD(ABBCDE GMKKREF)
+     A            DNOAM2    R              9
+     A                                      REFFLD(DNOAM2 GMKKREF)
+     A            IDTAM2    R             40
+     A                                      REFFLD(IDTAM2 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DRAM2@        11  2    128
+     A                                      EDTCDE(2)
+     A            CRAM2@        11  2    143
+     A                                      EDTCDE(2)
+     A          R TOT11
+     A            BAL@           9  2    158
+     A                                      EDTCDE(K)
+     A          R TOT12
+     A            TOTDEP        11  2    173
+     A                                      EDTCDE(K)
+     A          R TOT14
+     A                                      SPACEB(001)
+     A            TDR           11  2O   128
+     A                                      EDTCDE(2)
+     A            TCR           11  2O   143
+     A                                      EDTCDE(2)
+     A          R TOT13
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

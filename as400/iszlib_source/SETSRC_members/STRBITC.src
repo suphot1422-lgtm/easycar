@@ -1,0 +1,12 @@
+* ISZLIB/SETSRC(STRBITC) — READ ONLY via FTP
+* Lines: 9
+
+  SSM130C:  PGM
+            ADDLIBLE  NEW38
+            ADDLIBLE  TGLDTA2
+            ADDLIBLE  TGLLIB2
+            ADDLIBLE  IDEALIBD
+            ADDLIBLE  IDEAGEN
+            ADDLIBLE  IDEAMLY
+            CALL      TGLLIB2/MAIN
+  FINAL:    ENDPGM

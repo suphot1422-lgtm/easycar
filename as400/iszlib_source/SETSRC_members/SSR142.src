@@ -1,0 +1,76 @@
+* ISZLIB/SETSRC(SSR142) — READ ONLY via FTP
+* Lines: 73
+
+     H DFTNAME(SSR142)
+     FBIKVM154  IP   E           K DISK
+     F*IKCDE03IF  E           K        DISK
+     FSSR142P   O    E             PRINTER OFLIND(*IN81)
+     D*                                             VTPVM1L1
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D                 DS                  INZ
+     D  VM1VNO                 1      5
+     I*
+     IRVM1          01
+     I*                                       1   1 VNO1
+     I*                                       2   2 FLAG
+     I*                                       3   5 VNO2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C*                 +------------------+
+     C*                 ¦   PRINT  HEADER  ¦
+     C*                 +------------------+
+     C*
+     C     *IN70         IFEQ      '0'
+     C     *IN81         OREQ      '1'
+     C*                    MOVE *BLANKS   KCNO
+     C*                    MOVE '1'       KFMT
+     C*                    MOVE 'VT'      KCID
+     C*                    MOVELVTPVM1    KCNO
+     C*          KCDE      CHAINRCDE                 51
+     C*          *IN51     IFEQ '1'                        <--+
+     C*                    MOVE *BLANKS   TNMCDE              |
+     C*                    ENDIF                           <--+
+     C*                    MOVELTNMCDE    VTPNM3
+     C                   WRITE     HDR
+     C                   SETON                                        70
+     C                   SETOFF                                       81
+     C                   END
+     C***
+     C*                    MOVELTNMVM1    TNM3@
+     C*
+     C                   MOVEL     VNOVM1        VM1VNO
+     C*                    MOVELVNOVM1    VNO1
+     C*                    MOVE '-'       FLAG
+     C*                    MOVE VNOVM1    VNO2
+     C*
+     C                   MOVEL     TA1VM1        TA13@
+     C                   MOVEL     TA2VM1        TA23@
+     C                   MOVEL     VNOVM1        WVNO              1
+     C*          WVNO      COMP '6'                  10  10
+     C* N10                WRITEDET1
+     C* N10                WRITEDET2
+     C                   WRITE     DET1
+     C                   WRITE     DET2
+     CLR                 WRITE     TOT
+     C     EXIT          TAG

@@ -1,0 +1,168 @@
+* ISZLIB/SETSRC(SSM240) — READ ONLY via FTP
+* Lines: 165
+
+     H DFTNAME(SSM240)
+     F****************************************************************
+     F*       PROGRAM NAME   -  SSM240                               *
+     F*       WRITTEN BY     -  W. PHATTHARA                         *
+     F****************************************************************
+     FSSM240S   CF   E             WORKSTN
+     FBIKDSC    UF   E           K DISK
+     D                SDS
+     D  PGM              *PROC
+     D  USER                 254    263
+     C******************** <---------------->
+     C**   KEY  FIELD   **  DEFINE KEY-FIELD
+     C******************** <---------------->
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KDSC          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KVNO              4
+     C***  Parameter For Send Date  ***
+     C     CHKDMY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    ERR#              1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C     PRCNM         PLIST
+     C                   PARM                    PRCFNM          256
+     C                   PARM                    PRCNUM            3 0
+     C                   PARM                    PRCCHK            1
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   MOVE      '01'          RPGSTS            2
+     C                   MOVEL     *BLANKS       CHKPDN            1
+     C                   MOVEL     *BLANKS       FOUND             1
+     C                   MOVEL     *BLANKS       BOF               1
+     C                   MOVEL     *BLANKS       EOF               1
+     C                   Z-ADD     *ZEROS        CHKRCN            2 0
+     C                   MOVEL     *BLANKS       WRKCID            2
+     C                   MOVEL     *BLANKS       WRKCNO            5
+     C                   MOVEL     *BLANKS       WRKCNN           30
+     C                   MOVEL     *BLANKS       SCID              2
+     C                   MOVEL     *BLANKS       SCNO              5
+     C                   MOVEL     *BLANKS       WSTNM            30
+     C                   MOVEL     *BLANKS       WSENM            25
+     C                   MOVE      *BLANKS       F12               1
+     C                   MOVE      *BLANK        CANSTS            1
+     C                   MOVEL     *BLANKS       DSUSER
+     C     '<'           CAT       USER:0        DSUSER
+     C     DSUSER        CAT       '>':0         DSUSER
+     C                   WRITE     DSPHDR
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       EERR
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '01'          @RTN01
+     C     RPGSTS        CASEQ     '02'          @RTN02
+     C     RPGSTS        CASEQ     '03'          @RTN03
+     C                   ENDCS
+     C     RPGSTS        IFEQ      '00'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   ENDDO
+     C                   SETON                                        LR
+     C*************************************************************
+     C*          ERR-MSG = SET ON Error Message                   *
+     C*************************************************************
+     C     ERRMSG        BEGSR
+     C                   MOVE      '1'           *IN21
+     C                   ENDSR
+     C*************************************************************
+     C*          ACP-CFM =  (CONFIRM)                 *
+     C*************************************************************
+     C     CONFRM        BEGSR
+     C                   EXFMT     ACPCFM
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '01' PERFORM...@RTN01                  *
+     C*************************************************************
+     C     @RTN01        BEGSR
+     C                   SETOFF                                       216162
+     C     ACP01         TAG
+     C                   EXFMT     SCRN01
+     C     *IN03         IFEQ      '1'
+     C                   GOTO      EXT01
+     C                   END
+     C     SVN#1         IFEQ      *BLANK
+     C                   SETON                                        61
+     C                   MOVE      '0138'        MSG#
+     C                   EXSR      ERRMSG
+     C                   GOTO      ACP01
+     C                   END
+     C                   MOVE      CMP#1         KVNO
+     C                   MOVE      BRN#1         KVNO
+     C                   MOVE      SVN#1         KVNO
+     C     KDSC          CHAIN     RDSC                               51
+     C  N51              UPDATE    RDSC
+     C     *IN51         IFEQ      '1'
+     C*                    MOVE *BLANK    TNMDSC
+     C                   END
+     C                   SETOFF                                       6162
+     C                   SETOFF                                       21
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   MOVEL     *BLANKS       TNME
+     C                   MOVEL     STNM          TNME
+     C                   MOVE      '02'          RPGSTS
+     C*                    EXSR CLRS02
+     C     EXT01         TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '02' PERFORM...@RTN02                  *
+     C*************************************************************
+     C     @RTN02        BEGSR
+     C                   MOVE      *BLANKS       MSG#
+     C                   SETON                                        40
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       646566
+     C                   SETOFF                                       676869
+     C                   SETOFF                                       71
+     C** CHECK DISPLAY SCREEN..SCRN02 **
+     C     ACP02         TAG
+     C                   EXFMT     SCRN02
+     C                   SETOFF                                       21
+     C     *IN01         IFEQ      '1'
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT02
+     C                   END
+     C*                    EXSR CHK02
+     C*
+     C                   SETOFF                                       21
+     C                   WRITE     SCRN02
+     C*
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   MOVE      '03'          RPGSTS
+     C     EXT02         TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '03' PERFORM...@RTN03                  *
+     C*************************************************************
+     C     @RTN03        BEGSR
+     C                   SETOFF                                       21
+     C                   MOVE      *BLANKS       MSG#
+     C                   WRITE     SCRN03
+     C                   MOVE      '0217'        MSG#
+     C     ACP03         TAG
+     C                   EXSR      CONFRM
+     C                   SETOFF                                       21
+     C                   MOVE      *BLANKS       MSG#
+     C*
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '02'          RPGSTS
+     C                   MOVE      '1'           CANSTS
+     C                   GOTO      EXT03
+     C                   END
+     C                   SETOFF                                       21
+     C     EXT03         TAG
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

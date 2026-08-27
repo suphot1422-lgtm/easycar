@@ -832,10 +832,16 @@ export function ReportsPageInner() {
       </div>
 
       {/* Footer F-Keys — no-print */}
-      <div className="border-t bg-muted/5 p-3 flex justify-between items-center no-print shrink-0">
-        <span className="text-[10px] text-muted-foreground font-mono">
-          F3=ออก (กลับหน้า Setup1) · F5=รีเฟรช / ค้นหา · F12=ล้างค่าตัวกรอง · Enter=รีเฟรชข้อมูล
-        </span>
+      <div className="border-t bg-muted/5 p-3 flex items-center gap-2 no-print shrink-0">
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+          ออก (F3)
+        </Button>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={fetchPreview}>
+          <RefreshCw className="mr-1 h-3 w-3" />รีเฟรช (F5)
+        </Button>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { setSearch(""); setCompany("99"); setBranch("00"); setClaimed(""); setBalanceOnly(false) }}>
+          ล้างค่า (F12)
+        </Button>
       </div>
     </div>
   )

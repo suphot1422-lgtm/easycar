@@ -1,0 +1,63 @@
+* ISZLIB/SETSRC(SSR120C) — READ ONLY via FTP
+* Lines: 60
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    SSR120C                            */
+     /*  APPLICATION ID      -    SSR120                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  SSR120C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(SSR120S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR120    ')
+  BEGIN:    CHKOBJ    OBJ(SSR120) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSR120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SSR121) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSR121    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  CHGVAR    VAR(&SELECT) VALUE('1')
+  LOOP:     SNDRCVF   RCDFMT(SSR12001)
+            CHGDTAARA  DTAARA(*LDA (1   7))   VALUE(&FCNO#)
+            CHGDTAARA  DTAARA(*LDA (8  14))   VALUE(&TCNO#)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT = '1') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     SSR120
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     SSR121
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '3') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PGM(SSR120)
+                      MONMSG   MSGID(CPF0000)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PGM(SSR121)
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

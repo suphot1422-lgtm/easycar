@@ -1,0 +1,81 @@
+* ISZLIB/SETSRC(SSR140PB) — READ ONLY via FTP
+* Lines: 78
+
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(BIKVM1)
+     A          R HDR                       SKIPB(2)
+     A                                     1'System       - Ssr140'
+     A                                    80'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   175'Page'
+     A                                   192PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    76'Listing Vendor Fixed Information R+
+     A                                      un Book'
+     A                                   175'Proc.Date'
+     A                                   188DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   175'Time  '
+     A                                   188TIME
+     A                                      SPACEA(1)
+     A                                     1'Vendor Type'
+     A            VTPVM1    R             14
+     A            VTPNM3        30A       19
+     A                                      SPACEA(1)
+     A                                     3'Vendor'
+     A                                    94'Zip'
+     A*                                  131'Zip    R  A  Amp Ord Cnt'
+     A                                   149'×ä¡¥øå'
+     A                                   186'         R'
+     A                                      SPACEA(1)
+     A                                     4'No.'
+     A*                                   15'Vendor English Name'
+     A                                    15'Vendor Thai Name'
+     A                                    62'Address Name'
+     A                                    94'Code'
+     A                                   110'Î×äÖÁÂå¥åÎ'
+     A                                   134'ïÐ£Ãä±®é'
+     A                                   148'ÁÎÎËïÂéÌË'
+     A*                                  131'Code   G  R  Chg Typ Psn'
+     A                                   160'Ö¿åÂÄÎã¡ÙÃ¡åÎ'
+     A                                   175'Öå£åÀéø  Tax I.d.   C'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------------'
+     A                                      SPACEA(1)
+     A          R DET1
+     A            VNOVM1    R              3
+     A*           ENMVM1    R              9
+     A            TNM3@         35A        9
+     A            TA13@         40A       45
+     A            ZIPVM1    R             94
+     A            BNKCD          3A  O   103
+     A  54                               107':'
+     A            TNMBK         20A  O   109
+     A            BNKNO         15   O   132
+     A            BENCG          1A  O   152
+     A*           REGVM1    R            138
+     A*           AREVM1    R            141
+     A*           AMPVM1    R            145
+     A*           OTPVM1    R            149
+     A*           CPSVM1    R            152
+     A            LACAT         15A      159
+     A            BRNNO          5A      175
+     A            TAXID         13A      181
+     A            STSVM1    R            195
+     A                                      SPACEA(1)
+     A          R DET2
+     A            TA23@         40A       52SPACEA(1)
+     A          R TOT                       SPACEB(3)
+     A                                     1'*** END OF REPORT'

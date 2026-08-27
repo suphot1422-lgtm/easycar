@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   Settings, Hash, Users, Package, Target, Warehouse,
   Car, CreditCard, Receipt, FileText, TrendingDown,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 
 interface SetupMenuItem {
   no: number
@@ -207,6 +209,7 @@ const menuItems: SetupMenuItem[] = [
 ]
 
 export default function Setup1Page() {
+  const router = useRouter()
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -242,11 +245,15 @@ export default function Setup1Page() {
         </div>
       </div>
 
-      {/* AS400-style instruction bar */}
-      <div className="bg-muted/30 border border-border/50 rounded-md px-4 py-2 flex items-center gap-3">
-        <span className="text-[10px] font-mono text-muted-foreground">กรุณาเลือกหัวข้อที่ต้องการ</span>
-        <span className="text-[10px] text-muted-foreground/50">|</span>
-        <span className="text-[10px] font-mono text-muted-foreground">F3=ออก  F12=กลับหน้าจอเดิม  F21=บรรทัดใส่ Command</span>
+      {/* AS400-style instruction bar — F-keys as clickable buttons */}
+      <div className="bg-muted/30 border border-border/50 rounded-md px-4 py-2 flex items-center gap-2 flex-wrap">
+        <span className="text-[10px] font-mono text-muted-foreground mr-2">กรุณาเลือกหัวข้อที่ต้องการ</span>
+        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => router.back()}>
+          ออก (F3)
+        </Button>
+        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => router.push("/dashboard")}>
+          หน้าหลัก (F12)
+        </Button>
       </div>
 
       {/* Menu Grid */}

@@ -260,7 +260,9 @@ export default function SSM180Page() {
               <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold text-rose-600 border-rose-200" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
                 ลบข้อมูล
               </Button>
-              <span className="text-[10px] text-muted-foreground font-mono ml-2 hidden sm:inline">F3=ออก (กลับหน้า Setup1) · F12=ยกเลิก</span>
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+                ออก (F3)
+              </Button>
             </div>
 
             {totalPages > 1 && (
@@ -319,7 +321,6 @@ export default function SSM180Page() {
           </div>
 
           <DialogFooter>
-            <span className="text-[10px] text-muted-foreground mr-auto mt-2.5">F12 ยกเลิกการบันทึกข้อมูล</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" className="h-8 text-xs" onClick={()=>setDialogOpen(false)} disabled={saving}>
                 <X className="mr-1.5 h-3.5 w-3.5" />ยกเลิก (F12)</Button>

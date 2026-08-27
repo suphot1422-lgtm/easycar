@@ -1,0 +1,71 @@
+* ISZLIB/SETSRC(SSR210S) — READ ONLY via FTP
+* Lines: 68
+
+     A*%%TS  SD  20260620  225731  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R SSR21001
+     A*%%TS  SD  20231023  180737  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'SSR210'
+     A                                      DSPATR(HI)
+     A                                  1 17' Listing Daily Post A/R Transactio-
+     A                                      n For Auditing '
+     A                                      DSPATR(RI)
+     A                                  7 12'Select'
+     A                                      DSPATR(HI)
+     A                                  7 21'Company Code'
+     A            CMP#           2A  B  7 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 21'Department Code     '
+     A            FDEP#          2A  B  9 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TDEP#          2A  B  9 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 21'Report Type'
+     A            REPORT         1A  B 12 48VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 52'(1 - Thai)'
+     A                                      DSPATR(HI)
+     A                                 13 52'(2 - English)'
+     A                                      DSPATR(HI)
+     A                                 14 52'(3 - Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Daily Post A/R Transaction-
+     A                                       For Auditing'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                  9 45'-'
+     A                                  8 21'Branch  Code'
+     A            BRN#           2A  B  8 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 52'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 10 21'Customer Code '
+     A            CUS#           7A  B 10 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 52'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 11 21'For Period Of'
+     A            FDMY#          6A  B 11 43DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                 11 50'-'
+     A            TDMY#          6A  B 11 52DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

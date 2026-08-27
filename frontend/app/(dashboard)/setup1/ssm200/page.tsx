@@ -269,9 +269,9 @@ export default function SSM200Page() {
             <Trash2 className="h-3 w-3 mr-1" />ลบ
           </Button>
           <div className="flex-1" />
-          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
-            F3=ออก (กลับหน้าหลัก Setup1) · Double-click หรือ Enter เพื่อแก้ไข · F12=ยกเลิก
-          </span>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+            ออก (F3)
+          </Button>
         </div>
       </div>
 

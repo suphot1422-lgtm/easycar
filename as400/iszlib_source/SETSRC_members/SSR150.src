@@ -1,0 +1,156 @@
+* ISZLIB/SETSRC(SSR150) — READ ONLY via FTP
+* Lines: 153
+
+     H DFTNAME(SSR150)
+     FBIKQM151  IP   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKCT101  IF   E           K DISK
+     FSSR150PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FSSR150PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  EXP#                   1      2
+     D  YAR#                   3      6
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D                 DS
+     D  YYMMDD                 1      6  0
+     D  YYYY                   1      2  0
+     D  YYMM                   3      4  0
+     D  YYDD                   5      6  0
+     D*
+     D  DDMMYY                 7     12  0
+     D  DDDD                   7      8  0
+     D  DDMM                   9     10  0
+     D  DDYY                  11     12  0
+     D*
+     D  YAR@                  13     16  0
+     I*
+     IRQM1          01
+     I                                          EXPQM1        L3
+     I                                          YARQM1        L2
+     I                                          CATQM1        L1
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C                   KFLD                    KITC              1
+     C                   KFLD                    KITN             14
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   MOVE      YAR#          YAR@
+     C     EXP#          IFNE      *BLANKS
+     C     EXP#          COMP      EXPQM1                                 71
+     C                   ELSE
+     C                   SETON                                        71
+     C                   ENDIF
+     C     EXP#          IFNE      *BLANKS
+     C     EXP#          IFGT      EXPQM1
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C     YAR#          IFNE      *BLANKS
+     C     YARQM1        COMP      YAR@                                   72
+     C     YARQM1        IFGT      YAR@
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ELSE
+     C                   SETON                                        72
+     C                   ENDIF
+     C     *IN71         IFEQ      '1'
+     C     *IN72         ANDEQ     '1'
+     C     *IN70         IFEQ      '1'
+     C     *INL1         ANDEQ     '1'
+     C                   MOVEL     CHKCAT        CAT@
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   Z-ADD     0             TOTQB1
+     C                   Z-ADD     0             TOTQB2
+     C                   ENDIF
+     C*
+     C     *INL2         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     EXPQM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        EXPTNM
+     C   U2              MOVEL     ENMCDE        EXPENM
+     C*                                                       ¦
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   SETON                                        7040
+     C                   ENDIF
+     C*** Category Code
+     C                   MOVE      *BLANKS       CATCT1
+     C                   MOVEL     CATQM1        CATCT1
+     C     CATCT1        CHAIN     RCT1                               51
+     C   51              CLEAR                   RCT1
+     C   U1              MOVEL     TNMCT1        CATTNM
+     C   U2              MOVEL     ENMCT1        CATENM
+     C*** Area Code
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'AR'          KCID
+     C                   MOVEL     AREQM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C   U1              MOVEL     TNMCDE        ARETNM
+     C   U2              MOVEL     ENMCDE        AREENM
+     C                   Z-ADD     PDTQM1        YYMMDD
+     C                   Z-ADD     YYYY          DDYY
+     C                   Z-ADD     YYMM          DDMM
+     C                   Z-ADD     YYDD          DDDD
+     C                   Z-ADD     DDMMYY        PDTQM1
+     C*
+     C                   ADD       QB1QM1        TOTQB1
+     C                   ADD       QB2QM1        TOTQB2
+     C*
+     C     CATQM1        IFEQ      CHKCAT
+     C                   SETOFF                                       41
+     C                   ELSE
+     C                   SETON                                        41
+     C                   ENDIF
+     C*
+     C     *INL1         IFEQ      '1'
+     C     *IN41         OREQ      '1'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   MOVEL     CATQM1        CHKCAT            5
+     C                   ELSE
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ENDIF
+     C                   ENDIF
+     C     EXTPGM        TAG
+     CLR                 MOVEL     CHKCAT        CAT@
+     CLR U1              WRITE     TOT11
+     CLR U1              WRITE     TOT12
+     CLR U2              WRITE     TOT21
+     CLR U2              WRITE     TOT22
+     C     EXIT          TAG

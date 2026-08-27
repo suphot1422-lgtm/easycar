@@ -1,0 +1,26 @@
+* ISZLIB/SETSRC(SSM260C) — READ ONLY via FTP
+* Lines: 23
+
+/**** ------------------------------------------------------ ***/
+/**** SSM260 : MAINTAIN ORGANIZATION CHART MASTER FILE       ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  SSM260C:  PGM       PARM(&STS &OBJNAME) /*  SSM260 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(SSM260) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM260    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKRT456)  TOFILE(BIKRT456)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE03)  TOFILE(BIKCDE03)  SHARE(*YES)
+            OVRDBF    FILE(BIKMAS51)  TOFILE(BIKMAS51)  SHARE(*YES)
+            OVRDBF    FILE(BIKCM152)  TOFILE(BIKCM152)  SHARE(*YES)
+            CALL      SSM260
+            DLTOVR    FILE(BIKRT456 BIKCDE03 BIKMAS51 BIKCM152)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

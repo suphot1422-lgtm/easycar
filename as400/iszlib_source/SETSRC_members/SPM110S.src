@@ -1,0 +1,359 @@
+* ISZLIB/SETSRC(SPM110S) — READ ONLY via FTP
+* Lines: 356
+
+     A*%%TS  SD  19990916  155454  SUPHOT      REL-V4R2M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  19990916  125104  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CLRL(23)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 25' Maintain Machine Fixed Informatio-
+     A                                      n '
+     A                                      DSPATR(RI)
+     A                                  1 75'SPM110'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  19990916  125104  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CSRLOC(LIN        POS)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(22)
+     A                                      CF03(03 'Exit')
+     A                                      CF02(02 'Sch CODE')
+     A                                      CF04(04 'Sch Pro.')
+     A                                  2  2' '
+     A                                  6 15'Enter -'
+     A                                      DSPATR(HI)
+     A                                  6 23'Machine Type'
+     A            MCT#      R        B  6 42REFFLD(MCTMC1 GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            MCTTNM        30A  O  6 44DSPATR(HI)
+     A            MCN#           2A  B  7 41
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            MRN#           2A  B  8 41DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Edit Input Data'
+     A                                 23 10' F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'End Of Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                 22 39'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 44'Search Code Identification'
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A                                 23 39'F4 -'
+     A                                      DSPATR(HI)
+     A                                 23 44'Search All Machine Code'
+     A                                  7 31'Code    '
+     A                                  8 31'Run No.'
+     A          R SFLMCT                    SFL
+     A*%%TS  SD  19990916  125104  SUPHOT      REL-V4R2M0  5769-PW1
+     A            OPT#           1A  I  9  2
+     A            RRNMCT         2Y 0H
+     A            MCT@           1A  O  9  6DSPATR(HI)
+     A            TNM@          30A  O  9  9
+     A          R CTLMCT                    SFLCTL(SFLMCT)
+     A*%%TS  SD  19990916  125104  SUPHOT      REL-V4R2M0  5769-PW1
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0024)
+     A                                      SFLPAG(0024)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A                                  6 15'Enter -'
+     A                                      DSPATR(HI)
+     A                                  6 23'Machine Type'
+     A            MCT#      R        O  6 42REFFLD(MCTMC1 GMKKREF)
+     A                                      DSPATR(UL)
+     A            MCTTNM        30A  O  6 44
+     A                                  7  1'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  8  1'Opt'
+     A                                      DSPATR(RI)
+     A                                  8 15'  ÄÎãïÊÀï¥ÎëøÙ©'
+     A                                      DSPATR(RI)
+     A                                  8 40'Opt'
+     A                                      DSPATR(RI)
+     A                                  8 44'Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                  8 54'  ÄÎãïÊÀï¥ÎëøÙ©'
+     A                                      DSPATR(RI)
+     A          R HLPMCT
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A          R SFLPRD                    SFL
+     A*%%TS  SD  19990916  135957  SUPHOT      REL-V4R2M0  5769-PW1
+     A            OPT#           1A  I 12  2
+     A            RRNMCD         2Y 0H
+     A            MCD@           6A  O 12  5DSPATR(HI)
+     A            MCDTNM        28A  O 12 12
+     A          R CTLPRD                    SFLCTL(SFLPRD)
+     A*%%TS  SD  19990916  135957  SUPHOT      REL-V4R2M0  5769-PW1
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A                                  6 15'Enter -'
+     A                                      DSPATR(HI)
+     A                                  6 23'Machine Type'
+     A            MCT#      R        O  6 42REFFLD(MCTMC1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            MCTTNM        30A  O  6 44DSPATR(HI)
+     A            MCN#           2A  O  7 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            MRN#           2A  O  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9  1'__________________________________-
+     A                                      ___________________________________-
+     A                                      _________ '
+     A                                 10 41'Opt'
+     A                                      DSPATR(RI)
+     A                                 10  5'Mch.Code'
+     A                                      DSPATR(RI)
+     A                                 10 16'Machine Description'
+     A                                      DSPATR(RI)
+     A                                 10  1'Opt'
+     A                                      DSPATR(RI)
+     A                                 10 45'Mch.Code'
+     A                                      DSPATR(RI)
+     A                                 10 56'Machine Description'
+     A                                      DSPATR(RI)
+     A                                  7 31'Code'
+     A                                  8 31'Run'
+     A                                  8 35'No.'
+     A          R HLPPRD
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A          R SCRN02
+     A*%%TS  SD  19990916  135957  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(03)
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Maintain Machine Fixed Infor.'
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return to Edit Input'
+     A            CFM            1I  O 23  2DSPATR(HI)
+     A                                      DSPATR(PC)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRN03
+     A*%%TS  SD  19990916  155454  SUPHOT      REL-V4R2M0  5769-PW1
+     A  21                                  ALARM
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CF12(12 'Cancel')
+     A                                  3  1'Machine'
+     A                                  3  9'Code'
+     A            MCD##          6A  O  3 16
+     A                                  4 55'Record Activity'
+     A            STS#      R        B  4 74REFFLD(STSMC1 GMKKREF)
+     A                                      VALUES('A' 'I')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 76'(A,I)'
+     A                                  5  7'Enter'
+     A                                      DSPATR(HI)
+     A                                  5 14'English Name'
+     A            ENM#      R        B  5 33REFFLD(ENMMC1 GMKKREF)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 14'Thai Name'
+     A            TNM#      R        B  6 33REFFLD(TNMMC1 GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 14'Model'
+     A                                  7 20'Number'
+     A            MDL#      R        B  7 33REFFLD(MDLMC1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 14'Serial No.'
+     A            SRL#      R        B  8 33REFFLD(SRLMC1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 14'Install Date'
+     A            SDT#      R        B  9 33REFFLD(SDTMC1 GMKKREF)
+     A                                      EDTCDE(Y)
+     A                                      CHECK(RB)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 14'Vendor Code'
+     A            VND#      R        B 10 33REFFLD(VNDMC1 GMKKREF)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            VNDTNM        30   O 10 40DSPATR(HI)
+     A                                 11 14'Net Amount (2D)'
+     A            CST#      R        B 11 33REFFLD(CSTMC1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      CHECK(RB)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 14'Location'
+     A            WHS#      R        B 12 33REFFLD(WHSMC1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 14'Operated (Hours)'
+     A            OPT#      R        B 15 33REFFLD(OPTMC1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      CHECK(RB)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                 16 14'Downtime (Hours)'
+     A            DWN#      R        B 16 33REFFLD(DWNMC1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      CHECK(RB)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                 17 14'Pieces Quantity'
+     A            QTY#      R        B 17 33REFFLD(QTYMC1 GMKKREF)
+     A                                      EDTCDE(1)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Edit Inputs Data'
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRN04
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept And Continue  To Process'
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Edit Inputs'
+     A            CFM            1I    23  2DSPATR(HI PC)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R MSGSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(3)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R CLRSLN
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                  6 48'                                '
+     A                                  7 48'                                '
+     A                                  8 48'                                '
+     A                                  9 48'                                '
+     A                                 10 48'                                '
+     A                                 11 48'                                '
+     A                                 12 48'                                '
+     A                                 13 48'                                '
+     A                                 14 48'                                '
+     A                                 15 48'                                '
+     A                                 16 48'                                '
+     A                                 17 48'                                '
+     A                                 18 48'                                '
+     A                                 19 48'                                '
+     A                                 20 48'                                '

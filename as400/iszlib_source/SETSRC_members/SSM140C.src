@@ -1,0 +1,17 @@
+* ISZLIB/SETSRC(SSM140C) — READ ONLY via FTP
+* Lines: 14
+
+  SSM140C:  PGM       PARM(&STS &OBJNAME) /*  SSM140 CL   */
+            DCL       &STS      *CHAR     LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(SSM140) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM140    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(SSM140)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

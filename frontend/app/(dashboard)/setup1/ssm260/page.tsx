@@ -276,10 +276,13 @@ export default function SSM260Page() {
       </div>
 
       {/* Keyboard Shortcuts Footer */}
-      <div className="border-t bg-muted/5 p-3 flex justify-between items-center shrink-0">
-        <span className="text-[10px] text-muted-foreground font-mono">
-          F3=ออก (กลับหน้าหลัก Setup1) · F5=รีเฟรช / ค้นหาใหม่ · Enter=ถอนการจองรถที่เลือก · F12=ยกเลิก
-        </span>
+      <div className="border-t bg-muted/5 p-3 flex items-center gap-2 shrink-0">
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+          ออก (F3)
+        </Button>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={fetchData}>
+          <RefreshCw className="mr-1 h-3 w-3" />รีเฟรช (F5)
+        </Button>
       </div>
 
       {/* Confirmation Dialog */}

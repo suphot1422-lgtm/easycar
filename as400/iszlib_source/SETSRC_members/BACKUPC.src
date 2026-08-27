@@ -1,0 +1,8 @@
+* ISZLIB/SETSRC(BACKUPC) — READ ONLY via FTP
+* Lines: 5
+
+  TESTC:    PGM
+  /*         RSTLIB     SAVLIB(HPPDTATTTE) DEV(TAP01) +           */
+  /*                      SEQNBR(*SEARCH) ENDOPT(*UNLOAD)         */
+             SAVLIB     LIB(ISZDTA ISZLIB) DEV(TAP01)
+  FINAL:    ENDPGM

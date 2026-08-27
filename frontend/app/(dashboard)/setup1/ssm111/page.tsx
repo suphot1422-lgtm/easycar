@@ -506,7 +506,9 @@ export default function SSM111Page() {
             ลบ
           </Button>
           <div className="flex-1" />
-          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">F3=ออก (กลับหน้า Setup1) · F12=ยกเลิก</span>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+            ออก (F3)
+          </Button>
         </div>
       </div>
 

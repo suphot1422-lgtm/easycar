@@ -1,0 +1,46 @@
+* ISZLIB/SETSRC(SSR150C) — READ ONLY via FTP
+* Lines: 43
+
+  SSR150C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(SSR150S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR150    ')
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(SSR150)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSR150   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SSR15001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&EXP#)
+            CHGDTAARA  DTAARA(*LDA (3  6))    VALUE(&YAR#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      CALL      SSR150
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      CALL      SSR150
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      CALL      SSR150
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

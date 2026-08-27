@@ -1,0 +1,36 @@
+* ISZLIB/SETSRC(SSR130S) — READ ONLY via FTP
+* Lines: 33
+
+     A*%%TS  SD  20040308  135749  SUPHOT      REL-V4R4M0  5769-PW1
+     A*  89/11/14  15:27:16    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  89/11/14  15:27:16    SUPHOT      REL-R01M02  5728-PW1
+     A          R SSR13001
+     A*%%TS  SD  20040308  135749  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'SSR130F'
+     A                                      DSPATR(HI)
+     A                                  8 18'Select'
+     A                                      DSPATR(HI)
+     A            SELECT         1A  B  8 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                  1 21' Listing Product Fixed Information-
+     A                                       Run Book '
+     A                                      DSPATR(RI)
+     A                                  8 26'Item Class'
+     A                                  8 43'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Listing Product Fixed Informatio-
+     A                                      n Run Book'

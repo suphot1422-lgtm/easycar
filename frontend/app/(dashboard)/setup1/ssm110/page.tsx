@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, Suspense } from "react"
 import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useSearchParams } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -22,6 +23,7 @@ export default function CodesPage() {
 }
 
 function CodesPageContent() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const codeParam = searchParams.get("code")
   const [mainCodes, setMainCodes] = useState<MainCodeCategory[]>([])
@@ -318,10 +320,10 @@ function CodesPageContent() {
 
           <div className="flex-1" />
 
-          {/* บรรทัด 76: F3=ปิดโปรแกรม */}
-          <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
-            F3=ปิดโปรแกรม
-          </span>
+          {/* F3=ปิดโปรแกรม */}
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+            ออก (F3)
+          </Button>
         </div>
       </div>
 

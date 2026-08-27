@@ -1,0 +1,74 @@
+* ISZLIB/SETSRC(SSR180) — READ ONLY via FTP
+* Lines: 71
+
+     H DFTNAME(SSR180)
+     FBIKSTY51  IP   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FSSR180P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D                UDS
+     D  SER#                   1      8
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D*
+     D                 DS
+     D  CNO@                   1      8
+     D  CNO1@                  1      1
+     D  CNO2@                  2      2
+     D  CNO3@                  3      8
+     D*
+     D  ACC@                   9     13
+     D  ACC1@                  9     10
+     D  ACC2@                 11     11
+     D  ACC3@                 12     13
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C     SER#          IFNE      *BLANKS
+     C     SERSTY        COMP      SER#                                   71
+     C                   ELSE
+     C                   SETON                                        71
+     C                   ENDIF
+     C     *IN71         IFEQ      '1'
+     C     *IN81         IFEQ      '1'
+     C     *IN70         OREQ      '0'
+     C                   WRITE     HDR
+     C                   SETOFF                                       81
+     C                   SETON                                        70
+     C                   ENDIF
+     C*** Category Code                                           |
+     C                   MOVE      *BLANKS       CNO@
+     C     CNOSTY        IFNE      *BLANKS
+     C     1             SUBST     CNOSTY:1      CNO1@
+     C                   MOVE      '-'           CNO2@
+     C     6             SUBST     CNOSTY:2      CNO3@
+     C                   ENDIF
+     C                   MOVE      *BLANKS       CNOCM1
+     C                   MOVEL     CNOSTY        CNOCM1
+     C     CNOCM1        CHAIN     RCM1                               51
+     C   51              MOVE      *BLANKS       TNMCM1
+     C                   MOVEL     TNMCM1        CNOTNM
+     C                   MOVE      *BLANKS       ACC@
+     C     ACCSTY        IFNE      *BLANKS
+     C     2             SUBST     ACCSTY:1      ACC1@
+     C                   MOVE      '-'           ACC2@
+     C     2             SUBST     ACCSTY:3      ACC3@
+     C                   ENDIF
+     C                   WRITE     DTL
+     C                   ENDIF
+     C     EXIT          TAG
+     CLR                 WRITE     TOT

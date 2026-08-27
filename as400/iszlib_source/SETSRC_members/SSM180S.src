@@ -1,0 +1,761 @@
+* ISZLIB/SETSRC(SSM180S) — READ ONLY via FTP
+* Lines: 758
+
+     A*%%TS  SD  20080626  011705  IASACC      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      PRINT
+     A          R ACPPRV
+     A*%%TS  SD  20040925  210807  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(20)
+     A                                      CF03(03 'Exit')
+     A                                      CF05(05 'REFRESH')
+     A                                      CF06(06 'ADD')
+     A                                      CF09(09 'RETRIEVE')
+     A                                      CF17(17 'TOP')
+     A                                      CF18(18 'BOTTOM')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                      HELP(28 'HELP')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 24' Maintain Frame No. Fixed Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 72'<SSM180>'
+     A                                      DSPATR(HI)
+     A            PRV           40A  B  2 27DSPATR(HI)
+     A                                  2  2'Frame Number  :         '
+     A                                      DSPATR(HI)
+     A          R PRVSFL                    SFL
+     A*%%TS  SD  20040307  185529  SUPHOT      REL-V4R4M0  5769-PW1
+     A            OPT            1A  I  5  2DSPATR(HI)
+     A            TATS@F        10A  O  5  4DSPATR(HI)
+     A            SERS@F    R        O  5 25REFFLD(SERSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            SNOS@F    R        O  5 46REFFLD(SNOSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            TCM1@F        12A  O  5 67DSPATR(HI)
+     A          R PRVCTL                    SFLCTL(PRVSFL)
+     A*%%TS  SD  20040307  185529  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CF03(03 'Exit')
+     A                                      CF06(06 'ADD')
+     A                                      CF12(12 'RETURN')
+     A                                      CF17(17 'TOP')
+     A                                      CF18(18 'BOTTOM')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                      HELP(28 'HELP')
+     A                                  4  2'     Description            Frame -
+     A                                      No.           Engine No.        Cus-
+     A                                      t.Name   '
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      COLOR(GRN)
+     A          R SERSFL                    SFL
+     A*%%TS  SD  20040307  185529  SUPHOT      REL-V4R4M0  5769-PW1
+     A            OPT            1A  I  5  2DSPATR(HI)
+     A            SERS@F    R        O  5  4REFFLD(SERSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            SNOS@F    R        O  5 25REFFLD(SNOSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            TATS@F        10A  O  5 46DSPATR(HI)
+     A            TCM1@F        12A  O  5 57DSPATR(HI)
+     A          R SERCTL                    SFLCTL(SERSFL)
+     A*%%TS  SD  20040307  185529  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CF03(03 'Exit')
+     A                                      CF06(06 'ADD')
+     A                                      CF12(12 'RETURN')
+     A                                      CF17(17 'TOP')
+     A                                      CF18(18 'BOTTOM')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                      HELP(28 'HELP')
+     A                                  4  2'      Frame No.             Engine-
+     A                                       No.        Name      Cust.Name    -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R ACPCFM
+     A*%%TS  SD  20001225  143908  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      CLRL(03)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 41'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 46'Exit'
+     A                                 23 25'F9 -'
+     A                                      DSPATR(HI)
+     A                                 23 30'Retrieve'
+     A                                 23 10'Help -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Guide'
+     A                                 22 52'F5 -'
+     A                                      DSPATR(HI)
+     A                                 22 57'Refresh'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23 40'F17 -'
+     A                                      DSPATR(HI)
+     A                                 23 46'Top'
+     A                                 23 51'F18 -'
+     A                                      DSPATR(HI)
+     A                                 23 57'Bottom'
+     A                                 22 66'F6 -'
+     A                                      DSPATR(HI)
+     A                                 22 71'Add Engine'
+     A                                 22 17'Accept Data To Process'
+     A          R CL0420
+     A                                      OVERLAY
+     A                                      CLRL(17)
+     A                                  4  2' '
+     A          R DSPMSG
+     A*%%TS  SD  20001225  143908  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                  6 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                  8 17':'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I  7 24
+     A                                  8 64':'
+     A                                      DSPATR(HI)
+     A                                  9 17':'
+     A                                      DSPATR(HI)
+     A                                  9 64':'
+     A                                      DSPATR(HI)
+     A                                 10 17':'
+     A                                      DSPATR(HI)
+     A                                 10 64':'
+     A                                      DSPATR(HI)
+     A                                 12 17':'
+     A                                      DSPATR(HI)
+     A                                 11 64':'
+     A                                      DSPATR(HI)
+     A                                 13 17':'
+     A                                      DSPATR(HI)
+     A                                 12 64':'
+     A                                      DSPATR(HI)
+     A                                 19 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                 14 17':'
+     A                                      DSPATR(HI)
+     A                                 11 17':'
+     A                                      DSPATR(HI)
+     A                                 16 17':'
+     A                                      DSPATR(HI)
+     A                                 15 17':'
+     A                                      DSPATR(HI)
+     A                                 13 64':'
+     A                                      DSPATR(HI)
+     A                                 14 64':'
+     A                                      DSPATR(HI)
+     A                                 15 64':'
+     A                                      DSPATR(HI)
+     A                                 16 64':'
+     A                                      DSPATR(HI)
+     A                                 18 31'For Return To Input Data'
+     A                                 17 28'Press Enter...'
+     A                                      DSPATR(HI)
+     A                                  9 24'ÄùÙÂ Engine No. ¿ùå¼ùÙ©¡åÎ»í£ùÙËíÐ-
+     A                                      ¼åË'
+     A                                      DSPATR(HI)
+     A                                 12 24'ÄùÙÂ Engine Name ¿ùå«ã»í£ùÙËíÐ¼åË®-
+     A                                      ëøÙ'
+     A                                      DSPATR(HI)
+     A                                 13 25'(¿ùåóËøÀÎåÃ£ùÙËíÐò×ùÄùÙÂóÄïÀøåÀéøÀ-
+     A                                      ÎåÃ'
+     A                                      DSPATR(HI)
+     A                                 14 25'Program «ãÀæ¡åÎ¥ùÂ×å£ùÙËíÐò×ùò¡Ðùï-
+     A                                      ¥éÌ©'
+     A                                      DSPATR(HI)
+     A                                 15 25'Ëå¡ÀéøÖì»ïÀøåÀéø«ãËå¡ó»ù)'
+     A                                      DSPATR(HI)
+     A                                 17 17':'
+     A                                      DSPATR(HI)
+     A                                  7 17':'
+     A                                      DSPATR(HI)
+     A                                  7 64':'
+     A                                      DSPATR(HI)
+     A                                 17 64':'
+     A                                      DSPATR(HI)
+     A                                  7 28'Help Engine No./Engine Name'
+     A                                      DSPATR(HI)
+     A                                 10 28'Engine No.(ñ»ÌÄùÙÂ "*" Âæ×ÂùåïÖËÙ'
+     A                                      DSPATR(HI)
+     A                                 11 28'¿ùåÄùÙÂï­Èåã "*" = £ùÙËíÐÀäù©×Ë»)'
+     A                                      DSPATR(HI)
+     A                                 18 17':'
+     A                                      DSPATR(HI)
+     A                                 18 64':'
+     A                                      DSPATR(HI)
+     A                                 12 22'-'
+     A                                      DSPATR(HI)
+     A                                  9 22'-'
+     A                                      DSPATR(HI)
+     A          R CLRMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                  6 17'                                  -
+     A                                                    '
+     A                                  7 17'                                  -
+     A                                                    '
+     A                                  8 17'                                  -
+     A                                                    '
+     A                                  9 17'                                  -
+     A                                                    '
+     A                                 10 17'                                  -
+     A                                                    '
+     A                                 11 17'                                  -
+     A                                                    '
+     A                                 12 17'                                  -
+     A                                                    '
+     A                                 13 17'                                  -
+     A                                                    '
+     A                                 14 17'                                  -
+     A                                                    '
+     A                                 15 17'                                  -
+     A                                                    '
+     A                                 16 17'                                  -
+     A                                                    '
+     A                                 17 17'                                  -
+     A                                                    '
+     A                                 18 17'                                  -
+     A                                                    '
+     A                                 19 17'                                  -
+     A                                                    '
+     A                                 24  2'                                  -
+     A                                                                         -
+     A                                               '
+     A          R MSGSFL
+     A*%%TS  SD  20001225  143908  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      CLRL(04)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 45'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 50'Exit'
+     A                                 23 10'Help -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Guide'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23 44'F17 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Top'
+     A                                 23 58'F18 -'
+     A                                      DSPATR(HI)
+     A                                 23 64'Bottom'
+     A                                 23 26'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 32'Return'
+     A                                 22 59'F6 -'
+     A                                      DSPATR(HI)
+     A                                 22 64'Add Engine'
+     A                                 22 17'Accept Option To Process'
+     A          R OPTMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                  6 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                  8 17':'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I  7 24
+     A                                  8 64':'
+     A                                      DSPATR(HI)
+     A                                  9 17':'
+     A                                      DSPATR(HI)
+     A                                 10 64':'
+     A                                      DSPATR(HI)
+     A                                 12 17':'
+     A                                      DSPATR(HI)
+     A                                 11 64':'
+     A                                      DSPATR(HI)
+     A                                 13 17':'
+     A                                      DSPATR(HI)
+     A                                 12 64':'
+     A                                      DSPATR(HI)
+     A                                 19 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                 14 17':'
+     A                                      DSPATR(HI)
+     A                                 11 17':'
+     A                                      DSPATR(HI)
+     A                                 16 17':'
+     A                                      DSPATR(HI)
+     A                                 15 17':'
+     A                                      DSPATR(HI)
+     A                                 13 64':'
+     A                                      DSPATR(HI)
+     A                                 14 64':'
+     A                                      DSPATR(HI)
+     A                                 15 64':'
+     A                                      DSPATR(HI)
+     A                                 16 64':'
+     A                                      DSPATR(HI)
+     A                                 18 31'For Return To Input Data'
+     A                                 17 28'Press Enter...'
+     A                                      DSPATR(HI)
+     A                                  9 24'ïÐëÙ¡ÎåÌ¡åÎÀéø¼ùÙ©¡åÎðÖ»©£ùÙËíÐÃÂ«-
+     A                                      ÙÊåÈ'
+     A                                      DSPATR(HI)
+     A                                 17 17':'
+     A                                      DSPATR(HI)
+     A                                  7 17':'
+     A                                      DSPATR(HI)
+     A                                  7 64':'
+     A                                      DSPATR(HI)
+     A                                 17 64':'
+     A                                      DSPATR(HI)
+     A                                 10 28'ïÈëøÙÀæ¡åÎð¡ùó££ùÙËíÐñ»Ì¡åÎÄùÙÂ...'
+     A                                      DSPATR(HI)
+     A                                 18 17':'
+     A                                      DSPATR(HI)
+     A                                 18 64':'
+     A                                      DSPATR(HI)
+     A                                  9 64':'
+     A                                      DSPATR(HI)
+     A                                 10 17':'
+     A                                      DSPATR(HI)
+     A                                 11 28'"1"'
+     A                                      DSPATR(HI)
+     A                                 11 32'×ÎëÙ'
+     A                                      DSPATR(HI)
+     A                                 11 37'"/"'
+     A                                      DSPATR(HI)
+     A                                 11 41'¼Î©¼æð×Âø© OPT.'
+     A                                      DSPATR(HI)
+     A                                  7 29'Help Option Of Subfile'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  20040307  185851  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(19)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                      HELP(28 'GUIDE')
+     A                                  2  2'Frame No.   :'
+     A                                      DSPATR(HI)
+     A            SERS#1    R        B  2 17REFFLD(SERSTY GMKKREF)
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R SCRN05
+     A*%%TS  SD  20021217  150500  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(04)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 37'Return To Inquiry Job No.'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23 31'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept Job No.to Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 65'Help -'
+     A                                      DSPATR(HI)
+     A                                 23 72'Guide'
+     A                                 23 17'End Of Job'
+     A                                 22 47'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 52'Search Engine No.'
+     A          R SCRN02
+     A*%%TS  SD  20060811  130403  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CSRLOC(LIN        POS)
+     A                                      CLRL(23)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF12(12 'Cancel')
+     A                                      HELP(28 'HELP')
+     A                                  2  2'Frame Number:'
+     A                                      DSPATR(HI)
+     A            SERS#1    R        O  2 17REFFLD(SERSTY GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 11'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 18'Customer Code'
+     A            CCM1#2    R        B  6 34REFFLD(CNOSTY GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  60                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TCM1@2    R        O  6 40REFFLD(TNMCM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  7 18'Account Type'
+     A            CCDE#2    R        B  7 34REFFLD(ACCSTY GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TCDE@2    R        O  7 40REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  4 55'Record Activity'
+     A            STSS#3    R        B  4 72REFFLD(STSSTY GMKKREF)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 75'(A,I)'
+     A                                      DSPATR(HI)
+     A                                  8 18'Engine Number '
+     A            SNOS#3    R        B  8 34REFFLD(SNOSTY GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            EATS#3    R        B  9 34REFFLD(EATSTY GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 18'      Thai Name'
+     A            TATS#3    R        B 10 34REFFLD(TATSTY GMKKREF)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Maintain Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                  9 18'Desc. Eng. Name'
+     A                                 22 49'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 54'Search Data In File'
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A                                 23 47'Help -'
+     A                                      DSPATR(HI)
+     A                                 23 54'Guide For Input Data'
+     A                                 11 18'Cust. Eng. Name'
+     A                                 12 24'Thai Name'
+     A            ECNM@     R        B 11 34REFFLD(EATSTY GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TCNM@     R        B 12 34REFFLD(TATSTY GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R SCRN03
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(3)
+     A                                      CF12(12 'CANCEL')
+     A                                 22  2' '
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                      DSPATR(PR)
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN04
+     A*%%TS  SD  20021217  150500  SUPHOT      REL-V3R7M0  5716-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(03)
+     A                                      CF08(08 'DELETE')
+     A                                      CF12(12 'CANCEL')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Maintain Job Number'
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 22 51'F8 -'
+     A                                      DSPATR(HI)
+     A                                 22 56'Delete Job Number'
+     A          R CUSSFL                    SFL
+     A*%%TS  SD  20080626  011705  IASACC      REL-V4R4M0  5769-PW1
+     A            CCNO@     R        O  9 16REFFLD(CNOCM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CNAM@     R        O  9 26REFFLD(TNMCM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            WIN1           1A  O  9  6
+     A            WIN2           1A  O  9 80
+     A          R CUSCTL                    SFLCTL(CUSSFL)
+     A*%%TS  SD  20021217  150500  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0012)
+     A                                      SFLPAG(0012)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CF12(12 'RETURN')
+     A                                      CF17(17 'TOP')
+     A                                      CF18(18 'BOTTOM')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                      HELP(28 'HELP')
+     A                                  7  2'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                  8  4'Option    Customer Code           -
+     A                                            Customer Name                -
+     A                                            '
+     A          R ACCSFL                    SFL
+     A*%%TS  SD  20001225  143908  SUPHOT      REL-V4R4M0  5769-PW1
+     A            OPT            1A  I 10  6DSPATR(HI)
+     A  99                                  DSPATR(ND)
+     A            ACNO@          4   O 10 19DSPATR(HI)
+     A            ANAM@     R        O 10 33REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            WIN1           1A  O 10  2
+     A            WIN2           1A  O 10 80
+     A          R ACCCTL                    SFLCTL(ACCSFL)
+     A*%%TS  SD  20021217  150500  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0011)
+     A                                      SFLPAG(0011)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CF12(12 'RETURN')
+     A                                      CF17(17 'TOP')
+     A                                      CF18(18 'BOTTOM')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                      HELP(28 'HELP')
+     A                                  8  2'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                  9  4'Option     Account Type           -
+     A                                         Account Name                    -
+     A                                            '
+     A          R HLPS02
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                  6 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                  8 17':'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I  7 24
+     A                                  8 64':'
+     A                                      DSPATR(HI)
+     A                                  9 17':'
+     A                                      DSPATR(HI)
+     A                                 10 64':'
+     A                                      DSPATR(HI)
+     A                                 12 17':'
+     A                                      DSPATR(HI)
+     A                                 11 64':'
+     A                                      DSPATR(HI)
+     A                                 13 17':'
+     A                                      DSPATR(HI)
+     A                                 12 64':'
+     A                                      DSPATR(HI)
+     A                                 19 17'..................................-
+     A                                      ..............'
+     A                                      DSPATR(HI)
+     A                                 14 17':'
+     A                                      DSPATR(HI)
+     A                                 11 17':'
+     A                                      DSPATR(HI)
+     A                                 16 17':'
+     A                                      DSPATR(HI)
+     A                                 15 17':'
+     A                                      DSPATR(HI)
+     A                                 13 64':'
+     A                                      DSPATR(HI)
+     A                                 14 64':'
+     A                                      DSPATR(HI)
+     A                                 15 64':'
+     A                                      DSPATR(HI)
+     A                                 16 64':'
+     A                                      DSPATR(HI)
+     A                                 18 31'For Return To Input Data'
+     A                                 17 28'Press Enter...'
+     A                                      DSPATR(HI)
+     A                                 17 17':'
+     A                                      DSPATR(HI)
+     A                                  7 17':'
+     A                                      DSPATR(HI)
+     A                                  7 64':'
+     A                                      DSPATR(HI)
+     A                                 17 64':'
+     A                                      DSPATR(HI)
+     A                                 18 17':'
+     A                                      DSPATR(HI)
+     A                                 18 64':'
+     A                                      DSPATR(HI)
+     A                                  9 64':'
+     A                                      DSPATR(HI)
+     A                                 10 17':'
+     A                                      DSPATR(HI)
+     A                                  9 24'ÄùÙÂ£ùÙËíÐÀéø¼ùÙ©¡åÎÃäÂÀê¡òÂðÉùË£ù-
+     A                                      ÙËíÐ'
+     A                                      DSPATR(HI)
+     A                                 10 20'¡åÎ Search Customer Code ðÐã Accou-
+     A                                      nt Type'
+     A                                      DSPATR(HI)
+     A                                 11 20'ò×ùïÐëøÙÂ Cursor óÄÀéø¼æð×Âø©Àéø¼ù-
+     A                                      Ù©¡åÎ «å¡'
+     A                                      DSPATR(HI)
+     A                                 12 20'ÂäøÂò×ù¡» F2 «ãËé£ùÙËíÐ£êùÂËåò×ùïÐ-
+     A                                      ëÙ¡'
+     A                                      DSPATR(HI)
+     A                                 13 24'ÖøÒÂ Field ÙøëÂ ö óËøËé¡åÎ Search'
+     A                                      DSPATR(HI)
+     A                                  7 30'Help Screen(scrn02)'
+     A                                      DSPATR(HI)
+     A          R HLPSCH
+     A*%%TS  SD  19961224  180049  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      CLRL(04)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 10'Help -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Guide'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23 44'F17 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Top'
+     A                                 23 58'F18 -'
+     A                                      DSPATR(HI)
+     A                                 23 64'Bottom'
+     A                                 23 26'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 32'Return'
+     A                                 22 17'Accept Option To Process'
+     A          R DSPHLP
+     A*%%TS  SD  19961224  180049  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(04)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                 22  2'|'
+     A            DMSG          66A  O 22 12DSPATR(HI)
+     A                                 22 80'|'
+     A                                 23  2'|'
+     A            CFM            1A  I 23  4
+     A                                 23 80'|'
+     A                                 24  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                 23 26'Press Enter...'
+     A                                      DSPATR(HI)
+     A                                 23 42'Continue To Input Data'
+     A                                 22  4'Help'
+     A                                      DSPATR(HI)
+     A                                      DSPATR(BL)
+     A                                 22  9':'
+     A          R CFMDLT
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(03)
+     A                                      CF08(08 'DELETE')
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22 17'ÃäÂÀê¡/ð¡ùó££ùÙËíÐ'
+     A                                 23 17'¡ÐäÃóÄð¡ùó££ùÙËíÐ'
+     A                                 23 45'F8 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'ÐÃ£ùÙËíÐ'

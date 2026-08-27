@@ -1,0 +1,79 @@
+* ISZLIB/SETSRC(SSR141P) — READ ONLY via FTP
+* Lines: 76
+
+     A*  LINE PER PAGE 88, SIZE 118(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'System       - Ssr141'
+     A                                    45'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    99'Page'
+     A                                   115PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    42'Listing A/P Fixed Information Run -
+     A                                      Book'
+     A                                    99'Proc.Date'
+     A                                   111DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    99'Time  '
+     A                                   111TIME
+     A                                      SPACEA(1)
+     A                                     1'Vendor Type'
+     A            VTPYM3    R             14
+     A            VTPNM3        30A       19
+     A                                      SPACEA(1)
+     A                                     2'Vend.'
+     A                                    50'Acct'
+     A                                    57'R  A  Amp Ord Cnt'
+     A                                   101'<--- Credit ---> R'
+     A                                      SPACEA(1)
+     A                                     2' No.'
+     A                                    50'Type'
+     A                                    18'Vendor Thai Name'
+     A                                    57'G  R  Chg Typ Psn'
+     A                                    77'Contact Person Name'
+     A                                   101'Term    Limited  C'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                      SPACEA(1)
+     A          R DET
+     A            VNO@           5         2
+     A            TNM3@         40A        8
+     A            ACC@           5        50
+     A            REGYM3    R             57REFFLD(REGYM3 GMKKREF)
+     A            AREYM3    R             60REFFLD(AREYM3 GMKKREF)
+     A            AMPYM3    R             64REFFLD(AMPYM3 GMKKREF)
+     A            OTPVM1    R             68REFFLD(OTPVM1 GMKKREF)
+     A            CPSYM3    R             70REFFLD(CPSYM3 GMKKREF)
+     A            CPSNM3        25A       75
+     A            CRTYM3    R            102REFFLD(CRTYM3 GMKKREF)
+     A                                      EDTCDE(Z)
+     A            CRLYM3    R            106REFFLD(CRLYM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A            STSYM3    R            118
+     A                                      SPACEA(1)
+     A          R DET1
+     A*           TNM3@         40A        8
+     A            ACC@           5        50
+     A            REGYM3    R             57REFFLD(REGYM3 GMKKREF)
+     A            AREYM3    R             60REFFLD(AREYM3 GMKKREF)
+     A            AMPYM3    R             64REFFLD(AMPYM3 GMKKREF)
+     A            OTPVM1    R             68REFFLD(OTPVM1 GMKKREF)
+     A            CPSYM3    R             70REFFLD(CPSYM3 GMKKREF)
+     A            CPSNM3        25A       75
+     A            CRTYM3    R            102REFFLD(CRTYM3 GMKKREF)
+     A                                      EDTCDE(Z)
+     A            CRLYM3    R            106REFFLD(CRLYM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A            STSYM3    R            118
+     A                                      SPACEA(1)
+     A          R TOT                       SPACEB(3)
+     A                                     1'*** END OF REPORT'

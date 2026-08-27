@@ -351,11 +351,11 @@ export default function SSM160Page() {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" className="h-7 text-[10px] font-medium" onClick={() => router.push("/setup1")}>
-              F12 ย้อนกลับ
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+              ออก (F3)
             </Button>
-            <Button size="sm" className="h-7 text-[10px] font-medium bg-purple-600 hover:bg-purple-700 text-white" onClick={openAdd}>
-              <Plus className="mr-1 h-3 w-3" /> F1 เพิ่มข้อมูล
+            <Button size="sm" className="h-7 text-xs font-medium bg-purple-600 hover:bg-purple-700 text-white" onClick={openAdd}>
+              <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
             </Button>
           </div>
         </CardHeader>
@@ -500,7 +500,7 @@ export default function SSM160Page() {
                 disabled={activeTab === "product" ? !selectedProduct : !selectedCustomer}
                 onClick={openEdit}
               >
-                F5 แก้ไขข้อมูล
+                แก้ไข (F5)
               </Button>
               <Button
                 variant="outline"
@@ -705,10 +705,9 @@ export default function SSM160Page() {
           </div>
 
           <DialogFooter className="mt-2 border-t pt-3 flex justify-between items-center">
-            <span className="text-[10px] text-muted-foreground mr-auto">F12 ยกเลิกการป้อนค่าและปิดฟอร์ม</span>
             <div className="flex gap-1.5">
               <Button variant="outline" size="sm" className="h-7 text-xs font-semibold" onClick={() => setDialogOpen(false)} disabled={saving}>
-                <X className="mr-1 h-3 w-3" /> F12 ยกเลิก
+                <X className="mr-1 h-3 w-3" />ยกเลิก (F12)
               </Button>
               <Button size="sm" className="h-7 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white" onClick={handleSave} disabled={saving}>
                 {saving ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Save className="mr-1 h-3 w-3" />}

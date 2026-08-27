@@ -1,0 +1,103 @@
+* ISZLIB/SETSRC(SSR170P) — READ ONLY via FTP
+* Lines: 100
+
+     A*  LINE PER PAGE 88, SIZE 180(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'System       - Ssr170'
+     A                                    73'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   160'Page'
+     A                                   177PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    70'Listing Stock On Hand Master-
+     A                                       For Auditing'
+     A                                   160'Prod.Date'
+     A                                   173DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   160'Time  '
+     A                                   173TIME
+     A                                      SPACEA(1)
+     A                                     1'Company Code'
+     A            CMPIM1    R             16REFFLD(CMPYM1 GMKKREF)
+     A            CMPNM3        30A       20
+     A                                      SPACEA(1)
+     A                                     1'<----- Prod.Code------>'
+     A                                    84'Convt<-- Unit Name -->'
+     A*                                  112'Frame'
+     A                                   146'Whs<- Stock On Hand ->Total Cost'
+     A                                      SPACEA(1)
+     A*                                    1'Cls Mat Color Wgt Wd'
+     A                                    32'Product Name'
+     A                                    68'Colour'
+     A                                    85'Qty.'
+     A                                    92'#1'
+     A                                   100'#'
+     A                                   109'Frame No.'
+     A                                   130'Engine No.'
+     A                                   146'Cde'
+     A                                   154'Qty#1 Qty#2'
+     A                                   169'Amount'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A*                                     SPACEA(1)
+     A          R DET1
+     A                                      SPACEB(1)
+     A            ITN@          19A        2
+     A            PRDNM3        40A       22
+     A            COLNM3        20A       63
+     A            CVTPM1    R             84REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            UT13@          7A       90
+     A            UT23@          7A       98
+     A            SERIM1    R            105REFFLD(SERIM1 GMKKREF)
+     A            STYNM3        19A      126
+     A            WHSIM1    R            146REFFLD(WHSIM1 GMKKREF)
+     A            QT1IM1    R            150REFFLD(QT1IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            QT2IM1    R            160REFFLD(QT2IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            COST           9  2    168EDTCDE(2)
+     A          R DET2
+     A                                      SPACEB(1)
+     A            SERIM1    R            105REFFLD(SERIM1 GMKKREF)
+     A            STYNM3        19A      126
+     A            WHSIM1    R            146REFFLD(WHSIM1 GMKKREF)
+     A            QT1IM1    R            150REFFLD(QT1IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            QT2IM1    R            160REFFLD(QT2IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            COST           9  2    168EDTCDE(2)
+     A          R DET3
+     A                                      SPACEB(1)
+     A            WHSIM1    R            146REFFLD(WHSIM1 GMKKREF)
+     A            QT1IM1    R            150REFFLD(QT1IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            QT2IM1    R            160REFFLD(QT2IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A            COST           9  2    168EDTCDE(2)
+     A          R TOT1                      SPACEB(2)
+     A                                   125'**  Total By Product'
+     A            TQT1@          7  0    150EDTCDE(2)
+     A                                      UNDERLINE
+     A            TQT2@          4  0    160EDTCDE(2)
+     A                                      UNDERLINE
+     A            TAMT@         11  2    166EDTCDE(2)
+     A                                      UNDERLINE
+     A          R TOT2                      SPACEB(2)
+     A                                   125'*** Grand Total Cost Amount    '
+     A            GAMT@         11  2    166EDTCDE(2)
+     A                                      UNDERLINE
+     A          R TOT3                      SPACEB(3)
+     A                                     1'*** END OF REPORT'

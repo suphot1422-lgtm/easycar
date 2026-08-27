@@ -1,0 +1,71 @@
+* ISZLIB/SETSRC(SSR140C) — READ ONLY via FTP
+* Lines: 68
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    SSR140C                            */
+     /*  APPLICATION ID      -    SSR140                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+ SSR140C:   PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(SSR140S)
+            DCL       VAR(&IN03)    TYPE(*LGL)  VALUE('0')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR140    ')
+            CHGVAR    VAR(&SELECT) VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(SSR140) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM140    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SSR141) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM141    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+ PROCESS:   SNDRCVF   RCDFMT(SSR14001)
+            CHGDTAARA  DTAARA(*LDA (1   5))   VALUE(&FVND#)
+            CHGDTAARA  DTAARA(*LDA (6  10))   VALUE(&TVND#)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      SSR140
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      SSR141
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      PGM(SSR142)
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '4') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      PGM(SSR140)
+                      MONMSG    MSGID(CPF0000)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      PGM(SSR141)
+                      MONMSG    MSGID(CPF0000)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      PGM(SSR142)
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

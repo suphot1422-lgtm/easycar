@@ -1,0 +1,17 @@
+* ISZLIB/SETSRC(SSM180C) — READ ONLY via FTP
+* Lines: 14
+
+  SSM180C:  PGM       PARM(&STS &OBJNAME) /*  SSM180 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(SSM180) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM180    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(SSM180)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

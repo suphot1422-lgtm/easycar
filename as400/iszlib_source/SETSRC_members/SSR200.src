@@ -1,0 +1,390 @@
+* ISZLIB/SETSRC(SSR200) — READ ONLY via FTP
+* Lines: 387
+
+     H DFTNAME(SSR200)
+     F****************************************************************
+     F*       Program Title  -  Online Iuuse Purchasing Invoice As   *
+     F*                         Request                              *
+     F*       Written By     -  Phatthara W.                         *
+     F****************************************************************
+     FBIKAM101  IF   E           K DISK
+     F*IKCDE03IF  E           K        DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FSSR200P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D TXT             S             15    DIM(3) CTDATA PERRCD(1)
+     D*
+     D                 DS
+     D  SDMY                   1      6  0
+     D  SDD                    1      2  0
+     D  SMM                    3      4  0
+     D  SYY                    5      6  0
+     D*
+     D  SUYMD                 11     16  0
+     D  SUYY                  11     12  0
+     D  SUMM                  13     14  0
+     D  SUDD                  15     16  0
+     D*
+     D  SPD$                  21     35
+     D  SP$I                  21     21
+     D  SP$M                  22     35
+     D  SPMAT                 21     27
+     D  SP$CLR                31     33
+     D*
+     D  SACCT                 41     47
+     D  SAC1                  41     41
+     D  SAC2                  42     43
+     D  SAC3                  44     44
+     D  SAC4                  45     46
+     D  SAC5                  47     47
+     D*
+     D                 DS
+     D  DCPRD                  1     15
+     D  DCITC                  1      1
+     D  DCITN                  2     15
+     D*
+     D                 DS
+     D  DCNO                   1      6  0
+     D  DCNO1                  1      1  0
+     D  DCNO2                  2      6  0
+     D                 DS
+     D  WPUS                   1     13  3
+     D  WPUS1                  1     12  2
+     D  WPUS2                  1     10  0
+     D  WPUS3                 11     11  0
+     D  WPUS4                 12     12  0
+     D  WPUS5                 13     13  0
+     D                 DS
+     D  WPULL                  1      2
+     D  WPULL1                 1      1
+     D  WPULL2                 2      2
+     D                 DS
+     D  WBNDP                  1      8
+     D  FLAG1                  1      1
+     D  WBNDP1                 2      3
+     D  FLAG2                  4      4
+     D  WBNDP2                 5      6
+     D  FLAG3                  7      7
+     D  FLAG4                  8      8
+     D                 DS
+     D  SSY#1                  1     20
+     D*                                       1   1 SSY#11
+     D*                                       2   3 SSY#12
+     D*                                       4  10 SSY#13
+     D SDS            SDS
+     D  PGM              *PROC
+     C**********
+     C*        * D e f i n e    P l i s t
+     C**********
+     C     WORDS         PLIST
+     C                   PARM                    WAMT             13
+     C                   PARM                    WORD            200
+     C                   PARM                    SAVCUR            3
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KPM1          KLIST
+     C*                    KFLD           KPIC    1
+     C                   KFLD                    KPIN             20
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KSTY          KLIST
+     C                   KFLD                    KSER             20
+     C     KCM1          KLIST
+     C                   KFLD                    KCUS              7
+     C     KAM1          KLIST
+     C                   KFLD                    KAMYAR            2 0
+     C                   KFLD                    KAMCMP            2
+     C                   KFLD                    KAMBRN            2
+     C                   KFLD                    KAMDCD            3
+     C                   KFLD                    KAMDNO           30
+     C                   KFLD                    KAMSEQ            3 0
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C**********
+     C*        * P a r a m e t e r    L i s t
+     C**********
+     C     *ENTRY        PLIST
+     C                   PARM                    CHKYAR            2 0
+     C                   PARM                    CHKCMP            2
+     C                   PARM                    CHKBRN            2
+     C                   PARM                    CHKDCD            3
+     C                   PARM                    CHKINV           30
+     C                   PARM                    CHKLAN            1
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     *BLANKS       CHKFST            1
+     C                   CLOSE     SSR200P
+     C                   OPEN      SSR200P
+     C                   EXSR      PRTCLR
+     C                   Z-ADD     CHKYAR        KAMYAR
+     C                   MOVEL     CHKCMP        KAMCMP
+     C                   MOVEL     CHKBRN        KAMBRN
+     C                   MOVEL     CHKDCD        KAMDCD
+     C                   MOVEL     CHKINV        KAMDNO
+     C                   Z-ADD     *ZEROS        KAMSEQ
+     C     KAM1          SETLL     RAM1
+     C     RD#AM1        TAG
+     C                   CLEAR                   RAM1
+     C                   READ      RAM1                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     YARAM1        IFNE      CHKYAR
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     CMPAM1        IFNE      CHKCMP
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     BRNAM1        IFNE      CHKBRN
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     DCDAM1        IFNE      CHKDCD
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     DNOAM1        IFNE      CHKINV
+     C                   GOTO      EX#AM1
+     C                   ENDIF
+     C     CHKFST        IFEQ      *BLANKS
+     C                   Z-ADD     *ZERO         WAMT4            11 2
+     C                   Z-ADD     *ZERO         AM1QO2            7 0
+     C                   Z-ADD     *ZERO         AM1QO1            7 0
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        WSEQ              2 0
+     C                   MOVE      'Y'           CHKFST
+     C                   ELSE
+     C     CON           IFGE      14
+     C                   WRITE     TOT2
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        CON
+     C                   END
+     C                   END
+     C                   EXSR      PRTDTL
+     C     CON           IFGT      08
+     C                   MOVE      *BLANKS       NTE#
+     C                   WRITE     TOT2
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        CON
+     C                   END
+     C                   GOTO      RD#AM1
+     C*
+     C     EX#AM1        TAG
+     C*
+     C     CHKFST        IFEQ      'Y'
+     C     CON           IFLT      08
+     C                   MOVE      *BLANKS       NTE#
+     C                   WRITE     DET#31
+     C                   ADD       1             CON
+     C                   GOTO      EX#AM1
+     C                   END
+     C                   Z-ADD     *ZEROS        CON
+     C                   EXSR      PRTEND
+     C                   CLOSE     SSR200P
+     C                   END
+     C                   SETON                                        LR
+     C**********
+     C* PRTHDR * Print Header
+     C**********
+     C     PRTHDR        BEGSR
+     C*
+     C                   MOVE      *BLANKS       CMPHDR
+     C                   MOVE      *BLANKS       ADRHDR
+     C                   MOVE      *BLANKS       TAXHDR
+     C                   MOVEL     CMPAM1        KCMP@
+     C                   MOVEL     BRNAM1        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C     *IN51         IFEQ      '0'
+     C     BRNAM1        COMP      '00'                                   21
+     C     BRNAM1        COMP      '01'                                   22
+     C     BRNAM1        COMP      '02'                                   23
+     C   21TNMCM3        CAT       TXT(1):1      CMPHDR
+     C   22TNMCM3        CAT       TXT(2):1      CMPHDR
+     C   23TNMCM3        CAT       TXT(3):1      CMPHDR
+     C                   MOVEL     TA1CM3        ADRHDR
+     C                   MOVEL     TA2CM3        TAXHDR
+     C                   END
+     C                   MOVEL     DCDAM1        WTYP1             4
+     C                   MOVE      '-'           WTYP1
+     C                   MOVEL     WTYP1         TYPE$
+     C                   MOVEL     DNOAM1        SPO#1
+     C                   MOVE      IDTAM1        SUYMD
+     C                   MOVE      SUYY          SYY
+     C                   MOVE      SUMM          SMM
+     C                   MOVE      SUDD          SDD
+     C                   MOVE      SDMY          S#DMY
+     C                   Z-ADD     *ZERO         SUYMD
+     C                   MOVE      DDTAM1        SUYMD
+     C                   MOVE      SUYY          SYY
+     C                   MOVE      SUMM          SMM
+     C                   MOVE      SUDD          SDD
+     C                   MOVE      SDMY          SSP#D
+     C                   MOVEL     SHPAM1        SVN#1
+     C*                    MOVELTWHAM1    SWH#1
+     C*
+     C                   MOVE      *BLANKS       SV#N3
+     C                   MOVE      *BLANKS       SAD#3
+     C                   MOVE      *BLANKS       SAD#4
+     C     SHPAM1        IFNE      *BLANKS
+     C                   MOVEL     SHPAM1        KCUS
+     C     KCM1          CHAIN     RCM1                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCM1        SV#N3
+     C                   MOVEL     TA1CM1        SAD#3
+     C                   MOVEL     TA2CM1        SAD#4
+     C                   END
+     C                   END
+     C*
+     C                   MOVEL     *BLANKS       SC#N3
+     C     SSY#1         IFNE      *BLANK
+     C                   MOVEL     SSY#1         KSER
+     C     KSTY          CHAIN     RSTY                               51
+     C  N51*IN51         IFEQ      '0'
+     C                   MOVEL     SNOSTY        SSY#2            10
+     C                   END
+     C                   END
+     C*** Correct By SP
+     C                   MOVEL     *BLANKS       SC#N3
+     C                   MOVEL     ECUSTY        SC#N3            40
+     C*
+     C                   MOVE      *BLANKS       SP#N3
+     C                   MOVEL     TNMCM1        SP#N3
+     C*
+     C                   MOVE      '('           SAC1
+     C                   MOVEL     CMPAM1        SAC2
+     C                   MOVE      '-'           SAC3
+     C                   MOVE      DEPAM1        SAC4
+     C                   MOVE      ')'           SAC5
+     C*
+     C                   WRITE     HEAD1
+     C                   WRITE     HEAD2
+     C                   SETON                                        91
+     C                   MOVE      '0'           *IN81
+     C                   ENDSR
+     C**********
+     C* PRTDTL * Print Detail
+     C**********
+     C     PRTDTL        BEGSR
+     C                   Z-ADD     *ZERO         WAMT1            11 2
+     C                   Z-ADD     *ZERO         WAMT2            11 3
+     C                   Z-ADD     *ZERO         WAMT3            11 3
+     C                   ADD       1             WSEQ
+     C                   Z-ADD     WSEQ          SSQ#1
+     C                   MOVEL     'OS-555  '    PRDAM1            8
+     C                   MOVEL     PRDAM1        SPD#1
+     C                   MOVE      *BLANKS       SPD#N3
+     C                   MOVE      *BLANKS       SPD#N5
+     C                   MOVEL     *BLANKS       SU13#
+     C                   MOVEL     PRDAM1        SPD$
+     C                   MOVEL     PRDAM1        KPIN
+     C     KPM1          CHAIN     RPM1                               51
+     C     *IN51         IFEQ      '0'
+     C     CHKLAN        IFEQ      '1'
+     C                   MOVEL     TN1PM1        SPD#N3
+     C                   MOVEL     TN2PM1        SPD#N5
+     C                   MOVEL     UT1PM1        PM1UT1            5
+     C                   ELSE
+     C                   MOVEL     EN1PM1        SPD#N3
+     C                   MOVE      EN2PM1        SPD#N5
+     C                   MOVEL     UE1PM1        PM1UT1
+     C                   END
+     C                   MOVEL     PM1UT1        SU13#
+     C                   END
+     C                   Z-ADD     1             SQ1#
+     C                   Z-ADD     AMTAM1        SUC#1
+     C*
+     C                   MOVEL     *BLANKS       NTE#3
+     C                   MOVEL     BRNAM1        WBNDP1
+     C                   MOVEL     DEPAM1        WBNDP2
+     C                   MOVEL     '('           FLAG1
+     C                   MOVEL     '-'           FLAG2
+     C                   MOVEL     ')'           FLAG3
+     C                   MOVEL     WBNDP         NTE#3
+     C*
+     C     SQ1#          MULT      SUC#1         SAMT#
+     C*
+     C                   MOVE      *BLANKS       NTE#
+     C                   WRITE     DET#3
+     C                   WRITE     DET32
+     C                   ADD       1             CON               2 0
+     C*          *IN46     IFEQ '0'                        <--+
+     C*          *IN47     ANDEQ'0'                           |
+     C*                    WRITEDET#43                        |
+     C*                    ADD  1         CON                 |
+     C*                    ENDIF                           <--+
+     C                   ENDSR
+     C**********
+     C* PRTEND * Print Final
+     C**********
+     C     PRTEND        BEGSR
+     C                   WRITE     DET#7
+     C*
+     C                   MOVE      *BLANKS       SNO#3            30
+     C                   WRITE     DET#7
+     C*
+     C                   Z-ADD     SAMT#         AMTBFO
+     C                   Z-ADD     *ZEROS        VPC
+     C                   Z-ADD     *ZEROS        AMTVAT
+     C                   WRITE     TOT0
+     C                   Z-ADD     SAMT#         WAMT5            10 2
+     C**
+     C                   MOVEL     *BLANKS       SNUM
+     C                   Z-ADD     11            L11               3 0
+     C                   Z-ADD     75            L75               3 0
+     C                   CALL      'AM0N1'
+     C                   PARM                    WAMT5
+     C                   PARM                    L11
+     C                   PARM                    SNUM             75
+     C                   PARM                    L75
+     C     CHKLAN        IFEQ      '1'
+     C                   MOVEL     SNUM          TNM#3
+     C                   Z-ADD     WAMT5         TAMT#            10 2
+     C                   ELSE
+     C                   MOVEL     *BLANKS       WORD
+     C                   MOVEL     *BLANKS       SAVCUR
+     C                   MOVE      WAMT5         WAMT
+     C                   CALL      'WORDS'       WORDS
+     C*                    MOVELWORD      TNM#3                 |
+     C                   Z-ADD     WAMT5         TAMT#
+     C                   END
+     C                   WRITE     TOT2
+     C                   WRITE     TOT1
+     C                   WRITE     TOT6
+     C                   ENDSR
+     C**********
+     C* PRTCLR * Print Clear
+     C**********
+     C     PRTCLR        BEGSR
+     C                   CLEAR                   HEAD1
+     C                   CLEAR                   HEAD2
+     C                   CLEAR                   DET#3
+     C                   CLEAR                   DET32
+     C                   CLEAR                   DET#31
+     C*                    CLEARDET#43
+     C                   CLEAR                   DET#7
+     C                   CLEAR                   TOT0
+     C                   CLEAR                   TOT2
+     C                   CLEAR                   TOT6
+     C                   ENDSR
+     C*************************************************************
+     C*       E n d   O f   P r o g r a m   (Rpg - As/400)        *
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+
+ 00001
+ 00002

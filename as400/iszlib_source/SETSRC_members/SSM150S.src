@@ -1,0 +1,586 @@
+* ISZLIB/SETSRC(SSM150S) — READ ONLY via FTP
+* Lines: 583
+
+     A*%%TS  SD  20000321  111403  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      CLRL(23)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 24' Maintain Basic Quota Year Master -
+     A                                      Information'
+     A                                      DSPATR(RI)
+     A                                  1 74'SSM150'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A                                      CF01(01 'Display')
+     A                                      CF02(02 'Search')
+     A                                      CF03(03 'Exit')
+     A  21                                  ALARM
+     A                                  2  2' '
+     A                                  8 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'Exporter Code'
+     A            EXP#      R        B  8 45REFFLD(EXPQM1 GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            EXPTNM        30A  O  8 48DSPATR(HI)
+     A                                  9 28'Year'
+     A            YAR#      R        B  9 43REFFLD(YARQM1 GMKKREF)
+     A                                      CHECK(RB)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      EDTCDE(Z)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 20  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 20 16'Maintain Basic Quota Year Master'
+     A                                 21 16'Display Basic Quota Year Master'
+     A                                 23  8'   F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 21 11'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 11'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Search Exporter Code'
+     A          R SCRN02
+     A                                      CSRLOC(LIN        POS)
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF01(01 'Maintain')
+     A                                      CF02(02 'Search')
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'Category Code'
+     A            CAT#      R        B  8 42REFFLD(CATQM1 GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CATTNM        30A  O  8 48DSPATR(HI)
+     A                                  9 28'Area Code'
+     A            ARE#      R        B  9 46REFFLD(AREQM1 GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ARETNM        30A  O  9 48DSPATR(HI)
+     A                                 20  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 20  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 20 16'Maintain Basic Quota Year Master'
+     A                                 22 16'Maintain Category Fixed Informatio-
+     A                                      n'
+     A                                 23  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 21  8'F2/F4 -'
+     A                                      DSPATR(HI)
+     A                                 21 16'Search Code/Search Name'
+     A                                 22 11'F1 -'
+     A                                      DSPATR(HI)
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A          R SCRN03
+     A                                      CLRL(05)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A                                 20  2' '
+     A                                 21  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 21  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 21 16'Accept And Continue To Process'
+     A                                 22  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Return To Edit Input Data'
+     A            CFM            1A  I 23  2
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN04
+     A*%%TS  SD  20000321  104934  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  5  2'Category Code'
+     A            CAT#      R        O  5 16REFFLD(CATCT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CATTNM        30A  O  5 22DSPATR(HI)
+     A                                  8 75'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  8 54'Record Activity'
+     A            STS#      R        B  8 72REFFLD(STSQM1 GMKKREF)
+     A                                      VALUES('A' 'I')
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10  5'Enter'
+     A                                      DSPATR(HI)
+     A                                 10 13'Category English Name'
+     A            ENM#      R        B 10 37REFFLD(ENMCT1 GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 22'Thai Name'
+     A            TNM#      R        B 11 37REFFLD(TNMCT1 GMKKREF)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      TEXT('Thai Name')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 35'Convert'
+     A                                 14 37'Qty.'
+     A                                 15 13'Unit Level - 1'
+     A            UE1#      R        B 15 47REFFLD(UE1CT1 GMKKREF)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UT1#      R        B 15 58REFFLD(UT1CT1 GMKKREF)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 13'           - 2'
+     A            CVT#      R        B 16 37REFFLD(CVTCT1 GMKKREF)
+     A                                      CHECK(RB)
+     A                                      EDTCDE(Z)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UE2#      R        B 16 47REFFLD(UE2CT1 GMKKREF)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      TEXT('- 2(Eng.)')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UT2#      R        B 16 58REFFLD(UT2CT1 GMKKREF)
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A                                      TEXT('- 2(Thai)')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept And Continue To Process'
+     A                                 23  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Select Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 13 47'English'
+     A                                 13 59'Thai'
+     A                                 12 47'<--- Unit Name --->'
+     A                                 18 13'Convert Ratio'
+     A            CONVT#         5  2B 18 35EDTWRD('   .  ')
+     A  68                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  68                                  DSPATR(PC)
+     A          R SCRN05
+     A*%%TS  SD  20000321  104934  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  5  2'Category Code'
+     A            CAT#      R        O  5 16REFFLD(CATCT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CATTNM        30A  O  5 22DSPATR(HI)
+     A                                  6  2'Area Code'
+     A            ARE#      R        O  6 20REFFLD(AREQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            ARETNM        30A  O  6 22DSPATR(HI)
+     A                                  8 54'Record Activity'
+     A                                  8 75'(A/I)'
+     A                                      DSPATR(HI)
+     A            STS#      R        B  8 72REFFLD(STSQM1 GMKKREF)
+     A                                      VALUES('A' 'I')
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 36'Unit Name'
+     A                                 11  5'Enter'
+     A                                      DSPATR(HI)
+     A                                 11 13'Basic Quota Year - 1'
+     A            UT1#      R        O 11 37REFFLD(UT1CT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            QB1#      R        B 11 49REFFLD(QB1QM1 GMKKREF)
+     A                                      CHECK(RB)
+     A  62                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A                                 12 13'                 - 2'
+     A            UT2#      R        O 12 37REFFLD(UT2CT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            QB2#      R        B 12 52REFFLD(QB2QM1 GMKKREF)
+     A                                      CHECK(RB)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      TEXT('# 2')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Edit Input Data'
+     A                                 23  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 10 51'Qty.'
+     A                                 11 58'(0D)'
+     A                                      DSPATR(HI)
+     A                                 12 58'(0D)'
+     A                                      DSPATR(HI)
+     A                                 14 17'Convert Quantity'
+     A            CNQT#         11  2O 14 42EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A          R SCRN06
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A                                 21  2'  '
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept And Continue To Process'
+     A            CFM            1A  I 23  2
+     A                                 23  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Edit Input Data'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 10 51'Qty.'
+     A                                 11 58'(0D)'
+     A                                      DSPATR(HI)
+     A                                 12 58'(0D)'
+     A                                      DSPATR(HI)
+     A          R SCRN07
+     A                                      CLRL(04)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                 21  2'  '
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'  F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Return To Select New Option'
+     A            CFM            1A  I 23  2
+     A                                 23  8' Page -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Paging Information'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SFL07                     SFL
+     A            RRN07          2S 0H
+     A            CAT#      R        O  8  2REFFLD(CATCT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CATTNM    R        O  8  8REFFLD(TNMCT1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            ARE#      R        O  8 39REFFLD(AREQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            ARENM@        11A  O  8 41
+     A N61                                  DSPATR(HI)
+     A            QB1#      R        O  8 53REFFLD(QB1QM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@           5A  O  8 63DSPATR(HI)
+     A            QB2#      R        O  8 69REFFLD(QB2QM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT2@           5A  O  8 75DSPATR(HI)
+     A          R CTL07                     SFLCTL(SFL07)
+     A                                      SFLSIZ(0130)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            RRN            2S 0H      SFLRCDNBR
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  6  1'<--------  C a t e g o r y  -------
+     A                                      --><--- Area ---><-- Basic Quota Qu-
+     A                                      antity -->'
+     A                                  7  1' Code          Description        -
+     A                                          Cd   Name          #1   U.Name -
+     A                                        #2 U.Nme'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A          R CLR0824
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(16)
+     A                                  8  2' '
+     A          R SFLEXP                    SFL
+     A            RRNEXP         2S 0H
+     A            OPT#           1A  I 12  3DSPATR(HI)
+     A            EXP@           2A  O 12  7
+     A            NAM@          30A  O 12 10
+     A          R CTLEXP                    SFLCTL(SFLEXP)
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            2S 0H      SFLRCDNBR
+     A                                  8 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'Exporter Code'
+     A            EXP#      R        O  8 45REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            EXPTNM        30A  O  8 48DSPATR(HI)
+     A                                  9 28'Year'
+     A            YAR#      R        O  9 43REFFLD(YARQM1 GMKKREF)
+     A                                      EDTCDE(Z)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 11 55' Exporter Name '
+     A                                      DSPATR(RI)
+     A                                 11 45' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11  6' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11  2'Opt'
+     A                                      DSPATR(RI)
+     A                                 11 41'Opt'
+     A                                      DSPATR(RI)
+     A                                 11 16' Exporter Name '
+     A                                      DSPATR(RI)
+     A          R SFLCAT                    SFL
+     A            RRNCAT         2S 0H
+     A            OPT#           1A  I 12  2DSPATR(HI)
+     A            CAT@           5A  O 12  4
+     A            NAM@          30A  O 12 10
+     A          R CTLCAT                    SFLCTL(SFLCAT)
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            2S 0H      SFLRCDNBR
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'Category Code'
+     A            CAT#      R        O  8 42REFFLD(CATQM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CATTNM        30A  O  8 48DSPATR(HI)
+     A                                  9 28'Area Code'
+     A            ARE#      R        O  9 46REFFLD(AREQM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ARETNM        30A  O  9 48DSPATR(HI)
+     A                                 10  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 11 56' Category Name '
+     A                                      DSPATR(RI)
+     A                                 11 44' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11  4' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11 16' Category Name '
+     A                                      DSPATR(RI)
+     A                                 11  2'/'
+     A                                      DSPATR(RI)
+     A                                 11 42'/'
+     A                                      DSPATR(RI)
+     A          R SFLARE                    SFL
+     A*%%TS  SD  19960816  110102  GARMENT     REL-V2R2M0  5738-PW1
+     A            RRNARE         2S 0H
+     A            OPT#           1A  I 12  2DSPATR(HI)
+     A            ARE@           1A  O 12  5
+     A            NAM@          30A  O 12  8
+     A          R CTLARE                    SFLCTL(SFLARE)
+     A*%%TS  SD  19960816  110102  GARMENT     REL-V2R2M0  5738-PW1
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            2S 0H      SFLRCDNBR
+     A                                  2  2' '
+     A                                  3  2'Exporter Code'
+     A            EXP#      R        O  3 19REFFLD(EXPQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            EXPTNM        30A  O  3 22DSPATR(HI)
+     A                                  4  2'Year'
+     A            YAR#      R        O  4 17REFFLD(YARQM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'Category Code'
+     A            CAT#      R        O  8 42REFFLD(CATQM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CATTNM        30A  O  8 48DSPATR(HI)
+     A                                  9 28'Area Code'
+     A            ARE#      R        O  9 46REFFLD(AREQM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ARETNM        30A  O  9 48DSPATR(HI)
+     A                                 10  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 11  4' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11 16' Area Name '
+     A                                      DSPATR(RI)
+     A                                 11  2'/'
+     A                                      DSPATR(RI)
+     A                                 11 40'/'
+     A                                      DSPATR(RI)
+     A                                 11 42' Î×äÖ'
+     A                                      DSPATR(RI)
+     A                                 11 54' Area Name '
+     A                                      DSPATR(RI)
+     A          R HLPSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(3)
+     A                                      CF12(12 'Return')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A            CFM#           1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)

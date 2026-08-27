@@ -1,0 +1,99 @@
+* ISZLIB/SETSRC(SSR121P) — READ ONLY via FTP
+* Lines: 96
+
+     A*  LINE PER PAGE 88, SIZE 185(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'Acc.Rec      - Ssr121'
+     A                                    46'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   100'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    42'Listing A/R Fixes Information Run -
+     A                                      Book'
+     A                                   100'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   100'Time :'
+     A                                   113TIME
+     A*           CTPNM1        30A       19
+     A                                      SPACEA(1)
+     A*           CTPNM2        30A       19
+     A*                                     SPACEA(1)
+     A                                     1'Customer Type'
+     A            CTPAM3    R             16REFFLD(CTPAM3 GMKKREF)
+     A            CTPNM3        30A       19
+     A                                      SPACEA(1)
+     A*           CTPNM4        30A       19
+     A                                     2'Cust.'
+     A                                    44'Acct  R A Con Det'
+     A                                    83'Cur Ship Shp  Start'
+     A                                   103'<--- Credit ---> R'
+     A                                      SPACEA(1)
+     A                                     2' No.'
+     A                                    13'Customer Thai Name'
+     A                                    44'Type  G R Try Cde'
+     A                                    65'Detailer Name'
+     A                                    83'Typ  To  Per  Date'
+     A                                   102' Term    Limited  C'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                      SPACEA(1)
+     A*
+     A          R DET
+     A*           TNM1@         35A        7
+     A*           DTLNM1        20A       62
+     A*                                     SPACEA(1)
+     A*           TNM2@         35A        7
+     A*           DTLNM2        20A       62
+     A*                                     SPACEA(1)
+     A            CNO@           8A        1
+     A            TNM3@         33A       10
+     A            ACC@           5A       44
+     A            REGAM3    R             50REFFLD(REGAM3 GMKKREF)
+     A            AREAM3    R             52REFFLD(AREAM3 GMKKREF)
+     A            AMPAM3    R             54REFFLD(AMPAM3 GMKKREF)
+     A            DTLAM3    R             57REFFLD(DTLAM3 GMKKREF)
+     A            DTLNM3        20A       62
+     A            CURCM1    R             83REFFLD(CURCM1 GMKKREF)
+     A            SHP@           5A       87
+     A            SPRCM1    R             93REFFLD(SPRCM1 GMKKREF)
+     A            SDT@           6  0     95EDTWRD('  /  /  ')
+     A            CRTAM3    R            104REFFLD(CRTAM3 GMKKREF)
+     A                                      EDTCDE(Z)
+     A            CRLAM3    R            108REFFLD(CRLAM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A            STSAM3    R            120REFFLD(STSAM3 GMKKREF)
+     A                                      SPACEA(1)
+     A*           TNM4@         35A        7
+     A*           DTLNM4        20A       62
+     A          R DET1
+     A            ACC@           5A       44
+     A            REGAM3    R             50REFFLD(REGAM3 GMKKREF)
+     A            AREAM3    R             52REFFLD(AREAM3 GMKKREF)
+     A            AMPAM3    R             54REFFLD(AMPAM3 GMKKREF)
+     A            DTLAM3    R             57REFFLD(DTLAM3 GMKKREF)
+     A            DTLNM3        20A       62
+     A            CURCM1    R             83REFFLD(CURCM1 GMKKREF)
+     A            SHP@           5A       87
+     A            SPRCM1    R             93REFFLD(SPRCM1 GMKKREF)
+     A            SDT@           6  0     95EDTWRD('  /  /  ')
+     A            CRTAM3    R            104REFFLD(CRTAM3 GMKKREF)
+     A                                      EDTCDE(Z)
+     A            CRLAM3    R            108REFFLD(CRLAM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A            STSAM3    R            120REFFLD(STSAM3 GMKKREF)
+     A                                      SPACEA(1)
+     A          R TOT                       SPACEB(2)
+     A                                     1'*** End Of Report'

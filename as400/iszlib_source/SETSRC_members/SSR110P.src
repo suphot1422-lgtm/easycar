@@ -1,0 +1,50 @@
+* ISZLIB/SETSRC(SSR110P) — READ ONLY via FTP
+* Lines: 47
+
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'Bicarsa'
+     A                                    14'- SSR110'
+     A                                    45'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    98'Page'
+     A                                   115PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    45'Listing Coding Table Run Book'
+     A                                    98'Proc.Date'
+     A                                   111DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    98'Time'
+     A                                   111TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'Code Id. Code No.'
+     A                                    23'Coding English Name'
+     A                                    53'Coding Thai Name'
+     A                                    83'Value - 1'
+     A                                    96'Value - 2'
+     A          R HDG5                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A          R DTL1                      SPACEB(1)
+     A            CIDCDE    R              2
+     A            CNOCDE    R             12
+     A            ENMCDE    R             21
+     A            TNMCDE    R             48
+     A            VA1CDE    R             83EDTCDE(2)
+     A            VA2CDE    R             96EDTCDE(2)
+     A          R DTL2                      SPACEB(1)
+     A            CNOCDE    R             12
+     A            ENMCDE    R             21
+     A            TNMCDE    R             48
+     A            VA1CDE    R             83EDTCDE(2)
+     A            VA2CDE    R             96EDTCDE(2)
+     A          R TOT1                      SPACEB(2)
+     A                                     1'*** End Of Report'

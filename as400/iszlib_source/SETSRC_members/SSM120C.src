@@ -1,0 +1,53 @@
+* ISZLIB/SETSRC(SSM120C) — READ ONLY via FTP
+* Lines: 50
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    SSM120C                            */
+     /*  APPLICATION ID      -    SSM120                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  SSM120C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(SSM121S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSM120    ')
+  BEGIN:    CHKOBJ    OBJ(SSM120) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SSM140) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM140    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  CHGVAR    VAR(&SELECT) VALUE('1')
+  LOOP:     SNDRCVF   RCDFMT(SSM12101)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT = '1') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     SSM120
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     SSM140
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

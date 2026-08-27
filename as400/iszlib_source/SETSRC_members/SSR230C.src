@@ -1,0 +1,95 @@
+* ISZLIB/SETSRC(SSR230C) — READ ONLY via FTP
+* Lines: 92
+
+  SSR230C:  PGM       PARM(&STS &OBJNAME) /*  SSR230 CL   */
+            DCLF      FILE(SSR230S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('SSR230    ')
+            DCL       VAR(&FMON#)   TYPE(*CHAR) LEN(4)
+            DCL       VAR(&TMON#)   TYPE(*CHAR) LEN(4)
+            DCL       VAR(&FDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(SSR230)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSR230   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SSR23001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+/* */
+                      CHGVAR VAR(&IN61)   VALUE('0')
+                      CHGVAR VAR(&IN62)   VALUE('0')
+            IF        (&FMON# *LE '0000') THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0311')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+/* */
+            IF        (&TMON# *LE '0000') THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0311')
+                      CHGVAR VAR(&IN62)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+/* */
+            CHGVAR    VAR(&STD#) VALUE('00')
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FMON# 1  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FMON# 3  2))
+            CHGVAR    VAR(&EDD#) VALUE('99')
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TMON# 1  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TMON# 3  2))
+            CHGVAR    &FDMY# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &TDMY# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3  4))    VALUE(&FDEP#)
+            CHGDTAARA  DTAARA(*LDA (5  8))    VALUE(&FMON#)
+            CHGDTAARA  DTAARA(*LDA (9 12))    VALUE(&TMON#)
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKYM100)  SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OPNQRYF FILE((BIKYM100)) OPTION(*ALL) QRYSLT('IDTYM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND IDTYM1 *LE ' || &TDMY# || ' *AND +
+                          CMPYM1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OPNQRYF FILE((BIKYM100)) OPTION(*ALL) QRYSLT('IDTYM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND IDTYM1 *LE ' || &TDMY# || ' *AND +
+                          CMPYM1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNYM1 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      SSR230
+            MONMSG    MSGID(CPF0000)
+  CLOSE:    CLOF      OPNID(BIKYM100)
+            DLTOVR    FILE(BIKYM100)
+  EXIT:     ENDPGM
