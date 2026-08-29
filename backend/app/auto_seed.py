@@ -19,7 +19,7 @@ PRIORITY_TABLES = [
     # 1. SETSRC (Master setup & codes)
     "BIKCDE", "BIKDTC", "BIKVM1", "BIKVM3", "BIKVM4", "BIKVM5", "BIKCM1", "BIKCM3", "BIKPM1", "BIKPM2",
     # 2. APSRC (Accounts Payable)
-    "BIKYM1", "BIKYM2", "BIKYM3", "BIKYM4", "BIKYM5", "BIKMP3",
+    "BIKYM1", "BIKYM2", "BIKYM3", "BIKYM4", "BIKYM5", "BIKMP3", "BIKPV1",
     # 3. ARSRC (Accounts Receivable)
     "GSKCSL", "BIKAM1", "BIKAM2", "BIKAM3", "BIKAM4", "BIKCMX", "BIKCMY",
     # 4. AUTSRC (Authorizations)
@@ -63,6 +63,11 @@ def _seed_table(engine: Engine, table: str) -> None:
     schema_file = SEED_DIR / f"{table}.schema.json"
     csv_file = SEED_DIR / f"{table}.csv"
 
+    if not schema_file.exists():
+        schema_file = SEED_DIR / f"{table.lower()}.schema.json"
+    if not csv_file.exists():
+        csv_file = SEED_DIR / f"{table.lower()}.csv"
+
     if not schema_file.exists() or not csv_file.exists():
         return
 
@@ -86,11 +91,14 @@ def _seed_table(engine: Engine, table: str) -> None:
         conn.execute(text(ddl))
 
         # Check if table already has data
-        existing = conn.execute(
-            text(f'SELECT COUNT(*) FROM iszdta."{table}"')
-        ).scalar()
-        if existing and existing > 0:
-            return
+        try:
+            existing = conn.execute(
+                text(f'SELECT COUNT(*) FROM iszdta."{table}"')
+            ).scalar()
+            if existing and existing > 0:
+                return
+        except Exception:
+            pass
 
     # Load CSV and insert
     with open(csv_file, encoding="utf-8", errors="replace") as f:
@@ -140,13 +148,16 @@ def _seed_table(engine: Engine, table: str) -> None:
 
 
 def seed_missing_tables(engine: Engine) -> None:
-    """Seed all prioritized system tables if not yet populated."""
-    print(f"[auto_seed] Checking and seeding database tables from {SEED_DIR}...")
+    """Seed all available table CSVs if not yet populated."""
+    print(f"[auto_seed] Checking and seeding all available database tables from {SEED_DIR}...")
+    csv_files = list(SEED_DIR.glob("*.csv"))
+    all_table_names = list(dict.fromkeys(PRIORITY_TABLES + [f.stem.upper() for f in csv_files]))
+
     seeded_count = 0
-    for table in PRIORITY_TABLES:
+    for table in all_table_names:
         try:
             _seed_table(engine, table)
             seeded_count += 1
         except Exception as e:
             print(f"[auto_seed] Error seeding {table}: {e}")
-    print(f"[auto_seed] Completed check for {len(PRIORITY_TABLES)} core tables.")
+    print(f"[auto_seed] Completed check for {len(all_table_names)} tables.")
