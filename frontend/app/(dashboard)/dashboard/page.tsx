@@ -42,8 +42,8 @@ function DashboardContent() {
       color: "text-red-600 dark:text-red-400",
       bgColor: "bg-red-500/10",
       status: "ready",
-      link: "/codes",
-      legacyCode: "CT_ERPCDE"
+      link: "/setup1/ssm110",
+      legacyCode: "SSM110"
     },
     {
       id: "doc_numbers",
@@ -54,8 +54,8 @@ function DashboardContent() {
       color: "text-blue-600 dark:text-blue-400",
       bgColor: "bg-blue-500/10",
       status: "ready",
-      link: "/doc-numbers",
-      legacyCode: "CT_DOCNUM"
+      link: "/setup1/ssm111",
+      legacyCode: "SSM111"
     },
     {
       id: "creditors",
@@ -66,8 +66,8 @@ function DashboardContent() {
       color: "text-emerald-600 dark:text-emerald-400",
       bgColor: "bg-emerald-500/10",
       status: "ready",
-      link: "/creditors",
-      legacyCode: "CT_VNDMAS"
+      link: "/setup1/ssm120?tab=vendor",
+      legacyCode: "SSM120"
     },
     {
       id: "debtors",
@@ -78,8 +78,8 @@ function DashboardContent() {
       color: "text-violet-600 dark:text-violet-400",
       bgColor: "bg-violet-500/10",
       status: "ready",
-      link: "/debtors",
-      legacyCode: "CT_CUSTMAS"
+      link: "/setup1/ssm120?tab=customer",
+      legacyCode: "SSM120"
     },
     {
       id: "items",
@@ -90,8 +90,8 @@ function DashboardContent() {
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
       status: "ready",
-      link: "/items",
-      legacyCode: "CT_ITMMAS"
+      link: "/setup1/ssm130",
+      legacyCode: "SSM130"
     },
     {
       id: "sales_targets",
@@ -213,15 +213,15 @@ function DashboardContent() {
     },
     {
       id: "red_plates",
-      title: "ทะเบียนป้ายแดง",
+      title: "ทะเบียนป้ายแดง (REDSRC)",
       engTitle: "Red Plate Registry",
       description: "ลงทะเบียนป้ายแดงของฝ่ายขาย บันทึกสถานะผู้ยืม เวลาส่งมอบ และสถานะการวางมัดจำ",
       icon: <ShieldAlert className="h-5 w-5" />,
       color: "text-rose-600 dark:text-rose-400",
       bgColor: "bg-rose-500/10",
       status: "ready",
-      link: "/red-plates",
-      legacyCode: "CT_REDPLATE"
+      link: "/red-plates/rpm110",
+      legacyCode: "REDSRC"
     },
     {
       id: "company_tax",
@@ -232,130 +232,140 @@ function DashboardContent() {
       color: "text-sky-600 dark:text-sky-400",
       bgColor: "bg-sky-500/10",
       status: "ready",
-      link: "/company-tax",
-      legacyCode: "CT_COMPTAX"
+      link: "/setup1",
+      legacyCode: "SETSRC"
     },
     {
       id: "ap_balances",
-      title: "ยอดค้างชำระเจ้าหนี้",
+      title: "ยอดค้างชำระเจ้าหนี้ (APSRC)",
       engTitle: "Outstanding Creditor Balances",
       description: "รายงานประเมินยอดหนี้สินการค้าคงค้าง สรุปดิวการชำระเงิน และวงเงินค้างจ่ายสะสม",
       icon: <BadgeDollarSign className="h-5 w-5" />,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
       status: "ready",
-      link: "/setup1/ssm220",
-      legacyCode: "CT_APBALS"
+      link: "/ap/apq110",
+      legacyCode: "APSRC"
     },
     {
       id: "purchasing",
-      title: "ระบบจัดซื้อ",
+      title: "ระบบจัดซื้อ (PURSRC)",
       engTitle: "Purchasing System",
-      description: "ระบบจัดซื้อและรับรถยนต์/อุปกรณ์/วัสดุ บันทึกใบขอสั่งซื้อ ใบสั่งซื้อ ใบรับสินค้า ใบเดบิต/เครดิตโน้ต",
+      description: "ระบบจัดซื้อและรับรถยนต์/อุปกรณ์/วัสดุ บันทึกใบขอสั่งซื้อ ใบสั่งซื้อ ใบรับสินค้า",
       icon: <FileText className="h-5 w-5" />,
       color: "text-blue-600 dark:text-blue-400",
       bgColor: "bg-blue-500/10",
-      status: "planned",
-      legacyCode: "OBSS_PURCHASE"
+      status: "ready",
+      link: "/purchasing/pur210",
+      legacyCode: "PURSRC"
     },
     {
       id: "inventory",
-      title: "ระบบสินค้าคงคลัง",
+      title: "ระบบสินค้าคงคลัง (INVSRC)",
       engTitle: "Inventory System",
       description: "ระบบควบคุมปริมาณสินค้า การรับเข้า-จ่ายออกรถยนต์ คลังชิ้นส่วน และการโอนย้ายระหว่างสาขา",
       icon: <Car className="h-5 w-5" />,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
-      status: "planned",
-      legacyCode: "OBSS_STOCK"
+      status: "ready",
+      link: "/inventory/icm110",
+      legacyCode: "INVSRC"
     },
     {
       id: "car_sales",
-      title: "ระบบขายรถยนต์",
+      title: "ระบบขายรถยนต์ (CARSRC)",
       engTitle: "Vehicle Sales System",
       description: "ระบบบันทึกประวัติลูกค้า ผู้ค้ำประกัน การอนุมัติขาย และสั่งติดตั้งอุปกรณ์ตกแต่งรถยนต์",
       icon: <Car className="h-5 w-5" />,
       color: "text-red-600 dark:text-red-400",
       bgColor: "bg-red-500/10",
-      status: "planned",
-      legacyCode: "OBSS_CARSALE"
+      status: "ready",
+      link: "/car-sales/crm110",
+      legacyCode: "CARSRC"
     },
     {
       id: "general_sales",
-      title: "ระบบขายสินค้าทั่วไป",
-      engTitle: "General Sales System",
-      description: "ระบบบันทึกใบรับคำสั่งซื้อ ใบส่งสินค้า และใบเดบิต/เครดิตโน้ต สำหรับสินค้าทั่วไป/อะไหล่",
+      title: "ระบบวางบิล & ลูกค้า (CUSSRC)",
+      engTitle: "General Sales & Billing",
+      description: "ระบบบันทึกใบรับคำสั่งซื้อ ใบส่งสินค้า และใบวางบิล สำหรับสินค้าทั่วไป/อะไหล่",
       icon: <Sliders className="h-5 w-5" />,
       color: "text-slate-600 dark:text-slate-400",
       bgColor: "bg-slate-500/10",
-      status: "planned",
-      legacyCode: "OBSS_NORMALSALE"
+      status: "ready",
+      link: "/billing/arm110",
+      legacyCode: "CUSSRC"
     },
     {
       id: "receipt",
-      title: "ระบบรับเงิน",
-      engTitle: "Cash Receipt System",
-      description: "ระบบบันทึกการรับชำระเงิน การรับเงินดาวน์คงค้าง เช็คธนาคาร และการเปลี่ยนเช็ค",
+      title: "วิเคราะห์การรับสินค้า (RECSRC)",
+      engTitle: "Receipts Analysis System",
+      description: "ระบบบันทึกการรับสินค้าเข้าคลัง วิเคราะห์ส่วนต่างราคามาตรฐาน และประสิทธิภาพการส่งมอบ",
       icon: <BadgeDollarSign className="h-5 w-5" />,
       color: "text-teal-600 dark:text-teal-400",
       bgColor: "bg-teal-500/10",
-      status: "planned",
-      legacyCode: "OBSS_RCVMONEY"
+      status: "ready",
+      link: "/receipts/paq110",
+      legacyCode: "RECSRC"
     },
     {
       id: "registration",
-      title: "ระบบทะเบียน",
+      title: "ระบบงานทะเบียน (REGSRC)",
       engTitle: "Vehicle Registration System",
       description: "ระบบรับเงินมัดจำป้ายแดง การเบิกเงินทดรองจ่าย และการประสานงานจดทะเบียนรถยนต์ใหม่",
       icon: <FileSpreadsheet className="h-5 w-5" />,
       color: "text-cyan-600 dark:text-cyan-400",
       bgColor: "bg-cyan-500/10",
-      status: "planned",
-      legacyCode: "OBSS_REGIST"
+      status: "ready",
+      link: "/registration/rgm210",
+      legacyCode: "REGSRC"
     },
     {
       id: "registration_out",
-      title: "ระบบทะเบียน (จ่ายงานนอก)",
-      engTitle: "Outsourced Registration",
-      description: "การส่งเอกสารจดทะเบียนให้เอเจนซี่ภายนอก ติดตามสถานะเล่มคู่มือป้ายทะเบียน",
+      title: "ศูนย์บริการ & ผู้รับเหมา (IDEASRC)",
+      engTitle: "Service & Subcontractors",
+      description: "การเชื่อมโยงข้อมูลผู้รับเหมาช่วง กระจายงานบริการและเบิกจ่ายอะไหล่",
       icon: <Navigation className="h-5 w-5" />,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-500/10",
-      status: "planned",
-      legacyCode: "OBSS_REGOUT"
+      color: "text-pink-600 dark:text-pink-400",
+      bgColor: "bg-pink-500/10",
+      status: "ready",
+      link: "/idea",
+      legacyCode: "IDEASRC"
     },
     {
       id: "commission",
-      title: "ระบบคิดค่าคอมมิสชั่น",
-      engTitle: "Commission System",
-      description: "ระบบคำนวณผลตอบแทนพนักงานขาย อัตราพิเศษตามรุ่นรถ ไฟแนนซ์ และเป้ายอดขายรายสาขา",
+      title: "เงินคืน & คอมมิชชั่น (KBSRC)",
+      engTitle: "Kickback & Rebate System",
+      description: "ระบบคำนวณผลตอบแทน ส่วนลดการค้าย้อนหลัง และอนุมัติการจ่ายเงินคืน",
       icon: <Target className="h-5 w-5" />,
-      color: "text-indigo-600 dark:text-indigo-400",
-      bgColor: "bg-indigo-500/10",
-      status: "planned",
-      legacyCode: "OBSS_COMMISSION"
+      color: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-500/10",
+      status: "ready",
+      link: "/kickback/kbm110",
+      legacyCode: "KBSRC"
     },
     {
       id: "accounting",
-      title: "ระบบบัญชี",
-      engTitle: "Accounting System",
-      description: "ผังรหัสบัญชี การตั้งเป้างบทดลอง ยอดยกมาต้นงวด บันทึกเอกสารรายวัน และสมุดรายวันประเภทต่างๆ",
+      title: "ระบบบัญชีแยกประเภท (GLSRC)",
+      engTitle: "General Ledger System",
+      description: "ผังรหัสบัญชี การตั้งเป้างบทดลอง ยอดยกมาต้นงวด บันทึกเอกสารรายวัน และงบทดลองตามงวด",
       icon: <Building className="h-5 w-5" />,
-      color: "text-cyan-600 dark:text-cyan-400",
-      bgColor: "bg-cyan-500/10",
-      status: "planned",
-      legacyCode: "OBSS_ACCOUNT"
+      color: "text-blue-600 dark:text-blue-400",
+      bgColor: "bg-blue-500/10",
+      status: "ready",
+      link: "/gl/glm110",
+      legacyCode: "GLSRC"
     },
     {
       id: "finance",
-      title: "ระบบการเงิน",
-      engTitle: "Financial System",
-      description: "การตั้งค่ารายงานทางการเงิน บันทึกบัญชีภายใต้ข้อความ ปรับปรุงงบทดลองบนกระดาษทำการ",
+      title: "เงินเดือน & ค่าตอบแทน (PAYSRC)",
+      engTitle: "Payroll & Compensation",
+      description: "ทะเบียนประวัติพนักงาน เงินเดือน คำนวณภาษีหัก ณ ที่จ่าย และตารางลดหย่อน",
       icon: <BadgeDollarSign className="h-5 w-5" />,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-500/10",
-      status: "planned",
-      legacyCode: "OBSS_MONEY"
+      status: "ready",
+      link: "/payroll/prm110",
+      legacyCode: "PAYSRC"
     }
   ]
 
