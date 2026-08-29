@@ -1,5 +1,5 @@
 """
-auto_seed.py — Auto-create and populate AS/400 tables in schema iszdta
+auto_seed.py — Robust Auto-create and populate AS/400 tables in schema iszdta
 from embedded CSV data when the deployed backend starts in Docker/Coolify.
 
 Called from app/main.py lifespan on startup.
@@ -12,7 +12,6 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-# CSV data files are baked into the Docker image at /app/app/seed_data/ or backend/app/seed_data/
 SEED_DIR = Path(__file__).parent / "seed_data"
 
 # Prioritized list of essential tables for all 20 AS/400 modernized systems
@@ -20,17 +19,17 @@ PRIORITY_TABLES = [
     # 1. SETSRC (Master setup & codes)
     "BIKCDE", "BIKDTC", "BIKVM1", "BIKVM3", "BIKVM4", "BIKVM5", "BIKCM1", "BIKCM3", "BIKPM1", "BIKPM2",
     # 2. APSRC (Accounts Payable)
-    "BIKMP3",
+    "BIKYM1", "BIKYM2", "BIKYM3", "BIKYM4", "BIKYM5", "BIKMP3",
     # 3. ARSRC (Accounts Receivable)
-    "GSKCSL", "BIKCMX", "BIKCMY",
+    "GSKCSL", "BIKAM1", "BIKAM2", "BIKAM3", "BIKAM4", "BIKCMX", "BIKCMY",
     # 4. AUTSRC (Authorizations)
-    "BIKAS9",
+    "BIKSEC", "BIKPAS", "BIKSBN", "BIKAUT", "BIKAS9",
     # 5. CARSRC (Car Sales)
-    "BIKOM1", "BIKOM2", "BIKOM5", "BIKAM5",
+    "BIKOM1", "BIKOM2", "BIKOM5", "BIKAM5", "BIKRM1",
     # 6. CUSSRC (Billing & Invoices)
     "BIKOM3", "BIKOM4",
     # 7. DAYSRC (Daily Operations)
-    "BIKAM1", "BIKAM2", "BIKAM3", "BIKAM4",
+    "BIKPV1", "BIKIM1", "BIKOT1", "BIKRT4",
     # 8. GLSRC (General Ledger)
     "GSKAC1", "GSKAC2", "GSKGMM", "GSKGT1", "GSKGT2", "GSKORG", "GSKTYY", "GSKDTE", "GSKCM2", "GSKCM3",
     # 9. IDEASRC (Service Subcontractors)
@@ -40,23 +39,23 @@ PRIORITY_TABLES = [
     # 11. KBSRC (Kickback & Rebate)
     "BIKAM6",
     # 12. MONSRC (Monthly Operations & Audit)
-    "BIKYM1", "BIKYM2", "BIKYM3", "BIKYM4", "BIKYM5",
+    "GSKACM",
     # 13. PAYSRC (Payroll & Compensation)
     "PAYMAS", "PAYTAB", "PAYSAL", "PAYTRN",
     # 14. PMTSRC (Promotions)
     "BIKPMT",
     # 15. PURSRC (Purchasing & PO)
-    "BIKOM3",
+    "BIKPT1",
     # 16. RECSRC (Receipts Analysis)
-    "BIKMP3",
+    "BIKMP1",
     # 17. REDSRC (Red Plates Management)
-    "BIKRM1", "BIKRM2", "BIKRM3",
+    "BIKRM2", "BIKRM3",
     # 18. REGSRC (Vehicle Registration)
-    "BIKAM7",
+    "BIKAM7", "BIKEXP",
     # 19. SALSRC (Sales Analysis)
-    "BIKOM1",
+    "BIKMAS",
     # 20. SERVSRC (Parts & Service)
-    "BIKSV1", "BIKSEC"
+    "BIKSEV"
 ]
 
 
@@ -74,6 +73,7 @@ def _seed_table(engine: Engine, table: str) -> None:
         f'"{c["column_name"]}" {c["pg_type"]}' for c in schema_cols
     )
     col_names = [c["column_name"] for c in schema_cols]
+    col_types = {c["column_name"]: c["pg_type"].upper() for c in schema_cols}
 
     ddl = f'''
         CREATE SCHEMA IF NOT EXISTS iszdta;
@@ -111,7 +111,22 @@ def _seed_table(engine: Engine, table: str) -> None:
         record = {}
         for col in col_names:
             val = row.get(col) or row.get(col.upper()) or row.get(col.lower()) or ""
-            record[col] = val if val != "" else None
+            val = str(val).strip() if val is not None else ""
+            
+            # Robust type conversion
+            ptype = col_types.get(col, "")
+            if val == "":
+                record[col] = None
+            elif any(num_t in ptype for num_t in ["INT", "NUMERIC", "DECIMAL", "FLOAT", "DOUBLE", "REAL"]):
+                try:
+                    if "INT" in ptype:
+                        record[col] = int(float(val))
+                    else:
+                        record[col] = float(val)
+                except (ValueError, TypeError):
+                    record[col] = None
+            else:
+                record[col] = val
         batch.append(record)
 
     # Insert in chunks of 500
