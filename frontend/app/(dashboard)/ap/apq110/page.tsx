@@ -279,31 +279,31 @@ function Apq110Content() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 md:grid-cols-9 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="vendors" className="text-xs py-1.5 px-2">
-              F1 ค้นหาชื่อ
+              ค้นหาชื่อ (F1)
             </TabsTrigger>
             <TabsTrigger value="po-outstanding" className="text-xs py-1.5 px-2">
-              F2 PO ค้างรับ
+              PO ค้างรับ (F2)
             </TabsTrigger>
             <TabsTrigger value="po-statement" className="text-xs py-1.5 px-2">
-              F3 PO สเตทเมนต์
+              PO สเตทเมนต์ (F3)
             </TabsTrigger>
             <TabsTrigger value="fix-info" className="text-xs py-1.5 px-2">
-              F5 ข้อมูลคงที่
+              ข้อมูลคงที่ (F5)
             </TabsTrigger>
             <TabsTrigger value="outstanding" className="text-xs py-1.5 px-2">
-              F6 หนี้ค้างชำระ
+              หนี้ค้างชำระ (F6)
             </TabsTrigger>
             <TabsTrigger value="statement" className="text-xs py-1.5 px-2">
-              F7 สเตทเมนต์
+              สเตทเมนต์ (F7)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F8 สรุปยอด
+              สรุปยอด (F8)
             </TabsTrigger>
             <TabsTrigger value="aging" className="text-xs py-1.5 px-2">
-              F9 วิเคราะห์อายุหนี้
+              วิเคราะห์อายุหนี้ (F9)
             </TabsTrigger>
             <TabsTrigger value="cheques" className="text-xs py-1.5 px-2">
-              F11 เช็คตามวัน
+              เช็คตามวัน (F11)
             </TabsTrigger>
           </TabsList>
         </div>

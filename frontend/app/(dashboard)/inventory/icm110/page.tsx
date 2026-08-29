@@ -233,16 +233,16 @@ function InventoryContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="items" className="text-xs py-1.5 px-2">
-              F1 แฟ้มข้อมูลสินค้า (Items)
+              แฟ้มข้อมูลสินค้า (F1)
             </TabsTrigger>
             <TabsTrigger value="stock" className="text-xs py-1.5 px-2">
-              F2 สต็อกคงคลัง & Serial (Stock)
+              สต็อกคงคลัง (F2)
             </TabsTrigger>
             <TabsTrigger value="transfer" className="text-xs py-1.5 px-2">
-              F3 โอนย้ายคลัง/สาขา (Transfer)
+              โอนย้ายคลัง (F3)
             </TabsTrigger>
             <TabsTrigger value="valuation" className="text-xs py-1.5 px-2">
-              F5 มูลค่าสินค้าคงคลัง (Valuation)
+              มูลค่าสินค้าคงคลัง (F5)
             </TabsTrigger>
           </TabsList>
         </div>

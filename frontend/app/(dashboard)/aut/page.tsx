@@ -266,19 +266,19 @@ function AutContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-5 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="users" className="text-xs py-1.5 px-2">
-              F1 ผู้ใช้งานทั้งหมด
+              ผู้ใช้งานทั้งหมด (F1)
             </TabsTrigger>
             <TabsTrigger value="permissions" className="text-xs py-1.5 px-2">
-              F2 กำหนดสิทธิ์โปรแกรม
+              กำหนดสิทธิ์โปรแกรม (F2)
             </TabsTrigger>
             <TabsTrigger value="levels" className="text-xs py-1.5 px-2">
-              F5 ระดับสิทธิ์ & วงเงิน
+              ระดับสิทธิ์ & วงเงิน (F5)
             </TabsTrigger>
             <TabsTrigger value="copy" className="text-xs py-1.5 px-2">
-              F6 คัดลอกสิทธิ์
+              คัดลอกสิทธิ์ (F6)
             </TabsTrigger>
             <TabsTrigger value="systems" className="text-xs py-1.5 px-2">
-              F8 สารบัญระบบ
+              สารบัญระบบ (F8)
             </TabsTrigger>
           </TabsList>
         </div>

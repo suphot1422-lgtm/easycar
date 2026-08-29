@@ -225,16 +225,16 @@ function BillingContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="orders" className="text-xs py-1.5 px-2">
-              F1 ใบคำสั่งซื้อลูกค้า
+              ใบคำสั่งซื้อลูกค้า (F1)
             </TabsTrigger>
             <TabsTrigger value="details" className="text-xs py-1.5 px-2">
-              F2 อนุมัติใบสั่งซื้อ
+              อนุมัติใบสั่งซื้อ (F2)
             </TabsTrigger>
             <TabsTrigger value="invoices" className="text-xs py-1.5 px-2">
-              F3 ใบส่งของ/ใบกำกับภาษี
+              ใบส่งของ/ใบกำกับภาษี (F3)
             </TabsTrigger>
             <TabsTrigger value="statements" className="text-xs py-1.5 px-2">
-              F5 ใบวางบิล & สเตทเมนต์
+              ใบวางบิล & สเตทเมนต์ (F5)
             </TabsTrigger>
           </TabsList>
         </div>

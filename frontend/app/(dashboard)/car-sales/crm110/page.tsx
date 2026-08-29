@@ -242,19 +242,19 @@ function CarSalesContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-5 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="orders" className="text-xs py-1.5 px-2">
-              F1 ใบขอซื้อรถยนต์
+              ใบขอซื้อรถยนต์ (F1)
             </TabsTrigger>
             <TabsTrigger value="deposits" className="text-xs py-1.5 px-2">
-              F2 เงินมัดจำค่ารถ
+              เงินมัดจำค่ารถ (F2)
             </TabsTrigger>
             <TabsTrigger value="details" className="text-xs py-1.5 px-2">
-              F3 รายละเอียด & อนุมัติ
+              รายละเอียด & อนุมัติ (F3)
             </TabsTrigger>
             <TabsTrigger value="inventory" className="text-xs py-1.5 px-2">
-              F5 สต็อกรถคงเหลือ
+              สต็อกรถคงเหลือ (F5)
             </TabsTrigger>
             <TabsTrigger value="calc" className="text-xs py-1.5 px-2">
-              F8 คำนวณไฟแนนซ์
+              คำนวณไฟแนนซ์ (F8)
             </TabsTrigger>
           </TabsList>
         </div>

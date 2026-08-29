@@ -212,16 +212,16 @@ function MonthlyContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="audit" className="text-xs py-1.5 px-2">
-              F1 ตรวจนับสต็อกงวด (Audit)
+              ตรวจนับสต็อกงวด (F1)
             </TabsTrigger>
             <TabsTrigger value="eom" className="text-xs py-1.5 px-2">
-              F2 ปิดงวดประจำเดือน (EOM Close)
+              ปิดงวดประจำเดือน (F2)
             </TabsTrigger>
             <TabsTrigger value="recon" className="text-xs py-1.5 px-2">
-              F3 กระทบยอดบัญชี (Reconciliation)
+              กระทบยอดบัญชี (F3)
             </TabsTrigger>
             <TabsTrigger value="history" className="text-xs py-1.5 px-2">
-              F5 ประวัติงวดบัญชี (History)
+              ประวัติงวดบัญชี (F5)
             </TabsTrigger>
           </TabsList>
         </div>

@@ -256,16 +256,16 @@ function ServiceContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="jobs" className="text-xs py-1.5 px-2">
-              F1 รายการใบสั่งซ่อม (Work Orders)
+              รายการใบสั่งซ่อม (F1)
             </TabsTrigger>
             <TabsTrigger value="create" className="text-xs py-1.5 px-2">
-              F2 เปิดใบสั่งซ่อม (Open Job)
+              เปิดใบสั่งซ่อม (F2)
             </TabsTrigger>
             <TabsTrigger value="parts" className="text-xs py-1.5 px-2">
-              F3 เบิกอะไหล่ศูนย์ (Parts Requisition)
+              เบิกอะไหล่ศูนย์ (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปรายได้และสถิติ (Summary)
+              สรุปรายได้และสถิติ (F5)
             </TabsTrigger>
           </TabsList>
         </div>

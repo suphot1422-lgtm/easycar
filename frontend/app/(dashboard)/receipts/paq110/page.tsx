@@ -205,16 +205,16 @@ function ReceiptsAnalysisContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="analysis" className="text-xs py-1.5 px-2">
-              F1 การรับสินค้าเข้าคลัง (Receipts)
+              การรับสินค้าเข้าคลัง (F1)
             </TabsTrigger>
             <TabsTrigger value="vendors" className="text-xs py-1.5 px-2">
-              F2 ประสิทธิภาพผู้จำหน่าย (Vendors)
+              ประสิทธิภาพผู้จำหน่าย (F2)
             </TabsTrigger>
             <TabsTrigger value="variances" className="text-xs py-1.5 px-2">
-              F3 ตรวจสอบส่วนต่างราคา (Variances)
+              ตรวจสอบส่วนต่างราคา (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปยอดรวม (Summary)
+              สรุปยอดรวม (F5)
             </TabsTrigger>
           </TabsList>
         </div>

@@ -207,13 +207,13 @@ function IdeaContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-3 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="subcontractors" className="text-xs py-1.5 px-2">
-              F1 ผู้รับเหมาช่วง (Subcontractors)
+              ผู้รับเหมาช่วง (F1)
             </TabsTrigger>
             <TabsTrigger value="dispatch" className="text-xs py-1.5 px-2">
-              F2 กระจายงานบริการ (Service Dispatch)
+              กระจายงานบริการ (F2)
             </TabsTrigger>
             <TabsTrigger value="reports" className="text-xs py-1.5 px-2">
-              F3 รายงานสรุปศูนย์บริการ
+              รายงานสรุปศูนย์บริการ (F3)
             </TabsTrigger>
           </TabsList>
         </div>

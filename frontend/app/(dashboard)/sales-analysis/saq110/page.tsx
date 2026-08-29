@@ -210,16 +210,16 @@ function SalesAnalysisContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="analysis" className="text-xs py-1.5 px-2">
-              F1 ประวัติการขาย (Sales Orders)
+              ประวัติการขาย (F1)
             </TabsTrigger>
             <TabsTrigger value="by-product" className="text-xs py-1.5 px-2">
-              F2 ยอดขายแยกตามสินค้า (By Product)
+              ยอดขายตามสินค้า (F2)
             </TabsTrigger>
             <TabsTrigger value="by-customer" className="text-xs py-1.5 px-2">
-              F3 ยอดขายแยกตามลูกค้า (By Customer)
+              ยอดขายตามลูกค้า (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปกำไรและสถิติ (Summary)
+              สรุปกำไรและสถิติ (F5)
             </TabsTrigger>
           </TabsList>
         </div>

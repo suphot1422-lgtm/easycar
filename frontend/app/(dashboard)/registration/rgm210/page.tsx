@@ -255,16 +255,16 @@ function RegistrationContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="registrations" className="text-xs py-1.5 px-2">
-              F1 ทะเบียน & ภาษี (Registrations)
+              งานทะเบียน & ภาษี (F1)
             </TabsTrigger>
             <TabsTrigger value="create" className="text-xs py-1.5 px-2">
-              F2 บันทึกงานทะเบียน (Create Job)
+              บันทึกงานทะเบียน (F2)
             </TabsTrigger>
             <TabsTrigger value="expenses" className="text-xs py-1.5 px-2">
-              F3 ตารางค่าธรรมเนียม (Fee Tables)
+              ตารางค่าธรรมเนียม (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปยอดรวม (Summary)
+              สรุปยอดรวม (F5)
             </TabsTrigger>
           </TabsList>
         </div>

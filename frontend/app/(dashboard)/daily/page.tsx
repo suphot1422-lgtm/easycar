@@ -204,19 +204,19 @@ function DailyContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-5 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F1 สรุปภาพรวม
+              สรุปภาพรวม (F1)
             </TabsTrigger>
             <TabsTrigger value="sales" className="text-xs py-1.5 px-2">
-              F2 ยอดขายประจำวัน
+              ยอดขายประจำวัน (F2)
             </TabsTrigger>
             <TabsTrigger value="payments" className="text-xs py-1.5 px-2">
-              F3 การจ่ายเงินประจำวัน
+              การจ่ายเงินประจำวัน (F3)
             </TabsTrigger>
             <TabsTrigger value="inventory" className="text-xs py-1.5 px-2">
-              F5 สต็อกเคลื่อนไหว
+              สต็อกเคลื่อนไหว (F5)
             </TabsTrigger>
             <TabsTrigger value="eod" className="text-xs py-1.5 px-2">
-              F8 ปิดสิ้นวัน (EOD)
+              ปิดสิ้นวัน (F8)
             </TabsTrigger>
           </TabsList>
         </div>

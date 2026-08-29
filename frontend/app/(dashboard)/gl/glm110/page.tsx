@@ -195,16 +195,16 @@ function GLContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="accounts" className="text-xs py-1.5 px-2">
-              F1 ผังบัญชี (Chart of Accounts)
+              ผังบัญชี (F1)
             </TabsTrigger>
             <TabsTrigger value="journals" className="text-xs py-1.5 px-2">
-              F2 สมุดรายวันทั่วไป (Journals)
+              สมุดรายวันทั่วไป (F2)
             </TabsTrigger>
             <TabsTrigger value="details" className="text-xs py-1.5 px-2">
-              F3 รายละเอียดใบสำคัญ
+              รายละเอียดใบสำคัญ (F3)
             </TabsTrigger>
             <TabsTrigger value="trial" className="text-xs py-1.5 px-2">
-              F5 งบทดลอง (Trial Balance)
+              งบทดลอง (F5)
             </TabsTrigger>
           </TabsList>
         </div>

@@ -278,16 +278,16 @@ function RedPlatesContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="plates" className="text-xs py-1.5 px-2">
-              F1 ทะเบียนคลังป้ายแดง (Red Plates)
+              ทะเบียนคลังป้ายแดง (F1)
             </TabsTrigger>
             <TabsTrigger value="borrow" className="text-xs py-1.5 px-2">
-              F2 การเบิก/ยืมป้ายแดง (Issue Plate)
+              การเบิก/ยืมป้ายแดง (F2)
             </TabsTrigger>
             <TabsTrigger value="create" className="text-xs py-1.5 px-2">
-              F3 บันทึกป้ายแดงใหม่ (Register)
+              บันทึกป้ายแดงใหม่ (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปสถานะป้ายแดง (Summary)
+              สรุปสถานะป้ายแดง (F5)
             </TabsTrigger>
           </TabsList>
         </div>

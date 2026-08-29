@@ -245,16 +245,16 @@ function PurchasingContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="orders" className="text-xs py-1.5 px-2">
-              F1 รายการใบสั่งซื้อ (Purchase Orders)
+              รายการใบสั่งซื้อ (F1)
             </TabsTrigger>
             <TabsTrigger value="receive" className="text-xs py-1.5 px-2">
-              F2 ตรวจรับเข้าคลัง (Goods Inward)
+              ตรวจรับเข้าคลัง (F2)
             </TabsTrigger>
             <TabsTrigger value="create" className="text-xs py-1.5 px-2">
-              F3 ออกใบสั่งซื้อใหม่ (Create PO)
+              ออกใบสั่งซื้อใหม่ (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปยอดจัดซื้อ (Spend Summary)
+              สรุปยอดจัดซื้อ (F5)
             </TabsTrigger>
           </TabsList>
         </div>

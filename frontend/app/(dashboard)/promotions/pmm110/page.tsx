@@ -229,16 +229,16 @@ function PromotionsContent() {
         <div className="bg-card border border-border rounded-t-lg p-1">
           <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
             <TabsTrigger value="promotions" className="text-xs py-1.5 px-2">
-              F1 แคมเปญโปรโมชั่น (Promotions)
+              แคมเปญโปรโมชั่น (F1)
             </TabsTrigger>
             <TabsTrigger value="requests" className="text-xs py-1.5 px-2">
-              F2 คำขอรับชำระเงิน (Requests)
+              คำขอรับชำระเงิน (F2)
             </TabsTrigger>
             <TabsTrigger value="receipts" className="text-xs py-1.5 px-2">
-              F3 ใบเสร็จรับเงิน (Receipts)
+              ใบเสร็จรับเงิน (F3)
             </TabsTrigger>
             <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              F5 สรุปยอดรับชำระ (Summary)
+              สรุปยอดรับชำระ (F5)
             </TabsTrigger>
           </TabsList>
         </div>
