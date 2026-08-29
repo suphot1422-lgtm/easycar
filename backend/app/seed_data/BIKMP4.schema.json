@@ -1,0 +1,674 @@
+[
+  {
+    "column_name": "STSMP4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPMP4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNMP4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "FWHMP4",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "ITNMP4",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "SERMP4",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "REGMP4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "AREMP4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SUBMP4",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "AMPMP4",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "YARMP4",
+    "data_type": "NUMERIC",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "CRMMP4",
+    "data_type": "NUMERIC",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "Q01MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q02MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q03MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q04MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q05MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q06MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q07MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q08MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q09MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q10MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q11MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q12MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "Q13MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q14MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q15MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q16MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q17MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q18MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q19MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q20MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q21MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q22MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q23MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q24MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "C01MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C02MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C03MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C04MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C05MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C06MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C07MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C08MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C09MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C10MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C11MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C12MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "R01MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R02MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R03MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R04MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R05MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R06MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R07MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R08MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R09MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R10MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R11MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R12MP4",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "R13MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R14MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R15MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R16MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R17MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R18MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R19MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R20MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R21MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R22MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R23MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "R24MP4",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "T01MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T02MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T03MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T04MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T05MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T06MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T07MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T08MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T09MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T10MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T11MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "T12MP4",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  }
+]

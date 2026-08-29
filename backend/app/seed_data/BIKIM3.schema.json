@@ -1,0 +1,98 @@
+[
+  {
+    "column_name": "STSIM3",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "ITNIM3",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "COLIM3",
+    "data_type": "CHAR",
+    "length": 4,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(4)"
+  },
+  {
+    "column_name": "SERIM3",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "CMPIM3",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "WHSIM3",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "LOTIM3",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "QT1IM3",
+    "data_type": "DECIMAL",
+    "length": 7,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(7)"
+  },
+  {
+    "column_name": "QT2IM3",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "CT1IM3",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "CT2IM3",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "CDTIM3",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  }
+]

@@ -1,0 +1,138 @@
+[
+  {
+    "column_name": "STSVM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "VNOVM1",
+    "data_type": "CHAR",
+    "length": 5,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(5)"
+  },
+  {
+    "column_name": "ENMVM1",
+    "data_type": "CHAR",
+    "length": 35,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(35)"
+  },
+  {
+    "column_name": "TNMVM1",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "TA1VM1",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "TA2VM1",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "TA3VM1",
+    "data_type": "CHAR",
+    "length": 50,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(50)"
+  },
+  {
+    "column_name": "REGVM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "AREVM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SUBVM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "AMPVM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ZIPVM1",
+    "data_type": "CHAR",
+    "length": 5,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(5)"
+  },
+  {
+    "column_name": "VTPVM1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "CPSVM1",
+    "data_type": "CHAR",
+    "length": 4,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(4)"
+  },
+  {
+    "column_name": "PREVM1",
+    "data_type": "CHAR",
+    "length": 14,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(14)"
+  },
+  {
+    "column_name": "OTPVM1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "SDTVM1",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  }
+]

@@ -1,0 +1,178 @@
+[
+  {
+    "column_name": "STSFM8",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YARFM8",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "ORGFM8",
+    "data_type": "CHAR",
+    "length": 8,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(8)"
+  },
+  {
+    "column_name": "RCDFM8",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RLNFM8",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "LAYFM8",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "REFFM8",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "VALFM8",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "FMUFM8",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YATFM8",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "YPCFM8",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "YLPFM8",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "YLCFM8",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "YBGFM8",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "YPBFM8",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "VARFM8",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "PVRFM8",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "VBGFM8",
+    "data_type": "DECIMAL",
+    "length": 12,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(12,2)"
+  },
+  {
+    "column_name": "VPBFM8",
+    "data_type": "DECIMAL",
+    "length": 5,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(5,2)"
+  },
+  {
+    "column_name": "SUBFM8",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CPYFM8",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "RNDFM8",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  }
+]

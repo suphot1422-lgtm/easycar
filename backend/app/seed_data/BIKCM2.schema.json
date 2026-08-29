@@ -1,0 +1,42 @@
+[
+  {
+    "column_name": "ENMCM2",
+    "data_type": "CHAR",
+    "length": 35,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(35)"
+  },
+  {
+    "column_name": "TNMCM2",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "TA1CM2",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "TA2CM2",
+    "data_type": "CHAR",
+    "length": 40,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(40)"
+  },
+  {
+    "column_name": "CTPCM2",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  }
+]

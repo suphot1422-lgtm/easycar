@@ -1,0 +1,162 @@
+[
+  {
+    "column_name": "B1STAT",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "B1YEAR",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "B1DEPT",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "B1CB09",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "B1INSQ",
+    "data_type": "NUMERIC",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "B1DOCD",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "B1INVN",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "B1INDT",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8)"
+  },
+  {
+    "column_name": "B1TXNO",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "B1VEND",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "B1NAME",
+    "data_type": "CHAR",
+    "length": 60,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(60)"
+  },
+  {
+    "column_name": "B1BRAN",
+    "data_type": "CHAR",
+    "length": 5,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(5)"
+  },
+  {
+    "column_name": "B1IDDT",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8)"
+  },
+  {
+    "column_name": "B1BAMT",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "B1VAMT",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "B1CGAB",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9,2)"
+  },
+  {
+    "column_name": "B1RCDT",
+    "data_type": "NUMERIC",
+    "length": 8,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(8)"
+  },
+  {
+    "column_name": "B1USER",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "B1PRDT",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "B1TIME",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  }
+]

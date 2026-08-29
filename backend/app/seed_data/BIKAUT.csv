@@ -1,0 +1,476 @@
+﻿SYSAUT,FMTAUT,SNMAUT,PGMAUT,PNMAUT
+ACC,,Account Payble,,
+ACR,,Account Receiptable,,
+AUT,,Automatic Security,,
+CAP,,Capacity Planning,,
+COS,,Job Costing,,
+CUS,,Billing/Customer Order,,
+DAY,,End Of Week,,
+DES,,Design Sample,,
+FNM,,Financial Report,,
+GLF,,G/L & Fin. Report,,
+IDE,,Idea,,
+INS,,Insurance System,,
+INV,,Inventory Control,,
+KCK,,KICKBACK SYSTEM,,
+MON,,Month End Work,,
+MRP,,Material Require,,
+PAY,,Payroll Application System,,
+PUR,,Purchase Order,,
+REC,,Receipt Analysis,,
+ROU,,Routing System,,
+SAL,,Sales Analysis,,
+SCH,,Product Schedula,,
+SEC,,Gmkk,,
+SE1,,System Setup1,,
+SE2,,System Setup2,,
+SIM,,Simulation Planing,,
+TAX,,Duty & Tax Refund,,
+ACC,1,Account Payble,ACCMNUC,Menu Account Payble
+ACC,1,Account Payble,APQ110C,a
+ACC,1,Account Payble,APR310C,a
+ACC,1,Account Payble,APR320C,a
+ACC,1,Account Payble,APR330C,a
+ACC,1,Account Payble,APR340C,a
+ACC,1,Account Payble,APR350C,a
+ACC,1,Account Payble,APR360C,a
+ACC,1,Account Payble,APR370C,a
+ACC,1,Account Payble,APR380C,a
+ACC,1,Account Payble,APR390C,a
+ACC,1,Account Payble,APR400C,a
+ACR,1,Account Receiptable,ACRMNUC,Menu Account Receiptable
+ACR,1,Account Receiptable,ARQ110C,a
+ACR,1,Account Receiptable,ARR310C,a
+ACR,1,Account Receiptable,ARR320C,a
+ACR,1,Account Receiptable,ARR330C,a
+ACR,1,Account Receiptable,ARR340C,a
+ACR,1,Account Receiptable,ARR350C,a
+ACR,1,Account Receiptable,ARR360C,a
+AUT,1,Automatic Security,AUTMNUC,Menu Automatic Security
+AUT,1,Automatic Security,AUTM01C,Maintain System For Bicarsa
+AUT,1,Authorize,AUTTESTC,Change to Testing Library
+AUT,1,Automatic Security,AUT010C,Maintain User-Id
+AUT,1,Automatic Security,AUT020C,Maintain Security In System
+AUT,1,Automatic Security,AUT030C,Delete User-Id In System
+AUT,1,Automatic Security,AUT040C,Maintain Chain Password For User
+AUT,1,Automatic Security,AUT050C,Maintain Authorize For Approved Expense Amount
+AUT,1,Automatic Security,AUT060C,Copy User I.D.'s Authority To Other User
+CAP,1,Capacity Planning,CAPNMUC,Menu Capacity Planing
+COS,1,Job Costing,COSMNUC,Menu Job Costiong
+CUS,1,Billing/Customer Order,ARM110C,A
+CUS,1,Billing/Customer Order,ARM120C,A
+CUS,1,Billing/Customer Order,ARM130C,A
+CUS,1,Billing/Customer Order,ARM140C,A
+CUS,1,Billing/Customer Order,ARM150C,A
+CUS,1,Billing/Customer Order,ARM160C,A
+CUS,1,Billing/Customer Order,ARM170C,A
+CUS,1,Billing/Customer Order,ARM210C,A
+CUS,1,Billing/Customer Order,ARM220C,A
+CUS,1,Billing/Customer Order,ARM230C,A
+CUS,1,Billing/Customer Order,ARM240C,A
+CUS,1,Billing/Customer Order,ARM250C,A
+CUS,1,Billing/Customer Order,ARM310C,A
+CUS,1,Billing/Customer Order,ARM320C,A
+CUS,1,Billing/Customer Order,ARP210C,A
+CUS,1,Billing/Customer Order,ARR220C,A
+CUS,1,Billing/Customer Order,ARR410C,A
+CUS,1,Billing/Customer Order,ARR420C,A
+CUS,1,Billing/Customer Order,ARR430C,A
+CUS,1,Billing/Customer Order,BLR210C,A
+CUS,1,Billing/Customer Order,BLR220C,A
+CUS,1,Billing/Customer Order,BLR240C,A
+CUS,1,Billing/Customer Order,BLR250C,A
+CUS,1,Billing/Customer Order,BLR260C,A
+CUS,1,Billing/Customer Order,CRM110C,A
+CUS,1,Billing/Customer Order,CRM120C,A
+CUS,1,Billing/Customer Order,CRM210C,A
+CUS,1,Billing/Customer Order,CRM220C,A
+CUS,1,Billing/Customer Order,CRM230C,A
+CUS,1,Billing/Customer Order,CRM240C,A
+CUS,1,Billing/Customer Order,CRM250C,บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง
+CUS,1,Billing/Customer Order,CRM260C,บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง
+CUS,1,Billing/Customer Order,CRM270C,บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไ
+CUS,1,Billing/Customer Order,CRR110C,A
+CUS,1,Billing/Customer Order,CRR120C,A
+CUS,1,Billing/Customer Order,CRR130C,A
+CUS,1,Billing/Customer Order,CRR140C,พิมพ๋ Label
+CUS,1,Billing/Customer Order,CRR210C,A
+CUS,1,Billing/Customer Order,CRR220C,A
+CUS,1,Billing/Customer Order,CRR240C,รายงาน การอนุมัติขายรถยนต์ประจำวัน
+CUS,1,Billing/Customer Order,CRR250C,รายงาน ใบขอซื้อรถยนต์คงค้าง
+CUS,1,Billing/Customer Order,CRR260C,รายงาน การเคลื่อนไหวใบขอซื้อรถยนต์
+CUS,1,Billing/Customer Order,CRR270C,รายงาน ค่าคอมมิสชั่น ตามพนักงานขาย
+CUS,1,Billing/Customer Order,CRR280C,รายงาน สถานะใบขอซื้อรถยนต์ ก่อนอนุมัติขาย
+CUS,1,Billing/Customer Order,CRR290C,รายงาน ตรวจสอบบันทึกการขายรถยนต์
+CUS,1,Billing/Customer Order,CUSMNUC,Menu Billing/Customer Order
+CUS,1,Billing/Customer Order,CUSMN0C,A
+CUS,1,Billing/Customer Order,CUSMN1C,Menu Customer Order
+CUS,1,Billing/Customer Order,CUSMN2C,Menu Customer Payment
+CUS,1,Billing/Customer Order,CUSMN3C,A
+CUS,1,Billing/Customer Order,CUSMN4C,A
+CUS,1,Billing/Customer Order,CUSMN5C,A
+CUS,1,Billing/Customer Order,CUSMN6C,A
+CUS,1,Billing/Customer Order,CUSMN7C,A
+CUS,1,Billing/Customer Order,CUSMN8C,A
+CUS,1,Billing/Customer Order,CUSMN9C,A
+DAY,1,End Of Week,APP110C,a
+DAY,1,End Of Week,APR110C,a
+DAY,1,End Of Week,APR120C,a
+DAY,1,End Of Week,APR210C,a
+DAY,1,End Of Week,APR990C,a
+DAY,1,End Of Week,ARR110C,a
+DAY,1,End Of Week,ARR210C,a
+DAY,1,End Of Week,BIL110C,a
+DAY,1,End Of Week,BIL120C,a
+DAY,1,End Of Week,BIL130C,a
+DAY,1,End Of Week,BIL140C,a
+DAY,1,End Of Week,DAYMNUC,Menu End Of Week
+DAY,1,End Of Week,DAYMN1C,Menu Purchase Order - End Of Week
+DAY,1,End Of Week,DAYMN2C,Menu Customer Order - End Of Week
+DAY,1,End Of Week,DAYMN3C,Menu Production Control - End Of Week
+DAY,1,End Of Week,GLP130C,a
+DAY,1,End Of Week,GLP140C,a
+DAY,1,End Of Week,ICP110C,a
+DAY,1,End Of Week,ICR110C,a
+DAY,1,End Of Week,ICR120C,a
+DAY,1,End Of Week,PUR110C,a
+DAY,1,End Of Week,PUR120C,a
+DAY,1,End Of Week,PUR130C,a
+DAY,1,End Of Week,PUR140C,a
+DES,1,Design Sample,BOM110C,a
+DES,1,Design Sample,BOM120C,b
+DES,1,Design Sample,BOQ110C,c
+DES,1,Design Sample,BOR110C,d
+DES,1,Design Sample,BOR120C,e
+DES,1,Design Sample,BOR130C,f
+DES,1,Design Sample,BOR140C,g
+DES,1,Design Sample,BOR150C,h
+DES,1,Design Sample,DESMNUC,Menu Design Sample
+DES,1,Design Sample,DESMN1C,Menu Design Sample Routine
+DES,1,Design Sample,DESMN2C,Menu Modify Design Sample Routine
+FNM,1,G/L & Fin. Report,FNM110C,a
+FNM,1,G/L & Fin. Report,FNM120C,a
+FNM,1,G/L & Fin. Report,FNM130C,a
+FNM,1,G/L & Fin. Report,FNM140C,a
+FNM,1,G/L & Fin. Report,FNM150C,a
+FNM,1,G/L & Fin. Report,FNM210C,a
+FNM,1,G/L & Fin. Report,FNM220C,a
+FNM,1,G/L & Fin. Report,FNP210C,a
+FNM,1,G/L & Fin. Report,FNP220C,a
+FNM,1,G/L & Fin. Report,FNP230C,a
+FNM,1,G/L & Fin. Report,FNP310C,a
+FNM,1,G/L & Fin. Report,FNP320C,a
+FNM,1,G/L & Fin. Report,FNP330C,a
+FNM,1,G/L & Fin. Report,FNR110C,a
+FNM,1,G/L & Fin. Report,FNR120C,a
+FNM,1,G/L & Fin. Report,FNR130C,a
+FNM,1,G/L & Fin. Report,FNR210C,a
+FNM,1,G/L & Fin. Report,FNR220C,a
+FNM,1,G/L & Fin. Report,FNR310C,a
+FNM,1,G/L & Fin. Report,FNR320C,a
+FNM,1,G/L & Fin. Report,FNR330C,a
+FNM,1,G/L & Fin. Report,FNR340C,a
+FNM,1,G/L & Fin. Report,FNR350C,a
+FNM,1,G/L & Fin. Report,FNR360C,a
+FNM,1,G/L & Fin. Report,FNR370C,a
+FNM,1,G/L & Fin. Report,FNR380C,a
+FNM,1,G/L & Fin. Report,FNR390C,a
+GLF,1,G/L & Fin. Report,FAMENUC,Menu Fixed Assets
+GLF,1,G/L & Fin. Report,GLFMNUC,Menu G/L & Fin. Report
+GLF,1,G/L & Fin. Report,GLFMN1C,Menu G/L Application
+GLF,1,G/L & Fin. Report,GLFMN11C,Menu G/L System Setup
+GLF,1,G/L & Fin. Report,GLFMN12C,Menu G/L Daily Routine Work
+GLF,1,G/L & Fin. Report,GLFMN13C,Menu G/L Report & Inquiry
+GLF,1,G/L & Fin. Report,GLFMN14C,Menu G/L Month & Year End Work
+GLF,1,G/L & Fin. Report,GLFMN2C,Menu Fin. Report Application
+GLF,1,G/L & Fin. Report,GLFMN21C,Menu Fin. Report System Setup
+GLF,1,G/L & Fin. Report,GLFMN22C,Menu Fin. Report Daily Routine Work
+GLF,1,G/L & Fin. Report,GLFMN23C,Menu Fin. Report Report & Inquiry
+GLF,1,G/L & Fin. Report,GLFMN24C,Menu Fin. Report Month & Year End Work
+GLF,1,G/L & Fin. Report,GLFMN3C,Menu Linking Application & G/L System
+GLF,1,G/L & Fin. Report,GLM110C,a
+GLF,1,G/L & Fin. Report,GLM120C,a
+GLF,1,G/L & Fin. Report,GLM130C,a
+GLF,1,G/L & Fin. Report,GLM140C,a
+GLF,1,G/L & Fin. Report,GLM150C,a
+GLF,1,Financial Report,GLM160C,A
+GLF,1,Financial Report,GLM170C,A
+GLF,1,G/L & Fin. Report,GLM180C,A
+GLF,1,G/L & Fin. Report,GLM181C,A
+GLF,1,G/L & Fin. Report,GLM190C,a
+GLF,1,Financial Report,GLM200C,A
+GLF,1,G/L & Fin. Report,GLM210C,a
+GLF,1,G/L & Fin. Report,GLM220C,A
+GLF,1,G/L & Fin. Report,GLP100C,a
+GLF,1,G/L & Fin. Report,GLP110C,a
+GLF,1,G/L & Fin. Report,GLP120C,a
+GLF,1,G/L & Fin. Report,GLP420C,a
+GLF,1,G/L & Fin. Report,GLQ110C,a
+GLF,1,G/L & Fin. Report,GLR110C,a
+GLF,1,G/L & Fin. Report,GLR120C,a
+GLF,1,G/L & Fin. Report,GLR130C,a
+GLF,1,G/L & Fin. Report,GLR140C,a
+GLF,1,G/L & Fin. Report,GLR150C,a
+GLF,1,Financial Report,GLR160C,A
+GLF,1,Financial Report,GLR170C,A
+GLF,1,Financial Report,GLR180C,A
+GLF,1,Financial Report,GLR181C,A
+GLF,1,Financial Report,GLR200C,A
+GLF,1,G/L & Fin. Report,GLR210C,a
+GLF,1,G/L & Fin. Report,GLR220C,a
+GLF,1,G/L & Fin. Report,GLR310C,a
+GLF,1,G/L & Fin. Report,GLR320C,a
+GLF,1,G/L & Fin. Report,GLR321C,a
+GLF,1,G/L & Fin. Report,GLR330C,a
+GLF,1,G/L & Fin. Report,GLR340C,a
+GLF,1,G/L & Fin. Report,GLR350C,a
+GLF,1,G/L & Fin. Report,GLR360C,a
+GLF,1,G/L & Fin. Report,GLR370C,a
+GLF,1,G/L & Fin. Report,GLR410C,a
+GLF,1,G/L & Fin. Report,GLR510C,a
+GLF,1,G/L & Fin. Report,GLR520C,f
+GLF,1,G/L & Fin. Report,GLR530C,f
+GLF,1,G/L & Fin. Report,GLR540C,f
+GLF,1,G/L & Fin. Report,GLR550C,f
+GLF,1,G/L & Fin. Report,GLR560C,f
+IDE,1,Idea,IDM110C,aa
+IDE,1,Idea,IDP110C,aa
+IDE,1,Idea,IDP120C,aa
+IDE,1,Idea,IDP130C,aa
+IDE,1,Idea,IDP140C,aa
+IDE,1,Idea,IDR110C,aa
+INS,1,Insurance System,PMM110C,A
+INS,1,Insurance System,PMM120C,A
+INS,1,Insurance System,PMM130C,A
+INS,1,Insurance System,PMM140C,A
+INS,1,Insurance System,PMQ110C,A
+INS,1,Insurance System,PMQ120C,A
+INS,1,Insurance System,PMR110C,A
+INS,1,Insurance System,PMR120C,A
+INS,1,Insurance System,PMR130C,A
+INS,1,Insurance System,PMR140C,A
+INS,1,Insurance System,PMR150C,A
+INS,1,Insurance System,PMR160C,A
+INS,1,Insurance System,PMR170C,A
+INS,1,Insurance System,PMR180C,A
+INS,1,Insurance System,PMR190C,A
+INS,1,Insurance System,PMR195C,A
+INS,1,Insurance System,PMTMNUC,A
+INV,1,Inventory Control,ICM110C,Process Stock Adjustment Voucher
+INV,1,Inventory Control,ICM114C,a
+INV,1,Inventory Control,ICM115C,a
+INV,1,Inventory Control,ICM210C,a
+INV,1,Inventory Control,ICM220C,a
+INV,1,Inventory Control,ICM230C,a
+INV,1,Inventory Control,ICM240C,a
+INV,1,Inventory Control,ICM250C,a
+INV,1,Inventory Control,ICM260C,a
+INV,1,Inventory Control,ICQ110C,Inquiry Stock Information
+INV,1,Inventory Control,ICR110C,a
+INV,1,Inventory Control,ICR210C,Listing Stock On-Hand
+INV,1,Inventory Control,ICR220C,Listing M.T.D. Stock Movement Summary
+INV,1,Inventory Control,ICR230C,Listing M.T.D. Stock Movement Detail
+INV,1,Inventory Control,ICR240C,Listing Raw Material Usage Under Job No.
+INV,1,Inventory Control,ICR250C,Listing Stock Ages Analysis
+INV,1,Inventory Control,ICR260C,Listing Month End Stock Analysis
+INV,1,Inventory Control,INVMNUC,Menu Inventory Control
+INV,1,Inventory Control,INVMN1C,a
+INV,1,Inventory Control,INVMN2C,a
+KCK,1,KICKBACK SYSTEM,KBM210C,บันทีก/แก้ไข ใบเสร็จรับเงิน
+KCK,1,KICKBACK SYSTEM,KBM220C,บันทึก/แก้ไข การรับเงิน อ้างใบเสร็จรับเงิน
+KCK,1,KICKBACK SYSTEM,KBM230C,บันทึก/แก้ไข ใบแจ้งหนี้/ใบส่งสินค้า
+KCK,1,KICKBACK SYSTEM,KBP110C,โอนข้อมูลระบบ Kick Back เข้าระบบ AS400
+KCK,1,KICKBACK SYSTEM,KBP120C,ประมวลผล ระบบ Kick Back เข้าระบบตั้งลูกหนี้ & ระบบ
+KCK,1,KICKBACK SYSTEM,KBR110C,รายงาน ตรวจสอบข้อมูลระบบ ก่อนประมวลผล
+KCK,1,KICKBACK SYSTEM,KBR120C,รายงาน ยืนยันข้อมูลระบบ หลังประมวลผล
+KCK,1,KICKBACK SYSTEM,KBR210C,รายงาน ประกอบใบเสร็จรับเงิน
+KCK,1,KICKBACK SYSTEM,KBR310C,รายงาน สถานะ Kick Back คงค้าง
+KCK,1,KICKBACK SYSTEM,KBR320C,รายงาน การเคลื่อนไหวของการรับเงิน
+KCK,1,KICKBACK SYSTEM,RGM110C,ปรับปรุงรหัสเริ่มต้นของระบบ
+KCK,1,KICKBACK SYSTEM,RGM210C,บันทึก เบิกเงินทดรองจ่าย
+KCK,1,KICKBACK SYSTEM,RGM220C,บันทึก คืนเงินทดรองจ่าย
+KCK,1,KICKBACK SYSTEM,RGR110C,รายงาน รหัสเริ่มต้นของระบบ
+KCK,1,KICKBACK SYSTEM,RGR310C,รายงาน ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย
+KCK,1,KICKBACK SYSTEM,RGR320C,รายงาน สถานะค่าจดทะเบียน
+KCK,1,KICKBACK SYSTEM,RGR330C,รายงาน เคลื่อนไหวจดทะเบียน
+KCK,1,KICKBACK SYSTEM,RGR340C,รายงาน การจดทะเบียน ประจำเดือน
+MON,1,Month End Work,APP130C,a
+MON,1,Month End Work,APP140C,a
+MON,1,Month End Work,ARP130C,a
+MON,1,Month End Work,ARP140C,a
+MON,1,Month End Work,ICM210C,a
+MON,1,Month End Work,ICP120C,a
+MON,1,Month End Work,ICP210C,a
+MON,1,Month End Work,ICR310C,a
+MON,1,Month Of Work,MONMNUC,Menu Month End Work
+MON,1,Month End Work,RAP110C,a
+MON,1,Month End Work,SAP110C,a
+MRP,1,Material Require,MRPMNUC,Menu Material Requiryment Planing
+PAY,1,Payroll Application System,PAYMNUC,Menu Payroll Application System
+PAY,1,Payroll Application System,PAYMN1C,Menu Payroll Application System Setup
+PAY,1,Payroll Application System,PAYMN11C,Menu Payroll Application System Setup Report
+PAY,1,Payroll Application System,PAYMN2C,Menu Payroll Daily System Setup
+PAY,1,Payroll Application System,PAYMN3C,Menu Payroll Report & Inquiry
+PAY,1,Payroll Application System,PAYMN4C,Menu Payroll Edit Detail
+PAY,1,Payroll Application System,PAYMN5C,Menu Payroll Month & Year End Work
+PAY,1,Payroll Application System,PAYR01C,
+PAY,1,Payroll Application System,PAYR02C,
+PAY,1,Payroll Application System,PAYR03C, ...91
+PAY,1,Payroll Application System,PAYR04C, SLIP 
+PAY,1,Payroll Application System,PAYR05C,
+PAY,1,Payroll Application System,PAY173C, STATUS 
+PAY,1,Payroll Application System,PRC201C, PERIOD
+PAY,1,Payroll Application System,PRM110C,
+PAY,1,Payroll Application System,PRM111C, .  PERIOD
+PAY,1,Payroll Application System,PRM112C,    
+PAY,1,Payroll Application System,PRM120C,
+PAY,1,Payroll Application System,PRM130C,
+PAY,1,Payroll Application System,PRM140C,
+PAY,1,Payroll Application System,PRM150C,
+PAY,1,Payroll Application System,PRM160C,
+PAY,1,Payroll Application System,PRM170C,
+PAY,1,Payroll Application System,PRM171C,
+PAY,1,Payroll Application System,PRM180C,
+PAY,1,Payroll Application System,PRM200C,
+PAY,1,Payroll Application System,PRM210C,  - 
+PAY,1,Payroll Application System,PRM211C,  - 
+PAY,1,Payroll Application System,PRM212C, PROCESS 
+PAY,1,Payroll Application System,PRM213C, PERIOD
+PAY,1,Payroll Application System,PRM214C, GENERATE 
+PAY,1,Payroll Application System,PRM215C, Period ( /)
+PAY,1,Payroll Application System,PRM220C, PERIOD
+PAY,1,Payroll Application System,PRM310C,
+PAY,1,Payroll Application System,PRM320C,
+PAY,1,Payroll Application System,PRM321C, REORANIZE 
+PAY,1,Payroll Application System,PRM330C,
+PAY,1,Payroll Application System,PRR110C,
+PAY,1,Payroll Application System,PRR111C, .  PERIOD
+PAY,1,Payroll Application System,PRR120C,
+PAY,1,Payroll Application System,PRR130C,
+PAY,1,Payroll Application System,PRR170C,
+PAY,1,Payroll Application System,PRR180C,
+PAY,1,Payroll Application System,PRR214C,
+PAY,1,Payroll Application System,RUNBNKC,
+PAY,1,Payroll Application System,RUNDIVC,
+PAY,1,Payroll Application System,RUNDPTC,
+PAY,1,Payroll Application System,RUNEPNC, RUNNING 
+PAY,1,Payroll Application System,RUNSALC,
+PUR,1,Purchase Order,AMP180C,A
+PUR,1,Purchase Order,AMP210C,A
+PUR,1,Purchase Order,AMP260C,A
+PUR,1,Purchase Order,AMP270C,A
+PUR,1,Purchase Order,AMP280C,A
+PUR,1,Purchase Order,APM110C,Online Issue Purchasing Order As Request
+PUR,1,Purchase Order,APM120C,Reprint/Cancel Purchasing Order As Request
+PUR,1,Purchase Order,APM130C,Process Delivery Note By P.O. As Request
+PUR,1,Purchase Order,APM140C,A
+PUR,1,Purchase Order,APM142C,Online Issue Receipt Voucher For Free Raw Material
+PUR,1,Purchase Order,APM150C,Process Debit/Credit Note By Receipt Voucher
+PUR,1,Purchase Order,APM170C,a
+PUR,1,Purchase Order,APM180C,A
+PUR,1,Purchase Order,APM210C,A
+PUR,1,Purchase Order,APM220C,Process Clear Cheque As Request
+PUR,1,Purchase Order,APM230C,Process Adj. Payment/Credit Note For R.V.
+PUR,1,Purchase Order,APM240C,Debit Note Cheque Return As Request
+PUR,1,Purchase Order,APM250C,Repay Cheque Return As Request
+PUR,1,Purchase Order,APM260C,A
+PUR,1,Purchase Order,APM270C,A
+PUR,1,Purchase Order,APM280C,A
+PUR,1,Purchase Order,APM300C,a
+PUR,1,Purchase Order,APM310C,Online Update VAT. Type On Request
+PUR,1,Purchase Order,APM320C,Process Select Purchase Tax Invoice For VAT.
+PUR,1,Purchase Order,APP210C,A
+PUR,1,Purchase Order,APR170C,a
+PUR,1,Purchase Order,APR180C,a
+PUR,1,Purchase Order,APR220C,Listing Monthly Purchase Transaction For Payment
+PUR,1,Purchase Order,APR420C,Print 
+PUR,1,Purchase Order,APR450C,a
+PUR,1,Purchase Order,APR452C,a
+PUR,1,Purchase Order,PURMNUC,Menu Perchase Order
+PUR,1,Purchase Order,PURMN1C,Menu Order Routine
+PUR,1,Purchase Order,PURMN2C,Menu Payment Routine
+PUR,1,Purchase Order,PURMN3C,MENU PURCHASING FOR VAT ROUTINE
+PUR,1,Purchase Order,PUR130C,Listing Daily Delivery Voucher Transection
+PUR,1,Purchase Order,PUR210C,Listing Purchasing Order Outstanding
+PUR,1,Purchase Order,PUR220C,Listing Purchasing Order Statement
+REC,1,Receipt Analysis,PAQ110C,a
+REC,1,Receipt Analysis,PAR110C,a
+REC,1,Receipt Analysis,PAR120C,a
+REC,1,Receipt Analysis,PAR130C,a
+REC,1,Receipt Analysis,PAR140C,a
+REC,1,Receipt Analysis,PAR150C,a
+REC,1,Receipt Analysis,PAR160C,a
+REC,1,Receipt Analysis,PAR170C,a
+REC,1,Receipt Analysis,RECMNUC,Menu Receipt Analysis
+ROU,1,Routing System,ROUMNUC,Menu Routing System
+SAL,1,Sales Analysis,SALMNUC,Menu Sales Analysis
+SAL,1,Sales Analysis,SAQ110C,a
+SAL,1,Sales Analysis,SAR110C,a
+SAL,1,Sales Analysis,SAR210C,a
+SAL,1,Sales Analysis,SAR220C,a
+SAL,1,Sales Analysis,SAR230C,a
+SAL,1,Sales Analysis,SAR240C,a
+SAL,1,Sales Analysis,SAR250C,a
+SAL,1,Sales Analysis,SAR260C,a
+SAL,1,Sales Analysis,SAR270C,a
+SAL,1,Sales Analysis,SAR280C,a
+SAL,1,Sales Analysis,SAR300C,a
+SCH,1,Product Schedula,SCHMNUC,Menu Production Scheduling
+SEC,1,Gmkk,GMKK,.  
+SE1,1,System Setup1,SE1MNUC,Menu System Setup1
+SE1,1,System Setup1,SE1MN1C,Menu Maintain System
+SE1,1,System Setup1,SSM110C,Maintain Bicarsa Coding Table
+SE1,1,System Setup1,SSM111C,Maintain Document Voucher Running Number
+SE1,1,System Setup1,SSM120C,Maintain Customer & A/R Information
+SE1,1,System Setup1,SSM130C,Maintain Production Fixed Information
+SE1,1,System Setup1,SSM140C,Maintain Vendor & A/P Information
+SE1,1,System Setup1,SSM150C,Maintain Bicarsa Discount Table File
+SE1,1,System Setup1,SSM160C,Maintain Sales Analysis Budget Master File
+SE1,1,System Setup1,SSM170C,Maintain Stock On-Hand To Master File
+SE1,1,System Setup1,SSM180C,Maintain Serial No. And Information
+SE1,1,System Setup1,SSM200C,Post A/R Header Record To Master File
+SE1,1,System Setup1,SSM210C,Post A/R Detail Record To Master File
+SE1,1,System Setup1,SSM220C,Post A/P Header Record To Master File
+SE1,1,System Setup1,SSM230C,Post A/P Detail Record To Master File
+SE1,1,System Setup1,SSR110C,Listing Bicarsa Coding Table Run Book
+SE1,1,System Setup1,SSR120C,Listing Customer & A/R Run Book
+SE1,1,System Setup1,SSR130C,Listing Production Fixed Information Run Book
+SE1,1,System Setup1,SSR140C,Listing Vendor & A/P Run Book
+SE1,1,System Setup1,SSR150C,Listing Bicarsa Discount Table Run Book
+SE1,1,System Setup1,SSR160C,Listing Sales Analysis Budget For Auditing
+SE1,1,System Setup1,SSR170C,Listing Stock On-Hand Master For Auditing
+SE1,1,System Setup1,SSR180C,Listing Serial No. Information Run Book
+SE1,1,System Setup1,SSR210C,Listing Post A/R Transaction For Auditing
+SE1,1,System Setup1,SSR230C,Listing Post A/P Transaction For Auditing
+SE2,1,System Setup2,SE2MNUC,Menu System Setup2
+SIM,1,Simulation Planing,SIMMNUC,Menu Simulation Planing
+TAX,1,Duty & Tax Refund,TAXMNUC,Menu Duty & Tax Refund
+TAX,1,Duty & Tax Refund,TAXMN1C,Menu Tax Refund System Setup
+TAX,1,Duty & Tax Refund,TAXMN2C,Menu Tax Refund Routine Work
+TAX,1,Duty & Tax Refund,TAXMN21C,Menu Tax Refund Routine Work Report
+TAX,1,Duty & Tax Refund,TAXMN3C,Menu Tax Refund Report & Inquiry
+TAX,1,Duty & Tax Refund,TAXMN4C,Menu Tax Refund Month & Year End Work
+TAX,1,Duty & Tax Refund,TSM110C,Maintain Importer & Exporter Fixed Information
+TAX,1,Duty & Tax Refund,TSM120C,Maintain Custom Raw Material Master File
+TAX,1,Duty & Tax Refund,TSM130C,Maintain Tariff Fixed Information
+TAX,1,Duty & Tax Refund,TSM140C,Maintain Formula Fixed Information
+TAX,1,Duty & Tax Refund,TSR110C,Listing Import/Export Fixed Information Run Book
+TAX,1,Duty & Tax Refund,TSR120C,Listing Custom Raw Material Master Run Book
+TAX,1,Duty & Tax Refund,TSR130C,Listing Tariff Fixed Information Run Book
+TAX,1,Duty & Tax Refund,TSR140C,Listing Formula Fixed Information Run Book
+TAX,1,Duty & Tax Refund,TXM110C,Issue Import Voucher As Request
+TAX,1,Duty & Tax Refund,TXM120C,Reprint/Cancel Import Voucher As Request
+TAX,1,Duty & Tax Refund,TXM130C,Maintain Import Voucher By Check Date
+TAX,1,Duty & Tax Refund,TXM140C,Maintain L/C & L/G By Import No. As Request
+TAX,1,Duty & Tax Refund,TXM150C,Issue Export Voucher As Request
+TAX,1,Duty & Tax Refund,TXM160C,Reprint/Cancel Export Voucher As Request
+TAX,1,Duty & Tax Refund,TXM170C,Maintain Export Voucher Bu Ship Date
+TAX,1,Duty & Tax Refund,TXM180C,Process Formula Id. By Export Entry
+TAX,1,Duty & Tax Refund,TXM190C,Process Duty Refund On Exportation
+TAX,1,Duty & Tax Refund,TXR110C,Listing Daily Import Transaction For Auditing
+TAX,1,Duty & Tax Refund,TXR120C,Listing Daily Export Transaction For Auditing
+TAX,1,Duty & Tax Refund,TXR130C,Listing Of Export Component (Master)
+TAX,1,Duty & Tax Refund,TXR140C,Listing Of Import Entry (Master)
+TAX,1,Duty & Tax Refund,TXR150C,Listing Of Export Entry (Master)
+TAX,1,Duty & Tax Refund,TXR160C,Listing Import Raw Material Information
+TAX,1,Duty & Tax Refund,TXR210C,Listing Import Raw Material Information

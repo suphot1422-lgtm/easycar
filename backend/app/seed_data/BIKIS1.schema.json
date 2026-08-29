@@ -1,0 +1,354 @@
+[
+  {
+    "column_name": "STSIS1",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPIS1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNIS1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ITNIS1",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "COLIS1",
+    "data_type": "CHAR",
+    "length": 4,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(4)"
+  },
+  {
+    "column_name": "SERIS1",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "YARIS1",
+    "data_type": "NUMERIC",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "MOVIS1",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "Q01IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q02IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q03IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q04IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q05IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q06IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q07IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q08IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q09IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q10IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q11IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q12IS1",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "Q13IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q14IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q15IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q16IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q17IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q18IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q19IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q20IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q21IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q22IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q23IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "Q24IS1",
+    "data_type": "DECIMAL",
+    "length": 4,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(4)"
+  },
+  {
+    "column_name": "C01IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C02IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C03IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C04IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C05IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C06IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C07IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C08IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C09IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C10IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C11IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  },
+  {
+    "column_name": "C12IS1",
+    "data_type": "DECIMAL",
+    "length": 11,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(11,2)"
+  }
+]

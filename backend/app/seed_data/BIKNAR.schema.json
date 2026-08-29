@@ -1,0 +1,114 @@
+[
+  {
+    "column_name": "STSNAR",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "YARNAR",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "CMPNAR",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "BRNNAR",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "DCDNAR",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "ORDNAR",
+    "data_type": "DECIMAL",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SEQNAR",
+    "data_type": "DECIMAL",
+    "length": 3,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(3)"
+  },
+  {
+    "column_name": "NA1NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA2NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA3NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA4NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA5NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA6NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  },
+  {
+    "column_name": "NA7NAR",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  }
+]

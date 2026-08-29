@@ -1,0 +1,178 @@
+[
+  {
+    "column_name": "STSBYY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "CMPBYY",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "YARBYY",
+    "data_type": "DECIMAL",
+    "length": 2,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(2)"
+  },
+  {
+    "column_name": "AGPBYY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "ASGBYY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "ATPBYY",
+    "data_type": "CHAR",
+    "length": 2,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(2)"
+  },
+  {
+    "column_name": "ARNBYY",
+    "data_type": "CHAR",
+    "length": 3,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(3)"
+  },
+  {
+    "column_name": "PFXBYY",
+    "data_type": "CHAR",
+    "length": 6,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(6)"
+  },
+  {
+    "column_name": "ACTBYY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "STTBYY",
+    "data_type": "CHAR",
+    "length": 1,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(1)"
+  },
+  {
+    "column_name": "A01BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A02BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A03BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A04BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A05BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A06BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A07BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A08BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A09BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A10BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A11BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  },
+  {
+    "column_name": "A12BYY",
+    "data_type": "DECIMAL",
+    "length": 9,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(9)"
+  }
+]

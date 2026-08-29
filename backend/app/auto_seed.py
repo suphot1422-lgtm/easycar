@@ -1,25 +1,70 @@
 """
-auto_seed.py — Auto-create and populate BIKCM3 and BIKOM3 tables
-from embedded CSV data when the deployed backend starts.
+auto_seed.py — Auto-create and populate AS/400 tables in schema iszdta
+from embedded CSV data when the deployed backend starts in Docker/Coolify.
 
 Called from app/main.py lifespan on startup.
 """
 from __future__ import annotations
-import csv, io, json, os
+import csv
+import json
+import os
 from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-# CSV data files are baked into the Docker image at /app/seed_data/
+# CSV data files are baked into the Docker image at /app/app/seed_data/ or backend/app/seed_data/
 SEED_DIR = Path(__file__).parent / "seed_data"
+
+# Prioritized list of essential tables for all 20 AS/400 modernized systems
+PRIORITY_TABLES = [
+    # 1. SETSRC (Master setup & codes)
+    "BIKCDE", "BIKDTC", "BIKVM1", "BIKVM3", "BIKVM4", "BIKVM5", "BIKCM1", "BIKCM3", "BIKPM1", "BIKPM2",
+    # 2. APSRC (Accounts Payable)
+    "BIKMP3",
+    # 3. ARSRC (Accounts Receivable)
+    "GSKCSL", "BIKCMX", "BIKCMY",
+    # 4. AUTSRC (Authorizations)
+    "BIKAS9",
+    # 5. CARSRC (Car Sales)
+    "BIKOM1", "BIKOM2", "BIKOM5", "BIKAM5",
+    # 6. CUSSRC (Billing & Invoices)
+    "BIKOM3", "BIKOM4",
+    # 7. DAYSRC (Daily Operations)
+    "BIKAM1", "BIKAM2", "BIKAM3", "BIKAM4",
+    # 8. GLSRC (General Ledger)
+    "GSKAC1", "GSKAC2", "GSKGMM", "GSKGT1", "GSKGT2", "GSKORG", "GSKTYY", "GSKDTE", "GSKCM2", "GSKCM3",
+    # 9. IDEASRC (Service Subcontractors)
+    "BIKSV1",
+    # 10. INVSRC (Inventory Control)
+    "BIKPM3", "BIKPM4", "BIKPM5", "BIKST3", "BIKSTY", "BIKPMR",
+    # 11. KBSRC (Kickback & Rebate)
+    "BIKAM6",
+    # 12. MONSRC (Monthly Operations & Audit)
+    "BIKYM1", "BIKYM2", "BIKYM3", "BIKYM4", "BIKYM5",
+    # 13. PAYSRC (Payroll & Compensation)
+    "PAYMAS", "PAYTAB", "PAYSAL", "PAYTRN",
+    # 14. PMTSRC (Promotions)
+    "BIKPMT",
+    # 15. PURSRC (Purchasing & PO)
+    "BIKOM3",
+    # 16. RECSRC (Receipts Analysis)
+    "BIKMP3",
+    # 17. REDSRC (Red Plates Management)
+    "BIKRM1", "BIKRM2", "BIKRM3",
+    # 18. REGSRC (Vehicle Registration)
+    "BIKAM7",
+    # 19. SALSRC (Sales Analysis)
+    "BIKOM1",
+    # 20. SERVSRC (Parts & Service)
+    "BIKSV1", "BIKSEC"
+]
 
 
 def _seed_table(engine: Engine, table: str) -> None:
     schema_file = SEED_DIR / f"{table}.schema.json"
-    csv_file    = SEED_DIR / f"{table}.csv"
+    csv_file = SEED_DIR / f"{table}.csv"
 
     if not schema_file.exists() or not csv_file.exists():
-        print(f"[seed] Skipping {table}: seed files not found")
         return
 
     with open(schema_file, encoding="utf-8") as f:
@@ -45,7 +90,6 @@ def _seed_table(engine: Engine, table: str) -> None:
             text(f'SELECT COUNT(*) FROM iszdta."{table}"')
         ).scalar()
         if existing and existing > 0:
-            print(f"[seed] {table}: already has {existing} rows, skipping")
             return
 
     # Load CSV and insert
@@ -54,12 +98,11 @@ def _seed_table(engine: Engine, table: str) -> None:
         rows = list(reader)
 
     if not rows:
-        print(f"[seed] {table}: CSV is empty")
         return
 
-    insert_cols  = ", ".join(f'"{c}"' for c in col_names)
+    insert_cols = ", ".join(f'"{c}"' for c in col_names)
     placeholders = ", ".join(f":{c}" for c in col_names)
-    insert_sql   = (
+    insert_sql = (
         f'INSERT INTO iszdta."{table}" ({insert_cols}) VALUES ({placeholders})'
     )
 
@@ -71,16 +114,24 @@ def _seed_table(engine: Engine, table: str) -> None:
             record[col] = val if val != "" else None
         batch.append(record)
 
+    # Insert in chunks of 500
+    chunk_size = 500
     with engine.begin() as conn:
-        conn.execute(text(insert_sql), batch)
+        for i in range(0, len(batch), chunk_size):
+            chunk = batch[i:i + chunk_size]
+            conn.execute(text(insert_sql), chunk)
 
-    print(f"[seed] {table}: inserted {len(batch)} rows")
+    print(f"[auto_seed] {table}: successfully initialized {len(batch)} rows")
 
 
 def seed_missing_tables(engine: Engine) -> None:
-    """Seed BIKCM3 and BIKOM3 if not yet populated."""
-    for table in ["BIKCM3", "BIKOM3"]:
+    """Seed all prioritized system tables if not yet populated."""
+    print(f"[auto_seed] Checking and seeding database tables from {SEED_DIR}...")
+    seeded_count = 0
+    for table in PRIORITY_TABLES:
         try:
             _seed_table(engine, table)
+            seeded_count += 1
         except Exception as e:
-            print(f"[seed] ERROR seeding {table}: {e}")
+            print(f"[auto_seed] Error seeding {table}: {e}")
+    print(f"[auto_seed] Completed check for {len(PRIORITY_TABLES)} core tables.")

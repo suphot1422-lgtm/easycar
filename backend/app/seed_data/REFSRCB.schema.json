@@ -1,0 +1,26 @@
+[
+  {
+    "column_name": "SRCSEQ",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6,2)"
+  },
+  {
+    "column_name": "SRCDAT",
+    "data_type": "NUMERIC",
+    "length": 6,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(6)"
+  },
+  {
+    "column_name": "SRCDTA",
+    "data_type": "CHAR",
+    "length": 80,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(80)"
+  }
+]

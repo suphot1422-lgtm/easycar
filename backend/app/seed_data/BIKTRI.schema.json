@@ -1,0 +1,250 @@
+[
+  {
+    "column_name": "F1",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F2",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "F3",
+    "data_type": "NUMERIC",
+    "length": 15,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(15)"
+  },
+  {
+    "column_name": "F4",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "F5",
+    "data_type": "NUMERIC",
+    "length": 15,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(15)"
+  },
+  {
+    "column_name": "F6",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F7",
+    "data_type": "NUMERIC",
+    "length": 15,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(15)"
+  },
+  {
+    "column_name": "F8",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "F9",
+    "data_type": "CHAR",
+    "length": 30,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(30)"
+  },
+  {
+    "column_name": "F10",
+    "data_type": "CHAR",
+    "length": 15,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(15)"
+  },
+  {
+    "column_name": "F11",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "F12",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "F13",
+    "data_type": "NUMERIC",
+    "length": 25,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(25,2)"
+  },
+  {
+    "column_name": "F14",
+    "data_type": "NUMERIC",
+    "length": 20,
+    "scale": 2,
+    "nullable": "N",
+    "pg_type": "NUMERIC(20,2)"
+  },
+  {
+    "column_name": "F15",
+    "data_type": "NUMERIC",
+    "length": 20,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(20)"
+  },
+  {
+    "column_name": "F16",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "F17",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F18",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F19",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F20",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "F21",
+    "data_type": "CHAR",
+    "length": 20,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(20)"
+  },
+  {
+    "column_name": "F22",
+    "data_type": "NUMERIC",
+    "length": 15,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(15)"
+  },
+  {
+    "column_name": "F23",
+    "data_type": "CHAR",
+    "length": 10,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(10)"
+  },
+  {
+    "column_name": "F24",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F25",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F26",
+    "data_type": "CHAR",
+    "length": 25,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(25)"
+  },
+  {
+    "column_name": "F27",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F28",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F29",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  },
+  {
+    "column_name": "F30",
+    "data_type": "CHAR",
+    "length": 25,
+    "scale": null,
+    "nullable": "N",
+    "pg_type": "CHAR(25)"
+  },
+  {
+    "column_name": "F31",
+    "data_type": "NUMERIC",
+    "length": 10,
+    "scale": 0,
+    "nullable": "N",
+    "pg_type": "NUMERIC(10)"
+  }
+]
