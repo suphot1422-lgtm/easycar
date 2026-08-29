@@ -141,7 +141,7 @@ def get_price_variance(limit: int = Query(50, ge=1, le=200), db: Session = Depen
     sql = text("""
         SELECT 
             o3."ORDOM3" AS order_no,
-            TRIM(o3."PRCOM3") AS item_code,
+            TRIM(o3."PRDOM3") AS item_code,
             TRIM(p."TN1PM1") AS item_name,
             TRIM(o3."VNOOM3") AS vendor_code,
             TRIM(v."TNMVM1") AS vendor_name,
@@ -151,7 +151,7 @@ def get_price_variance(limit: int = Query(50, ge=1, le=200), db: Session = Depen
             ROUND(COALESCE(o3."UC1OM3", 0) - COALESCE(p."UC1PM1", o3."UC1OM3"), 2) AS unit_variance,
             ROUND((COALESCE(o3."QO1OM3", 0) * (COALESCE(o3."UC1OM3", 0) - COALESCE(p."UC1PM1", o3."UC1OM3"))), 2) AS total_variance
         FROM iszdta."BIKOM3" o3
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRCOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
         ORDER BY o3."ORDOM3" DESC
         LIMIT :limit

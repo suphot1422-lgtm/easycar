@@ -1,7 +1,7 @@
 """
 Kick Back Control (KB) API Router
 Blueprint: AS/400 Library ISZLIB/KBSRC (KBM110, KBM210, KBP110, KBR110, KBR210)
-Database: PostgreSQL schema iszdta (BIKKB3, BIKPM1, BIKVM1, BIKCDE)
+Database: PostgreSQL schema iszdta (BIKAM6, BIKPM1, BIKVM1, BIKCDE)
 """
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -32,8 +32,8 @@ def format_as400_date(num_date: Optional[int]) -> str:
 class KickBackCreateRequest(BaseModel):
     branch_code: str = "00"
     order_date: int  # YYMMDD
-    payee_code: str  # VNOKB3
-    item_code: str  # ITNKB3
+    payee_code: str
+    item_code: str
     serial_no: Optional[str] = ""
     color_code: Optional[str] = ""
     qty: int = 1
@@ -46,31 +46,31 @@ class KickBackApprovalRequest(BaseModel):
     notes: Optional[str] = ""
 
 
-# ─── 1. KBM110: List Kick Back & Commission Records (BIKKB3) ─────────────────
+# ─── 1. KBM110: List Kick Back & Commission Records (BIKAM6) ─────────────────
 @router.get("/records")
 def list_kickback_records(
-    search: Optional[str] = Query(None, description="Search by Payee, Item, or Serial"),
+    search: Optional[str] = Query(None, description="Search by Payee, Item, or Doc No"),
     approved: Optional[str] = Query(None, description="Y or N"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    List Kick Back & Commission Records (KBM110 - BIKKB3)
+    List Kick Back & Commission Records (KBM110 - BIKAM6)
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if approved:
-        conditions.append('k."APPKB3" = :app')
+        conditions.append('k."STSAM6" = :app')
         params["app"] = approved.strip().upper()
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (k."VNOKB3" ILIKE :s 
-             OR k."ITNKB3" ILIKE :s 
-             OR k."SERKB3" ILIKE :s 
+            (k."CNOAM6" ILIKE :s 
+             OR k."DCDAM6" ILIKE :s 
+             OR CAST(k."DNOAM6" AS TEXT) ILIKE :s 
              OR p."TN1PM1" ILIKE :s)
         """)
         params["s"] = s
@@ -79,33 +79,33 @@ def list_kickback_records(
 
     sql_count = text(f"""
         SELECT COUNT(*) 
-        FROM iszdta."BIKKB3" k
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."ITNKB3") = TRIM(p."ITNPM1")
+        FROM iszdta."BIKAM6" k
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."DCDAM6") = TRIM(p."ITNPM1")
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
 
     sql = text(f"""
         SELECT 
-            k."STSKB3" AS status,
-            TRIM(k."CMPKB3") AS company_code,
-            TRIM(k."BRNKB3") AS branch_code,
-            k."SEQKB3" AS seq_no,
-            k."ODTKB3" AS order_date,
-            TRIM(k."VNOKB3") AS payee_code,
-            TRIM(k."ITNKB3") AS item_code,
+            k."STSAM6" AS status,
+            TRIM(k."CMPAM6") AS company_code,
+            TRIM(k."BRNAM6") AS branch_code,
+            k."SEQAM6" AS seq_no,
+            k."IDTAM6" AS order_date,
+            TRIM(k."CNOAM6") AS payee_code,
+            TRIM(k."DCDAM6") AS item_code,
             TRIM(p."TN1PM1") AS item_name,
-            TRIM(k."SERKB3") AS serial_no,
-            TRIM(k."COLKB3") AS color_code,
-            COALESCE(k."QO1KB3", 0) AS qty,
-            COALESCE(k."UC1KB3", 0) AS unit_rate,
-            COALESCE(k."AMTKB3", (COALESCE(k."QO1KB3", 0) * COALESCE(k."UC1KB3", 0))) AS total_amount,
-            TRIM(k."APPKB3") AS is_approved,
-            TRIM(k."DESKB3") AS description
-        FROM iszdta."BIKKB3" k
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."ITNKB3") = TRIM(p."ITNPM1")
+            CAST(k."DNOAM6" AS TEXT) AS serial_no,
+            TRIM(k."DEPAM6") AS color_code,
+            COALESCE(k."SEQAM6", 1) AS qty,
+            COALESCE(k."ARSAM6", 0) AS unit_rate,
+            COALESCE(k."ABLAM6", COALESCE(k."ARSAM6", 0)) AS total_amount,
+            TRIM(k."STSAM6") AS is_approved,
+            TRIM(k."RCDAM6") AS description
+        FROM iszdta."BIKAM6" k
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."DCDAM6") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY k."ODTKB3" DESC, k."SEQKB3" ASC
+        ORDER BY k."IDTAM6" DESC, k."SEQAM6" ASC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -116,10 +116,10 @@ def list_kickback_records(
     for r in rows:
         item = dict(r)
         item["order_date_formatted"] = format_as400_date(item["order_date"])
-        item["qty"] = int(item["qty"])
-        item["unit_rate"] = float(item["unit_rate"])
-        item["total_amount"] = float(item["total_amount"])
-        item["is_approved"] = item["is_approved"] == "Y"
+        item["qty"] = int(item["qty"]) if item["qty"] is not None else 1
+        item["unit_rate"] = float(item["unit_rate"]) if item["unit_rate"] is not None else 0.0
+        item["total_amount"] = float(item["total_amount"]) if item["total_amount"] is not None else 0.0
+        item["is_approved"] = item["is_approved"] == "A" or item["is_approved"] == "Y"
         total_amount += item["total_amount"]
         items.append(item)
 
@@ -140,108 +140,115 @@ def get_kickback_details(seq_no: int, db: Session = Depends(get_db)):
     """
     sql = text("""
         SELECT 
-            k.*,
+            k."STSAM6" AS status,
+            TRIM(k."CMPAM6") AS company_code,
+            TRIM(k."BRNAM6") AS branch_code,
+            k."SEQAM6" AS seq_no,
+            k."IDTAM6" AS order_date,
+            TRIM(k."CNOAM6") AS payee_code,
+            TRIM(k."DCDAM6") AS item_code,
             TRIM(p."TN1PM1") AS item_name,
-            TRIM(v."TNMVM1") AS payee_name
-        FROM iszdta."BIKKB3" k
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."ITNKB3") = TRIM(p."ITNPM1")
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(k."VNOKB3") = TRIM(v."VNOVM1")
-        WHERE k."SEQKB3" = :seq
+            CAST(k."DNOAM6" AS TEXT) AS serial_no,
+            TRIM(k."DEPAM6") AS color_code,
+            COALESCE(k."SEQAM6", 1) AS qty,
+            COALESCE(k."ARSAM6", 0) AS unit_rate,
+            COALESCE(k."ABLAM6", COALESCE(k."ARSAM6", 0)) AS total_amount,
+            TRIM(k."STSAM6") AS is_approved,
+            TRIM(k."RCDAM6") AS description
+        FROM iszdta."BIKAM6" k
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(k."DCDAM6") = TRIM(p."ITNPM1")
+        WHERE k."SEQAM6" = :seq
     """)
-    row = db.execute(sql, {"seq": seq_no}).mappings().fetchone()
+    row = db.execute(sql, {"seq": seq_no}).mappings().first()
     if not row:
-        raise HTTPException(status_code=404, detail=f"Kick Back record #{seq_no} not found")
+        raise HTTPException(status_code=404, detail=f"Kick Back record {seq_no} not found")
 
-    item = dict(row)
-    item["order_date_formatted"] = format_as400_date(item.get("ODTKB3"))
-    item["unit_rate"] = float(item.get("UC1KB3") or 0)
-    item["total_amount"] = float(item.get("AMTKB3") or (float(item.get("QO1KB3") or 0) * item["unit_rate"]))
-    item["is_approved"] = item.get("APPKB3") == "Y"
+    it = dict(row)
+    it["order_date_formatted"] = format_as400_date(it["order_date"])
+    it["qty"] = int(it["qty"]) if it["qty"] is not None else 1
+    it["unit_rate"] = float(it["unit_rate"]) if it["unit_rate"] is not None else 0.0
+    it["total_amount"] = float(it["total_amount"]) if it["total_amount"] is not None else 0.0
+    it["is_approved"] = it["is_approved"] == "A" or it["is_approved"] == "Y"
 
-    return item
+    return it
 
 
-# ─── 3. KBM210: Approve Kick Back Record ─────────────────────────────────────
+# ─── 3. KBM210: Create Kick Back Record ─────────────────────────────────────
+@router.post("/records")
+def create_kickback_record(req: KickBackCreateRequest, db: Session = Depends(get_db)):
+    """
+    Create New Kick Back Record (KBM210)
+    """
+    sql_max = text('SELECT COALESCE(MAX("SEQAM6"), 0) FROM iszdta."BIKAM6"')
+    next_seq = (db.execute(sql_max).scalar() or 0) + 1
+    total_amt = req.qty * req.unit_rate
+
+    sql_insert = text("""
+        INSERT INTO iszdta."BIKAM6" (
+            "STSAM6", "CMPAM6", "BRNAM6", "SEQAM6", "IDTAM6", 
+            "CNOAM6", "DCDAM6", "DNOAM6", "DEPAM6", "ARSAM6", "ABLAM6"
+        ) VALUES (
+            'A', '99', :brn, :seq, :odt, :payee, :item, 0, :color, :rate, :amt
+        )
+    """)
+    db.execute(sql_insert, {
+        "brn": req.branch_code,
+        "seq": next_seq,
+        "odt": req.order_date,
+        "payee": req.payee_code,
+        "item": req.item_code,
+        "color": req.color_code,
+        "rate": req.unit_rate,
+        "amt": total_amt,
+    })
+    db.commit()
+
+    return {"message": f"Successfully created Kick Back record #{next_seq}", "seq_no": next_seq}
+
+
+# ─── 4. KBP110: Approve Kick Back ───────────────────────────────────────────
 @router.post("/records/{seq_no}/approve")
-def approve_kickback_record(seq_no: int, req: KickBackApprovalRequest, db: Session = Depends(get_db)):
+def approve_kickback(seq_no: int, req: KickBackApprovalRequest, db: Session = Depends(get_db)):
     """
-    Approve Kick Back / Commission Payout (KBM210)
+    Approve Kick Back Record (KBP110)
     """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKKB3" WHERE "SEQKB3" = :seq')
+    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKAM6" WHERE "SEQAM6" = :seq')
     cnt = db.execute(sql_check, {"seq": seq_no}).scalar() or 0
     if cnt == 0:
-        raise HTTPException(status_code=404, detail=f"Kick Back record #{seq_no} not found")
+        raise HTTPException(status_code=404, detail=f"Kick Back record {seq_no} not found")
 
-    sql_update = text('UPDATE iszdta."BIKKB3" SET "APPKB3" = \'Y\' WHERE "SEQKB3" = :seq')
+    sql_update = text('UPDATE iszdta."BIKAM6" SET "STSAM6" = \'A\' WHERE "SEQAM6" = :seq')
     db.execute(sql_update, {"seq": seq_no})
     db.commit()
 
     return {"message": f"Successfully approved Kick Back record #{seq_no}", "approved_by": req.approved_by}
 
 
-# ─── 4. KBM110: Create Kick Back Record ──────────────────────────────────────
-@router.post("/records")
-def create_kickback_record(req: KickBackCreateRequest, db: Session = Depends(get_db)):
-    """
-    Create New Kick Back Record (KBM110)
-    """
-    sql_seq = text('SELECT COALESCE(MAX("SEQKB3"), 0) + 1 FROM iszdta."BIKKB3"')
-    new_seq = db.execute(sql_seq).scalar() or 1
-    total_amt = req.qty * req.unit_rate
-
-    sql_insert = text("""
-        INSERT INTO iszdta."BIKKB3" 
-            ("STSKB3", "CMPKB3", "BRNKB3", "YARKB3", "SEQKB3", "ODTKB3", "VNOKB3", "ITNKB3", "SERKB3", "COLKB3", "QO1KB3", "UC1KB3", "AMTKB3", "APPKB3", "DESKB3")
-        VALUES 
-            ('A', '01', :brn, 2026, :seq, :odt, :vno, :itn, :ser, :col, :qty, :uc, :amt, 'N', :des)
-    """)
-    db.execute(sql_insert, {
-        "brn": req.branch_code,
-        "seq": new_seq,
-        "odt": req.order_date,
-        "vno": req.payee_code,
-        "itn": req.item_code,
-        "ser": req.serial_no or "",
-        "col": req.color_code or "",
-        "qty": req.qty,
-        "uc": req.unit_rate,
-        "amt": total_amt,
-        "des": req.description or "",
-    })
-    db.commit()
-
-    return {"message": f"Successfully created Kick Back record #{new_seq}", "seq_no": new_seq, "total_amount": total_amt}
-
-
-# ─── 5. KBR110: Kick Back Summary by Payee ───────────────────────────────────
+# ─── 5. KBR110 / KBR210: Summary by Partner ─────────────────────────────────
 @router.get("/summary")
 def get_kickback_summary(db: Session = Depends(get_db)):
     """
-    Kick Back & Commission Payout Summary by Payee/Vendor (KBR110)
+    Summary of Kick Backs by Partner / Payee (KBR110)
     """
     sql = text("""
         SELECT 
-            TRIM(k."VNOKB3") AS payee_code,
-            COUNT(*) AS total_records,
-            COALESCE(SUM(k."QO1KB3"), 0) AS total_units,
-            COALESCE(SUM(COALESCE(k."AMTKB3", (k."QO1KB3" * k."UC1KB3"))), 0) AS total_commission_amount,
-            COUNT(CASE WHEN TRIM(k."APPKB3") = 'Y' THEN 1 END) AS approved_records
-        FROM iszdta."BIKKB3" k
-        GROUP BY TRIM(k."VNOKB3")
-        ORDER BY total_commission_amount DESC
+            TRIM(k."CNOAM6") AS payee_code,
+            COUNT(*) AS record_count,
+            COALESCE(SUM(k."ABLAM6"), 0) AS total_rebate_amount
+        FROM iszdta."BIKAM6" k
+        GROUP BY TRIM(k."CNOAM6")
+        ORDER BY total_rebate_amount DESC
+        LIMIT 20
     """)
     rows = db.execute(sql).mappings().fetchall()
-    items = []
-    grand_total = 0.0
-
-    for r in rows:
-        item = dict(r)
-        item["total_commission_amount"] = float(item["total_commission_amount"])
-        grand_total += item["total_commission_amount"]
-        items.append(item)
 
     return {
-        "total_payees": len(items),
-        "grand_total_commission": round(grand_total, 2),
-        "by_payee": items,
+        "summary": [
+            {
+                "payee_code": r["payee_code"],
+                "record_count": int(r["record_count"]),
+                "total_rebate_amount": float(r["total_rebate_amount"]),
+            }
+            for r in rows
+        ]
     }

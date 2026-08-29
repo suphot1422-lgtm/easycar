@@ -76,7 +76,7 @@ def list_purchase_orders(
             (CAST(o3."ORDOM3" AS TEXT) ILIKE :s 
              OR TRIM(o3."VNOOM3") ILIKE :s 
              OR TRIM(v."TNMVM1") ILIKE :s 
-             OR TRIM(o3."PRCOM3") ILIKE :s 
+             OR TRIM(o3."PRDOM3") ILIKE :s 
              OR TRIM(p."TN1PM1") ILIKE :s)
         """)
         params["s"] = s
@@ -87,7 +87,7 @@ def list_purchase_orders(
         SELECT COUNT(*) 
         FROM iszdta."BIKOM3" o3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRCOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
@@ -111,7 +111,7 @@ def list_purchase_orders(
             (COALESCE(o3."QO1OM3", 0) * COALESCE(o3."UC1OM3", 0)) AS total_amount
         FROM iszdta."BIKOM3" o3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRCOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
         WHERE {where_clause}
         ORDER BY o3."ODTOM3" DESC, o3."ORDOM3" DESC
         LIMIT :limit OFFSET :offset
@@ -154,7 +154,7 @@ def get_purchase_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(p."TN1PM1") AS item_name
         FROM iszdta."BIKOM3" o3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRCOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
         WHERE o3."ORDOM3" = :ord
     """)
     rows = db.execute(sql, {"ord": order_no}).mappings().fetchall()

@@ -59,7 +59,7 @@ def list_sales_analysis(
             (CAST(o."ORDOM1" AS TEXT) ILIKE :s 
              OR TRIM(o."CNOOM1") ILIKE :s 
              OR TRIM(c."TNMCM1") ILIKE :s 
-             OR TRIM(o."PRCOM1") ILIKE :s
+             OR TRIM(o."PRDOM1") ILIKE :s
              OR TRIM(p."TN1PM1") ILIKE :s)
         """)
         params["s"] = s
@@ -70,7 +70,7 @@ def list_sales_analysis(
         SELECT COUNT(*) 
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRCOM1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM1") = TRIM(p."ITNPM1")
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
@@ -97,7 +97,7 @@ def list_sales_analysis(
             COALESCE(p."UC1PM1", 0) AS unit_cost
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRCOM1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM1") = TRIM(p."ITNPM1")
         WHERE {where_clause}
         ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC
         LIMIT :limit OFFSET :offset
@@ -144,7 +144,7 @@ def get_sales_by_product(db: Session = Depends(get_db)):
             SUM(COALESCE(o."QO1OM1", 1)) AS total_qty,
             SUM(COALESCE(o."NATOM1", (COALESCE(o."QO1OM1", 1) * COALESCE(o."UP1OM1", 0)))) AS total_sales_amount
         FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRCOM1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM1") = TRIM(p."ITNPM1")
         GROUP BY TRIM(o."PRCOM1"), TRIM(p."TN1PM1"), TRIM(o."SEROM1")
         ORDER BY total_sales_amount DESC
         LIMIT 25
@@ -207,7 +207,7 @@ def get_sales_summary(db: Session = Depends(get_db)):
             SUM(COALESCE(o."NATOM1", (COALESCE(o."QO1OM1", 1) * COALESCE(o."UP1OM1", 0)))) AS total_revenue,
             SUM(COALESCE(o."QO1OM1", 1) * COALESCE(p."UC1PM1", 0)) AS total_cost
         FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRCOM1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM1") = TRIM(p."ITNPM1")
     """)
     row = db.execute(sql).mappings().fetchone()
 
