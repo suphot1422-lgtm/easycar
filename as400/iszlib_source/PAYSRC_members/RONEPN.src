@@ -1,0 +1,362 @@
+ RONEPNC:   PGM       PARM(&WCMPC &WCMPN &WDIVC &WDIVN) /* RONEPN CL */
+            DCLF      FILE(RONEPNS) RCDFMT(*ALL)
+            DCL       &WCMPC    *CHAR     LEN(2)
+            DCL       &WCMPN    *CHAR     LEN(35)
+            DCL       &WDIVC    *CHAR     LEN(2)
+            DCL       &WDIVN    *CHAR     LEN(23)
+            DCL       &WUSR     *CHAR     LEN(10)
+            DCL       &WLIB     *CHAR     LEN(10)
+            DCL       &WDTE     *CHAR     LEN(6)
+            DCL       VAR(&CURRCD) TYPE(*DEC) LEN(10 0)
+            DCL       VAR(&DELRCD) TYPE(*DEC) LEN(10 0)
+            MONMSG    MSGID(CPF0000)
+ BEGIN:     RTVJOBA   USER(&WUSR) DATE(&WDTE) CURLIB(&WLIB)
+            CHGVAR    VAR(&CMP#)   VALUE(&WCMPC)
+            CHGVAR    VAR(&HCMP@)  VALUE(&WCMPN)
+            CHGVAR    VAR(&DIV#)   VALUE(&WDIVC)
+            CHGVAR    VAR(&HDIV@)  VALUE(&WDIVN)
+            CHGVAR    VAR(&DSUSER) VALUE('<' *CAT &WUSR *TCAT '>')
+            CHGVAR    VAR(&DSPLIB) VALUE('<' *CAT &WLIB *TCAT '>')
+            CHGVAR    VAR(&DDTE@) VALUE(&WDTE)
+            SNDF      RCDFMT(DSPRON) /* DISPLAY HEADER */
+  RTN01:    RTVMBRD   FILE(PAYMAS) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN02))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN02))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYMAS-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYMAS)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYMAS')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN02
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYMAS')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN02
+                      ENDDO
+     /* */
+  RTN02:    RTVMBRD   FILE(PAYEHM) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN03))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN03))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYEHM-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYEHM)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYEHM')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN03
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYEHM')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN03
+                      ENDDO
+     /* */
+  RTN03:    RTVMBRD   FILE(PAYECI) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN04))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN04))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYECI-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYECI)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYECI')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN04
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYECI')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN04
+                      ENDDO
+     /* */
+  RTN04:    RTVMBRD   FILE(PAYESB) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN05))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN05))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYESB-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYESB)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYESB')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN05
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYESB')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN05
+                      ENDDO
+     /* */
+  RTN05:    RTVMBRD   FILE(PAYEFI) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN06))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN06))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYEFI-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYEFI)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYEFI')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN06
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYEFI')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN06
+                      ENDDO
+     /* */
+  RTN06:    RTVMBRD   FILE(PAYTRN) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN07))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN07))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYTRN-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYTRN)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYTRN')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN07
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYTRN')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN07
+                      ENDDO
+     /* */
+  RTN07:    RTVMBRD   FILE(PAYITY) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN08))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN08))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYITY-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYITY)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYITY')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN08
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYITY')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN08
+                      ENDDO
+     /* */
+  RTN08:    RTVMBRD   FILE(PAYDTY) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN09))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN09))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYDTY-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYDTY)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYDTY')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN09
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYDTY')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN09
+                      ENDDO
+     /* */
+  RTN09:    RTVMBRD   FILE(PAYAPA) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN10))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN10))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYAPA-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYAPA)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYAPA')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN10
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYAPA')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN10
+                      ENDDO
+     /* */
+  RTN10:    RTVMBRD   FILE(PAYDTR) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(RTN11))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(RTN11))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYDTR-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYDTR)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYDTR')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN11
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYDTR')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      RTN11
+                      ENDDO
+     /* */
+  RTN11:    RTVMBRD   FILE(PAYTAB) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+      /*    IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(FINAL))    */
+      /*    IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(FINAL))    */
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize PAYTAB-FILE **')
+            SNDF      RCDFMT(SNDMSG)
+            RGZPFM    FILE(*CURLIB/PAYTAB)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYTAB')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('Mesage ซๅกกๅฮ Reorganize +
+                                ๓ษะ�...PAYTAB')
+                      SNDRCVF   RCDFMT(MSGSYS) WAIT(*YES)
+                      SNDF      RCDFMT(CLR0824)
+                      MONMSG    MSGID(CPF0000)
+                      IF        (&IN03 *EQ '1') THEN(GOTO FINAL)
+                      GOTO      FINAL
+                      ENDDO
+  FINAL:    ENDPGM

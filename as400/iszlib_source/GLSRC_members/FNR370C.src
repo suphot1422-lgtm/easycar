@@ -1,0 +1,84 @@
+  FNR370C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNR370S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(FNR370)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNR370    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&SELECT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&SELECT = '3') THEN(CHGJOB SWS(11000000))
+            IF COND((&TYPE = '1') *OR (&TYPE = ' ')) THEN(DO)
+            IF        COND(&REPORT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR370
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT *NE ' ') THEN(DO)
+            OVRDBF    FILE(GSKFM754) SHARE(*YES)
+            OVRDBF    FILE(GSKORG)   SHARE(*YES)
+            OVRDBF    FILE(GSKR11)   SHARE(*YES)
+            OVRDBF    FILE(GSKR12)   SHARE(*YES)
+            OVRDBF    FILE(GSKFM0)   SHARE(*YES)
+  OPNQRYF  FILE(GSKFM754) QRYSLT('RCDFM7 *EQ ' *CAT '"' *CAT &REPORT *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR370
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM754)
+                      DLTOVR   FILE(GSKFM754 GSKORG GSKR11 GSKR12 GSKFM0)
+                      ENDDO
+                                                     ENDDO
+            IF COND((&TYPE = '2') *OR (&TYPE = ' ')) THEN(DO)
+            IF        COND(&REPORT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR371
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT *NE ' ') THEN(DO)
+            OVRDBF    FILE(GSKFM754) SHARE(*YES)
+            OVRDBF    FILE(GSKORG)   SHARE(*YES)
+            OVRDBF    FILE(GSKR11)   SHARE(*YES)
+            OVRDBF    FILE(GSKR12)   SHARE(*YES)
+            OVRDBF    FILE(GSKFM0)   SHARE(*YES)
+  OPNQRYF  FILE(GSKFM754) QRYSLT('RCDFM7 *EQ ' *CAT '"' *CAT &REPORT *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR371
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM754)
+                      DLTOVR   FILE(GSKFM754 GSKORG GSKR11 GSKR12 GSKFM0)
+            ENDDO
+                                                     ENDDO
+/* */
+            IF COND((&TYPE = '3') *OR (&TYPE = ' ')) THEN(DO)
+            IF        COND(&REPORT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR372
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT *NE ' ') THEN(DO)
+            OVRDBF    FILE(GSKFM754) SHARE(*YES)
+            OVRDBF    FILE(GSKORG)   SHARE(*YES)
+            OVRDBF    FILE(GSKR11)   SHARE(*YES)
+            OVRDBF    FILE(GSKR12)   SHARE(*YES)
+            OVRDBF    FILE(GSKFM0)   SHARE(*YES)
+  OPNQRYF  FILE(GSKFM754) QRYSLT('RCDFM7 *EQ ' *CAT '"' *CAT &REPORT *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL      FNR372
+                      MONMSG   MSGID(CPF0000)
+                      CLOF      OPNID(GSKFM754)
+                      DLTOVR    FILE(GSKFM754 GSKORG GSKR11 GSKR12 GSKFM0)
+          ENDDO
+                                                     ENDDO
+/* */
+   EXIT:  ENDPGM

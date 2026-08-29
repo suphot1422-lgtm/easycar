@@ -1,0 +1,14 @@
+     H            Y                                                       TEST4
+     FPAYDTR  UP  E           K        DISK
+     FPAYMAS99IF  E           K        DISK
+     I*
+     C           KPMAS     KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KEPN    60
+     C                     MOVELDTRCMP    KCMP
+     C                     Z-ADDDTREPN    KEPN
+     C           KPMAS     CHAINRPMAS                51
+     C           *IN51     IFEQ '0'                        <--+
+     C                     MOVELMASDIV    DTRDIV              |
+     C                     UPDATRPDTR                         |
+     C                     END                             <--+

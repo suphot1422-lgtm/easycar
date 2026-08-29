@@ -1,0 +1,27 @@
+     A*%%TS  SD  20140307  143421  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R CRM22401
+     A*%%TS  SD  20140307  142728  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 30' รไยภ๊ก/๐ก๙๓ฃ ๏ฉ็ยฮไร๐ภยะ๘าฉืย๙ๅ '
+     A                                      DSPATR(RI)
+     A                                  1 74'CRM220'
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A                                 23 17'End Of Job'
+     A                                  9 25'Company Code'
+     A            CMP#           2   B  9 44DSPATR(CS)
+     A                                      DSPATR(UL)

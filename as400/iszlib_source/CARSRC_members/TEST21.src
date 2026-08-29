@@ -1,0 +1,25 @@
+     H                                                                    TEST21
+     FBIKPT1  UP  E           K        DISK
+     FBIKOM3  IF  E           K        DISK
+     C           YARPT1    IFEQ 09
+     C           RDCPT1    ANDEQ'502'
+     C           SERPT1    ANDEQ*BLANKS
+     C           KOM3      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KORD    60
+     C                     KFLD           KSEQ    30
+     C                     MOVELRDTPT1    KYAR
+     C                     MOVELCMPPT1    KCMP
+     C                     MOVELBRNPT1    KBRN
+     C                     MOVELRDCPT1    KDCD
+     C                     Z-ADDRDNPT1    KORD
+     C                     Z-ADDRSEPT1    KSEQ
+     C           KOM3      CHAINROM3                 51
+     C           *IN51     IFEQ '0'                        <---+
+     C                     MOVELSEROM3    SERPT1               |
+     C                     UPDATRPT1                           |
+     C                     END                             <---+
+     C                     END

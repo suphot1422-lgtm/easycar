@@ -1,0 +1,58 @@
+     A*%%TS  SD  20041107  131253  SUPHOT      REL-V5R1M0  5722-WDS
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A          R CRR26001
+     A*%%TS  SD  20041107  131253  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'CRR260F'
+     A                                      DSPATR(HI)
+     A                                  5 16'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 13 24'Report type'
+     A            REPORT         1A  B 13 46VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 50'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 14 50'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 15 50'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                  1 24' Listing C/O Statement By Customer-
+     A                                       '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing C/O Statement By Custome-
+     A                                      r'
+     A                                  9 24'For Period Of'
+     A                                 11 24'Customer Code'
+     A            FVEND          7A  B 11 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TVEND          7A  B 11 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 48'-'
+     A            FDMY           6A  B  9 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 48'-'
+     A            TDMY           6A  B  9 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 24'Company Code'
+     A                                  7 24'Branch  Code'
+     A            BRN#           2A  B  7 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CMP#           2A  B  5 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 50'( Blank For All)'
+     A                                      DSPATR(HI)

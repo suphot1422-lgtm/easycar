@@ -1,0 +1,42 @@
+     H                                                                    TEST93
+     FGSKGMM  UP  E           K        DISK
+     FGSKGT199IF  E           K        DISK
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     C*
+     C           KGT1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KAGP    1
+     C                     KFLD           KASG    1
+     C                     KFLD           KATP    2
+     C                     KFLD           KARN    3
+     C*
+     C           YARGMM    IFEQ 05                         <--+
+     C           CMPGMM    ANDEQ'99'                          |
+     C           PRDGMM    ANDGE03                            |
+     C           DCDGMM    ANDEQ'405'                         |
+     C           ACCGMM    ANDEQ'912100 '                     |
+     C                     Z-ADDYARGMM    KYAR                |
+     C                     MOVELCMPGMM    KCMP                |
+     C                     MOVELBRNGMM    KBRN                |
+     C                     Z-ADDPRDGMM    KPRD                |
+     C                     MOVELDCDGMM    KDCD                |
+     C                     Z-ADDDNOGMM    KDNO                |
+     C                     MOVEL'9'       KAGP                |
+     C                     MOVEL'1'       KASG                |
+     C                     MOVEL'11'      KATP                |
+     C                     MOVEL'00 '     KARN                |
+     C                     SETOF                     52       |
+     C           KGT1      CHAINRGT1                 5252     |
+     C  N52                Z-ADDAMTGT1    AMTGMM              |
+     C  N52                UPDATRGMM                          |
+     C                     END                             <--+

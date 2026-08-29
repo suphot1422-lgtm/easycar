@@ -1,0 +1,121 @@
+     A*%%***********************************************************************
+     A*  LINE PER PAGE 88, SIZE 188(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDT1
+     A                                      SKIPB(001)
+     A                                    42'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    98
+     A                                      'Page'
+     A                                   115
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A                                     1
+     A                                      'Purchase     - APR231'
+     A                                      SPACEB(001)
+     A                                    42
+     A                                      'Listing Final Approve Chq. Payment-
+     A                                       (Detail)'
+     A                                    98
+     A                                      'Time'
+     A                                   111
+     A                                      TIME
+     A                                     1
+     A                                      'User I.d.    -'
+     A                                      SPACEB(001)
+     A            USERID        10        16
+     A                                    42
+     A                                      'For Period Of'
+     A            STDT           6  0     +2
+     A                                      EDTWRD('  /  /  ')
+     A                                    +1
+     A                                      '-'
+     A            EDDT           6  0     +1
+     A                                      EDTWRD('  /  /  ')
+     A                                     1
+     A                                      'Work Station -'
+     A                                      SPACEB(001)
+     A            WSID          10        16
+     A                                     1
+     A                                      'Company'
+     A                                      SPACEB(001)
+     A            CMPRT1         2A  O    +3
+     A            CMPNM         30A  O    +2
+     A                                    +3
+     A                                      'Branch'
+     A            BRNRT1         2A  O    +2
+     A            BRNNM         30A  O    +1
+     A*%%***********************************************************************
+     A          R HDT2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'Bank'
+     A                                     7
+     A                                      'Description'
+     A                                    20
+     A                                      'Cheque No.'
+     A                                    32
+     A                                      'Date'
+     A                                    39
+     A                                      'Pay No.'
+     A                                    48
+     A                                      'Date'
+     A                                    55
+     A                                      'Dep'
+     A                                    64
+     A                                      'Vendor Name'
+     A                                    83
+     A                                      'Aprv No.'
+     A                                    94
+     A                                      'Invoice No.'
+     A                                   112
+     A                                      'Amount'
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------'
+     A                                      SPACEB(001)
+     A*%%***********************************************************************
+     A          R DTL2
+     A                                      SPACEB(001)
+     A            RT1BAK         3A  O     1
+     A            BAKNAM        15A  O     5
+     A            RT1NOT         8A  O    21
+     A            DDTDMY         6  0     30
+     A                                      EDTWRD('  /  /  ')
+     A            ODNO           6  0     39
+     A                                      EDTCDE(Z)
+     A            IDTDMY         6  0     46
+     A                                      EDTWRD('  /  /  ')
+     A            RT1DEP         2A  O    55
+     A            TNMVN         25A  O    58
+     A            RT1RSD         6  0     84
+     A                                      EDTCDE(Z)
+     A            RT1RDN        15        91
+     A            IVAMT         11  2    107
+     A                                      EDTCDE(K)
+     A*%%***********************************************************************
+     A          R TTL1
+     A                                      SPACEB(001)
+     A                                      SPACEA(001)
+     A                                    90
+     A                                      'Ded W/H Tax'
+     A                                      SPACEB(001)
+     A            BAMT          11  2    107
+     A                                      EDTCDE(K)
+     A*%%***********************************************************************
+     A          R TTL2
+     A                                      SPACEB(001)
+     A                                      SPACEA(001)
+     A                                    90
+     A                                      'Net Amount'
+     A            TAMT          11  2    107
+     A                                      EDTCDE(K)
+     A*%%***********************************************************************
+     A          R TTL3
+     A*                                     SPACEB(001)
+     A                                      SKIPB(060)
+     A                                    10
+     A                                      'Prepare By  _____________'
+     A                                    50
+     A                                      'Check By  _____________'

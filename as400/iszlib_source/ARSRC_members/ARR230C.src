@@ -1,0 +1,43 @@
+  ARR230C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ARR230S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&INU1)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&INU2)    TYPE(*CHAR) LEN(1)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&INU1)    VALUE('0')
+            CHGVAR    VAR(&INU2)    VALUE('0')
+  BEGIN:    CHKOBJ    OBJ(ARR230)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR230   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ARR23001)
+            CHGDTAARA  DTAARA(*LDA (1 6))   VALUE(&FDMY#)
+            CHGDTAARA  DTAARA(*LDA (7  12)) VALUE(&TDMY#)
+            CHGDTAARA  DTAARA(*LDA (14 20)) VALUE(&FCUST#)
+            CHGDTAARA  DTAARA(*LDA (21 27)) VALUE(&TCUST#)
+            CHGDTAARA  DTAARA(*LDA (28 29)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (30 35)) VALUE(&IDMY#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  IF  COND((&REPORT = '1') *OR (&REPORT = '3')) THEN(DO)
+                       CHGVAR VAR(&INU1) VALUE('1')
+  ENDDO
+  IF  COND((&REPORT = '2') *OR (&REPORT = '3')) THEN(DO)
+                       CHGVAR VAR(&INU2) VALUE('1')
+  ENDDO
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM183) TOFILE(BIKAM183)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            OVRDBF    FILE(BIKRTX54) TOFILE(BIKRTX54)  SHARE(*YES)
+             SBMJOB     CMD(CALL PGM(ISZLIB/ARR230) PARM(&FDMY# +
+                          &TDMY# &FCUST# &TCUST# &BRN# &IDMY# +
+                          &INU1 &INU2))
+            DLTOVR    FILE(BIKAM183 BIKCM1 BIKCDE BIKRTX54)
+                      MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

@@ -1,0 +1,90 @@
+     A*  LINE PER PAGE 88, SIZE 196(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'System'
+     A                                    14'- Arr310'
+     A                                    86'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   194PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    77'Listing A/R Outstanding Customer -
+     A                                       By Due Date'
+     A                                   177'Proc.Date'
+     A                                   190DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    87'End Of Period'
+     A*           FDMY#          6S 0     96EDTWRD('  /  /  ')
+     A*                                  105'-'
+     A            IDMY#          6S 0    102EDTWRD('  /  /  ')
+     A                                   177'Time'
+     A                                   190TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'Company'
+     A            CMPAM1    R             11
+     A            TNMCMP        30A       15
+     A                                    55'Branch Code'
+     A            BRNAM1    R             68
+     A            TNMBRN        30A       72
+     A          R HDG5                      SPACEB(1)
+     A                                     2'Cust.'
+     A                                    32'Cust.'
+     A                                    79'Dp<--------- Document --------->'
+     A                                   113'Due    Purch.'
+     A                                   126'<------- Document ------->'
+     A                                   152'<----------------- Total By'
+     A                                   180'----------------->'
+     A          R HDG6                      SPACEB(1)
+     A                                     2'Type'
+     A                                    11'Description'
+     A                                    32'Code'
+     A                                    49'Customer Name'
+     A                                    79'Cd Cde   Date         No.'
+     A                                   113'Date     No.'
+     A                                   130'Amount      Balance    '
+     A                                   156'Doc.Code         Customer'
+     A                                   183'Customer Type'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-----------------   '
+     A          R DTL1                      SPACEB(1)
+     A            AM1CTP         3A        2
+     A            CDETNM        25A        6
+     A            CUSTOM         8A       32
+     A            CM1TNM        37A       41
+     A            AM1DEP         2A       79
+     A            AM1DCD         3A       82
+     A            IDTAM1    R             86EDTWRD('  /  /  ')
+     A            DNOAM1    R             95
+     A            DDTAM1    R            111EDTWRD('  /  /  ')
+     A            ORDAM1    R            120
+     A            AM1AMT         9  2    127EDTCDE(2)
+     A            AM1BAL         9  2    140EDTCDE(2)
+     A          R DTL2                      SPACEB(0)
+     A            TDOCCD        11  2    153EDTCDE(2)
+     A          R DTL3                      SPACEB(0)
+     A            TCUSTR        11  2    168EDTCDE(2)
+     A          R TOTL1                     SPACEB(0)
+     A            TCUSTP        11  2    183EDTCDE(2)
+     A          R TOTL2                     SPACEB(2)
+     A                                      SPACEA(1)
+     A                                   153'Grand Total - Sales Invoice'
+     A            GTREC         11  2    183EDTCDE(2)
+     A          R TOTL3                     SPACEB(2)
+     A                                      SPACEA(1)
+     A                                   153'            - Advance Receipt'
+     A            GTADV         11  2    183EDTCDE(2)
+     A          R TOTLR                     SPACEB(3)
+     A                                     1'*** End Of Report'

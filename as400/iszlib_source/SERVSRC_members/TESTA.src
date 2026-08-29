@@ -1,0 +1,111 @@
+     H                                                                    TESTA
+     FLBPINAC6IP  E           K        DISK
+     FBIKVM501IF  E           K        DISK
+     FBIKPV1  UF  E           K        DISK                      A
+     I            DS
+     I                                        1   80B1RCDT
+     I                                        1   60CJYYMM
+     I                                        1   40CJYYYY
+     I                                        3   40CJYY
+     I                                        5   60CJMM
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           CJYYMM    IFEQ 202506
+     C           B1DEPT    ANDEQ'99'
+     C           B1CB09    ANDEQ'00'
+     C           KPV1      KLIST
+     C                     KFLD           KYAR#   20
+     C                     KFLD           KCMP#   2
+     C                     KFLD           KBRN#   2
+     C                     KFLD           KVNO#   5
+     C                     KFLD           KDCD#   3
+     C                     KFLD           KRNO#  15
+     C                     KFLD           KSEQ#   30
+     C*
+     C           KVM5      KLIST
+     C                     KFLD           KTYP    1
+     C                     KFLD           KVN1   10
+     C**
+     C                     MOVEL'P'       KTYP
+     C                     MOVE *BLANKS   KVN1
+     C                     MOVELB1VEND    KVN1
+     C           KVM5      CHAINRVM5                 5959
+     C           *IN59     IFEQ '1'                        <--+
+     C                     MOVEL'S'       KTYP                |
+     C           KVM5      CHAINRVM5                 5959     |
+     C                     END                             <--+
+     C   59                MOVEL'     '   WVEND   5
+     C  N59                MOVELVN2VM5    WVEND
+     C*
+     C                     Z-ADDCJYY      KYAR#
+     C                     MOVELB1DEPT    KCMP#
+     C                     MOVELB1CB09    KBRN#
+     C                     MOVELWVEND     KVNO#
+     C                     MOVEL'602'     KDCD#
+     C                     MOVEL*BLANKS   KRNO#
+     C                     MOVELB1TXNO    KRNO#
+     C                     Z-ADD1         KSEQ#
+     C                     SETOF                     48
+     C           KPV1      CHAINRPV1                 4848
+     C                     MOVEL'A'       STSPV1
+     C                     Z-ADDCJYY      YARPV1
+     C                     MOVELB1DEPT    CMPPV1
+     C                     MOVELB1CB09    BRNPV1
+     C                     MOVE '02'      DEPPV1
+     C                     MOVEL'602'     RCDPV1
+     C                     MOVELB1TXNO    RNOPV1
+     C                     Z-ADD1         RSQPV1
+     C                     MOVE B1INDT    RDVPV1
+     C                     MOVE *BLANKS   SERPV1
+     C                     MOVELWVEND     VNOPV1
+     C                     MOVE *BLANKS   REGPV1
+     C                     MOVE *BLANKS   AREPV1
+     C                     MOVE 'J'       SUBPV1
+     C                     MOVE *BLANKS   AMPPV1
+     C                     MOVE *BLANKS   VTPPV1
+     C                     MOVE *BLANKS   AGPPV1
+     C                     MOVE *BLANKS   ASGPV1
+     C                     MOVE *BLANKS   ATPPV1
+     C                     MOVE *BLANKS   ARNPV1
+     C                     MOVE *BLANKS   TNMPV1
+     C                     MOVE 'P'       ORTPV1
+     C                     MOVE *BLANKS   CPSPV1
+     C                     MOVE B1RCDT    SDTPV1
+     C                     Z-ADD30        CRTPV1
+     C                     MOVE 'C'       TTPPV1
+     C                     MOVEL'412'     RDCPV1
+     C                     MOVEL*BLANKS   RDNPV1
+     C                     Z-ADD*ZEROS    RSEPV1
+     C                     MOVE B1RCDT    RDTPV1
+     C                     MOVE B1IDDT    DDTPV1
+     C                     MOVELB1DEPT    SHPPV1
+     C                     MOVELB1CB09    SBNPV1
+     C                     MOVEL*BLANKS   PRDPV1
+     C                     MOVEL'BHT'     CYTPV1
+     C                     Z-ADD1         CYRPV1
+     C   48                Z-ADD*ZEROS    AC1PV1
+     C                     ADD  B1CGAB    AC1PV1
+     C                     Z-ADD*ZEROS    AC2PV1
+     C                     Z-ADDAC1PV1    AT1PV1
+     C                     Z-ADD*ZEROS    AT2PV1
+     C                     MOVE '1'       VTEPV1
+     C                     Z-ADD7         VPCPV1
+     C   48                Z-ADD*ZEROS    VAMPV1
+     C           B1VAMT    IFNE *ZEROS
+     C                     Z-ADDB1VAMT    VAMPV1
+     C                     END
+     C           B1VAMT    IFNE *ZEROS                     <--+
+     C                     MOVEL'Y'       VATPV1              |
+     C                     ELSE                              *+
+     C                     MOVEL'N'       VATPV1              |
+     C                     END                             <--+
+     C                     MOVE 'N'       VUPPV1
+     C                     MOVE 'N'       PRTPV1
+     C                     MOVEL'MRI'     ABBPV1
+     C*
+     C           AC1PV1    SUB  VAMPV1    AT1PV1
+     C*
+     C   48                WRITERPV1
+     C*
+     C                     END

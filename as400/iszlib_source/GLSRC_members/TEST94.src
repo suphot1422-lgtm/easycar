@@ -1,0 +1,16 @@
+     H                                                                    TEST94
+     FBIKAS2  IP  E           K        DISK
+     I            DS
+     I                                        1  20 BARAS2
+     I                                        1   9 AS2@1
+     I                                       10  13 AS2@2
+     I                                       14  20 AS2@3
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C           AS2@2     IFNE *BLANKS
+     C                     MOVE AS2@2     N04     40
+     C                     END
+     C           SERAS2    IFNE N04                        <---+
+     C           BARAS2    DSPLY                               |
+     C                     END                             <---+

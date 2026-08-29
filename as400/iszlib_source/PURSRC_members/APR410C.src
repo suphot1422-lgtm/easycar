@@ -1,0 +1,14 @@
+  APR410C:  PGM       PARM(&STS &OBJNAME) /*  APR410 CL   */
+            DCL       &STS      *CHAR     LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(APR410) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR410    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APR410)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

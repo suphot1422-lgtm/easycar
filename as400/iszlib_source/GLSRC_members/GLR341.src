@@ -1,0 +1,697 @@
+     H DFTNAME(GLR341)
+     FGSKTYY52  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKBYY    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FGLR341PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR341PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     D  BRAN                   3      4
+     D  YEAR                   5      6
+     D  COMP#                  7      8
+     D  DEP0                   9     10
+     D  DEP1                  11     12
+     D  DEP2                  13     14
+     D  DEP3                  15     16
+     D  DEP4                  17     18
+     D  DEP5                  19     20
+     D  DEP6                  21     22
+     D  DEP7                  23     24
+     D  DEP8                  25     26
+     D  DEP9                  27     28
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  DCACC                  1      7
+     D  DCAGP                  1      1
+     D  DCASG                  2      2
+     D  DCATP                  3      4
+     D  DCARN                  5      7
+     D                 DS
+     D  DCPFX                  1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  ACCCD$                 1     10
+     D  DSAGP                  1      1
+     D  LINE                   2      2
+     D  DSASG                  3      3
+     D  LINE1                  4      4
+     D  DSATP                  5      6
+     D  LINE2                  7      7
+     D  DSARN                  8     10
+     D*
+     D  PFXCD$                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     D*
+     D                 DS
+     D  TYY                    1    169  2
+     D                                     DIM(13)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D  BFATYY               157    169  2
+     D*
+     D                 DS
+     D  BYY                    1    108  0
+     D                                     DIM(12)
+     D  A01BYY                 1      9  0
+     D  A02BYY                10     18  0
+     D  A03BYY                19     27  0
+     D  A04BYY                28     36  0
+     D  A05BYY                37     45  0
+     D  A06BYY                46     54  0
+     D  A07BYY                55     63  0
+     D  A08BYY                64     72  0
+     D  A09BYY                73     81  0
+     D  A10BYY                82     90  0
+     D  A11BYY                91     99  0
+     D  A12BYY               100    108  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  ACCTYY                 1      7
+     D  AGPTYY                 1      1
+     D  ASGTYY                 2      2
+     D  ATPTYY                 3      4
+     D  ARNTYY                 5      7
+     D                 DS
+     D  PFXTYY                 1      6
+     D  PFX91                  1      2
+     D  PFX92                  3      4
+     D  PFX93                  5      6
+     I*
+     IRTYY          01
+     I                                          CMPTYY        L5
+     I                                          AGPTYY        L4
+     I                                          ASGTYY        L3
+     I                                          ATPTYY        L2
+     I                                          ARNTYY        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C                   MOVEL     PFXTYY        TYYPFX            2
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        79
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     TYYPFX        COMP      BRNSBN                             6262
+     C   62              SETON                                        79
+     C  N62              SETOFF                                       79
+     C                   ELSE
+     C                   SETOFF                                       79
+     C                   END
+     C                   END
+     C   79              GOTO      END10
+     C*
+     C     COMP#         IFNE      *BLANKS
+     C     CMPTYY        ANDNE     COMP#
+     C                   GOTO      END10
+     C                   END
+     C*
+     C     BRAN          IFNE      *BLANKS
+     C     TYYPFX        ANDNE     BRAN
+     C                   GOTO      END10
+     C                   END
+     C*
+     C     DEP0          COMP      *BLANKS                                31
+     C     DEP1          COMP      *BLANKS                                32
+     C     DEP2          COMP      *BLANKS                                33
+     C     DEP3          COMP      *BLANKS                                34
+     C     DEP4          COMP      *BLANKS                                35
+     C     DEP5          COMP      *BLANKS                                36
+     C     DEP6          COMP      *BLANKS                                37
+     C     DEP7          COMP      *BLANKS                                38
+     C     DEP8          COMP      *BLANKS                                39
+     C     DEP9          COMP      *BLANKS                                40
+     C*
+     C  N31
+     CAN 32
+     CAN 33
+     CAN 34
+     CAN 35
+     CAN 36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CAN 33
+     CAN 34
+     CAN 35
+     CAN 36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CAN 34
+     CAN 35
+     CAN 36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CAN 35
+     CAN 36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CAN 36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CANN36
+     CAN 37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20PFX92         COMP      DEP5                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CANN36
+     CANN37
+     CAN 38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20PFX92         COMP      DEP5                                   20
+     C  N20PFX92         COMP      DEP6                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CANN36
+     CANN37
+     CANN38
+     CAN 39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20PFX92         COMP      DEP5                                   20
+     C  N20PFX92         COMP      DEP6                                   20
+     C  N20PFX92         COMP      DEP7                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CANN36
+     CANN37
+     CANN38
+     CANN39
+     CAN 40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20PFX92         COMP      DEP5                                   20
+     C  N20PFX92         COMP      DEP6                                   20
+     C  N20PFX92         COMP      DEP7                                   20
+     C  N20PFX92         COMP      DEP8                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C*
+     C  N31
+     CANN32
+     CANN33
+     CANN34
+     CANN35
+     CANN36
+     CANN37
+     CANN38
+     CANN39
+     CANN40'1'           IFEQ      '1'
+     C     PFX92         COMP      DEP0                                   20
+     C  N20PFX92         COMP      DEP1                                   20
+     C  N20PFX92         COMP      DEP2                                   20
+     C  N20PFX92         COMP      DEP3                                   20
+     C  N20PFX92         COMP      DEP4                                   20
+     C  N20PFX92         COMP      DEP5                                   20
+     C  N20PFX92         COMP      DEP6                                   20
+     C  N20PFX92         COMP      DEP7                                   20
+     C  N20PFX92         COMP      DEP8                                   20
+     C  N20PFX92         COMP      DEP9                                   20
+     C  N20              GOTO      END10
+     C                   END
+     C***
+     C     *IN54         IFEQ      '0'
+     C                   MOVE      PERIOD        I                 2 0
+     C     I             SUB       1             N                 2 0
+     C     N             COMP      0                                      55
+     C   55              Z-ADD     13            N
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C*
+     C     KDTE          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSED              1
+     C*
+     C                   MOVE      *BLANKS       CMPNM$
+     C                   MOVEL     CMPTYY        KCMP
+     C                   MOVE      *BLANKS       KDIV
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     ENMORG        CMPNM$
+     C*
+     C                   MOVE      *BLANKS       BRNNME
+     C                   MOVE      *BLANKS       BRNNMT
+     C     BRAN          IFEQ      *BLANKS
+     C   U1              MOVEL     '** ALL  '    BRNNMT
+     C   U2              MOVEL     '** ALL  '    BRNNME
+     C                   ELSE
+     C                   MOVEL     BRAN          BRNCD$
+     C                   MOVEL     CMPTYY        KCMP
+     C                   MOVEL     BRAN          KDIV
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51
+     CAN U1              MOVEL     TNMORG        BRNNMT
+     C  N51
+     CAN U2              MOVEL     ENMORG        BRNNME
+     C                   END
+     C*
+     C                   MOVEL     YARTYY        KYAR
+     C                   MOVEL     CMPTYY        KCMP
+     C                   MOVE      'S'           KSED
+     C     KDTE          CHAIN     RDTE                               51
+     C*
+     C  N51'1'           IFEQ      '1'
+     C                   Z-ADD     DTE(I)        SDATE
+     C                   MOVE      SDATE         DCYMD
+     C                   MOVE      DCYY          YY                2 0
+     C                   MOVE      DCDD          DCYY
+     C                   MOVE      YY            DCDD
+     C                   MOVE      DCYMD         SDATE
+     C                   END
+     C*
+     C                   MOVE      'E'           KSED
+     C     KDTE          CHAIN     RDTE                               51
+     C*
+     C  N51'1'           IFEQ      '1'
+     C                   Z-ADD     DTE(I)        EDATE
+     C                   MOVE      EDATE         DCYMD
+     C                   MOVE      DCYY          YY
+     C                   MOVE      DCDD          DCYY
+     C                   MOVE      YY            DCDD
+     C                   MOVE      DCYMD         EDATE
+     C                   END
+     C*
+     C                   MOVEL     PERIOD        TBPRD
+     C                   MOVE      YEAR          TBPRD
+     C*
+     C                   MOVEL     CMPTYY        CMPCD$
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        GCURDB           12 2
+     C                   Z-ADD     *ZEROS        GCURCR           12 2
+     C                   Z-ADD     *ZEROS        GYTDDB           12 2
+     C                   Z-ADD     *ZEROS        GYTDCR           12 2
+     C                   Z-ADD     10            CURLIN            2 0
+     C                   SETON                                        54
+     C*
+     C                   END
+     C***
+     C     ACCTYY        IFNE      TYYACC
+     C                   SETON                                        55
+     C                   MOVEL     ACCTYY        TYYACC            7
+     C                   Z-ADD     *ZEROS        CURDB$
+     C                   Z-ADD     *ZEROS        CURCR$
+     C                   Z-ADD     *ZEROS        YTDDB$
+     C                   Z-ADD     *ZEROS        YTDCR$
+     C                   Z-ADD     *ZEROS        WCURDB           12 2
+     C                   Z-ADD     *ZEROS        WCURCR           12 2
+     C*
+     C                   Z-ADD     *ZEROS        WYTDDB           12 2
+     C                   Z-ADD     *ZEROS        WYTDCR           12 2
+     C                   Z-ADD     *ZEROS        WWYTDB           12 2
+     C                   Z-ADD     *ZEROS        WWYTCR           12 2
+     C*
+     C                   Z-ADD     *ZEROS        WYTDBG           12 2
+     C                   Z-ADD     *ZEROS        WCURBG           12 2
+     C*
+     C                   MOVEL     AGPTYY        DSAGP
+     C                   MOVEL     ASGTYY        DSASG
+     C                   MOVEL     ATPTYY        DSATP
+     C                   MOVEL     ARNTYY        DSARN
+     C                   MOVEL     '-'           LINE
+     C                   MOVEL     '-'           LINE1
+     C                   MOVEL     '-'           LINE2
+     C*
+     C                   MOVE      *BLANKS       ACCDST
+     C                   MOVE      *BLANKS       ACCDSE
+     C     KAC1          KLIST
+     C                   KFLD                    CMPTYY
+     C                   KFLD                    AGPTYY
+     C                   KFLD                    ASGTYY
+     C                   KFLD                    ATPTYY
+     C                   KFLD                    ARNTYY
+     C     KAC1          CHAIN     RAC1                               51
+     C  N51
+     CAN U1              MOVEL     TNMAC1        ACCDST
+     C  N51
+     CAN U2              MOVEL     ENMAC1        ACCDSE
+     C*
+     C                   MOVEL     PFXTYY        DCPFX
+     C                   MOVEL     '-'           LINE3
+     C                   MOVEL     '-'           LINE4
+     C                   MOVEL     PFX01         PFX04
+     C                   MOVEL     PFX02         PFX05
+     C                   MOVEL     PFX03         PFX06
+     C                   END
+     C***
+     C     STTAC1        IFEQ      'B'
+     C                   Z-ADD     *ZEROS        CURDB$
+     C                   Z-ADD     *ZEROS        CURCR$
+     C     TYY(I)        SUB       TYY(N)        CURAMT           12 2
+     C     CURAMT        COMP      0                                  4647
+     C   46              Z-ADD     CURAMT        CURDB$
+     C   47              Z-SUB     CURAMT        CURCR$
+     C   46WCURDB        ADD       CURDB$        WCURDB
+     C   47WCURCR        SUB       CURCR$        WCURCR
+     C     TYY(I)        COMP      0                                  4647
+     C   46              Z-ADD     TYY(I)        WWYTDB
+     C   47              Z-SUB     TYY(I)        WWYTCR
+     C   46WYTDDB        ADD       WWYTDB        WYTDDB
+     C   47WYTDCR        ADD       WWYTCR        WYTDCR
+     C*
+     C                   ELSE
+     C*
+     C                   Z-ADD     *ZEROS        CURDB$
+     C                   Z-ADD     *ZEROS        CURCR$
+     C                   Z-ADD     TYY(I)        CURAMT
+     C     CURAMT        COMP      0                                  4647
+     C   46              Z-ADD     CURAMT        CURDB$
+     C   47              Z-SUB     CURAMT        CURCR$
+     C   46WCURDB        ADD       CURDB$        WCURDB
+     C   47WCURCR        SUB       CURCR$        WCURCR
+     C*
+     C                   Z-ADD     I             L                 2 0
+     C                   Z-ADD     0             YTDAMT           12 2
+     C     L             DOWGT     *ZERO
+     C     TYY(L)        ADD       YTDAMT        YTDAMT
+     C     L             SUB       1             L
+     C                   END
+     C     YTDAMT        COMP      *ZERO                              4647
+     C   46              Z-ADD     YTDAMT        WWYTDB
+     C   47              Z-SUB     YTDAMT        WWYTCR
+     C   46WYTDDB        ADD       WWYTDB        WYTDDB
+     C   47WYTDCR        ADD       WWYTCR        WYTDCR
+     C*
+     C                   END
+     C***
+     C     KBYY          KLIST
+     C                   KFLD                    YARTYY
+     C                   KFLD                    CMPTYY
+     C                   KFLD                    AGPTYY
+     C                   KFLD                    ASGTYY
+     C                   KFLD                    ATPTYY
+     C                   KFLD                    ARNTYY
+     C                   KFLD                    PFXTYY
+     C     KBYY          CHAIN     RBYY                               51
+     C**
+     C  N51'1'           IFEQ      '1'
+     C     WCURBG        ADD       BYY(I)        WCURBG           12 2
+     C*
+     C                   Z-ADD     I             L
+     C     L             DOWGT     *ZERO
+     C     WYTDBG        ADD       BYY(L)        WYTDBG
+     C     L             SUB       1             L
+     C                   END
+     C                   END
+     C*
+     C     END10         TAG
+     C*
+     CL1   *IN55         IFEQ      '1'
+     CL1   WCURDB        ADD       WCURCR        WVAR             12 2
+     CL1   WVAR          COMP      *ZEROS                             98  98
+     CL1 98              Z-ADD     WVAR          CURDB$
+     CL1 98              Z-ADD     *ZEROS        CURCR$
+     CL1N98              Z-SUB     WVAR          CURCR$
+     CL1N98              Z-ADD     *ZEROS        CURDB$
+     CL1                 Z-ADD     WCURBG        CURBG$
+     CL1   WCURBG        IFNE      *ZERO
+     CL1 98WCURBG        SUB       WVAR          WCURVR           12 2
+     CL1N98WCURBG        ADD       WVAR          WCURVR
+     CL1   WCURVR        MULT      100           WCURVR
+     CL1   WCURVR        DIV       WCURBG        WCURVR
+     CL1                 Z-ADD     WCURVR        CURVR$
+     CL1                 ELSE
+     CL1                 Z-ADD     *ZEROS        CURVR$
+     CL1                 ENDIF
+     C*
+     CL1   WYTDDB        ADD       WYTDCR        WVAR
+     CL1   WVAR          COMP      *ZEROS                             98  98
+     CL1   WYTDDB        SUB       WYTDCR        WVAR1            12 2
+     CL1   WVAR1         COMP      *ZEROS                             97  97
+     CL1 97              Z-ADD     WVAR1         YTDDB$
+     CL1 97              Z-ADD     *ZEROS        YTDCR$
+     CL1N97              Z-SUB     WVAR1         YTDCR$
+     CL1N97              Z-ADD     *ZEROS        YTDDB$
+     CL1                 Z-ADD     WYTDBG        YTDBG$
+     CL1   WYTDBG        IFNE      *ZERO
+     CL1 98WYTDBG        SUB       WVAR          WYTDVR           12 2
+     CL1N98WYTDBG        ADD       WVAR          WYTDVR
+     CL1   WYTDVR        MULT      100           WYTDVR
+     CL1   WYTDVR        DIV       WYTDBG        WYTDVR
+     CL1                 Z-ADD     WYTDVR        YTDVR$
+     CL1                 ELSE
+     CL1                 Z-ADD     *ZEROS        YTDVR$
+     CL1                 ENDIF
+     C**
+     CL1                 ADD       CURDB$        GCURDB
+     CL1                 ADD       CURCR$        GCURCR
+     CL1                 ADD       YTDDB$        GYTDDB
+     CL1                 ADD       YTDCR$        GYTDCR
+     C*
+     CL1 U1              WRITE     DTL1
+     CL1 U1              WRITE     DTL2
+     CL1 U2              WRITE     DTL11
+     CL1 U2              WRITE     DTL21
+     C*
+     CL1   CURLIN        ADD       1             CURLIN
+     CL1   CURLIN        IFGE      60
+     CL1 U1              WRITE     HDG4
+     CL1 U2              WRITE     HDG41
+     CL1                 EXSR      SUBR10
+     CL1                 END
+     CL1                 SETOFF                                       55
+     CL1                 END
+     C*
+     CL5   GCURDB        ADD       GCURCR        WVAR
+     CL5   WVAR          COMP      *ZEROS                             98  98
+     CL5                 Z-ADD     GCURDB        CURDB$
+     CL5                 Z-ADD     GCURCR        CURCR$
+     CL5   GYTDDB        ADD       GYTDCR        WVAR
+     CL5   WVAR          COMP      *ZEROS                             98  98
+     CL5                 Z-ADD     GYTDDB        YTDDB$
+     CL5                 Z-ADD     GYTDCR        YTDCR$
+     C*
+     CL5 U1
+     CAN 54              WRITE     HDG8
+     CL5 U1
+     CAN 54              WRITE     DTL1
+     CL5 U1
+     CAN 54              WRITE     DTL1
+     CL5 U1
+     CAN 54              WRITE     TOT1
+     CL5 U1
+     CAN 54              WRITE     DTL1
+     CL5 U1
+     CAN 54              WRITE     HDG4
+     C*
+     CL5 U2
+     CAN 54              WRITE     HDG81
+     CL5 U2
+     CAN 54              WRITE     DTL11
+     CL5 U2
+     CAN 54              WRITE     DTL11
+     CL5 U2
+     CAN 54              WRITE     TOT11
+     CL5 U2
+     CAN 54              WRITE     DTL11
+     CL5 U2
+     CAN 54              WRITE     HDG41
+     CL5   CURLIN        ADD       5             CURLIN
+     C*
+     CLR U1
+     CAN 54              WRITE     TOTLR
+     CLR U2
+     CAN 54              WRITE     TOTLR1
+     C************
+     C*  SUBR10  *         WRITE HEADING
+     C************
+     C     SUBR10        BEGSR
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   END
+     C                   Z-ADD     10            CURLIN
+     C                   ENDSR

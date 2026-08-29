@@ -1,0 +1,51 @@
+     A*%%TS  SD  20010614  095603  JARUNEE     REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R APR25001
+     A*%%TS  SD  20010614  095603  JARUNEE     REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 19'ฮๅฬฉๅยฮฟฬยผ�๐ะใู์ฤกฮบ�ภ้๘ฅ๙ๅฉฎๆฮใผ-
+     A                                      ๅหป็าฬ�'
+     A                                      DSPATR(RI)
+     A                                  1 74'APR250'
+     A                                      DSPATR(HI)
+     A                                  6 12'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 19'Company Code'
+     A            CMP#           2A  B  6 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 19'Branch Code'
+     A            BRN#           2A  B  8 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            EDDT           6A  B 12 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STDT           6A  B 12 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23 15'- To Executing Program'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 12 45'-'
+     A            VNO#           4A  B 10 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 19'Vendor Code'
+     A                                 12 19'Due or D/N Date'
+     A            SRT#           1A  B 14 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14 19'Sort By'
+     A                                 10 47'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 14 47'(1 : Due Date)'
+     A                                      DSPATR(HI)
+     A                                 15 47'(2 : D/N Date)'
+     A                                      DSPATR(HI)
+     A                                  8 47'(Blank For All)'
+     A                                      DSPATR(HI)

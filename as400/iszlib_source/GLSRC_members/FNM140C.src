@@ -1,0 +1,35 @@
+/**** --------------------------------------------------------- ***/
+/**** FNM140 : COPY/CANCEL FINANCIAL REPORT FORMULA LEVEL 1 & 2 ***/
+/***           BY ... SURAPONG                                  ***/
+/**** --------------------------------------------------------- ***/
+  FNM140C:  PGM       PARM(&STS &OBJNAME) /*  FNM140 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(FNM140) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNM140    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKR11)    TOFILE(GSKR11)    SHARE(*YES)
+            OVRDBF    FILE(GSKR1151)  TOFILE(GSKR1151)  SHARE(*YES)
+            OVRDBF    FILE(GSKR1152)  TOFILE(GSKR1152)  SHARE(*YES)
+            OVRDBF    FILE(GSKR12)    TOFILE(GSKR12)    SHARE(*YES)
+            OVRDBF    FILE(GSKR1252)  TOFILE(GSKR1252)  SHARE(*YES)
+            OVRDBF    FILE(GSKR1253)  TOFILE(GSKR1253)  SHARE(*YES)
+            OVRDBF    FILE(GSKRM2)    TOFILE(GSKRM2)    SHARE(*YES)
+            OVRDBF    FILE(GSKRM252)  TOFILE(GSKRM252)  SHARE(*YES)
+            OVRDBF    FILE(GSKRM253)  TOFILE(GSKRM253)  SHARE(*YES)
+            OVRDBF    FILE(GSKRM3)    TOFILE(GSKRM3)    SHARE(*YES)
+            OVRDBF    FILE(GSKRM352)  TOFILE(GSKRM352)  SHARE(*YES)
+            OVRDBF    FILE(GSKRM353)  TOFILE(GSKRM353)  SHARE(*YES)
+            OVRDBF    FILE(GSKRM4)    TOFILE(GSKRM4)    SHARE(*YES)
+            OVRDBF    FILE(GSKRM451)  TOFILE(GSKRM451)  SHARE(*YES)
+            CALL      FNM140
+            DLTOVR    FILE(GSKR11 GSKR1151 GSKR1152 GSKR12 GSKR1252    GSKR1253)
+            DLTOVR    FILE(GSKRM2 GSKRM252 GSKRM253 GSKRM3 GSKRM352    GSKRM353)
+            DLTOVR    FILE(GSKRM4 GSKRM451)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

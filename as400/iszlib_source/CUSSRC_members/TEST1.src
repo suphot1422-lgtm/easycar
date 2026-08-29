@@ -1,0 +1,11 @@
+     H                                                                    TEST1
+     FBIKRT1  UP  E           K        DISK
+     C*
+     C           YARRT1    IFEQ 19
+     C           CMPRT1    ANDEQ'99'
+     C           BRNRT1    ANDEQ'01'
+     C           DCDRT1    ANDEQ'171'
+     C           DNORT1    ANDEQ030198
+     C                     MOVEL'A '      AMPRT1
+     C                     UPDATRRT1
+     C                     END

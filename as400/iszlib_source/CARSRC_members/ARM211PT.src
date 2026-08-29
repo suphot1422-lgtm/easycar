@@ -1,0 +1,86 @@
+     A                                      REF(GMKKREF)
+     A          R HDT1
+     A                                      SKIPB(002)
+     A            APNOM5    R             86
+     A                                      SPACEB(003)
+     A            IDTDMY         6  0     86
+     A                                      EDTWRD('  /  /  ')
+     A                                      SPACEB(001)
+     A            ORDOM5    R             86REFFLD(ORDOM5 GMKKREF)
+     A                                      SPACEB(002)
+     A            FLNAME        40A       24
+     A                                      SPACEB(002)
+     A            BRDNME        10A       86
+     A            PRDOM5    R             97REFFLD(PRDOM5 GMKKREF)
+     A            PSADR1    R             24REFFLD(DA1MAS GMKKREF)
+     A                                      SPACEB(001)
+     A            PSADR2    R             24REFFLD(DA2MAS GMKKREF)
+     A                                      SPACEB(001)
+     A            STYOM5    R             86REFFLD(STYOM5 GMKKREF)
+     A                                    24'๑ภฮ.'
+     A                                      SPACEB(001)
+     A            PSTELP    R             30REFFLD(DTLMAS GMKKREF)
+     A            SEROM5    R             86REFFLD(SEROM5 GMKKREF)
+     A*
+     A            READR1    R             24REFFLD(RA1MAS GMKKREF)
+     A                                      SPACEB(001)
+     A            REGCAR        20A       86
+     A            RSADR2        50A       24
+     A                                      SPACEB(001)
+     A                                    24'๑ภฮ.'
+     A                                      SPACEB(001)
+     A            RSTELP    R             30REFFLD(RTLMAS GMKKREF)
+     A                                      SPACEA(003)
+     A*           CUSNO          8A       65
+     A*           CMPENM        40A       14
+     A*                                     SKIPB(017)
+     A*           PAYDAT         6  0     51EDTWRD('  /  /  ')
+     A*           CRT            3  0     71EDTCDE(Z)
+     A*           SALMN         25A       85
+     A*           SEQ#           2  0      3EDTCDE(Z)
+     A*                                     SKIPB(022)
+     A*                                    8'ฬ้๘ื๙ู'
+     A*                                   37'ฎย็ป'
+     A*           SRSNME        20A       42
+     A*           PM1UNT    R             67REFFLD(UT1PM1 GMKKREF)
+     A*           OM5QT1         2  0     75EDTCDE(2)
+     A*           OM5UP1    R             81REFFLD(UP1OM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*           OM5CST    R            100REFFLD(NETOM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*                                    8'ฮ์๘ย'
+     A*                                     SPACEB(001)
+     A*                                   37'ึ้ฮฟ'
+     A*           OM5CNM        20        42
+     A*                                    8'ผไาฟไฉ'
+     A*                                     SPACEB(001)
+     A*                                   36'๏ะฃ๏ฅฮ๋๘ูฉ'
+     A*                                     SPACEA(001)
+     A*         R DTL1
+     A                                    14'ฮฟฬยผ�ศฮ๙ูหู์ฤกฮบ�'
+     A                                      SPACEB(001)
+     A            OM5CST        11  2     95EDTCDE(K)
+     A*           OM5UP1    R             81REFFLD(UP1OM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*           OM5CST    R            100REFFLD(NETOM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A                                    14'สๅี้หํะฅ๘ๅ๏ศ็๘ห 7 %'
+     A                                      SPACEB(001)
+     A            OM5TAX        11  2     95EDTCDE(K)
+     A          R TTL1
+     A                                      SKIPB(027)
+     A*           OM5DIS    R            100REFFLD(NETOM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*           OM5AMT    R            100REFFLD(NETOM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*                                     SPACEB(002)
+     A                                    16'('
+     A            SNUM$         65A       18
+     A                                    84')'
+     A*           OM5VAT    R            100REFFLD(NETOM5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*                                     SPACEB(002)
+     A            OM5TOT    R             95REFFLD(NETOM5 GMKKREF)
+     A                                      EDTCDE(2)
+     A*                                     SPACEB(002)
+     A*           SNUM$         65A       14

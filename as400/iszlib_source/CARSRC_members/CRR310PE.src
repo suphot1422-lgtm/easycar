@@ -1,0 +1,124 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'System       - CRR310'
+     A                                    82'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   192PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    72'Listing Daily Issue Invoice From -
+     A                                      Service Centre'
+     A                                   177'Proc.Date'
+     A                                   188DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    79'For Period Of'
+     A            ODTFRM         6  0     94EDTWRD('  /  /  ')
+     A                                   103'-'
+     A            ODTTO          6  0    105EDTWRD('  /  /  ')
+     A                                   177'Time'
+     A                                   188TIME
+     A                                      SPACEA(001)
+     A                                     1'Company      -'
+     A            CMPSEV    R             16
+     A            CMPENM        40   O    20
+     A                                    62'Branch '
+     A            BRNSEV    R             70
+     A            BRNENM        40   O    74
+     A                                      SPACEA(001)
+     A                                     1'<-- Document -->'
+     A                                   107'<---------------------------------'
+     A                                   141'-- Service Centre ----------------'
+     A                                   175'-------------------->'
+     A                                      SPACEA(001)
+     A                                     1'Doc.No. '
+     A                                    10'Date'
+     A                                    17'Ord.No.'
+     A                                    27'Cust.Name'
+     A                                    51'Product Name'
+     A                                    73'Engine No.'
+     A                                    91'Chassis No.'
+     A                                   110'Inv.No.'
+     A                                   123'Date'
+     A                                   132'Total Amt.'
+     A                                   148'Description'
+     A                                   168'Sales Amt.'
+     A                                   184'Cost Amt.'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ---------------------'
+     A                                      SPACEA(001)
+     A          R EDTL
+     A            SEVDNO         6  0O     1
+     A            SEVIDT         6  0O     8EDTWRD('  /  /  ')
+     A            SEVRDN         6  0O    17
+     A            CUSENM        20   O    24
+     A            PRDENM        25   O    45
+     A            STYSEV    R        O    71
+     A            SERSEV    R        O    87
+     A            SEVINV        12   O   108
+     A            SEVVDT         6  0O   121EDTWRD('  /  /  ')
+     A            SEVSPA        11  2O   130EDTWRD('   ,   ,   .  ')
+     A            DES@          20A  O   145
+     A            SALAMT        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            CSTAMT        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R EDTL1
+     A            SEVSPA        11  2O   130EDTWRD('   ,   ,   .  ')
+     A            DES@          20A  O   145
+     A            SALAMT        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            CSTAMT        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R EDTL2
+     A            DES@          20A  O   145
+     A            SALAMT        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            CSTAMT        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R ELINE
+     A                                   165'-------------------------------'
+     A                                      SPACEA(001)
+     A          R ETOT
+     A                                   124'Total By Engine '
+     A            SERCDE        20   O   145
+     A            GRASAL        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            GRACST        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   165'==============================='
+     A                                      SPACEA(001)
+     A*         R ETPD
+     A*                                  124'Total By Product'
+     A*           PRDCDE        20   O   145
+     A*           GPDSAL        11  2O   166EDTWRD('   ,   ,   .  -')
+     A*           GPDCST        11  2O   181EDTWRD('   ,   ,   .  -')
+     A*                                     SPACEA(001)
+     A*                                  165'==============================='
+     A*                                     SPACEA(001)
+     A          R ETBN
+     A                                   124'Total By Branch'
+     A            BRNCDE         2   O   145
+     A            GBASAL        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            GBACST        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   165'==============================='
+     A                                      SPACEA(001)
+     A          R ETCM
+     A                                   124'Total By Company'
+     A            CMPCDE         2   O   145
+     A            GCASAL        11  2O   166EDTWRD('   ,   ,   .  -')
+     A            GCACST        11  2O   181EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   165'==============================='
+     A                                      SPACEA(001)
+     A          R EEND
+     A                                      SPACEA(002)
+     A                                     1'*** End Of Report'

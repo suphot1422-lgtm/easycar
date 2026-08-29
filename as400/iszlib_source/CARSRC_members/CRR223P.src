@@ -1,0 +1,49 @@
+     A                                      REF(GMKKREF)
+     A          R HDT1
+     A                                    72'๒รฮไร๏ฉ็ย๐ภย'
+     A                                      SKIPB(002)
+     A            DNORT4    R             86
+     A                                      SPACEB(002)
+     A            IDTDMY         6  0     86
+     A                                      EDTWRD('  /  /  ')
+     A                                      SPACEB(002)
+     A            CONTNO         6  0     86
+     A                                      SPACEB(002)
+     A            FLNAME        50A       24
+     A                                      SPACEB(002)
+     A            PRDNME        40A       86
+     A            PSADR1    R             24REFFLD(DA1MAS GMKKREF)
+     A                                      SPACEB(001)
+     A            PSADR2        50A       24
+     A                                      SPACEB(001)
+     A            MCHNNO    R             86REFFLD(STYOT5 GMKKREF)
+     A                                    24'๑ภฮ.'
+     A                                      SPACEB(001)
+     A            PSTELP    R             30REFFLD(DTLMAS GMKKREF)
+     A            CASENO    R             86REFFLD(SEROT5 GMKKREF)
+     A*
+     A            READR1    R             24REFFLD(RA1MAS GMKKREF)
+     A                                      SPACEB(001)
+     A            REGCAR        20A       86
+     A            RSADR2        50A       24
+     A                                      SPACEB(001)
+     A                                    24'๑ภฮ.'
+     A                                      SPACEB(001)
+     A            RSTELP    R             30REFFLD(RTLMAS GMKKREF)
+     A                                      SPACEA(003)
+     A          R DTL1
+     A                                      SPACEB(001)
+     A            TYPRT4    R             11
+     A            TYPNAM        35A       14
+     A*                                   14'ฮไร๏ฉ็ยซูฉ'
+     A            RT4AMT        11  2     92EDTCDE(K)
+     A          R TTL1
+     A                                      SKIPB(026)
+     A                                    16'('
+     A            SNUM$         65A       18
+     A                                    84')'
+     A            TAM           11  2     92EDTCDE(K)
+     A            PAYTP         10A       16
+     A                                      SPACEB(002)
+     A            NOTE$         60A       16
+     A                                      SPACEB(002)

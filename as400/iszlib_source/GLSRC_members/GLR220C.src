@@ -1,0 +1,218 @@
+  GLR220C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR220S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YAR#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PRD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&DOC#)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(GLR220)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR22001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &STDT (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDDT (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA DTAARA(*LDA (1 6))   VALUE(&STDT)
+            CHGDTAARA DTAARA(*LDA (7 12))  VALUE(&EDDT)
+            CHGDTAARA  DTAARA(*LDA (13 14)) VALUE(&PRD#)
+            CHGDTAARA  DTAARA(*LDA (15 16)) VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (17 18)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (19 20)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (21 21)) VALUE(&SELECT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  /*  */
+            IF        COND(&DOC# = '   ') THEN(DO)
+            IF        COND(&CMP# = ' ') THEN(DO)
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+                      OPNQRYF FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                      *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' ||  +
+                      &PRD#)  KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *LE ' || &EDDT) +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&STDT *NE '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+                      OPNQRYF FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                      *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' ||  +
+                      &PRD# || ' *AND DDTGT1 *GE ' || &STDT)  KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *GE ' || &STDT || +
+                          ' *AND DDTGT1 *LE ' || &EDDT) KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR220
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKGT153)
+                      DLTOVR   FILE(GSKGT153)
+                      ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                      *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' ||  +
+                      &PRD# || ' *AND CMPGT1 *EQ ' ||  +
+                      '"' || &CMP# || '"' ) KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND  DDTGT1 *LE ' || &EDDT || +
+                          ' *AND CMPGT1 *EQ ' || '"' || &CMP# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&STDT *NE '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND  DDTGT1 *GE ' || &STDT || +
+                          ' *AND CMPGT1 *EQ ' || '"' || &CMP# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND  DDTGT1 *GE ' || &STDT || +
+                          ' *AND DDTGT1 *LE ' || &EDDT || ' *AND +
+                          CMPGT1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR220
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKGT153)
+                      DLTOVR   FILE(GSKGT153)
+                      ENDDO
+            ENDDO
+     /*    */
+            IF        COND(&DOC# *NE '   ') THEN(DO)
+            IF        COND(&CMP# = ' ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                      *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' ||  +
+                      &PRD# || ' *AND DCDGT1 *EQ ' || +
+                      '"' || &DOC# || '"') +
+                      KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *LE ' || &EDDT || +
+                          ' *AND DCDGT1 *EQ ' || '"' || &DOC# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&STDT *NE '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *GE ' || &STDT || +
+                          ' *AND DCDGT1 *EQ ' || '"' || &DOC# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *GE ' || &STDT || +
+                          ' *AND DDTGT1 *LE ' || &EDDT || ' *AND +
+                          DCDGT1 *EQ ' || '"' || &DOC# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR220
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKGT153)
+                      DLTOVR   FILE(GSKGT153)
+                      ENDDO
+   /*   */
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(GSKGT153)  SHARE(*YES)
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                      *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' ||  +
+                      &PRD# || ' *AND CMPGT1 *EQ ' ||  +
+                      '"' || &CMP# || '"' || ' *AND DCDGT1 *EQ ' || +
+                      '"' || &DOC# || '"') +
+                      KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *LE ' || &EDDT || +
+                          ' *AND CMPGT1 *EQ ' || '"' || &CMP# || +
+                          '"' || ' *AND DCDGT1 *EQ ' || '"' || +
+                          &DOC# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&STDT *NE '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *GE ' || &STDT || +
+                          ' *AND CMPGT1 *EQ ' || '"' || &CMP# || +
+                          '"' || ' *AND DCDGT1 *EQ ' || '"' || +
+                          &DOC# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGT153)) OPTION(*ALL) QRYSLT('YARGT1 +
+                          *EQ ' || &YAR# || ' *AND PRDGT1 *EQ ' || +
+                          &PRD# || ' *AND DDTGT1 *GE ' || &STDT || +
+                          ' *AND DDTGT1 *LE ' || &EDDT || ' *AND +
+                          CMPGT1 *EQ ' || '"' || &CMP# || '"' || ' +
+                          *AND DCDGT1 *EQ ' || '"' || &DOC# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR220
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKGT153)
+                      DLTOVR   FILE(GSKGT153)
+                      ENDDO
+            ENDDO
+  EXIT:     ENDPGM

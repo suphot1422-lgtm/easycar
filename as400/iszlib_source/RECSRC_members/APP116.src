@@ -1,0 +1,15 @@
+     H DFTNAME(APP116)
+     FBIKPW353  UP   E           K DISK
+     IRPW3          01
+     I                                          CMPPW3        L5
+     I                                          BRNPW3        L4
+     I                                          YARPW3        L3
+     I                                          CYMPW3        L2
+     I                                          VNOPW3        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L1              Z-ADD     0             PW3RK1            4 0
+     C     PW3RK1        ADD       1             PW3RK1
+     C                   Z-ADD     PW3RK1        RK1PW3
+     C                   UPDATE    RPW3

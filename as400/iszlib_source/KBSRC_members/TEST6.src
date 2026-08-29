@@ -1,0 +1,30 @@
+     H                                                                    TEST6
+     FBIKRT6  UP  E           K        DISK
+     I            DS
+     I                                        1  60 NARRT6
+     I                                        1  11 NAR#01
+     I                                       13  16 NAR#02
+     I                                       18  27 NAR#03
+     I                                       29  29 NAR#04
+     I                                       31  36 SDA#E5
+     I                                       38  38 NAR#05
+     I            DS
+     I                                        1  60 NARR@
+     I                                        1  11 NAR@01
+     I                                       13  16 NAR@02
+     I                                       18  18 NAR@04
+     I                                       20  25 SDATE5
+     I                                       27  27 NAR@05
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARRT6    IFGE 17                         <----+
+     C           DCDRT6    ANDEQ'171'                           |
+     C                     MOVELNAR#01    NAR@01                |
+     C                     MOVELNAR#02    NAR@02                |
+     C                     MOVELNAR#04    NAR@04                |
+     C                     MOVELSDA#E5    SDATE5                |
+     C                     MOVELNAR#05    NAR@05                |
+     C                     MOVELNARR@     NARRT6                |
+     C                     UPDATRRT6                            |
+     C                     END                             <----+

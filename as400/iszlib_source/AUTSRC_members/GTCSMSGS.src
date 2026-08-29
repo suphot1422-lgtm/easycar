@@ -1,0 +1,38 @@
+     A                                      DSPSIZ(*DS3)
+     A                                      INDARA
+     A                                      PRINT
+     A                                      CF03(03 'Exit')
+     A                                      CF12(12 'cancel')
+     A          R MSGSYS
+     A                                      ALARM
+     A                                      FRCDTA
+     A                                      OVERLAY
+     A                                      CLRL(3)
+     A                                 20  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(HI UL)
+     A                                 21  2'** Error Code ** ====>'
+     A                                      DSPATR(HI)
+     A            MSGID          7   O 21 26DSPATR(HI BL)
+     A                                 21 35'Status :'
+     A            MSGSTS         1   O 21 45DSPATR(HI BL)
+     A                                 21 48'(Error Found กฮ์บๅซป Error Code)'
+     A                                      DSPATR(HI)
+     A                                 22  2'** Error Message ** =>'
+     A                                      DSPATR(HI)
+     A            MSGERR        54   O 22 26MSGID(&MSGID     QCPFMSG)
+     A                                      DSPATR(HI)
+     A          R ACPCFM
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A            CFM            1A  B 23  2
+     A          R DSPMSG
+     A  99                                  ALARM
+     A                                      CLRL(1)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A            MSG           78A  O 24  2DSPATR(HI)

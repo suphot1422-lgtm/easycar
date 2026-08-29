@@ -1,0 +1,872 @@
+* ISZLIB/APSRC(APQ111S) — READ ONLY via FTP
+* Lines: 869
+
+     A*%%TS  SD  19951026  150512  SUPHOT      REL-V2R2M0  5738-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R SCRN01
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Inquiry A/P Information By Vendor-
+     A                                       '
+     A                                      DSPATR(RI)
+     A                                  1 74'APQ110'
+     A                                      DSPATR(HI)
+     A          R SCRDA01                   SFL
+     A            VDTNM$        30A  O  5  2DSPATR(HI)
+     A            VDADR$        30A  O  5 34DSPATR(HI)
+     A            VDTP$          2A  O  5 65DSPATR(HI)
+     A            CNTPS$         4A  O  5 69DSPATR(HI)
+     A            VDNO$          5A  O  5 75DSPATR(HI)
+     A          R SCRCT01                   SFLCTL(SCRDA01)
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'                                  -
+     A                                                     F1 - Search Name    -
+     A                                               '
+     A                                      DSPATR(HI)
+     A                                  3  2'                                  -
+     A                                                                   Vd. Cn-
+     A                                      t.  Vend.'
+     A                                  4  2'       Vendor Thai Name           -
+     A                                          Address Thai Name        Tp. Ps-
+     A                                      n.  Code '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R CLR0518
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(14)
+     A            BEGCLR        79A  O  5  2
+     A            ENDCLR        79A  O 18  2
+     A          R SCRDA02                   SFL
+     A            ACCT1$         4A  O  5  2DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            PONO$          6Y 0O  5  7DSPATR(HI)
+     A  42                                  DSPATR(ND)
+     A            PODTE$         6Y 0O  5 14DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  42                                  DSPATR(ND)
+     A            VDNO$$         4A  O  5 23DSPATR(HI)
+     A  42                                  DSPATR(ND)
+     A            SERNO$         8A  O  5 28DSPATR(HI)
+     A  42                                  DSPATR(ND)
+     A            PRDCD$        19A  O  5 37DSPATR(HI)
+     A            POQT1$         6Y 0O  5 57EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            POQT2$         4Y 0O  5 64EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            POBL1$         6Y 0O  5 69EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            POBL2$         4Y 0O  5 76EDTCDE(4)
+     A                                      DSPATR(HI)
+     A          R SCRCT02                   SFLCTL(SCRDA02)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'                                  -
+     A                                                     F2 - P.O. Outstandin-
+     A                                      g        '
+     A                                      DSPATR(HI)
+     A                                  3  2'Acct<---- P.O. ----->Vend.  Serial-
+     A                                       <--- Prod.Code ---><--- Qty.---><--
+     A                                      Balance->'
+     A                                  4  2'Type   No.    Date   Code     No. -
+     A                                       Cl Mat Color Wgt Wd   #1    #2    -
+     A                                      #1    #2 '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA03                   SFL
+     A            ACCT1$         4A  O  5  2DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            DOCCD$         3A  O  5  7DSPATR(HI)
+     A  44                                  DSPATR(ND)
+     A            DOCPO$         6A  O  5 11DSPATR(HI)
+     A  44                                  DSPATR(ND)
+     A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  44                                  DSPATR(ND)
+     A            SERNO$         8A  O  5 27DSPATR(HI)
+     A  43 47                               DSPATR(ND)
+     A            PRDCD$        19A  O  5 36DSPATR(HI)
+     A  43 45                               DSPATR(ND)
+     A            POQT1$         6Y 0O  5 56DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A  46                                  DSPATR(ND)
+     A            POQT2$         4Y 0O  5 63DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A  46                                  DSPATR(ND)
+     A            BLQT1$         6Y 0O  5 68
+     A                                      EDTCDE(M)
+     A  46                                  DSPATR(ND)
+     A  40                                  DSPATR(UL)
+     A            BLQT2$         4Y 0O  5 76
+     A                                      EDTCDE(M)
+     A  46                                  DSPATR(ND)
+     A  40                                  DSPATR(UL)
+     A          R SCRCT03                   SFLCTL(SCRDA03)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'                                  -
+     A                                                     F3 - P.O Statement  -
+     A                                               '
+     A                                      DSPATR(HI)
+     A                                  3  2'Acct<---- Document -----> Serial <-
+     A                                      --- Prod.Code ---->< Quantity ><- B-
+     A                                      alance ->'
+     A                                  4  2'Type Cde   No.    Date     No.    -
+     A                                      Cl Mat Color Wgt Wd   #1    #2    #-
+     A                                      1     #2 '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRN02
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                  2  2'                                  -
+     A                                                     F5 - A/P Fix Informa-
+     A                                      tion     '
+     A                                      DSPATR(HI)
+     A                                  5  2'Vendor Code'
+     A            VDNO$          5A  O  5 14DSPATR(HI)
+     A            VDNM3$        30A  O  5 21DSPATR(HI)
+     A                                  4 55'Record Activity'
+     A            RECAT$         1A  O  4 72DSPATR(HI)
+     A                                  4 75'(A,I)'
+     A                                  6  2'Address'
+     A            ADRD1$        30A  O  6 14DSPATR(HI)
+     A            ADRD2$        30A  O  6 46DSPATR(HI)
+     A                                  7  2'Zip Code'
+     A            ZIPCD$         5A  O  7 14DSPATR(HI)
+     A                                  9 14'Region Code'
+     A            REGCD$         1A  O  9 43DSPATR(HI)
+     A            REGNM$        25A  O  9 45DSPATR(HI)
+     A                                 10 14'Area Code'
+     A            ARACD$         1A  O 10 43DSPATR(HI)
+     A            ARANM$        25A  O 10 45DSPATR(HI)
+     A                                 11 14'Sup-Area Code'
+     A            SARCD$         1A  O 11 43DSPATR(HI)
+     A            SARNM$        25A  O 11 45DSPATR(HI)
+     A                                 12 14'Amphur/ChangWat/Country'
+     A            AWCCD$         2A  O 12 42DSPATR(HI)
+     A            AWCNM$        25A  O 12 45DSPATR(HI)
+     A                                 13 14'Vendor Type'
+     A            VDTYP$         2A  O 13 42DSPATR(HI)
+     A            VTPNM$        25A  O 13 45DSPATR(HI)
+     A                                 14 14'Contact Person Code'
+     A            CNTPS$         4A  O 14 40DSPATR(HI)
+     A            CPSNM$        25A  O 14 45DSPATR(HI)
+     A                                 15 14'Order Type'
+     A            ODTYP$         1A  O 15 43DSPATR(HI)
+     A                                 15 45'(P-Phone,T-Telex,S-Saleman,L-Lette-
+     A                                      r)'
+     A                                      DSPATR(HI)
+     A                                 16 14'Start Date'
+     A            STDTE$         6Y 0O 16 36DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A          R SCRDA04                   SFL
+     A            ACCT1$         4A  O  5  2DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            DOCCD$         3A  O  5  7DSPATR(HI)
+     A            DOCNO$         6Y 0O  5 11DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            POLC$          6Y 0O  5 27DSPATR(HI)
+     A                                      EDTCDE(Z)
+     A            PTYP$          1A  O  5 34DSPATR(HI)
+     A            BNKCD$         3A  O  5 36DSPATR(HI)
+     A            CHQNO$         8A  O  5 40DSPATR(HI)
+     A            DUEDT$         6Y 0O  5 49DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            DRAMT$         8Y 2O  5 58DSPATR(HI)
+     A                                      EDTCDE(K)
+     A            BLAMT$         8Y 2O  5 70DSPATR(HI)
+     A                                      EDTCDE(K)
+     A          R SCRCT04                   SFLCTL(SCRDA04)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Vendor Code'
+     A            VDNO$          5A  O  2 14DSPATR(HI)
+     A            VDNME$        30A  O  2 21DSPATR(HI)
+     A                                  3  2'Acct<---- Document -----> P.O. <---
+     A                                      - Cheque --->  Due                 -
+     A                                               '
+     A                                  2 60'F6 - A/P Outstanding'
+     A                                      DSPATR(HI)
+     A                                  4  2'Type Cde   No.    Date     No.  T -
+     A                                      Bank  No.      Date     Dr./Cr.    -
+     A                                      Balance  '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA05                   SFL
+     A            ACCT1$         4A  O  5  2DSPATR(HI)
+     A            DOCCD$         3A  O  5  7DSPATR(HI)
+     A            DOCNO$         6Y 0O  5 11DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            POLC$          6Y 0O  5 27DSPATR(HI)
+     A                                      EDTCDE(Z)
+     A            PTYP$          1A  O  5 34DSPATR(HI)
+     A            BNKCD$         3A  O  5 36DSPATR(HI)
+     A            CHQNO$         8A  O  5 40DSPATR(HI)
+     A            DUEDT$         6Y 0O  5 49DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            DCRAT$         8Y 2O  5 58DSPATR(HI)
+     A                                      EDTWRD('   ,   .  -')
+     A            BLAMT$         8Y 2O  5 70
+     A  40                                  DSPATR(UL)
+     A                                      EDTWRD('   ,   .  -')
+     A          R SCRCT05                   SFLCTL(SCRDA05)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Vendor Code'
+     A            VDNO$          5A  O  2 14DSPATR(HI)
+     A            VDNM3$        30A  O  2 21DSPATR(HI)
+     A                                  3  2'Acct<---- Document -----> P.O. <---
+     A                                      - Cheque --->  Due                 -
+     A                                               '
+     A                                  2 62'F7 - A/P Statement'
+     A                                      DSPATR(HI)
+     A                                  4  2'Type Cde.  No.    Date     No.  T -
+     A                                      Bank  NO.      Date     Dr./Cr.    -
+     A                                      Balance  '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRN03
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                  2 64'F8 - A/P Summary'
+     A                                      DSPATR(HI)
+     A                                  3  2'Vendor Code'
+     A            VDNO$          5A  O  3 15DSPATR(HI)
+     A            VDNME$        30A  O  3 22DSPATR(HI)
+     A                                  3 60'Account Type'
+     A            ACCT2$         5A  O  3 75DSPATR(HI)
+     A                                  5  2'Balance Forward Receipt Voucher'
+     A            BLRCV$        11Y 2O  5 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  6 15'M.T.D. Receipt Voucher'
+     A            MTDRC$        11Y 2O  6 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  7 15'M.T.D. Payment'
+     A            MTDPA$        11Y 2O  7 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  8 15'M.T.D. Debit Note'
+     A            MTDDE$        11Y 2O  8 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  9 15'M.T.D. Credit Note'
+     A            MTDCR$        11Y 2O  9 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 10 15'M.T.D. Adjustment'
+     A            MTDAJ$        11Y 2O 10 45DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 11  2'Post Date Cheque Balance'
+     A            PDCBL$        11Y 2O 11 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 12  2'Unclear Cheque Balance'
+     A            UNCBL$        11Y 2O 12 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 13  2'Cheque Return Balance'
+     A            RTCBL$        11Y 2O 13 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 14  2'Advance Debit Note'
+     A            ADVDE$        11Y 2O 14 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 15  2'Advance Credit Note'
+     A            ADVCR$        11Y 2O 15 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 16  2'Advance Payment Balance'
+     A            ADVPA$        11Y 2O 16 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 17  2'Y.T.D. Purchasing Order'
+     A            YTDPO$        11Y 2O 17 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 18  2'Y.T.D. Payment'
+     A            YTDPA$        11Y 2O 18 61DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A          R SCRN04
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                  2 62'F9 - Age By Vendor'
+     A                                      DSPATR(HI)
+     A                                  3  2'Vendor'
+     A                                  3  9'Code'
+     A            VDNO$          5A  O  3 15DSPATR(HI)
+     A            VDNME$        30A  O  3 22DSPATR(HI)
+     A                                  3 61'Account Type'
+     A            ACCT2$         5A  O  3 75DSPATR(HI)
+     A                                  5 20'Age In Days'
+     A                                  5 44'Not Yet Due'
+     A                                  5 62'Over Due'
+     A                                  7 25'-'
+     A            RDAY1$         3Y 0O  7 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RDAY2$         3Y 0O  7 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RNYD1$        11Y 2O  7 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            ROVD1$        11Y 2O  7 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  8 25'-'
+     A            RDAY3$         3Y 0O  8 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RDAY4$         3Y 0O  8 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RNYD2$        11Y 2O  8 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            ROVD2$        11Y 2O  8 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                  9  2'Receipt Voucher'
+     A                                  9 25'-'
+     A            RDAY5$         3Y 0O  9 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RDAY6$         3Y 0O  9 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RNYD3$        11Y 2O  9 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            ROVD3$        11Y 2O  9 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 10 21'Over'
+     A                                      DSPATR(HI)
+     A            RDAY7$         3Y 0O 10 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RNYD4$        11Y 2O 10 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            ROVD4$        11Y 2O 10 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 11 17'*** Total ***'
+     A            RNYD5$        11Y 2O 11 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            ROVD5$        11Y 2O 11 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 13 25'-'
+     A            CDAY1$         3Y 0O 13 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CDAY2$         3Y 0O 13 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CNYD1$        11Y 2O 13 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            COVD1$        11Y 2O 13 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 14 25'-'
+     A            CDAY3$         3Y 0O 14 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CDAY4$         3Y 0O 14 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CNYD2$        11Y 2O 14 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            COVD2$        11Y 2O 14 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 15  2'Cheque'
+     A                                 15 25'-'
+     A            CDAY5$         3Y 0O 15 21DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CDAY6$         3Y 0O 15 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CNYD3$        11Y 2O 15 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            COVD3$        11Y 2O 15 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 16 21'Over'
+     A                                      DSPATR(HI)
+     A            CDAY7$         3Y 0O 16 27DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            CNYD4$        11Y 2O 16 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            COVD4$        11Y 2O 16 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 17 17'*** Total ***'
+     A            CNYD5$        11Y 2O 17 43DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            COVD5$        11Y 2O 17 59DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A          R SCRDA06                   SFL
+     A            DUEDT$         6Y 0O  5  2DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  41                                  DSPATR(ND)
+     A            PRC$           1A  O  5 12DSPATR(HI)
+     A            STS$           1A  O  5 14DSPATR(HI)
+     A            PT$            1A  O  5 16DSPATR(HI)
+     A            BNKCD$         3A  O  5 19DSPATR(HI)
+     A            CHQNO$         8A  O  5 23DSPATR(HI)
+     A            DOCCD$         3A  O  5 32DSPATR(HI)
+     A            DOCNO$         6Y 0O  5 37DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A            DOCDT$         6Y 0O  5 45DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            ACCT1$         4A  O  5 55DSPATR(HI)
+     A            VDNO$          5A  O  5 61DSPATR(HI)
+     A            CHQAT$         9Y 2O  5 68DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   .  ')
+     A          R SCRCT06                   SFLCTL(SCRDA06)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  3  2'  Due   <------ Cheque ------><----
+     A                                      -- Document -----> Acct.  Vend.    -
+     A                                      Cheque   '
+     A                                  2 58'F11 - Cheq.By Due Date'
+     A                                      DSPATR(HI)
+     A                                  4  2'  Date    P S P  Bank  No.    Cde.-
+     A                                         No.     Date    Type   Code     -
+     A                                      Amount   '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRN05
+     A*%%TS  SD  19951026  150512  SUPHOT      REL-V2R2M0  5738-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'SEARCH NAME')
+     A                                      CF02(02 'PO.OUTSTAND')
+     A                                      CF03(03 'PO.STATEMENT')
+     A                                      CF04(04 'PO.SERIAL')
+     A                                      CF05(05 'A/P FIX INFOR')
+     A                                      CF06(06 'A/P OUTSTAND')
+     A                                      CF07(07 'A/P STATEMENT')
+     A                                      CF08(08 'A/P SUMMARY')
+     A                                      CF09(09 'AGED/VENDOR')
+     A                                      CF10(10 'REFRESH')
+     A                                      CF11(11 'CHQ./DUE DATE')
+     A                                      CF12(12 'EXIT')
+     A                                      HELP(28 'HELP')
+     A                                 20 64'|Order No'
+     A                                      DSPATR(HI)
+     A                                 21 52'|Vendor/Acct'
+     A                                      DSPATR(HI)
+     A                                 22 52'|Date/Month'
+     A                                      DSPATR(HI)
+     A                                 23 73'/'
+     A            ORDER#         6Y 0B 20 74
+     A  61                                  DSPATR(PC)
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A            VDNO#          4A  B 21 68
+     A  62                                  DSPATR(PC)
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 73'/'
+     A            ACCT#          4A  B 21 76
+     A  63                                  DSPATR(PC)
+     A  63                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DATE#          6Y 0B 22 64EDTWRD('  /  /  ')
+     A  64                                  DSPATR(PC)
+     A  64                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22 73'/'
+     A            PERIO#         2Y 0B 22 78EDTWRD('  ')
+     A  65                                  DSPATR(PC)
+     A  65                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23 52'|Serl./Seah'
+     A                                      DSPATR(HI)
+     A            SERNO#         8A  B 23 64
+     A  67                                  DSPATR(PC)
+     A  67                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            NAME#          5A  B 23 75
+     A  66                                  DSPATR(PC)
+     A  66                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20  1'F1'
+     A                                      DSPATR(HI)
+     A                                 20  4'Search Name'
+     A                                 21  1'F2'
+     A                                      DSPATR(HI)
+     A                                 21  4'PO.Outstand'
+     A                                 22  1'F3'
+     A                                      DSPATR(HI)
+     A                                 22  4'PO.Statement'
+     A                                 23  1'F4'
+     A                                      DSPATR(HI)
+     A                                 23  4'PO./Serial'
+     A                                 20 17'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 21'A/P Fix Infor'
+     A                                 21 17'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 21'A/P Outstand'
+     A                                 22 17'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 21'A/P Statement'
+     A                                 23 17'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 21'A/P Summary'
+     A                                 20 35'|F9'
+     A                                      DSPATR(HI)
+     A                                 20 40'Aged/Vendor'
+     A                                 21 35'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 40'Refresh'
+     A                                 22 35'|F11'
+     A                                      DSPATR(HI)
+     A                                 22 40'Chq/Due Dat'
+     A                                 23 35'|F12'
+     A                                      DSPATR(HI)
+     A                                 23 40'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 20 52'|Help'
+     A                                      DSPATR(HI)
+     A                                 20 58'Guide'
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R SCRN06
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      ROLLUP(91)
+     A                                      ROLLDOWN(92)
+     A                                      CF01(01 'SEARCH NAME')
+     A                                      CF02(02 'PO.OUTSTAND')
+     A                                      CF03(03 'PO.STATEMENT')
+     A                                      CF04(04 'PO.SERIAL')
+     A                                      CF05(05 'A/P FIX INFOR')
+     A                                      CF06(06 'A/P OUTSTAND')
+     A                                      CF07(07 'A/P STATEMENT')
+     A                                      CF08(08 'A/P SUMMARY')
+     A                                      CF09(09 'AGED/VENDOR')
+     A                                      CF10(10 'REFRESH')
+     A                                      CF11(11 'CHQ./DUE DATE')
+     A                                      CF12(12 'EXIT')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 20 52'|Order No.'
+     A                                      DSPATR(HI)
+     A                                 21 52'|Vendor/Acct'
+     A                                      DSPATR(HI)
+     A                                 22 52'|Date/Month'
+     A                                      DSPATR(HI)
+     A                                 23 73'/'
+     A            ORDER#         6Y 0B 20 66DSPATR(HI)
+     A  61                                  DSPATR(PC)
+     A  61                                  DSPATR(RI)
+     A            VDNO#          4A  B 21 68DSPATR(HI)
+     A  62                                  DSPATR(PC)
+     A  62                                  DSPATR(RI)
+     A                                 21 73'/'
+     A            ACCT#          4A  B 21 76DSPATR(HI)
+     A  63                                  DSPATR(PC)
+     A  63                                  DSPATR(RI)
+     A            DATE#          6Y 0B 22 64DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  64                                  DSPATR(PC)
+     A  64                                  DSPATR(RI)
+     A                                 22 73'/'
+     A            PERIO#         2Y 0B 22 78DSPATR(HI)
+     A                                      EDTWRD('  ')
+     A  65                                  DSPATR(PC)
+     A  65                                  DSPATR(RI)
+     A            NAME#          5A  B 23 75DSPATR(HI)
+     A  66                                  DSPATR(PC)
+     A  66                                  DSPATR(RI)
+     A            SERNO#         8A  B 23 64DSPATR(HI)
+     A  67                                  DSPATR(PC)
+     A  67                                  DSPATR(RI)
+     A                                 23 52'|Serl./Seah'
+     A                                      DSPATR(HI)
+     A                                 20  1'F1'
+     A                                      DSPATR(HI)
+     A                                 20  4'Search Name'
+     A                                 21  1'F2'
+     A                                      DSPATR(HI)
+     A                                 21  4'PO.Outstand'
+     A                                 22  1'F3'
+     A                                      DSPATR(HI)
+     A                                 22  4'PO.Statement'
+     A                                 23  1'F4'
+     A                                      DSPATR(HI)
+     A                                 23  4'PO./Serial'
+     A                                 20 17'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 21'A/P Fix Infor'
+     A                                 21 17'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 21'A/P Outstand'
+     A                                 22 17'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 21'A/P Statement'
+     A                                 23 17'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 21'A/P Summary'
+     A                                 20 35'|F9'
+     A                                      DSPATR(HI)
+     A                                 20 40'Aged/Vendor'
+     A                                 21 35'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 40'Refresh'
+     A                                 22 35'|F11'
+     A                                      DSPATR(HI)
+     A                                 22 40'Chq/Due Dat'
+     A                                 23 35'|F12'
+     A                                      DSPATR(HI)
+     A                                 23 40'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN07
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'SEARCH NAME')
+     A                                      CF02(02 'PO.OUTSTAND')
+     A                                      CF03(03 'PO.STATEMENT')
+     A                                      CF04(04 'PO.SERIAL')
+     A                                      CF05(05 'A/P FIX INFOR')
+     A                                      CF06(06 'A/P OUTSTAND')
+     A                                      CF07(07 'A/P STATEMENT')
+     A                                      CF08(08 'A/P SUMMARY')
+     A                                      CF09(09 'AGED/VENDOR')
+     A                                      CF10(10 'REFRESH')
+     A                                      CF11(11 'CHQ./DUE DATE')
+     A                                      CF12(12 'EXIT')
+     A                                      ROLLDOWN(26 'PGUP')
+     A                                      ROLLUP(27 'PGDN')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                      DSPATR(HI)
+     A                                 20 52'|Order No.'
+     A                                      DSPATR(HI)
+     A                                 21 52'|Vendor/Acct'
+     A                                      DSPATR(HI)
+     A                                 22 52'|Date/Month'
+     A                                      DSPATR(HI)
+     A                                 23 73'/'
+     A            ORDER#         6Y 0B 20 66DSPATR(HI)
+     A  61                                  DSPATR(PC)
+     A  61                                  DSPATR(RI)
+     A            VDNO#          4A  B 21 68DSPATR(HI)
+     A  62                                  DSPATR(PC)
+     A  62                                  DSPATR(RI)
+     A                                 21 73'/'
+     A            ACCT#          4A  B 21 76DSPATR(HI)
+     A  63                                  DSPATR(PC)
+     A  63                                  DSPATR(RI)
+     A            DATE#          6Y 0B 22 64DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  64                                  DSPATR(PC)
+     A  64                                  DSPATR(RI)
+     A                                 22 73'/'
+     A            PERIO#         2Y 0B 22 78DSPATR(HI)
+     A                                      EDTWRD('  ')
+     A  65                                  DSPATR(PC)
+     A  65                                  DSPATR(RI)
+     A                                 23 52'|Serl./Seah'
+     A                                      DSPATR(HI)
+     A            SERNO#         8A  B 23 64DSPATR(HI)
+     A  67                                  DSPATR(PC)
+     A  67                                  DSPATR(RI)
+     A            NAME#          5A  B 23 75DSPATR(HI)
+     A  66                                  DSPATR(PC)
+     A  66                                  DSPATR(RI)
+     A                                 20  1'F1'
+     A                                      DSPATR(HI)
+     A                                 20  4'Search Name'
+     A                                 21  1'F2'
+     A                                      DSPATR(HI)
+     A                                 21  4'PO.Outstand'
+     A                                 22  1'F3'
+     A                                      DSPATR(HI)
+     A                                 22  4'PO.Statement'
+     A                                 23  1'F4'
+     A                                      DSPATR(HI)
+     A                                 23  4'PO./Serial'
+     A                                 20 17'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 21'A/P Fix Infor'
+     A                                 21 17'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 21'A/P Outstand'
+     A                                 22 17'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 21'A/P Statement'
+     A                                 23 17'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 21'A/P Summary'
+     A                                 20 35'|F9'
+     A                                      DSPATR(HI)
+     A                                 20 40'Aged/Vendor'
+     A                                 21 35'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 40'Refresh'
+     A                                 22 35'|F11'
+     A                                      DSPATR(HI)
+     A                                 22 40'Chq/Due Dat'
+     A                                 23 35'|F12'
+     A                                      DSPATR(HI)
+     A                                 23 40'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRDA07                   SFL
+     A*%%TS  SD  19951026  145903  SUPHOT      REL-V2R2M0  5738-PW1
+     A            ACCT1$         4A  O  5  2DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            DOCCD$         3A  O  5  7DSPATR(HI)
+     A  44                                  DSPATR(ND)
+     A            DOCPO$         6A  O  5 11DSPATR(HI)
+     A  44                                  DSPATR(ND)
+     A            DOCDT$         6Y 0O  5 18DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A  44                                  DSPATR(ND)
+     A            VDNO$          5A  O  5 27DSPATR(HI)
+     A  43 47                               DSPATR(ND)
+     A            PRDCD$        19A  O  5 33DSPATR(HI)
+     A  43 45                               DSPATR(ND)
+     A            POQT1$         6Y 0O  5 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A  46                                  DSPATR(ND)
+     A            POQT2$         4Y 0O  5 62DSPATR(HI)
+     A                                      EDTCDE(4)
+     A  46                                  DSPATR(ND)
+     A            BLQT1$         6Y 0O  5 68
+     A                                      EDTCDE(2)
+     A  46                                  DSPATR(ND)
+     A  40                                  DSPATR(UL)
+     A            BLQT2$         4Y 0O  5 76
+     A                                      EDTCDE(4)
+     A  40                                  DSPATR(UL)
+     A  46                                  DSPATR(ND)
+     A          R SCRCT07                   SFLCTL(SCRDA07)
+     A*%%TS  SD  19951026  145903  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0014)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                  2 53'F4 - P.O Statement By Serial'
+     A                                      DSPATR(HI)
+     A                                  2  2'Serial No.'
+     A            SERNO$         8A  O  2 13DSPATR(HI)
+     A            SERNM$        30A  O  2 22DSPATR(HI)
+     A                                  3  2'Acct<---- Document ----->Vend.<----
+     A                                      - Prod.Code ----><-Quantity --><- B-
+     A                                      alance ->'
+     A                                  4  2'Type Cde   No.    Date   Code  Cl -
+     A                                      Mat Color Wgt Wd    #1     #2     #-
+     A                                      1     #2 '
+     A                                      DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(1)
+     A            MSGDSP        75A  O 24  2DSPATR(HI)
+     A          R DSPHLP
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(13)
+     A                                  5  6'+----------------------------------
+     A                                      ------------------------------------
+     A                                      -+'
+     A                                      DSPATR(HI)
+     A                                  6 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                  7 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 10 21'ฟ๙ๅผ๙ูฉกๅฮปํฃ๙ูหํะภไ๙ฉืหป๒ื๙กป Fun-
+     A                                      ction Key ๏ภ๘ๅยไ๙ย'
+     A                                 11 15' '
+     A                                 12 21'๐ผ๘ฟ๙ๅผ๙ูฉกๅฮปํฃ๙ูหํะรๅฉฮๅฬกๅฮ๏ภ๘ๅ-
+     A                                      ยไ๙ย ก๗๒ื๙ฤ๙ูยฃ๙ูหํะ'
+     A                                 14 21'ภ้๘ผ๙ูฉกๅฮปํ๏ฃ๙ๅ๓ฤป๙าฬ'
+     A                                 11 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                  9 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 17  6'+----------------------------------
+     A                                      ------------------------------------
+     A                                      -+'
+     A                                      DSPATR(HI)
+     A                                 10 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                  8 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 12 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 13 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                  8  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                  9  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 10  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 11  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 12  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 13  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                  7  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                  6  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 16  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 15  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 14  6'ฆ'
+     A                                      DSPATR(HI)
+     A                                 14 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 15 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                 16 76'ฆ'
+     A                                      DSPATR(HI)
+     A                                  7 26'Help Inquiry A/P Information'
+     A                                      DSPATR(HI)
+     A                                      DSPATR(UL)

@@ -1,0 +1,84 @@
+     H                                                                    TEST16
+     FBIKRT4  IP  E           K        DISK
+     FBIKYM1  UF  E           K        DISK                      A
+     I            DS
+     I                                        1  60 NARRT4
+     I                                        1   8 NAR#
+     I            DS
+     I                                        1  15 DNO#
+     I                                        1   3 WDNO0
+     I                                        4   7 WDNO1
+     I                                        8  13 WDNO2
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARRT4    IFEQ 23
+     C           CMPRT4    ANDEQ'88'                       <----+
+     C           DCDRT4    ANDEQ'171'                           |
+     C           CNORT4    ANDEQ'2994499'                       |
+     C           NAR#      ANDEQ'ฅ๘ๅะ๙ๅฉฮ'                      |
+     C           KYM1      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KVNO    5             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KRNO   15             |
+     C                     KFLD           KSEQ    30            |
+     C*                                                         |
+     C                     Z-ADDYARRT4    KYAR                  |
+     C                     MOVELCMPRT4    KCMP                  |
+     C                     MOVELBRNRT4    KBRN                  |
+     C                     MOVEL'99909'   KVNO                  |
+     C                     MOVEL'602'     KDCD                  |
+     C                     MOVELYARRT4    WDNO0                 |
+     C                     MOVE '/'       WDNO0                 |
+     C                     MOVEL'421-'    WDNO1                 |
+     C                     MOVE DNORT4    WDNO2                 |
+     C                     MOVELDNO#      KRNO                  |
+     C                     Z-ADD*ZEROS    KSEQ                  |
+     C                     SETOF                     58         |
+     C           KYM1      CHAINRYM1                 5858       |
+     C                     MOVE 'A'       STSYM1                |
+     C                     Z-ADDYARRT4    YARYM1                |
+     C                     MOVELCMPRT4    CMPYM1                |
+     C                     MOVELBRNRT4    BRNYM1                |
+     C                     MOVEL'99909'   VNOYM1                |
+     C                     MOVEL'602'     DCDYM1                |
+     C                     MOVELDNO#      DNOYM1                |
+     C                     MOVE *ZEROS    SEQYM1                |
+     C                     MOVE DEPRT4    DEPYM1                |
+     C                     Z-ADDIDTRT4    IDTYM1                |
+     C                     MOVE 'Y'       PRTYM1                |
+     C                     MOVE 'U'       PRCYM1                |
+     C                     MOVE 'D'       ATPYM1                |
+     C                     MOVE CYTRT4    CYTYM1                |
+     C                     Z-ADDCYRRT4    CYRYM1                |
+     C                     MOVE *BLANKS   REGYM1                |
+     C                     MOVE *BLANKS   AREYM1                |
+     C                     MOVE *BLANKS   SUBYM1                |
+     C                     MOVE *BLANKS   AMPYM1                |
+     C                     MOVE *BLANKS   VTPYM1                |
+     C                     MOVE *BLANKS   CPSYM1                |
+     C                     Z-ADD*ZEROS    CRTYM1                |
+     C                     MOVE 'N'       FLGYM1                |
+     C                     MOVEL*BLANKS   POYM1                 |
+     C                     Z-ADDDDTRT4    DDTYM1                |
+     C                     MOVEL'SUP'     ABBYM1                |
+     C*                                                         |
+     C                     Z-ADDAMTRT4    ACYYM1                |
+     C                     Z-ADDAMTRT4    BCYYM1                |
+     C                     Z-ADDAMTRT4    AVCYM1                |
+     C                     Z-ADDAMTRT4    BALYM1                |
+     C                     Z-ADDAMTRT4    AMTYM1                |
+     C                     Z-ADDAMTRT4    AVBYM1                |
+     C                     MOVEL*BLANKS   AP1YM1                |
+     C                     MOVELPINRT4    PINYM1                |
+     C                     MOVELBAKRT4    BNKYM1                |
+     C                     MOVELNOTRT4    NTEYM1                |
+     C                     MOVELNTYRT4    NTPYM1                |
+     C                     Z-ADDDDTRT4    CDTYM1                |
+     C*                                                         |
+     C   58                WRITERYM1                            |
+     C*                                                         |
+     C                     ENDIF                           <----+

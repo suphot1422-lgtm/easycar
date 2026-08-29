@@ -1,0 +1,46 @@
+  AUTM01C:  PGM       PARM(&STS &OBJNAME) /*  AUTM01 CL   */
+            DCLF      FILE(GMKKMSGS) RCDFMT(*ALL)
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            DCL       VAR(&CURRCD) TYPE(*DEC) LEN(10 0)
+            DCL       VAR(&DELRCD) TYPE(*DEC) LEN(10 0)
+  BEGIN:    CHKOBJ    OBJ(AUTM01) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('AUTM01    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(AUTM01)
+            RTVMBRD   FILE(BIKAUT) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+            IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(FINAL))
+            IF        COND(&DELRCD *LT 10) THEN(GOTO CMDLBL(FINAL))
+            CHGVAR    VAR(&MSG) VALUE('** กๆะไฉ Reorganize BIKAUT-FILE **')
+            SNDF      RCDFMT(DSPMSG)
+            RGZPFM    FILE(*CURLIB/BIKAUT)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      SNDF      RCDFMT(MSGSYS)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('๑ฤฮปกป..ENTER')
+                      SNDF      RCDFMT(DSPMSG)
+                      SNDRCVF   RCDFMT(ACPCFM) WAIT(*NO)
+                      WAIT
+                      MONMSG    MSGID(CPF0000)
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&MSGID)
+                      SNDF      RCDFMT(MSGSYS)
+                      RMVMSG    CLEAR(*ALL)
+                      CHGVAR    VAR(&MSG) VALUE('๑ฤฮปกป..ENTER')
+                      SNDF      RCDFMT(DSPMSG)
+                      SNDRCVF   RCDFMT(ACPCFM) WAIT(*NO)
+                      WAIT
+                      MONMSG    MSGID(CPF0000)
+                      GOTO      FINAL
+                      ENDDO
+  FINAL:    ENDPGM

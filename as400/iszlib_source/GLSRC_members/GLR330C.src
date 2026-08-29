@@ -1,0 +1,100 @@
+  GLR330C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR330S)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFBN#)   TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&COMP)   VALUE('  ')
+  BEGIN:    CHKOBJ    OBJ(GLR330)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR330    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&PERIOD)
+            CHGDTAARA DTAARA(*LDA (3 4)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (12 13)) VALUE(&PFBN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  /* */
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+            IF        COND(&COMP = '  ') THEN(DO)
+                      OVRDBF   FILE(GSKTYY51)  SHARE(*YES)
+                      OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                      OVRDBF   FILE(GSKBYY)    SHARE(*YES)
+                      OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY +
+                          *EQ ' || &YEAR                                   +
+                             || ' *AND PFXTYY *EQ ' ||                     +
+                             '"' || &PFX# || '"')                          +
+                             KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR330
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY51)
+                      DLTOVR FILE(GSKTYY51 GSKORG GSKDTE GSKAC1 GSKBYY)
+                      ENDDO
+                      ELSE (DO)
+                      OVRDBF   FILE(GSKTYY51)  SHARE(*YES)
+                      OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                      OVRDBF   FILE(GSKBYY)    SHARE(*YES)
+                      OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &YEAR || ' *AND CMPTYY *EQ ' || +
+                      '"' || &COMP || '"'                      +
+                             || ' *AND PFXTYY *EQ ' ||         +
+                             '"' || &PFX# || '"')              +
+                             KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR330
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY51)
+                      DLTOVR   FILE(GSKTYY51 GSKORG GSKDTE GSKAC1 GSKBYY)
+                      ENDDO
+                ENDDO
+      IF    COND(&PFX# = '      ') THEN(DO)
+            IF        COND(&COMP = '  ') THEN(DO)
+                      OVRDBF   FILE(GSKTYY51)  SHARE(*YES)
+                      OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                      OVRDBF   FILE(GSKBYY)    SHARE(*YES)
+                      OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY +
+                          *EQ ' || &YEAR || ' ) ' )                        +
+                             KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR330
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY51)
+                      DLTOVR FILE(GSKTYY51 GSKORG GSKDTE GSKAC1 GSKBYY)
+                      ENDDO
+                      ELSE (DO)
+                      OVRDBF   FILE(GSKTYY51)  SHARE(*YES)
+                      OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                      OVRDBF   FILE(GSKBYY)    SHARE(*YES)
+                      OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &YEAR || ' *AND CMPTYY *EQ ' || +
+                      '"' || &COMP || '"' )                    +
+                             KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR330
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY51)
+                      DLTOVR   FILE(GSKTYY51 GSKORG GSKDTE GSKAC1 GSKBYY)
+                      ENDDO
+                ENDDO
+   EXIT:  ENDPGM
+  /* */

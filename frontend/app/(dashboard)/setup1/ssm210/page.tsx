@@ -175,6 +175,9 @@ export default function SSM210Page() {
       setFormStep("amount")
     } else if (formStep === "amount") {
       if (!docAmt.trim()) return
+      const amt = parseFloat(docAmt.replace(/,/g, ""))
+      if (isNaN(amt) || amt <= 0) return
+      setDocAmt(fmtAmt(amt))
       setFormStep("adjust")
       setTimeout(() => referRecNoRef.current?.focus(), 50)
     } else if (formStep === "adjust") {
@@ -185,7 +188,7 @@ export default function SSM210Page() {
           const matched = items[idx]
           setSelectedRow(matched)
           if (!adjAmt.trim()) {
-            setAdjAmt(String(matched.balance))
+            setAdjAmt(fmtAmt(matched.balance))
           }
           setTimeout(() => adjRef.current?.focus(), 50)
         } else {
@@ -266,7 +269,7 @@ export default function SSM210Page() {
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
     if (formStep === "adjust") {
-      setAdjAmt(String(t.balance))
+      setAdjAmt(fmtAmt(t.balance))
       setTimeout(() => adjRef.current?.focus(), 100)
     }
   }
@@ -618,9 +621,15 @@ export default function SSM210Page() {
             )}
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
+            onBlur={() => {
+              if (docAmt.trim()) {
+                const val = parseFloat(docAmt.replace(/,/g, ""))
+                if (!isNaN(val)) setDocAmt(fmtAmt(val))
+              }
+            }}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "amount"}
-            placeholder="Document Amount"
+            placeholder="0.00"
           />
           <div className="flex items-center gap-3 text-[10px]" />
 
@@ -671,8 +680,14 @@ export default function SSM210Page() {
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
+                onBlur={() => {
+                  if (adjAmt.trim()) {
+                    const val = parseFloat(adjAmt.replace(/,/g, ""))
+                    if (!isNaN(val)) setAdjAmt(fmtAmt(val))
+                  }
+                }}
                 onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                placeholder="Adjust Amount"
+                placeholder="0.00"
               />
               <div className="flex items-center gap-3 text-[10px]" />
             </>

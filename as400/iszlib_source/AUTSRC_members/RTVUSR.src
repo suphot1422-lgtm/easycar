@@ -1,0 +1,28 @@
+  RTVUSR:   PGM       PARM(&STS &USERID &TEXT) /* CHECK  USER PROFILE  CL */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &USERID   *CHAR     LEN(10)
+            DCL       &TEXT     *CHAR     LEN(50)
+  BEGIN:
+            RTVUSRPRF USRPRF(&USERID) TEXT(&TEXT)
+            MONMSG    MSGID(CPF2203 CPF2204 CPF0001) EXEC(DO)
+                      CHGVAR VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2213) EXEC(DO)
+                      CHGVAR VAR(&STS) VALUE('2')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2217) EXEC(DO)
+                      CHGVAR VAR(&STS) VALUE('3')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2225) EXEC(DO)
+                      CHGVAR VAR(&STS) VALUE('4')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF8134) EXEC(DO)
+                      CHGVAR VAR(&STS) VALUE('5')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR VAR(&STS) VALUE('0')
+  FINAL:    ENDPGM                /* END OF CL-PROGRAM  */

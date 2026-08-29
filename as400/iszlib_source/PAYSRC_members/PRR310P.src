@@ -1,0 +1,91 @@
+A                                           REF(PAYREF)
+A               R HDG01                     SKIPB(2)
+A                                          1'PAYROLL'
+A                                         15'- PRR310'
+A                                        111'PAGE'
+A                                        129PAGNBR EDTCDE(Z)
+A               R HDG02                     SPACEB(1)
+A                                          1'USER I.D.'
+A                                         15'-'
+A                 USERID        10A       17
+A                                         58'PAY EMPLOYEE BY CASH LIST'
+A                                        111'PROCESS DATE'
+A                                        125DATE EDTCDE(Y)
+A               R HDG03                     SPACEB(1)
+A                                          1'WORK STATION  -'
+A                 WSID          10A       17
+A                                        119'TIME'
+A                                        125TIME
+A               R HDG04                     SPACEB(1)
+A                                          1'ORGANIZATION'
+A                 ORGCD$        11A       17
+A                 ORGNM$        40A       32
+A               R HDG05                     SPACEB(1)
+A                                          1'EMPLOYEE'
+A                                         67'<----------'
+A                                         82'NOTE'
+A                                         89'---------->'
+A                                        104'<-----'
+A                                        115'COIN'
+A                                        124'----->'
+A               R HDG06                     SPACEB(1)
+A                                          4'NO.'
+A                                         26'NAME'
+A                                         51'CASH AMOUNT'
+A                                         69'500'
+A                                         76'100'
+A                                         84'50'
+A                                         91'20'
+A                                         98'10'
+A                                        108'5'
+A                                        115'1'
+A                                        120'.50'
+A                                        127'.25'
+A               R HDG07                     SPACEB(1)
+A                                          1'--------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'------------'
+A               R DTL01                     SPACEB(1)
+A                 EMPNO     R              1
+A                 EMPTNM    R             10
+A                 AMT$          11  2     51EDTWRD('   ,   ,   .  ')
+A                 N500$          4  0     67EDTWRD(' ,   ')
+A                 N100$          4  0     74EDTWRD(' ,   ')
+A                 N50$           4  0     81EDTWRD(' ,   ')
+A                 N20$           4  0     88EDTWRD(' ,   ')
+A                 N10$           4  0     95EDTWRD(' ,   ')
+A                 C05$           4  0    104EDTWRD(' ,   ')
+A                 C01$           4  0    111EDTWRD(' ,   ')
+A                 C50$           4  0    118EDTWRD(' ,   ')
+A                 C25$           4  0    125EDTWRD(' ,   ')
+A               R DTL02                     SPACEB(2)
+A                                         10'** TOTAL BY ORGANIZATION'
+A                 ORGCD$        11A       36
+A                 AMT$          11  2     51EDTWRD('   ,   ,   .  ')
+A                 N500$          4  0     67EDTWRD(' ,   ')
+A                 N100$          4  0     74EDTWRD(' ,   ')
+A                 N50$           4  0     81EDTWRD(' ,   ')
+A                 N20$           4  0     88EDTWRD(' ,   ')
+A                 N10$           4  0     95EDTWRD(' ,   ')
+A                 C05$           4  0    104EDTWRD(' ,   ')
+A                 C01$           4  0    111EDTWRD(' ,   ')
+A                 C50$           4  0    118EDTWRD(' ,   ')
+A                 C25$           4  0    125EDTWRD(' ,   ')
+A               R DTL03                     SPACEB(1)
+A                                         10'** GRAND TOTAL'
+A                 AMT$          11  2     51EDTWRD('   ,   ,   .  ')
+A                 N500$          4  0     67EDTWRD(' ,   ')
+A                 N100$          4  0     74EDTWRD(' ,   ')
+A                 N50$           4  0     81EDTWRD(' ,   ')
+A                 N20$           4  0     88EDTWRD(' ,   ')
+A                 N10$           4  0     95EDTWRD(' ,   ')
+A                 C05$           4  0    104EDTWRD(' ,   ')
+A                 C01$           4  0    111EDTWRD(' ,   ')
+A                 C50$           4  0    118EDTWRD(' ,   ')
+A                 C25$           4  0    125EDTWRD(' ,   ')
+A               R TOTLR                     SPACEB(2)
+A                                          1'*** END OF REPORT'

@@ -1,0 +1,14 @@
+  PRM130C:  PGM       PARM(&STS &OBJNAME) /*  PRM130 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(PRM130) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRM130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PRM130)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

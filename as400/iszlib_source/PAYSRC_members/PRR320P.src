@@ -1,0 +1,57 @@
+A                                           REF(PAYREF)
+A               R HDG01                     SKIPB(2)
+A                                          1'PAYROLL'
+A                                         14'- PRR320'
+A                                         51'PAGE'
+A                                         75PAGNBR EDTCDE(Z)
+A               R HDG02                     SPACEB(1)
+A                                          1'USER I.D.'
+A                                         14'-'
+A                 USERID        10A       11
+A                                         31'BANK STATEMENT'
+A                                         51'PROCESS DATE'
+A                                         71DATE EDTCDE(Y)
+A               R HDG03                     SPACEB(1)
+A                                          1'WORK STATION  -'
+A                 WSID          10A       14
+A                 BNKNM$        40A       27
+A                                         64'TIME'
+A                                         71TIME
+A               R HDG04                     SPACEB(1)
+A                                         32'AS OF'
+A                 PRDDT$         6  0     42EDTWRD('  /  /  ')
+A               R HDG05                     SPACEB(1)
+A                                          1'ORGANIZATION'
+A                 ORGCD$         2A       16
+A                 ORGNM$        35A       21
+A               R HDG06                     SPACEB(1)
+A                                          1'EMPLOYEE'
+A                                         53'BANK BOOK'
+A               R HDG07                     SPACEB(1)
+A                                          2'NO.'
+A                                         25'NAME'
+A                                         55'NO.'
+A                                         66'CASH AMOUNT'
+A               R HDG08                     SPACEB(1)
+A                                          1'--------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'------------------'
+A               R DTL01                     SPACEB(1)
+A                 EMPNO     R              1
+A                 EMPTNM    R              9
+A                 BNKNO     R             52
+A                 BNKAT$        11  2     64EDTWRD('   ,   ,   .  ')
+A               R DTL02                     SPACEB(2)
+A                                          1'** TOTAL BY ORGANIZATION'
+A                 ORGCD$         2A       26
+A                 ORGNM$        35A       29
+A                 AMT$          11  2     64EDTWRD('   ,   ,   .  ')
+A               R DTL03                     SPACEB(1)
+A                                          1'** TOTAL BY BANK'
+A                 BNKNM$        40A       20
+A                 AMT$          11  2     64EDTWRD('   ,   ,   .  ')
+A               R TOTLR                     SPACEB(2)
+A                                          1'ลํ๙ูย์หไผ็ ______________ +
+A                                            ว๘ๅฬรไฑฎ้  ______________ +
+A                                            ว๘ๅฬกๅฮ๏ฉ็ย ______________'

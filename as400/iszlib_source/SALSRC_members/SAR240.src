@@ -1,0 +1,516 @@
+     H DFTNAME(SAR240)
+     FBIKSM156  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FSAR240PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FSAR240PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  MM#                    3      4  0
+     D  YY#                    5      6  0
+     D  YAR#                   3      6  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     20
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   6 MAT@
+     D*                                       7   7 HIF2@
+     D*                                       8  12 COL@
+     D*                                      13  13 HIF3@
+     D*                                      14  18 WSZ@
+     D*
+     D  PRDCDE                21     40
+     D*                                      20  20 PRDITC
+     D*                                      21  24 PRDMAT
+     D*
+     D  CHKPRD                41     60
+     D*                                      25  25 CHKITC
+     D*                                      26  39 CHKITN
+     D*
+     D  PRD1@                 61     80
+     D*                                      40  40 PRD11@
+     D*                                      41  41 PRD12@
+     D*                                      42  45 PRD13@
+     D                 DS
+     D  SCUS                   1      7
+     D  SCUS1                  1      1
+     D  SCUS2                  2      7
+     D*
+     D  DCUS                   8     15
+     D  DCUS1                  8      8
+     D  DCUS2                  9      9
+     D  DCUS3                 10     15
+     D                 DS
+     D  ARSUB                  1      2
+     D  AR                     1      1
+     D  SUB                    2      2
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D  TOTDTE                13     18  0
+     D  TOTDD                 13     14  0
+     D  TOTMM                 15     16  0
+     D  TOTYY                 17     18  0
+     D*
+     D  TDTE@                 28     33  0
+     D  TYY@                  28     29  0
+     D  TMM@                  30     31  0
+     D  TDD@                  32     33  0
+     D*
+     D  DTE@                  34     37  0
+     D  DTE1                  34     35  0
+     D  DTE2                  36     37  0
+     I*
+     IRSM1          01
+     I                                          CMPSM1        L9
+     I                                          BRNSM1        L8
+     I                                          REGSM1        L7
+     I                                          ARESM1        L6
+     I                                          SUBSM1        L6
+     I                                          AMPSM1        L5
+     I                                          SERSM1        L4
+     I*                                             ITCSM1L3
+     I                                          ITNSM1        L2
+     I                                          CNOSM1        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C     KSTY51        KLIST
+     C                   KFLD                    KSER             20
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNSM1        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C     YARSM1        IFGT      YY#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     CRMSM1        IFGT      MM#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*** Receive Date
+     C     *INL5         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     TTOT
+     C   U2              WRITE     ETOT
+     C                   Z-ADD     *ZEROS        GCAMT
+     C                   Z-ADD     *ZEROS        GLAMT
+     C                   Z-ADD     *ZEROS        GPCNT
+     C                   Z-ADD     *ZEROS        GRATOT
+     C                   ENDIF
+     C     *INL6         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     TTARE
+     C   U2              WRITE     ETARE
+     C                   Z-ADD     *ZEROS        GTCARE
+     C                   Z-ADD     *ZEROS        GTLARE
+     C                   Z-ADD     *ZEROS        GTPARE
+     C                   Z-ADD     *ZEROS        GTTARE
+     C                   ENDIF
+     C     *INL7         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     TTREG
+     C   U2              WRITE     ETREG
+     C                   Z-ADD     *ZEROS        GTCREG
+     C                   Z-ADD     *ZEROS        GTLREG
+     C                   Z-ADD     *ZEROS        GTPREG
+     C                   Z-ADD     *ZEROS        GTTREG
+     C                   ENDIF
+     C     *INL8         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     TTCMP
+     C   U2              WRITE     ETCMP
+     C                   Z-ADD     *ZEROS        GTCAMT
+     C                   Z-ADD     *ZEROS        GTLAMT
+     C                   Z-ADD     *ZEROS        GTPCNT
+     C                   Z-ADD     *ZEROS        GTCYA
+     C                   ENDIF
+     C** PRINT HEADER
+     C     *INL8         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPSM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   51              MOVE      *BLANKS       ENMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C   U1              WRITE     THDR
+     C   U2              WRITE     EHDR
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   MOVEL     CMPSM1        CMPCDE
+     C                   ENDIF
+     C*** REGION COD AND AREA & SUB AREA   CODE
+     C                   MOVE      REGSM1        CDEREG
+     C                   MOVE      ARESM1        AR
+     C                   MOVE      SUBSM1        SUB
+     C                   MOVE      ARSUB         CDEARE
+     C*** SERIAL NAME
+     C                   MOVE      *BLANKS       KSER
+     C                   MOVE      SERSM1        KSER
+     C     KSTY51        CHAIN     RSTY                               51
+     C   51              RESET                   RSTY
+     C   51              MOVEL     *BLANKS       TATSTY
+     C   51              MOVEL     *BLANKS       EATSTY
+     C   U1              MOVEL     TATSTY        SERTNM
+     C   U2              MOVEL     EATSTY        SERENM
+     C     SERSM1        IFEQ      SERCDE
+     C   U1              MOVEL     *BLANKS       SERTNM
+     C   U2              MOVEL     *BLANKS       SERENM
+     C                   ENDIF
+     C                   MOVE      SERSM1        SERCDE
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     ITNSM1        PRD@
+     C*                    MOVE ITCSM1    ITC@
+     C*                    MOVE '-'       HIF1@
+     C*          4         SUBSTITNSM1:1  MAT@
+     C*                    MOVE '-'       HIF2@
+     C*          5         SUBSTITNSM1:5  COL@
+     C*                    MOVE '-'       HIF3@
+     C*          5         SUBSTITNSM1:10 WSZ@
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     PRD@          KITN
+     C*                    MOVE ITC@      KITC
+     C*                    MOVELMAT@      KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              RESET                   RPM1
+     C   U1              MOVEL     TN1PM1        PRDTNM
+     C   U2              MOVEL     EN1PM1        PRDENM
+     C*
+     C                   MOVEL     ITNSM1        PRDCDE
+     C*                    MOVE ITCSM1    PRDITC
+     C*          4         SUBSTITNSM1:1  PRDMAT
+     C     PRDCDE        COMP      CHKPRD                                 71
+     C     *IN71         IFEQ      '1'
+     C     *INU1         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDTNM
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDENM
+     C                   ENDIF
+     C                   ENDIF
+     C                   MOVEL     ITNSM1        CHKPRD
+     C*                    MOVE ITCSM1    CHKITC
+     C*          4         SUBSTITNSM1:1  CHKITN
+     C*
+     C                   MOVE      CNOSM1        SCUS
+     C                   MOVE      SCUS1         DCUS1
+     C                   MOVE      '-'           DCUS2
+     C                   MOVE      SCUS2         DCUS3
+     C                   MOVE      DCUS          CUSCDE
+     C**
+     C     CRMSM1        IFEQ      01
+     C                   Z-ADD     Q01SM1        CQTY1
+     C                   Z-ADD     Q13SM1        CQTY2
+     C                   Z-ADD(H)  S01SM1        CAMT
+     C                   Z-ADD     *ZEROS        LQTY1
+     C                   Z-ADD     *ZEROS        LQTY2
+     C                   Z-ADD     *ZEROS        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      02
+     C                   Z-ADD     Q02SM1        CQTY1
+     C                   Z-ADD     Q14SM1        CQTY2
+     C                   Z-ADD(H)  S02SM1        CAMT
+     C                   Z-ADD     Q01SM1        LQTY1
+     C                   Z-ADD     Q13SM1        LQTY2
+     C                   Z-ADD(H)  S01SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      03
+     C                   Z-ADD     Q03SM1        CQTY1
+     C                   Z-ADD     Q15SM1        CQTY2
+     C                   Z-ADD(H)  S03SM1        CAMT
+     C                   Z-ADD     Q02SM1        LQTY1
+     C                   Z-ADD     Q14SM1        LQTY2
+     C                   Z-ADD(H)  S02SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      04
+     C                   Z-ADD     Q04SM1        CQTY1
+     C                   Z-ADD     Q16SM1        CQTY2
+     C                   Z-ADD(H)  S04SM1        CAMT
+     C                   Z-ADD     Q03SM1        LQTY1
+     C                   Z-ADD     Q15SM1        LQTY2
+     C                   Z-ADD(H)  S03SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      05
+     C                   Z-ADD     Q05SM1        CQTY1
+     C                   Z-ADD     Q17SM1        CQTY2
+     C                   Z-ADD(H)  S05SM1        CAMT
+     C                   Z-ADD     Q04SM1        LQTY1
+     C                   Z-ADD     Q16SM1        LQTY2
+     C                   Z-ADD(H)  S04SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      06
+     C                   Z-ADD     Q06SM1        CQTY1
+     C                   Z-ADD     Q18SM1        CQTY2
+     C                   Z-ADD(H)  S06SM1        CAMT
+     C                   Z-ADD     Q05SM1        LQTY1
+     C                   Z-ADD     Q17SM1        LQTY2
+     C                   Z-ADD(H)  S05SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      07
+     C                   Z-ADD     Q07SM1        CQTY1
+     C                   Z-ADD     Q19SM1        CQTY2
+     C                   Z-ADD(H)  S07SM1        CAMT
+     C                   Z-ADD     Q06SM1        LQTY1
+     C                   Z-ADD     Q18SM1        LQTY2
+     C                   Z-ADD(H)  S06SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      08
+     C                   Z-ADD     Q08SM1        CQTY1
+     C                   Z-ADD     Q20SM1        CQTY2
+     C                   Z-ADD(H)  S08SM1        CAMT
+     C                   Z-ADD     Q07SM1        LQTY1
+     C                   Z-ADD     Q19SM1        LQTY2
+     C                   Z-ADD(H)  S07SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ADD(H)    S08SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      09
+     C                   Z-ADD     Q09SM1        CQTY1
+     C                   Z-ADD     Q21SM1        CQTY2
+     C                   Z-ADD(H)  S09SM1        CAMT
+     C                   Z-ADD     Q08SM1        LQTY1
+     C                   Z-ADD     Q20SM1        LQTY2
+     C                   Z-ADD(H)  S08SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ADD(H)    S08SM1        TAMT
+     C                   ADD(H)    S09SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      10
+     C                   Z-ADD     Q10SM1        CQTY1
+     C                   Z-ADD     Q22SM1        CQTY2
+     C                   Z-ADD(H)  S10SM1        CAMT
+     C                   Z-ADD     Q09SM1        LQTY1
+     C                   Z-ADD     Q21SM1        LQTY2
+     C                   Z-ADD(H)  S09SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ADD(H)    S08SM1        TAMT
+     C                   ADD(H)    S09SM1        TAMT
+     C                   ADD(H)    S10SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      11
+     C                   Z-ADD     Q11SM1        CQTY1
+     C                   Z-ADD     Q23SM1        CQTY2
+     C                   Z-ADD(H)  S11SM1        CAMT
+     C                   Z-ADD     Q10SM1        LQTY1
+     C                   Z-ADD     Q22SM1        LQTY2
+     C                   Z-ADD(H)  S10SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ADD(H)    S08SM1        TAMT
+     C                   ADD(H)    S09SM1        TAMT
+     C                   ADD(H)    S10SM1        TAMT
+     C                   ADD(H)    S11SM1        TAMT
+     C                   ELSE
+     C     CRMSM1        IFEQ      12
+     C                   Z-ADD     Q12SM1        CQTY1
+     C                   Z-ADD     Q24SM1        CQTY2
+     C                   Z-ADD(H)  S12SM1        CAMT
+     C                   Z-ADD     Q11SM1        LQTY1
+     C                   Z-ADD     Q23SM1        LQTY2
+     C                   Z-ADD(H)  S11SM1        LAMT
+     C                   Z-ADD(H)  S01SM1        TAMT
+     C                   ADD(H)    S02SM1        TAMT
+     C                   ADD(H)    S03SM1        TAMT
+     C                   ADD(H)    S04SM1        TAMT
+     C                   ADD(H)    S05SM1        TAMT
+     C                   ADD(H)    S06SM1        TAMT
+     C                   ADD(H)    S07SM1        TAMT
+     C                   ADD(H)    S08SM1        TAMT
+     C                   ADD(H)    S09SM1        TAMT
+     C                   ADD(H)    S10SM1        TAMT
+     C                   ADD(H)    S11SM1        TAMT
+     C                   ADD(H)    S12SM1        TAMT
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C     CAMT          SUB(H)    LAMT          SAVCLA           11 2
+     C     SAVCLA        MULT(H)   100           SAVCLA
+     C     SAVCLA        DIV(H)    CAMT          PCNT
+     C                   ADD(H)    PCNT          GPCNT
+     C                   ADD(H)    CAMT          GCAMT
+     C                   ADD(H)    LAMT          GLAMT
+     C                   ADD(H)    TAMT          GRATOT
+     C*
+     C                   ADD(H)    CAMT          GTCARE
+     C                   ADD(H)    LAMT          GTLARE
+     C                   ADD(H)    PCNT          GTPARE
+     C                   ADD(H)    TAMT          GTTARE
+     C*
+     C                   ADD(H)    CAMT          GTCREG
+     C                   ADD(H)    LAMT          GTLREG
+     C                   ADD(H)    PCNT          GTPREG
+     C                   ADD(H)    TAMT          GTTREG
+     C*
+     C                   ADD(H)    CAMT          GTCAMT
+     C                   ADD(H)    LAMT          GTLAMT
+     C                   ADD(H)    PCNT          GTPCNT
+     C                   ADD(H)    TAMT          GTCYA
+     C*
+     C     *INL5         IFEQ      '1'
+     C*** COUNTRY NAME                                        I
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'AC'          KCID
+     C                   MOVEL     AMPSM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   51              MOVE      *BLANKS       ENMCDE
+     C   U1              MOVEL     TNMCDE        TNMAMP
+     C   U2              MOVEL     ENMCDE        ENMAMP
+     C                   MOVE      AMPSM1        CDEAMP
+     C   U1              WRITE     TDTL
+     C   U2              WRITE     EDTL
+     C                   EXSR      CHKHDR
+     C                   ELSE
+     C   U1              WRITE     TDTL1
+     C   U2              WRITE     EDTL1
+     C                   EXSR      CHKHDR
+     C                   ENDIF
+     C                   SETON                                        40
+     C     EXTPGM        TAG
+     CLR U1
+     CAN 40              WRITE     TTOT
+     CLR U2
+     CAN 40              WRITE     ETOT
+     CLR U1
+     CAN 40              WRITE     TTARE
+     CLR U2
+     CAN 40              WRITE     ETARE
+     CLR U1
+     CAN 40              WRITE     TTREG
+     CLR U2
+     CAN 40              WRITE     ETREG
+     CLR U1
+     CAN 40              WRITE     TTCMP
+     CLR U2
+     CAN 40              WRITE     ETCMP
+     CLR U1
+     CAN 40              WRITE     TEND
+     CLR U2
+     CAN 40              WRITE     EEND
+     C********************* END OF RPG-CYCLE **********************
+     C*************************************************************
+     C** CHKHDR :  CHECK PRINT HEADER                             *
+     C*-----------------------------------------------------------*
+     C     CHKHDR        BEGSR
+     C     *IN81         IFEQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPSM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   51              MOVE      *BLANKS       ENMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C   U1              WRITE     THDR
+     C   U2              WRITE     EHDR
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   ENDIF
+     C                   ENDSR

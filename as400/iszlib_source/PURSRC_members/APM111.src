@@ -1,0 +1,929 @@
+     H DFTNAME(APM111)
+     F****************************************************************
+     F*       Program Title  -  Online Iuuse Purchasing Invoice As   *
+     F*                         Request                              *
+     F*       Written By     -  Phatthara W.                         *
+     F****************************************************************
+     FBIKOT351  UF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKOM351  UF   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKVM151  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FAPM111P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D TXT             S             15    DIM(3) CTDATA PERRCD(1)
+     D*
+     D                 DS
+     D  SDMY                   1      6  0
+     D  SDD                    1      2  0
+     D  SMM                    3      4  0
+     D  SYY                    5      6  0
+     D*
+     D  SUYMD                 11     16  0
+     D  SUYY                  11     12  0
+     D  SUMM                  13     14  0
+     D  SUDD                  15     16  0
+     D*
+     D  SPD$                  21     35
+     D  SP$I                  21     21
+     D  SP$M                  22     35
+     D  SPMAT                 21     27
+     D  SP$CLR                31     33
+     D*
+     D  SACCT                 41     47
+     D  SAC1                  41     41
+     D  SAC2                  42     43
+     D  SAC3                  44     44
+     D  SAC4                  45     46
+     D  SAC5                  47     47
+     D*
+     D                 DS
+     D  DCPRD                  1     15
+     D  DCITC                  1      1
+     D  DCITN                  2     15
+     D*
+     D                 DS
+     D  DCNO                   1      6  0
+     D  DCNO1                  1      1  0
+     D  DCNO2                  2      6  0
+     D                 DS
+     D  WPUS                   1     13  3
+     D  WPUS1                  1     12  2
+     D  WPUS2                  1     10  0
+     D  WPUS3                 11     11  0
+     D  WPUS4                 12     12  0
+     D  WPUS5                 13     13  0
+     D                 DS
+     D  WPULL                  1      2
+     D  WPULL1                 1      1
+     D  WPULL2                 2      2
+     D                 DS
+     D  WBNDP                  1      8
+     D  FLAG1                  1      1
+     D  WBNDP1                 2      3
+     D  FLAG2                  4      4
+     D  WBNDP2                 5      6
+     D  FLAG3                  7      7
+     D  FLAG4                  8      8
+     D                 DS
+     D  SSY#1                  1     20
+     D*                                       1   1 SSY#11
+     D*                                       2   3 SSY#12
+     D*                                       4  10 SSY#13
+     D SDS            SDS
+     D  PGM              *PROC
+     C**********
+     C*        * D e f i n e    P l i s t
+     C**********
+     C*          N10N4@    PLIST
+     C*                    PARM           DATAT@256
+     C*                    PARM           SN@     30
+     C*                    PARM           LN1@  100
+     C*                    PARM           LN2@  100
+     C*                    PARM           LN3@  100
+     C*                    PARM           LN4@  100
+     C*                    PARM           RV@     30
+     C*
+     C     WORDS         PLIST
+     C                   PARM                    WAMT             13
+     C                   PARM                    WORD            200
+     C                   PARM                    SAVCUR            3
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KPM1          KLIST
+     C*                    KFLD           KPIC    1
+     C                   KFLD                    KPIN             20
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KSTY          KLIST
+     C                   KFLD                    KSER             20
+     C     KVM1          KLIST
+     C                   KFLD                    KVNO              5
+     C     KOM3          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KONO              6 0
+     C                   KFLD                    KOSQ              3 0
+     C     KOT351        KLIST
+     C                   KFLD                    KOTYAR            2 0
+     C                   KFLD                    KOTCMP            2
+     C                   KFLD                    KOTBRN            2
+     C                   KFLD                    KOTDCD            3
+     C                   KFLD                    KOTDNO            6 0
+     C*                    KFLD           KOTSER 10
+     C                   KFLD                    KOTSEQ            3 0
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C*          KOM161    KLIST
+     C*                    KFLD           KYAR    20
+     C*                    KFLD           KCMP    2
+     C*                    KFLD           KSER    8
+     C*                    KFLD           KORD    60
+     C*                    KFLD           KETD    60
+     C*                    KFLD           KSEQ    30
+     C*          KCON      KLIST
+     C*                    KFLD           KBRN    2
+     C*                    KFLD           KPDM    1
+     C*                    KFLD           KPDT    2
+     C*                    KFLD           KRUN    7
+     C**********
+     C*        * P a r a m e t e r    L i s t
+     C**********
+     C     *ENTRY        PLIST
+     C                   PARM                    CHKYAR            2 0
+     C                   PARM                    CHKCMP            2
+     C                   PARM                    CHKBRN            2
+     C                   PARM                    CHKDCD            3
+     C                   PARM                    CHKORD            6 0
+     C                   PARM                    CHKLAN            1
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     *BLANKS       CHKFST            1
+     C                   MOVE      *BLANKS       CHKSER           20
+     C                   CLOSE     APM111P
+     C                   OPEN      APM111P
+     C                   EXSR      PRTCLR
+     C                   Z-ADD     *ZEROS        KOTYAR
+     C                   MOVEL     CHKYAR        KOTYAR
+     C                   MOVEL     *BLANKS       KOTCMP
+     C                   MOVEL     CHKCMP        KOTCMP
+     C                   MOVEL     *BLANKS       KOTBRN
+     C                   MOVEL     CHKBRN        KOTBRN
+     C                   MOVEL     *BLANKS       KOTDCD
+     C                   MOVEL     CHKDCD        KOTDCD
+     C                   Z-ADD     CHKORD        KOTDNO
+     C*                    MOVEL*BLANKS   KOTSER
+     C                   Z-ADD     *ZEROS        KOTSEQ
+     C     KOT351        SETLL     ROT3
+     C     RD#OT3        TAG
+     C                   CLEAR                   ROT3
+     C                   READ      ROT3                                   70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     YAROT3        IFNE      CHKYAR
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     CMPOT3        IFNE      CHKCMP
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     BRNOT3        IFNE      CHKBRN
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     DCDOT3        IFNE      CHKDCD
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     ORDOT3        IFNE      CHKORD
+     C                   UNLOCK    BIKOT351
+     C                   GOTO      EX#OT3
+     C                   ENDIF
+     C     CHKFST        IFEQ      *BLANKS
+     C                   Z-ADD     *ZERO         WAMT4            11 2
+     C                   Z-ADD     *ZERO         OT3QO2            7 0
+     C                   Z-ADD     *ZERO         OT3QO1            7 0
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        WSEQ              2 0
+     C                   MOVE      'Y'           CHKFST
+     C                   ELSE
+     C     CON           IFGE      14
+     C                   WRITE     TOT2
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        CON
+     C                   END
+     C                   END
+     C     CHKSER        IFNE      SEROT3
+     C                   EXSR      PRTSER
+     C                   MOVEL     SEROT3        CHKSER
+     C                   MOVEL     *BLANKS       PRVMAT            7
+     C                   ENDIF
+     C                   MOVE      RECOT3        VTYPE             1
+     C                   EXSR      PRTDTL
+     C     CON           IFGT      08
+     C                   MOVE      *BLANKS       NTE#
+     C                   WRITE     TOT2
+     C                   EXSR      PRTHDR
+     C                   Z-ADD     *ZEROS        CON
+     C                   END
+     C                   GOTO      RD#OT3
+     C*
+     C     EX#OT3        TAG
+     C*
+     C     CHKFST        IFEQ      'Y'
+     C     CON           IFLT      08
+     C                   MOVE      *BLANKS       NTE#
+     C                   WRITE     DET#31
+     C                   ADD       1             CON
+     C                   GOTO      EX#OT3
+     C                   END
+     C                   Z-ADD     *ZEROS        CON
+     C                   EXSR      PRTEND
+     C                   CLOSE     APM111P
+     C                   END
+     C                   SETON                                        LR
+     C**********
+     C* PRTHDR * Print Header
+     C**********
+     C     PRTHDR        BEGSR
+     C*
+     C                   MOVE      *BLANKS       CMPHDR
+     C                   MOVE      *BLANKS       ADRHDR
+     C                   MOVE      *BLANKS       TAXHDR
+     C                   MOVEL     CMPOT3        KCMP@
+     C                   MOVEL     BRNOT3        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C     *IN51         IFEQ      '0'
+     C     BRNOT3        COMP      '00'                                   21
+     C     BRNOT3        COMP      '01'                                   22
+     C     BRNOT3        COMP      '02'                                   23
+     C   21TNMCM3        CAT       TXT(1):1      CMPHDR
+     C   22TNMCM3        CAT       TXT(2):1      CMPHDR
+     C   23TNMCM3        CAT       TXT(3):1      CMPHDR
+     C                   MOVEL     TA1CM3        ADRHDR
+     C                   MOVEL     TA2CM3        TAXHDR
+     C                   END
+     C                   MOVE      ODTOT3        SUYMD
+     C                   MOVE      SUYY          SYY
+     C                   MOVE      SUMM          SMM
+     C                   MOVE      SUDD          SDD
+     C                   MOVE      SDMY          S#DMY
+     C                   Z-ADD     *ZERO         SUYMD
+     C                   MOVE      SDTOT3        SUYMD
+     C                   MOVE      SUYY          SYY
+     C                   MOVE      SUMM          SMM
+     C                   MOVE      SUDD          SDD
+     C                   MOVE      SDMY          SSP#D
+     C                   MOVE      PRDOT3        DCPRD
+     C                   MOVEL     DCDOT3        WTYP1             4
+     C                   MOVE      '-'           WTYP1
+     C                   MOVEL     WTYP1         TYP1$
+     C     DCDOT3        IFEQ      '501'
+     C                   MOVE      'Y-'          TYPE$
+     C                   ELSE
+     C                   MOVE      'N-'          TYPE$
+     C                   END
+     C                   MOVE      ORDOT3        DCNO
+     C*                    Z-ADD*ZEROS    DCNO1
+     C                   MOVE      DCNO          SPO#1
+     C                   MOVEL     SEROT3        SSY#1
+     C                   MOVEL     PPOOT3        PPO#3
+     C                   Z-ADD     CRTOT3        CRT#3
+     C                   MOVEL     VNOOT3        SVN#1
+     C                   MOVEL     TWHOT3        SWH#1
+     C                   MOVEL     STOOT3        STO#1             2
+     C*
+     C*                    MOVE *BLANKS   SV#N1
+     C*                    MOVE *BLANKS   SV#N2
+     C                   MOVE      *BLANKS       SV#N3
+     C*                    MOVE *BLANKS   SV#N4
+     C*                    MOVE *BLANKS   SAD#1
+     C*                    MOVE *BLANKS   SAD#2
+     C                   MOVE      *BLANKS       SAD#3
+     C                   MOVE      *BLANKS       SAD#4
+     C*          SVN#1     IFNE *BLANKS
+     C     VNOOT3        IFNE      *BLANKS
+     C                   MOVE      VNOOT3        KVNO
+     C     KVM1          CHAIN     RVM1                               51
+     C     *IN51         IFEQ      '0'
+     C*                    EXSR CN10N4                        |  |
+     C*                    MOVELTNMVM1    DATAT@              |  |
+     C*                    CALL 'N10N4'   N10N4@              |  |
+     C*                    MOVELLN1@      SV#N1               |  |
+     C*                    MOVELLN2@      SV#N2               |  |
+     C*                    MOVELLN3@      SV#N3               |  |
+     C*                    MOVELLN4@      SV#N4               |  |
+     C*                    EXSR CN10N4                        |  |
+     C                   MOVEL     TNMVM1        SV#N3
+     C*                    MOVELTA1VM1    DATAT@              |  |
+     C                   MOVEL     TA1VM1        SAD#3
+     C                   MOVEL     TA2VM1        SAD#4
+     C*                    MOVELLN1@      SAD#1               |  |
+     C*                    MOVELLN2@      SAD#2               |  |
+     C*                    MOVELLN3@      SAD#3               |  |
+     C*                    MOVELLN4@      SAD#4               |  |
+     C                   END
+     C                   END
+     C*
+     C*                    MOVEL*BLANKS   SC#N1
+     C*                    MOVEL*BLANKS   SC#N2
+     C                   MOVEL     *BLANKS       SC#N3
+     C*                    MOVEL*BLANKS   SC#N4
+     C     SSY#1         IFNE      *BLANK
+     C                   MOVEL     SSY#1         KSER
+     C     KSTY          CHAIN     RSTY                               51
+     C  N51*IN51         IFEQ      '0'
+     C*                    EXSR CN10N4                        |  |
+     C                   MOVEL     SNOSTY        SSY#2            10
+     C*                    MOVELTCUSTY    DATAT@              |  |
+     C*                    CALL 'N10N4'   N10N4@              |  |
+     C*                    MOVELLN1@      SC#N1               |  |
+     C*                    MOVELLN2@      SC#N2               |  |
+     C*                    MOVELLN3@      SC#N3               |  |
+     C*                    MOVELLN4@      SC#N4               |  |
+     C                   END
+     C                   END
+     C*                    MOVE *BLANKS   SSY#1
+     C*          SSY#1     IFNE *BLANK                     <--+
+     C*                    MOVEL*BLANKS   KBRN                |
+     C*                    MOVEL*BLANKS   KPDM                |
+     C*                    MOVEL*BLANKS   KPDT                |
+     C*                    MOVEL*BLANKS   KRUN                |
+     C*                    MOVELSSY#12    KBRN                |
+     C*                    MOVEL*BLANKS   KCID                |
+     C*                    MOVEL*BLANKS   KCNO                |
+     C*                    MOVE 'CO'      KCID                |
+     C*                    MOVELSSY#11    KCNO                |
+     C*          KCDE      CHAINRCDE                 51       |
+     C* N51                Z-ADDVA1CDE    CDEVA3  30          |
+     C*                    MOVELCDEVA3    KPDM                |
+     C*                    MOVE CDEVA3    KPDT                |
+     C*                    MOVELSSY#13    KRUN                |
+     C*          KCON      CHAINCONREC               5151     |
+     C* N51                MOVELFULNAM    SSY#2               |
+     C*                    END                             <--+
+     C*
+     C*** Correct By SP
+     C*                    MOVEL*BLANKS   SC#N1
+     C*                    MOVEL*BLANKS   SC#N2
+     C                   MOVEL     *BLANKS       SC#N3
+     C*                    MOVEL*BLANKS   SC#N4
+     C                   MOVEL     ECUSTY        SC#N3            40
+     C*
+     C*                    MOVE *BLANKS   SP#N1
+     C*                    MOVE *BLANKS   SP#N2
+     C                   MOVE      *BLANKS       SP#N3
+     C*                    MOVE *BLANKS   SP#N4
+     C                   MOVE      '     '       KCNO
+     C     SWH#1         IFNE      *BLANKS
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     STO#1         KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C*                    EXSR CN10N4                        |  |
+     C     CHKLAN        IFEQ      '1'
+     C*                    MOVELTNMCDE    DATAT@              |  |
+     C                   MOVEL     TNMCDE        SP#N3            30
+     C                   ELSE
+     C*                    MOVELENMCDE    DATAT@              |  |
+     C                   MOVEL     ENMCDE        SP#N3
+     C                   END
+     C*                    CALL 'N10N4'   N10N4@              |  |
+     C*                    MOVELLN1@      SP#N1               |  |
+     C*                    MOVELLN2@      SP#N2               |  |
+     C*                    MOVELLN3@      SP#N3               |  |
+     C*                    MOVELLN4@      SP#N4               |  |
+     C                   END
+     C                   END
+     C*
+     C                   MOVE      '('           SAC1
+     C                   MOVEL     CMPOT3        SAC2
+     C                   MOVE      '-'           SAC3
+     C                   MOVE      DEPOT3        SAC4
+     C                   MOVE      ')'           SAC5
+     C*
+     C                   MOVE      'CP'          KCID
+     C                   MOVEL     CPSOT3        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        CONTAC
+     C                   ELSE
+     C                   MOVEL     *BLANKS       CONTAC
+     C                   END
+     C*
+     C*
+     C                   WRITE     HEAD1
+     C                   WRITE     HEAD2
+     C*                    WRITEHEAD3
+     C*                    WRITEHEAD4
+     C*                    WRITEHEAD5
+     C*                    WRITEHEAD6
+     C*                    WRITEHEAD7
+     C*                    WRITEHEAD8
+     C*                    WRITEHEAD9
+     C*                    WRITEHEAD10
+     C*                    WRITEHEAD11
+     C*                    WRITEHEAD12
+     C*                    WRITEHEAD13
+     C                   SETON                                        91
+     C                   MOVE      '0'           *IN81
+     C                   ENDSR
+     C**********
+     C* PRTSER * Print Serial
+     C**********
+     C     PRTSER        BEGSR
+     C                   Z-ADD     *ZERO         WAMT1
+     C                   Z-ADD     *ZERO         WAMT2
+     C                   Z-ADD     *ZERO         WAMT3
+     C                   MOVE      *BLANK        SSQ#1             2 0
+     C                   MOVEL     *BLANK        SPD#1
+     C                   Z-ADD     *ZEROS        SQ1#
+     C                   Z-ADD     *ZEROS        SQ2#
+     C                   Z-ADD     *ZEROS        SUC#1
+     C                   Z-ADD     *ZEROS        SUC#2
+     C*                    MOVE *BLANKS   SDS#1
+     C*                    MOVE *BLANKS   SDS#2
+     C*                    MOVE *BLANKS   SDS#3
+     C*                    MOVE *BLANKS   SDS#4
+     C*                    MOVEL*BLANKS   CLR1$
+     C*                    MOVEL*BLANKS   CLR2$
+     C*                    MOVEL*BLANKS   CLR3$
+     C*                    MOVEL*BLANKS   CLR4$
+     C                   MOVE      *BLANKS       NTE#3
+     C*                    Z-ADD*ZEROS    SQTY1
+     C*                    Z-ADD*ZEROS    SQTY2
+     C                   MOVE      SEROT3        KSER
+     C     KSTY          CHAIN     RSTY                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     SEROT3        STYCD
+     C                   MOVEL     SNOSTY        SERCD
+     C*                                                         |
+     C*                    MOVELSEROT3    KYAR                  |
+     C*                    MOVELCMPOT3    KCMP                  |
+     C*                    MOVELSEROT3    KSER                  |
+     C*                    MOVEL*BLANKS   KORD                  |
+     C*                    MOVEL*ZEROS    KETD                  |
+     C*                    Z-ADD*ZEROS    KSEQ                  |
+     C*          KOM161    SETLLROM1                 88         |
+     C*          *IN88     DOWEQ'0'                        <--+ |
+     C*          STR001    TAG                                | |
+     C*                    READ ROM1                     88   | |
+     C*  88                LEAVE                              | |
+     C*          YAROM1    COMP KYAR                 88       | |
+     C*  88                LEAVE                              | |
+     C*          CMPOM1    COMP KCMP                 88       | |
+     C*  88                LEAVE                              | |
+     C*          SEROM1    COMP KSER                 88       | |
+     C*  88                LEAVE                              | |
+     C*          QO1OM1    ADD  SQTY1     SQTY1               | |
+     C*          QO2OM1    ADD  SQTY2     SQTY2               | |
+     C*                    GOTO STR001                        | |
+     C*                    ENDDO                           <--+ |
+     C                   END
+     C                   WRITE     DSER#
+     C                   ADD       1             CON
+     C*          *IN51     IFEQ '0'                        <----+
+     C*                    EXSR CN10N4                          |
+     C*                    MOVE *BLANKS   SPD#N1                |
+     C*                    MOVE *BLANKS   SPD#N2                |
+     C*                    MOVE *BLANKS   SPD#N3                |
+     C*                    MOVE *BLANKS   SPD#N4                |
+     C*          CHKLAN    IFEQ '1'                        <--+ |
+     C*                    MOVELTATSTY    DATAT@              | |
+     C*                    ELSE                               | |
+     C*                    MOVELEATSTY    DATAT@              | |
+     C*                    END                             <--+ |
+     C*                    CALL 'N10N4'   N10N4@                |
+     C*                    MOVELLN1@      SPD#N1                |
+     C*                    MOVELLN2@      SPD#N2                |
+     C*                    MOVELLN3@      SPD#N3                |
+     C*                    MOVELLN4@      SPD#N4                |
+     C*                    END                             <----+
+     C*                    WRITEDET#1
+     C*                    WRITEDET#2
+     C*                    WRITEDET#3
+     C*                    WRITEDET#4
+     C*
+     C                   ENDSR
+     C**********
+     C* PRTDTL * Print Detail
+     C**********
+     C     PRTDTL        BEGSR
+     C                   MOVEL     PRDOT3        SPD$
+     C                   MOVEL     SPMAT         PRIMAT            7
+     C                   Z-ADD     *ZERO         WAMT1            11 2
+     C                   Z-ADD     *ZERO         WAMT2            11 3
+     C                   Z-ADD     *ZERO         WAMT3            11 3
+     C                   ADD       1             WSEQ
+     C                   Z-ADD     WSEQ          SSQ#1
+     C*                    MOVE SEQOT3    SSQ#1
+     C                   MOVEL     PRDOT3        SPD#1
+     C                   Z-ADD     QO1OT3        SQ1#
+     C                   Z-ADD     QO2OT3        SQ2#
+     C                   Z-ADD     UC1OT3        SUC#1
+     C                   Z-ADD     UC2OT3        SUC#2
+     C*                    MOVE *BLANK    SDS#1
+     C*                    MOVE *BLANK    SDS#2
+     C*                    MOVE *BLANK    SDS#3
+     C*                    MOVE *BLANK    SDS#4
+     C*                    EXSR CN10N4
+     C*                    MOVELNTEOT3    DATAT@
+     C*                    CALL 'N10N4'   N10N4@
+     C*                    MOVELLN1@      SDS#1
+     C*                    MOVELLN2@      SDS#2
+     C*                    MOVELLN3@      SDS#3
+     C*                    MOVELLN4@      SDS#4
+     C*
+     C                   MOVEL     NTEOT3        NTE#3
+     C                   MOVEL     BRNOT3        WBNDP1
+     C                   MOVEL     DEPOT3        WBNDP2
+     C                   MOVEL     '('           FLAG1
+     C                   MOVEL     '-'           FLAG2
+     C                   MOVEL     ')'           FLAG3
+     C*
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   Z-ADD     YAROT3        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVE      CMPOT3        KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C                   MOVE      BRNOT3        KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   MOVE      DCDOT3        KDCD
+     C                   MOVE      ORDOT3        KONO
+     C                   Z-ADD     SEQOT3        KOSQ
+     C     KOM3          CHAIN     ROM3                               51
+     C     *IN51         IFEQ      '0'
+     C     QO1OM3        IFNE      QR1OM3
+     C     QO2OM3        ORNE      QR2OM3
+     C                   MOVEL     '*'           FLAG4
+     C                   ELSE
+     C                   MOVEL     ' '           FLAG4
+     C                   END
+     C                   END
+     C                   UNLOCK    BIKOM351
+     C*                    MOVELWBNDP     NTE#3
+     C*                    MOVEL*BLANKS   NTE#3
+     C     NTE#3         IFEQ      *BLANKS
+     C     COLOT3        ANDNE     *BLANKS
+     C                   MOVEL     'IC'          KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     COLOT3        KCNO
+     C     KCDE          CHAIN     RCDE                               59
+     C  N59              MOVEL     TNMCDE        NTE#3
+     C                   END
+     C*
+     C     QO1OT3        MULT      UC1OT3        WAMT1
+     C     QO2OT3        MULT      UC2OT3        WAMT2
+     C     OT3QO1        ADD       QO1OT3        OT3QO1
+     C     OT3QO2        ADD       QO2OT3        OT3QO2
+     C     WAMT1         ADD       WAMT2         WAMT3
+     C*                    ADD  WAMT3     WAMT4
+     C*                    Z-ADDWAMT3     SAMT#
+     C                   Z-ADD     WAMT3         WPUS
+     C     WPUS5         IFGE      5
+     C     WPUS4         ADD       1             WPUL              2 0
+     C                   MOVEL     WPUL          WPULL
+     C                   MOVEL     WPULL1        WPUL1             1 0
+     C                   MOVEL     WPULL2        WPUL2             1 0
+     C                   Z-ADD     WPUL2         WPUS4
+     C     WPUS3         ADD       WPUL1         WPUL
+     C                   MOVEL     WPUL          WPULL
+     C                   MOVEL     WPULL1        WPUL1             1 0
+     C                   MOVEL     WPULL2        WPUL2             1 0
+     C                   Z-ADD     WPUL2         WPUS3
+     C     WPUS2         ADD       WPUL1         WPUS2
+     C                   Z-ADD     WPUS2         SAMT#
+     C                   ADD       SAMT#         WAMT4
+     C                   ELSE
+     C                   Z-ADD     WAMT3         SAMT#
+     C                   ADD       WAMT3         WAMT4
+     C                   ENDIF
+     C*
+     C*                    MOVE *BLANKS   SPD#N1
+     C*                    MOVE *BLANKS   SPD#N2
+     C                   MOVE      *BLANKS       SPD#N3
+     C                   MOVE      *BLANKS       SPD#N5           30
+     C*
+     C*                    MOVEL*BLANKS   CLR1$
+     C*                    MOVEL*BLANKS   CLR2$
+     C*                    MOVEL*BLANKS   CLR3$
+     C*                    MOVEL*BLANKS   CLR4$
+     C*
+     C*                    MOVEL*BLANKS   SU11#
+     C*                    MOVEL*BLANKS   SU12#
+     C                   MOVEL     *BLANKS       SU13#
+     C*                    MOVEL*BLANKS   SU14#
+     C*                    MOVEL*BLANKS   SU21#
+     C*                    MOVEL*BLANKS   SU22#
+     C                   MOVEL     *BLANKS       SU23#
+     C*                    MOVEL*BLANKS   SU24#
+     C                   MOVEL     PRDOT3        SPD$
+     C*                    MOVE SP$I      KPIC
+     C*                    MOVELSP$M      KPIN
+     C                   MOVEL     PRDOT3        KPIN
+     C     KPM1          CHAIN     RPM1                               51
+     C     *IN51         IFEQ      '0'
+     C*                    Z-ADDCVTPM1    WRKCVT  50                |
+     C*                    EXSR CN10N4                              |
+     C     CHKLAN        IFEQ      '1'
+     C*                    MOVELUT1PM1    DATAT@                    |
+     C                   MOVEL     UE1PM1        PM1UT1            5
+     C                   ELSE
+     C*                    MOVELUE1PM1    DATAT@                    |
+     C                   MOVEL     UE1PM1        PM1UT1
+     C                   END
+     C*                    CALL 'N10N4'   N10N4@                    |
+     C*                    MOVELLN1@      SU11#                     |
+     C*                    MOVELLN2@      SU12#                     |
+     C*                    MOVELLN3@      SU13#                     |
+     C*                    MOVELLN4@      SU14#                     |
+     C                   MOVE      PM1UT1        SU13#             5
+     C     QO2OT3        IFNE      *ZERO
+     C*                    EXSR CN10N4                        |     |
+     C     CHKLAN        IFEQ      '1'
+     C*                    MOVELUT2PM1    DATAT@              |     |
+     C                   MOVEL     UE2PM1        PM1UT2            5
+     C                   ELSE
+     C*                    MOVELUE2PM1    DATAT@              |     |
+     C                   MOVEL     UE2PM1        PM1UT2
+     C                   END
+     C*                    CALL 'N10N4'   N10N4@              |     |
+     C*                    MOVELLN1@      SU21#               |     |
+     C*                    MOVELLN2@      SU22#               |     |
+     C*                    MOVELLN3@      SU23#               |     |
+     C*                    MOVELLN4@      SU24#               |     |
+     C                   MOVE      PM1UT2        SU23#             5
+     C                   END
+     C*                    EXSR CN10N4                              |
+     C     CHKLAN        IFEQ      '1'
+     C*                    MOVELTN1PM1    DATAT@                    |
+     C                   MOVEL     TN1PM1        SPD#N3
+     C                   MOVEL     TN2PM1        SPD#N5
+     C                   ELSE
+     C*                    MOVELEN1PM1    DATAT@                    |
+     C                   MOVEL     EN1PM1        SPD#N3
+     C                   MOVE      EN2PM1        SPD#N5
+     C                   END
+     C*                    CALL 'N10N4'   N10N4@                    |
+     C*                    MOVELLN1@      SPD#N1                    |
+     C*                    MOVELLN2@      SPD#N2                    |
+     C*                    MOVELLN3@      SPD#N3                    |
+     C*                    MOVELLN4@      SPD#N4                    |
+     C     PRIMAT        IFEQ      PRVMAT
+     C*                    MOVEL*BLANKS   SPD#N1              |     |
+     C*                    MOVEL*BLANKS   SPD#N2              |     |
+     C******               MOVEL*BLANKS   SPD#N3              |     |
+     C*                    MOVEL*BLANKS   SPD#N5              |     |
+     C*                    MOVEL*BLANKS   SPD#N4              |     |
+     C                   END
+     C*** Correct By SP                                             |
+     C                   SETON                                        95
+     C                   MOVEL     'IC'          KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     SP$CLR        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C  N51'1'           IFEQ      '1'
+     C*                    EXSR CN10N4                        |     |
+     C*                    MOVEL*BLANKS   CLR1$               |     |
+     C*                    MOVEL*BLANKS   CLR2$               |     |
+     C*                    MOVEL*BLANKS   CLR3$               |     |
+     C*                    MOVEL*BLANKS   CLR4$               |     |
+     C     CHKLAN        IFEQ      '1'
+     C*                    MOVELTNMCDE    DATAT@              |     |
+     C*                    MOVELTNMCDE    CLR3$
+     C                   ELSE
+     C*                    MOVELENMCDE    DATAT@              |     |
+     C*                    MOVELENMCDE    CLR3$               |
+     C                   END
+     C*                    CALL 'N10N4'   N10N4@              |     |
+     C*                    MOVELLN1@      CLR1$               |     |
+     C*                    MOVELLN2@      CLR2$               |     |
+     C*                    MOVELLN3@      CLR3$               |     |
+     C*                    MOVELLN4@      CLR4$               |     |
+     C                   END
+     C     SP$CLR        IFEQ      *BLANK
+     C*                    MOVEL*BLANKS   CLR1$               |     |
+     C*                    MOVEL*BLANKS   CLR2$               |     |
+     C*                    MOVEL*BLANKS   CLR3$               |     |
+     C*                    MOVEL*BLANKS   CLR4$               |     |
+     C                   SETOFF                                       95
+     C                   END
+     C                   END
+     C                   SETOFF                                       47
+     C     QO1OT3        IFEQ      *ZERO
+     C                   Z-ADD     SQ2#          SQ1#
+     C*                    MOVE SU21#     SU11#                  |
+     C*                    MOVE SU22#     SU12#                  |
+     C                   MOVE      SU23#         SU13#
+     C*                    MOVE SU24#     SU14#                  |
+     C*                    MOVE SUC#2     SUC#1                  |
+     C                   Z-ADD     SUC#2         SUC#1
+     C*          SUC#1     IFNE *ZERO                      <--+  |
+     C*          SUC#1     DIV  10        SUC#1               |  |
+     C*                    END                             <--+  |
+     C                   Z-ADD     *ZEROS        SQ2#
+     C*                    MOVEL*BLANKS   SU21#                  |
+     C*                    MOVEL*BLANKS   SU22#                  |
+     C                   MOVEL     *BLANKS       SU23#
+     C*                    MOVEL*BLANKS   SU24#                  |
+     C                   Z-ADD     *ZEROS        SUC#2
+     C                   SETON                                        47
+     C                   END
+     C     QO2OT3        COMP      *ZERO                                  46
+     C*          *IN91     IFEQ '0'                        <--+
+     C*                    WRITEDET#11                        |
+     C*                    ELSE                               |
+     C*                    WRITEDET#1                         |
+     C*                    SETOF                     91       |
+     C*                    ENDIF                           <--+
+     C*                    MOVE CYTOT3    CYT#1
+     C                   MOVE      CYTOT3        CYT#2             3
+     C*                    WRITEDET#1
+     C*                    WRITEDET#2
+     C                   WRITE     DET#3
+     C                   ADD       1             CON               2 0
+     C*                    WRITEDET#4
+     C*          SPD#N5    IFNE *BLANKS
+     C*                    WRITEDET32
+     C*                    ADD  1         CON     20
+     C*                    END
+     C     *IN46         IFEQ      '0'
+     C     *IN47         ANDEQ     '0'
+     C                   WRITE     DET#43
+     C                   ADD       1             CON
+     C                   ENDIF
+     C                   MOVE      NTEOT3        NTE#
+     C*SUPHOT              WRITEDET#31
+     C*                    ADD  1         CON
+     C*
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   Z-ADD     YAROT3        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVE      CMPOT3        KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C                   MOVE      BRNOT3        KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   MOVE      DCDOT3        KDCD
+     C                   MOVE      SPO#1         KONO
+     C                   Z-ADD     SSQ#1         KOSQ
+     C     KOM3          CHAIN     ROM3                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      'Y'           PRTOM3
+     C                   UPDATE    ROM3
+     C                   END
+     C                   UNLOCK    BIKOM351
+     C                   MOVE      'Y'           PRTOT3
+     C                   UPDATE    ROT3
+     C                   MOVEL     PRIMAT        PRVMAT
+     C                   MOVEL     DS1OT3        PRIDS1           30
+     C                   MOVEL     DS2OT3        PRIDS2           30
+     C                   MOVEL     DS3OT3        PRIDS3           30
+     C                   ENDSR
+     C**********
+     C* PRTEND * Print Final
+     C**********
+     C     PRTEND        BEGSR
+     C                   MOVE      *BLANKS       SNO#1
+     C                   MOVEL     PRIDS1        SNO#1            30
+     C                   MOVEL     PRIDS1        SNO#0            30
+     C*
+     C                   MOVE      *BLANKS       SNO#2            30
+     C                   MOVEL     PRIDS2        SNO#2
+     C                   WRITE     DET#7
+     C*
+     C                   MOVE      *BLANKS       SNO#3            30
+     C                   MOVEL     PRIDS3        SNO#3
+     C                   MOVEL     *BLANKS       SNO##
+     C     SNO#1         CAT       SNO#2:1       SNO##
+     C     SNO##         CAT       SNO#3:1       SNO##
+     C                   WRITE     DET#7
+     C*
+     C     VTYPE         IFEQ      'Y'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      'VA'          KCID
+     C                   MOVEL     '1'           KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C     WAMT4         MULT      VA2CDE        WRKVAT           12 4
+     C     WRKVAT        DIV(H)    100           WK1VAT           12 3
+     C     WK1VAT        DIV(H)    1             AMTVAT            9 2
+     C     WAMT4         ADD       AMTVAT        WAMT5            11 2
+     C*JUJU
+     C                   MOVE      WAMT5         XAMT5             2 2
+     C     XAMT5         IFEQ      .01
+     C                   SUB       .01           AMTVAT
+     C     WAMT4         ADD       AMTVAT        WAMT5
+     C                   END
+     C     XAMT5         IFEQ      .99
+     C                   ADD       .01           AMTVAT
+     C     WAMT4         ADD       AMTVAT        WAMT5
+     C                   END
+     C*
+     C                   Z-ADD     WAMT4         AMTBFO
+     C                   WRITE     TOT0
+     C                   END
+     C                   ELSE
+     C                   Z-ADD     WAMT4         WAMT5
+     C                   END
+     C**
+     C                   MOVEL     *BLANKS       SNUM
+     C                   Z-ADD     11            L11               3 0
+     C                   Z-ADD     75            L75               3 0
+     C                   CALL      'AM0N1'
+     C                   PARM                    WAMT5
+     C                   PARM                    L11
+     C                   PARM                    SNUM             75
+     C                   PARM                    L75
+     C     CHKLAN        IFEQ      '1'
+     C                   MOVEL     SNUM          TNM#3
+     C                   Z-ADD     WAMT5         TAMT#            10 2
+     C*                    MOVE CYT#2     CYT#3                 |
+     C                   ELSE
+     C                   MOVEL     *BLANKS       WORD
+     C                   MOVEL     *BLANKS       SAVCUR
+     C                   MOVE      WAMT5         WAMT
+     C                   MOVEL     CYT#2         SAVCUR
+     C                   CALL      'WORDS'       WORDS
+     C*                    MOVEL*BLANKS   TNM#1                 |
+     C*                    MOVEL*BLANKS   TNM#2                 |
+     C                   MOVEL     WORD          TNM#3
+     C                   Z-ADD     WAMT5         TAMT#
+     C*                    MOVE CYT#2     CYT#3                 |
+     C                   END
+     C*
+     C*                    WRITETOT1
+     C*          WRKCVT    IFEQ *ZEROS                     <--+
+     C*                    Z-ADD1         WRKCVT              |
+     C*                    ENDIF                           <--+
+     C*          OT3QO2    IFGE WRKCVT                     <--+
+     C*          OT3QO2    DIV  WRKCVT    WRKSAV  70          |
+     C*                    MVR            OT3QO2              |
+     C*                    ADD  WRKSAV    OT3QO1              |
+     C*                    ENDIF                           <--+
+     C                   WRITE     TOT2
+     C                   WRITE     TOT3
+     C*                    WRITETOT4
+     C*                    WRITETOT5
+     C                   WRITE     TOT6
+     C                   ENDSR
+     C**********
+     C* PRTCLR * Print Clear
+     C**********
+     C     PRTCLR        BEGSR
+     C                   CLEAR                   HEAD1
+     C                   CLEAR                   HEAD2
+     C*                    CLEARHEAD3
+     C*                    CLEARHEAD4
+     C*                    CLEARHEAD5
+     C*                    CLEARHEAD6
+     C*                    CLEARHEAD7
+     C*                    CLEARHEAD8
+     C*                    CLEARHEAD9
+     C*                    CLEARHEAD10
+     C*                    CLEARHEAD11
+     C*                    CLEARHEAD12
+     C*                    CLEARHEAD13
+     C*                    CLEARDET#1
+     C*                    CLEARDET#11
+     C*                    CLEARDET#2
+     C                   CLEAR                   DET#3
+     C                   CLEAR                   DET32
+     C                   CLEAR                   DET#31
+     C*                    CLEARDET#4
+     C*                    CLEARDET#41
+     C*                    CLEARDET#42
+     C                   CLEAR                   DET#43
+     C*                    CLEARDET#44
+     C*                    CLEARDET#5
+     C*                    CLEARDET#6
+     C                   CLEAR                   DET#7
+     C*                    CLEARDET#8
+     C                   CLEAR                   TOT0
+     C*                    CLEARTOT1
+     C                   CLEAR                   TOT2
+     C                   CLEAR                   TOT3
+     C*                    CLEARTOT4
+     C*                    CLEARTOT5
+     C                   CLEAR                   TOT6
+     C                   ENDSR
+     C**********
+     C* CN10N4 * Clear L10N4
+     C**********
+     C*          CN10N4    BEGSR
+     C*                    MOVE *BLANKS   DATAT@
+     C*                    MOVE *BLANKS   LN1@
+     C*                    MOVE *BLANKS   LN2@
+     C*                    MOVE *BLANKS   LN3@
+     C*                    MOVE *BLANKS   LN4@
+     C*                    Z-ADD256       SN@
+     C*                    Z-ADD50        RV@
+     C*                    ENDSR
+     C*************************************************************
+     C*       E n d   O f   P r o g r a m   (Rpg - As/400)        *
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+ึๆยไกฉๅย๒ืฑ๘
+ึๅฃๅภ้๘ 00001
+ึๅฃๅภ้๘ 00002

@@ -1,0 +1,164 @@
+  GLR320C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR320S)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&DOC)     TYPE(*CHAR) LEN(3)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(6)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&DOC)     VALUE('   ')
+  BEGIN:    CHKOBJ    OBJ(GLR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR320    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&PERIOD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR VAR(&IN61)   VALUE('0')
+            IF        (&YEAR   *LT '00')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0235')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+            IF        (&PERIOD   *EQ '01')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '02')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '03')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '04')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '05')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '06')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '07')    GOTO CHKSCR
+            IF        (&PERIOD   *EQ '08')    GOTO CHKSCR
+            IF        (&PERIOD  *EQ '09')    GOTO CHKSCR
+            IF        (&PERIOD  *EQ '10')    GOTO CHKSCR
+            IF        (&PERIOD  *EQ '11')    GOTO CHKSCR
+            IF        (&PERIOD  *NE '12')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0269')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+  /* */
+  CHKSCR:    IF COND(&COMP = '  ') THEN(DO)
+             IF COND(&DOC = '   ') THEN(DO)
+             IF COND(&PFX# *EQ '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                    *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||             +
+                    &PERIOD || ' *AND DCDGMM *NE ' ||                    +
+                    '"' || &DOC || '"' )                                 +
+                    KEYFLD(*FILE)
+             ENDDO
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                            *AND    DCDGMM *NE ' || '"' || &DOC     || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+      ENDDO
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR320
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM55)
+                    DLTOVR   FILE(GSKGMM55)
+                                         ENDDO
+       IF COND(&DOC *NE '   ') THEN(DO)
+       IF COND(&PFX# *EQ '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                    *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||  +
+                    &PERIOD || ' *AND DCDGMM *EQ ' ||         +
+                    '"' || &DOC || '"')                       +
+                    KEYFLD(*FILE)
+       ENDDO
+       IF COND(&PFX# *NE '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                            *AND    DCDGMM *NE ' || '"' || &DOC     || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+       ENDDO
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR320
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM55)
+                    DLTOVR   FILE(GSKGMM55)
+                                         ENDDO
+                                 ENDDO
+      ELSE (DO)
+             IF     COND(&DOC = '   ') THEN(DO)
+             IF     COND(&PFX# *EQ '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                    *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||  +
+                    &PERIOD || ' *AND CMPGMM *EQ ' ||  +
+                    '"' || &COMP || '"' )
+             ENDDO
+             IF COND(&PFX# *NE '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                            *AND    CMPGMM *EQ ' || '"' || &COMP    || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+             ENDDO
+ /*          OPNQRYF    FILE((GSKGMM55)) QRYSLT('CMPGMM *EQ ' || '"' +      */
+ /*                       || &COMP || '" *AND DCDGMM *NE ' || '"'    +      */
+ /*                       || &DOC || '" *AND YARGMM *EQ ' ||         +      */
+ /*                       &YEAR || ' *AND PRDGMM *EQ ' || &PERIOD    +      */
+ /*                       || ' *AND PFXGMM *EQ ' ||                  +      */
+ /*                       '"' || &PFX# || '"')                       +      */
+ /*                       KEYFLD(*FILE)                                     */
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR320
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM55)
+                    DLTOVR   FILE(GSKGMM55)
+                                         ENDDO
+             IF     COND(&DOC *NE '   ') THEN(DO)
+             IF     COND(&PFX# *EQ '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+/*           OPNQRYF    FILE((GSKGMM55)) QRYSLT('CMPGMM *EQ ' || '"' +       */
+/*                        || &COMP || '" *AND DCDGMM *EQ ' || '"'    +       */
+/*                        || &DOC || '" *AND YARGMM *EQ ' ||         +       */
+/*                        &YEAR || ' *AND PRDGMM *EQ ' || &PERIOD    +       */
+/*                        || ')')                                    +       */
+/*                        KEYFLD(*FILE)                                      */
+                    OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                    *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||             +
+                    &PERIOD || ' *AND CMPGMM *EQ ' ||  '"' || &COMP ||   +
+                    '" *AND DCDGMM *EQ ' || '"' || &DOC || '"')          +
+                          KEYFLD(*FILE)
+             ENDDO
+             IF COND(&PFX# *NE '      ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM55)  SHARE(*YES)
+             OPNQRYF    FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || '    *AND    PRDGMM *EQ +
+                          ' || &PERIOD || '    *AND    CMPGMM *EQ ' +
+                          || '"' || &COMP || '"' || ' *AND DCDGMM +
+                          *EQ ' || '"' || &DOC || '"' || ' *AND +
+                          PFXGMM *EQ ' || '"' || &PFX# || '"') +
+                          KEYFLD(*FILE)
+             ENDDO
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR320
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM55)
+                    DLTOVR   FILE(GSKGMM55)
+                                         ENDDO
+                          ENDDO
+   EXIT:  ENDPGM

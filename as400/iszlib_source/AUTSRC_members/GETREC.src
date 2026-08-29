@@ -1,0 +1,66 @@
+     H DFTNAME(GETREC) DATEDIT(*YMD)
+     F****************************************************************
+     F*       Program Name   -  GETREC                               *
+     F*       Written By     -  PHATTHARA W.                         *
+     F****************************************************************
+     F*ETRECFSCF  E                    WORKSTN
+     FGSKGT1    IF   E           K DISK
+     D                SDS
+     D  WSID                 244    253
+     D  USER                 254    263
+     D  ULIB                  81     90
+     C*************************************************************
+     C*            P a r a m e t e r     L i s t                  *
+     C*************************************************************
+     C     *ENTRY        PLIST
+     C                   PARM                    CHKERR            1
+     C     CHKNBR        PLIST
+     C                   PARM                    WSNBR
+     C*************************************************************
+     C**   KEY  FIELD   **  DEFINE KEY-FIELD                      *
+     C*************************************************************
+     C     KRGT1         KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C*************************************************************
+     C*            C L E A R  V A R I A B L E                     *
+     C*************************************************************
+     C                   MOVE      *BLANKS       CHKERR            1
+     C                   MOVE      *BLANKS       WSNBR             8
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   CALL      'SRLNBR'      CHKNBR
+     C                   Z-ADD     *ZEROS        RECNO             3 0
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C                   Z-ADD     *ZEROS        KPRD
+     C                   MOVEL     *BLANKS       KDCD
+     C                   Z-ADD     *ZEROS        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C     KRGT1         SETLL     RGT1                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     RHDGT1        TAG
+     C                   READ      RGT1                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C                   ADD       1             RECNO
+     C                   GOTO      RHDGT1
+     C     EHDGT1        TAG
+     C     RECNO         IFGE      200
+     C*                    MOVE '1'       CHKERR
+     C*                    SETON                     21
+     C                   ENDIF
+     C                   MOVE      *BLANKS       USER
+     C                   MOVE      *BLANKS       ULIB
+     C*
+     C                   SETON                                        LR

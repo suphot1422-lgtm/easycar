@@ -1,0 +1,351 @@
+     A*%%TS  SD  19961122  135809  QSECOFR     REL-V2R3M0  5738-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(GMKKREF)
+     A                                      PRINT
+     A          R SCRN02
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(*END)
+     A                                      CF12(12 'RETURN')
+     A                                  2 53' '
+     A                                  4 15'Coding I.D. ................'
+     A            SCDID     R        O  4 46REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8  7'Enter :'
+     A                                      DSPATR(HI)
+     A                                  8 15'Coding I.D. Description (Eg)'
+     A            SENAME    R        B  8 46REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 39'(Th)'
+     A            STNAME    R        B  9 46REFFLD(TNMCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 15'Status'
+     A                                 11 22'.....................'
+     A            SSTAT     R        B 11 46REFFLD(STSCDE GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Inputs'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(*END)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A            CFM            1A  I 23  2DSPATR(PR)
+     A                                      DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Inputs'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN06
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      SLNO(18)
+     A                                      CLRL(07)
+     A                                      CF12(12 'RETURN')
+     A                                  2  2'Enter :'
+     A                                      DSPATR(HI)
+     A            SRC1           3N 0B  2 10
+     A N64                                  DSPATR(HI)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                  2 14'Code No.'
+     A            SNO1      R        B  2 27REFFLD(CNOCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  2 38'English Name'
+     A            SENM1     R        B  2 51REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  3 14'Short Name'
+     A            SABB1     R        B  3 29REFFLD(ABBCDE GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  3 38'Thai Name'
+     A            STNM1     R        B  3 51REFFLD(TNMCDE GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 14'Value-1'
+     A            SVAL1          7Y 0B  4 23EDTWRD(' ,   ,   ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 33'(0D)'
+     A                                      DSPATR(HI)
+     A                                  4 38'Value-2'
+     A            SVAL2          7Y 4B  4 51EDTWRD('   .    ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 60'(4D)'
+     A                                      DSPATR(HI)
+     A                                  4 69'Status'
+     A            SSTAT1    R        B  4 80REFFLD(STSCDE GMKKREF)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                  5  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                  5 17'Edit Inputs'
+     A                                  6 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                  6 17'Return To Select New Option'
+     A                                  5 49'PgUp -'
+     A                                      DSPATR(HI)
+     A                                  5 56'BackWard'
+     A                                  6 49'PgDn -'
+     A                                      DSPATR(HI)
+     A                                  6 56'ForWard'
+     A            ERROR         75A  O  7  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                  1  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A          R SCRRCD                    SFL
+     A*%%TS  SD  19961122  135809  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      SETOF(41)
+     A  41                                  SFLNXTCHG
+     A            SRC2           3S 0O  6  2DSPATR(HI)
+     A            SNO2      R        O  6  6REFFLD(CNOCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            SENM2         20A  O  6 12DSPATR(HI)
+     A            STNM2         22A  O  6 33DSPATR(HI)
+     A            SVAL12         7Y 0O  6 56EDTWRD(' ,   ,   ')
+     A                                      DSPATR(HI)
+     A            SVAL22         7Y 4O  6 66EDTWRD('   .    ')
+     A                                      DSPATR(HI)
+     A            SABB2     R        O  6 75REFFLD(ABBCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            SSTAT2    R        O  6 79REFFLD(STSCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A          R SCRCTL                    SFLCTL(SCRRCD)
+     A*%%TS  SD  19961122  135809  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      SFLSIZ(6000)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain Coding Table File '
+     A                                      DSPATR(RI)
+     A                                  1 74'GLM110'
+     A                                      DSPATR(HI)
+     A            SFREC#         3S 0H      SFLRCDNBR
+     A                                  3  2'Coding I.D.'
+     A            ID#1           2A  O  3 15DSPATR(HI)
+     A            TNAME         30A  O  3 19DSPATR(HI)
+     A                                  5  1' No    No      English Name       -
+     A                                        Thai Name           Value-1  Valu-
+     A                                      e-2 Name T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                  4  2'Rc.  Code                         -
+     A                                                                         -
+     A                                        Short S'
+     A          R SCRN10
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(07)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                 18  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 19 17'Enter :'
+     A                                      DSPATR(HI)
+     A                                 19 25'Coding I.D. .....'
+     A            SCDID     R        B 19 47REFFLD(CIDCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Exit'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22 49'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 55'Return To Display Data'
+     A          R SCRSD1                    SFL
+     A*%%TS  SD  19950116  135334  SUPHOT      REL-V2R2M0  5738-PW1
+     A            OPT            1A  B  4  3DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            FID       R        O  4  8REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            FTNM      R        O  4 15REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            FENM      R        O  4 49REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            FSTS      R        O  4 76REFFLD(STSCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A          R SCRSC1                    SFLCTL(SCRSD1)
+     A*%%TS  SD  19950116  135334  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      CF03(03 'EXIT')
+     A                                      CF02(02 'EDIT')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'GLM110'
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain Coding Table File '
+     A                                      DSPATR(RI)
+     A                                  3  1' Opt Code id         Thai Name    -
+     A                                                         English Name    -
+     A                                          Status'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(07)
+     A                                 20  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 21  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 21  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 21 17'Edit Inputs'
+     A                                 21 49'PgUp -'
+     A                                      DSPATR(HI)
+     A                                 21 56'BackWard'
+     A                                 22 12'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Add/Change Coding I.D.'
+     A                                 22 49'PgDn -'
+     A                                      DSPATR(HI)
+     A                                 22 56'ForWard'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Exit'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN11
+     A*%%TS  SD  19961122  105838  QSECOFR     REL-V2R3M0  5738-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(21)
+     A                                      CF12(12 'CANCEL')
+     A                                  3  2'Company Code'
+     A            SNO1      R        O  3 17REFFLD(CNOCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  4 56'Record Activity'
+     A            SSTS#1    R        B  4 74REFFLD(STSCM2 GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 76'(A,I)'
+     A                                      DSPATR(HI)
+     A                                  6  4'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 12'Company English Name'
+     A            SENM      R        B  6 38REFFLD(ENMCM2 GMKKREF)
+     A  40                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 20'Thai Name'
+     A            STNM      R        B  7 38REFFLD(TNMCM2 GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 12'Address Thai Name - 1'
+     A            SAD1      R        B  8 38REFFLD(TA1CM2 GMKKREF)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 30'- 2'
+     A            SAD2      R        B  9 38REFFLD(TA2CM2 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 12'Tax Identification'
+     A            STID      R        B 12 38REFFLD(TIDCM2 GMKKREF)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept And Continue To Process'
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')

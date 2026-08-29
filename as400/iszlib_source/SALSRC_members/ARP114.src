@@ -1,0 +1,14 @@
+     H DFTNAME(ARP114)
+     FBIKSW153  UP   E           K DISK
+     IRSW1          01
+     I                                          CMPSW1        L4
+     I                                          BRNSW1        L3
+     I                                          YARSW1        L2
+     I                                          CYMSW1        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L1              Z-ADD     0             SW1RK1            4 0
+     C     SW1RK1        ADD       1             SW1RK1
+     C                   Z-ADD     SW1RK1        RK1SW1
+     C                   UPDATE    RSW1

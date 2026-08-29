@@ -1,0 +1,82 @@
+* ISZLIB/APSRC(APR323PT) — READ ONLY via FTP
+* Lines: 79
+
+     A*  LINE PER PAGE 88, SIZE 168(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'Acc.Pay'
+     A                                    14'- Apr323'
+     A            CMPHDR        35A       91
+     A*                                   91'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   194PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    78'Listing Unclear Post Dated -
+     A                                      Cheque By Bank Code & Chq.Date'
+     A                                   177'Proc.Date'
+     A                                   190DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work I.D. -'
+     A            WSID          10A       16
+     A                                    86'For The Period Of'
+     A            FDTE           6S 0    106EDTWRD('  /  /  ')
+     A                                   115'-'
+     A            TDTE           6S 0    117EDTWRD('  /  /  ')
+     A                                   177'Time'
+     A                                   190TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'Company'
+     A            CMPYM1    R             11
+     A            TNMCMP        30A       15
+     A                                    55'Branch Code'
+     A            BRNYM1    R             68
+     A            TNMBRN        30A       72
+     A          R HDG5                      SPACEB(1)
+     A                                     5'Due    Pay<---- Cheque Note ----->'
+     A                                    42'Pay     Vend.'
+     A                                    88'<--------- A m o u n t'
+     A                                   111'-------->'
+     A          R HDG6                      SPACEB(1)
+     A                                     5'Date   Typ Prc Sts Typ     No.'
+     A                                    42'Date    Code'
+     A                                    67'Vendor Name'
+     A                                    94'Cheque'
+     A                                   106'Total/Bank'
+     A                                   130'Narration'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------  '
+     A          R DTL0                      SPACEB(1)
+     A                                     1'Bank Code'
+     A            BNKYM1    R             11
+     A            TNMCDE    R             15
+     A          R DTL1                      SPACEB(1)
+     A            CQD            6  0      3EDTWRD('  /  /  ')
+     A            PINYM1    R             13
+     A            CQPYM1    R             17
+     A            CQSYM1    R             21
+     A            NTPYM1    R             25
+     A            NTEYM1    R             29
+     A            IDTYM1    R             40EDTWRD('  /  /  ')
+     A            VENDOR         5A       50
+     A            VM1TNM        30A       57
+     A            BALYM1    R             89EDTCDE(2)
+     A            NARRT1    R            121
+     A          R DTL2                      SPACEB(0)
+     A            TOTBAK        11  2    105EDTCDE(2)
+     A          R DTL3                      SPACEB(1)
+     A                                    83'** Total By Company'
+     A            TOTCMP        11  2    105EDTCDE(2)
+     A          R TOTLR                     SPACEB(3)
+     A                                     1'*** End Of Report'

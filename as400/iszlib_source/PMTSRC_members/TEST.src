@@ -1,0 +1,73 @@
+     H                                                                    TEST
+     FBIKOM5  IP  E           K        DISK
+     FWRKOM5  UF  E           K        DISK                      A
+     FBIKMAS51IF  E           K        DISK
+     FBIKCM151IF  E           K        DISK
+     C**********
+     C* KLIST  *
+     C**********
+     C           KOMX      KLIST
+     C                     KFLD           KYARX   20
+     C                     KFLD           KCMPX   2
+     C                     KFLD           KBRNX   2
+     C                     KFLD           KDCDX   3
+     C                     KFLD           KORDX   60
+     C*
+     C           KCM1      KLIST
+     C                     KFLD           KCUS    7
+     C*
+     C           KMAS      KLIST
+     C                     KFLD           KCMPM   2
+     C                     KFLD           KDIVM   2
+     C                     KFLD           KETY    1
+     C                     KFLD           KEPN    60
+     C*
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           SEQOM5    IFNE *ZEROS                     <-+
+     C                     GOTO ENDOM5                       |
+     C                     END                             <-+
+     C           APPOM5    IFNE 'Y'                        <-+
+     C                     GOTO ENDOM5                       |
+     C                     END                             <-+
+     C                     Z-ADDYAROM5    KYARX
+     C                     MOVELCMPOM5    KCMPX
+     C                     MOVELBRNOM5    KBRNX
+     C                     MOVELDCDOM5    KDCDX
+     C                     Z-ADDORDOM5    KORDX
+     C           KOMX      CHAINROMX                 5252
+     C  N52                GOTO ENDOM5
+     C                     Z-ADDYAROM5    OM5YAR
+     C                     MOVELCMPOM5    OM5CMP
+     C                     MOVELBRNOM5    OM5BRN
+     C                     MOVELDCDOM5    OM5DCD
+     C                     Z-ADDORDOM5    OM5ORD
+     C                     MOVELSTSOM5    OM5STS
+     C                     Z-ADDAPNOM5    OM5APN
+     C                     Z-ADDAPDOM5    OM5APD
+     C                     Z-ADDODTOM5    OM5ODT
+     C                     MOVELCNOOM5    OM5CNO
+     C                     MOVELSEROM5    OM5SER
+     C                     MOVELSTYOM5    OM5STY
+     C                     MOVELCNOOM5    WCNO#   1
+     C           WCNO#     IFEQ '1'                        <-+
+     C                     MOVELCMPOM5    KCMPM              |
+     C                     MOVELBRNOM5    KDIVM              |
+     C                     MOVEL*BLANKS   KETY               |
+     C                     Z-ADD*ZEROS    KEPN               |
+     C                     MOVELCNOOM5    KETY               |
+     C                     MOVE CNOOM5    KEPN               |
+     C           KMAS      CHAINRPMAS                5151    |
+     C  N51                MOVELFNMMAS    OM5FNM             |
+     C                     END                             <-+
+     C           WCNO#     IFEQ '2'                        <-+
+     C                     MOVEL*BLANKS   KCUS               |
+     C                     MOVELCNOOM5    KCUS               |
+     C           KCM1      CHAINRCM1                 5151    |
+     C  N51                MOVELTNMCM1    OM5FNM             |         O
+     C                     END                             <-+
+     C   52                WRITEROMX
+     C*
+     C           ENDOM5    TAG
+     C*

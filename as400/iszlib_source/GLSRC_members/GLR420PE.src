@@ -1,0 +1,137 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- GLR420'
+     A            ORGENM        35A       79
+     A                                   175'Page'
+     A                                   192PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d.'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    73'Listing General Ledger By Account +
+     A                                       Code & Prefix'
+     A                                   175'Proc.Date'
+     A                                   188DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    78'For The Period Of'
+     A            SDATE          6S 0     97EDTWRD('  /  /  ')
+     A                                   106'-'
+     A            EDATE          6S 0    108EDTWRD('  /  /  ')
+     A                                   175'Time'
+     A                                   188TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'+-------------------'
+     A                                    21'--------------------'
+     A                                    41'-+----------+-------'
+     A                                    61'-----+--------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------+-----'
+     A                                   141'-----+--------------'
+     A                                   161'-----------------+--'
+     A                                   181'--------------+'
+     A          R HDG51                     SPACEB(1)
+     A                                     1'|_Account_______Account'
+     A                                    25'Description______|'
+     A                                    46'Acct   |__Document__|'
+     A                                   135'|  Cheque  |__________A_m_o_u_+
+     A                                      n_t__________|      Amount    |'
+     A          R HDG61                     SPACEB(1)
+     A                                     1'|  Code     Prefix Code '
+     A                                    26' Description    |'
+     A                                    46'Date   | Cod   No.  |'
+     A                                    90'Description'
+     A                                   135'|    No.   |       Debit      +
+     A                                       Credit       |     Balance    |'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'+-------------------'
+     A                                    21'--------------------'
+     A                                    41'-+----------+-------'
+     A                                    61'-----+--------------'
+     A                                    81'--------------------'
+     A                                   101'---------------+----'
+     A                                   121'----+---------+-----'
+     A                                   141'-----+--------------'
+     A                                   161'-----------------+--'
+     A                                   181'--------------+'
+     A          R DTL01                     SPACEB(1)
+     A                                     1'|'
+     A                                    42'|'
+     A*                                   52' |            |'
+     A*                                  116'|'
+     A*                                  125'|'
+     A                                   135'           |'
+     A                                   178'|                |'
+     A          R DTL11                     SPACEB(1)
+     A                                     1'|'
+     A                                    42'|'
+     A                                    52' |            |'
+     A                                   116'|'
+     A                                   125'|'
+     A                                   135'|          |'
+     A                                   178'|                |'
+     A          R DTL21                     SPACEB(0)
+     A            GMMACC        10A        3
+     A            AC1ENM        25A       14
+     A          R DTL31                     SPACEB(0)
+     A            GMMACC        10A        3
+     A            AC2ENM        19A       14
+     A            GT1PFX         5A       36
+     A*           ORGEN@        16A       23
+     A            BDTGMM         6S 0     44EDTWRD('  /  /  ')
+     A                                    68'Balance Forward'
+     A            GMMAMT        12  2    178EDTWRD('    ,   ,   .  -')
+     A          R DTL41                     SPACEB(0)
+     A            GMMACC        10A        3
+     A            AC2ENM        19A       14
+     A            GT1PFX         5A       36
+     A*           ORGEN@        16A       23
+     A            DDTGMM    R             44EDTWRD('  /  /  ')
+     A            DCDGMM    R             55
+     A            DNOGMM    R             59
+     A            GMMNAR        45A       68
+     A            GMMENG         6A      118
+     A            GMMCUS         7A      127
+     A            GMMCHQ         8A      137
+     A            GMMDR         11  2    148EDTCDE(K)
+     A            GMMCR         11  2    163EDTCDE(K)
+     A          R TOT11                     SPACEB(0)
+     A                                    14'Total By Prefix'
+     A            GT1PFX         5A       36
+     A            ORGEN@        16A       42
+     A            TOTDR         11  2    148EDTCDE(K)
+     A            TOTCR         11  2    163EDTCDE(K)
+     A            TOTAMT        11  2    179EDTCDE(K)
+     A          R TOT21                     SPACEB(0)
+     A                                    14'Total By Account Code'
+     A            GMMACC        10A       37
+     A            ACCDR         12  2    147EDTWRD('    ,   ,   .  ')
+     A            ACCCR         12  2    162EDTWRD('    ,   ,   .  ')
+     A            TOTACC        12  2    178EDTWRD('    ,   ,   .  -')
+     A          R TOT31                     SPACEB(1)
+     A                                     1'+-------------------'
+     A                                    21'--------------------'
+     A                                    41'-+----------+-------'
+     A                                    61'-----+--------------'
+     A                                    81'--------------------'
+     A                                   101'---------------+----'
+     A                                   121'----+---------+-----'
+     A                                   141'-----+--------------'
+     A                                   161'-----------------+--'
+     A                                   181'--------------+'
+     A          R TOT41                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------------'
+     A          R TOTLR1                    SPACEB(2)
+     A                                     1'*** End Of Report'

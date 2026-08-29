@@ -1,0 +1,11 @@
+     H                                                                    TEST98
+     FGSKGMM  UP  E           K        DISK
+     C*
+     C           YARGMM    IFEQ 25                         <------+
+     C           CMPGMM    ANDEQ'99'                              |
+     C           BRNGMM    ANDEQ'02'                              |
+     C           PRDGMM    ANDEQ01                                |
+     C           DCDGMM    ANDEQ'428'                             |
+     C                     MOVEL'2271172' RVCGMM                  |
+     C                     UPDATRGMM                              |
+     C                     END                             <------+

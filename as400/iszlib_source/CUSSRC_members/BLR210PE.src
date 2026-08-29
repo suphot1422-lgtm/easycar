@@ -1,0 +1,237 @@
+     A*  LINE PER PAGE 66, SIZE 198(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR2
+     A                                      SKIPB(002)
+     A                                     1'Cust.Ord     - Blr210'
+     A                                    91'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    76'Listing Customer Order Outstanding-
+     A                                       As Request By C/O No.'
+     A                                   179'Proc.Date'
+     A                                   191DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    87'Shiped By Month Of'
+     A            ODTFRM         4  0    106
+     A                                      EDTWRD('  /  ')
+     A                                      HIGHLIGHT
+     A                                   112'-'
+     A                                      HIGHLIGHT
+     A            ODTTO          4  0    114
+     A                                      EDTWRD('  /  ')
+     A                                      HIGHLIGHT
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(001)
+     A                                     1'Company'
+     A            CMPOM1    R             13
+     A                                      HIGHLIGHT
+     A            CMPENM        30        16
+     A                                      HIGHLIGHT
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '<-- Cust.Ord -->Cust.'
+     A                                      HIGHLIGHT
+     A                                    48
+     A                                      'Acct'
+     A                                      HIGHLIGHT
+     A                                    55
+     A                                      'E.T.D. <-- Curr.-->'
+     A                                      HIGHLIGHT
+     A                                    78
+     A                                      'Engine'
+     A                                      HIGHLIGHT
+     A*                                   86
+     A*                                     'Style'
+     A*                                     HIGHLIGHT
+     A                                    94
+     A                                      '                    '
+     A*                                     '<--- Prod.Code ---->'
+     A                                      HIGHLIGHT
+     A                                   154
+     A                                      '<-- Unit Name -->'
+     A                                      HIGHLIGHT
+     A                                   171
+     A                                      '<- Balance -->'
+     A                                      HIGHLIGHT
+     A                                      SPACEA(001)
+     A                                     3
+     A                                      'No.'
+     A                                      HIGHLIGHT
+     A                                    10
+     A                                      'Date'
+     A                                      HIGHLIGHT
+     A                                    17
+     A                                      'Code'
+     A                                      HIGHLIGHT
+     A                                    30
+     A                                      'Name'
+     A                                      HIGHLIGHT
+     A                                    48
+     A                                      'Type'
+     A                                      HIGHLIGHT
+     A                                    54
+     A                                      '  Date'
+     A*                                   45'Main Label   Date'
+     A                                      HIGHLIGHT
+     A                                    63
+     A                                      'Type Rate'
+     A                                      HIGHLIGHT
+     A                                    80
+     A                                      'No.'
+     A                                      HIGHLIGHT
+     A*                                   85'No.'
+     A*                                     HIGHLIGHT
+     A                                    95
+     A                                      'Prod.Code'
+     A                                      HIGHLIGHT
+     A                                   115
+     A                                      'Product Name'
+     A                                      HIGHLIGHT
+     A                                   146
+     A                                      'Colour'
+     A                                      HIGHLIGHT
+     A                                   157
+     A                                      '#1'
+     A                                      HIGHLIGHT
+     A                                   165
+     A                                      '#2'
+     A                                      HIGHLIGHT
+     A                                   174
+     A                                      '#1'
+     A                                      HIGHLIGHT
+     A                                   181
+     A                                      '#2'
+     A                                      HIGHLIGHT
+     A                                   185
+     A                                      '<-- Amount -->'
+     A                                      HIGHLIGHT
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(001)
+     A          R DTL21
+     A            ORDOM1    R              1
+     A            ODTOM1    R              8
+     A                                      EDTWRD('  /  /  ')
+     A            CNO@           7A       17
+     A            CNOENM        20A       25
+     A            ACC@           5A       48
+     A*           MLBOM1    R             44
+     A            ETDOM1    R             54
+     A                                      EDTWRD('  /  /  ')
+     A            CYTOM1    R             63
+     A            OM1CYR         5  2     67EDTCDE(1)
+     A            SEROM1    R             74
+     A*           SNOSTY    R             85
+     A            PRD@          10A       95
+     A            PRDENM        38A      106
+     A            COLENM         9A      145
+     A            UE1PM1    R            155
+     A            UE2PM1    R            163
+     A            OM1QR1         6  0    171
+     A                                      EDTCDE(2)
+     A            OM1QR2         4  0    179
+     A                                      EDTCDE(2)
+     A            AMT@          11  2    185
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A          R DTL22
+     A            PRD@          10A       95
+     A            PRDENM        38A      106
+     A            COLENM         9A      145
+     A            UE1PM1    R            155
+     A            UE2PM1    R            163
+     A            OM1QR1         6  0    171
+     A                                      EDTCDE(2)
+     A            OM1QR2         4  0    179
+     A                                      EDTCDE(2)
+     A            AMT@          11  2    185
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A          R AMT2
+     A                                   155
+     A                                      '  * Total'
+     A                                      HIGHLIGHT
+     A            TOTQR1         6  0    171
+     A                                      EDTCDE(2)
+     A                                      HIGHLIGHT
+     A                                      UNDERLINE
+     A            TOTQR2         4  0    179
+     A                                      EDTCDE(2)
+     A                                      HIGHLIGHT
+     A                                      UNDERLINE
+     A            TOTAMT        11  2    185
+     A                                      EDTCDE(2)
+     A                                      HIGHLIGHT
+     A                                      UNDERLINE
+     A                                      SPACEA(002)
+     A          R TOT2
+     A                                     1
+     A                                      '--------------------'
+     A                                    21
+     A                                      '--------------------'
+     A                                    41
+     A                                      '--------------------'
+     A                                    61
+     A                                      '--------------------'
+     A                                    81
+     A                                      '--------------------'
+     A                                   101
+     A                                      '--------------------'
+     A                                   121
+     A                                      '--------------------'
+     A                                   141
+     A                                      '--------------------'
+     A                                   161
+     A                                      '--------------------'
+     A                                   181
+     A                                      '------------------  '
+     A                                      SPACEA(001)
+     A                                   152
+     A                                      '** Total Balance'
+     A            TBAL1@         7  0    169
+     A                                      EDTCDE(2)
+     A            TBAL2@         4  0    179
+     A                                      EDTCDE(2)
+     A            TBALAT        11  2    185
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '===================='
+     A                                    21
+     A                                      '===================='
+     A                                    41
+     A                                      '===================='
+     A                                    61
+     A                                      '===================='
+     A                                    81
+     A                                      '===================='
+     A                                   101
+     A                                      '===================='
+     A                                   121
+     A                                      '===================='
+     A                                   141
+     A                                      '===================='
+     A                                   161
+     A                                      '===================='
+     A                                   181
+     A                                      '==================  '
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      ' '
+     A                                      SPACEA(002)
+     A                                     1
+     A                                      '*** End Of Report'

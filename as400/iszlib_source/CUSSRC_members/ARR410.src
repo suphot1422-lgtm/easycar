@@ -1,0 +1,197 @@
+     H DFTNAME(ARR410)
+     FBIKAM179  IP   E           K DISK
+     F*IKCDE  IF  E           K        DISK
+     FBIKCM1    IF   E           K DISK
+     FASEAREPX  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FARR410P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D TXT             S             15    DIM(3) CTDATA PERRCD(1)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  BRN#                   3      4
+     D  TDMY#                  5     10  0
+     D  IDMY#                 11     16  0
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  CUSTOM                 1      8
+     D  K$CUS                  1      2
+     D  K$DOR                  3      8
+     D*
+     D  CNOAM1                 9     15
+     D  K$CUS1                 9      9
+     D  K$DOR1                10     15
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     I*
+     IRAM1          01
+     I                                          CMPAM1        L5
+     I                                          CNOAM1        L4
+     I                                          IDTAM1        L3
+     I                                          DCDAM1        L2
+     I                                          DNOAM1        L1
+     C*
+     C************
+     C*  KLIST   *
+     C************
+     C     KASEA         KLIST
+     C                   KFLD                    KYEAR             2 0
+     C                   KFLD                    KDYCD             2
+     C                   KFLD                    KC8CD             2
+     C                   KFLD                    KDOCD             3
+     C                   KFLD                    KDNNO            15
+     C                   KFLD                    KDSEQ             3 0
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       CMPTDR
+     C                   MOVE      *BLANKS       CMPEDR
+     C                   MOVE      *BLANKS       ADRHDR
+     C                   MOVEL     CMPAM1        KCMP@
+     C                   MOVEL     BRNAM1        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C     *IN51         IFEQ      '0'
+     C     BRNAM1        COMP      '00'                                   21
+     C     BRNAM1        COMP      '01'                                   22
+     C     BRNAM1        COMP      '02'                                   23
+     C   21TNMCM3        CAT       TXT(1):1      CMPTDR
+     C   22TNMCM3        CAT       TXT(2):1      CMPTDR
+     C   23TNMCM3        CAT       TXT(3):1      CMPTDR
+     C                   MOVEL     ENMCM3        CMPEDR
+     C                   MOVEL     TA1CM3        ADRHDR
+     C                   END
+     C                   SETOFF                                       59
+     C                   Z-ADD     *ZEROS        TNUM#
+     C                   Z-ADD     *ZEROS        TAMT#
+     C                   Z-ADD     *ZEROS        CON               3 0
+     C                   MOVEL     *BLANKS       TNM#3
+     C                   MOVEL     K$CUS1        K$CUS
+     C                   MOVE      '-'           K$CUS
+     C                   MOVE      K$DOR1        K$DOR
+     C                   SETOFF                                       51
+     C     CNOAM1        CHAIN     RCM1                               51
+     C  N51              MOVEL     TNMCM1        SV#N3
+     C  N51              MOVEL     TA1CM1        SAD#3
+     C  N51              MOVEL     TA2CM1        SAD#4
+     C                   Z-ADD     *ZEROS        WSEQ              3 0
+     C                   Z-ADD     TDMY#         S#DMY
+     C                   END
+     C                   MOVEL     IDMY#         WDMY              4 0
+     C                   MOVEL     WDMY          D1
+     C                   MOVE      WDMY          M1
+     C                   MOVE      IDMY#         Y1
+     C                   MOVE      YMD           IDMY              6 0
+     C     BALAM1        COMP      *ZEROS                             6060
+     C   60IDTAM1        COMP      IDMY                                 6060
+     C  N60              GOTO      END10
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     BRNAM1
+     C                   GOTO      END10
+     C                   END
+     C***
+     C  N59
+     COR 81'1'           IFEQ      '1'
+     C                   ADD       1             SPAGE
+     C                   Z-ADD     TDMY#         DMY
+     C  N99              ADD       1             WRUN#             4 0
+     C                   MOVEL     MM            SPO#1
+     C                   MOVE      WRUN#         SPO#1
+     C                   WRITE     HEAD1
+     C                   WRITE     HEAD2
+     C                   SETOFF                                       818299
+     C                   SETON                                        59
+     C                   END
+     C*
+     C                   ADD       1             WSEQ
+     C                   Z-ADD     WSEQ          SSQ#1
+     C                   MOVEL     DNOAM1        SINV#
+     C                   Z-ADD     IDTAM1        YMD
+     C                   Z-ADD     Y1            YY
+     C                   Z-ADD     M1            MM
+     C                   Z-ADD     D1            DD
+     C                   Z-ADD     DMY           I#DMY
+     C                   Z-ADD     BALAM1        SAMT#
+     C*
+     C                   Z-ADD     YARAM1        KYEAR
+     C                   MOVEL     CMPAM1        KDYCD
+     C                   MOVEL     BRNAM1        KC8CD
+     C                   MOVEL     '171'         KDOCD
+     C                   MOVEL     DNOAM1        KDNNO
+     C                   Z-ADD     1             KDSEQ
+     C                   SETOFF                                       51
+     C     KASEA         CHAIN     FEARESY0                           51
+     C  N51              MOVEL     EAREPN        RINV#
+     C*
+     C     TNUM#         ADD       1             TNUM#
+     C     TAMT#         ADD       BALAM1        TAMT#
+     C*
+     C                   WRITE     DET#3
+     C                   SETON                                        58
+     C*
+     C                   ADD       1             CON
+     C     CON           IFEQ      30
+     C                   WRITE     DET3
+     C                   WRITE     DET3
+     C                   WRITE     TOT1
+     C                   WRITE     TOT3
+     C                   WRITE     TOT4
+     C                   SETON                                        8199
+     C                   SETOFF                                       59
+     C                   Z-ADD     *ZEROS        CON
+     C                   END
+     C***
+     C     END10         TAG
+     C***
+     CL4 58              EXSR      CNTLIN
+     CL4 58              MOVEL     *BLANKS       SNUM
+     CL4 58              Z-ADD     11            L11               3 0
+     CL4 58              Z-ADD     75            L75               3 0
+     CL4 58              CALL      'AM0N1'
+     CL4                 PARM                    TAMT#
+     CL4                 PARM                    L11
+     CL4                 PARM                    SNUM             75
+     CL4                 PARM                    L75
+     CL4 58              MOVEL     SNUM          TNM#3
+     CL4 58              SETON                                        62
+     CL4 58              WRITE     DET3
+     CL4 58              WRITE     TOT1
+     CL4 58              WRITE     TOT3
+     CL4 58              WRITE     TOT4
+     CL4                 Z-ADD     *ZEROS        SPAGE
+     CL4                 SETOFF                                       5862
+     C**********
+     C* CNTLIN *
+     C**********
+     C     CNTLIN        BEGSR
+     C     CON           DOWLE     30
+     C                   ADD       1             CON
+     C                   WRITE     DET3
+     C                   END
+     C                   Z-ADD     *ZEROS        CON
+     C                   ENDSR
+     C*************************************************************
+     C*       E n d   O f   P r o g r a m   (Rpg - As/400)        *
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+ึๆยไกฉๅย๒ืฑ๘
+ึๅฃๅภ้๘ 00001
+ึๅฃๅภ้๘ 00002

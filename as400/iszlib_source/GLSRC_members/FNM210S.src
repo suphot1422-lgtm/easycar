@@ -1,0 +1,127 @@
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A*  90/10/17  09:43:41    SURAPONG    REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A          R SCRN01
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF03
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Maintain Financial Reports Code A-
+     A                                      s Needed '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM210'
+     A                                      DSPATR(HI)
+     A                                  9 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 26'Company Code'
+     A            CMPCD#         2A  B  9 48
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ERROR         75A  O 21  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Continute To Process'
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A          R SCRN02
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Maintain Financial Reports Code A-
+     A                                      s Needed '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM210'
+     A                                      DSPATR(HI)
+     A                                  9 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 26'Prefix Code'
+     A            PFXCD#         6A  B  9 48
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 10 26'Report Code As Need'
+     A            REPCD#         2A  B 10 48
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ERROR         75A  O 21  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Select New Option'
+     A          R SCRN03
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Maintain Financial Reports Code A-
+     A                                      s Needed '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM210'
+     A                                      DSPATR(HI)
+     A                                  4  3'Prefix Code'
+     A            PFXCD$         8A  O  4 18DSPATR(HI)
+     A            PFXNM$        40A  O  4 29DSPATR(HI)
+     A                                  5  3'Report Code'
+     A            REPCD$         2A  O  5 18DSPATR(HI)
+     A            REPNM$        50A  O  5 29DSPATR(HI)
+     A                                  9 45'Record Activity'
+     A            STS#           1A  B  9 65
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  9 68'(A,I)'
+     A                                 11 19'Enter'
+     A                                      DSPATR(HI)
+     A                                 11 26'Report Code As Need'
+     A            NEED#          1A  B 11 52
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 11 57'(Y,N)'
+     A            ERROR         75A  O 21  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept & Continute To Process'
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Select New Option'

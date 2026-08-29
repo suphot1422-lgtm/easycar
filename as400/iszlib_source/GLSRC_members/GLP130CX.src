@@ -1,0 +1,138 @@
+/**** ------------------------------------------------------ ***/
+/**** GLP130 : MONTH END UPDATE B/F FOR NEXT MONTH           ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLP130C:  PGM       PARM(&STS &OBJNAME) /*  GLP130 CL   */
+            DCLF      FILE(GLP130S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&LACCT)   TYPE(*CHAR) LEN(7)
+            DCL       VAR(&ENDPRD)  TYPE(*DEC)  LEN(2)
+            DCL       VAR(&STRPRD)  TYPE(*DEC)  LEN(2)
+            DCL       VAR(&STRPRDC) TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PRD)     TYPE(*DEC)  LEN(2)
+            DCL       VAR(&PRDC)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&REUP)    TYPE(*CHAR) LEN(1)
+            CHGVAR    VAR(&STRPRDC) VALUE('00')
+            CHGVAR    VAR(&STRPRD)  VALUE(&STRPRDC)
+            CHGVAR    VAR(&REUP)    VALUE('N')
+  BEGIN:    CHKOBJ    OBJ(GLP130)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLP130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT2
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLP13001)
+            CHGVAR    VAR(&LACCT) VALUE('3112010')
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&STRPRDC)
+            CHGDTAARA DTAARA(*LDA (3 9)) VALUE(&LACCT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+  /* */
+             CPYF       FROMFILE(ISZDTA2/GSKGMM) TOFILE(ISZDTA2/GMM) +
+                        FROMMBR(*FIRST) TOMBR(*FIRST) +
+                        MBROPT(*REPLACE) CRTFILE(*YES) +
+                        OUTFMT(*CHAR) INCREL((*IF YARGMM *NE +
+                        &YEAR) (*OR CMPGMM *NE &COMP) (*OR DCDGMM +
+                        *NE '   '))
+            CLRPFM    (GSKGMM)
+            CPYF      FROMFILE(GMM) TOFILE(GSKGMM) FROMMBR(GSKGMM) +
+                      TOMBR(GSKGMM) MBROPT(*REPLACE)
+  /* */
+             IF     COND(&REUP *EQ 'Y') THEN(DO)
+             DLTF       FILE(GMM)
+             CPYF       FROMFILE(ISZDTA2/GSKGMM) TOFILE(ISZDTA2/GMM) +
+                        FROMMBR(*FIRST) TOMBR(*FIRST) +
+                        MBROPT(*REPLACE) CRTFILE(*YES) +
+                        OUTFMT(*CHAR) INCREL((*IF YARGMM *NE +
+                        &YEAR) (*OR CMPGMM *NE &COMP) (*OR DCDGMM +
+                        *NE '999'))
+            CLRPFM    (GSKGMM)
+            CPYF      FROMFILE(GMM) TOFILE(GSKGMM) FROMMBR(GSKGMM) +
+                      TOMBR(GSKGMM) MBROPT(*REPLACE)
+            ENDDO
+  /* */
+                      OVRDBF   FILE(GSKTYY)  SHARE(*YES)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OPNQRYF FILE((GSKTYY)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &YEAR || ' *AND CMPTYY *EQ ' ||  +
+                      '"' || &COMP || '"') KEYFLD(*FILE)
+                      CALL     (GLP130)
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY)
+  /* */
+                      OVRDBF   FILE(GSKCSL)  SHARE(*YES)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OPNQRYF FILE((GSKCSL)) OPTION(*ALL) QRYSLT('YARCSL +
+                      *EQ ' || &YEAR || ' *AND CMPCSL *EQ ' ||  +
+                      '"' || &COMP || '"') KEYFLD(*FILE)
+                      CALL     (GLU110)
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKCSL)
+  /* */
+  START: IF  (&STRPRD *GE 12)  GOTO EXIT1
+                      OVRDBF   FILE(GSKTYY52) SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                      OVRDBF   FILE(GSKGMM)   SHARE(*YES)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OPNQRYF FILE((GSKTYY52)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &YEAR || ' *AND CMPTYY *EQ ' ||  +
+                      '"' || &COMP || '"') KEYFLD(*FILE)
+                      CALL     PGM(GLP411)
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY52)
+                      DLTOVR   FILE(GSKTYY52  GSKDTE GSKGMM)
+  /* */
+         IF  (&STRPRD *GE &ENDPRD)  GOTO EXIT1
+                      OVRDBF   FILE(GSKGMM55) SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
+            CHGVAR    VAR(&PRD)   VALUE(&STRPRD+1)
+            CHGVAR    VAR(&PRDC)  VALUE(&PRD)
+                      OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +
+                      *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||  +
+                      &PRDC || ' *AND CMPGMM *EQ ' ||  +
+                      '"' || &COMP || '"') KEYFLD(*FILE)
+                      CALL     PGM(GLP312)
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKGMM55)
+                      DLTOVR   FILE(GSKGMM55 GSKAC1 GSKTYY)
+ /*    */
+ /*                   OVRDBF   FILE(GSKGMM55) SHARE(*YES)                     */
+ /*                   OVRDBF   FILE(GSKAC1)   SHARE(*YES)                     */
+ /*                   OVRDBF   FILE(GSKCSL)   SHARE(*YES)                     */
+ /*                   OPNQRYF FILE((GSKGMM55)) OPTION(*ALL) QRYSLT('YARGMM +  */
+ /*                   *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' ||  +             */
+ /*                   &PRDC || ' *AND CMPGMM *EQ ' ||  +                      */
+ /*                   '"' || &COMP || '"') KEYFLD(*FILE)                      */
+ /*                   CALL     PGM(GLU310)                                    */
+ /*                   MONMSG   MSGID(CPF0000)                                 */
+ /*                   CLOF     OPNID(GSKGMM55)                                */
+ /*                   DLTOVR   FILE(GSKGMM55 GSKAC1 GSKCSL)                   */
+ /*    */
+            CHGVAR    VAR(&STRPRD)   VALUE(&STRPRD+1)
+            CHGVAR    VAR(&STRPRDC)  VALUE(&STRPRD)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&STRPRDC)
+  /* */
+  /* */
+                      GOTO START
+  /* */
+  EXIT1:    DLTF      FILE(GMM)
+  /* */
+                      CALL    SAR999
+  /* */
+  /*                  OVRDBF   FILE(GSKTYY51)  SHARE(*YES)                   */
+  /*                  OVRDBF   FILE(GSKAC1)  SHARE(*YES)                     */
+  /*                  OVRDBF   FILE(GSKTYY)  SHARE(*YES)                     */
+  /*                  OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY + */
+  /*                  *EQ ' || &YEAR || ' *AND CMPTYY *EQ ' ||     +         */
+  /*                  '"' || &COMP || '"' ) KEYFLD(*FILE)                    */
+  /*        CALL      GLP311                                                 */
+  /*                  MONMSG   MSGID(CPF0000)                                */
+  /*                  CLOF     OPNID(GSKTYY51)                               */
+  /*                  DLTOVR   FILE(GSKTYY51 GSKAC1 GSKTYY)                  */
+  /* */
+  EXIT2: ENDPGM

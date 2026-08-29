@@ -1,0 +1,100 @@
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Purchase     - APR300'
+     A                                    47'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   103'Page'
+     A                                   117PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    49'ฮๅฬฉๅยสๅี้ฏ๋๙ูภ้๘ฬไฉ๓ห๘ฟ๊ฉกๆืยป'
+     A                                   103'Proc.Date'
+     A                                   113DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    46'From Date'
+     A            STDT#          6  0     57EDTWRD('  /  /  ')
+     A                                    66'-'
+     A            EDDT#          6  0     68EDTWRD('  /  /  ')
+     A                                    80'As Date'
+     A            FNDT#          6  0     88EDTWRD('  /  /  ')
+     A                                   103'Time'
+     A                                   113TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPPV1    R             13
+     A            CMPTNM        30        16
+     A                                    55'Branch'
+     A            BRNPV1    R             63
+     A            BRNTNM        30        66
+     A                                      SPACEA(1)
+     A                                     2'Dp'
+     A                                     6'<--- G/L Voucher --->'
+     A                                    27'Vend.'
+     A                                    53'     Delivery     '
+     A                                    90'               Vat'
+     A                                   115'Pay'
+     A                                      SPACEA(1)
+     A                                     2'Cd'
+     A                                     9'Date'
+     A                                    16'Cde'
+     A                                    22'No.'
+     A                                    27'Code'
+     A                                    39'Name'
+     A                                    59'No.'
+     A*                                   72'Date'
+     A                                    72'Narration'
+     A                                    90'Amount       Amount'
+     A                                   115'Date'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------'
+     A                                      SPACEA(1)
+     A          R DTL1
+     A            PV1DEP         5A        1
+     A            PV1RDT         6  0      7EDTWRD('  /  /  ')
+     A            PV1RDC         3A       16
+     A            PV1RDN         6  0     20
+     A            VNO@           5        27
+     A            VNOTNM        17        33
+     A            PV1RNO        15        54
+     A*           PV1RDV         6  0     70EDTWRD('  /  /  ')
+     A            NTE@          14        70
+     A            PV1AT1        11  2     85EDTCDE(2)
+     A            PV1VAM         9  2    100EDTCDE(2)
+     A            PAYDTE         6  0    113EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A          R TOT11
+     A                                    63'-----------------------------------
+     A                                      ----------------'
+     A                                    64'Total By Dept.'
+     A                                      SPACEB(1)
+     A            DEPCD          5        79
+     A            TOTAT1        11  2     85EDTCDE(2)
+     A            TOTVA1         9  2    100EDTCDE(2)
+     A                                    63'-----------------------------------
+     A                                      ----------------'
+     A                                      SPACEB(1)
+     A                                      SPACEA(1)
+     A          R TOT12
+     A                                    64'Total By Branch'
+     A            BRNCD          2        82
+     A            TOTAT2        11  2     85EDTCDE(2)
+     A            TOTVA2         9  2    100EDTCDE(2)
+     A                                    63'-----------------------------------
+     A                                      ----------------'
+     A                                      SPACEB(1)
+     A                                      SPACEA(1)
+     A          R TLR1
+     A                                    64'Grand Total'
+     A            GRDAT2        11  2     85EDTCDE(2)
+     A            GRDVA2         9  2    100EDTCDE(2)
+     A                                    63'-----------------------------------
+     A                                      ----------------'
+     A                                      SPACEB(1)
+     A                                      SPACEA(1)
+     A                                     1'*** End Of Report'

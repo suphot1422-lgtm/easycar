@@ -1,0 +1,84 @@
+* ISZLIB/APSRC(APR390PT) — READ ONLY via FTP
+* Lines: 81
+
+     A*  LINE PER PAGE 88, SIZE 168(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1
+     A                                      SKIPB(002)
+     A                                     1
+     A                                      'Acc.Pay'
+     A                                    14
+     A                                      '- Apr370'
+     A          R HDG2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'User I.d'
+     A                                    14
+     A                                      '-'
+     A            USERID        10A       16
+     A          R HDG3
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'Work I.D. -'
+     A            WSID          10A       16
+     A          R HDG4
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      'Company'
+     A            CMPYM1    R             11
+     A            TNMCDE    R             15
+     A          R HDG5
+     A                                      SPACEB(001)
+     A                                     3
+     A                                      'Account '
+     A          R HDG6
+     A                                      SPACEB(001)
+     A                                     5
+     A                                      'Code'
+     A                                    19
+     A                                      'Name'
+     A          R DTL1
+     A                                      SPACEB(001)
+     A            RT1YAR    R              2
+     A            RT1CMP    R              5
+     A            RT1VNO    R              8
+     A            RT1RGC    R             14
+     A            RT1RGD    R             18
+     A            RT1SEQ    R             25
+     A            RT1AMT    R             29
+     A                                      EDTCDE(2)
+     A            NOTRT1    R             40
+     A          R DTL2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '** Total By Account'
+     A            TOTBAK        11  2     29
+     A                                      EDTCDE(2)
+     A            AMTRT1    R             44
+     A                                      EDTCDE(2)
+     A            TAXAMT        11  2     59
+     A                                      EDTCDE(2)
+     A            VIAAMT        11  2     75
+     A                                      EDTCDE(2)
+     A            CHQ            8        90
+     A            MARK           1       100
+     A            VAMT2         11  2    110
+     A                                      EDTCDE(2)
+     A  78        TOTBNK        11  2    125
+     A                                      EDTCDE(2)
+     A          R DTL3
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '** Total By Company'
+     A            TOTCMP        11  2     29
+     A                                      EDTCDE(2)
+     A            TOTAMT        11  2     44
+     A                                      EDTCDE(2)
+     A            TOTTX1        11  2     59
+     A                                      EDTCDE(2)
+     A            TOTVIA        11  2     75
+     A                                      EDTCDE(2)
+     A          R TOTLR
+     A                                      SPACEB(003)
+     A                                     1
+     A                                      '*** End Of Report'

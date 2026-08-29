@@ -1,0 +1,134 @@
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      INDARA
+     A                                      PRINT
+     A          R DSPMSG
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*NO)
+     A                                  4 13'::::::::::::::::::::::::::::::::::-
+     A                                      :::::::::::::::::::::::'
+     A                                      DSPATR(RI)
+     A                                  6 13':'
+     A                                      DSPATR(RI)
+     A            ULIB          10A  O  5 15DSPATR(HI)
+     A            WSID          10A  O  5 39DSPATR(HI)
+     A                                  5 60DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  7 13':'
+     A                                      DSPATR(RI)
+     A                                  8 13':'
+     A                                      DSPATR(RI)
+     A                                  7 28'Message From Garment System'
+     A                                      DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                  6 69':'
+     A                                      DSPATR(RI)
+     A                                  9 13':'
+     A                                      DSPATR(RI)
+     A                                  7 69':'
+     A                                      DSPATR(RI)
+     A                                 10 13':'
+     A                                      DSPATR(RI)
+     A                                  8 69':'
+     A                                      DSPATR(RI)
+     A                                 11 13':'
+     A                                      DSPATR(RI)
+     A                                 10 28'Sorry !'
+     A                                      DSPATR(BL)
+     A                                      DSPATR(HI)
+     A                                 10 36'User Id...'
+     A            USER          10A  O 10 47DSPATR(HI)
+     A                                  9 69':'
+     A                                      DSPATR(RI)
+     A                                 12 13':'
+     A                                      DSPATR(RI)
+     A                                 10 69':'
+     A                                      DSPATR(RI)
+     A                                 13 13':'
+     A                                      DSPATR(RI)
+     A                                 12 21'Do Not Have Licensed Into...'
+     A                                 12 50'Garment System'
+     A                                      DSPATR(HI)
+     A                                 11 69':'
+     A                                      DSPATR(RI)
+     A                                 14 13':'
+     A                                      DSPATR(RI)
+     A                                 12 69':'
+     A                                      DSPATR(RI)
+     A                                 15 13':'
+     A                                      DSPATR(RI)
+     A                                 14 28'ฃบใย้๙ภ๘ๅย๓ห๘๓ป๙ฮไรูย์ฑๅผ็๒ื๙๒ฎ๙'
+     A            WPGM          10A  O 16 48DSPATR(HI)
+     A                                      DSPATR(BL)
+     A                                 13 69':'
+     A                                      DSPATR(RI)
+     A                                 16 13':'
+     A                                      DSPATR(RI)
+     A                                 14 69':'
+     A                                      DSPATR(RI)
+     A                                 17 13':'
+     A                                      DSPATR(RI)
+     A                                 16 36'๑ฤฮ๐กฮห...'
+     A                                 15 69':'
+     A                                      DSPATR(RI)
+     A                                 18 13':'
+     A                                      DSPATR(RI)
+     A                                 16 69':'
+     A                                      DSPATR(RI)
+     A                                 18 28'๑ฤฮปกป...'
+     A                                 18 38'Enter -'
+     A                                      DSPATR(HI)
+     A                                 18 46'ููกซๅก๑ฤฮ๐กฮห'
+     A                                 19 13':'
+     A                                      DSPATR(RI)
+     A                                 17 69':'
+     A                                      DSPATR(RI)
+     A                                 18 69':'
+     A                                      DSPATR(RI)
+     A                                 20 13'::::::::::::::::::::::::::::::::::-
+     A                                      :::::::::::::::::::::::'
+     A                                      DSPATR(RI)
+     A                                 19 69':'
+     A                                      DSPATR(RI)
+     A                                  5 13':'
+     A                                      DSPATR(RI)
+     A                                  5 69':'
+     A                                      DSPATR(RI)
+     A          R DSPCLR
+     A                                      OVERLAY
+     A                                      CLRL(*NO)
+     A                                  3 13'                                  -
+     A                                                             '
+     A                                  4 13'                                  -
+     A                                                             '
+     A                                  5 13'                                  -
+     A                                                             '
+     A                                  6 13'                                  -
+     A                                                             '
+     A                                  7 13'                                  -
+     A                                                             '
+     A                                  8 13'                                  -
+     A                                                             '
+     A                                  9 13'                                  -
+     A                                                             '
+     A                                 10 13'                                  -
+     A                                                             '
+     A                                 11 13'                                  -
+     A                                                             '
+     A                                 12 13'                                  -
+     A                                                             '
+     A                                 13 13'                                  -
+     A                                                             '
+     A                                 14 13'                                  -
+     A                                                             '
+     A                                 15 13'                                  -
+     A                                                             '
+     A                                 16 13'                                  -
+     A                                                             '
+     A                                 17 13'                                  -
+     A                                                             '
+     A                                 18 13'                                  -
+     A                                                             '
+     A                                 19 13'                                  -
+     A                                                             '

@@ -1,0 +1,8 @@
+     H                                                                    TEST01
+     FBIKOT3  UP  E           K        DISK
+     C*
+     C           BRNOT3    IFEQ '01'                       <--+
+     C           TWHOT3    ANDNE'W01'                         |
+     C                     MOVEL'W01'     TWHOT3              |
+     C                     UPDATROT3                          |
+     C                     END                             <--+

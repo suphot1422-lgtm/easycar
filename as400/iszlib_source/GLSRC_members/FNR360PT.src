@@ -1,0 +1,145 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- FNR360'
+     A            TNMR11    R             82
+     A                                   175'Page'
+     A                                   192PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d.'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    82'For The Period Of'
+     A            SDMFM0    R            101EDTWRD('  /  /  ')
+     A                                   110'-'
+     A            EDMFM0    R            112EDTWRD('  /  /  ')
+     A                                   175'Proc.Date'
+     A                                   188DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   175'Time'
+     A                                   188TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'Company Code'
+     A            ORGCMP         2A       16
+     A            CMPTNM        40A       20
+     A                                   132'Prefix Code'
+     A            ORGPFX         8A      146
+     A            PFXTNM        40A      156
+     A          R HDG5                      SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------------     '
+     A          R HDG6                      SPACEB(1)
+     A                                     1'|     |'
+     A                                    60'|    |'
+     A            DC1RM4    R             67
+     A                                    91'|'
+     A            DC2RM4    R             93
+     A                                   117'|'
+     A            DC3RM4    R            119
+     A                                   143'|'
+     A            DC4RM4    R            145
+     A                                   169'|'
+     A            DC5RM4    R            171
+     A                                   195'|'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'| Rept|'
+     A                                    21'D e s c r i p t i o n'
+     A                                    60'| Ref|-------------------------'
+     A                                    91'+-------------------------'
+     A                                   117'+-------------------------'
+     A                                   143'+-------------------------'
+     A                                   169'+-------------------------|'
+     A          R HDG8                      SPACEB(1)
+     A                                     1'| Line|'
+     A                                    60'| No.|    %   |     Amount'
+     A                                    91'|    %   |     Amount'
+     A                                   117'|    %   |     Amount'
+     A                                   143'|    %   |     Amount'
+     A                                   169'|    %   |     Amount     |'
+     A          R HDG9                      SPACEB(1)
+     A                                     1'|-----+-----------------------'
+     A                                    31'-----------------------------'
+     A                                    60'+----+--------+----------------'
+     A                                    91'+--------+----------------'
+     A                                   117'+--------+----------------'
+     A                                   143'+--------+----------------'
+     A                                   169'+--------+----------------|'
+     A          R TAB1                      SPACEB(1)
+     A                                     1'|'
+     A                                     7'|'
+     A                                    60'|'
+     A                                    65'|'
+     A                                    74'|'
+     A                                    91'|'
+     A                                   101'|'
+     A                                   117'|'
+     A                                   126'|'
+     A                                   143'|'
+     A                                   152'|'
+     A                                   169'|'
+     A                                   178'|'
+     A                                   195'|'
+     A          R DTL1                      SPACEB(0)
+     A            RLNFM6    R              3EDTCDE(2)
+     A            R12TNM        46A        9
+     A          R DTL2                      SPACEB(0)
+     A            RLNFM6    R              3EDTCDE(2)
+     A            R12TNM        46A       10
+     A          R DTL3                      SPACEB(0)
+     A            RLNFM6    R              3EDTCDE(2)
+     A            R12TNM        46A       11
+     A          R DTL4                      SPACEB(0)
+     A            RLNFM6    R              3EDTCDE(2)
+     A            R12TNM        46A       12
+     A          R DTL5                      SPACEB(0)
+     A            RLNFM6    R              3EDTCDE(2)
+     A            R12TNM        46A       13
+     A          R DTL6                      SPACEB(0)
+     A            REFR12    R             62EDTCDE(2)
+     A N57        CP1FM6    R             67EDTCDE(K)
+     A N57        CA1FM6    R             76EDTWRD('       ,   .  -')
+     A N57        CP2FM6    R             93EDTCDE(K)
+     A N57        CA2FM6    R            102EDTWRD('       ,   .  -')
+     A N57        CP3FM6    R            119EDTCDE(K)
+     A N57        CA3FM6    R            128EDTWRD('       ,   .  -')
+     A N57        CP4FM6    R            145EDTCDE(K)
+     A N57        CA4FM6    R            154EDTWRD('       ,   .  -')
+     A N57        CP5FM6    R            171EDTCDE(K)
+     A N57        CA5FM6    R            180EDTWRD('       ,   .  -')
+     A          R TOT1                      SPACEB(1)
+     A                                     1'|     |'
+     A                                    60'|----+--------+----------------'
+     A                                    91'+--------+----------------'
+     A                                   117'+--------+----------------'
+     A                                   143'+--------+----------------'
+     A                                   169'+--------+----------------|'
+     A          R TOT2                      SPACEB(1)
+     A                                     1'|     |'
+     A                                    60'|====+========+================'
+     A                                    91'+========+================'
+     A                                   117'+========+================'
+     A                                   143'+========+================'
+     A                                   169'+========+================|'
+     A          R TOT3                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------------     '
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** End Of Report'

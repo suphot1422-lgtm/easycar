@@ -1,0 +1,7 @@
+     H DFTNAME(APP11A)
+     FBIKPT1    UP   E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   MOVEL     *BLANKS       CNVPT1
+     C                   UPDATE    RPT1

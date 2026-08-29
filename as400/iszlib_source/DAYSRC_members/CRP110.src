@@ -1,0 +1,105 @@
+     H DFTNAME(CRP110)
+     FBIKPET01  IP   E           K DISK
+     FBIKOM3    UF A E           K DISK
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     I*
+     IBIKTRI1       01
+     I                                          F7            L3
+     I                                          F2            L2
+     I                                          F1            L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L2              Z-ADD     *ZEROS        WAMT             11 2
+     C*
+     C     F1            IFEQ      1
+     C                   MOVEL     F4            WLC              14
+     C                   MOVEL     F8            WSTY             20
+     C                   MOVEL     F9            WSER             20
+     C                   MOVEL     F10           WPRD             20
+     C                   MOVEL     F11           WCOL              4
+     C                   END
+     C*
+     C                   ADD       F15           WAMT
+     C                   Z-ADD     F5            YMD
+     C*
+     CL2                 EXSR      SUBTOT
+     C************
+     C*          *
+     C************
+     C     SUBTOT        BEGSR
+     C     KOM3          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              3 0
+     C                   Z-ADD     YYY           KYAR
+     C                   MOVEL     '99'          KCMP
+     C                   MOVEL     '00'          KBRN
+     C                   MOVEL     '501'         KDCD
+     C                   Z-ADD     F22           KDNO
+     C                   Z-ADD     1             KSEQ
+     C*
+     C     KOM3          CHAIN     ROM3                               5151
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     'A'           STSOM3
+     C                   Z-ADD     YYY           YAROM3
+     C                   MOVEL     '99'          CMPOM3
+     C                   MOVEL     '00'          BRNOM3
+     C                   MOVEL     '501'         DCDOM3
+     C                   Z-ADD     F22           ORDOM3
+     C                   Z-ADD     1             SEQOM3
+     C                   Z-ADD     F5            ODTOM3
+     C                   MOVEL     '01'          DEPOM3
+     C                   MOVEL     '40002'       VNOOM3
+     C                   MOVEL     *BLANKS       REGOM3
+     C                   MOVEL     *BLANKS       AREOM3
+     C                   MOVEL     *BLANKS       SUBOM3
+     C                   MOVEL     *BLANKS       AMPOM3
+     C                   MOVEL     *BLANKS       VTPOM3
+     C                   MOVEL     *BLANKS       CPSOM3
+     C                   MOVEL     *BLANKS       PPOOM3
+     C                   Z-ADD     30            CRTOM3
+     C                   Z-ADD     *ZEROS        ROROM3
+     C                   MOVEL     WSER          SEROM3
+     C                   MOVEL     *BLANKS       CNOOM3
+     C                   MOVEL     'U'           PRCOM3
+     C                   MOVEL     WPRD          PRDOM3
+     C                   MOVEL     WCOL          COLOM3
+     C                   MOVEL     WSTY          STYOM3
+     C                   Z-ADD     F5            SDTOM3
+     C                   MOVEL     '99'          STOOM3
+     C                   MOVEL     '00'          SBNOM3
+     C                   MOVEL     WLC           LCOM3
+     C                   Z-ADD     1             QO1OM3
+     C                   Z-ADD     *ZEROS        QO2OM3
+     C                   Z-ADD     1             QR1OM3
+     C                   Z-ADD     *ZEROS        QR2OM3
+     C                   MOVEL     'BHT'         CYTOM3
+     C                   Z-ADD     1             CYROM3
+     C                   Z-ADD     WAMT          UC1OM3
+     C                   Z-ADD     *ZEROS        UC2OM3
+     C                   MOVEL     '100'         TWHOM3
+     C                   MOVEL     *BLANKS       NTEOM3
+     C                   MOVEL     *BLANKS       DS1OM3
+     C                   MOVEL     *BLANKS       DS2OM3
+     C                   MOVEL     *BLANKS       DS3OM3
+     C                   MOVEL     *BLANKS       APPOM3
+     C                   MOVEL     'P'           ORTOM3
+     C                   MOVEL     *BLANKS       REJOM3
+     C                   MOVEL     'Y'           PRTOM3
+     C                   MOVEL     *BLANKS       FREOM3
+     C                   MOVEL     *BLANKS       APROM3
+     C                   MOVEL     *BLANKS       INVOM3
+     C                   MOVEL     *BLANKS       RECOM3
+     C                   Z-ADD     *ZEROS        RDTOM3
+     C                   MOVEL     'ISUZU'       USROM3
+     C                   WRITE     ROM3
+     C                   END
+     C                   ENDSR

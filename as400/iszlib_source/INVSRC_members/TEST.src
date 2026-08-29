@@ -1,0 +1,49 @@
+     H                                                                    TEST
+     FGSKGMM  UP  E           K        DISK
+     FIT21208 IF  E           K        DISK
+     FBIKSTY51IF  E           K        DISK
+     E                    TXT     1   2 20               * TEXT
+     I            DS
+     I                                        1  60 NARGMM
+     I                                        1   8 NAR1
+     I                                        9  15 NAR2
+     I            DS
+     I                                        1  30 TXT1
+     I                                        1  20 TXT11
+     I                                       21  21 TXTFG
+     I                                       22  30 TXT12
+     C           YARGMM    IFEQ 08                         <-----+
+     C           DCDGMM    ANDEQ'422'                            |
+     C           NAR2      ANDEQ'ฬๅยึฬๅห'                        |
+     C           KSTY51    KLIST                                 |
+     C                     KFLD           KSER   20              |
+     C           KIT2      KLIST                                 |
+     C                     KFLD           KCMP    2              |
+     C                     KFLD           KBRN    2              |
+     C                     KFLD           KDCD    3              |
+     C                     KFLD           KDNO    60             |
+     C                     KFLD           KSEQ    30             |
+     C                     MOVELCMPGMM    KCMP                   |
+     C                     MOVELBRNGMM    KBRN                   |
+     C                     MOVEL'221'     KDCD                   |
+     C                     Z-ADDDNOGMM    KDNO                   |
+     C                     Z-ADD10        KSEQ                   |
+     C           KIT2      CHAINRIT2                 5151        |
+     C                     MOVE *BLANKS   KSER                   |
+     C  N51                MOVELSERIT2    KSER                   |
+     C           KSTY51    CHAINRSTY                 52          |
+     C           *IN52     IFEQ '0'                        <--+  |
+     C                     MOVELSNOSTY    ENGNAM 10           |  |
+     C                     ELSE                               |  |
+     C                     MOVEL*BLANKS   ENGNAM              |  |
+     C                     ENDIF                           <--+  |
+     C                     MOVELTXT,1     TXT11                  |
+     C                     MOVEL','       TXTFG                  |
+     C                     MOVELENGNAM    TXT12                  |
+     C                     MOVELTXT1      NARGMM                 |
+     C                     UPDATRGMM                             |
+     C                     END                             <-----+
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+ฮไรฮฟซๅกฬๅยึฬๅหฃยึ๘ฉ
+    Rec. From GD1

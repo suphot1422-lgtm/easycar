@@ -1,0 +1,288 @@
+* ISZLIB/APSRC(APR321) — READ ONLY via FTP
+* Lines: 285
+
+     H DFTNAME(APR321)
+     FBIKYM174  IP   E           K DISK
+     FBIKCDE    IF   E           K DISK
+     FBIKVM1    IF   E           K DISK
+     FBIKRT101  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     F*IKRT122IF  E           K        DISK
+     F*           RRT1                              KRENAMERRT122
+     FBIKSBN    IF   E           K DISK
+     FAPR321PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FAPR321PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  FDTE                   1      6  0
+     D  TDTE                   7     12  0
+     D  BRN#                  13     14
+     D  IDMY                  15     20  0
+     D  CMP#                  21     22
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  VENDOR                 1      5
+     D*                                       1   2 K$VEN
+     D*                                       3   5 K$DOR
+     D*
+     D  VNOYM1                 8     12
+     D*                                       8   8 K$VEN1
+     D*                                       9  11 K$DOR1
+     D*
+     D  VENDID                14     22
+     D  K$ARE                 14     15
+     D  K$SUB                 16     17
+     D  K$AMP                 18     20
+     D  K$VTP                 21     22
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KRT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KRSQ              3 0
+     C     KRT122        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KBAK              3
+     C                   KFLD                    KNOT              8
+     C                   KFLD                    KDDT              6 0
+     C     KCDE          KLIST
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C                   MOVE      FDTE          WYMD              4 0
+     C                   MOVE      WYMD          Y1
+     C                   MOVEL     WYMD          M1
+     C                   MOVEL     FDTE          D1
+     C                   MOVE      YMD           FDTE#             6 0
+     C*
+     C                   MOVE      TDTE          WYMD
+     C                   MOVE      WYMD          Y1
+     C                   MOVEL     WYMD          M1
+     C                   MOVEL     TDTE          D1
+     C                   MOVE      YMD           TDTE#             6 0
+     C*
+     C                   MOVE      IDMY          WYMD
+     C                   MOVE      WYMD          Y1
+     C                   MOVEL     WYMD          M1
+     C                   MOVEL     IDMY          D1
+     C                   MOVE      YMD           IDMY#             6 0
+     C**
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNYM1        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      END10
+     C     CMP#          IFNE      *BLANKS
+     C     CMP#          IFNE      CMPYM1
+     C                   GOTO      END10
+     C                   END
+     C                   END
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNYM1
+     C                   GOTO      END10
+     C                   END
+     C                   END
+     C                   SETOFF                                       1011
+     C     IDTYM1        COMP      FDTE#                              10  10
+     C   10IDTYM1        COMP      TDTE#                                1010
+     C  N10              GOTO      END10
+     C*
+     C     IDTYM1        COMP      IDMY#                                1010
+     C  N10              GOTO      END10
+     C*
+     C*
+     C*                    MOVELCMPYM1    KCMP
+     C*                    MOVELBRNYM1    KBRN
+     C*                    MOVELBNKYM1    KBAK
+     C*                    MOVELNTEYM1    KNOT
+     C*                    Z-ADDCQDYM1    KDDT
+     C*                    SETOF                     5259
+     C*          KRT122    CHAINRRT122               52
+     C*          *IN52     IFEQ '0'
+     C*          IDTRT1    COMP IDMY#                  5959
+     C*  59                GOTO END10
+     C*                    END
+     C*
+     C     CMPYM1        COMP      YM1CMP                             1111
+     C   11              MOVE      CMPYM1        YM1CMP            2
+     C  N11BRNYM1        COMP      YM1BRN                             1111
+     C   11              MOVE      BRNYM1        YM1BRN            2
+     C*
+     C   11
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   MOVEL     CMPYM1        KCMP@
+     C                   MOVEL     BRNYM1        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C                   MOVE      *BLANKS       CMPHDR
+     C  N51              MOVEL     ENMCM3        CMPHDR
+     C*                                                        |
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPYM1        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        TNMCMP
+     C   U2
+     CANN51              MOVEL     ENMCDE        ENMCMP
+     C*                                                        |
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CMPYM1        WWCNO             4
+     C                   MOVE      BRNYM1        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C                   MOVE      *BLANKS       TNMBRN
+     C                   MOVE      *BLANKS       ENMBRN
+     C  N51
+     CAN U1              MOVEL     TNMCDE        TNMBRN
+     C  N51
+     CAN U2              MOVEL     ENMCDE        ENMBRN
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C                   SETOFF                                       8182
+     C                   END
+     C     BNKYM1        COMP      YM1BNK                             1212
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      BNKYM1        YM1BNK            3
+     C                   MOVE      '     '       KCNO
+     C                   MOVEL     'BK'          KCID
+     C                   MOVEL     BNKYM1        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   58
+     CAN U1              WRITE     DTL2
+     C   58
+     CAN U2              WRITE     DTL21
+     C   U1              WRITE     DTL0
+     C   U2              WRITE     DTL01
+     C                   Z-ADD     0             WIDT
+     C                   Z-ADD     0             TOTBAK
+     C                   END
+     C     IDTYM1        IFEQ      WIDT
+     C                   Z-ADD     *ZEROS        IDT
+     C                   ELSE
+     C                   Z-ADD     IDTYM1        WIDT              6 0
+     C                   MOVEL     IDTYM1        WDMY              4 0
+     C                   MOVE      IDTYM1        DD
+     C                   MOVE      WDMY          MM
+     C                   MOVEL     WDMY          YY
+     C                   MOVE      DMY           IDT
+     C                   END
+     C                   MOVEL     CQDYM1        WDMY
+     C                   MOVE      CQDYM1        DD
+     C                   MOVE      WDMY          MM
+     C                   MOVEL     WDMY          YY
+     C                   MOVE      DMY           CQDYM1
+     C*
+     C                   MOVEL     VNOYM1        VENDOR
+     C*                    MOVELK$VEN1    K$VEN
+     C*                    MOVE '-'       K$VEN
+     C*                    MOVELK$DOR1    K$DOR
+     C*
+     C                   SETOFF                                       51
+     C     VNOYM1        CHAIN     RVM1                               51
+     C   U1              MOVEL     TNMVM1        VM1TNM
+     C   U2              MOVEL     ENMVM1        VM1ENM
+     C*
+     C                   MOVE      *BLANKS       VENDID
+     C                   MOVEL     AREYM1        K$ARE
+     C                   MOVE      '-'           K$ARE
+     C                   MOVEL     SUBYM1        K$SUB
+     C                   MOVE      '-'           K$SUB
+     C                   MOVEL     AMPYM1        K$AMP
+     C                   MOVE      '-'           K$AMP
+     C                   MOVE      VTPYM1        K$VTP
+     C*
+     C     TOTBAK        ADD       BALYM1        TOTBAK
+     C     TOTCMP        ADD       BALYM1        TOTCMP
+     C*
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C                   MOVE      *BLANKS       KDCD
+     C                   MOVE      *BLANKS       KDNO
+     C                   Z-ADD     *ZEROS        KRSQ
+     C                   Z-ADD     YARYM1        KYAR
+     C                   MOVEL     CMPYM1        KCMP
+     C                   MOVEL     BRNYM1        KBRN
+     C                   MOVEL     '176'         KDCD
+     C                   MOVEL     DNOYM1        KDNO
+     C                   Z-ADD     1             KRSQ
+     C                   SETOFF                                       52
+     C     KRT1          CHAIN     RRT1                               52
+     C   52              MOVEL     *BLANKS       NARRT1
+     C*
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C                   SETON                                        58
+     C***
+     C     END10         TAG
+     C***
+     CLR 58
+     CAN U1              WRITE     DTL2
+     CLR 58
+     CAN U2              WRITE     DTL21
+     C***
+     CLR 58
+     CAN U1              WRITE     DTL3
+     CLR 58
+     CAN U2              WRITE     DTL31
+     C***
+     CLR 58
+     CAN U1              WRITE     TOTLR
+     CLR 58
+     CAN U2              WRITE     TOTLR1

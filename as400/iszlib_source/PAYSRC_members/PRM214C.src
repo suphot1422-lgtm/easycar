@@ -1,0 +1,14 @@
+  PRM214C:  PGM       PARM(&STS &OBJNAME) /*  PRM214 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(PRM214) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRM214    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PRM214)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

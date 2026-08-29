@@ -1,0 +1,25 @@
+     A*%%TS  SD  19941118  152738  SUPHOT      REL-V2R2M0  5738-PW1
+     A*  91/04/01  16:43:51    SUPHOT      REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  91/04/01  16:43:51    SUPHOT      REL-R02M00  5728-PW1
+     A          R TEST601
+     A*%%TS  SD  19941118  152738  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'TEST6F '
+     A                                      DSPATR(HI)
+     A                                  9 21'Select'
+     A                                      DSPATR(HI)
+     A                                 22 11'F3'
+     A                                      DSPATR(HI)
+     A                                 22 14'- End Of Job'
+     A                                  9 30'Company Code'
+     A            COM            2A  B  9 47DSPATR(HI)
+     A                                 10 30'Style No.'
+     A            SER            8A  B 10 47DSPATR(HI)
+     A                                 22  4'Press'
+     A                                  1 25' Update Stock For Kongka '
+     A                                      DSPATR(RI)

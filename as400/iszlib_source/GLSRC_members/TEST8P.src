@@ -1,0 +1,16 @@
+        PGM
+        DCL        VAR(&IN03) TYPE(*LGL) VALUE('0')
+        DCL        VAR(&COM)  TYPE(*CHAR) LEN(2)
+        DCL        VAR(&SER)  TYPE(*CHAR) LEN(8)
+        DCL        VAR(&PRD)  TYPE(*CHAR) LEN(15)
+        DCLF       FILE(TEST8FM)
+        LOOP:  SNDRCVF RCDFMT(TEST801)
+        CHGDTAARA  DTAARA(*LDA (1 2)) VALUE(&COM)
+        CHGDTAARA  DTAARA(*LDA (3 10)) VALUE(&SER)
+        CHGDTAARA  DTAARA(*LDA (11 25)) VALUE(&PRD)
+        IF  (&IN03 )  GOTO EXIT
+                    OVRDBF   FILE(IM212405) SHARE(*YES)
+                    OVRDBF   FILE(BIKNB2)   SHARE(*YES)
+                    CALL     PGM(TEST8)
+                    DLTOVR   FILE(IM212405 BIKNB2)
+        EXIT:  ENDPGM

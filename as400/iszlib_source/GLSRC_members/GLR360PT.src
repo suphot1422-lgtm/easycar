@@ -1,0 +1,79 @@
+     A                                      REF(GASJT/GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- GLR360'
+     A            CMPNM$        35A       45
+     A                                   101'PAGE'
+     A                                   116PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    40'LISTING TRIAL BALANCE BY PREFIX & +
+     A                                       ACCOUNT CODE'
+     A                                   100'PROC.DATE'
+     A                                   113DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    45'FOR THE PERIOD OF'
+     A            SDATE          6S 0     63EDTWRD('  /  /  ')
+     A                                    72'-'
+     A            EDATE          6S 0     74EDTWRD('  /  /  ')
+     A                                   100'TIME'
+     A                                   113TIME
+     A          R HDG4                      SPACEB(2)
+     A                                      SPACEA(1)
+     A                                     1'PREFIX CODE'
+     A            PFXCD$         8A       16
+     A            PFXNMT        40A       26
+     A          R HDG5                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A          R HDG6                      SPACEB(1)
+     A                                     1'|                             '
+     A                                    31'                           |__'
+     A                                    61'_________________C_U_R_R_E_N_T'
+     A                                    91'__M_O_N_T_H__________________|'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|   ACCOUNT                   '
+     A                                    31'                           |__'
+     A                                    61'___________A_C_T_U_A_L________'
+     A                                    91'__|     BUDGET    |    %     |'
+     A          R HDG8                      SPACEB(1)
+     A                                     1'|    CODE                ACCOU'
+     A                                    31'NT NAME                    |  '
+     A                                    61'      DEBIT          CREDIT   '
+     A                                    91'  |     AMOUNT    | VARIENCE |'
+     A          R HDG9                      SPACEB(1)
+     A                                     1'|-----------------------------'
+     A                                    31'---------------------------|--'
+     A                                    61'------------------------------'
+     A                                    91'--|---------------|----------|'
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|                             '
+     A                                    31'                           |  '
+     A                                    61'                              '
+     A                                    91'  |               |          |'
+     A          R DTL2                      SPACEB(0)
+     A            ACCCD$        10A        4
+     A            ACCDST        40A       16
+     A            CURDB$        11  2     61EDTCDE(K)
+     A            CURCR$        11  2     77EDTCDE(K)
+     A            CURBG$         9  0     95EDTCDE(K)
+     A            CURVR$         5  2    112EDTCDE(K)
+     A          R TOT1                      SPACEB(0)
+     A                                    16'TOTAL BY PREFIX'
+     A            PFXCD$         8A       33
+     A            CURDB$        11  2     61EDTCDE(K)
+     A            CURCR$        11  2     77EDTCDE(K)
+     A          R TOT2                      SPACEB(0)
+     A                                    16'TOTAL BY COMPANY'
+     A            CURDB$        11  2     61EDTCDE(K)
+     A            CURCR$        11  2     77EDTCDE(K)
+     A          R TOTLR                     SPACEB(1)
+     A                                     1'*** END OF REPORT'

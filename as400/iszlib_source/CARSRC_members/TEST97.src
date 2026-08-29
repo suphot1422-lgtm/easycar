@@ -1,0 +1,21 @@
+     H                                                                    TEST97
+     FBIKCDE  IP  E           K        DISK
+     F            RCDE                              KRENAMERCDE1
+     FBIKCDE01UF  E           K        DISK                      A
+     C           CIDCDE    IFEQ 'BK'
+     C           CNOCDE    ANDNE*BLANKS
+     C           KCDE      KLIST
+     C                     KFLD           KFMT    1
+     C                     KFLD           KCID    2
+     C                     KFLD           KCNO    5
+     C                     MOVEL'1'       KFMT
+     C                     MOVEL'HD'      KCID
+     C                     MOVE *BLANKS   KCNO
+     C                     MOVELCNOCDE    KCNO
+     C           KCDE      CHAINRCDE                 51
+     C           *IN51     IFEQ '1'                        <---+
+     C                     MOVEL'1'       FMTCDE               |
+     C                     MOVEL'HD'      CIDCDE               |
+     C                     WRITERCDE                           |
+     C                     END                             <---+
+     C                     END

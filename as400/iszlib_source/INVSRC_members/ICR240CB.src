@@ -1,0 +1,43 @@
+  ICR240C:  PGM       PARM(&STS &OBJNAME) /*  ICR240 CL   */
+            DCLF      FILE(ICR240S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&USR@)    VALUE('            ')
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(ICR240)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR240   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  RTVJOBA   USER(&USR@)
+            CHGVAR    VAR(&USR@)   VALUE('<' *CAT &USR@ *TCAT '>')
+            SNDRCVF   RCDFMT(ICR24001)
+            CHGDTAARA DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (3  10))    VALUE(&FSER#)
+            CHGDTAARA DTAARA(*LDA (11 18))    VALUE(&TSER#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE *BLANKS) THEN(DO)
+                      OVRDBF  FILE(BIKIS151) SHARE(*YES)
+                      OPNQRYF FILE((BIKIS151)) OPTION(*ALL) QRYSLT('CMPIS1 +
+                      *EQ ' || '"' || &CMP# || '"' ||' *AND  +
+                      SERIS1 *GE ' || '"' || &FSER# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR240
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIS151)
+                      DLTOVR  FILE(BIKIS151)
+            ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,9 @@
+     H                                                                    TEST14
+     FGSKPM5  UP  E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           CMPPM5    IFEQ '99'
+     C                     MOVEL'11'      CMPPM5
+     C                     WRITERPM5
+     C                     END

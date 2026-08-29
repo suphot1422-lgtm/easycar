@@ -1,0 +1,324 @@
+     H DFTNAME(PAR113)
+     FBIKMP356  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPAR113PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FPAR113PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  FYAR#                  3      8  0
+     D  TYAR#                  9     14  0
+     D  FPRD#                 15     34
+     D  TPRD#                 35     54
+     D  VEND#                 55     59
+     D  BRN#                  60     61
+     D  WHS#                  62     64
+     D  TVND#                 65     69
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   4 SIT@
+     D*                                       5   5 HIF2@
+     D*                                       6  10 MAT@
+     D*                                      11  11 HIF3@
+     D*                                      12  13 SMT@
+     D*                                      14  14 HIF4@
+     D*                                      15  19 COL@
+     D*
+     D  PRDCDE                20     39
+     D*                                      20  20 PRDITC
+     D*                                      21  29 PRDMAT
+     D*
+     D  CHKPRD                40     59
+     D*                                      30  30 CHKITC
+     D*                                      31  39 CHKITN
+     D*
+     D  PRD1@                 60     79
+     D*                                      40  40 PRD11@
+     D*                                      41  41 PRD12@
+     D*                                      42  50 PRD13@
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D  TOTDTE                13     18  0
+     D  TOTDD                 13     14  0
+     D  TOTMM                 15     16  0
+     D  TOTYY                 17     18  0
+     D*
+     D  TDTE@                 28     33  0
+     D  TYY@                  28     29  0
+     D  TMM@                  30     31  0
+     D  TDD@                  32     33  0
+     D*
+     D  DTE@                  34     39  0
+     D  DTE1                  34     35  0
+     D  DTE2                  36     37  0
+     D  DTE3                  38     39  0
+     D**
+     D                 DS
+     D  PRDMP3                 1     20
+     D*                                       1  10 ITC##
+     D*                                       1   1 ITC#
+     D*                                       2  15 ITN#
+     D  DCDMP3                21     23
+     D  DCD1                  21     22
+     D  DCD2                  23     23
+     F*
+     I*
+     IRMP3          01
+     I                                          CMPMP3        L4
+     I                                          FWHMP3        L3
+     I                                          DODMP3        L2
+     I                                          PRDMP3        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C     *IN40         IFEQ      '0'
+     C                   Z-ADD     FYAR#         DTE@
+     C                   Z-ADD     DTE1          TDD@
+     C                   Z-ADD     DTE2          TMM@
+     C                   Z-ADD     DTE3          TYY@
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNMP3        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C     FPRD#         IFNE      *BLANKS
+     C     PRDMP3        ANDLT     FPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TPRD#         IFNE      *BLANKS
+     C     PRDMP3        ANDGT     TPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     WHS#          IFNE      *BLANKS
+     C     WHS#          IFNE      FWHMP3
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C     VEND#         IFNE      *BLANKS
+     C     VNOMP3        ANDLT     VEND#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TVND#         IFNE      *BLANKS
+     C     VNOMP3        ANDGT     TVND#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*          DCD1      IFEQ '25'                       <--+
+     C*                    GOTO EXTPGM                        |
+     C*                    ENDIF                           <--+
+     C*          DODMP3    IFGT TDTE@                      <--+
+     C*                    GOTO EXTPGM                        |
+     C*                    ENDIF                           <--+
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNMP3
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C     *IN40         IFEQ      '1'
+     C     DODMP3        IFNE      MP3DOD
+     C     MP3DOD        IFNE      *ZEROS
+     C                   Z-ADD     DODMP3        MP3DOD            6 0
+     C                   MOVE      *ALL'='       UND1
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   Z-ADD     0             TOTAMT
+     C                   ELSE
+     C                   Z-ADD     DODMP3        MP3DOD
+     C                   ENDIF
+     C                   SETON                                        10
+     C                   ENDIF
+     C                   ELSE
+     C                   Z-ADD     DODMP3        MP3DOD
+     C                   SETON                                        10
+     C                   ENDIF
+     C*                                                    <--+
+     C     *IN40         IFEQ      '1'
+     C     *INL3         IFEQ      '1'
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   Z-ADD     0             TATWHS
+     C                   END
+     C                   END
+     C     *INL3         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVEL     CMPMP3        KCMP@
+     C                   MOVEL     BRNMP3        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C                   MOVE      *BLANKS       CMPHDR
+     C  N51              MOVEL     ENMCM3        CMPHDR
+     C*                                                       |
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPMP3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'WH'          KCID
+     C                   MOVEL     FWHMP3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        FWHTNM
+     C   U2              MOVEL     ENMCDE        FWHENM
+     C                   MOVE      *ALL'='       UND
+     C*                                                       |
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   SETON                                        40
+     C                   ENDIF
+     C*** Receive Date
+     C                   MOVEL     FWHMP3        TOTWHS
+     C                   Z-ADD     DODMP3        YMD
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     DMY           DOD@
+     C                   Z-ADD     DODMP3        YMD
+     C                   Z-ADD     YDD           TOTDD
+     C                   Z-ADD     YMM           TOTMM
+     C                   Z-ADD     YYY           TOTYY
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     PRDMP3        PRD@
+     C*          1         SUBSTPRDMP3:1  ITC@
+     C*                    MOVE '-'       HIF1@
+     C*          2         SUBSTPRDMP3:2  SIT@
+     C*                    MOVE '-'       HIF2@
+     C*          5         SUBSTPRDMP3:4  MAT@
+     C*                    MOVE '-'       HIF3@
+     C*          2         SUBSTPRDMP3:9  SMT@
+     C*                    MOVE '-'       HIF4@
+     C*          5         SUBSTPRDMP3:11 COL@
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITC@      KITC
+     C                   MOVE      PRDMP3        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              RESET                   RPM1
+     C   U1              MOVEL     TN1PM1        PRDTNM
+     C   U2              MOVEL     EN1PM1        PRDENM
+     C*
+     C*                    SUBSTPRDMP3:1  PRDITC
+     C*          9         SUBSTPRDMP3:2  PRDMAT
+     C                   MOVEL     PRDMP3        PRDCDE
+     C     PRDCDE        COMP      CHKPRD                                 71
+     C     *IN71         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRD@
+     C     *INU1         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDTNM
+     C                   MOVE      *BLANKS       UT1PM1
+     C                   MOVE      *BLANKS       UT2PM1
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDENM
+     C                   MOVE      *BLANKS       UE1PM1
+     C                   MOVE      *BLANKS       UE2PM1
+     C                   ENDIF
+     C                   ENDIF
+     C*          1         SUBSTPRDMP3:1  CHKITC
+     C*          9         SUBSTPRDMP3:2  CHKITN
+     C                   MOVEL     PRDMP3        CHKPRD
+     C*** Read Color
+     C                   MOVEL     COLMP3        COL3              4
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COL3          KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              RESET                   RCDE
+     C                   MOVEL     *BLANKS       COLTNM
+     C                   MOVEL     *BLANKS       COLENM
+     C   U1
+     CANN51              MOVEL     TNMCDE        COLTNM
+     C   U2
+     CANN51              MOVEL     ENMCDE        COLENM
+     C                   MOVEL     DCDMP3        MP3DCD            2
+     C     MP3DCD        IFNE      '25'
+     C                   Z-ADD     AT1MP3        AMT@
+     C                   ADD       AT2MP3        AMT@
+     C                   ELSE
+     C                   Z-ADD     AT1MP3        AMT@
+     C                   ADD       AT2MP3        AMT@
+     C                   MULT      -1            AMT@
+     C                   MULT      -1            QR1MP3
+     C                   MULT      -1            QR2MP3
+     C                   END
+     C                   ADD       AMT@          TOTAMT
+     C                   ADD       AMT@          TATWHS
+     C                   ADD       AMT@          GRATOT
+     C     *IN10         IFEQ      '1'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   SETOFF                                       10
+     C                   ENDIF
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C*
+     C     EXTPGM        TAG
+     CLR 40              MOVE      *ALL'='       UND1
+     CLR U1
+     CAN 40              WRITE     TOT11
+     CLR U1
+     CAN 40              WRITE     TOT13
+     CLR U1
+     CAN 40              WRITE     TOT12
+     CLR U2
+     CAN 40              WRITE     TOT21
+     CLR U2
+     CAN 40              WRITE     TOT23
+     CLR U2
+     CAN 40              WRITE     TOT22

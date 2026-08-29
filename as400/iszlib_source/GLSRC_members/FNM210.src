@@ -1,0 +1,316 @@
+     H DFTNAME(FNM210)
+     F************************************************************************
+     F*       PROGRAM TITLE  -  SETUP ACCT.CODES UNDER EACH FINANCIAL        *
+     F*                         REP.LINE NO.                                 *
+     F*       PROGRAM NAME   -  FNM120                                       *
+     F*                                                                      *
+     F*       FILE USED      -  GSK.RM11 : FINANCIAL REPORT (FORMULA-1)      *
+     F*                      -  GSK.RM12 : FINANCIAL REPORT (FORMULA-2)      *
+     F*                      -  GSK.RM2  : ACCOUNT UNDER EACH FIN.REP LINE NO*
+     F*                      -  GSK.AC1  : ACCOUNT CODE INFORMATION MASTER   *
+     F*                      -  GSK.ORG  : ORGANIZATION CHART MASTER FILE    *
+     F*                                                                      *
+     F*       WRITTEN BY     -  SURAPONG  WAT.                               *
+     F*       COMPLETED DATE -  ../../..                                     *
+     F************************************************************************
+     FFNM210S   CF   E             WORKSTN
+     FGSKRB1    UF A E           K DISK
+     FGSKR11    IF   E           K DISK
+     FGSKORG    IF   E           K DISK
+     D                 DS
+     D*
+     D  DCPFX                  1      6
+     D  DCDIV                  1      2
+     D  DCDEP                  3      4
+     D  DCSEC                  5      6
+     D*
+     D  DSPFX                 10     18
+     D  DSDIV                 11     12
+     D  DSH1                  13     13
+     D  DSDEP                 14     15
+     D  DSH2                  16     16
+     D  DSSEC                 17     18
+     C*************
+     C* DEFINE KEY*
+     C*************
+     C     KRB1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KPFX              6
+     C                   KFLD                    KREP              2
+     C*
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C*************
+     C*  MAIN PRG *        MAIN PROGRAM
+     C*************
+     C*
+     C                   EXSR      BEGSTP
+     C*
+     C     RPGSTS        DOWNE     '   '
+     C                   EXSR      PRCSTP
+     C                   END
+     C*
+     C                   SETON                                        LR
+     C*
+     C************
+     C*  BEGSTP  *        BEGIN  STEP
+     C************
+     C     BEGSTP        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       CMPCD#
+     C                   MOVE      '001'         RPGSTS            3
+     C*
+     C                   ENDSR
+     C*
+     C************
+     C*  PRCSTP  *         PROCESS STEP
+     C************
+     C     PRCSTP        BEGSR
+     C*
+     C     RPGSTS        IFEQ      '001'
+     C                   EXSR      R001
+     C                   END
+     C*
+     C     RPGSTS        IFEQ      '002'
+     C                   EXSR      R002
+     C                   END
+     C*
+     C     RPGSTS        IFEQ      '003'
+     C                   EXSR      R003
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  R001    *         MODULE 001
+     C************
+     C     R001          BEGSR
+     C*
+     C                   EXFMT     SCRN01
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       2161
+     C*
+     C*          CMPCD#    COMP *BLANKS                  61
+     C*
+     C*  61                SETON                     21
+     C*
+     C  N21
+     CANNKC'1'           IFEQ      '1'
+     C                   EXSR      PRCCMP
+     C                   END
+     C*
+     C   KC              MOVE      '   '         RPGSTS
+     C*
+     C                   ENDSR
+     C************
+     C*  R002    *         MODULE 002
+     C************
+     C     R002          BEGSR
+     C*
+     C                   EXFMT     SCRN02
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       21
+     C                   SETOFF                                       6162
+     C*
+     C*          PFXCD#    COMP *BLANK                   61
+     C     REPCD#        COMP      *BLANK                                 62
+     C*
+     C   61              SETON                                        21
+     C   62              SETON                                        21
+     C*
+     C  NKL
+     CANN21'1'           IFEQ      '1'
+     C                   EXSR      PRCPFX
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       2161
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  R003    *         MODULE 003
+     C************
+     C     R003          BEGSR
+     C*
+     C                   EXFMT     SCRN03
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       21
+     C                   SETOFF                                       6162
+     C*
+     C     STS#          COMP      *BLANK                                 61
+     C     NEED#         COMP      *BLANK                                 62
+     C*
+     C   61              SETON                                        21
+     C   62              SETON                                        21
+     C*
+     C  NKL
+     CANN21'1'           IFEQ      '1'
+     C                   EXSR      PRCNED
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  PRCCMP  *
+     C************
+     C     PRCCMP        BEGSR
+     C*
+     C     CMPCD#        IFNE      *BLANKS
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C                   MOVEL     CMPCD#        KCMP
+     C     KORG          CHAIN     RORG                               51
+     C   51'1'           IFEQ      '1'
+     C                   MOVE      '0006'        MSG#
+     C                   SETON                                        2161
+     C                   END
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     *BLANKS       PFXCD#
+     C                   MOVEL     *BLANKS       REPCD#
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  PRCPFX  *
+     C************
+     C     PRCPFX        BEGSR
+     C                   MOVEL     PFXCD#        DCPFX
+     C                   MOVEL     DCDIV         DSDIV
+     C                   MOVEL     DCDEP         DSDEP
+     C                   MOVEL     DCSEC         DSSEC
+     C                   MOVEL     '-'           DSH1
+     C                   MOVEL     '-'           DSH2
+     C                   MOVEL     DSPFX         PFXCD$
+     C                   MOVEL     REPCD#        REPCD$
+     C*
+     C     CMPCD#        IFNE      *BLANKS
+     C                   MOVEL     PFXCD#        DCPFX
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DCDIV         KDIV
+     C                   MOVEL     DCDEP         KDEP
+     C                   MOVEL     DCSEC         KSEC
+     C     KORG          CHAIN     RORG                               51
+     C   51'1'           IFEQ      '1'
+     C                   MOVE      '0014'        MSG#
+     C                   SETON                                        2161
+     C                   END
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     TNMORG        PFXNM$
+     C                   EXSR      REPHDR
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  REPHDR  *
+     C************
+     C     REPHDR        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   MOVEL     REPCD#        KRCD
+     C     KR11          CHAIN     RR11                               51
+     C   51'1'           IFEQ      '1'
+     C                   MOVE      '0031'        MSG#
+     C                   SETON                                        2162
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     TNMR11        REPNM$
+     C                   EXSR      REPSUM
+     C                   MOVE      '003'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  REPSUM  *
+     C************
+     C     REPSUM        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KPFX
+     C                   MOVEL     *BLANKS       KREP
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     PFXCD#        KPFX
+     C                   MOVEL     REPCD#        KREP
+     C     KRB1          CHAIN     RRB1                               51
+     C   51'1'           IFEQ      '1'
+     C                   MOVEL     'A'           STS#
+     C                   MOVEL     *BLANKS       NEED#
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     STSRB1        STS#
+     C                   MOVEL     RNDRB1        NEED#
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  PRCNED  *         PROCESS FINANCIAL REPORT AS NEED
+     C************
+     C     PRCNED        BEGSR
+     C*
+     C     STS#          COMP      'A'                                    46
+     C  N46STS#          COMP      'I'                                    46
+     C  N46              MOVE      '0002'        MSG#
+     C  N46              SETON                                        2161
+     C*
+     C  N21'1'           IFEQ      '1'
+     C     NEED#         COMP      'Y'                                    46
+     C  N46NEED#         COMP      'N'                                    46
+     C  N46              MOVE      '0033'        MSG#
+     C  N46              SETON                                        2162
+     C                   END
+     C*
+     C  N21'1'           IFEQ      '1'
+     C                   EXSR      UPDRB1
+     C                   MOVEL     *BLANKS       CMPCD#
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       2161
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  UPDRB1  *         UPDATE FILE GSK.RB1
+     C************
+     C     UPDRB1        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KPFX
+     C                   MOVEL     *BLANKS       KREP
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     PFXCD#        KPFX
+     C                   MOVEL     REPCD#        KREP
+     C     KRB1          CHAIN     RRB1                               51
+     C                   MOVEL     STS#          STSRB1
+     C                   MOVEL     CMPCD#        CMPRB1
+     C                   MOVEL     PFXCD#        PFXRB1
+     C                   MOVEL     REPCD#        REPRB1
+     C                   MOVEL     NEED#         RNDRB1
+     C   51              WRITE     RRB1
+     C  N51              UPDATE    RRB1
+     C*
+     C                   ENDSR

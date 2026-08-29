@@ -1,0 +1,73 @@
+* ISZLIB/APSRC(APR370S) — READ ONLY via FTP
+* Lines: 70
+
+     A*%%TS  SD  20050327  235015  SUPHOT      REL-V5R3M0  5722-WDS
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A          R APR37001
+     A*%%TS  SD  20050327  235015  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'APR370F'
+     A                                      DSPATR(HI)
+     A                                  5 16'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 16 24'Report type'
+     A            REPORT         1A  B 16 46VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 50'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 17 50'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 18 50'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                  1 19' Listing Approved Payment Statemen-
+     A                                      t By Vendor '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing A/P Statement By Vendor'
+     A                                  9 24'For Period Of'
+     A                                 11 24'From Vendor Code'
+     A            FVEND          5A  B 11 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TVEND          5A  B 11 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 48'-'
+     A            FDMY           6A  B  9 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  9 48'-'
+     A            TDMY           6A  B  9 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                 13 24'Select By'
+     A            TYP#           1A  B 13 46DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 50'( 1 - By Approved No. )'
+     A                                      DSPATR(HI)
+     A                                 14 50'( 2 - By Payment No. )'
+     A                                      DSPATR(HI)
+     A                                  7 24'Branch'
+     A                                  7 31'Code'
+     A            BRN#           2   B  7 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 50'( Blanks For All )'
+     A                                      DSPATR(HI)
+     A                                  5 24'Company'
+     A                                  5 32'Code'
+     A            CMP#           2   B  5 45DSPATR(CS)
+     A                                      DSPATR(UL)

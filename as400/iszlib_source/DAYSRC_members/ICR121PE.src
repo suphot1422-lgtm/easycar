@@ -1,0 +1,76 @@
+     A*  LINE PER PAGE 66, SIZE 190(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(2)
+     A                                     1'Invent       - ICRI21'
+     A                                    79'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   171'Page'
+     A                                   187PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    73'Day End Cross Check Stock For Uneq-
+     A                                      ual Balance (3/4)'
+     A                                   171'Proc.Date'
+     A                                   183DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   171'Time'
+     A                                   183TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM4    R             13
+     A            CMPENM        40        16
+     A                                      SPACEA(1)
+     A                                     1'<---- Prod.Code ---->'
+     A                                    82'Convt'
+     A                                    88'<- Unit Name ->'
+     A                                   110'Frame'
+     A                                   125'Whs'
+     A                                   129'<--- Movement In Detail --->'
+     A                                   159'<----- On Hand Master ----->'
+     A                                      SPACEA(1)
+     A                                     1'Cls Mat Color Wgt Wd'
+     A                                    32'Product Name'
+     A                                    68'Color'
+     A                                    83'Qty.'
+     A                                    90'#1'
+     A                                    98'#2'
+     A                                   110'  No.'
+     A                                   125'Cde'
+     A                                   133'Qty#1'
+     A                                   139'Qty#2'
+     A                                   146'Cost Amount'
+     A                                   163'Qty#1'
+     A                                   169'Qty#2'
+     A                                   176'Cost Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------'
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            PRD@          19         2
+     A            EN1PM1    R             22
+     A            COLENM        18        63
+     A            CVTPM1    R             82EDTCDE(Z)
+     A            UE1PM1    R             88
+     A            UE2PM1    R             96
+     A          R DTL22
+     A            SER@          20       104
+     A            WHS@           3       125
+     A            TQ1IM4         7  0    129EDTCDE(2)
+     A            TQ2IM4         4  0    139EDTCDE(2)
+     A            TCTIM4         9  2    145EDTCDE(2)
+     A            QT1IM3    R            159EDTCDE(2)
+     A            QT2IM3    R            169EDTCDE(2)
+     A            TCTIM3         9  2    175EDTCDE(2)
+     A            FLAG           3A      188
+     A                                      SPACEA(1)
+     A          R TOT2
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

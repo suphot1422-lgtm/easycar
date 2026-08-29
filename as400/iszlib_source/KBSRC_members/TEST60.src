@@ -1,0 +1,31 @@
+     H                                                                    TEST60
+     FBIKRT6  IP  E           K        DISK
+     FBIKKB3  UF  E           K        DISK
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARRT6    IFGE 23                         <----+
+     C           CMPRT6    ANDEQ'99'                            |
+     C           DCDRT6    ANDEQ'171'                           |
+     C           DNORT6    ANDEQ040005                          |
+     C           KKB3      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KPRD    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KLCK   14             |
+     C                     KFLD           KSEQ    30            |
+     C                     Z-ADDYARRT6    KYAR                  |
+     C                     Z-ADD03        KPRD                  |
+     C                     MOVELCMPRT6    KCMP                  |
+     C                     MOVELBRNRT6    KBRN                  |
+     C                     MOVEL'CKB'     KDCD                  |
+     C                     MOVELRDNRT6    KLCK                  |
+     C                     Z-ADD5         KSEQ                  |
+     C           KKB3      CHAINRKB3                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVE 'X'       STSKB3              | |
+     C                     UPDATRKB3                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

@@ -1,0 +1,9 @@
+     H                                                                    TEST11
+     FBIKRT1  UP  E           K        DISK
+     I            DS
+     I                                        1   2 AMPRT1
+     I                                        1   1 AMP1
+     I                                        2   2 AMP2
+     C*
+     C                     MOVEL*BLANKS   AMP2
+     C                     UPDATRRT1

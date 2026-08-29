@@ -1,0 +1,182 @@
+     A*  91/04/16  10:15:19    SURAPONG    REL-R02M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(PRKKS/PRKKREF)
+     A                                      PRINT
+     A          R SCRN01
+     A*  91/04/16  10:15:19    SURAPONG    REL-R02M00  5728-PW1
+     A                                      CA03
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  7  8'Enter'
+     A                                      DSPATR(HI)
+     A                                  7 14': Employee No'
+     A            EMPNO#         6Y 0B  7 30EDTWRD('      ')
+     A N61                                  DSPATR(HI)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A            EMPNM$        35A  O  7 40DSPATR(HI)
+     A                                  8 16'Organization'
+     A            ORGNO#         8A  B  8 30
+     A N62                                  DSPATR(HI)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A            ORGNM$        40A  O  8 40DSPATR(HI)
+     A            PRDTE#         2Y 0B 10 30EDTWRD('  ')
+     A N63                                  DSPATR(HI)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A            YEAR#          2Y 0B 10 56
+     A N64                                  DSPATR(HI)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# PRKKS/PRKMSG)
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15': End Of Job'
+     A                                 10 16'Period Of'
+     A                                 10 36'(1-24)'
+     A                                 10 45'Of Year'
+     A                                  1 75'PRT130'
+     A                                      DSPATR(HI)
+     A                                  1 22' Online Enter/Update Payroll Deduc-
+     A                                      t Data '
+     A                                      DSPATR(RI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA01                   SFL
+     A*  91/04/16  09:45:01    SURAPONG    REL-R02M00  5728-PW1
+     A                                      SETOF(41)
+     A  41                                  SFLNXTCHG
+     A            RECNO@         4N 0O  6  2DSPATR(HI)
+     A            CODE@          5A  O  6  7DSPATR(HI)
+     A            RUNNO@         2Y 0O  6 13DSPATR(HI)
+     A                                      EDTWRD('  ')
+     A            TNAM@         25A  O  6 16DSPATR(HI)
+     A            VALUE@         8Y 2O  6 43DSPATR(HI)
+     A                                      EDTWRD('   ,   .  ')
+     A            PESNT@         4Y 2O  6 54DSPATR(HI)
+     A                                      EDTWRD('  .  ')
+     A            LIMIT@         8Y 2O  6 60DSPATR(HI)
+     A                                      EDTWRD('   ,   .  ')
+     A            CMPPY@         1A  O  6 71DSPATR(HI)
+     A            EMPPY@         1A  O  6 73DSPATR(HI)
+     A            TAX@           1A  O  6 75DSPATR(HI)
+     A            SIGN@          1A  O  6 77DSPATR(HI)
+     A            STS@           1A  O  6 79DSPATR(HI)
+     A          R SCRCT01                   SFLCTL(SCRDA01)
+     A*  91/04/16  10:15:19    SURAPONG    REL-R02M00  5728-PW1
+     A                                      SFLSIZ(5000)
+     A                                      SFLPAG(0010)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            SFREC#         3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  3  2'Rec'
+     A                                  3  7'Code'
+     A                                  3 26'Name'
+     A                                  3 56'%'
+     A                                  3 45'Value'
+     A                                  4  2'No.        No.                    -
+     A                                                                         -
+     A                                      C E X N T'
+     A                                      DSPATR(UL)
+     A                                  3 13'Run'
+     A                                  3 62'Limit'
+     A                                  3 71'Pay'
+     A                                  3 75'T'
+     A                                  3 77'S'
+     A                                  3 79'S'
+     A                                  1 22' Online Enter/Update Payroll Deduc-
+     A                                      t Data '
+     A                                      DSPATR(RI)
+     A                                  1 75'PRT130'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A*  91/04/16  10:15:19    SURAPONG    REL-R02M00  5728-PW1
+     A                                      CA12
+     A  21                                  ALARM
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                 16  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A            RECNO#         4N 0B 18  2
+     A N61                                  DSPATR(HI)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A            CODE$          5A  O 18  7DSPATR(HI)
+     A            RUNNO$         2S 0O 18 13DSPATR(HI)
+     A            TNAM$         25A  O 18 16DSPATR(HI)
+     A            VALUE#         8Y 2B 18 43EDTWRD('   ,   .  ')
+     A N62                                  DSPATR(HI)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A            PESNT#         4Y 2B 18 54EDTWRD('  .  ')
+     A N63                                  DSPATR(HI)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A            LIMIT#         8Y 2B 18 60DSPATR(HI)
+     A                                      EDTWRD('   ,   .  ')
+     A            CMPPY#         1A  B 18 71
+     A N64                                  DSPATR(HI)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A            EMPPY#         1A  B 18 73
+     A N65                                  DSPATR(HI)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A            TAX#           1A  B 18 75
+     A N66                                  DSPATR(HI)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A            SIGN#          1A  B 18 77
+     A N67                                  DSPATR(HI)
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A            STS#           1A  B 18 79DSPATR(HI)
+     A                                      VALUES(' ' 'A' 'I')
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# PRKKS/PRKMSG)
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15': Return To select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A*  91/04/16  09:45:01    SURAPONG    REL-R02M00  5728-PW1
+     A                                      CA12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                 22 30'AA'
+     A                                      DSPATR(ND)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15': Return To Edit Input Data'

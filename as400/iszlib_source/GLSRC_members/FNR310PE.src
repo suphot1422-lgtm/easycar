@@ -1,0 +1,137 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- FNR310'
+     A            ENMR11    R             67
+     A                                   148'Page'
+     A                                   165PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d.'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    67'For The Period Of'
+     A            SDMFM0    R             86EDTWRD('  /  /  ')
+     A                                    95'-'
+     A            EDMFM0    R             97EDTWRD('  /  /  ')
+     A                                   148'Proc.Date'
+     A                                   161DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   148'Time'
+     A                                   161TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company Code'
+     A            ORGCMP         2A       16
+     A            ENMORG    R             20
+     A                                   148'Prefix Code'
+     A            FM1DIV         2A      168
+     A          R HDG51                     SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------            '
+     A          R HDG61                     SPACEB(1)
+     A                                     1'|       |'
+     A                                    84'|       |'
+     A                                   104'Y e a r   T o   D a t e'
+     A                                   134'|         V a r i a n c e'
+     A                                   168'|'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'|  Rept |'
+     A                                    24'D e s c r i p t i o n'
+     A                                    84'| Refer |-----------'
+     A                                   104'------------------------------'
+     A                                   134'|-----------------------------'
+     A                                   164'----|'
+     A          R HDG81                     SPACEB(1)
+     A                                     1'|  Line |'
+     A                                    84'|   No. | Current Accumulate |'
+     A                                   116'Last Accumulated  |'
+     A                                   141'Amount        |      %     |'
+     A          R HDG91                     SPACEB(1)
+     A                                     1'|-------|-----------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'---|-------|--------'
+     A                                   101'------------|-------'
+     A                                   121'-------------|------'
+     A                                   141'--------------|-----'
+     A                                   161'-------|            '
+     A          R TAB11                     SPACEB(1)
+     A                                     1'|'
+     A                                     9'|'
+     A                                    84'|'
+     A                                    92'|'
+     A                                   113'|'
+     A                                   134'|'
+     A                                   155'|'
+     A                                   168'|'
+     A          R DTL11                     SPACEB(0)
+     A            RLNFM1    R              4EDTCDE(2)
+     A            ENMR12    R             12
+     A          R DTL21                     SPACEB(0)
+     A            RLNFM1    R              4EDTCDE(2)
+     A            ENMR12    R             15
+     A          R DTL31                     SPACEB(0)
+     A            RLNFM1    R              4EDTCDE(2)
+     A            ENMR12    R             18
+     A          R DTL41                     SPACEB(0)
+     A            RLNFM1    R              4EDTCDE(2)
+     A            ENMR12    R             21
+     A          R DTL51                     SPACEB(0)
+     A            RLNFM1    R              4EDTCDE(2)
+     A            ENMR12    R             24
+     A          R DTL91                     SPACEB(0)
+     A            REFR12    R             88EDTCDE(2)
+     A  60                                93'('
+     A N57        CATFM1    R             95EDTWRD('    ,   ,   .  ')
+     A  60                               111')'
+     A  61                               114'('
+     A N57        LATFM1    R            116EDTWRD('    ,   ,   .  ')
+     A  61                               132')'
+     A  62                               135'('
+     A N57        VARFM1    R            137EDTWRD('    ,   ,   .  ')
+     A  62                               153')'
+     A  63                               157'('
+     A N57        PCFM1     R            159EDTCDE(2)
+     A  63                               166')'
+     A          R TOT11                     SPACEB(0)
+     A            FM1CAT        12  2     95EDTWRD('    ,   ,   .  ')
+     A            FM1LAT        12  2    116EDTWRD('    ,   ,   .  ')
+     A            FM1VAR        12  2    137EDTWRD('    ,   ,   .  ')
+     A            FM1PC          5  2    159EDTCDE(2)
+     A          R TOT21                     SPACEB(1)
+     A                                     1'|'
+     A                                     9'|'
+     A                                    84'|'
+     A                                    92'|--------------------'
+     A                                   113'|--------------------'
+     A                                   134'|--------------------'
+     A                                   155'|------------|'
+     A          R TOT31                     SPACEB(1)
+     A                                     1'|'
+     A                                     9'|'
+     A                                    84'|'
+     A                                    92'|===================='
+     A                                   113'|===================='
+     A                                   134'|===================='
+     A                                   155'|============|'
+     A          R TOT41                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------            '
+     A          R TOTLR1                    SPACEB(2)
+     A                                     1'*** End Of Report'

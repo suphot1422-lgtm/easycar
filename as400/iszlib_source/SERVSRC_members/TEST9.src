@@ -1,0 +1,30 @@
+     H                                                                    TEST9
+     FASDGREPXUP  E           K        DISK
+     FBIKYM190UF  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           DGEXNB    IFEQ 21
+     C           DGEYNB    ANDEQ05
+     C           KYM1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@  15
+     C                     KFLD           KAMT@  112
+     C*
+     C                     Z-ADDDGEXNB    KYAR@
+     C                     MOVELDGDYCD    KCMP@
+     C                     MOVELDGC8CD    KBRN@
+     C                     MOVEL'602'     KDCD@
+     C                     MOVEL*BLANKS   KDNO@
+     C                     MOVELDGRPNO    KDNO@
+     C                     Z-ADDDGA0VA    KAMT@
+     C                     SETOF                     69
+     C           KYM1      CHAINRYM1                 6969
+     C  N69                MOVE 'I'       STSYM1
+     C  N69                UPDATRYM1
+     C                     MOVEL'A'       DGSTAT
+     C                     UPDATFDGREGG0
+     C                     END

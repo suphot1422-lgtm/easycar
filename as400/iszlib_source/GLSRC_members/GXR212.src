@@ -1,0 +1,249 @@
+     H DFTNAME(GXR212)
+     FGT1X1972  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     F*IKCDE01IF  E           K        DISK
+     FGSKAC1    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FGLR212PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR212PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D                UDS
+     D  SDATE                  1      6  0
+     D  EDATE                  7     12  0
+     D  BRN#                  13     14
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PFXGT1                 1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  GT1ACC                 1     10
+     D  AGPGT1                 1      1
+     D  LINE                   2      2
+     D  ASGGT1                 3      3
+     D  LINE1                  4      4
+     D  ATPGT1                 5      6
+     D  LINE2                  7      7
+     D  ARNGT1                 8     10
+     D*
+     D  GT1PFX                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     I*
+     IRGT1          01
+     I                                          CMPGT1        L4
+     I                                          BRNGT1        L3
+     I                                          DNOGT1        L2
+     I                                          DCDGT1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        79
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNGT1        COMP      BRNSBN                             6262
+     C   62              SETON                                        79
+     C  N62              SETOFF                                       79
+     C                   ELSE
+     C                   SETOFF                                       79
+     C                   END
+     C                   END
+     C   79              GOTO      END10
+     C*
+     C     BRN#          IFNE      *BLANKS
+     C     BRNGT1        ANDNE     BRN#
+     C                   GOTO      END10
+     C                   ENDIF
+     C   L3
+     CORN99
+     COR 70
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPGT1        KCMP
+     C     BRN#          IFNE      *BLANKS
+     C                   MOVE      BRN#          KDIV
+     C                   ELSE
+     C                   MOVE      *BLANKS       KDIV
+     C                   END
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C*          KCDE      KLIST
+     C*                    KFLD           KFMT    1
+     C*                    KFLD           KCID    2
+     C*                    KFLD           KCNO    5
+     C*                    MOVE '1'       KFMT
+     C*                    MOVE 'DC'      KCID
+     C*                    MOVELDCDGT1    KCNO
+     C*                    SETOF                     51
+     C*          KCDE      CHAINRCDE                 51
+     C*
+     C                   Z-ADD     SDATE         YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           SDATE
+     C*
+     C                   Z-ADD     EDATE         YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           EDATE
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C*                    WRITEHDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C*                    WRITEHDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   END
+     C*
+     C                   SETON                                        99
+     C                   SETOFF                                       70
+     C                   SETOFF                                       8182
+     C                   Z-ADD     11            CURLIN            2 0
+     C                   END
+     C**
+     C   L1'1'           IFEQ      '1'
+     C                   Z-ADD     *ZEROS        TOTDR
+     C                   Z-ADD     *ZEROS        TOTCR
+     C                   MOVEL     DDTGT1        WYY               2 0
+     C                   MOVE      DDTGT1        WDD               2 0
+     C                   MOVE      WYY           DDTGT1
+     C                   MOVEL     WDD           DDTGT1
+     C*                    MOVE BNOGT1    GT1BNO
+     C                   MOVE      DNOGT1        GT1DNO
+     C                   END
+     C**
+     C  NL1'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       DNOGT1
+     C                   Z-ADD     0             DDTGT1
+     C                   Z-ADD     0             BNOGT1
+     C                   MOVE      *BLANKS       DCDGT1
+     C*                    MOVE *BLANKS   GT1BNO
+     C                   MOVE      *BLANKS       NARGT1
+     C                   MOVE      *BLANKS       GT1NAR
+     C                   END
+     C**
+     C                   MOVE      '-'           LINE
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      '-'           LINE4
+     C*
+     C                   MOVE      PFX01         PFX04
+     C                   MOVE      PFX02         PFX05
+     C                   MOVE      PFX03         PFX06
+     C*
+     C     KAC1          KLIST
+     C                   KFLD                    CMPGT1
+     C                   KFLD                    AGPGT1
+     C                   KFLD                    ASGGT1
+     C                   KFLD                    ATPGT1
+     C                   KFLD                    ARNGT1
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C*
+     C                   Z-ADD     0             GT1DR
+     C                   Z-ADD     0             GT1CR
+     C                   MOVEL     NARGT1        GT1NAR
+     C*
+     C     DCRGT1        COMP      'D'                                    10
+     C   10              Z-ADD     AMTGT1        GT1DR
+     C  N10              Z-ADD     AMTGT1        GT1CR
+     C*
+     C     TOTDR         ADD       GT1DR         TOTDR
+     C     TOTCR         ADD       GT1CR         TOTCR
+     C*
+     C   U1              WRITE     DTL1
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      75
+     C   U1              WRITE     TOT3
+     C   U2              WRITE     TOT31
+     C                   SETON                                        70
+     C                   END
+     C**
+     C     END10         TAG
+     C**
+     CL1   TOTDR         IFNE      *ZEROS
+     CL1   TOTCR         ORNE      *ZEROS
+     CL1 U1              WRITE     DTL1
+     CL1 U1              WRITE     TOT1
+     CL1NL2
+     CAN U1              WRITE     TOT2
+     CL1 L2
+     CAN U1              WRITE     TOT4
+     C*                                                       |
+     CL1 U2              WRITE     DTL11
+     CL1 U2              WRITE     TOT11
+     CL1NL2
+     CAN U2              WRITE     TOT21
+     CL1 L2
+     CAN U2              WRITE     TOT41
+     CL1                 END
+     C*
+     CL1                 Z-ADD     *ZEROS        TOTDR
+     CL1                 Z-ADD     *ZEROS        TOTCR
+     C*
+     CL1                 MOVE      *BLANKS       GT1DNO
+     C*
+     CLR U1
+     CAN 99              WRITE     TOT3
+     CLR U2
+     CAN 99              WRITE     TOT31
+     C*
+     CLR U1
+     CAN 99              WRITE     TOTLR
+     CLR U2
+     CAN 99              WRITE     TOTLR1

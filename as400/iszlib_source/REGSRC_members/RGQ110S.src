@@ -1,0 +1,145 @@
+     A*%%TS  SD  20230510  230947  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  20230316  122205  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21'     ึูรฟๅหฃ๙ูหํะ ึฟๅยใฃ๙ูหํะกๅฮซป-
+     A                                      ภใ๏ร้ฬย'
+     A                                      DSPATR(RI)
+     A                                  1 73'RGQ110'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  20230316  122205  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                      CF12(12 'CANCEL')
+     A                                  2  2' '
+     A                                  3  2'ฮืไึรฮ็ีไภ'
+     A            CMP#           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        30A  O  3 18DSPATR(HI)
+     A                                  9 18'Enter :'
+     A                                      DSPATR(HI)
+     A                                  9 27'๏ะฃภ้๘๐ฅึฏ้'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End'
+     A                                 23 21'Of'
+     A                                 23 24'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                  9 39'XXXXXXXXXXX'
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CHS#           6Y 0B  9 51EDTWRD('      ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R SFL03                     SFL
+     A*%%TS  SD  20230510  230947  SUPHOT      REL-V5R2M0  5722-WDS
+     A            RRN03          4S 0H
+     A            BRN@           2A  O  6  2COLOR(BLU)
+     A            INV@           6S 0O  6  5COLOR(BLU)
+     A            RDV@           6Y 0O  6 12EDTWRD('  /  /  ')
+     A                                      COLOR(BLU)
+     A            ORD@           6S 0O  6 21COLOR(BLU)
+     A            ODT@           6Y 0O  6 28EDTWRD('  /  /  ')
+     A                                      COLOR(BLU)
+     A            CDE@           7A  O  6 37COLOR(BLU)
+     A            CNM@          24A  O  6 45COLOR(BLU)
+     A            AMT@           8Y 2O  6 70EDTWRD('   ,   .  ')
+     A                                      COLOR(BLU)
+     A            CHS@          17A  O  7 28COLOR(BLU)
+     A            ENG@           6A  O  7 46COLOR(BLU)
+     A            TEL@          16A  O  7 53COLOR(BLU)
+     A            STS@          10A  O  7 70COLOR(RED)
+     A                                      DSPATR(RI)
+     A            DNO@           6S 0O  8  5COLOR(PNK)
+     A            IDT@           6Y 0O  8 12EDTWRD('  /  /  ')
+     A                                      COLOR(PNK)
+     A            REGN@          7A  O  8 21COLOR(PNK)
+     A            PRVN@          7A  O  8 29COLOR(PNK)
+     A            RCNO@         10A  O  8 37COLOR(PNK)
+     A            RCDT@          6Y 0O  8 48EDTWRD('  /  /  ')
+     A                                      COLOR(PNK)
+     A            RDPL@          7A  O  8 58COLOR(PNK)
+     A            TAMT@          8Y 2O  8 70EDTWRD('   ,   .  ')
+     A                                      COLOR(BLU)
+     A            LINE@         79A  O  9  2DSPATR(UL)
+     A                                      DSPATR(HI)
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A            ROW            3S 0H
+     A          R CTL03                     SFLCTL(SFL03)
+     A*%%TS  SD  20230510  230947  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      SFLSIZ(0120)
+     A                                      SFLPAG(0004)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF03(03 'Exit')
+     A                                      CF12(12 'Exit')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  3  2'ฮืไึรฮ็ีไภ'
+     A            CMP#           2A  O  3 13DSPATR(HI)
+     A            CMPTNM        30A  O  3 16DSPATR(HI)
+     A                                  4  2'Br<- ๒ร๏ึฮ๗ซ/Po. -><- Tax Invoice -
+     A                                      -> ฮืไึ        ฎ๋๘ูะํกฅ๙ๅ/๑ภฮ.     -
+     A                                      ซๆยาย๏ฉ็ย'
+     A                                      COLOR(BLU)
+     A                                  5  1'   <- ๒ร๏ฅะ้ฬฮ�/Rec-> ภใ๏ร้ฬย  ซไฉ-
+     A                                      ืาไป  <--- ๒ร๏ึฮ๗ซฃยึ๘ฉ ----> ฤ๙ๅฬ๐-
+     A                                      ปฉ        '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(PNK)
+     A          R HLP03
+     A*%%TS  SD  20160730  091420  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(07)
+     A  21                                  ALARM
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22 15'End Of Job'
+     A                                 23  9'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 15'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                 22 10'F3 -'
+     A                                      DSPATR(HI)
+     A          R MSGSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(3)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

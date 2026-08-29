@@ -1,0 +1,147 @@
+     H DFTNAME(FNP256)
+     F*SKFM701IP  E           K        DISK
+     FGSKFM753  IP   E           K DISK
+     F                                     RENAME(RFM7:RFM71)
+     FGSKFM702  IF   E           K DISK
+     F                                     RENAME(RFM7:RFM72)
+     FGSKFM7    UF   E           K DISK
+     I*
+     IRFM71         01
+     I                                          ORGFM7        L2
+     I                                          RCDFM7        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      ORGFM7        FM7ORG            8
+     C                   MOVE      RCDFM7        FM7RCD            2
+     C*
+     C     KFM72         KLIST
+     C                   KFLD                    ORGFM7
+     C                   KFLD                    RCDFM7
+     C                   KFLD                    FM7RLN            3 0
+     C                   Z-ADD     0             FM7RLN
+     C     KFM72         SETLL     RFM72
+     C                   END
+     C***
+     C     FM7RLN        IFLE      RLNFM7
+     C                   Z-ADD     RLNFM7        FM7RNN            3 0
+     C                   Z-ADD     YATFM7        FM7YAT           12 2
+     C                   Z-ADD     YLPFM7        FM7YLP           12 2
+     C                   Z-ADD     YBFFM7        FM7YBF           12 2
+     C                   Z-ADD     VARFM7        FM7VAR           12 2
+     C                   Z-ADD     VBGFM7        FM7VBG           12 2
+     C*
+     C                   Z-ADD     0             FM71YA           12 2
+     C                   Z-ADD     0             FM71YL           12 2
+     C                   Z-ADD     0             FM71YB           12 2
+     C                   Z-ADD     0             FM71VA           12 2
+     C                   Z-ADD     0             FM71VB           12 2
+     C*
+     C                   SETOFF                                       70
+     C                   READ      RFM72                                  70
+     C   70              GOTO      END10
+     C     FM7ORG        COMP      ORGFM7                                 70
+     C   70FM7RCD        COMP      RCDFM7                                 70
+     C  N70              Z-ADD     0             FM7RLN
+     C  N70              GOTO      END10
+     C*
+     C                   Z-ADD     RLNFM7        FM7RLN
+     C*
+     C                   Z-ADD     YATFM7        FM71YA
+     C                   Z-ADD     YLPFM7        FM71YL
+     C                   Z-ADD     YBFFM7        FM71YB
+     C                   Z-ADD     VARFM7        FM71VA
+     C                   Z-ADD     VBGFM7        FM71VB
+     C*
+     C                   Z-ADD     FM7RNN        RLNFM7
+     C                   Z-ADD     FM7YAT        YATFM7
+     C                   Z-ADD     FM7YLP        YLPFM7
+     C                   Z-ADD     FM7YBF        YBFFM7
+     C                   Z-ADD     FM7VAR        VARFM7
+     C                   Z-ADD     FM7VBG        VBGFM7
+     C     END10         TAG
+     C                   END
+     C***
+     C     FM71YA        COMP      0                                      51
+     C     YATFM7        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM71YA        FM7YPC            5 2
+     C   51              Z-ADD     0             FM7YPC
+     C*
+     C     FM7YPC        IFNE      0
+     C     YATFM7        COMP      0                                    53
+     C     FM7YPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM7YPC
+     C                   END
+     C*
+     C     FM71YL        COMP      0                                      51
+     C     YLPFM7        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM71YL        FM7YLC            5 2
+     C   51              Z-ADD     0             FM7YLC
+     C*
+     C     FM7YLC        IFNE      0
+     C     YLPFM7        COMP      0                                    53
+     C     FM7YLC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM7YLC
+     C                   END
+     C*
+     C     FM71YB        COMP      0                                      51
+     C     YBFFM7        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM71YB        FM7YPB            5 2
+     C   51              Z-ADD     0             FM7YPB
+     C*
+     C     FM7YPB        IFNE      0
+     C     YBFFM7        COMP      0                                    53
+     C     FM7YPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM7YPB
+     C                   END
+     C*
+     C     FM71VA        COMP      0                                      51
+     C     VARFM7        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM71VA        FM7PVR            5 2
+     C   51              Z-ADD     0             FM7PVR
+     C*
+     C     FM7PVR        IFNE      0
+     C     VARFM7        COMP      0                                    53
+     C     FM7PVR        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM7PVR
+     C                   END
+     C*
+     C     FM71VB        COMP      0                                      51
+     C     VBGFM7        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM71VB        FM7VPB            5 2
+     C   51              Z-ADD     0             FM7VPB
+     C*
+     C     FM7VPB        IFNE      0
+     C     VBGFM7        COMP      0                                    53
+     C     FM7VPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM7VPB
+     C                   END
+     C***
+     C     KFM7          KLIST
+     C                   KFLD                    ORGFM7
+     C                   KFLD                    RCDFM7
+     C                   KFLD                    RLNFM7
+     C                   SETOFF                                       51
+     C     KFM7          CHAIN     RFM7                               51
+     C                   Z-ADD     FM7YPC        YPCFM7
+     C                   Z-ADD     FM7YLC        YLCFM7
+     C                   Z-ADD     FM7YPB        YPBFM7
+     C                   Z-ADD     FM7PVR        PVRFM7
+     C                   Z-ADD     FM7VPB        VPBFM7
+     C  N51              UPDATE    RFM7

@@ -1,0 +1,45 @@
+     H DFTNAME(PRM216) DATEDIT(*YMD)
+     F****************************************************************
+     F*       WRITTEN BY     -  PHATHARA W.                          *
+     F****************************************************************
+     FBIKTME    IP   E           K DISK
+     FPAYTME    UF A E           K DISK
+     D                 DS
+     D  IDTTME                 1      6
+     D  IDTYY                  1      2
+     D  IDTMM                  3      4
+     D  IDTDD                  5      6
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KTME          KLIST
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KIDT              6 0
+     C                   KFLD                    KTIM              4 2
+     C                   KFLD                    KMCH              2
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   Z-ADD     *ZEROS        KDNO
+     C                   Z-ADD     *ZEROS        KIDT
+     C                   Z-ADD     *ZEROS        KTIM
+     C                   MOVEL     *BLANKS       KMCH
+     C                   MOVEL     DNOTME        KDNO
+     C                   MOVEL     IDTTME        KIDT
+     C                   MOVEL     TIMTME        KTIM
+     C                   MOVEL     MCHTME        KMCH
+     C     IDTYY         IFEQ      '99'
+     C                   MOVEL     42            KIDT
+     C                   END
+     C                   CLEAR                   RTME
+     C                   SETOFF                                       51
+     C     KTME          CHAIN     RTME                               5151
+     C                   MOVEL     DNOTME        TMEDNO
+     C                   MOVEL     IDTTME        TMEIDT
+     C                   MOVEL     TIMTME        TMETIM
+     C                   MOVEL     MCHTME        TMEMCH
+     C     IDTYY         IFEQ      '99'
+     C                   MOVEL     42            TMEIDT
+     C                   END
+     C   51              WRITE     RTME
+     C  N51              UPDATE    RTME

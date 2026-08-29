@@ -1,0 +1,178 @@
+* ISZLIB/APSRC(APR391) — READ ONLY via FTP
+* Lines: 175
+
+     H DFTNAME(APR391)
+     FRT1WRK97  IP   E           K DISK
+     FBIKCDE    IF   E           K DISK
+     FBIKYM182  IF   E           K DISK
+     FAPR391PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FAPR391PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  FDTE                   1      6  0
+     D  TDTE                   7     12  0
+     D  CMP                   13     14
+     D  BRN                   15     16
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     D                 DS
+     D  ACCT                   1     10
+     D  RT1AGP                 1      1
+     D  LINE                   2      2
+     D  RT1ASG                 3      3
+     D  LINE1                  4      4
+     D  RT1ATP                 5      6
+     D  LINE2                  7      7
+     D  RT1ARN                 8     10
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KCDE          KLIST
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KYM1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KBNK              3
+     C                   KFLD                    KNOT              8
+     C                   KFLD                    KIDT              6 0
+     C*
+     C  N12
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     RT1CMP        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   END
+     C*
+     C                   SETON                                        12
+     C                   SETOFF                                       8182
+     C                   END
+     C***
+     C     RT1YAR        IFNE      YARRT
+     C     RT1CMP        ORNE      CMPRT
+     C     RT1BRN        ORNE      BRNRT
+     C     RT1VNO        ORNE      VNORT
+     C     RT1RGC        ORNE      RGCRT
+     C     RT1RGD        ORNE      RGDRT
+     C*                                                        |
+     C                   MOVEL     CMPRT         KCMP
+     C                   MOVEL     BRNRT         KBRN
+     C                   MOVEL     BAKRT         KBNK
+     C                   MOVEL     NOTRT         KNOT
+     C                   Z-ADD     IDTRT         KIDT
+     C                   SETOFF                                       51
+     C     KYM1          CHAIN     RYM1                               51
+     C  N51              Z-ADD     AMTYM1        AMTRT1
+     C  N51              Z-ADD     TAXRT         TAXAMT
+     C  N51TOTBAK        SUB       AMTRT1        VIAAMT
+     C  N51VIAAMT        SUB       TAXAMT        VIAAMT
+     C  N51TOTBNK        ADD       TOTBAK        TOTBNK
+     C  N51TOTAMT        ADD       AMTRT1        TOTAMT
+     C  N51TOTTX1        ADD       TAXRT         TOTTX1
+     C  N51TOTVIA        ADD       VIAAMT        TOTVIA
+     C*                                                        |
+     C   58
+     CAN U1              WRITE     DTL2
+     C   58
+     CAN U2              WRITE     DTL21
+     C                   Z-ADD     *ZEROS        VIAAMT
+     C                   Z-ADD     *ZEROS        TOTBAK
+     C                   Z-ADD     *ZEROS        AMTRT1
+     C                   Z-ADD     *ZEROS        TAXAMT
+     C*                                                        |
+     C                   Z-ADD     RT1YAR        YARRT             2 0
+     C                   MOVEL     RT1CMP        CMPRT             2
+     C                   MOVEL     RT1BRN        BRNRT             2
+     C                   MOVEL     RT1VNO        VNORT             4
+     C                   MOVEL     RT1RGC        RGCRT             3
+     C                   Z-ADD     RT1RGD        RGDRT             6 0
+     C                   MOVEL     RT1BAK        BAKRT             3
+     C                   MOVEL     RT1NOT        NOTRT             8
+     C                   Z-ADD     RT1IDT        IDTRT             6 0
+     C                   Z-ADD     RT1TAX        TAXRT            11 2
+     C*                                                        |
+     C                   END
+     C***
+     C     RT1YAR        IFNE      YARRT
+     C     RT1CMP        ORNE      CMPRT
+     C     RT1BRN        ORNE      BRNRT
+     C     RT1BAK        ORNE      BAKRT
+     C                   Z-ADD     *ZEROS        TOTBNK
+     C*                                                        |
+     C                   MOVEL     RT1BAK        BAKRT             3
+     C*                                                        |
+     C                   END
+     C**
+     C                   Z-ADD     RT1ATY        TOTATY           11 2
+     C                   Z-ADD     RT1TAX        TOTTAX           11 2
+     C                   MOVEL     RT1NOT        CHQ
+     C     TOTBAK        ADD       RT1AMT        TOTBAK
+     C     TOTCMP        ADD       RT1AMT        TOTCMP
+     C                   Z-ADD     RT1ATY        TOTBK1           11 2
+     C*
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C                   SETON                                        58
+     C***
+     C     END10         TAG
+     C***
+     CLR                 MOVEL     CMPRT         KCMP
+     CLR                 MOVEL     BRNRT         KBRN
+     CLR                 MOVEL     BAKRT         KBNK
+     CLR                 MOVEL     NOTRT         KNOT
+     CLR                 Z-ADD     IDTRT         KIDT
+     CLR                 SETOFF                                       51
+     CLR   KYM1          CHAIN     RYM1                               51
+     CLRN51              Z-ADD     AMTYM1        AMTRT1
+     CLRN51TOTBAK        SUB       AMTRT1        VIAAMT
+     CLRN51TOTBNK        ADD       TOTBAK        TOTBNK
+     CLRN51TOTAMT        ADD       AMTRT1        TOTAMT
+     CLRN51TOTVIA        ADD       VIAAMT        TOTVIA
+     CLR 58
+     CAN U1              WRITE     DTL2
+     CLR 58
+     CAN U2              WRITE     DTL21
+     C***
+     CLR 58
+     CAN U1              WRITE     DTL3
+     CLR 58
+     CAN U2              WRITE     DTL31
+     C***
+     CLR 58
+     CAN U1              WRITE     TOTLR
+     CLR 58
+     CAN U2              WRITE     TOTLR1

@@ -1,0 +1,13 @@
+     H                                                                    TESTY
+     FBIKAM1  UP  E           K        DISK
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARAM1    IFEQ 21                         <--+
+     C           CMPAM1    ANDEQ'99'                          |
+     C*          BRNAM1    ANDEQ'00'                          |
+     C           DCDAM1    ANDEQ'119'                         |
+     C           IDTAM1    ANDGE211100                        |
+     C                     MOVEL'X'       STSAM1              |
+     C                     UPDATRAM1                          |
+     C                     END                             <--+

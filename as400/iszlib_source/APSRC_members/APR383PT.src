@@ -1,0 +1,136 @@
+* ISZLIB/APSRC(APR383PT) — READ ONLY via FTP
+* Lines: 133
+
+     A*  LINE PER PAGE 88, SIZE 168(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1
+     A                                      SKIPB(002)
+     A                                     1
+     A                                      'Acc.Pay'
+     A                                    14
+     A                                      '- Apr373'
+     A                                    86'  Rayong Isuzu Sales Co.,Ltd.'
+     A                                   171
+     A                                      'Page'
+     A                                   187
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A          R HDG2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'User I.d'
+     A                                    14
+     A                                      '-'
+     A            USERID        10A       16
+     A                                    78
+     A                                      'Listing Accounts Payable Cash Flow-
+     A                                       By Vendor Code'
+     A                                   171
+     A                                      'Proc.Date'
+     A                                   183
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A          R HDG3
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'Work I.D. -'
+     A            WSID          10A       16
+     A                                    76
+     A                                      'For The Period Of'
+     A            FDTE           6S 0     96
+     A                                      EDTWRD('  /  /  ')
+     A                                   105
+     A                                      '-'
+     A            TDTE           6S 0    107
+     A                                      EDTWRD('  /  /  ')
+     A                                   171
+     A                                      'Time'
+     A                                   183
+     A                                      TIME
+     A          R HDG4
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      'Company'
+     A            CMPYM1    R             11
+     A            TNMCDE    R             15
+     A          R HDG5
+     A                                      SPACEB(001)
+     A                                     3
+     A                                      'Account '
+     A                                    36
+     A                                      'Pay'
+     A                                    +3
+     A                                      '<------------- Cheque Status ------
+     A                                      -------->'
+     A                                   +17
+     A                                      'P.V.'
+     A                                    +2
+     A                                      'Vendor'
+     A          R HDG6
+     A                                      SPACEB(001)
+     A                                     5
+     A                                      'Code'
+     A                                    19
+     A                                      'Name'
+     A                                   +13
+     A                                      'Date'
+     A                                    +2
+     A                                      'Bank'
+     A                                    +6
+     A                                      'Name'
+     A                                   +12
+     A                                      'Number'
+     A                                    +2
+     A                                      'Due Date'
+     A                                    +5
+     A                                      'Amount'
+     A                                    +8
+     A                                      'No.'
+     A                                    +3
+     A                                      'Code'
+     A                                    +5
+     A                                      'Name'
+     A                                   +26
+     A                                      'Narration'
+     A          R HDG7
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------'
+     A          R DTL1
+     A                                      SPACEB(001)
+     A            ACCT          10A        2
+     A            ACCTNM        20A       13
+     A            RT1IDT    R             34
+     A                                      EDTWRD('  /  /  ')
+     A            RT1BAK    R             43
+     A            BNKTNM        20A       47
+     A            RT1NOT    R             68
+     A            RT1DDT    R             77
+     A                                      EDTWRD('  /  /  ')
+     A            RT1AMT    R             86
+     A                                      EDTCDE(2)
+     A            DOCNO          6  0    101
+     A            RT1VNO    R            108
+     A            VM1TNM        15A      114
+     A            RT1NAR    R            130
+     A          R DTL2
+     A                                      SPACEB(001)
+     A                                    65
+     A                                      '** Total By Account'
+     A            TOTBAK        11  2     86
+     A                                      EDTCDE(2)
+     A          R DTL3
+     A                                      SPACEB(001)
+     A                                    65
+     A                                      '** Total By Company'
+     A            TOTCMP        11  2     86
+     A                                      EDTCDE(2)
+     A          R TOTLR
+     A                                      SPACEB(003)
+     A                                     1
+     A                                      '*** End Of Report'

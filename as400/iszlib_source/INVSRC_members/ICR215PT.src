@@ -1,0 +1,114 @@
+     A*  LINE PER PAGE 88, SIZE 199(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Invent       - ICR215'
+     A                                    81'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   170'Page'
+     A                                   183PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    83'Listing Stock On Hand By Engine/Lo-
+     A                                      t'
+     A                                   170'Proc.Date'
+     A                                   183DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   170'Time'
+     A                                   183TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM3    R             13
+     A            CMPTNM        40        16
+     A                                      SPACEA(1)
+     A                                     1'Engine'
+     A                                    31'<---- Prod.Code ---->'
+     A                                   104'Convt'
+     A                                   110'<- Unit Name ->'
+     A                                   126'Whs'
+     A                                   130'<- Receipt ->'
+     A                                   143'<----- Stock On Hand ------>'
+     A                                   172'<------ Total By Lot ------>'
+     A                                      SPACEA(1)
+     A                                     1' No.'
+     A                                    16'Chassis'
+     A*                                   31'Cls Mat Color Wgt Wd'
+     A                                    31'Cls   Mat.     Color'
+     A                                    58'Product Name'
+     A                                    88'Colour'
+     A                                   105'Qty.'
+     A                                   112'#1'
+     A                                   120'#2'
+     A                                   126'Code'
+     A                                   132'Date'
+     A                                   139'Lot'
+     A                                   145'Qty#1'
+     A                                   153'Qty#2'
+     A                                   160'Cost Amount'
+     A                                   174'Qty#1'
+     A                                   182'Qty#2'
+     A                                   189'Cost Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------------------------'
+     A          R DTL11
+     A                                      SPACEB(1)
+     A            SERIM3    R              1
+     A            SERTNM        20        11
+     A            PRD@          19        32
+     A            PRDTNM        30        52
+     A            COLTNM        20        83
+     A            CVTPM1    R            104EDTCDE(Z)
+     A            UT1PM1    R            110
+     A            UT2PM1    R            118
+     A            WHSIM3    R            126
+     A            CDTIM3    R            130EDTWRD('  /  /  ')
+     A            LOTIM3    R            139EDTCDE(2)
+     A            QT1IM3    R            143EDTCDE(K)
+     A            QT2IM3    R            153EDTCDE(K)
+     A            AMT@           9  2    159EDTCDE(K)
+     A          R DTL12
+     A                                      SPACEB(1)
+     A            PRD@          19        32
+     A            PRDTNM        30        52
+     A            COLTNM        20        83
+     A            CVTPM1    R            104EDTCDE(Z)
+     A            UT1PM1    R            110
+     A            UT2PM1    R            118
+     A            WHSIM3    R            126
+     A            CDTIM3    R            130EDTWRD('  /  /  ')
+     A            LOTIM3    R            139EDTCDE(2)
+     A            QT1IM3    R            143EDTCDE(K)
+     A            QT2IM3    R            153EDTCDE(K)
+     A            AMT@           9  2    159EDTCDE(K)
+     A          R TOT11
+     A            LOTQT1         7  0    172EDTCDE(K)
+     A            LOTQT2         4  0    182EDTCDE(K)
+     A            LOTAMT         9  2    188EDTCDE(K)
+     A          R TOT12
+     A                                      SPACEB(1)
+     A                                   153'*** Total By Item Class'
+     A            PRD1@          1       182
+     A            NETAMT        11  2    186EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       186
+     A          R TOT13
+     A                                      SPACEB(1)
+     A                                   153'*** Total By Engine'
+     A            SER@           8       175
+     A            SERAMT        11  2    186EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       186
+     A          R TOT14
+     A                                      SPACEB(1)
+     A                                   153'*** Grand Total'
+     A            GRAAMT        11  2    186EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       186
+     A                                      SPACEA(3)
+     A                                     1'*** End Of Report'

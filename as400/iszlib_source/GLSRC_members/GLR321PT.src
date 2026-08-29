@@ -1,0 +1,105 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- GLR321'
+     A            TNMORG    R             83
+     A                                   178'PAGE'
+     A                                   195PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    80'LISTING MONTHLY G/L BY PRODUCT +
+     A                                       CODE & NO.'
+     A                                   178'PROC.DATE'
+     A                                   191DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    82'FOR THE PERIOD OF'
+     A            SDATE          6S 0    101EDTWRD('  /  /  ')
+     A                                   110'-'
+     A            EDATE          6S 0    112EDTWRD('  /  /  ')
+     A                                   178'TIME'
+     A                                   191TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'DOCUMENT CODE'
+     A            DCDGMM    R             16
+     A            ENMCDE    R             21
+     A          R HDG5                      SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------  '
+     A          R HDG6                      SPACEB(1)
+     A                                     1'|________DOCUMENT_______|     '
+     A                                    31'                              '
+     A                                    61'         | SEQ. |   PREFIX   |'
+     A                                    91'   ACCOUNT                    '
+     A                                   121'                          |   '
+     A                                   151'  CHEQUE     |___________ A M '
+     A                                   181'O U N T _________|            '
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|    DATE    |    NO.   |     '
+     A                                    31'         DESCRIPTION          '
+     A                                    61'         |  NO. |    CODE    |'
+     A                                    91'     CODE             ACCOUNT '
+     A                                   121'DESCRIPTION               |   '
+     A                                   151'    NO.      |        DEBIT   '
+     A                                   181'       CREDIT    |            '
+     A          R HDG8                      SPACEB(1)
+     A                                     1'|------------|----------|-----'
+     A                                    31'------------------------------'
+     A                                    61'---------|------|------------|'
+     A                                    91'------------------------------'
+     A                                   121'--------------------------|---'
+     A                                   151'-------------|----------------'
+     A                                   181'-----------------|            '
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|            |          |     '
+     A                                    31'                              '
+     A                                    61'         |      |            |'
+     A                                    91'                              '
+     A                                   121'                          |   '
+     A                                   151'             |                '
+     A                                   181'                 |            '
+     A          R DTL2                      SPACEB(0)
+     A            DOCDT$         6S 0      4EDTWRD('  /  /  ')
+     A            DOCNO$         6A       17
+     A            DESCR$        40A       28
+     A            SEQNO$         2  0     73EDTCDE(K)
+     A            PFXCD$         8A       80
+     A            ACCCD$        10A       93
+     A            ACCDT$        40A      105
+     A            CHQNO$        12A      150
+     A            DEBAT$        11  2    167EDTCDE(K)
+     A            CREAT$        11  2    183EDTCDE(K)
+     A          R DTL3                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------  '
+     A          R TOT1                      SPACEB(0)
+     A                                    28'TOTAL BY DOCUMENT NO.'
+     A            DOCNO$         6A       51
+     A            TOTDB$        11  2    167EDTCDE(K)
+     A            TOTCR$        11  2    183EDTCDE(K)
+     A          R TOT2                      SPACEB(0)
+     A                                    28'TOTAL BY DOCUMENT CODE'
+     A            DOCCD$         3A       54
+     A            GRNDB$        11  2    167EDTCDE(K)
+     A            GRNCR$        11  2    183EDTCDE(K)
+     A          R TOTLR                     SPACEB(1)
+     A                                     1'*** END OF REPORT'

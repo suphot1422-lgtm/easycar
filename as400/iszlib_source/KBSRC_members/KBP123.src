@@ -1,0 +1,338 @@
+     H DFTNAME(KBP123)
+     FBIKKB361  IP   E           K DISK
+     FGSKGT185  IF   E           K DISK
+     F                                     RENAME(RGT1:RGT185)
+     FGSKGT186  UF   E           K DISK
+     F                                     RENAME(RGT1:RGT186)
+     FGSKGT1    UF A E           K DISK
+     FBIKSBN    IF   E           K DISK
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  YAR#                   3      8  0
+     D  BRN#                   9     10
+     D  SEL#                  11     11
+     D  PKB#                  12     15  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  DTE@                   1      4  0
+     D  DTE1                   1      2  0
+     D  DTE2                   3      4  0
+     D**
+     D                 DS
+     D  PFXGT1                 1      6
+     D  PFX1                   1      2
+     D  PFX2                   3      4
+     D  PFX3                   5      6
+     I**
+     IRKB3          01
+     I                                          YARKB3        L6
+     I                                          CMPKB3        L5
+     I                                          BRNKB3        L4
+     I                                          PRDKB3        L3
+     I                                          DCDKB3        L2
+     I                                          DEPKB3        L1
+     C*
+     C     KGT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C*
+     C     KGT185        KLIST
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KPRD@             2 0
+     C                   KFLD                    KDCD@             3
+     C                   KFLD                    KRCD@             3
+     C                   KFLD                    KDNO@             6 0
+     C                   KFLD                    KSEQ@             2 0
+     C*
+     C     KGT186        KLIST
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KPRD@             2 0
+     C                   KFLD                    KDCD@             3
+     C                   KFLD                    KDNO@             6 0
+     C                   KFLD                    KDCR@             1
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNKB3        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              SETOFF                                       63
+     C   70              GOTO      EXTPGM
+     C*          APPKB3    IFNE 'N'                        <--+
+     C*                    SETOF                     63       |
+     C*                    GOTO EXTPGM                        |
+     C*                    ENDIF                           <--+
+     C                   Z-ADD     PKB#          DTE@
+     C                   MOVEL     PRDKB3        YAR@              4 0
+     C                   MOVE      YARKB3        YAR@
+     C     DTE@          IFNE      YAR@
+     C                   SETOFF                                       63
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     DCDKB3        IFNE      KB3DCD
+     C                   MOVEL     DCDKB3        KB3DCD            3
+     C                   Z-ADD     1             ROUND             2 0
+     C                   Z-ADD     *ZEROS        WAMT             11 2
+     C                   Z-ADD     *ZEROS        WTAMT            11 2
+     C                   END
+     C                   ADD       AMTKB3        WAMT
+     C                   ADD       AMTKB3        WTAMT
+     C                   SETON                                        63
+     C*
+     C     EXTPGM        TAG
+     C*
+     CL1   *IN63         IFEQ      '1'
+     CL1   ROUND         IFEQ      01
+     CL1                 EXSR      FNDRUN
+     CL1 88              EXSR      DELGT1
+     CL1 88              EXSR      UPDGT1
+     CL1                 ELSE
+     CL1 88              EXSR      UPDGT1
+     CL1                 END
+     CL1                 ADD       1             ROUND             2 0
+     CL1                 Z-ADD     *ZEROS        WAMT
+     CL1                 END
+     CL1                 SETOFF                                       63
+     C*
+     CL2   *IN88         IFEQ      '1'
+     CL2                 Z-ADD     YARWRK        KYAR@
+     CL2                 MOVEL     CMPWRK        KCMP@
+     CL2                 MOVEL     BRNWRK        KBRN@
+     CL2                 Z-ADD     PRDWRK        KPRD@
+     CL2                 MOVEL     DCDWRK        KDCD@
+     CL2                 Z-ADD     DNOWRK        KDNO@
+     CL2                 MOVEL     'D'           KDCR@
+     CL2   KGT186        CHAIN     RGT186                             5151
+     CL2N51              Z-ADD     WTAMT         AMTGT1
+     CL2N51              UPDATE    RGT186
+     CL2                 END
+     CL2                 SETOFF                                       88
+     CL2                 MOVEL     *BLANKS       KB3DCD
+     CL2                 Z-ADD     1             ROUND
+     CL2                 Z-ADD     *ZEROS        WTAMT
+     C**********
+     C* DELGT1 *
+     C**********
+     C     DELGT1        BEGSR
+     C                   Z-ADD     YARWRK        KYAR
+     C                   MOVEL     CMPWRK        KCMP
+     C                   MOVEL     BRNWRK        KBRN
+     C                   Z-ADD     PRDWRK        KPRD
+     C                   MOVEL     DCDWRK        KDCD
+     C                   Z-ADD     DNOWRK        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   SETOFF                                       70
+     C     KGT1          SETLL     RGT1
+     C     RTN#11        TAG
+     C                   READ      RGT1                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     YARGT1        IFNE      YARWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     CMPGT1        IFNE      CMPWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     BRNGT1        IFNE      BRNWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     PRDGT1        IFNE      PRDWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     DCDGT1        IFNE      DCDWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     DNOGT1        IFNE      DNOWRK
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     AGPGT1        IFNE      AGPWRK
+     C     ASGGT1        ORNE      ASGWRK
+     C     ATPGT1        ORNE      ATPWRK
+     C     ARNGT1        ORNE      ARNWRK
+     C                   GOTO      RTN#11
+     C                   ENDIF
+     C     DCRGT1        IFNE      'C'
+     C                   GOTO      RTN#11
+     C                   ENDIF
+     C*
+     C                   DELETE    RGT1
+     C*
+     C                   GOTO      RTN#11
+     C     EXT#11        TAG
+     C*
+     C                   ENDSR
+     C**********
+     C* UPDGT1 * Update BIKGT1-File - Final Round For Vat Value
+     C**********
+     C     UPDGT1        BEGSR
+     C*
+     C                   Z-ADD     YARWRK        KYAR
+     C                   MOVEL     CMPWRK        KCMP
+     C                   MOVEL     BRNWRK        KBRN
+     C                   Z-ADD     PRDWRK        KPRD
+     C                   MOVEL     DCDWRK        KDCD
+     C                   Z-ADD     DNOWRK        KDNO
+     C                   Z-ADD     1             KSEQ
+     C                   Z-ADD     1             KK                2 0
+     C                   SETOFF                                       30
+     C     *IN30         DOWEQ     '0'
+     C     KGT1          CHAIN     RGT1                               5151
+     C     *IN51         IFEQ      '0'
+     C     STSGT1        IFEQ      'A'
+     C                   ADD       1             KK
+     C                   Z-ADD     KK            KSEQ
+     C                   ELSE
+     C                   SETON                                        30
+     C                   END
+     C                   ELSE
+     C                   SETON                                        30
+     C                   END
+     C                   END
+     C                   MOVEL     STSWRK        STSGT1
+     C                   Z-ADD     YARWRK        YARGT1
+     C                   MOVEL     CMPWRK        CMPGT1
+     C                   MOVEL     BRNWRK        BRNGT1
+     C                   Z-ADD     PRDWRK        PRDGT1
+     C                   MOVEL     DCDWRK        DCDGT1
+     C                   Z-ADD     DNOWRK        DNOGT1
+     C                   Z-ADD     KK            SEQGT1
+     C                   Z-ADD     BATWRK        BATGT1
+     C                   Z-ADD     DDTWRK        DDTGT1
+     C                   MOVEL     NARWRK        NARGT1
+     C                   MOVEL     RVCWRK        RVCGT1
+     C                   MOVEL     RCDWRK        RCDGT1
+     C                   MOVEL     RNOWRK        RNOGT1
+     C                   Z-ADD     RSQWRK        RSQGT1
+     C                   Z-ADD     RDTWRK        RDTGT1
+     C                   MOVEL     BRNKB3        PFX1
+     C                   MOVEL     DEPKB3        PFX2
+     C                   MOVEL     *BLANKS       PFX3
+     C                   MOVEL     AGPWRK        AGPGT1
+     C                   MOVEL     ASGWRK        ASGGT1
+     C                   MOVEL     ATPWRK        ATPGT1
+     C                   MOVEL     ARNWRK        ARNGT1
+     C                   MOVEL     DCRWRK        DCRGT1
+     C                   Z-ADD     WAMT          AMTGT1
+     C                   MOVEL     CHQWRK        CHQGT1
+     C                   MOVEL     BNOWRK        BNOGT1
+     C                   MOVEL     VATWRK        VATGT1
+     C                   MOVEL     LNKWRK        LNKGT1
+     C                   MOVEL     USRWRK        USRGT1
+     C                   Z-ADD     UDTWRK        UDTGT1
+     C                   Z-ADD     TIMWRK        TIMGT1
+     C   51              WRITE     RGT1
+     C                   ENDSR
+     C**********
+     C* FNDRUN *                                                  *
+     C**********
+     C     FNDRUN        BEGSR
+     C                   SETOFF                                       88
+     C     DCDKB3        COMP      'CKB'                                  02
+     C     DCDKB3        COMP      'CVP'                                  03
+     C     DCDKB3        COMP      'RKB'                                  04
+     C     DCDKB3        COMP      'CAM'                                  05
+     C     DCDKB3        COMP      'BKB'                                  06
+     C     DCDKB3        COMP      'COM'                                  07
+     C                   Z-ADD     YARKB3        KYAR@
+     C                   MOVEL     CMPKB3        KCMP@
+     C                   MOVEL     BRNKB3        KBRN@
+     C                   Z-ADD     PRDKB3        KPRD@
+     C                   MOVEL     '407'         KDCD@
+     C   02              MOVEL     '117'         KRCD@
+     C   03              MOVEL     '118'         KRCD@
+     C   04              MOVEL     '116'         KRCD@
+     C   05              MOVEL     '119'         KRCD@
+     C   06              MOVEL     '122'         KRCD@
+     C   07              MOVEL     '123'         KRCD@
+     C                   Z-ADD     *ZEROS        KDNO@
+     C                   Z-ADD     *ZEROS        KSEQ@
+     C                   SETOFF                                       70
+     C     KGT185        SETLL     RGT185
+     C     RTN#12        TAG
+     C                   READ      RGT185                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     YARGT1        IFNE      YARKB3
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     CMPGT1        IFNE      CMPKB3
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     BRNGT1        IFNE      BRNKB3
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     PRDGT1        IFNE      PRDKB3
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     DCDGT1        IFNE      '407'
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     RCDGT1        IFNE      KRCD@
+     C                   GOTO      EXT#12
+     C                   ENDIF
+     C     DCRGT1        IFNE      'C'
+     C                   GOTO      RTN#12
+     C                   ENDIF
+     C                   SETON                                        88
+     C                   MOVEL     STSGT1        STSWRK            1
+     C                   Z-ADD     YARGT1        YARWRK            2 0
+     C                   MOVEL     CMPGT1        CMPWRK            2
+     C                   MOVEL     BRNGT1        BRNWRK            2
+     C                   Z-ADD     PRDGT1        PRDWRK            2 0
+     C                   MOVEL     DCDGT1        DCDWRK            3
+     C                   Z-ADD     DNOGT1        DNOWRK            6 0
+     C                   Z-ADD     SEQGT1        SEQWRK            2 0
+     C                   Z-ADD     BATGT1        BATWRK           13 2
+     C                   Z-ADD     DDTGT1        DDTWRK            6 0
+     C                   MOVEL     NARGT1        NARWRK           60
+     C                   MOVEL     RVCGT1        RVCWRK            7
+     C                   MOVEL     RCDGT1        RCDWRK            3
+     C                   MOVEL     RNOGT1        RNOWRK           15
+     C                   Z-ADD     RSQGT1        RSQWRK            3 0
+     C                   Z-ADD     RDTGT1        RDTWRK            6 0
+     C                   MOVEL     PFXGT1        PFXWRK            6
+     C                   MOVEL     AGPGT1        AGPWRK            1
+     C                   MOVEL     ASGGT1        ASGWRK            1
+     C                   MOVEL     ATPGT1        ATPWRK            2
+     C                   MOVEL     ARNGT1        ARNWRK            3
+     C                   MOVEL     DCRGT1        DCRWRK            1
+     C                   Z-ADD     AMTGT1        AMTWRK           13 2
+     C                   MOVEL     CHQGT1        CHQWRK           12
+     C                   MOVEL     BNOGT1        BNOWRK            6 0
+     C                   MOVEL     VATGT1        VATWRK            1
+     C                   MOVEL     LNKGT1        LNKWRK            1
+     C                   MOVEL     USRGT1        USRWRK           10
+     C                   Z-ADD     UDTGT1        UDTWRK            6 0
+     C                   Z-ADD     TIMGT1        TIMWRK            6 0
+     C     EXT#12        TAG
+     C                   ENDSR

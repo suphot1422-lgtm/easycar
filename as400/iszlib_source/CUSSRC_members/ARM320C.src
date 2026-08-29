@@ -1,0 +1,14 @@
+  ARM320C:  PGM       PARM(&STS &OBJNAME) /*  ARM320 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(ARM320) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARM320    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARM320)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

@@ -1,0 +1,74 @@
+ RPR320C:   PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(RPR320S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&CMP#)  VALUE('99')
+            CHGVAR    VAR(&BRN#)  VALUE('  ')
+            CHGVAR    VAR(&SELECT)  VALUE('N')
+  BEGIN:    CHKOBJ    OBJ(RPR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RPR320    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(RPR32001)
+            CHGDTAARA  DTAARA(*LDA (1 2)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3 4)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5 10)) VALUE(&STDT)
+            CHGDTAARA  DTAARA(*LDA (11 16)) VALUE(&EDDT)
+            CHGDTAARA  DTAARA(*LDA (17 18)) VALUE(&REG#1)
+            CHGDTAARA  DTAARA(*LDA (19 22)) VALUE(&RNO#1)
+            CHGDTAARA  DTAARA(*LDA (23 24)) VALUE(&REG#2)
+            CHGDTAARA  DTAARA(*LDA (25 28)) VALUE(&RNO#2)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &STDT (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDDT (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGVAR    VAR(&IN61)   VALUE('0')
+            CHGVAR    VAR(&IN62)   VALUE('0')
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        (&STDT   *EQ '      ')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0099')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+            IF        (&EDDT   *EQ '      ')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0099')
+                      CHGVAR VAR(&IN62)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+            IF        COND((&SELECT = 'N') ) THEN(DO)
+            OVRDBF    FILE(BIKRT752) SHARE(*YES)
+            OPNQRYF   FILE((BIKRT752)) OPTION(*ALL) QRYSLT('IDTRT7 +
+                      *GE ' || &STDT || ' *AND IDTRT7 *LE ' || +
+                      &EDDT) KEYFLD(*FILE)
+            CHGVAR    VAR(&STS) VALUE('0')
+                      CALL    RPR320
+                      CLOF    OPNID(BIKRT752)
+                      DLTOVR  FILE(BIKRT752)
+                      ENDDO
+            IF        COND((&SELECT = 'Y') ) THEN(DO)
+            OVRDBF    FILE(BIKRT752) SHARE(*YES)
+            OPNQRYF   FILE((BIKRT752)) OPTION(*ALL) QRYSLT('IDTRT7 +
+                      *GE ' || &STDT || ' *AND IDTRT7 *LE ' || +
+                      &EDDT) KEYFLD(*FILE)
+            CHGVAR    VAR(&STS) VALUE('0')
+                      CALL    RPR321
+                      CLOF    OPNID(BIKRT752)
+                      DLTOVR  FILE(BIKRT752)
+                      ENDDO
+  EXIT:     ENDPGM

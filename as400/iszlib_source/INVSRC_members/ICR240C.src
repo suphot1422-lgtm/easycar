@@ -1,0 +1,74 @@
+  ICR240C:  PGM       PARM(&STS &OBJNAME) /*  ICR240 CL   */
+            DCLF      FILE(ICR240S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&YAR@)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&SEL#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(ICR240)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR240   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR241)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR241   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICR24001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+             CHGVAR     VAR(&IN61) VALUE('0')
+            IF        (&YAR# *EQ ' ')  DO
+             CHGVAR     VAR(&IN61) VALUE('1')
+             GOTO       PROCESS
+            ENDDO
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   6))    VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (7   9))    VALUE(&FWH#1)
+            CHGDTAARA  DTAARA(*LDA (10 12))    VALUE(&FWH#2)
+            CHGDTAARA  DTAARA(*LDA (13 15))    VALUE(&TWH#1)
+            CHGDTAARA  DTAARA(*LDA (16 18))    VALUE(&TWH#2)
+            CHGDTAARA  DTAARA(*LDA (19 38))    VALUE(&FSER#)
+            CHGDTAARA  DTAARA(*LDA (39 58))    VALUE(&TSER#)
+            CHGDTAARA  DTAARA(*LDA (59 60))    VALUE(&BRN#)
+            CHGVAR     VAR(&YAR@)  VALUE(%SST(&YAR# 3 2))
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE *BLANKS) THEN(DO)
+                IF    COND(&SEL# = '1' *OR &SEL# = ' ' ) THEN(DO)
+                      OVRDBF  FILE(BIKTR151) SHARE(*YES)
+                      OPNQRYF FILE((BIKTR151)) OPTION(*ALL) QRYSLT('YARTR1 +
+                      *EQ ' || &YAR@ || ' *AND CMPTR1 *EQ ' ||  +
+                      '"' || &CMP# || '"' || ' *AND FWHTR1 *GE ' +
+                      || '"' || &FWH#1 || '"') KEYFLD(*FILE)
+                      CALL    ICR241
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKTR151)
+                      DLTOVR  FILE(BIKTR151)
+                ENDDO
+                IF    COND(&SEL# = '2' *OR &SEL# = ' ' ) THEN(DO)
+                      OVRDBF  FILE(BIKIS151) SHARE(*YES)
+                      OPNQRYF FILE((BIKIS151)) OPTION(*ALL) QRYSLT('CMPIS1 +
+                      *EQ ' || '"' || &CMP# || '"' ||' *AND  +
+                      SERIS1 *GE ' || '"' || &FSER# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR240
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIS151)
+                      DLTOVR  FILE(BIKIS151)
+                ENDDO
+            ENDDO
+  EXIT:     ENDPGM

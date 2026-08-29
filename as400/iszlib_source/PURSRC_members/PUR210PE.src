@@ -1,0 +1,112 @@
+     A*  LINE PER PAGE 88, SIZE 202(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(2)
+     A                                     1'Purchase     - PUR210'
+     A            CMPHDR        35A       91
+     A*                                   91'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    76'Listing Purchase Order Outstanding-
+     A                                       As Request By P/O No.'
+     A                                   179'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    90'As Date Of'
+     A            ODTFRM         6  0    102EDTWRD('  /  /  ')
+     A                                   111'-'
+     A            ODTTO          6  0    113EDTWRD('  /  /  ')
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM3    R             13
+     A            CMPENM        30        16
+     A                                    55'Branch'
+     A            BRNOM3    R             63
+     A            BRNENM        30        66
+     A                                      SPACEA(1)
+     A                                     1'<-- Purchase -->'
+     A                                    17'Vend.'
+     A                                    35'Branch'
+     A                                    46'Ship'
+     A                                    57'  Frame '
+     A                                    73'<---- Prod.Code ---->'
+     A                                   139'Cnvt'
+     A                                   144'<- Unit Name ->'
+     A                                   160'<-- Quantity --->'
+     A                                   177'<-- Balance --->'
+     A                                      SPACEA(1)
+     A                                     3'No.'
+     A                                    10'Date'
+     A                                    17'Code'
+     A                                    27'Name'
+     A                                    36'Code'
+     A                                    46'Date'
+     A                                    57'   No.'
+     A*                                   62'Cls Mat Color Wgt Wd'
+     A                                    74'Cls   Mat       Col '
+     A                                    98'Product Name'
+     A                                   124'Colour'
+     A                                   139'Qty.'
+     A                                   146'#1'
+     A                                   155'#2'
+     A                                   165'#1'
+     A                                   172'#2'
+     A                                   181'#1'
+     A                                   188'#2'
+     A                                   193'Note'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------------------'
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            ORDOM3    R              1
+     A            ODTOM3    R              8EDTWRD('  /  /  ')
+     A            VNO@           5        17
+     A            VNOENM        14        23
+     A            ACC@           5        38
+     A            SDTOM3    R             44EDTWRD('  /  /  ')
+     A            SEROM3    R             53
+     A            PRD@          20        74
+     A            PRDENM        20        95
+     A            COLENM        20       116
+     A            CVTPM1    R            137EDTCDE(2)
+     A            UE1PM1    R            144
+     A            UE2PM1    R            152
+     A            QO1OM3    R            160EDTCDE(2)
+     A            QO2OM3    R            170EDTCDE(2)
+     A            QR1OM3    R            176EDTCDE(2)
+     A            QR2OM3    R            186EDTCDE(2)
+     A            NTE@           7       192
+     A                                      SPACEA(1)
+     A          R DTL22
+     A            SEROM3    R             53
+     A            PRD@          20        74
+     A            PRDENM        20        95
+     A            COLENM        20       116
+     A            CVTPM1    R            137EDTCDE(2)
+     A            UE1PM1    R            144
+     A            UE2PM1    R            152
+     A            QO1OM3    R            160EDTCDE(2)
+     A            QO2OM3    R            170EDTCDE(2)
+     A            QR1OM3    R            176EDTCDE(2)
+     A            QR2OM3    R            186EDTCDE(2)
+     A            NTE@           7       192
+     A                                      SPACEA(1)
+     A          R TOT2
+     A                                      SPACEB(2)
+     A                                   152'ฬูปฮาห'
+     A            TOTQR1         5  0    163EDTCDE(2)
+     A            TOTQR2         4  0    170EDTCDE(2)
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

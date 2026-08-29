@@ -1,0 +1,16 @@
+     H                                                                    TEST2
+     FBIKSM3  UP  E           K        DISK
+     FBIKOM561IF  E           K        DISK
+     C           SERSM3    IFNE *BLANKS
+     C           LCNSM3    ANDEQ*BLANKS
+     C           KOM5      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KSER   20
+     C                     MOVEL*BLANKS   KSER
+     C                     MOVELCMPSM3    KCMP
+     C                     MOVELSERSM3    KSER
+     C                     SETOF                     51
+     C           KOM5      CHAINROM5                 5151
+     C  N51                MOVELSMNOM5    LCNSM3
+     C  N51                UPDATRSM3
+     C                     END

@@ -1,0 +1,53 @@
+/**** ------------------------------------------------------ ***/
+/**** GLM210 : PROCESS DAILY GENERAL LEDGER TRANSACTION      ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLM210C:  PGM       PARM(&STS &OBJNAME) /*  GLM210 CL   */
+            DCLF      FILE(ICM111S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            CHGVAR    VAR(&NOW#)  VALUE('Y')
+  BEGIN:    CHKOBJ    OBJ(GLM210) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM210    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICM11101)
+                      CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&PRD#)
+                      CHGDTAARA DTAARA(*LDA (3 4))   VALUE(&YAR#)
+            IF        (&IN03 *EQ &TRUE)  GOTO FINAL
+            IF        COND(&NOW# = 'Y') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG)  TOFILE(GSKORG)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)  TOFILE(GSKAC1)  SHARE(*YES)
+            OVRDBF    FILE(GSKCDE)  TOFILE(GSKCDE)  SHARE(*YES)
+            OVRDBF    FILE(GSKGT1)  TOFILE(GSKGT1)  SHARE(*YES)
+            OVRDBF    FILE(GSKGMM)  TOFILE(GSKGMM)  SHARE(*YES)
+            CALL      GLM210
+            DLTOVR    FILE(GSKORG GSKAC1 GSKCDE GSKGT1 GSKGMM)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+  /* */
+            IF        COND(&NOW# = 'N') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG)  TOFILE(GSKORG)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)  TOFILE(GSKAC1)  SHARE(*YES)
+            OVRDBF    FILE(GSKCDE)  TOFILE(GSKCDE)  SHARE(*YES)
+            OVRDBF    FILE(GSKGT1)  TOFILE(GT1X19)  SHARE(*YES)
+            OVRDBF    FILE(GSKGMM)  TOFILE(GMMX19)  SHARE(*YES)
+            CALL      GLM210
+            DLTOVR    FILE(GSKORG GSKAC1 GSKCDE GT1X19 GMMX19)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+  /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKCDE11) TOFILE(BIKCDE11)  SHARE(*YES)
+            OVRDBF    FILE(BIKNB1)   TOFILE(BIKNB1)  SHARE(*YES)
+                      CALL    SSP110
+            DLTOVR    FILE(BIKCDE11 BIKNB1)
+            MONMSG    MSGID(CPF0000)
+  /* */
+  FINAL:    ENDPGM

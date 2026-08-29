@@ -1,0 +1,61 @@
+     A*                                     REF(GASJT/GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- GLR130'
+     A                                    98'PAGE'
+     A                                   112PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    40'LISTING ACCOUNT CODE INFORMATION +
+     A                                       RUN BOOK'
+     A                                    98'PROC.DATE'
+     A                                   112DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    98'TIME'
+     A                                   112TIME
+     A          R HDG4                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A          R HDG5                      SPACEB(1)
+     A                                     1'|'
+     A                                     3'CONTRACT      FRAME'
+     A                                    34'NO.'
+     A                                    41'DATE'
+     A                                    53'DR-AMOUNT'
+     A                                    70'CR-AMOUNT'
+     A                                    86'  BALANCE'
+     A                                   101' NO.    NO.    NO.'
+     A                                   117'          |'
+     A          R HDG6                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A          R DTL1                      SPACEB(1)
+     A            CNTAC          7A        3
+     A            FRAME         20A       11
+     A            DNO            6  0     32EDTCDE(Z)
+     A            TDATE          6  0     39EDTWRD('  /  /  ')
+     A            DRAMT         12  2     48EDTWRD(' ,   ,   ,   .  ')
+     A            CRAMT         12  2     65EDTWRD(' ,   ,   ,   .  ')
+     A            BALMT         12  2     82EDTWRD(' ,   ,   ,   .  -')
+     A            DNO1           6  0    100EDTCDE(Z)
+     A            DNO2           6  0    107EDTCDE(Z)
+     A            DNO3           6  0    114EDTCDE(Z)
+     A            CUSNAM        10       121
+     A          R TOTLR                     SPACEB(1)
+     A            TDAMT         12  2     48EDTWRD(' ,   ,   ,   .  ')
+     A            TCAMT         12  2     65EDTWRD(' ,   ,   ,   .  ')
+     A            TBAL          12  2     82EDTWRD(' ,   ,   ,   .  -')
+     A            TBAL1         12  2    100EDTWRD(' ,   ,   ,   .  -')
+     A                                     1'*** END OF REPORT'

@@ -1,0 +1,486 @@
+     H DFTNAME(FNM130)
+     F************************************************************************
+     F*       Written By     -  S. Chenprasert                               *
+     F************************************************************************
+     FFNM130S   CF   E             WORKSTN
+     F                                     SFILE(SFL02:RRN02)
+     F                                     SFILE(SFL03:RRN03)
+     FGSKR1152  IF   E           K DISK
+     FGSKR1255  IF   E           K DISK
+     FGSKR1251  IF   E           K DISK
+     F                                     RENAME(RR12:RR1251)
+     FGSKRM301  UF A E           K DISK
+     D                 DS
+     D  SLN@                  01     06
+     D  SLN1@                 01     02
+     D  SLN2@                 03     03
+     D  SLN3@                 04     06
+     D                 DS
+     D  SLN#                  01     05  0
+     D  SLN1#                 01     02  0
+     D  SLN2#                 03     05  0
+     D                 DS
+     D  ELN@                  01     06
+     D  ELN1@                 01     02
+     D  ELN2@                 03     03
+     D  ELN3@                 04     06
+     D                 DS
+     D  ELN#                  01     05  0
+     D  ELN1#                 01     02  0
+     D  ELN2#                 03     05  0
+     C*************
+     C* DEFINE KEY*
+     C*************
+     C     KR1255        KLIST
+     C                   KFLD                    KREP              2
+     C                   KFLD                    KLAY              2
+     C                   KFLD                    KRLN              3 0
+     C     KR1251        KLIST
+     C                   KFLD                    KREP              2
+     C                   KFLD                    KRLN              3 0
+     C*
+     C     KRM301        KLIST
+     C                   KFLD                    KREP              2
+     C                   KFLD                    KLAY              2
+     C                   KFLD                    KRLN              3 0
+     C                   KFLD                    KRNO              3 0
+     C*************
+     C*  MAIN PRG *        MAIN PROGRAM
+     C*************
+     C                   MOVE      '00'          RPGSTS            2
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '00'          RTN000
+     C     RPGSTS        CASEQ     '01'          RTN001
+     C     RPGSTS        CASEQ     '02'          RTN002
+     C     RPGSTS        CASEQ     '03'          RTN003
+     C                   ENDCS
+     C                   ENDDO
+     C                   SETON                                        LR
+     C*================================================================
+     C*          RPGSTS = '00'     D I S P L Y   H E A D E R
+     C*================================================================
+     C     RTN000        BEGSR
+     C                   MOVE      '01'          RPGSTS
+     C                   WRITE     DSPHDR
+     C                   Z-ADD     14            ENDPAG            2 0
+     C                   CLEAR                   SCRN01
+     C                   CLEAR                   SCRN02
+     C                   CLEAR                   SCRN03
+     C                   ENDSR
+     C*================================================================
+     C*          RPGSTS = '01'
+     C*================================================================
+     C     RTN001        BEGSR
+     C                   SETOFF                                       2161
+     C                   MOVE      *BLANKS       MSG#
+     C     ACP001        TAG
+     C                   EXFMT     SCRN01
+     C                   SETON                                        21
+     C     *IN03         IFEQ      '1'
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C                   MOVE      *BLANKS       REPR11
+     C                   MOVEL     REP#          REPR11
+     C     REPR11        CHAIN     RR11                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      '0031'        MSG#
+     C                   SETON                                        21
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVE      '02'          RPGSTS
+     C                   Z-ADD     0             CHKRLN            3 0
+     C     EXT001        TAG
+     C                   ENDSR
+     C*================================================================
+     C*          RPGSTS = '02'     Accept And Continue To Process
+     C*================================================================
+     C     RTN002        BEGSR
+     C                   EXSR      CLR02
+     C                   WRITE     CLR018
+     C                   EXSR      CLRMSG
+     C                   CLEAR                   RR12
+     C                   MOVEL     REP#          KREP
+     C                   MOVEL     LAYR11        KLAY
+     C                   Z-ADD     CHKRLN        KRLN
+     C     SET002        TAG
+     C     KR1255        SETLL     RR12                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      MSG002
+     C                   ENDIF
+     C     CHN002        TAG
+     C     *IN51         DOWEQ     '0'
+     C                   READ      RR12                                   51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        88
+     C                   MOVEL     'Y'           EOF
+     C                   LEAVE
+     C                   ENDIF
+     C     REPR12        IFGT      KREP
+     C     LAYR12        ORGT      KLAY
+     C                   SETON                                        5188
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      MSG002
+     C                   ENDIF
+     C     RRN02         IFEQ      *ZEROS
+     C                   MOVEL     REPR12        KREP
+     C                   MOVEL     LAYR12        KLAY
+     C                   Z-ADD     RLNR12        KRLN
+     C                   ENDIF
+     C                   MOVEL     'Y'           FOUND
+     C                   ADD       1             RRN
+     C                   ADD       1             RRN02
+     C                   MOVE      *BLANKS       OPT#
+     C                   Z-ADD     RLNR12        RLN@
+     C                   MOVEL     TNMR12        TNM@
+     C                   MOVEL     REFR12        REF@
+     C                   MOVE      VALR12        VAL@
+     C                   MOVE      PRNR12        PRN@
+     C                   MOVE      UNLR12        UNL@
+     C                   MOVE      AMTR12        AMT@
+     C                   MOVE      FM1R12        FM1@
+     C                   MOVE      FM2R12        FM2@
+     C                   WRITE     SFL02                                  88
+     C   88              GOTO      MSG002
+     C                   ENDDO
+     C*** Display Subfile
+     C     MSG002        TAG
+     C                   SETON                                        8182
+     C     EOF           IFEQ      'Y'
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0063'        MSG#
+     C                   GOTO      DSP002
+     C                   ENDIF
+     C                   MOVEL     '0064'        MSG#
+     C                   SETOFF                                       81
+     C                   GOTO      DSP002
+     C                   ENDIF
+     C     BOF           IFEQ      'Y'
+     C                   MOVEL     '0061'        MSG#
+     C                   GOTO      DSP002
+     C                   ENDIF
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0061'        MSG#
+     C                   ELSE
+     C                   MOVEL     '0064'        MSG#
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C     DSP002        TAG
+     C                   SETON                                        40
+     C                   WRITE     SCRN02
+     C                   SETOFF                                       40
+     C                   MOVEL     TNMR11        REPTNM
+     C                   MOVEL     LAYR11        LAY@
+     C                   EXFMT     CTL02
+     C     FNC002        TAG
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT002
+     C                   ENDIF
+     C     *IN81         IFEQ      *ZEROS
+     C                   GOTO      DSP002
+     C                   ENDIF
+     C     *IN26         IFEQ      '1'
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      MSG002
+     C                   ELSE
+     C                   EXSR      CLR02
+     C                   EXSR      CLRMSG
+     C                   GOTO      CHN002
+     C                   ENDIF
+     C                   ENDIF
+     C     *IN27         IFEQ      '1'
+     C     KR1255        SETLL     RR12                               51
+     C                   EXSR      PGUP02
+     C     KR1255        SETLL     RR12                               51
+     C                   EXSR      CLR02
+     C                   GOTO      CHN002
+     C                   ENDIF
+     C                   Z-ADD     1             RRN
+     C     RRN           DOWLE     ENDPAG
+     C     RRN           CHAIN     SFL02                              8888
+     C     *IN88         IFEQ      '0'
+     C     OPT#          IFEQ      '/'
+     C     OPT#          OREQ      '1'
+     C                   Z-ADD     RLN@          CHKRLN            3 0
+     C                   MOVEL     TNM@          RLNTNM
+     C                   MOVE      '03'          RPGSTS
+     C                   GOTO      EXT002
+     C                   ENDIF
+     C                   ADD       1             RRN
+     C                   ELSE
+     C                   LEAVE
+     C                   ENDIF
+     C                   ENDDO
+     C                   EXSR      CLRMSG
+     C                   EXSR      CLR02
+     C                   GOTO      SET002
+     C     EXT002        TAG
+     C                   ENDSR
+     C*                 +-------------------------+
+     C*                 ฆ  Clear Subfile Control  ฆ
+     C*                 +-------------------------+
+     C     CLR02         BEGSR
+     C                   SETON                                        83
+     C                   WRITE     CTL02
+     C                   Z-ADD     *ZEROS        RRN02             3 0
+     C                   Z-ADD     *ZEROS        RRN               3 0
+     C                   SETOFF                                       218283
+     C                   ENDSR
+     C*                 +-------------------+
+     C*                 ฆ  Pgup Routine F1  ฆ
+     C*                 +-------------------+
+     C     PGUP02        BEGSR
+     C                   Z-ADD     0             RRN02
+     C                   Z-ADD     0             RRN
+     C                   EXSR      CLRMSG
+     C     *IN51         DOWEQ     '0'
+     C                   READP     RR12                                   51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      'Y'           BOF
+     C                   LEAVE
+     C                   ENDIF
+     C     REPR12        IFGT      KREP
+     C     LAYR12        ORGT      KLAY
+     C                   MOVE      'Y'           BOF
+     C                   LEAVE
+     C                   ENDIF
+     C                   ADD       1             RRN02
+     C                   ADD       1             RRN
+     C     RRN02         IFEQ      ENDPAG
+     C                   MOVEL     REPR12        KREP
+     C                   MOVEL     LAYR12        KLAY
+     C                   Z-ADD     RLNR12        KRLN
+     C                   LEAVE
+     C                   ENDIF
+     C                   ENDDO
+     C                   ENDSR
+     C*================================================================
+     C*          RPGSTS = '03'     Accept And Continue To Process
+     C*================================================================
+     C     RTN003        BEGSR
+     C                   EXSR      CLR03
+     C                   EXSR      CLRMSG
+     C                   EXSR      CLRVAL
+     C                   MOVE      'N'           UPDSFL            1
+     C                   CLEAR                   RRM3
+     C                   MOVEL     REP#          KREP
+     C                   MOVEL     LAYR11        KLAY
+     C                   Z-ADD     RLN@          KRLN
+     C                   Z-ADD     0             KRNO
+     C     KRM301        SETLL     RRM3                               88
+     C     *IN88         DOWEQ     '0'
+     C                   READ      RRM3                                   88
+     C     *IN88         IFEQ      '0'
+     C     REPRM3        IFGT      KREP
+     C     LAYRM3        ORGT      KLAY
+     C     RLNRM3        ORGT      KRLN
+     C                   SETON                                        88
+     C                   LEAVE
+     C                   ENDIF
+     C                   ADD       1             RRN
+     C                   ADD       1             RRN03
+     C     2             SUBST     SLNRM3:1      SLN1@
+     C     3             SUBST     SLNRM3:3      SLN3@
+     C                   MOVE      '-'           SLN2@
+     C     2             SUBST     ELNRM3:1      ELN1@
+     C     3             SUBST     ELNRM3:3      ELN3@
+     C                   MOVE      '-'           ELN2@
+     C                   Z-ADD     RNORM3        RNO@
+     C                   MOVE      FRCRM3        FRC@
+     C                   MOVE      ACTRM3        ACT@
+     C                   MOVE      TOCRM3        TOC@
+     C                   MOVE      STSRM3        STS@
+     C                   WRITE     SFL03
+     C                   ENDIF
+     C                   ENDDO
+     C                   UNLOCK    GSKRM301
+     C     RRN           IFEQ      *ZEROS
+     C                   WRITE     CLR018
+     C                   SETOFF                                       81
+     C                   ADD       1             RRN#
+     C                   Z-ADD     RRN#          RNO#
+     C                   ADD       1             CHKRRN
+     C                   GOTO      DSP003
+     C                   ENDIF
+     C                   SETON                                        418182
+     C                   Z-ADD     RRN03         RRN#
+     C                   ADD       1             RRN#
+     C                   Z-ADD     RRN#          RNO#
+     C                   Z-ADD     1             RRN
+     C                   Z-ADD     RRN#          CHKRRN            3 0
+     C                   MOVE      'A'           STS#
+     C     DSP003        TAG
+     C                   MOVEL     TNM@          RLNTNM
+     C                   MOVEL     TNMR11        REPTNM
+     C                   MOVEL     LAYR11        LAY@
+     C                   WRITE     CTL03
+     C     ACP003        TAG
+     C                   EXFMT     SCRN03
+     C     FNC003        TAG
+     C     *IN01         IFEQ      '1'
+     C                   MOVE      '02'          RPGSTS
+     C                   ADD       1             CHKRLN
+     C                   GOTO      EXT003
+     C                   ENDIF
+     C     CHN003        TAG
+     C                   Z-ADD     RRN#          RRN
+     C     RRN           CHAIN     SFL03                              8888
+     C     *IN88         IFEQ      '0'
+     C     UPDSFL        ANDEQ     'N'
+     C                   Z-ADD     RRN#          RRN03
+     C                   Z-ADD     RNO@          RNO#
+     C                   MOVEL     SLN1@         SLN1#
+     C                   MOVEL     SLN3@         SLN2#
+     C                   MOVEL     ELN1@         ELN1#
+     C                   MOVEL     ELN3@         ELN2#
+     C                   MOVE      FRC@          FRC#
+     C                   MOVEL     ACT@          ACT#
+     C                   MOVEL     TOC@          TOC#
+     C                   MOVE      STS@          STS#
+     C                   MOVE      STS@          SAVSTS            1
+     C                   MOVE      'Y'           UPDSFL
+     C                   GOTO      DSP003
+     C                   ENDIF
+     C                   MOVEL     SLN1#         SLN1@
+     C                   MOVE      '-'           SLN2@
+     C                   MOVEL     SLN2#         SLN3@
+     C                   MOVEL     ELN1#         ELN1@
+     C                   MOVE      '-'           ELN2@
+     C                   MOVEL     ELN2#         ELN3@
+     C                   MOVEL     FRC#          FRC@
+     C                   MOVEL     ACT#          ACT@
+     C                   MOVEL     TOC#          TOC@
+     C                   MOVE      STS#          STS@
+     C                   SETON                                        21
+     C                   MOVE      *BLANKS       KREP
+     C                   Z-ADD     0             KRLN
+     C                   MOVEL     SLN1#         KREP
+     C                   Z-ADD     SLN2#         KRLN
+     C     KR1251        CHAIN     RR1251                             61
+     C                   MOVE      *BLANKS       KREP
+     C                   Z-ADD     0             KRLN
+     C                   MOVEL     ELN1#         KREP
+     C                   Z-ADD     ELN2#         KRLN
+     C     KR1251        CHAIN     RR1251                             62
+     C     FRC#          COMP      *BLANKS                                63
+     C     ACT#          COMP      *BLANKS                                64
+     C     TOC#          COMP      *BLANKS                                65
+     C   61              MOVE      '0070'        MSG#
+     C   61              GOTO      ACP003
+     C                   SETOFF                                       41
+     C   62              MOVE      '0071'        MSG#
+     C   62              GOTO      ACP003
+     C                   SETOFF                                       6162
+     C     SLN#          IFGT      ELN#
+     C                   SETON                                        6162
+     C                   MOVE      '0072'        MSG#
+     C                   GOTO      ACP003
+     C                   ENDIF
+     C   63              MOVE      '0073'        MSG#
+     C   63              GOTO      ACP003
+     C   64              MOVE      '0027'        MSG#
+     C   64              GOTO      ACP003
+     C   65              MOVE      '0073'        MSG#
+     C   65              GOTO      ACP003
+     C     STS#          IFEQ      'I'
+     C     SAVSTS        ANDEQ     'I'
+     C                   MOVE      '0069'        MSG#
+     C                   GOTO      ACP003
+     C                   ENDIF
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       636465
+     C                   MOVE      *BLANKS       MSG#
+     C                   WRITE     SCRN03
+     C                   Z-ADD     RNO#          RRN03
+     C                   Z-ADD     RNO#          RNO@
+     C                   MOVEL     SLN1#         SLN1@
+     C                   MOVE      '-'           SLN2@
+     C                   MOVEL     SLN2#         SLN3@
+     C                   MOVEL     ELN1#         ELN1@
+     C                   MOVE      '-'           ELN2@
+     C                   MOVEL     ELN2#         ELN3@
+     C                   MOVE      FRC#          FRC@
+     C                   MOVE      ACT#          ACT@
+     C                   MOVE      TOC#          TOC@
+     C                   MOVE      STS#          STS@
+     C   88              WRITE     SFL03
+     C  N88              UPDATE    SFL03
+     C                   SETON                                        8182
+     C                   WRITE     CTL03
+     C                   EXSR      UPDRM3
+     C*
+     C     RRN#          IFEQ      CHKRRN
+     C                   ADD       1             RRN#
+     C                   Z-ADD     RRN#          RNO#
+     C                   Z-ADD     RRN#          RRN
+     C                   ADD       1             RRN03
+     C                   ADD       1             RNO@
+     C                   ADD       1             CHKRRN
+     C                   ELSE
+     C                   Z-ADD     CHKRRN        RRN#
+     C                   Z-ADD     CHKRRN        RNO#
+     C                   ENDIF
+     C                   EXSR      CLRVAL
+     C                   GOTO      ACP003
+     C     EXT003        TAG
+     C                   ENDSR
+     C*                 +-------------------------+
+     C*                 ฆ  Clear Subfile Control  ฆ
+     C*                 +-------------------------+
+     C     CLR03         BEGSR
+     C                   SETON                                        83
+     C                   WRITE     CTL03
+     C                   Z-ADD     *ZEROS        RRN03             3 0
+     C                   Z-ADD     *ZEROS        RRN               3 0
+     C                   Z-ADD     *ZEROS        RRN#
+     C                   Z-ADD     *ZEROS        CHKRRN
+     C                   Z-ADD     *ZEROS        RNO#
+     C                   SETOFF                                       218283
+     C                   ENDSR
+     C*                 +----------------------+
+     C*                 ฆ  Update GskRM3 File  ฆ
+     C*                 +----------------------+
+     C     UPDRM3        BEGSR
+     C                   MOVEL     REP#          KREP
+     C                   MOVEL     LAYR11        KLAY
+     C                   Z-ADD     RLN@          KRLN
+     C                   Z-ADD     RNO#          KRNO
+     C     KRM301        CHAIN     RRM3                               51
+     C                   MOVE      STS#          STSRM3
+     C                   MOVE      REP#          REPRM3
+     C                   Z-ADD     RLN@          RLNRM3
+     C                   Z-ADD     RNO#          RNORM3
+     C                   MOVEL     LAY@          LAYRM3
+     C                   MOVEL     SLN#          SLNRM3
+     C                   MOVEL     ELN#          ELNRM3
+     C                   MOVEL     FRC#          FRCRM3
+     C                   MOVEL     ACT#          ACTRM3
+     C                   MOVEL     TOC#          TOCRM3
+     C   51              WRITE     RRM3
+     C  N51              UPDATE    RRM3
+     C                   ENDSR
+     C*                 +---------------------------+
+     C*                 ฆ  Clear Check End Of File  ฆ
+     C*                 +---------------------------+
+     C     CLRVAL        BEGSR
+     C                   SETON                                        41
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       636465
+     C                   MOVE      *BLANKS       SLN#
+     C                   MOVE      *BLANKS       ELN#
+     C                   MOVE      *BLANKS       FRC#
+     C                   MOVE      *BLANKS       ACT#
+     C                   MOVE      *BLANKS       TOC#
+     C                   MOVE      'A'           STS#
+     C                   MOVE      'N'           UPDSFL
+     C                   ENDSR
+     C*                 +---------------------------+
+     C*                 ฆ  Clear Check End Of File  ฆ
+     C*                 +---------------------------+
+     C     CLRMSG        BEGSR
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      *BLANKS       EOF               1
+     C                   MOVE      *BLANKS       BOF               1
+     C                   MOVE      *BLANKS       FOUND             1
+     C                   ENDSR

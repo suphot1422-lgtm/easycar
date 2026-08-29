@@ -1,0 +1,109 @@
+     H                                                                    TEST15
+     FGSKGT1  UP  E           K        DISK
+     FBIKAM7  IF  E           K        DISK
+     FBIKMAS51IF  E           K        DISK
+     FBIKCM152IF  E           K        DISK
+     FBIKCDE03IF  E           K        DISK
+     I            DS
+     I                                        1  57 TXT#
+     I                                        1   7 TXT1
+     I                                        9  57 TXT2
+     I            DS
+     I                                        1   7 AM7REG
+     I                                        1   2 RCNAM7
+     I                                        3   3 AM7FLG
+     I                                        4   7 RNOAM7
+     I            DS
+     I                                        1   8 TXTF3
+     I                                        1   1 TXTFLG
+     I                                        2   8 TXT3
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGT1    IFEQ 10                         <------+
+     C           DCDGT1    ANDEQ'424'                             |
+     C           KAM7      KLIST                                  |
+     C                     KFLD           KYAR    20              |
+     C                     KFLD           KCMP    2               |
+     C                     KFLD           KBRN    2               |
+     C                     KFLD           KDCD    3               |
+     C                     KFLD           KDNO    60              |
+     C                     KFLD           KSEQ    30              |
+     C           KMAS      KLIST                                  |
+     C                     KFLD           KCMP1   2               |
+     C                     KFLD           KDIV1   2               |
+     C                     KFLD           KETY1   1               |
+     C                     KFLD           KEPN1   60              |
+     C           KCM1      KLIST                                  |
+     C                     KFLD           KCUS1   7               |
+     C           KRCDE     KLIST                                  |
+     C                     KFLD           KFMT    1               |
+     C                     KFLD           KCID    2               |
+     C                     KFLD           KCNO    5               |
+     C*                                                           |
+     C                     Z-ADDYARGT1    KYAR                    |
+     C                     MOVELCMPGT1    KCMP                    |
+     C                     MOVELBRNGT1    KBRN                    |
+     C                     MOVELDCDGT1    KDCD                    |
+     C                     Z-ADDDNOGT1    KDNO                    |
+     C                     Z-ADD1         KSEQ                    |
+     C           KAM7      CHAINRAM7                 51           |
+     C           *IN51     IFEQ '0'                        <----+ |
+     C                     MOVELCNOAM7    WCTYP   1             | |
+     C           WCTYP     IFEQ '1'                        <--+ | |
+     C                     MOVEL*BLANKS   KCMP1               | | |
+     C                     MOVEL*BLANKS   KDIV1               | | |
+     C                     MOVEL*BLANKS   KETY1               | | |
+     C                     Z-ADD*ZEROS    KEPN1               | | |
+     C                     MOVELCMPAM7    KCMP1               | | |
+     C                     MOVELBRNAM7    KDIV1               | | |
+     C                     MOVELCNOAM7    KETY1               | | |
+     C                     MOVE CNOAM7    KEPN1               | | |
+     C           KMAS      CHAINRPMAS                5151     | | |
+     C           *IN51     IFEQ '0'                        <+ | | |
+     C                     EXSR DSPPRE                      | | | |
+     C                     MOVE *BLANKS   FNMLNM 40         | | | |
+     C           PRENM@    CAT  FNMMAS:0  FNMLNM            | | | |
+     C           FNMLNM    CAT  LNMMAS:1  FNMLNM            | | | |
+     C                     ELSE                             | | | |
+     C                     MOVEL*BLANKS   FNMLNM            | | | |    O
+     C                     END                             <+ | | |
+     C                     END                             <--+ | |
+     C           WCTYP     IFEQ '2'                        <--+ | |
+     C                     MOVEL*BLANKS   KCUS1               | | |
+     C                     MOVELCNOAM7    KCUS1               | | |
+     C           KCM1      CHAINRCM1                 5151     | | |
+     C           *IN51     IFEQ '0'                        <+ | | |
+     C                     MOVELTNMCM1    FNMLNM            | | | |
+     C                     ELSE                             | | | |
+     C                     MOVEL*BLANKS   FNMLNM            | | | |    O
+     C                     END                             <+ | | |
+     C                     END                             <--+ | |
+     C                     MOVE *BLANKS   TXT#                  | |
+     C                     MOVEL'ฅ๋ย๏ฉ็ย 'TXT1                  | |
+     C                     MOVELFNMLNM    TXT2                  | |
+     C                     MOVEL','       TXTFLG                | |
+     C                     MOVEL'-'       AM7FLG                | |
+     C                     MOVELAM7REG    TXT3                  | |
+     C           TXT2      CAT  TXTF3:2   TXT2                  | |
+     C                     MOVELTXT#      NARGT1                | |
+     C                     UPDATRGT1                            | |
+     C                     ENDIF                           <----+ |
+     C                     ENDIF                           <------+
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C           DSPPRE    BEGSR
+     C*
+     C                     MOVEL*BLANKS   PRENM@  4
+     C                     MOVEL*BLANKS   KCNO
+     C                     MOVE '1'       KFMT
+     C                     MOVEL'PE'      KCID
+     C                     MOVELPREMAS    KCNO
+     C                     CLEARRCDE
+     C           KRCDE     CHAINRCDE                 5959
+     C           *IN59     IFEQ '0'                        <--+
+     C                     MOVELTNMCDE    PRENM@              |
+     C                     ENDIF                           <--+
+     C                     ENDSR
+     C*************************************************************

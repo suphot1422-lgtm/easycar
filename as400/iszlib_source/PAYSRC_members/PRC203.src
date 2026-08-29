@@ -1,0 +1,31 @@
+     H DFTNAME(CRP112)
+     FBIKOM3    IP   E           K DISK
+     FBIKVM1    IF   E           K DISK
+     FBIKSTY    UF A E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KSTY          KLIST
+     C                   KFLD                    KSER             20
+     C     KVM1          KLIST
+     C                   KFLD                    KVNO              5
+     C     SEROM3        IFNE      *BLANK
+     C                   MOVEL     *BLANKS       KSER
+     C                   MOVEL     SEROM3        KSER
+     C     KSTY          CHAIN     RSTY                               5151
+     C                   MOVEL     STSOM3        STSSTY
+     C                   MOVEL     SEROM3        SERSTY
+     C                   MOVEL     *BLANKS       EATSTY
+     C                   MOVEL     *BLANKS       TATSTY
+     C                   MOVEL     *BLANKS       ECUSTY
+     C                   MOVEL     *BLANKS       KVNO
+     C                   MOVEL     VNOOM3        KVNO
+     C     KVM1          CHAIN     RVM1                               5252
+     C  N52              MOVEL     TNMVM1        TCUSTY
+     C   52              MOVEL     *BLANKS       TCUSTY
+     C                   MOVEL     '40002'       CNOSTY
+     C                   MOVEL     '9900'        ACCSTY
+     C                   MOVEL     STYOM3        SNOSTY
+     C  N51              UPDATE    RSTY
+     C   51              WRITE     RSTY
+     C                   END

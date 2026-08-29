@@ -1,0 +1,24 @@
+/**** ---------------------------------------------------------- ***/
+/**** PRR210 : LISTING DAY/MONTH TRANSACTION FILE                ***/
+/***           BY ... SURAPONG                                   ***/
+/**** ---------------------------------------------------------- ***/
+  PRR210C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(PRR210S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&FORML)   VALUE('   ')
+  BEGIN:    CHKOBJ    OBJ(PRR210)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRR210    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            CHGDTAARA DTAARA(*LDA (1 3)) VALUE(&FORML)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR210
+                      MONMSG   MSGID(CPF0000)
+  EXIT:     ENDPGM

@@ -1,0 +1,317 @@
+     A*  LINE PER PAGE 88, SIZE 120(15), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR
+     A                                      SKIPB(04)
+     A                                    49'Isuzu Andaman Sales Co.,Ltd.'
+     A                                   104'FM-MK 003/Rev.1'
+     A                                      SPACEA(1)
+     A                                    45'    Contract Review Record'
+     A                                      SPACEA(05)
+     A*                                     SKIPB(10)
+     A                                     2'+'
+     A            UND1         115   O     3
+     A                                   118'+'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Customer Code'
+     A                                      HIGHLIGHT
+     A            CNO@           5   O    20
+     A            CM1ENM        35   O    27
+     A                                    91'Customer Order'
+     A                                      HIGHLIGHT
+     A            OT1ORD         6S 0O   111EDTCDE(4)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Address'
+     A                                      HIGHLIGHT
+     A            CM1TA1        40   O    20
+     A                                   100'Date'
+     A                                      HIGHLIGHT
+     A            OT1ODT         6S 0O   109EDTCDE(Y)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A            CM1TA2        40   O    20
+     A*                                   61'Design Sample No.'
+     A*                                     HIGHLIGHT
+     A*           OT1RSP         6S 0O    80EDTCDE(4)
+     A                                    91'Engine Number'
+     A                                      HIGHLIGHT
+     A            OT1SER         8S 0O   109
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'+'
+     A            UND2         115   O     3
+     A                                    58'+'
+     A                                    96'+'
+     A                                   118'+'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A*                                    4'Main Label'
+     A*                                     HIGHLIGHT
+     A*           OT1MLB        10   O    27
+     A                                    58'|'
+     A                                    60'Payment Type('
+     A                                      HIGHLIGHT
+     A            PAY@           1   O    73
+     A                                    74') Cash ('
+     A                                      HIGHLIGHT
+     A            CASH@          1   O    82
+     A                                    83') Credit'
+     A                                      HIGHLIGHT
+     A                                    96'|'
+     A                                    98'L/C Term'
+     A                                      HIGHLIGHT
+     A            OT1CRT         3S 0    110EDTCDE(4)
+     A            NTECRT         8       110
+     A*                                  114'Days'
+     A*                                     HIGHLIGHT
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Salesman'
+     A                                      HIGHLIGHT
+     A            OT1DTL         4   O    22
+     A            DTLNAM        30   O    27
+     A                                    58'|'
+     A*                                   60'Shipped Per ('
+     A*                                     HIGHLIGHT
+     A*           LAND@          1   O    73
+     A*                                   74') Land ('
+     A*                                     HIGHLIGHT
+     A*           SEA@           1   O    82
+     A*                                   83') Sea ('
+     A*                                     HIGHLIGHT
+     A*           AIR@           1   O    90
+     A*                                   91') Air'
+     A*                                     HIGHLIGHT
+     A                                    96'|'
+     A*                                   98'E.T.D. Date'
+     A                                    98'Ship Date'
+     A                                      HIGHLIGHT
+     A            OT1ETD         6S 0O   110EDTCDE(Y)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Style No.'
+     A                                      HIGHLIGHT
+     A            OT1STY        10   O    16
+     A            SERENM        30   O    27
+     A                                    58'|'
+     A*                                   60'Quota Status'
+     A*                                     HIGHLIGHT
+     A*           OT1QST         1   O    74
+     A*           QSTTNM        20   O    76
+     A                                    96'|'
+     A                                    98'E.T.A. Date'
+     A                                      HIGHLIGHT
+     A*           ETAOT1    R        O   110EDTCDE(Y)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A*                                    4'Ship To Company'
+     A*                                     HIGHLIGHT
+     A*           SHP@           5   O    21
+     A*           SHPNAM        30   O    27
+     A                                     4'Ship To Country'
+     A                                      HIGHLIGHT
+     A            SHP@           5   O    21
+     A            SHPNAM        30   O    27
+     A                                    58'|'
+     A                                    60'Currency Type'
+     A                                      HIGHLIGHT
+     A            OT1CYT         3   O    74
+     A            CYTNAM        18   O    78
+     A                                    96'|'
+     A                                    98'Exchge.Rate'
+     A                                      HIGHLIGHT
+     A            OT1CYR         7S 4O   110EDTCDE(4)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A*                                    2'|'
+     A*                                    4'Category Code'
+     A*                                     HIGHLIGHT
+     A*           OT1CAT         5   O    21
+     A*           CATNAM        30   O    27
+     A                                    58'|'
+     A*                                   60'L/C No.'
+     A*                                     HIGHLIGHT
+     A*           OT1LC         14   O    74
+     A                                    96'|'
+     A                                    98'% Discount'
+     A                                      HIGHLIGHT
+     A            OT1LST         5S 2O   110EDTCDE(4)
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Remark Line - 1'
+     A                                      HIGHLIGHT
+     A            OT1RE1        30   O    27
+     A                                    58'|'
+     A                                    96'|'
+     A                                   118'|'
+     A                                      SPACEA(001)
+     A                                     2'|'
+     A                                     4'            - 2'
+     A                                      HIGHLIGHT
+     A            OT1RE2        30   O    27
+     A                                    58'|'
+     A                                    96'|'
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'            - 3'
+     A                                      HIGHLIGHT
+     A            OT1RE3        30   O    27
+     A                                    58'|'
+     A                                    96'|'
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'+'
+     A            UND3         115   O     3
+     A                                    58'+'
+     A                                    96'+'
+     A                                   118'+'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Product Code'
+     A                                      HIGHLIGHT
+     A            PRD@           8   O    18
+     A            PRDNAM        40   O    27
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'+'
+     A            UND4         115   O     3
+     A                                    58'+'
+     A                                    96'+'
+     A                                   118'+'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     3'<----- C o l o r '
+     A                                      HIGHLIGHT
+     A                                    20'------>'
+     A                                      HIGHLIGHT
+     A                                    27'< '
+     A                                      HIGHLIGHT
+     A            SZE@1          5   O    29
+     A                                      HIGHLIGHT
+     A                                    34'  >'
+     A                                      HIGHLIGHT
+     A                                    37'< '
+     A                                      HIGHLIGHT
+     A            SZE@2          5   O    39
+     A                                      HIGHLIGHT
+     A                                    44'  >'
+     A                                      HIGHLIGHT
+     A                                    47'< '
+     A                                      HIGHLIGHT
+     A            SZE@3          5   O    49
+     A                                      HIGHLIGHT
+     A                                    54'  >'
+     A                                      HIGHLIGHT
+     A                                    57'< '
+     A                                      HIGHLIGHT
+     A            SZE@4          5   O    59
+     A                                      HIGHLIGHT
+     A                                    64'  >'
+     A                                      HIGHLIGHT
+     A                                    67'< '
+     A                                      HIGHLIGHT
+     A            SZE@5          5   O    69
+     A                                      HIGHLIGHT
+     A                                    74'  >'
+     A                                      HIGHLIGHT
+     A                                    77'< '
+     A                                      HIGHLIGHT
+     A            SZE@6          5   O    79
+     A                                      HIGHLIGHT
+     A                                    84'  >'
+     A                                      HIGHLIGHT
+     A                                    87'<- Total ->'
+     A                                      HIGHLIGHT
+     A                                    99'Unit'
+     A                                      HIGHLIGHT
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                     4'Code   Description'
+     A                                      HIGHLIGHT
+     A                                    31'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    41'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    51'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    61'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    71'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    81'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    92'#1 #2'
+     A                                      HIGHLIGHT
+     A                                    99'Price'
+     A                                      HIGHLIGHT
+     A                                   109'Amount'
+     A                                      HIGHLIGHT
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'+'
+     A            UND5         115   O     3
+     A                                   118'+'
+     A                                      SPACEA(1)
+     A          R DTL1
+     A                                     2'|'
+     A            COL@           3   O     4
+     A            COLNAM        18   O     8
+     A            Q11@           5S 0O    27EDTWRD('  ,   ')
+     A  10                                33'/'
+     A            Q12@           2S 0O    34EDTCDE(4)
+     A            Q21@           5S 0O    37EDTWRD('  ,   ')
+     A  11                                43'/'
+     A            Q22@           2S 0O    44EDTCDE(4)
+     A            Q31@           5S 0O    47EDTWRD('  ,   ')
+     A  12                                53'/'
+     A            Q32@           2S 0O    54EDTCDE(4)
+     A            Q41@           5S 0O    57EDTWRD('  ,   ')
+     A  13                                63'/'
+     A            Q42@           2S 0O    64EDTCDE(4)
+     A            Q51@           5S 0O    67EDTWRD('  ,   ')
+     A  14                                73'/'
+     A            Q52@           2S 0O    74EDTCDE(4)
+     A            Q61@           5S 0O    77EDTWRD('  ,   ')
+     A  15                                83'/'
+     A            Q62@           2S 0O    84EDTCDE(4)
+     A            TQ1@           6S 0O    87EDTWRD('   ,   ')
+     A  16                                94'/'
+     A            TQ2@           2S 0O    95EDTCDE(4)
+     A            UP1@           6S 2O    98EDTWRD(' ,   .  ')
+     A            AMT@           8S 2O   107EDTWRD('   ,   .  ')
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A          R TOT1
+     A                                     2'|'
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                    77'*** Total'
+     A            TOTQO1         6S 0     87EDTWRD('   ,   ')
+     A                                      HIGHLIGHT
+     A                                    94'/'
+     A            TOTQO2         2S 0     95EDTCDE(4)
+     A                                      HIGHLIGHT
+     A*           TOTUT2         5        83HIGHLIGHT
+     A            TOTAMT         8S 2O   107EDTWRD('   ,   .  ')
+     A                                      HIGHLIGHT
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'|'
+     A                                   118'|'
+     A                                      SPACEA(1)
+     A                                     2'+'
+     A            UND1         115         3
+     A                                   118'+'
+     A                                      SPACEA(9)
+     A                                    10'Prepared By ______________________'
+     A                                    80'Approved By ______________________'

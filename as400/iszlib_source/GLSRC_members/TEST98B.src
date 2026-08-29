@@ -1,0 +1,45 @@
+     H                                                                    TEST98
+     FGSKGT1  UP  E           K        DISK
+     FBIKRT4  IF  E           K        DISK
+     FBIKOM5  IF  E           K        DISK
+     C*
+     C           YARGT1    IFEQ 17                         <------+
+     C           CMPGT1    ANDEQ'99'                              |
+     C           DCDGT1    ANDEQ'421'                             |
+     C           KRT4      KLIST                                  |
+     C                     KFLD           KYAR    20              |
+     C                     KFLD           KCMP    2               |
+     C                     KFLD           KBRN    2               |
+     C                     KFLD           KDCD    3               |
+     C                     KFLD           KDNO    60              |
+     C                     KFLD           KSEQ    30              |
+     C           KOM5      KLIST                                  |
+     C                     KFLD           KYAR1   20              |
+     C                     KFLD           KCMP1   2               |
+     C                     KFLD           KBRN1   2               |
+     C                     KFLD           KDCD1   3               |
+     C                     KFLD           KORD1   60              |
+     C                     KFLD           KSEQ1   30              |
+     C                     Z-ADDYARGT1    KYAR                    |
+     C                     MOVELCMPGT1    KCMP                    |
+     C                     MOVELBRNGT1    KBRN                    |
+     C                     MOVEL'171'     KDCD                    |
+     C                     Z-ADDDNOGT1    KDNO                    |
+     C                     Z-ADD1         KSEQ                    |
+     C           KRT4      CHAINRRT4                 51           |
+     C           *IN51     IFEQ '0'                        <----+ |
+     C           RDCRT4    ANDNE'999'                           | |
+     C                     MOVELRDTRT4    KYAR1                 | |
+     C                     MOVELCMPRT4    KCMP1                 | |
+     C                     MOVELBRNRT4    KBRN1                 | |
+     C                     MOVELRDCRT4    KDCD1                 | |
+     C                     Z-ADDRDNRT4    KORD1                 | |
+     C                     Z-ADDRSQRT4    KSEQ1                 | |
+     C           KOM5      CHAINROM5                 52         | |
+     C           *IN52     IFEQ '0'                        <--+ | |
+     C           NARGT1    CAT  ',':0     NARGT1              | | |
+     C           NARGT1    CAT  STYOM5:0  NARGT1              | | |
+     C                     UPDATRGT1                          | | |
+     C                     END                             <--+ | |
+     C                     END                             <----+ |
+     C                     END                             <------+

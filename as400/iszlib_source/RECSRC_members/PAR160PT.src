@@ -1,0 +1,134 @@
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(1)
+     A                                     1'Invent       - PAR160'
+     A            CMPHDR        35A       80
+     A*                                   80'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    76'Listing Yearly Receipt Amount By S-
+     A                                      erial & Product'
+     A                                   180'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    88'For The Year'
+     A            YAR#           2  0    106EDTWRD('  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPMP1    R             13
+     A            CMPTNM        40        16
+     A                                    55'Branch Code'
+     A            BRNMP1    R             68
+     A            BRNTNM        30A       72
+     A                                      SPACEA(1)
+     A*                                   10'Frame'
+     A                                    30'<---- Prod.Code ---->'
+     A                                    76'Janyary'
+     A                                    89'Februry'
+     A                                   103'March'
+     A                                   113'Total-1st Qtr.'
+     A                                   132'April'
+     A                                   147'May'
+     A                                   160'June'
+     A                                   169'Total-2st Qtr.'
+     A                                      SPACEA(1)
+     A                                     5'Frame No.'
+     A                                    22'Engine'
+     A*                                   30'Cls Mat Color Wgt Wd'
+     A                                    30'Cls    Mat.    Color'
+     A                                    54'Product Name'
+     A                                    78'July'
+     A                                    90'August'
+     A                                   101'September'
+     A                                   113'Total-3st Qtr.'
+     A                                   131'October'
+     A                                   144'November'
+     A                                   158'December'
+     A                                   169'Total-4st Qtr.'
+     A                                   186'Grand Total'
+     A                                      SPACEA(1)
+     A            UND          198         1
+     A                                      SPACEA(1)
+     A          R DTL11
+     A            DSPSER        20         1
+     A            SERTNM         8        22
+     A          R DTL12
+     A            PRDTNM        20        51
+     A          R DTL13
+     A            PRD@          19        31
+     A            C01@          10  2     72EDTCDE(2)
+     A            C02@          10  2     86EDTCDE(2)
+     A            C03@          10  2    100EDTCDE(2)
+     A            SUM1          10  2    114EDTCDE(2)
+     A            C04@          10  2    128EDTCDE(2)
+     A            C05@          10  2    142EDTCDE(2)
+     A            C06@          10  2    156EDTCDE(2)
+     A            SUM2          10  2    170EDTCDE(2)
+     A                                      SPACEA(1)
+     A            C07@          10  2     72EDTCDE(2)
+     A            C08@          10  2     86EDTCDE(2)
+     A            C09@          10  2    100EDTCDE(2)
+     A            SUM3          10  2    114EDTCDE(2)
+     A            C10@          10  2    128EDTCDE(2)
+     A            C11@          10  2    142EDTCDE(2)
+     A            C12@          10  2    156EDTCDE(2)
+     A            SUM4          10  2    170EDTCDE(2)
+     A            SUMTOT        11  2    184EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT11
+     A                                    29'Total By Frame No.'
+     A            SER@          20        51
+     A            TOTC01        10  2     72EDTCDE(2)
+     A            TOTC02        10  2     86EDTCDE(2)
+     A            TOTC03        10  2    100EDTCDE(2)
+     A            TOT1          10  2    114EDTCDE(2)
+     A            TOTC04        10  2    128EDTCDE(2)
+     A            TOTC05        10  2    142EDTCDE(2)
+     A            TOTC06        10  2    156EDTCDE(2)
+     A            TOT2          10  2    170EDTCDE(2)
+     A                                      SPACEA(1)
+     A            TOTC07        10  2     72EDTCDE(2)
+     A            TOTC08        10  2     86EDTCDE(2)
+     A            TOTC09        10  2    100EDTCDE(2)
+     A            TOT3          10  2    114EDTCDE(2)
+     A            TOTC10        10  2    128EDTCDE(2)
+     A            TOTC11        10  2    142EDTCDE(2)
+     A            TOTC12        10  2    156EDTCDE(2)
+     A            TOT4          10  2    170EDTCDE(2)
+     A            GRATOT        11  2    184EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND1         126        72
+     A                                      SPACEA(1)
+     A          R TOT12
+     A                                    31'Total By Company'
+     A            COMC01        10  2     72EDTCDE(2)
+     A            COMC02        10  2     86EDTCDE(2)
+     A            COMC03        10  2    100EDTCDE(2)
+     A            COM1          11  2    114EDTWRD('      ,   .  ')
+     A            COMC04        10  2    128EDTCDE(2)
+     A            COMC05        10  2    142EDTCDE(2)
+     A            COMC06        10  2    156EDTCDE(2)
+     A            COM2          11  2    170EDTWRD('      ,   .  ')
+     A                                      SPACEA(1)
+     A            COMC07        10  2     72EDTCDE(2)
+     A            COMC08        10  2     86EDTCDE(2)
+     A            COMC09        10  2    100EDTCDE(2)
+     A            COM3          11  2    114EDTWRD('      ,   .  ')
+     A            COMC10        10  2    128EDTCDE(2)
+     A            COMC11        10  2    142EDTCDE(2)
+     A            COMC12        10  2    156EDTCDE(2)
+     A            COM4          11  2    170EDTWRD('      ,   .  ')
+     A            GRACOM        11  2    184EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND1         126        72
+     A                                      SPACEA(1)
+     A          R TOTLR1
+     A                                      SPACEB(3)
+     A                                     1'*** End Of Report'

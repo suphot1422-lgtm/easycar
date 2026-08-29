@@ -1,0 +1,736 @@
+     A*%%TS  SD  20090910  005615  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 26' Inquiry Stock Information By Prod-
+     A                                      uct '
+     A                                      DSPATR(RI)
+     A                                  1 74'ICQ110'
+     A                                      DSPATR(HI)
+     A          R SFL01                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            CVT@      R        O  5 33REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@      R        O  5 40REFFLD(UT1PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            UT2@      R        O  5 48REFFLD(UT2PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNM@          30   O  5  2DSPATR(HI)
+     A            PRD6@         20   O  5 56DSPATR(HI)
+     A          R CTL01                     SFLCTL(SFL01)
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F1 - Search Name'
+     A                                      DSPATR(HI)
+     A                                  3  2'                               Con-
+     A                                      vt<-- Unit Name --->    Product    -
+     A                                               '
+     A                                  4  1'       Product Thai Name         Q-
+     A                                      ty      #1      #2         Code    -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R SFL02                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            UC1@      R        O  5 28REFFLD(UC1PM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UC2@      R        O  5 43REFFLD(UC2PM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UP1@      R        O  5 55REFFLD(UP1PM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UP2@      R        O  5 70REFFLD(UP2PM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            PRD6@         20   O  5  2DSPATR(HI)
+     A          R CTL02                     SFLCTL(SFL02)
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F2 - Production Fixed Infor.'
+     A                                      DSPATR(HI)
+     A                                  3  2'                         <------- -
+     A                                      Unit Cost -------><------ Unit Pric-
+     A                                      e ------->'
+     A                                  4  2'    Product Code                  -
+     A                                      #1          #2             #1      -
+     A                                         #2     '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R SFL03                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            SER@      R        O  5  2REFFLD(SERSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            TATTNM        20A  O  5 23DSPATR(HI)
+     A            TCUTNM        36   O  5 44DSPATR(HI)
+     A          R CTL03                     SFLCTL(SFL03)
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F03 - Engine Fixed Infor.'
+     A                                      DSPATR(HI)
+     A                                  4  2'    Frame Code          Engine No.-
+     A                                                       Customer Thai Name-
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R SFL04                     SFL
+     A*%%TS  SD  20060209  214438  IASACC      REL-V5R3M0  5722-WDS
+     A            CMP@           2A  O  6  2DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            WHS@      R        O  6 55REFFLD(WHSIM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            QT1@      R        O  6 59REFFLD(QT1IM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('    ,   ')
+     A N59                                  DSPATR(BL)
+     A            SER@          20A  O  6 26DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            PRD@          20A  O  6  5DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            ENG@           7A  O  6 47DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            DAT@           6Y 0O  6 73DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A                                      EDTWRD('  /  /  ')
+     A            QT2@           4  0O  6 68DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A                                      EDTWRD('    ')
+     A          R CTL04                     SFLCTL(SFL04)
+     A*%%TS  SD  20060209  223839  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(9100)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F4 - Stock By Product'
+     A                                      DSPATR(HI)
+     A                                  3  2'Prod.Code'
+     A            CVT@      R        O  3 57REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@      R        O  3 64REFFLD(UT1PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            UT2@      R        O  3 72REFFLD(UT2PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  4  2'Cm<---- Prod.Code ---->           -
+     A                                                         Whs<-- Stock ----
+     A                                      ->Receive'
+     A                                  5  2'Cd Cl  Item No.  Color      Chassi-
+     A                                      s No,      Engine  Cde   Qty#1 Qty#-
+     A                                      2  Date  '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A            PRD6@         20A  O  3 13DSPATR(HI)
+     A            PRD6NM        22A  O  3 34DSPATR(HI)
+     A          R SFL05                     SFL
+     A*%%TS  SD  20060209  214438  IASACC      REL-V5R3M0  5722-WDS
+     A            QT1@      R        O  6 53REFFLD(QT1IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            QT2@      R        O  6 63REFFLD(QT2IM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A N59                                  DSPATR(BL)
+     A            CST@           9Y 2O  6 68EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            SER@          20A  O  6 23
+     A N66                                  DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            PRD@          20A  O  6  2DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A            ENG@           7A  O  6 44DSPATR(HI)
+     A N59                                  DSPATR(BL)
+     A          R CTL05                     SFLCTL(SFL05)
+     A*%%TS  SD  20060209  214438  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F5 - Stock By Warehouse'
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A            WHS@           3A  O  3 52DSPATR(HI)
+     A            WHSTNM        20A  O  3 56DSPATR(HI)
+     A                                  3 42'Warehouse'
+     A                                  4  2'<-- Product Code -->              -
+     A                                                      <------ Stock On Ha-
+     A                                      nd ----->'
+     A                                  5  2'   Item No.   Color     Chassis No-
+     A                                      .        Engine     Qty#1 Qty#2  Co-
+     A                                      st Amount'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R SFL06                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            WHS@      R        O  6 47REFFLD(WHSIM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            QT1@      R        O  6 51REFFLD(QT1IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            QT2@      R        O  6 61REFFLD(QT2IM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            CST@           9Y 2O  6 67EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            PRD@          20   O  6  2DSPATR(HI)
+     A            PRDN06        22   O  6 23
+     A N66                                  DSPATR(HI)
+     A          R CTL06                     SFLCTL(SFL06)
+     A*%%TS  SD  20040318  212557  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9100)
+     A                                      SFLPAG(0013)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                  2 51'F6 - Stock By Frame No. '
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A            SERTNM        20A  O  3 61DSPATR(HI)
+     A                                  4  2'<-- Product Code -->              -
+     A                                                 Whs <------ Stock On Han-
+     A                                      d ------>'
+     A                                  5  2'Cl  Item No.  Color       Product -
+     A                                      Name       Cde   Qty#1   Qty#2  Cos-
+     A                                      t Amount '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A            SER@          20   O  3 40DSPATR(HI)
+     A          R SFL07                     SFL
+     A*%%TS  SD  20040319  000453  SUPHOT      REL-V5R1M0  5722-WDS
+     A            CMP@           2A  O  6  2DSPATR(HI)
+     A            WHS@           3A  O  6 47DSPATR(HI)
+     A            LOT@           3Y 0O  6 51EDTCDE(Z)
+     A                                      DSPATR(HI)
+     A            QT2@      R        O  6 63REFFLD(QT2IM3 GMKKREF)
+     A N66                                  DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A            CST@           9Y 2O  6 68EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            SER@          20A  O  6 26DSPATR(HI)
+     A            PRD@          20A  O  6  5DSPATR(HI)
+     A            QT1@           7Y 0O  6 55DSPATR(HI)
+     A                                      EDTWRD('       ')
+     A          R CTL07                     SFLCTL(SFL07)
+     A*%%TS  SD  20040319  000716  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9100)
+     A                                      SFLPAG(0013)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                  2 51'F7 - Stock By Product/Lot'
+     A                                      DSPATR(HI)
+     A                                  3  2'Prod.Code'
+     A            PRD6NM        22A  O  3 33DSPATR(HI)
+     A            CVT@      R        O  3 57REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@      R        O  3 64REFFLD(UT1PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            UT2@      R        O  3 72REFFLD(UT2PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  4  1' Cm <--- Prod.Code ---->          -
+     A                                                  Whs Lot<--- Stock On Ha-
+     A                                      nd ------>'
+     A                                  5  2'Cd Cl  Item No.  Color       Frame-
+     A                                       No.       Cde No.  Qty#1 Qty#2 Cos-
+     A                                      t Amount '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A            PRD6@         20   O  3 12DSPATR(HI)
+     A          R SFL08                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            LOT@           3Y 0O  6 49DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QT1@      R        O  6 53REFFLD(QT1IM3 GMKKREF)
+     A N66                                  DSPATR(HI)
+     A                                      EDTWRD('    ,   ')
+     A            QT2@      R        O  6 62REFFLD(QT2IM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            CST@           9Y 2O  6 68EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            SER@          20A  O  6 23DSPATR(HI)
+     A            PRD@          20   O  6  2DSPATR(HI)
+     A          R CTL08                     SFLCTL(SFL08)
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F8 - Stock By W.H / Lot'
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A            WHS@           3A  O  3 53DSPATR(HI)
+     A            WHSTNM        20A  O  3 57DSPATR(HI)
+     A                                  3 42'Warehouse'
+     A                                  4  1' <--- Prod.Code ---->             -
+     A                                                    Lot------ Stock On Ha-
+     A                                      nd ------>'
+     A                                  5  2'Cl  Item No.  Color       Frame No-
+     A                                      .            No.      #1    #2  Cos-
+     A                                      t Amount '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R SFL09                     SFL
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A            PRDN09        20A  O  6 23
+     A N66                                  DSPATR(HI)
+     A            WHS@           3A  O  6 44DSPATR(HI)
+     A            LOT@           3Y 0O  6 48DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QT1@      R        O  6 52REFFLD(QT1IM3 GMKKREF)
+     A N66                                  DSPATR(HI)
+     A                                      EDTWRD('    ,   ')
+     A            QT2@      R        O  6 61REFFLD(QT2IM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            CST@           9Y 2O  6 67EDTCDE(2)
+     A N66                                  DSPATR(HI)
+     A            PRD@          20   O  6  2DSPATR(HI)
+     A          R CTL09                     SFLCTL(SFL09)
+     A*%%TS  SD  20040318  220924  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F9 - Stock By Frame No./Lot '
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A            SERTNM        20A  O  3 61DSPATR(HI)
+     A                                  4  2'<--- Prod.Code --->               -
+     A                                              Whs Lot<------ Stock On Han-
+     A                                      d ------>'
+     A                                  5  2'Cl  Item No.  Color     Product Na-
+     A                                      me      Cde No.  Qty#1   Qty#2  Cos-
+     A                                      t Amount '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A            SER@          20A  O  3 40DSPATR(HI)
+     A          R SFL10                     SFL
+     A*%%TS  SD  20040318  212557  SUPHOT      REL-V5R1M0  5722-WDS
+     A            IDT@      R        O  8  2REFFLD(IDTIM2 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A            DCD@      R        O  8 11REFFLD(DCDIM2 GMKKREF)
+     A                                      DSPATR(HI)
+     A            DNO@      R        O  8 15REFFLD(DNOIM2 GMKKREF)
+     A                                      EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            MOV@      R        O  8 22REFFLD(MOVIM2 GMKKREF)
+     A N66                                  DSPATR(HI)
+     A            MOVTNM         8A  O  8 25
+     A N66                                  DSPATR(HI)
+     A            FWH@      R        O  8 45REFFLD(FWHIM2 GMKKREF)
+     A                                      DSPATR(HI)
+     A            TWH@      R        O  8 49REFFLD(TWHIM2 GMKKREF)
+     A                                      DSPATR(HI)
+     A            QT1@      R        O  8 53REFFLD(QT1IM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('    ,   -')
+     A            QT2@      R        O  8 63REFFLD(QT2IM2 GMKKREF)
+     A                                      EDTCDE(K)
+     A                                      DSPATR(HI)
+     A            CST@           9Y 2O  8 70DSPATR(HI)
+     A                                      EDTWRD('    ,   .  ')
+     A            SER1@         10   O  8 34DSPATR(HI)
+     A          R CTL10                     SFLCTL(SFL10)
+     A*%%TS  SD  20040319  000856  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9900)
+     A                                      SFLPAG(0011)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F10 - Movement In Detail'
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@      R        O  3 15REFFLD(CMPIM2 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A                                  3 42'Warehouse'
+     A            WHS@           3A  O  3 53DSPATR(HI)
+     A            WHSTNM        20A  O  3 57DSPATR(HI)
+     A                                  4  2'Item Code'
+     A            PRDN24        24A  O  4 33DSPATR(HI)
+     A            CVT@      R        O  4 58REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@      R        O  4 65REFFLD(UT1PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            UT2@      R        O  4 73REFFLD(UT2PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  5  2' <---- Document --->Mv            -
+     A                                              <- Whs ->                  -
+     A                                               '
+     A                                  6  1'   Date   Cde   No.  Cd   Name    -
+     A                                      Job No.   Frm To  Qty#1   Qty#2  Co-
+     A                                      st Amount '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  7 22'** Balance  Forward'
+     A            FQT1@          7Y 0O  7 53EDTWRD('    ,   -')
+     A            FQT2@          4Y 0O  7 63EDTCDE(K)
+     A            FCST@          9Y 2O  7 70EDTWRD('    ,   .  ')
+     A            PRD@          20   O  4 12DSPATR(HI)
+     A          R SFL11                     SFL
+     A            MOVCDE         6A  O  8  6DSPATR(HI)
+     A            PRDN11        30A  O  8 13
+     A N66                                  DSPATR(HI)
+     A            QT1@      R        O  8 44REFFLD(QT1IM2)
+     A                                      EDTCDE(K)
+     A                                      DSPATR(HI)
+     A            QT2@      R        O  8 55REFFLD(QT2IM2)
+     A                                      EDTCDE(K)
+     A                                      DSPATR(HI)
+     A            CST@           9Y 2O  8 62EDTCDE(K)
+     A                                      DSPATR(HI)
+     A          R CTL11                     SFLCTL(SFL11)
+     A*%%TS  SD  20040319  000856  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0011)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2 51'F11 - Movement In Summary'
+     A                                      DSPATR(HI)
+     A                                  3  2'Company Code'
+     A            CMP@           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        20A  O  3 18DSPATR(HI)
+     A                                  3 42'Warehouse'
+     A            WHS@           3A  O  3 53DSPATR(HI)
+     A            WHSTNM        20A  O  3 57DSPATR(HI)
+     A                                  4  2'Item Code'
+     A            PRDN24        24A  O  4 33DSPATR(HI)
+     A            CVT@      R        O  4 58REFFLD(CVTPM1 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            UT1@      R        O  4 65REFFLD(UT1PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            UT2@      R        O  4 73REFFLD(UT2PM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  5  5'<---------- M o v e m e n t -------
+     A                                      ---->'
+     A                                  6  1'       Code            Name       -
+     A                                                 Qty#1    Qty#2   Cost Am-
+     A                                      ount      '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  7 22'** Balance  Forward'
+     A            FQT1@          7Y 0O  7 44EDTCDE(K)
+     A            FQT2@          4Y 0O  7 55EDTCDE(K)
+     A            FCST@          9Y 2O  7 62EDTCDE(K)
+     A            PRD@          20   O  4 12DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  20090910  005615  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      CF01(01 'Search Name')
+     A                                      CF02(02 'Prod.Infor.')
+     A                                      CF03(03 'Ser.Infor.')
+     A                                      CF04(04 'By Product')
+     A                                      CF05(05 'By Warehouse')
+     A                                      CF06(06 'BY Engine')
+     A                                      CF07(07 'By Prod./Lot')
+     A                                      CF08(08 'By W.H/Lot')
+     A                                      CF09(09 'BY Ser./Lot')
+     A                                      CF10(10 'Move Detail')
+     A                                      CF11(11 'Move Summary')
+     A                                      CF12(12 'End Of Job')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A                                 20  2'F1'
+     A                                      DSPATR(HI)
+     A                                 20  5'Search Name'
+     A                                 20 17'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 21'By Warehouse'
+     A                                 20 34'|F9'
+     A                                      DSPATR(HI)
+     A                                 20 39'Year Detail'
+     A                                 20 52'|Company / Branch'
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B 20 74
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21  2'F2'
+     A                                      DSPATR(HI)
+     A                                 21  5'Item Infor.'
+     A                                 21 17'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 21'By Frame No.'
+     A                                 21 34'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 39'Move Detail'
+     A                                 21 52'|Item'
+     A                                      DSPATR(HI)
+     A                                 22  2'F3'
+     A                                      DSPATR(HI)
+     A                                 22  5'Frame Infor'
+     A                                 22 17'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 21'By Item./Lot'
+     A                                 22 34'|F11'
+     A                                      DSPATR(HI)
+     A                                 22 39'Move Summary'
+     A                                 22 52'|W/H'
+     A                                      DSPATR(HI)
+     A            WHS#           3A  B 22 61
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  2'F4'
+     A                                      DSPATR(HI)
+     A                                 23  5'By Item No.'
+     A                                 23 17'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 21'By W.H./Lot'
+     A                                 23 34'|F12'
+     A                                      DSPATR(HI)
+     A                                 23 39'End Of Job'
+     A                                 23 52'|Frame'
+     A                                      DSPATR(HI)
+     A            SCH#           5A  B 22 76
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 22 70'Name'
+     A                                      DSPATR(HI)
+     A            SER#          20A  B 23 61
+     A  65                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(PC)
+     A            PRD#          20A  B 21 61
+     A  63                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(PC)
+     A            BRN#           2A  B 20 79
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A                                 20 77'/'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  20090910  005615  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      CF01(01 'Search Name')
+     A                                      CF02(02 'Prod.Infor.')
+     A                                      CF03(03 'Ser.Infor.')
+     A                                      CF04(04 'By Product')
+     A                                      CF05(05 'By Warehouse')
+     A                                      CF06(06 'BY Enfine')
+     A                                      CF07(07 'By Prod./Lot')
+     A                                      CF08(08 'By W.H/Lot')
+     A                                      CF09(09 'BY Ser./Lot')
+     A                                      CF10(10 'Move Detail')
+     A                                      CF11(11 'Move Summary')
+     A                                      CF12(12 'End Of Job')
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A                                 20  2'F1'
+     A                                      DSPATR(HI)
+     A                                 20  5'Search Name'
+     A                                 20 17'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 21'By Warehouse'
+     A                                 20 34'|F9'
+     A                                      DSPATR(HI)
+     A                                 20 39'Year Detail'
+     A                                 20 52'|Company / Branch'
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B 20 74
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21  2'F2'
+     A                                      DSPATR(HI)
+     A                                 21  5'Item Infor.'
+     A                                 21 17'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 21'By Frame No.'
+     A                                 21 34'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 39'Move Detail'
+     A                                 21 52'|Item'
+     A                                      DSPATR(HI)
+     A                                 22  2'F3'
+     A                                      DSPATR(HI)
+     A                                 22  5'Frame Infor'
+     A                                 22 17'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 21'By Item./Lot'
+     A                                 22 34'|F11'
+     A                                      DSPATR(HI)
+     A                                 22 39'Move Summary'
+     A                                 22 52'|W/H'
+     A                                      DSPATR(HI)
+     A            WHS#           3A  B 22 61
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  2'F4'
+     A                                      DSPATR(HI)
+     A                                 23  5'By Item No.'
+     A                                 23 17'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 21'By W.H./Lot'
+     A                                 23 34'|F12'
+     A                                      DSPATR(HI)
+     A                                 23 39'End Of Job'
+     A                                 23 52'|Frame'
+     A                                      DSPATR(HI)
+     A            SCH#           5A  B 22 76
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 22 70'Name'
+     A                                      DSPATR(HI)
+     A            SER#          20A  B 23 61
+     A  65                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(PC)
+     A            PRD#          20A  B 21 61
+     A  63                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(PC)
+     A            BRN#           2A  B 20 79
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A                                 20 77'/'
+     A                                      DSPATR(HI)
+     A          R DSPMSG
+     A                                      CLRL(1)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A            MSGDSP        75A  O 24  2DSPATR(HI)
+     A                                      DSPATR(BL)
+     A          R DMSGF
+     A                                      CLRL(1)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R CLR0518
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(14)
+     A                                  5  2' '

@@ -1,0 +1,85 @@
+     A*  LINE PER PAGE 88, SIZE 196(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'System'
+     A                                    14'- Crr251'
+     A                                    66'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   140'Page'
+     A                                   155PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    64'Listing A/R Outstanding Customer'
+     A                                   140'Proc.Date'
+     A                                   151DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    65'From Date'
+     A            FDMY#          6  0     76EDTWRD('  /  /  ')
+     A                                    85'-'
+     A            TDMY#          6  0     87EDTWRD('  /  /  ')
+     A                                   140'TIME'
+     A                                   151TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company'
+     A            CMPAM4    R             11
+     A            CMPENM        30A       15
+     A                                    55'Branch Code'
+     A            BRN##          2        68
+     A            BRNENM        30A       72
+     A          R HDG51                     SPACEB(1)
+     A                                     1'<-- Sales Order --->Dp'
+     A                                    25'Cust.'
+     A                                    72'Sales'
+     A                                   112'Due'
+     A                                   118'<------- Document ------->'
+     A                                   144'<- Total By -->'
+     A          R HDG61                     SPACEB(1)
+     A                                     1'Cd    No.    Date   Cd'
+     A                                    25'Code'
+     A                                    72'Code'
+     A                                    40'Customer Name'
+     A                                    85'Salesman Name'
+     A                                   103'         Date'
+     A                                   122'Amount      Balance'
+     A                                   146'  Cust.'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'-------------------'
+     A          R DTL11                     SPACEB(1)
+     A            DOCCD$    R              1REFFLD(DCDAM4 GMKKREF)
+     A            AM4DNO         6A        5
+     A            AM4IDT    R             12REFFLD(IDTAM4 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DEP@           2A       21
+     A            CNO@           7A       24
+     A            CNOENM        39A       32
+     A            SMN@           6  0     72
+     A            SALENM        30A       79
+     A            DDTAM4    R            110EDTWRD('  /  /  ')
+     A            AM4AMT         9  2    119EDTWRD(' ,   ,   .  -')
+     A            BAL@           9  2    132EDTWRD(' ,   ,   .  -')
+     A          R DTL21                     SPACEB(0)
+     A            TCNO@         11  2    145EDTWRD('   ,   ,   .  -')
+     A          R TOTL11                    SPACEB(2)
+     A                                      SPACEA(1)
+     A                                   116'Total Branch'
+     A            TBCO@          7  0    130EDTCDE(1)
+     A                                   140'Unit'
+     A            TBRN@         11  2    145EDTWRD('   ,   ,   .  -')
+     A          R TOTL21                    SPACEB(2)
+     A                                      SPACEA(1)
+     A                                   116'Grand Total'
+     A            TCCO@          7  0    130EDTCDE(1)
+     A                                   140'Unit'
+     A            TCMP@         11  2    145EDTWRD('   ,   ,   .  -')
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,112 @@
+     A*  LINE PER PAGE 88, SIZE 196(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'System'
+     A                                    14'- KBR310'
+     A                                    88'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   193PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    78'Listing K/B Outstanding Customer -
+     A                                       By K/B Type'
+     A                                   177'Proc.Date'
+     A                                   189DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    91'End Of Period'
+     A*           FDMY#          6S 0    101EDTWRD('  /  /  ')
+     A*                                  110'-'
+     A            IDMY#          6S 0    107EDTWRD('  /  /  ')
+     A                                   177'TIME'
+     A                                   189TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company'
+     A            CMPAM1    R             11
+     A            ENMCMP        30A       15
+     A                                    55'Branch Code'
+     A            BRNAM1    R             68
+     A            ENMBRN        30A       72
+     A          R HDG51                     SPACEB(1)
+     A*                                    1'Cust.'
+     A                                     4'Cust.'
+     A                                    37'Document'
+     A                                    46'Dp<--- Document ---->'
+     A                                    67'<-------- P r o d u c t -------->'
+     A                                   136'<- Sales Inv. ->'
+     A                                   152'<-------- Document -------->'
+     A                                   180'<--- Receipt --->'
+     A          R HDG61                     SPACEB(1)
+     A*                                    1'Type'
+     A*                                   10'Description'
+     A                                     4'Code'
+     A                                    15'Customer Name'
+     A                                    39'Date'
+     A                                    46'Cd Cde       No.'
+     A                                    71'Code         Name'
+     A                                   103'Engine'
+     A                                   120'Chassis No.'
+     A                                   136'   Date    No.'
+     A                                   156'Amount       Balance    '
+     A                                   180'    Date      No.'
+     A*                                  192'   Doc.Date'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'----------------'
+     A          R DTL11                     SPACEB(1)
+     A*           AM1VTP         3A        2
+     A*           CDEENM        25A        6
+     A            CUSTOM         8A        2
+     A            CM1ENM        25A       11
+     A            IDTAM1         6  0     37EDTWRD('  /  /  ')
+     A            AM1DEP         2A       46
+     A            AM1DCD         3A       49
+     A            AM1DNO        14A       53
+     A            PRDCDE        10A       68
+     A            PRDNAM        20A       79
+     A            ENGCDE        15A      100
+     A            CSSNAM        20A      116
+     A            INVDTE         6  0    137EDTWRD('  /  /  ')
+     A            INVNO          6  0    146EDTWRD('      ')
+     A            AM1AMT         9  2    153EDTWRD(' ,   ,   .  -')
+     A            AM1BAL         9  2    167EDTWRD(' ,   ,   .  -')
+     A            RECDTE         6  0    181EDTWRD('  /  /  ')
+     A            RECNO          6  0    190EDTWRD('      ')
+     A*         R DTL21                     SPACEB(0)
+     A*           TCUST         11  2    165EDTWRD('   ,   ,   .  -')
+     A*         R DTL31                     SPACEB(0)
+     A*           TCUSTP        11  2    181EDTWRD('   ,   ,   .  -')
+     A*         R DTL41                     SPACEB(0)
+     A*           TDOCDT        11  2    193EDTWRD('   ,   ,   .  -')
+     A*         R TOTL11                    SPACEB(1)
+     A*                                  121'Total By Month'
+     A*           TDOCMM        11  2    151EDTWRD('   ,   ,   .  -')
+     A          R TOTL01                    SPACEB(2)
+     A*                                     SPACEA(1)
+     A                                   127'Total/K.B.Type - Invoice Voucher'
+     A            BNREC         11  2    165EDTWRD('   ,   ,   .  -')
+     A          R TOTL11                    SPACEB(2)
+     A*                                     SPACEA(1)
+     A                                   127'               - Advance Receipt'
+     A            BNADV         11  2    165EDTWRD('   ,   ,   .  -')
+     A          R TOTL21                    SPACEB(2)
+     A*                                     SPACEA(1)
+     A                                   128'Grand Total   - Invoice Voucher'
+     A            GTREC         11  2    165EDTWRD('   ,   ,   .  -')
+     A          R TOTL31                    SPACEB(2)
+     A*                                     SPACEA(1)
+     A                                   128'              - Advance Receipt'
+     A            GTADV         11  2    165EDTWRD('   ,   ,   .  -')
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

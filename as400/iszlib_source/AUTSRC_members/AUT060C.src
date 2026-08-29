@@ -1,0 +1,17 @@
+  AUT060C:  PGM       PARM(&STS &OBJNAME) /*  AUT060 CL   */
+            DCLF      FILE(GMKKMSGS) RCDFMT(*ALL)
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            DCL       VAR(&CURRCD) TYPE(*DEC) LEN(10 0)
+            DCL       VAR(&DELRCD) TYPE(*DEC) LEN(10 0)
+  BEGIN:    CHKOBJ    OBJ(AUT060) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('AUT060    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(AUT060)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

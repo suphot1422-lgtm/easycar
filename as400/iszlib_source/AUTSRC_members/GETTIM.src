@@ -1,0 +1,121 @@
+     H DFTNAME(GETTIM)
+     F****************************************************************
+     F*       Written By     -  PHATTHARA W.                         *
+     F****************************************************************
+     D*
+     D                 DS                  INZ
+     D  WTMEIN                 1      4  2
+     D  DCHHIN                 1      2  0
+     D  DCMMIN                 3      4  0
+     D*
+     D  WTMEOT                 6      9  2
+     D  DCHHOT                 6      7  0
+     D  DCMMOT                 8      9  0
+     D*
+     D  WHOURS                10     14  2
+     D  DCHH                  10     12  0
+     D  DCMM                  13     14  0
+     C*************************************************************
+     C*            P a r a m e t e r     L i s t                  *
+     C*************************************************************
+     C     *ENTRY        PLIST
+     C                   PARM                    TIMIN             4 2
+     C                   PARM                    TIMOUT            4 2
+     C                   PARM                    TIMNUM            4 2
+     C                   PARM                    TIMERR            1
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   Z-ADD     *ZEROS        WHOURS
+     C                   Z-ADD     TIMIN         WTMEIN
+     C                   Z-ADD     TIMOUT        WTMEOT
+     C                   MOVEL     *BLANKS       TIMERR
+     C*===========================================================*
+     C** TIME IN = 0  AND TIME OUT = 0                            *
+     C*-----------------------------------------------------------*
+     C     TIMIN         IFEQ      *ZEROS
+     C     TIMOUT        ANDEQ     *ZEROS
+     C                   MOVEL     '*'           TIMERR
+     C                   GOTO      EXTRTN
+     C                   ENDIF
+     C*===========================================================*
+     C** TIME IN = 0                                              *
+     C*-----------------------------------------------------------*
+     C     TIMIN         IFEQ      *ZEROS
+     C     TIMNUM        IFNE      *ZEROS
+     C                   Z-ADD     TIMNUM        WHOURS
+     C     DCHH          MULT      60            SINHH             7 0
+     C     DCMM          ADD       SINHH         SINHH
+     C     DCHHOT        MULT      60            SOTHH             7 0
+     C     DCMMOT        ADD       SOTHH         SOTHH
+     C     SOTHH         IFLE      SINHH
+     C                   ADD       1440          SOTHH
+     C                   ENDIF
+     C     SOTHH         SUB       SINHH         SOTHH
+     C     SOTHH         DIV       60            DCHHIN
+     C                   MVR                     DCMMIN
+     C                   Z-ADD     WTMEIN        TIMIN
+     C                   GOTO      EXTRTN
+     C                   ELSE
+     C                   MOVEL     '*'           TIMERR
+     C                   GOTO      EXTRTN
+     C                   ENDIF
+     C                   ENDIF
+     C*===========================================================*
+     C** TIME OUT = O                                             *
+     C*-----------------------------------------------------------*
+     C     TIMOUT        IFEQ      *ZEROS
+     C     TIMNUM        IFNE      *ZEROS
+     C                   Z-ADD     TIMNUM        WHOURS
+     C     DCHH          ADD       DCHHIN        DCHHOT
+     C     DCMM          ADD       DCMMIN        DCMMOT
+     C     DCMMOT        IFGE      60
+     C     DCMMOT        DIV       60            SAVMNT            2 0
+     C                   MVR                     DCMMOT
+     C                   ENDIF
+     C                   ADD       SAVMNT        DCHHOT
+     C     DCHHOT        IFGE      24
+     C     DCHHOT        SUB       24            DCHHOT
+     C                   ENDIF
+     C                   Z-ADD     WTMEOT        TIMOUT
+     C                   GOTO      EXTRTN
+     C                   ELSE
+     C                   MOVEL     '*'           TIMERR
+     C                   GOTO      EXTRTN
+     C                   ENDIF
+     C                   ENDIF
+     C*===========================================================*
+     C** (TIME IN NOT 0) AND (TIME OUT NOT 0)                     *
+     C*-----------------------------------------------------------*
+     C     DCHHOT        IFGT      DCHHIN
+     C     DCMMOT        IFLT      DCMMIN
+     C                   ADD       60            DCMMOT
+     C                   SUB       1             DCHHOT
+     C                   ENDIF
+     C     DCHHOT        SUB       DCHHIN        DCHH
+     C     DCMMOT        SUB       DCMMIN        DCMM
+     C                   ENDIF
+     C     DCHHOT        IFLT      DCHHIN
+     C                   Z-ADD     24            WHHCHK            2 0
+     C     DCMMIN        IFGT      *ZERO
+     C                   SUB       1             WHHCHK
+     C     60            SUB       DCMMIN        DCMM
+     C                   ENDIF
+     C     WHHCHK        SUB       DCHHIN        DCHH
+     C                   ADD       DCHHOT        DCHH
+     C                   ADD       DCMMOT        DCMM
+     C                   ENDIF
+     C     DCHHOT        IFEQ      DCHHIN
+     C     DCHHOT        SUB       DCHHIN        DCHH
+     C     DCMMOT        SUB       DCMMIN        DCMM
+     C                   ENDIF
+     C     DCMM          IFGE      60
+     C                   ADD       1             DCHH
+     C                   SUB       60            DCMM
+     C                   ENDIF
+     C                   Z-ADD     WHOURS        TIMNUM
+     C     EXTRTN        TAG
+     C                   SETON                                        LR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

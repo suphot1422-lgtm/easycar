@@ -1,0 +1,145 @@
+     H DFTNAME(GLR140)
+     FGSKBYY    IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FGLR140P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PFXBYY                 1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  BYYACC                 1     10
+     D  AGPBYY                 1      1
+     D  LINE                   2      2
+     D  ASGBYY                 3      3
+     D  LINE1                  4      4
+     D  ATPBYY                 5      6
+     D  LINE2                  7      7
+     D  ARNBYY                 8     10
+     D*
+     D  BYYPFX                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     I*
+     IRBYY          01
+     I                                          CMPBYY        L5
+     I                                          AGPBYY        L4
+     I                                          ASGBYY        L3
+     I                                          ATPBYY        L2
+     I                                          ARNBYY        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L5
+     COR 70
+     COR 81'1'           IFEQ      '1'
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPBYY        KCMP
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C*
+     C                   SETOFF                                       7081
+     C                   Z-ADD     08            CURLIN            2 0
+     C                   END
+     C**
+     C                   MOVE      '-'           LINE
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      '-'           LINE4
+     C*
+     C  NL1              MOVE      *BLANKS       BYYACC
+     C*
+     C                   MOVE      PFX01         PFX04
+     C                   MOVE      PFX02         PFX05
+     C                   MOVE      PFX03         PFX06
+     C*
+     C                   Z-ADD     A01BYY        TATBYY
+     C     TATBYY        ADD       A02BYY        TATBYY
+     C     TATBYY        ADD       A03BYY        TATBYY
+     C     TATBYY        ADD       A04BYY        TATBYY
+     C     TATBYY        ADD       A05BYY        TATBYY
+     C     TATBYY        ADD       A06BYY        TATBYY
+     C     TATBYY        ADD       A07BYY        TATBYY
+     C     TATBYY        ADD       A08BYY        TATBYY
+     C     TATBYY        ADD       A09BYY        TATBYY
+     C     TATBYY        ADD       A10BYY        TATBYY
+     C     TATBYY        ADD       A11BYY        TATBYY
+     C     TATBYY        ADD       A12BYY        TATBYY
+     C*
+     C     T01BYY        ADD       A01BYY        T01BYY            9 0
+     C     T02BYY        ADD       A02BYY        T02BYY            9 0
+     C     T03BYY        ADD       A03BYY        T03BYY            9 0
+     C     T04BYY        ADD       A04BYY        T04BYY            9 0
+     C     T05BYY        ADD       A05BYY        T05BYY            9 0
+     C     T06BYY        ADD       A06BYY        T06BYY            9 0
+     C     T07BYY        ADD       A07BYY        T07BYY            9 0
+     C     T08BYY        ADD       A08BYY        T08BYY            9 0
+     C     T09BYY        ADD       A09BYY        T09BYY            9 0
+     C     T10BYY        ADD       A10BYY        T10BYY            9 0
+     C     T11BYY        ADD       A11BYY        T11BYY            9 0
+     C     T12BYY        ADD       A12BYY        T12BYY            9 0
+     C*
+     C                   WRITE     DTL1
+     C                   WRITE     DTL2
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      75
+     C                   WRITE     TOT1
+     C                   SETON                                        70
+     C                   END
+     C**
+     CLR                 Z-ADD     T01BYY        A01BYY
+     CLR                 Z-ADD     T02BYY        A02BYY
+     CLR                 Z-ADD     T03BYY        A03BYY
+     CLR                 Z-ADD     T04BYY        A04BYY
+     CLR                 Z-ADD     T05BYY        A05BYY
+     CLR                 Z-ADD     T06BYY        A06BYY
+     CLR                 Z-ADD     T07BYY        A07BYY
+     CLR                 Z-ADD     T08BYY        A08BYY
+     CLR                 Z-ADD     T09BYY        A09BYY
+     CLR                 Z-ADD     T10BYY        A10BYY
+     CLR                 Z-ADD     T11BYY        A11BYY
+     CLR                 Z-ADD     T12BYY        A12BYY
+     C*
+     CLR                 Z-ADD     A01BYY        TATBYY
+     CLR   TATBYY        ADD       A02BYY        TATBYY
+     CLR   TATBYY        ADD       A03BYY        TATBYY
+     CLR   TATBYY        ADD       A04BYY        TATBYY
+     CLR   TATBYY        ADD       A05BYY        TATBYY
+     CLR   TATBYY        ADD       A06BYY        TATBYY
+     CLR   TATBYY        ADD       A07BYY        TATBYY
+     CLR   TATBYY        ADD       A08BYY        TATBYY
+     CLR   TATBYY        ADD       A09BYY        TATBYY
+     CLR   TATBYY        ADD       A10BYY        TATBYY
+     CLR   TATBYY        ADD       A11BYY        TATBYY
+     CLR   TATBYY        ADD       A12BYY        TATBYY
+     CLR                 MOVEL     *BLANKS       BYYACC
+     CLR                 MOVEL     'TOTAL   '    BYYACC
+     CLR                 MOVEL     *BLANKS       BYYPFX
+     CLR                 WRITE     HDG7
+     CLR                 WRITE     DTL1
+     CLR                 WRITE     DTL2
+     C*
+     CLR                 WRITE     TOT1
+     CLR                 WRITE     TOTLR

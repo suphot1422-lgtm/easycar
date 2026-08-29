@@ -1,0 +1,14 @@
+  SAQ110C:  PGM       PARM(&STS &OBJNAME) /*  SAQ110 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(SAQ110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SAQ110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(SAQ110)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

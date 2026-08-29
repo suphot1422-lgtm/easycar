@@ -1,0 +1,5 @@
+  SRLNBR:    PGM  PARM(&SRLNBR)  /*  GET SERIAL NUMBER */
+             DCL  &SRLNBR     *CHAR     LEN(08)
+  BEGIN:
+             QSYS/RTVSYSVAL SYSVAL(QSRLNBR) RTNVAR(&SRLNBR)
+  FINAL:     ENDPGM              /* END OF CL-PROGRAM  */

@@ -1,0 +1,48 @@
+     H                                                                    TEST6
+     FBIKAM4  IP  E           K        DISK
+     FBIKOM5  IF  E           K        DISK
+     FBIKAM1  UF  E           K        DISK
+     C           YARAM4    IFEQ 05
+     C           SQEAM4    ANDEQ*ZEROS
+     C           KOM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C           KAM1      KLIST
+     C                     KFLD           KYARA1  20
+     C                     KFLD           KCMPA1  2
+     C                     KFLD           KBRNA1  2
+     C                     KFLD           KDCDA1  3
+     C                     KFLD           KORDA1 30
+     C                     KFLD           KSEQA1  30
+     C                     Z-ADDYARAM4    KYAR
+     C                     MOVELCMPAM4    KCMP
+     C                     MOVELBRNAM4    KBRN
+     C                     MOVELDCDAM4    KDCD
+     C                     Z-ADDDNOAM4    KDNO
+     C                     Z-ADD*ZEROS    KSEQ
+     C                     SETOF                     51
+     C           KOM5      CHAINROM5                 5151
+     C           *IN51     IFEQ '0'                        <----+
+     C                     MOVELAPDOM5    KYARA1                |
+     C                     MOVE CMPOM5    KCMPA1                |
+     C                     MOVE BRNOM5    KBRNA1                |
+     C                     MOVEL'115'     KDCDA1                |
+     C                     MOVEL*BLANKS   KORDA1                |
+     C                     MOVELAPNOM5    KORDA1                |
+     C                     Z-ADD*ZEROS    KSEQA1                |
+     C           KAM1      CHAINRAM1                 52         |
+     C           *IN52     IFEQ '0'                        <--+ |
+     C           STPOM5    ANDEQ'S'                           | |
+     C           AMTAM1    COMP ACYAM1                   21   | |
+     C           AMTAM1    COMP BCYAM1                   22   | |
+     C           AMTAM1    COMP BALAM1                   23   | |
+     C                     Z-ADDAMTAM4    AMTAM1              | |
+     C   21                Z-ADDAMTAM1    ACYAM1              | |
+     C   22                Z-ADDAMTAM1    BCYAM1              | |
+     C   23                Z-ADDAMTAM1    BALAM1              | |
+     C                     END                             <--+ |
+     C                     END                             <----+

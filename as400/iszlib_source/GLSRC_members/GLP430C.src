@@ -1,0 +1,37 @@
+  GLP430C:  PGM       PARM(&STS &OBJNAME) /*  GLP430 CL   */
+            DCLF      FILE(GLP430S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)  TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&COMP)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&LYEAR) TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(GLP430) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLP430    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLP43001)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&COMP)
+            CHGDTAARA DTAARA(*LDA (3 4)) VALUE(&LYEAR)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /* */
+                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
+                      CHGVAR   VAR(&STS)      VALUE('0')
+                      CALL     (GLP431)
+                      MONMSG   MSGID(CPF0000)
+                      DLTOVR   FILE(GSKTYY)
+  /* */
+                      OVRDBF   FILE(GSKTYY51) SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
+                      CHGVAR   VAR(&STS)      VALUE('0')
+             OPNQRYF FILE((GSKTYY51)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &LYEAR || ' *AND CMPTYY *EQ ' ||     +
+                      '"' || &COMP || '"' ) KEYFLD(*FILE)
+            CALL      GLP430
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKTYY51)
+                      DLTOVR   FILE(GSKTYY51 GSKAC1 GSKTYY)
+        EXIT:  ENDPGM

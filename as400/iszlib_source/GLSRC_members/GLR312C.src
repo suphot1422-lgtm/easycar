@@ -1,0 +1,2116 @@
+  GLR312C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR312S)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFBN#)   TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&ACCOUNT) TYPE(*CHAR) LEN(7)
+            DCL       VAR(&CUST)    TYPE(*CHAR) LEN(7)
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&AGP@)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&ASG@)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&ATP@)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&ARN@)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&CUST#)   TYPE(*CHAR) LEN(7)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(GLR314)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR314    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR31201)
+            CHGDTAARA DTAARA(*LDA (1  7)) VALUE(&ACCOUNT)
+            CHGVAR    VAR(&AGP@) VALUE(%SST(&ACCOUNT 1  1))
+            CHGVAR    VAR(&ASG@) VALUE(%SST(&ACCOUNT 2  1))
+            CHGVAR    VAR(&ATP@) VALUE(%SST(&ACCOUNT 3  2))
+            CHGVAR    VAR(&ARN@) VALUE(%SST(&ACCOUNT 5  3))
+            CHGDTAARA DTAARA(*LDA (8  9))  VALUE(&PERIOD)
+            CHGDTAARA DTAARA(*LDA (10 11)) VALUE(&YEAR)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &STDT (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDDT (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA DTAARA(*LDA (12 13)) VALUE(&PFBN#)
+            CHGDTAARA DTAARA(*LDA (14 20)) VALUE(&CUST#)
+            CHGDTAARA DTAARA(*LDA (21 22)) VALUE(&COMP)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF  FILE((GSKGMM77)) OPTION(*ALL)                +
+                             QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                             *AND    PRDGMM *EQ ' || &PERIOD              +
+                             || ' *AND PFXGMM *EQ ' ||                    +
+                             '"' || &PFX# || '"')                         +
+                             KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || '  *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            ENDDO
+           /*  */
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+                ENDDO
+                /*  */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *EQ ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                            KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND  AGPGMM *EQ ' || '"' || &AGP@ +
+                          || '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND  AGPGMM *EQ ' || '"' || &AGP@ +
+                          || '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND  AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+                ENDDO
+                /* */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *EQ ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                    KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+                ENDDO
+                /*  */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                     +
+                             '"' || &PFX# || '"')                          +
+                    KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN310
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                ENDDO
+  RUN310:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GLR314
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GSKGMM77)
+                DLTOVR   FILE(GSKGMM77 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT
+      ENDDO
+      /*    */
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                OPNQRYF  FILE((GSKGMM77)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                  +
+                             '"' || &PFX# || '"')                       +
+                         KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+            ENDDO
+           /*   */
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GSKGMM77)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                       OPNQRYF  FILE((GSKGMM77)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *EQ ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                           KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+                ENDDO
+          /*   */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            ENDDO
+                ENDDO
+                /*   */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                ENDDO
+                ENDDO
+                /*   */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                      KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                ENDDO
+  RUN312:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR314
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM77)
+                    DLTOVR   FILE(GSKGMM77 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT
+           ENDDO
+           GOTO     EXIT
+      ENDDO
+      ENDDO
+      /*     */
+      IF    COND(&PFX#  = '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || '           *AND    +
+                          PRDGMM *EQ ' || &PERIOD) KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT) +
+                          KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT) +
+                          KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT) +
+                          KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            ENDDO
+            /*   */
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                            KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+                ENDDO
+            /*    */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *EQ ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"')     +
+                            KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+                ENDDO
+             /*   */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *EQ ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"')     +
+                    KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+                ENDDO
+             /*   */
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                    KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                ENDDO
+  RUN314:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GLR314
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GSKGMM77)
+                DLTOVR   FILE(GSKGMM77 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT
+      ENDDO
+     /*    */
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GSKGMM77)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                OPNQRYF  FILE((GSKGMM77)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                         KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            ENDDO
+            /*   */
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GSKGMM77)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                       OPNQRYF  FILE((GSKGMM77)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *EQ ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')     +
+                           KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+                ENDDO
+         /*    */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+                ENDDO
+         /*    */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+                ENDDO
+          /*    */
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM77)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                      KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM77)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                ENDDO
+  RUN315:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR314
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM77)
+                    DLTOVR   FILE(GSKGMM77 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT
+           ENDDO
+           GOTO     EXIT
+      ENDDO
+      ENDDO
+  ENDDO
+  /* */
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *EQ ' || &PERIOD    +
+                             || ' *AND PFXGMM *EQ ' ||           +
+                             '"' || &PFX# || '"')                +
+                              KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND PFXGMM *EQ ' || '"' || &PFX# || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+                ENDDO
+            /*   */
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                              KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+                  ENDDO
+              /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *EQ ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+                  ENDDO
+             /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *EQ ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+                  ENDDO
+                  /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                              KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN311
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                  ENDDO
+  RUN311:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR315
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM78)
+                    DLTOVR   FILE(GSKGMM78 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT
+           ENDDO
+           /*    */
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                             KEYFLD(*FILE)
+                     GOTO     RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN313
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND PFXGMM *EQ ' || '"' || +
+                          &PFX# || '"') KEYFLD(*FILE)
+                     GOTO     RUN313
+            ENDDO
+            ENDDO
+                ENDDO
+            /*   */
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *EQ ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'   +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                             KEYFLD(*FILE)
+                    GOTO     RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO     RUN313
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO     RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO     RUN313
+            ENDDO
+            ENDDO
+                 ENDDO
+            /*   */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"' || ' *AND PFXGMM +
+                          *EQ ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            ENDDO
+                 ENDDO
+              /*   */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND PFXGMM *EQ +
+                          ' || '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            ENDDO
+                 ENDDO
+                 /*   */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+                    GOTO      RUN313
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND PFXGMM *EQ ' || +
+                          '"' || &PFX# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                 ENDDO
+  RUN313:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GLR315
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GSKGMM78)
+                      DLTOVR  FILE(GSKGMM78 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+      IF    COND(&PFX# = '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *EQ ' || &PERIOD) +
+                              KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT) +
+                          KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT) +
+                          KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT) +
+                          KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+                ENDDO
+           /*  */
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *EQ '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                              KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT +
+                          || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND ACCGMM *EQ ' || '"' || &ACCOUNT || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+                  ENDDO
+              /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *EQ ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"' || ' *AND ATPGMM *EQ ' || +
+                          '"' || &ATP@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+                  ENDDO
+           /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *EQ ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"' || ' *AND ASGGMM *EQ ' || '"' || +
+                          &ASG@ || '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+                  ENDDO
+            /*   */
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                     OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                              KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN316
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND AGPGMM *EQ ' || '"' || &AGP@ || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                  ENDDO
+  RUN316:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR315
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM78)
+                    DLTOVR   FILE(GSKGMM78 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT
+           ENDDO
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *EQ ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                             KEYFLD(*FILE)
+                     GOTO     RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN317
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"') KEYFLD(*FILE)
+                     GOTO     RUN317
+            ENDDO
+            ENDDO
+                ENDDO
+            /*   */
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM78)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                    OPNQRYF  FILE((GSKGMM78)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *EQ ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')  +
+                             KEYFLD(*FILE)
+                    GOTO     RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO     RUN317
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO     RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND ACCGMM *EQ ' || '"' || +
+                          &ACCOUNT || '"') KEYFLD(*FILE)
+                    GOTO     RUN317
+            ENDDO
+            ENDDO
+                 ENDDO
+            /*   */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"' )         +
+                              KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"' || ' *AND ATPGMM *EQ +
+                          ' || '"' || &ATP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+                 ENDDO
+           /*   */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"' || ' *AND ASGGMM *EQ ' || +
+                          '"' || &ASG@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+                 ENDDO
+             /*    */
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+            IF      COND(&STDT = '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+                      OPNQRYF FILE((GSKGMM78)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *EQ ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                              KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *LE ' || &EDDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+            IF      COND(&STDT *NE '      ') THEN(DO)
+            IF      COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND PRDGMM *EQ ' || +
+                          &PERIOD || ' *AND DDTGMM *GE ' || &STDT +
+                          || ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            IF      COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((GSKGMM78)) OPTION(*ALL) QRYSLT('YARGMM +
+                          *EQ ' || &YEAR || ' *AND DDTGMM *GE ' || +
+                          &STDT || ' *AND DDTGMM *LE ' || &EDDT || +
+                          ' *AND CMPGMM *EQ ' || '"' || &COMP || +
+                          '"' || ' *AND AGPGMM *EQ ' || '"' || +
+                          &AGP@ || '"') KEYFLD(*FILE)
+                    GOTO      RUN317
+            ENDDO
+            ENDDO
+                 ENDDO
+  RUN317:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GLR315
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GSKGMM78)
+                      DLTOVR  FILE(GSKGMM78 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+  ENDDO
+  EXIT:  ENDPGM

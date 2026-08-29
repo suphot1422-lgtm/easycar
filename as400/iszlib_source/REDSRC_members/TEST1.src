@@ -1,0 +1,16 @@
+     H                                                                    TEST1
+     FBIKYM5  UP  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARYM5    IFEQ 17                         <--+
+     C           CMPYM5    ANDEQ'99'                          |
+     C           BRNYM5    ANDEQ'01'                          |
+     C           DCDYM5    ANDEQ'175'                         |
+     C                     MOVEL'Y'       PRTYM5              |
+     C                     MOVEL'U'       PRCYM5              |
+     C                     MOVEL'U'       CQPYM5              |
+     C                     MOVEL'O'       CQSYM5              |
+     C                     Z-ADD*ZEROS    DDTYM5              |
+     C                     UPDATRYM5                          |
+     C                     END                             <--+

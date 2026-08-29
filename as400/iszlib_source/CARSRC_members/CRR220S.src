@@ -1,0 +1,91 @@
+     A*%%TS  SD  20230129  161032  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R CRR22001
+     A*%%TS  SD  20230129  161032  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 19' Listing Daily Received Transactio-
+     A                                      n For Auditing '
+     A                                      DSPATR(RI)
+     A                                  1 74'CRR220'
+     A                                      DSPATR(HI)
+     A                                  3 12'Enter'
+     A                                      DSPATR(HI)
+     A                                  3 19'Company Code'
+     A            CMP#           2A  B  3 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 19'Branch Code'
+     A            BRN#           2A  B  4 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A                                  5 45'-'
+     A            TDD#           6A  B  5 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOD#           6A  B  5 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 19'Transaction Date'
+     A                                  5 55'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 22 19'Report Type'
+     A            REPORT         1A  B 22 43VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22 47'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 22 60'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23 15'- Listing Daily Received Transacti-
+     A                                      on For Auditing'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 23 65' '
+     A                                  7 19'Received By'
+     A            SELECT         1A  B  7 43DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 47'( 1 - Deposit )'
+     A                                      DSPATR(HI)
+     A                                  8 47'( 2 - Cancel )'
+     A                                      DSPATR(HI)
+     A                                 12 19'Received Type'
+     A            TYP#           2A  B 12 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 47'( 01 - ๏ฉ็ยซูฉ )'
+     A                                      DSPATR(HI)
+     A                                 13 47'( 02 - ๏ฉ็ยปๅาย� )'
+     A                                      DSPATR(HI)
+     A                                 14 47'( 03 - ฅ๘ๅฤฮใกไยสไฬ )'
+     A                                      DSPATR(HI)
+     A                                 15 47'( 04 - ฅ๘ๅภใ๏ร้ฬย )'
+     A                                      DSPATR(HI)
+     A                                 16 47'( 05 - ฅ๘ๅฉาป๐ฮก )'
+     A                                      DSPATR(HI)
+     A                                 20 47'( Blank - All )'
+     A                                      DSPATR(HI)
+     A                                  6 19'Customer Code'
+     A            FCUS           7A  B  6 37DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 45'-'
+     A            TCUS           7A  B  6 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 55'( Blank - All )'
+     A                                      DSPATR(HI)
+     A                                 19 47'( XX - ๒ึ๘ฮืไึภ้๘ผ๙ูฉกๅฮ )'
+     A                                      DSPATR(HI)
+     A                                  9 47'( 3 - ฟูยซูฉยๆููกซๅกฮใรร )'
+     A                                      DSPATR(HI)
+     A                                 10 47'( 4 - ๏ูกึๅฮฤฮใ๏สภ๒รกๆกไรสๅี้ )'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                 18 47'( 98 - ฅ๘ๅฤ๙ๅฬ๐ปฉ )'
+     A                                      DSPATR(HI)
+     A                                 17 47'( 27 - ฅ๘ๅะ๙ๅฉฮฟ )'
+     A                                      DSPATR(HI)

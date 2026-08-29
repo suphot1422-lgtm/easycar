@@ -1,0 +1,18 @@
+/**** ------------------------------------------------------ ***/
+/**** GLM310 : MAINTAIN BALANCE FORWARD FOR FIXED ASSET      ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLM310C:  PGM       PARM(&STS &OBJNAME) /*  GLM310 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLM310) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM310    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(GLM310)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

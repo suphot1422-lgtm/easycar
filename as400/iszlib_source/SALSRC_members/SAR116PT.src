@@ -1,0 +1,151 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR116'
+     A                                    83'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   194PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    73'Listing Daily Sales By Product & -
+     A                                      Total Admin.Cost'
+     A                                   179'Proc.Date'
+     A                                   190DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    83'For Month Of'
+     A            YAR#           4  0     97EDTWRD('  /  ')
+     A                                   103'-'
+     A            TYAR#          4  0    105EDTWRD('  /  ')
+     A                                   179'Time'
+     A                                   190TIME
+     A                                      SPACEA(001)
+     A                                     1'Company'
+     A            CMPSM3    R             10
+     A            CMPTNM        30   O    14
+     A                                    46'Branch '
+     A            BRNSM3    R             54
+     A            BRNTNM        30   O    58
+     A                                    91
+     A                                      'Department'
+     A            DEP#           2       103
+     A            DEPTNM        30   O   107
+     A                                      SPACEA(001)
+     A                                     1'<---- Prod.Code ---->'
+     A*                                   67'<- Unit Name ->      '
+     A                                    84' U.Name<--- Document ---> '
+     A                                   128'<-------------------- Cost Amount -
+     A                                      --------------------->'
+     A                                      SPACEA(001)
+     A                                     1'                 '
+     A                                    26'Product Name'
+     A                                    50'Engine No.'
+     A                                    68'Chassis No.'
+     A                                    87'#1      No. '
+     A                                   102'Date'
+     A                                   109'Qty'
+     A                                   116'Sales Amt.'
+     A                                   129'Vehicle Amt.'
+     A                                   146'Other Amt.'
+     A                                   159'Free Amt.'
+     A                                   172'Total Amt.'
+     A                                   185'Margin Amt.'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(001)
+     A          R TDTL
+     A            PRD@          20   O     1
+     A            PRDTNM        25   O    22
+     A            STYSM3        15A  O    48
+     A            SERSM3    R        O    64
+     A            UTQTY1         7   O    85
+     A            DNOSM3    R        O    93
+     A            SHPDTE         6  0O   100EDTWRD('  /  /  ')
+     A            QTY1           3  0O   109EDTWRD('   -')
+     A            AMT           11  2O   113EDTWRD('   ,   ,   .  -')
+     A            AMT1          11  2O   128EDTWRD('   ,   ,   .  -')
+     A            AMT2          11  2O   143EDTWRD('   ,   ,   .  -')
+     A            AMT3           8  2O   158EDTWRD('   ,   .  -')
+     A            TAMT          11  2O   169EDTWRD('   ,   ,   .  -')
+     A            VAMT          11  2O   184EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R TDTL1
+     A            STYSM3        15A  O    48
+     A            SERSM3    R        O    64
+     A            UTQTY1         7   O    85
+     A            DNOSM3    R        O    93
+     A            SHPDTE         6  0O   100EDTWRD('  /  /  ')
+     A            QTY1           3  0O   109EDTWRD('   -')
+     A            AMT           11  2O   113EDTWRD('   ,   ,   .  -')
+     A            AMT1          11  2O   128EDTWRD('   ,   ,   .  -')
+     A            AMT2          11  2O   143EDTWRD('   ,   ,   .  -')
+     A            AMT3           8  2O   158EDTWRD('   ,   .  -')
+     A            TAMT          11  2O   169EDTWRD('   ,   ,   .  -')
+     A            VAMT          11  2O   184EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R TTOT
+     A                                   104'-----------------------------------
+     A                                      ------------------------------------
+     A                                      --------------------------'
+     A                                      SPACEA(001)
+     A                                    64'Total By Product'
+     A            SERCDE        20   O    82
+     A            GRAQT1         6  0O   105EDTWRD('   ,   -')
+     A            GRAAT         11  2O   113EDTWRD('   ,   ,   .  -')
+     A            GRAAT1        11  2O   128EDTWRD('   ,   ,   .  -')
+     A            GRAAT2        11  2O   143EDTWRD('   ,   ,   .  -')
+     A            GRAAT3         8  2O   158EDTWRD('   ,   .  -')
+     A            GRATAT        11  2O   169EDTWRD('   ,   ,   .  -')
+     A            GRAVAT        11  2O   184EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   104'==================================-
+     A                                      ===================================-
+     A                                      =========================='
+     A                                      SPACEA(001)
+     A          R TTBN
+     A                                   104'-----------------------------------
+     A                                      ------------------------------------
+     A                                      --------------------------'
+     A                                      SPACEA(001)
+     A                                    64'Total By Branch'
+     A            BRNCDE         2   O    82
+     A            GBAQT1         6  0O   105EDTWRD('   ,   -')
+     A            GBAAT         11  2O   113EDTWRD('   ,   ,   .  -')
+     A            GBAAT1        11  2O   128EDTWRD('   ,   ,   .  -')
+     A            GBAAT2        11  2O   143EDTWRD('   ,   ,   .  -')
+     A            GBAAT3         8  2O   158EDTWRD('   ,   .  -')
+     A            GBATAT        11  2O   169EDTWRD('   ,   ,   .  -')
+     A            GBAVAT        11  2O   184EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   104'==================================-
+     A                                      ===================================-
+     A                                      =========================='
+     A                                      SPACEA(001)
+     A          R TTCM
+     A                                    64'Total By Company'
+     A            CMPCDE         2   O    82
+     A            GCAQT1         6  0O   105EDTWRD('   ,   -')
+     A            GCAAT         11  2O   113EDTWRD('   ,   ,   .  -')
+     A            GCAAT1        11  2O   128EDTWRD('   ,   ,   .  -')
+     A            GCAAT2        11  2O   143EDTWRD('   ,   ,   .  -')
+     A            GCAAT3         8  2O   158EDTWRD('   ,   .  -')
+     A            GCATAT        11  2O   169EDTWRD('   ,   ,   .  -')
+     A            GCAVAT        11  2O   184EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A                                   104'==================================-
+     A                                      ===================================-
+     A                                      =========================='
+     A                                      SPACEA(001)
+     A          R TEND
+     A                                      SPACEA(002)
+     A                                     1'*** End Of Report'

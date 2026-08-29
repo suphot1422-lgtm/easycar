@@ -1,0 +1,11 @@
+     H                                                                    TEST3
+     FBIKPV191UP  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           VAMPV1    IFNE *ZEROS                     <--+
+     C                     MOVEL'Y'       VATPV1              |
+     C                     ELSE                              *+
+     C                     MOVEL'N'       VATPV1              |
+     C                     END                             <--+
+     C                     UPDATRPV1

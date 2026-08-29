@@ -1,0 +1,365 @@
+     A*%%TS  SD  20041206  140316  SUPHOT      REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R SCRN00
+     A*%%TS  SD  20041206  140213  SUPHOT      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Online Process Clear Cheque '
+     A                                      DSPATR(RI)
+     A                                  1 74'ARM220'
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter -'
+     A                                      DSPATR(HI)
+     A                                  9 26'Company Code'
+     A            CIDC#0    R        B  9 40REFFLD(CIDCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TNMC@0    R        O  9 44REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 11 26'Branch Code'
+     A            BRN#           2A  B 11 40
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            BRNTNM        30A  O 11 44DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process'
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN01
+     A*%%TS  SD  20041206  025444  SUPHOT      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  3  2'Company'
+     A            CIDC#0    R        O  3 11REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  3 15REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 10 15'Enter -'
+     A                                      DSPATR(HI)
+     A                                 10 23'Clear Date (dmy)       '
+     A            S#DMY     R        B 10 48REFFLD(IDTRT2 GMKKREF)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                 23 33'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 39'Return To Company Code'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                  4  2'Branch'
+     A            BRN#           2   O  4 11DSPATR(HI)
+     A            BRNTNM        30   O  4 15DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  20001005  170013  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(20)
+     A                                      CF01(01 'CHANGE CHEQUE')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  5  2'Clear Date'
+     A            S#DMY     R        O  5 16REFFLD(IDTRT2 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                  7 16'Cheque Date (dmy) .....'
+     A            SCQ#D1    R        B  7 41REFFLD(CDTAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                  8 16'Pay-In type ...........'
+     A            SPI#1     R        B  8 48REFFLD(PAYAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  8 51'(L-Local,U-Upcountry)'
+     A                                      DSPATR(HI)
+     A                                  9 16'Bank Code .............'
+     A            SBK#1     R        B  9 46REFFLD(BNKAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            SBK#N1    R        O  9 51REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 10 16'Cheque No. ............'
+     A            SNO#1     R        B 10 41REFFLD(NTEAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 21  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 21  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 21 17'Accept And Continue To Process'
+     A                                 22 12'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Change Cheque Information'
+     A                                 23 33'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 39'Return To Select New Option'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A*%%TS  SD  20040827  161033  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      OVERLAY
+     A                                      CLRL(18)
+     A                                      CF12(12 'RETURN')
+     A                                  7  6'Enter  '
+     A                                      DSPATR(HI)
+     A                                  7 16'Cheque Date (dmy)'
+     A            SCQ#D1    R        O  7 41REFFLD(CDTAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  8 16'Pay-In Type'
+     A            SPI#1     R        O  8 48REFFLD(PAYAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8 51'(L-Local,U-Upcountry)'
+     A                                      DSPATR(HI)
+     A                                  9 16'Bank Code'
+     A            SBK#1     R        O  9 46REFFLD(BNKAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            SBK#N1    R        O  9 51REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 10 16'Cheque No.'
+     A            SNO#1     R        O 10 41REFFLD(NTEAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 12 16'Note Type'
+     A            SNT#1     R        O 12 48REFFLD(NTYAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 12 51'(3-Cheque/Draft,4-Other)'
+     A                                      DSPATR(HI)
+     A                                 13 16'Cheque Amount'
+     A            SAM#1     R        O 13 35REFFLD(AMTAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            SVN#1     R        O 15 42REFFLD(CNOAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            SVN#NM        30A  O 15 51DSPATR(HI)
+     A                                 16 16'Payment Date'
+     A            SPM#D     R        O 16 41REFFLD(IDTAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                 17 16'Payment Voucher'
+     A            SVC#1     R        O 17 43REFFLD(DNOAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 15  6'Pay From  Customer No.'
+     A          R SCRN04
+     A*%%TS  SD  20001005  170013  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(18)
+     A                                      CF12(12 'RETURN')
+     A                                  7 16'Cheque Date (dmy)'
+     A            SCQ#D1    R        O  7 41REFFLD(CDTAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  8 16'Pay-In Type'
+     A            SPI#1     R        O  8 48REFFLD(PAYAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  8 51'(L-Local,U-Upcountry)'
+     A                                      DSPATR(HI)
+     A                                  9 16'Bank Code'
+     A            SBK#1     R        O  9 46REFFLD(BNKAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            SBK#N1    R        O  9 51REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 10 16'Cheque No.'
+     A            SNO#1     R        O 10 41REFFLD(NTEAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 13  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 13 16'Cheque Status .........'
+     A            SCQ#S2    R        B 13 48REFFLD(CQSAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 13 51'(E-EX,O-Onhand,P-Payin,H-Hold)'
+     A                                      DSPATR(HI)
+     A                                 14 16'Cheque Date (dmy) .....'
+     A            SCQ#D2    R        B 14 41REFFLD(CDTAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                 15 16'Pay-In Type ...........'
+     A            SPI#2     R        B 15 48REFFLD(PAYAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 15 51'(L-Local,U-Upcountry)'
+     A                                      DSPATR(HI)
+     A                                 16 16'Bank Code .............'
+     A            SBK#2     R        B 16 46REFFLD(BNKAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            SBK#N2    R        O 16 51REFFLD(ENMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 17 16'Cheque No. ............'
+     A            SNO#2     R        B 17 41REFFLD(NTEAM1 GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN05
+     A                                      OVERLAY
+     A                                      CLRL(3)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit INput Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SFLBRN                    SFL
+     A            OPT#           1A  I 14  2
+     A            RRNBRN         2Y 0H
+     A            BRN@           2A  O 14  6DSPATR(HI)
+     A            BRNNAM        30A  O 14 10
+     A          R CTLBRN                    SFLCTL(SFLBRN)
+     A*%%TS  SD  20041206  140316  SUPHOT      REL-V5R3M0  5722-WDS
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Online Process Clear Cheque '
+     A                                      DSPATR(RI)
+     A                                  1 74'ARM220'
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter -'
+     A                                      DSPATR(HI)
+     A                                  9 26'Company Code'
+     A            CIDC#0    R        O  9 40REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TNMC@0    R        O  9 44REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 11 26'Branch Code'
+     A            BRN#           2   O 11 40DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            BRNTNM        30A  O 11 44DSPATR(HI)
+     A                                 12  1'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                 13  1'Sel'
+     A                                      DSPATR(RI)
+     A                                 13 16'Description'
+     A                                      DSPATR(RI)
+     A                                 13 41'Sel'
+     A                                      DSPATR(RI)
+     A                                 13 56'Description'
+     A                                      DSPATR(RI)
+     A                                 13  5'Code'
+     A                                      DSPATR(RI)
+     A                                 13 45'Code'
+     A                                      DSPATR(RI)
+     A          R HLPSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(3)
+     A                                      CF12(12 'Return')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A            CFM#           1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)

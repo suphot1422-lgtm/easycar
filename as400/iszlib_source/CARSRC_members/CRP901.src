@@ -1,0 +1,19 @@
+     H DFTNAME(CRP901)
+     FBIKOM3    UP   E           K DISK
+     FBIKOM576  IF   E           K DISK
+     C     YAROM3        IFGE      15
+     C     DCDOM3        ANDNE     '501'
+     C     SEROM3        ANDNE     *BLANKS
+     C     INVOM3        ANDEQ     *ZEROS
+     C     KOM5          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSER             20
+     C                   MOVEL     CMPOM3        KCMP
+     C                   MOVEL     SEROM3        KSER
+     C     KOM5          CHAIN     ROM5                               51
+     C     *IN51         IFEQ      '0'
+     C                   Z-ADD     ORDOM5        INVOM3
+     C                   Z-ADD     ODTOM5        RDTOM3
+     C                   UPDATE    ROM3
+     C                   END
+     C                   END

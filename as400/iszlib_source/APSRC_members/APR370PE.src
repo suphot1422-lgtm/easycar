@@ -1,0 +1,108 @@
+* ISZLIB/APSRC(APR370PE) — READ ONLY via FTP
+* Lines: 105
+
+     A*  LINE PER PAGE 88, SIZE 193(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR11                     SKIPB(2)
+     A                                     1'System       - Apr370'
+     A            CMPHDR        35A       81
+     A*                                   81'  Rayong Isuzu Sales Co.,Ltd.'
+     A                                   171'Page'
+     A                                   188PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    74'Listing Approved Payment Statement-
+     A                                       By Vendor'
+     A                                   171'Prod.Date'
+     A                                   184DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    81'From Date'
+     A            FDMY#          6  0     92EDTWRD('  /  /  ')
+     A                                   102'-'
+     A            TDMY#          6  0    104EDTWRD('  /  /  ')
+     A                                   171'Time :'
+     A                                   184TIME
+     A                                      SPACEA(1)
+     A                                     1'Company Code'
+     A            CMPRT3    R             16REFFLD(CMPRT3 GMKKREF)
+     A            CMPENM        30A       20
+     A                                    55'Branch Code'
+     A            BRNRT3    R             68
+     A            BRNENM        30A       72
+     A                                      SPACEA(1)
+     A                                     3'Vend.'
+     A                                    50'Dp'
+     A                                    61'<---- Document ----->Purch.'
+     A                                    91'Due'
+     A                                    98'P<--- Cheque --->'
+     A                                   159'<----------- Total By ----------->'
+     A                                      SPACEA(1)
+     A                                     3'Code'
+     A                                    21'Vendor Name'
+     A                                    50'Cd'
+     A                                    55'Date'
+     A                                    62'Cde'
+     A                                    68'No.'
+     A                                    74'Date'
+     A                                    84'No.'
+     A                                    91'Date'
+     A                                    98'T Bank   No.  Tp'
+     A                                   120'Cr-Amt'
+     A                                   135'Dr-Amt'
+     A                                   149'Balance'
+     A                                   161'Department'
+     A                                   181'Vendor'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------'
+     A          R DET11
+     A                                      SPACEB(1)
+     A            VNO@           5         3
+     A            VNOENM        40         9
+     A            DEP@           2        50
+     A            RT3IDT    R             53REFFLD(IDTRT3 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DOCCD$    R             62REFFLD(DCDRT3 GMKKREF)
+     A            DNORT3    R             66REFFLD(DNORT3 GMKKREF)
+     A*           PORT3     R             82REFFLD(PORT3 GMKKREF)
+     A*                                     EDTCDE(4)
+     A            DDTRT3    R             89REFFLD(DDTRT3 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DRRT3         11  2    115EDTCDE(J)
+     A          R DET21
+     A                                      SPACEB(1)
+     A            DOCCD$    R             62REFFLD(DCDRT1 GMKKREF)
+     A            DNORT1    R             66REFFLD(DNORT1 GMKKREF)
+     A            IDTRT1    R             73REFFLD(IDTRT1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DDTRT1    R             89REFFLD(DDTRT1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            PINRT1    R             98REFFLD(PINRT1 GMKKREF)
+     A            BAKRT1    R            100REFFLD(BAKRT1 GMKKREF)
+     A            NOTRT1    R            104REFFLD(NOTRT1 GMKKREF)
+     A            NTYRT1    R            113REFFLD(NTYRT1 GMKKREF)
+     A            DRRT1         11  2    115EDTCDE(2)
+     A            CRRT1         11  2    130EDTCDE(2)
+     A          R TOT11
+     A            BAL@          11  2    145EDTCDE(K)
+     A          R TOT21
+     A            TDEP@         11  2    160EDTCDE(K)
+     A          R TOT31
+     A            TVNO@         13  2    175EDTCDE(K)
+     A          R TOT41                     SPACEB(2)
+     A                                   141'*** Total By Company'
+     A            CMPRT3    R            163REFFLD(CMPRT3 GMKKREF)
+     A            TCMP@         13  2    175EDTCDE(K)
+     A          R TOT51                     SPACEB(2)
+     A                                     1'*** End Of Report'

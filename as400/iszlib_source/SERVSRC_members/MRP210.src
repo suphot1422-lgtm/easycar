@@ -1,0 +1,60 @@
+     H DFTNAME(MRP210)
+     FLCPSDHM2  UP   E           K DISK
+     FLCPSDHMD  IF   E           K DISK
+     F                                     RENAME(LCRSDH10:LCRSDH11)
+     I*
+     C     KLCPSD        KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO             15
+     C                   KFLD                    KSEQ              3 0
+     C****************
+     C* Main Program *
+     C****************
+     C     CJTOTC        IFEQ      *ZEROS
+     C                   EXSR      CALCST
+     C                   Z-ADD     WKTOTC        CJTOTC
+     C                   UPDATE    LCRSDH10
+     C                   END
+     C**********
+     C* CALCST * Old P/O For Change
+     C**********
+     C     CALCST        BEGSR
+     C                   Z-ADD     *ZEROS        WKTOTC           11 2
+     C                   Z-ADD     CJYEAR        KYAR
+     C                   MOVEL     CJDEPT        KDEP
+     C                   MOVEL     CJBRCD        KBRN
+     C                   MOVEL     CJDOCD        KDCD
+     C                   MOVEL     *BLANKS       KDNO
+     C                   MOVEL     CJDNNO        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   SETOFF                                       70
+     C     KLCPSD        SETLL     LCRSDH11
+     C     RD02          TAG
+     C                   READ      LCRSDH11                               70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX02
+     C                   ENDIF
+     C     CDYEAR        IFNE      CJYEAR
+     C                   GOTO      EX02
+     C                   ENDIF
+     C     CDDEPT        IFNE      CJDEPT
+     C                   GOTO      EX02
+     C                   ENDIF
+     C     CDBRCD        IFNE      CJBRCD
+     C                   GOTO      EX02
+     C                   ENDIF
+     C     CDDOCD        IFNE      CJDOCD
+     C                   GOTO      EX02
+     C                   ENDIF
+     C     CDDNNO        IFNE      CJDNNO
+     C                   GOTO      EX02
+     C                   ENDIF
+     C*          CDSATP    IFEQ CJSATP                     <--+
+     C                   ADD       CDTOTC        WKTOTC
+     C*                    ENDIF                           <--+
+     C                   GOTO      RD02
+     C     EX02          TAG
+     C                   ENDSR

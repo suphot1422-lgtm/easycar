@@ -1,0 +1,38 @@
+  FNR320C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNR320S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(FNR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNR320    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&SELECT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&SELECT = '3') THEN(CHGJOB SWS(11000000))
+            IF        COND(&REPORT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR320
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&REPORT *NE ' ') THEN(DO)
+            OVRDBF    FILE(GSKFM254) SHARE(*YES)
+            OVRDBF    FILE(GSKORG)   SHARE(*YES)
+            OVRDBF    FILE(GSKR11)   SHARE(*YES)
+            OVRDBF    FILE(GSKR12)   SHARE(*YES)
+            OVRDBF    FILE(GSKFM0)   SHARE(*YES)
+  OPNQRYF  FILE(GSKFM254) QRYSLT('RCDFM2 *EQ ' *CAT '"' *CAT &REPORT *CAT '"') +
+                      KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR320
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM254)
+                      DLTOVR   FILE(GSKFM254 GSKORG GSKR11 GSKR12 GSKFM0)
+                      ENDDO
+  EXIT:     ENDPGM

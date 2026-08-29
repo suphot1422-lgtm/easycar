@@ -1,0 +1,30 @@
+  ARR410C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ARR410S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  BEGIN:    CHKOBJ    OBJ(ARR410)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR410   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ARR41001)
+            CHGDTAARA  DTAARA(*LDA (1   2)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10)) VALUE(&TDMY#)
+            CHGDTAARA  DTAARA(*LDA (11 16)) VALUE(&IDMY#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+/*     IF  COND((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)   */
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM179) TOFILE(BIKAM179)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            CALL      ARR410
+            DLTOVR    FILE(BIKAM179 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+/*  ENDDO    */
+  EXIT:     ENDPGM

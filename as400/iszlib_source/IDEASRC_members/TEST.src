@@ -1,0 +1,9 @@
+     H                                                                    TEST
+     FBIKPV1  UP  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           ABBPV1    IFEQ 'IDE'                      <--+
+     C                     MOVEL'1'       VTEPV1              |
+     C                     UPDATRPV1                          |
+     C                     END                             <--+

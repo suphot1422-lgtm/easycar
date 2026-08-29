@@ -1,0 +1,18 @@
+* ISZLIB/APSRC(APR999) — READ ONLY via FTP
+* Lines: 15
+
+     H DFTNAME(APR999)
+     FBIKYM192  UP   E           K DISK
+     FBIKVM1    IF   E           K DISK
+     C************
+     C* Main Prg *        Main Program
+     C************
+     C     DCDYM1        IFEQ      '602'
+     C     VTPYM1        ANDEQ     *BLANKS
+     C                   SETOFF                                       51
+     C     VNOYM1        CHAIN     RVM1                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     VTPVM1        VTPYM1
+     C                   UPDATE    RYM1
+     C                   END
+     C                   END

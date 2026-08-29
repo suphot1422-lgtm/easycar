@@ -1,0 +1,92 @@
+     H                                                                    TEST6
+     FBIKNB2  IP  E           K        DISK
+     FIM209421UF  E           K        DISK                      A
+     FIM209422IF  E           K        DISK
+     F            RIM2                              KRENAMERIM21
+     F*
+     I           UDS
+     I                                        1   2 COM
+     I                                        3  10 SER
+     I**
+     I            DS
+     I                                        1   60IDTIM2
+     I                                        1   20IDTYY
+     I                                        3   40IDTMM
+     I                                        5   60IDTDD
+     C           KIM2      KLIST
+     C                     KFLD           KCOM@   2
+     C                     KFLD           KSER@   8
+     C                     KFLD           KDAT@   60
+     C*
+     C           KIM21     KLIST
+     C                     KFLD           KCOM@   2
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@   60
+     C*
+     C                     Z-ADD09        NB1     20
+     C                     Z-ADD1         NB2     40
+     C*
+     C           TAG2      TAG
+     C                     MOVELCOM       KCOM@
+     C                     MOVEL'213'     KDCD@
+     C                     Z-ADDNB2       KDNO@
+     C                     MOVELNB1       KDNO@
+     C                     SETOF                     51
+     C           KIM21     CHAINRIM21                5151  * CHECK VENDOR
+     C  N51                ADD  1         NB2
+     C  N51                GOTO TAG2
+     C   51      NB2       SUB  1         NB2
+     C*
+     C                     MOVELCOM       KCOM@
+     C                     MOVELSER       KSER@
+     C                     Z-ADD*ZEROS    KDAT@
+     C           KIM2      SETLLRIM2
+     C           *IN70     DOWEQ'0'
+     C                     READ RIM2                     70
+     C   70                GOTO EXIT
+     C*
+     C           SERIM2    IFNE SER                        <----+
+     C                     SETON                         70     |
+     C                     GOTO EXIT                            |
+     C                     END                             <----+
+     C**
+     C           ITCIM2    IFNE '9'                        <------+
+     C           DCDIM2    IFNE '213'                      <----+ |
+     C           DNOIM2    IFNE DNO                        <--+ | |
+     C                     Z-ADDDNOIM2    DNO     60          | | |
+     C                     ADD  1         NB2                 | | |
+     C                     END                             <--+ | |
+     C*                                                         | |
+     C                     MOVE '23'      MOVIM2                | |
+     C                     MOVE '213'     DCDIM2                | |
+     C                     Z-ADDNB2       DNOIM2                | |
+     C                     MOVELNB1       DNOIM2                | |
+     C                     SETOF                     051015     ฆ ฆ
+     C                     SETOF                     202531     ฆ ฆ
+     C           IDTDD     COMP 05                     0505     ฆ ฆ
+     C   05                ADD  20        IDTDD                 ฆ ฆ
+     C   05                GOTO END10                           ฆ ฆ
+     C           IDTDD     COMP 10                     1010     ฆ ฆ
+     C   10                ADD  16        IDTDD                 ฆ ฆ
+     C   10                GOTO END10                           ฆ ฆ
+     C           IDTDD     COMP 15                     1515     ฆ ฆ
+     C   15                ADD  10        IDTDD                 ฆ ฆ
+     C   15                GOTO END10                           ฆ ฆ
+     C           IDTDD     COMP 20                     2020     ฆ ฆ
+     C   20                ADD  08        IDTDD                 ฆ ฆ
+     C   20                GOTO END10                           ฆ ฆ
+     C           IDTDD     COMP 25                     2525     ฆ ฆ
+     C   25                ADD  05        IDTDD                 ฆ ฆ
+     C   25                GOTO END10                           ฆ ฆ
+     C                     ADD  02        IDTDD                 ฆ ฆ
+     C           IDTDD     IFGT 30                              ฆ ฆ
+     C                     Z-ADD30        IDTDD                 ฆ ฆ
+     C                     END                                  ฆ ฆ
+     C           END10     TAG                                  ฆ ฆ
+     C                     WRITERIM2                            | |
+     C                     END                             <----+ |
+     C                     END                             <------+
+     C*
+     C                     END
+     C**
+     C           EXIT      TAG

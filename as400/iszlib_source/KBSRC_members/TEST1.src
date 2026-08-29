@@ -1,0 +1,243 @@
+     H                                                                    TEST1
+     FBIKKB399UP  E           K        DISK
+     FBIKAM181UF  E           K        DISK
+     FBIKAM2  UF  E           K        DISK                      A
+     FBIKAM204IF  E           K        DISK
+     F            RAM2                              KRENAMERAM204
+     FGSKDTE  IF  E           K        DISK
+     E**
+     E                    DTE        12  6 0
+     I**
+     I           UDS
+     I                                        1   2 CMP#
+     I                                        3   60YAR#
+     I                                        7   8 BRN#
+     I                                        9   9 SEL#
+     ISDS        SDS
+     I                                      244 253 WSID
+     I                                      254 263 USERID
+     I            DS
+     I                                        1  720DTE
+     I                                        1   60D01DTE
+     I                                        7  120D02DTE
+     I                                       13  180D03DTE
+     I                                       19  240D04DTE
+     I                                       25  300D05DTE
+     I                                       31  360D06DTE
+     I                                       37  420D07DTE
+     I                                       43  480D08DTE
+     I                                       49  540D09DTE
+     I                                       55  600D10DTE
+     I                                       61  660D11DTE
+     I                                       67  720D12DTE
+     I*
+     I            DS
+     I                                        1   60TDTE@
+     I                                        1   20TYY@
+     I                                        3   40TMM@
+     I                                        5   60TDD@
+     I*
+     I                                        7  120FDTE@
+     I                                        7   80FYY@
+     I                                        9  100FMM@
+     I                                       11  120FDD@
+     I*
+     I                                       13  160DTE@
+     I                                       13  140DTE1
+     I                                       15  160DTE2
+     I*
+     I                                       17  200WDTE@
+     I                                       17  180WDTE1
+     I                                       19  200WDTE2
+     I            DS
+     I                                        1   6 SDATEC
+     I                                        1   3 SDMMC
+     I                                        4   4 LINE5
+     I                                        5   6 SDYYC
+     I*
+     C           KRCDE     KLIST
+     C                     KFLD           KFMT    1
+     C                     KFLD           KCID    2
+     C                     KFLD           KCNO    5
+     C*
+     C           KPM151    KLIST
+     C                     KFLD           KITN   20
+     C*
+     C           KAM181    KLIST
+     C                     KFLD           KCMP#1  2
+     C                     KFLD           KBRN#1  2
+     C                     KFLD           KDCD#1  3
+     C                     KFLD           KSER#1 20
+     C*
+     C           KAM2      KLIST
+     C                     KFLD           KYARA2  20
+     C                     KFLD           KCMPA2  2
+     C                     KFLD           KBRNA2  2
+     C                     KFLD           KDCDA2  3
+     C                     KFLD           KORDA2  60
+     C                     KFLD           KSEQA2  40
+     C*
+     C           KAM204    KLIST
+     C                     KFLD           KYAR#2  20
+     C                     KFLD           KCMP#2  2
+     C                     KFLD           KBRN#2  2
+     C                     KFLD           KDCD#2  3
+     C                     KFLD           KORD#2  60
+     C                     KFLD           KSEQ#2  40
+     C*
+     C           KDTE      KLIST
+     C                     KFLD           KYY     20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KSED    1
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           AMTKB3    IFLE *ZEROS                     <--+
+     C                     EXSR UPDAM2                        |
+     C                     MOVEL'Y'       APPKB3              |
+     C                     UPDATRKB3                          |
+     C                     END                             <--+
+     C**********
+     C* UPDAM2 * Update BIKAM2-File
+     C**********
+     C           UPDAM2    BEGSR
+     C*
+     C                     MOVE CMPKB3    KCMP#1
+     C                     MOVE BRNKB3    KBRN#1
+     C           DCDKB3    COMP 'CAM'                    05
+     C           DCDKB3    COMP 'CKB'                    02
+     C           DCDKB3    COMP 'CVP'                    03
+     C           DCDKB3    COMP 'RKB'                    04
+     C   05                MOVEL'119'     KDCD#1
+     C   02                MOVEL'117'     KDCD#1
+     C   03                MOVEL'118'     KDCD#1
+     C   04                MOVEL'116'     KDCD#1
+     C                     MOVEL*BLANKS   KSER#1
+     C                     MOVELSERKB3    KSER#1
+     C           KAM181    CHAINRAM1                 58
+     C*
+     C           *IN58     IFEQ '0'                        <-----+
+     C                     ADD  AMTKB3    BALAM1                 |
+     C                     Z-ADDBALAM1    BCYAM1                 |
+     C           BALAM1    COMP *ZEROS                   57      |
+     C   57                MOVEL'P'       PRCAM1                 |
+     C                     UPDATRAM1                             |
+     C*                                                          |
+     C                     Z-ADDYARKB3    KYARA2                 |
+     C                     MOVELCMPKB3    KCMPA2                 |
+     C                     MOVELBRNKB3    KBRNA2                 |
+     C                     MOVEL'171'     KDCDA2                 |
+     C                     EXSR SCHDNO                           |
+     C                     Z-ADDFINDNO    KORDA2                 |
+     C                     Z-ADD1         KSEQA2                 |
+     C                     Z-ADD1         KK      70             |
+     C                     SETOF                     30          |
+     C           *IN30     DOWEQ'0'                        <--+  |
+     C           KAM2      CHAINRAM2                 5151     |  |
+     C           *IN51     IFEQ '0'                        <+ |  |
+     C                     ADD  1         KK                | |  |
+     C                     Z-ADDKK        KSEQA2            | |  |
+     C                     ELSE                            *+ |  |
+     C                     SETON                     30     | |  |
+     C                     END                             <+ |  |
+     C                     END                             <--+  |
+     C*                                                          |
+     C                     Z-ADDYARKB3    KYARA2                 |
+     C                     MOVE CMPKB3    KCMPA2                 |
+     C                     MOVE BRNKB3    KBRNA2                 |
+     C                     MOVEL'171'     KDCDA2                 |
+     C                     Z-ADD*ZEROS    KORDA2                 |
+     C                     Z-ADDFINDNO    KORDA2                 |
+     C                     Z-ADDKK        KSEQA2                 |
+     C           KAM2      CHAINRAM2                 56          |
+     C                     Z-ADDYARKB3    YARAM2                 |
+     C                     MOVELCMPKB3    CMPAM2                 |
+     C                     MOVELBRNKB3    BRNAM2                 |
+     C                     MOVEL'171'     DCDAM2                 |
+     C                     Z-ADD*ZEROS    DNOAM2                 |
+     C                     Z-ADDFINDNO    DNOAM2                 |
+     C                     Z-ADDKK        SEQAM2                 |
+     C                     MOVEL'A'       STSAM2                 |
+     C                     MOVEL'2400020' CNOAM2                 |
+     C                     Z-ADDIDTAM1    RDTAM2                 |
+     C                     MOVELDCDAM1    RDCAM2                 |
+     C                     MOVELDNOAM1    RDNAM2                 |
+     C                     Z-ADDSEQAM1    RSQAM2                 |
+     C                     MOVELDEPKB3    DEPAM2                 |
+     C                     MOVE 'Y'       PRTAM2                 |
+     C                     Z-ADDODTKB3    IDTAM2                 |
+     C                     MOVE 'C'       ATPAM2                 |
+     C                     Z-SUBAMTKB3    ACYAM2                 |
+     C                     Z-SUBAMTKB3    AMTAM2                 |
+     C                     MOVEL*BLANKS   REGAM2                 |
+     C                     MOVEL*BLANKS   AREAM2                 |
+     C                     MOVEL*BLANKS   SUBAM2                 |
+     C                     MOVEL*BLANKS   AMPAM2                 |
+     C                     MOVEL*BLANKS   CTPAM2                 |
+     C                     MOVEL*BLANKS   DTLAM2                 |
+     C                     MOVEL*BLANKS   BILAM2                 |
+     C                     Z-ADD*ZEROS    CDTAM2                 |
+     C                     MOVE *BLANKS   PAYAM2                 |
+     C                     MOVE *BLANKS   BNKAM2                 |
+     C                     MOVE *BLANKS   NTEAM2                 |
+     C                     MOVE *BLANKS   NTPAM2                 |
+     C                     MOVE *BLANKS   ABBAM2                 |
+     C                     Z-ADDODTKB3    DDTAM2                 |
+     C                     MOVELSERKB3    SERAM2                 |
+     C   56                WRITERAM2                             |
+     C                     END                             <-----+
+     C*
+     C                     ENDSR
+     C**********
+     C* SCHDNO * Change Amount
+     C**********
+     C           SCHDNO    BEGSR
+     C*
+     C                     Z-ADD*ZEROS    FINDNO  60
+     C                     Z-ADDYARKB3    KYAR#2
+     C                     MOVELCMPKB3    KCMP#2
+     C                     MOVELBRNKB3    KBRN#2
+     C                     MOVEL'171'     KDCD#2
+     C                     Z-ADD990000    KORD#2
+     C                     Z-ADD*ZEROS    KSEQ#2
+     C                     SETOF                     70
+     C           KAM204    SETLLRAM204
+     C           RTN#12    TAG                             * Rtn Read2 *
+     C                     READ RAM204                   70
+     C           *IN70     IFEQ '1'                        <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           YARAM2    IFNE YARKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           CMPAM2    IFNE CMPKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           BRNAM2    IFNE BRNKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           DCDAM2    IFNE '171'                      <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           DNOAM2    ADD  1         FINDNO
+     C                     GOTO RTN#12                     * Routine Rtn Read2 *
+     C           EXT#12    TAG
+     C           FINDNO    IFEQ *ZEROS
+     C                     Z-ADD1         WRKNO   40
+     C                     Z-ADDWRKNO     FINDNO
+     C                     MOVEL99        FINDNO
+     C                     END
+     C                     ENDSR
+     C**********
+     C* SCHDTE * Change Amount
+     C**********
+     C           SCHDTE    BEGSR
+     C*
+     C                     Z-ADDDTE2      KYY
+     C                     MOVELCMPKB3    KCMP
+     C                     MOVE 'E'       KSED
+     C                     SETOF                     53
+     C           KDTE      CHAINRDTE                 53
+     C  N53                MOVE DTE,DTE1  EDATE   60
+     C                     ENDSR
+     C*************************************************************

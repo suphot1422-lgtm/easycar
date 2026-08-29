@@ -1,0 +1,184 @@
+     H DFTNAME(ARR351)
+     FBIKAM164  IP   E           K DISK
+     FBIKCM1    IF   E           K DISK
+     FARR351PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FARR351PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D                UDS
+     D  MMYY                   1      4  0
+     D  BRN#                  19     20
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  DMY                    1      6  0
+     D  D                      1      2  0
+     D  M                      3      4  0
+     D  Y                      5      6  0
+     D*
+     D  DCDAM1                10     12
+     D  DCD1                  10     11
+     D  DCD2                  12     12
+     D*
+     D                 DS
+     D  CUSTOM                 1      8
+     D  K$CUS                  1      2
+     D  K$DOR                  3      8
+     D*
+     D  CNOAM1                 9     15
+     D  K$CUS1                 9      9
+     D  K$DOR1                10     15
+     D*
+     D                 DS
+     D  ACCT                   1      5
+     D  K$ACC                  1      3
+     D  K$TYP                  4      5
+     I*
+     IJOINR         01
+     I                                          CNOAM1        L5
+     I                                          CMPAM1        L4
+     I                                          BRNAM1        L3
+     I                                          DEPAM1        L2
+     I                                          KAM1          L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNAM1
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C  N71
+     CORN40
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C*
+     C                   SETON                                        40
+     C                   SETOFF                                       8182
+     C                   SETON                                        71
+     C                   END
+     C***
+     C   L4'1'           IFEQ      '1'
+     C                   MOVEL     K$CUS1        K$CUS
+     C                   MOVE      '-'           K$CUS
+     C                   MOVE      K$DOR1        K$DOR
+     C*
+     C                   SETOFF                                       51
+     C     CNOAM1        CHAIN     RCM1                               51
+     C*
+     C                   Z-ADD     0             TOTCM1
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C                   END
+     C***
+     C   L1'1'           IFEQ      '1'
+     C                   MOVEL     IDTAM1        WDMY              4 0
+     C                   MOVEL     WDMY          Y
+     C                   MOVE      WDMY          M
+     C                   MOVE      IDTAM1        D
+     C                   MOVE      DMY           IDTAM1
+     C*
+     C     DCD1          IFEQ      '11'
+     C                   MOVEL     DDTAM1        WDMY
+     C                   MOVEL     WDMY          Y
+     C                   MOVE      WDMY          M
+     C                   MOVE      DDTAM1        D
+     C                   MOVE      DMY           DDATE
+     C                   ELSE
+     C                   MOVEL     CDTAM1        WDMY
+     C                   MOVEL     WDMY          Y
+     C                   MOVE      WDMY          M
+     C                   MOVE      CDTAM1        D
+     C                   MOVE      DMY           DDATE
+     C                   END
+     C*
+     C                   Z-ADD     0             BALACE
+     C                   Z-ADD     0             DRAMT1
+     C                   Z-ADD     0             CRAMT1
+     C                   MOVE      *BLANKS       WDCDY2            3
+     C                   MOVE      *BLANKS       WDNOY2            6 0
+     C*
+     C     ATPAM1        IFEQ      'D'
+     C                   Z-ADD     AMTAM1        DRAMT1
+     C                   Z-ADD     AMTAM1        BALACE
+     C                   ELSE
+     C                   Z-ADD     AMTAM1        CRAMT1
+     C                   Z-SUB     AMTAM1        BALACE
+     C                   END
+     C*
+     C   U1              WRITE     DTL3
+     C   U2              WRITE     DTL31
+     C                   END
+     C***
+     C   L2'1'           IFEQ      '1'
+     C                   MOVEL     CMPAM1        K$ACC
+     C                   MOVE      '-'           K$ACC
+     C                   MOVE      DEPAM1        K$TYP
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL21
+     C                   END
+     C***
+     C     DCDAM2        COMP      WDCDY2                             2020
+     C  N20DNOAM2        COMP      WDNOY2                             2020
+     C   20              MOVE      DCDAM2        WDCDY2
+     C   20              MOVE      DNOAM2        WDNOY2
+     C*
+     C     RDNAM2        IFNE      *BLANKS
+     C                   Z-ADD     0             DRAMT2
+     C                   Z-ADD     0             CRAMT2
+     C     ATPAM2        COMP      'D'                                    50
+     C   50              Z-ADD     AMTAM2        DRAMT2
+     C  N50              Z-ADD     AMTAM2        CRAMT2
+     C*
+     C     BALACE        ADD       DRAMT2        BALACE
+     C     BALACE        SUB       CRAMT2        BALACE
+     C*
+     C                   MOVEL     IDTAM2        WDMY
+     C                   MOVEL     WDMY          Y
+     C                   MOVE      WDMY          M
+     C                   MOVE      IDTAM2        D
+     C                   MOVE      DMY           IDTAM2
+     C*
+     C                   MOVEL     CDTAM2        WDMY
+     C                   MOVEL     WDMY          Y
+     C                   MOVE      WDMY          M
+     C                   MOVE      CDTAM2        D
+     C                   MOVE      DMY           CDTAM2
+     C*
+     C   U1              WRITE     DTL4
+     C   U2              WRITE     DTL41
+     C*
+     C                   END
+     C     EXTPGM        TAG
+     C**
+     CL1   TOTCM1        ADD       BALACE        TOTCM1
+     CL1 U1              WRITE     DTL5
+     CL1 U2              WRITE     DTL51
+     C*
+     CL4 U1              WRITE     TOTL1
+     CL4 U2              WRITE     TOTL11
+     C**
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1

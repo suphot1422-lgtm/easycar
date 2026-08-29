@@ -1,0 +1,29 @@
+  GLR110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR110S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(GLR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR11001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL GLR110
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT *NE ' ') THEN(DO)
+   OVRDBF   FILE(GSKCDE51)  SHARE(*YES)
+   OPNQRYF  FILE(GSKCDE51)  QRYSLT('CIDCDE *EQ ' *CAT '"' *CAT &SELECT *CAT '"')
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKCDE51)
+                      ENDDO
+  EXIT:     ENDPGM

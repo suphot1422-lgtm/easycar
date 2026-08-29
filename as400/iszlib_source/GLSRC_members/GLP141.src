@@ -1,0 +1,86 @@
+     H DFTNAME(GLP141)
+     FGSKGMM    UP   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     D**
+     D*
+     D                UDS
+     D  YEAR                  10     11  0
+     D  COMP                  12     13
+     D  ENDPRD                14     15  0
+     D                 DS
+     D  YMD                    1      6  0
+     D  YY                     1      2  0
+     D  MM                     3      4  0
+     D  DD                     5      6  0
+     D                 DS
+     D  YMD1                   1      6  0
+     D  YY1                    1      2  0
+     D  MM1                    3      4  0
+     D  DD1                    5      6  0
+     D                 DS
+     D  YMD2                   1      6  0
+     D  YY2                    1      2  0
+     D  MM2                    3      4  0
+     D  DD2                    5      6  0
+     D                 DS
+     D  TYY                    1    156  2
+     D                                     DIM(12)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KDTE          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSED              1
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C     *IN99         IFEQ      '0'
+     C                   MOVE      YEAR          KYAR
+     C                   MOVEL     COMP          KCMP
+     C                   MOVE      'S'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              Z-ADD     DTE(1)        SDATE             6 0
+     C  N51              Z-ADD     SDATE         YMD1
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              MOVE      DTE(12)       EDATE             6 0
+     C  N51              Z-ADD     EDATE         YMD2
+     C                   SETON                                        99
+     C                   END
+     C*
+     C     CMPGMM        IFEQ      COMP
+     C     DCDGMM        ANDEQ     '   '
+     C     DDTGMM        COMP      YMD1                               22  22
+     C   22DDTGMM        COMP      YMD2                                 2222
+     C   22              DELETE    RGMM
+     C                   END

@@ -1,0 +1,90 @@
+  APR300C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR300S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(APR300)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR300   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR30001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5   6))   VALUE(&DEP#)
+            CHGDTAARA  DTAARA(*LDA (7  12))   VALUE(&STDT)
+            CHGDTAARA  DTAARA(*LDA (13 18))   VALUE(&EDDT)
+            CHGDTAARA  DTAARA(*LDA (19 24))   VALUE(&FNDT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                          OVRDBF   FILE(BIKPV173)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKPV173)) OPTION(*INP) QRYSLT('RDTPV1 +
+                          *GE ' || &SDA# || ' *AND RDTPV1 *LE ' || +
+                          &EDA# || ' *AND CMPPV1 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                      CALL      APR300
+                      MONMSG    MSGID(CPF0000)
+                CLOF     OPNID(BIKPV173)
+                DLTOVR   FILE(BIKPV173)
+                      ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                          OVRDBF   FILE(BIKPV173)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKPV173)) OPTION(*INP) QRYSLT('RDTPV1 +
+                          *GE ' || &SDA# || ' *AND RDTPV1 *LE ' || +
+                          &EDA# || ' *AND CMPPV1 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                      CALL      APR300
+                      MONMSG    MSGID(CPF0000)
+                CLOF     OPNID(BIKPV173)
+                DLTOVR   FILE(BIKPV173)
+                      ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                          OVRDBF   FILE(BIKPV173)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKPV173)) OPTION(*INP) QRYSLT('RDTPV1 +
+                          *GE ' || &SDA# || ' *AND RDTPV1 *LE ' || +
+                          &EDA# || ' *AND CMPPV1 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                      CALL      APR300
+                      MONMSG    MSGID(CPF0000)
+                CLOF     OPNID(BIKPV173)
+                DLTOVR   FILE(BIKPV173)
+                      ENDDO
+  EXIT:     ENDPGM

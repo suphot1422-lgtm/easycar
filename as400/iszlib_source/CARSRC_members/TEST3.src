@@ -1,0 +1,28 @@
+     H            Y                                                       TEST3
+     FBIKYM197UP  E           K        DISK
+     FBIKRT197IF  E           K        DISK
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C           KRT1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                     Z-ADDYARYM1    KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     MOVELBRNYM1    KBRN
+     C                     MOVEL'171'     KDCD
+     C                     MOVELDNOYM1    KDNO
+     C                     Z-ADD1         KSEQ
+     C                     SETOF                     51
+     C           KRT1      CHAINRRT1                 5151
+     C           *IN51     IFEQ '1'                        * Have Data
+     C                     MOVEL'I'       STSYM1
+     C                     UPDATRYM1
+     C                     END

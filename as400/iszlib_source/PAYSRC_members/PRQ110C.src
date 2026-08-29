@@ -1,0 +1,28 @@
+  PRQ110C:  PGM       PARM(&STS &OBJNAME) /*  PRQ110 CL   */
+            DCLF      FILE(PRQ111S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            CHGVAR    VAR(&NOW#)  VALUE('Y')
+  BEGIN:    CHKOBJ    OBJ(PRQ110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRQ110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PRQ11101)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&NOW# = 'Y') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PRQ110)
+            CALL      PGM(PRC200)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PRQ111)
+            CALL      PGM(PRC200)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

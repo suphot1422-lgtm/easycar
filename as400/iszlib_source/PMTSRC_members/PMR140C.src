@@ -1,0 +1,45 @@
+  PMR140C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PMR140S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&CMP#)    VALUE('88')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PMR140)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PMR140   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PMR14001)
+            CHGDTAARA  DTAARA(*LDA (1   6))  VALUE(&FDMY)
+            CHGDTAARA  DTAARA(*LDA (7  12))  VALUE(&TDMY)
+            CHGDTAARA  DTAARA(*LDA (13 19))  VALUE(&FVEND)
+            CHGDTAARA  DTAARA(*LDA (20 26))  VALUE(&TVEND)
+            CHGDTAARA  DTAARA(*LDA (27 28))  VALUE(&BRN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM470) TOFILE(BIKAM470)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKAM470)) OPTION(*INP) QRYSLT('CMPAM4 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKAM470)) OPTION(*ALL) QRYSLT('CMPAM4 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM4 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      PMR140
+  CLOSE:    CLOF      OPNID(BIKAM470)
+            DLTOVR    FILE(BIKAM470 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

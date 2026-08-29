@@ -1,0 +1,25 @@
+     H                                                                    TEST8
+     FGSKGT1  UP  E           K        DISK
+     FGSKGMM  IF  E           K        DISK
+     C           DCDGT1    IFEQ '422'                      <---+
+     C           PFXGT1    ANDEQ*BLANKS                        |
+     C           KGMM      KLIST                               |
+     C                     KFLD           KYAR    20           |
+     C                     KFLD           KCMP    2            |
+     C                     KFLD           KBRN    2            |
+     C                     KFLD           KPRD    20           |
+     C                     KFLD           KDCD    3            |
+     C                     KFLD           KDNO    60           |
+     C                     KFLD           KSEQ    20           |
+     C                     Z-ADDYARGT1    KYAR                 |
+     C                     MOVELCMPGT1    KCMP                 |
+     C                     MOVELBRNGT1    KBRN                 |
+     C                     Z-ADDPRDGT1    KPRD                 |
+     C                     MOVELDCDGT1    KDCD                 |
+     C                     Z-ADDDNOGT1    KDNO                 |
+     C                     Z-ADDSEQGT1    KSEQ                 |
+     C                     SETOF                     52        |
+     C           KGMM      CHAINRGMM                 5252      |
+     C  N52                MOVELPFXGMM    PFXGT1               |
+     C  N52                UPDATRGT1                           |
+     C                     END                             <---+

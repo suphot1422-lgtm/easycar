@@ -26,33 +26,58 @@
 - **ข้อมูลทั้งหมดต้อง query จาก `iszdta` schema เท่านั้น**
 
 ### 4. แหล่งข้อมูลใหม่ = PostgreSQL schema `iszdta`
-- ข้อมูลทั้งหมด migrate มาจาก AS/400 library `ISZDTA1`
-- schema `iszdta` คือแหล่งข้อมูลเดียวของโปรแกรม
+- ข้อมูลทั้งหมด migrate มาจาก AS/400 Library **`ISZDTA1`** เท่านั้น (ซึ่งเตรียมไว้สำหรับระบบใหม่ของเรา)
+- ⚠ **ห้ามยุ่งกับ Library `ISZDTA` เด็ดขาด** เพราะเป็นข้อมูล Production ที่ใช้งานจริงของบริษัท
+- schema **`iszdta`** บน PostgreSQL คือแหล่งข้อมูลเดียวของโปรแกรมใหม่
 
 ---
 
 ## 📋 ขั้นตอนบังคับก่อนทำทุกหน้า
 
 ```
-ขั้นที่ 1 — อ่าน RPG/DSPF source ของหน้านั้น
-  Library หลัก: as400/iszlib_source/  (เทียบเท่า Library ISZLIB รวมทุกระบบใน AS/400)
-  โครงสร้างไฟล์เดอร์ PC (ตรวจสอบแล้ว):
-    - ระบบ Setup1 (SETSRC) ① ไฟล์ย่อย member: as400/iszlib_source/SETSRC_members/[SSMxxx].src  (119 ไฟล์ เช่น SSM110.src, SSR110.src)
-                            ② bundle รวม:      as400/iszlib_source/SETSRC/SETSRC_ALL.src
-    - ระบบอื่นๆ ([XXXSRC]) ① bundle รวมทุก member: as400/iszlib_source/[XXXSRC]/[XXXSRC]_ALL.src
-                              รวม 20 ระบบจาก Library ISZLIB ได้แก่:
-                              APSRC, ARSRC, AUTSRC, CARSRC, CUSSRC, DAYSRC,
-                              GLSRC, IDEASRC, INVSRC, KBSRC, MONSRC, PAYSRC,
-                              PMTSRC, PURSRC, RECSRC, REDSRC, REGSRC,
-                              SALSRC, SERVSRC, SETSRC
-  ⚠ ห้ามอ่าน RPGSRC / ROUTSRC / QCLSRC / MNUSRC / REFSRC — เป็น utility/reference ไม่ใช่ระบบงาน
-  สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Format, SFL fields, Function Keys
+ขั้นที่ 1 — อ่าน RPGLE/DSPF/PRTF/CLP source ของหน้านั้น
+  Library หลัก: as400/iszlib_source/  (ดึงตรงจาก Library ISZLIB บน AS/400 — READ-ONLY 100%)
+  
+  โครงสร้างภายในแต่ละระบบ ([XXXSRC].FILE) ใน Library ISZLIB บรรจุครบทั้ง 4 องค์ประกอบ:
+    ① ⚙️ RPGLE (Business Logic)   — โปรแกรม RPGLE แท้ (เช่น APQ110, APR310, SSM110)
+    ② 🖥️ DSPF (Display Files)     — หน้าจอ UI/Subfile (Member ลงท้ายด้วย 'S' หรือ 'D' เช่น APQ110S, SSM110S)
+    ③ 🖨️ PRTF (Printer Files)     — ฟอร์มรายงาน (Member ลงท้ายด้วย 'P', 'PE', 'PT', 'PB' เช่น APR310PE, SSR110P)
+    ④ 📜 CLP (Control Language)    — โปรแกรมควบคุม Flow (Member ลงท้ายด้วย 'C' เช่น APQ110C, SSM110C และ QCLSRC)
+
+  ⚠ หมายเหตุสำคัญ:
+    - Library `ISZLIB1` บน AS/400 เป็นเพียง Backup / RPG3 เก่า — ห้ามใช้
+    - Library `ISZLIB` คือ Single Source of Truth ของ Source Code ทั้งหมด
+    - ห้ามอ่าน `RPGSRC` / `ROUTSRC` / `MNUSRC` / `REFSRC` — เป็น utility/reference ไม่ใช่ระบบงานหลัก
+
+  รวม 20 ระบบหลักจาก Library ISZLIB:
+    ✅ 1. SETSRC (Setup System / กำหนดค่าเริ่มต้นระบบ) — เสร็จแล้ว
+    ✅ 2. APSRC  (Accounts Payable / ระบบเจ้าหนี้การค้า) — เสร็จแล้ว
+    ✅ 3. ARSRC  (Accounts Receivable / ระบบลูกหนี้การค้า) — เสร็จแล้ว
+    ✅ 4. AUTSRC (Authorizations / ระบบสิทธิ์และควบคุม) — เสร็จแล้ว
+    ✅ 5. CARSRC (Car Sales / ระบบงานยานยนต์) — เสร็จแล้ว
+    ✅ 6. CUSSRC (Billing & Customer / ระบบลูกค้า) — เสร็จแล้ว
+    ✅ 7. DAYSRC (Daily Operations / ระบบงานประจำวัน) — เสร็จแล้ว
+    ✅ 8. GLSRC  (General Ledger / บัญชีแยกประเภททั่วไป) — เสร็จแล้ว
+    ✅ 9. IDEASRC (Ideas / ระบบงานศูนย์บริการ) — เสร็จแล้ว
+    ✅ 10. INVSRC (Inventory Control / ระบบสินค้าคงคลัง) — เสร็จแล้ว
+    ✅ 11. KBSRC  (Kick Back Control) — เสร็จแล้ว
+    ✅ 12. MONSRC (Monthly Operations / ระบบงานประจำเดือน) — เสร็จแล้ว
+    ✅ 13. PAYSRC (Payroll & Payment / การจ่ายชำระ) — เสร็จแล้ว
+    ✅ 14. PMTSRC (Promotions & Service / งานบริการ) — เสร็จแล้ว
+    ✅ 15. PURSRC (Purchasing Order / ระบบสั่งซื้อ) — เสร็จแล้ว
+    ✅ 16. RECSRC (Receipts Analysis / วิเคราะห์การรับสินค้า) — เสร็จแล้ว
+    ✅ 17. REDSRC (Red Plates / ระบบทะเบียนป้ายแดง) — เสร็จแล้ว
+    ✅ 18. REGSRC (Registration / ระบบงานทะเบียน) — เสร็จแล้ว
+    ✅ 19. SALSRC (Sales Analysis / ระบบวิเคราะห์การขาย) — เสร็จแล้ว
+    ✅ 20. SERVSRC (Parts & Service / ศูนย์บริการและอะไหล่) — เสร็จแล้ว
+
+  สกัด: F-specs (ตารางที่อ่าน/เขียน), D-specs, Record Formats, Subfile fields, Function Keys, PRTF layouts
 
 ขั้นที่ 2 — อ่าน Schema ของตารางที่เกี่ยวข้อง
-  ไฟล์อยู่ที่: as400/iszdta/[TABLENAME].schema.json
+  ไฟล์อยู่ที่: as400/iszdta/[TABLENAME].schema.json หรือ PostgreSQL schema iszdta
   ตรวจสอบ: field names จริง (AS/400), field types, field lengths
 
-ขั้นที่ 3 — เทียบกับ document_text.txt และ as400_schema.txt
+ขั้นที่ 3 — เทียบกับ document_text.txt และ all_main_codes_details.txt
   ตรวจสอบ: label ภาษาไทยที่ถูกต้อง, ลำดับ fields, ลำดับ buttons
 
   — ห้ามทำขั้นตอนใดข้ามทั้ง 3 ขั้นตอนนี้ —
@@ -64,11 +89,12 @@
 
 | ไฟล์ | เนื้อหา | ใช้สำหรับ |
 |------|---------|-----------|
-| `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA (auto-generated) | ภาพรวม schema ทั้งหมด |
+| `as400_schema.txt` | Layout ทุก column ทุกตารางใน ISZDTA1 (auto-generated) | ภาพรวม schema ทั้งหมด |
 | `as400/iszdta/[TABLE].schema.json` | โครงสร้าง field จาก AS/400 พร้อม PostgreSQL type mapping | Field types จริงของแต่ละตาราง |
 | `as400/iszdta/[TABLE].csv` | ข้อมูลจริงจาก AS/400 (ใช้ migrate เข้า PostgreSQL) | ข้อมูล seed / ตรวจสอบ |
 | **`as400/iszlib_source/SETSRC_members/[SSMxxx].src`** | **RPGLE/DSPF source ของ Setup1 แยกไฟล์ (119 members: SSM110–SSM260, SSR*)** | **Business Logic + F-specs ของระบบกำหนดค่าเริ่มต้น** |
 | `as400/iszlib_source/SETSRC/SETSRC_ALL.src` | Bundle รวมทุก member ของ SETSRC (ใช้ค้นหาข้ามไฟล์) | ภาพรวม SETSRC ทั้งหมด |
+| **`as400/iszlib_source/APSRC_members/[APxxx].src`** | **RPGLE/DSPF source ของระบบเจ้าหนี้ (127 members: APQ110, APR*)** | **Business Logic + F-specs ของระบบเจ้าหนี้** |
 | `as400/iszlib_source/APSRC/APSRC_ALL.src` | Source/DSPF หน้าเจ้าหนี้ (Accounts Payable) | Layout หน้า AP |
 | `as400/iszlib_source/ARSRC/ARSRC_ALL.src` | Source/DSPF หน้าลูกหนี้ (Accounts Receivable) | Layout หน้า AR |
 | `as400/iszlib_source/GLSRC/GLSRC_ALL.src` | Source/DSPF G/L & Financial Reports | Layout หน้า GL |
@@ -102,14 +128,16 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 | รายการ | รายละเอียด |
 |--------|------------|
 | **Host** | `192.168.2.11` (ต้องเปิด VPN) |
-| **Library หลัก** | `ISZDTA` (725 Physical Tables) |
+| **Data Library (ข้อมูลสำหรับระบบเรา)** | **`ISZDTA1`** (เตรียมไว้สำหรับระบบใหม่ — READ-ONLY) |
+| **Production Data (ห้ามยุ่งเด็ดขาด)** | **`ISZDTA`** (ข้อมูลทำงานจริงของบริษัท — 🚫 ห้ามแตะต้อง) |
+| **Source Code Library (Blueprint)** | **`ISZLIB`** (บรรจุ RPGLE, DSPF, PRTF, CLP ครบ 20 ระบบ — READ-ONLY) |
 | **User** | `QUSER` / `QUSER` |
 | **Driver** | `IBM i Access ODBC Driver` (pyodbc) |
-| **Mode** | **READ-ONLY อย่างเดียว — ห้ามเขียนกลับเด็ดขาด** |
+| **Mode** | **READ-ONLY 100% — ห้ามเขียนกลับเด็ดขาด** |
 
 ### วิธีเข้าถึง AS/400 ที่ถูกต้อง
 1. **5250 Terminal Emulator** — หน้าจอสีดำที่ user ใช้งานจริง (Session A)
-2. **ODBC (Python pyodbc)** — ต่อตรงที่ `192.168.2.11` ด้วย driver `IBM i Access ODBC Driver` สำหรับ query ข้อมูล (SELECT เท่านั้น)
+2. **ODBC (Python pyodbc)** — ต่อตรงที่ `192.168.2.11` ด้วย driver `IBM i Access ODBC Driver` สำหรับ query ข้อมูล (SELECT เท่านั้น จาก `ISZDTA1` หรือ Catalog)
 
 ### ⚠ สิ่งที่ไม่ใช่ AS/400 — ห้ามสับสน
 
@@ -158,12 +186,44 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 ### แนวทาง Visual
 - ใช้ **Shadcn/ui** components — tight padding (`p-2`, `space-y-2`)
 - ตัวเลขตัวเงินทุกตัวต้องใช้ `font-mono` และ `text-right`
-- ตัวเลขต้องมี thousand separator และทศนิยมที่ถูกต้อง เช่น `929,150.00`
 - Status badge ใช้ Shadcn `<Badge>` — สีเขียวสำหรับ Active, สีแดงสำหรับ Inactive
 - Table ทุกตัวต้องมี sticky header และ hover effect
 - **การเลือกรายการ (Single & Double Click)**:
   - *Single Click*: ไฮไลต์รายการและนำรหัสไปใส่ในช่องกรอก (Input)
   - *Double Click*: เลือกและประมวลผลเข้าสู่หน้าถัดไปทันที (เสมือนกด Enter) โดยไม่ต้องกดปุ่มยืนยันซ้ำ
+
+---
+
+## 💰 กฎการแสดงผลและการจัดรูปแบบจำนวนเงิน (Amount & Currency Formatting Rules)
+
+> 🚨 **กฎเหล็กเรื่องตัวเลขจำนวนเงิน — ต้องปฏิบัติเหมือนกันทุกหน้าทั้งระบบ**
+
+1. **แสดงทศนิยม 2 ตำแหน่งเสมอ (2 Decimal Places Mandatory)**:
+   - ข้อมูลที่เป็นจำนวนเงินทุกประเภท เช่น **ยอดเงิน (Amount), ยอดคงเหลือ (Balance), ยอดค้างชำระ (Outstanding), ภาษี (VAT/Tax), ยอดรวม (Total), ราคาต่อหน่วย (Unit Price)**
+   - **ต้องแสดงเป็นทศนิยม 2 ตำแหน่ง พร้อม thousand separator เสมอ** เช่น `4,000.00`, `0.00`, `929,150.00`
+   - **ห้ามแสดงเป็นเลขจำนวนเต็มล้วนเด็ดขาด** (เช่น ห้ามแสดง `4000` ต้องเป็น `4,000.00` หรือ `4000.00`)
+
+2. **ช่องกรอกข้อมูลจำนวนเงิน (Input Fields)**:
+   - **เมื่อผู้ใช้กรอกเสร็จ (กด Enter / onBlur)** หรือเมื่อระบบนำข้อมูลมา populate ลงในช่อง Input: ต้องแปลงและฟอร์แมตให้อยู่ในรูปทศนิยม 2 ตำแหน่งเสมอ (`4,000.00`)
+   - **Placeholder** ของช่องจำนวนเงินต้องใช้ `"0.00"`
+   - ช่อง Input ที่เป็นจำนวนเงินต้องใส่คลาส `font-mono text-right`
+   - การประมวลผล / คำนวณ / ส่ง API ให้แปลงค่า string กลับเป็น number โดยตัดเครื่องหมาย comma ออก เช่น `parseFloat(val.replace(/,/g, ""))` หรือ `parseAmount(val)`
+
+3. **การแสดงผลในตาราง / ข้อความ / การ์ดสรุป (Table, Label, Card, Summary)**:
+   - ใช้ฟังก์ชัน helper มาตรฐาน เช่น `fmtAmt(n)` หรือ `formatCurrency(n)` จาก `@/lib/utils`
+   - ตัวอย่าง helper:
+     ```typescript
+     const fmtAmt = (n: number | string | null | undefined) => {
+       if (n === null || n === undefined || n === "") return "0.00"
+       const num = typeof n === "string" ? parseFloat(n.replace(/,/g, "")) : n
+       return isNaN(num) ? "0.00" : num.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+     }
+     ```
+   - คอลัมน์และข้อความจำนวนเงินต้องจัดชิดขวา (`text-right`) และใช้ฟอนต์ตัวเลขแบบ Monospace (`font-mono`)
+
+4. **ความแตกต่างระหว่างจำนวนนับ (Quantity) และจำนวนเงิน (Amount)**:
+   - **จำนวนนับ (Quantity/Unit/Count)**: แสดงเป็นจำนวนเต็ม `fmt(n)` เช่น `15 คัน`
+   - **จำนวนเงิน (Amount/Price/Balance)**: แสดงเป็นทศนิยม 2 ตำแหน่ง `fmtAmt(n)` เช่น `4,000.00 บาท`
 
 ---
 

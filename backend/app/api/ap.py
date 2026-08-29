@@ -1,0 +1,594 @@
+"""
+Accounts Payable (AP) API Router
+Blueprint: AS/400 Library ISZLIB/APSRC (APQ110 Inquiry A/P Information By Vendor)
+Database: PostgreSQL schema iszdta (BIKVM1, BIKYM1, BIKOM3, BIKPM1, BIKCDE, BIKSTY)
+"""
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from app.database import get_db
+
+router = APIRouter()
+
+
+def format_as400_date(num_date: Optional[int]) -> str:
+    """Format YYMMDD or YYYYMMDD to DD/MM/YYYY string"""
+    if not num_date or num_date == 0:
+        return ""
+    s = str(int(num_date)).zfill(6)
+    if len(s) == 6:
+        yy, mm, dd = s[0:2], s[2:4], s[4:6]
+        # Convert 2-digit year (if >= 70 it's 19xx, else 20xx or BE)
+        y_int = int(yy)
+        full_year = 1900 + y_int if y_int >= 70 else 2000 + y_int
+        return f"{dd}/{mm}/{full_year}"
+    elif len(s) == 8:
+        yyyy, mm, dd = s[0:4], s[4:6], s[6:8]
+        return f"{dd}/{mm}/{yyyy}"
+    return str(num_date)
+
+
+# ─── 1. F1: Search Vendors / List Vendors (BIKVM1) ─────────────────────────────
+@router.get("/vendors")
+def list_vendors(
+    search: Optional[str] = Query(None, description="Search by code, Thai name, English name"),
+    vendor_type: Optional[str] = Query(None, description="Filter by Vendor Type"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    Inquiry Vendor List (F1 - Search Name / SCRDA01)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append(
+            '("VNOVM1" ILIKE :s OR "TNMVM1" ILIKE :s OR "ENMVM1" ILIKE :s OR "TA1VM1" ILIKE :s)'
+        )
+        params["s"] = s
+
+    if vendor_type:
+        conditions.append('"VTPVM1" = :vtp')
+        params["vtp"] = vendor_type.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKVM1" WHERE {where_clause}')
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            "STSVM1" AS status,
+            TRIM("VNOVM1") AS vendor_code,
+            TRIM("ENMVM1") AS eng_name,
+            TRIM("TNMVM1") AS thai_name,
+            TRIM("TA1VM1") AS address1,
+            TRIM("TA2VM1") AS address2,
+            TRIM("TA3VM1") AS address3,
+            TRIM("REGVM1") AS region_code,
+            TRIM("AREVM1") AS area_code,
+            TRIM("SUBVM1") AS sub_area_code,
+            TRIM("AMPVM1") AS amphur_code,
+            TRIM("ZIPVM1") AS zip_code,
+            TRIM("VTPVM1") AS vendor_type,
+            TRIM("CPSVM1") AS contact_person,
+            TRIM("OTPVM1") AS order_type,
+            "SDTVM1" AS start_date
+        FROM iszdta."BIKVM1"
+        WHERE {where_clause}
+        ORDER BY "VNOVM1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["start_date_formatted"] = format_as400_date(item["start_date"])
+        # Format full address
+        addr_parts = [item["address1"], item["address2"], item["address3"]]
+        item["full_address"] = " ".join([p for p in addr_parts if p])
+        items.append(item)
+
+    return {
+        "total": total,
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── 2. F5: Vendor Fix Information Details (SCRN02) ───────────────────────────
+@router.get("/vendors/{vdno}/fix-info")
+def get_vendor_fix_info(vdno: str, db: Session = Depends(get_db)):
+    """
+    A/P Fix Information (F5 - SCRN02)
+    """
+    code = vdno.strip().upper()
+    sql = text("""
+        SELECT 
+            "STSVM1" AS status,
+            TRIM("VNOVM1") AS vendor_code,
+            TRIM("ENMVM1") AS eng_name,
+            TRIM("TNMVM1") AS thai_name,
+            TRIM("TA1VM1") AS address1,
+            TRIM("TA2VM1") AS address2,
+            TRIM("TA3VM1") AS address3,
+            TRIM("REGVM1") AS region_code,
+            TRIM("AREVM1") AS area_code,
+            TRIM("SUBVM1") AS sub_area_code,
+            TRIM("AMPVM1") AS amphur_code,
+            TRIM("ZIPVM1") AS zip_code,
+            TRIM("VTPVM1") AS vendor_type,
+            TRIM("CPSVM1") AS contact_person,
+            TRIM("OTPVM1") AS order_type,
+            "SDTVM1" AS start_date
+        FROM iszdta."BIKVM1"
+        WHERE TRIM("VNOVM1") = :code
+        LIMIT 1
+    """)
+    row = db.execute(sql, {"code": code}).mappings().fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Vendor {code} not found")
+
+    data = dict(row)
+    data["start_date_formatted"] = format_as400_date(data["start_date"])
+
+    # Lookup Region Name from BIKCDE
+    if data["region_code"]:
+        r_sql = text('SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'RG\' AND TRIM("CNOCDE") = :c')
+        r_name = db.execute(r_sql, {"c": data["region_code"]}).scalar()
+        data["region_name"] = r_name or ""
+    else:
+        data["region_name"] = ""
+
+    # Lookup Area Name
+    if data["area_code"]:
+        a_sql = text('SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'AR\' AND TRIM("CNOCDE") = :c')
+        a_name = db.execute(a_sql, {"c": data["area_code"]}).scalar()
+        data["area_name"] = a_name or ""
+    else:
+        data["area_name"] = ""
+
+    # Lookup Vendor Type Name
+    if data["vendor_type"]:
+        v_sql = text('SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'VT\' AND TRIM("CNOCDE") = :c')
+        v_name = db.execute(v_sql, {"c": data["vendor_type"]}).scalar()
+        data["vendor_type_name"] = v_name or ""
+    else:
+        data["vendor_type_name"] = ""
+
+    # Order type full text
+    order_type_map = {
+        "P": "Phone",
+        "T": "Telex",
+        "S": "Salesman",
+        "L": "Letter",
+    }
+    data["order_type_desc"] = order_type_map.get(data["order_type"], data["order_type"])
+
+    return data
+
+
+# ─── 3. F6: A/P Outstanding (SCRDA04) ──────────────────────────────────────────
+@router.get("/vendors/{vdno}/outstanding")
+def get_ap_outstanding(
+    vdno: str,
+    account_type: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    A/P Outstanding List (F6 - SCRDA04)
+    """
+    code = vdno.strip().upper()
+    conditions = ['TRIM("VNOYM1") = :code', '"BALYM1" != 0']
+    params: Dict[str, Any] = {"code": code}
+
+    if account_type:
+        conditions.append('TRIM("ABBYM1") = :acct')
+        params["acct"] = account_type.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            "STSYM1" AS status,
+            TRIM("VNOYM1") AS vendor_code,
+            TRIM("ABBYM1") AS account_type,
+            TRIM("DCDYM1") AS doc_code,
+            TRIM("DNOYM1") AS doc_no,
+            "IDTYM1" AS doc_date,
+            "POYM1" AS po_no,
+            TRIM("CQPYM1") AS payment_type,
+            TRIM("BNKYM1") AS bank_code,
+            TRIM("NTEYM1") AS cheque_no,
+            "CQDYM1" AS cheque_due_date,
+            "DDTYM1" AS doc_due_date,
+            COALESCE("AMTYM1", 0) AS doc_amount,
+            COALESCE("BALYM1", 0) AS balance_amount
+        FROM iszdta."BIKYM1"
+        WHERE {where_clause}
+        ORDER BY "IDTYM1" ASC, "DNOYM1" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    total_doc_amount = 0.0
+    total_balance_amount = 0.0
+
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
+        item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
+        item["doc_amount"] = float(item["doc_amount"])
+        item["balance_amount"] = float(item["balance_amount"])
+        total_doc_amount += item["doc_amount"]
+        total_balance_amount += item["balance_amount"]
+        items.append(item)
+
+    return {
+        "vendor_code": code,
+        "count": len(items),
+        "total_doc_amount": round(total_doc_amount, 2),
+        "total_balance_amount": round(total_balance_amount, 2),
+        "items": items,
+    }
+
+
+# ─── 4. F7: A/P Statement (SCRDA05) ────────────────────────────────────────────
+@router.get("/vendors/{vdno}/statement")
+def get_ap_statement(
+    vdno: str,
+    from_date: Optional[int] = Query(None, description="From YYMMDD"),
+    to_date: Optional[int] = Query(None, description="To YYMMDD"),
+    db: Session = Depends(get_db),
+):
+    """
+    A/P Statement (F7 - SCRDA05)
+    """
+    code = vdno.strip().upper()
+    conditions = ['TRIM("VNOYM1") = :code']
+    params: Dict[str, Any] = {"code": code}
+
+    if from_date:
+        conditions.append('"IDTYM1" >= :from_date')
+        params["from_date"] = from_date
+    if to_date:
+        conditions.append('"IDTYM1" <= :to_date')
+        params["to_date"] = to_date
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            "STSYM1" AS status,
+            TRIM("VNOYM1") AS vendor_code,
+            TRIM("ABBYM1") AS account_type,
+            TRIM("DCDYM1") AS doc_code,
+            TRIM("DNOYM1") AS doc_no,
+            "IDTYM1" AS doc_date,
+            "POYM1" AS po_no,
+            TRIM("CQPYM1") AS payment_type,
+            TRIM("BNKYM1") AS bank_code,
+            TRIM("NTEYM1") AS cheque_no,
+            "CQDYM1" AS cheque_due_date,
+            "DDTYM1" AS doc_due_date,
+            COALESCE("AMTYM1", 0) AS dr_cr_amount,
+            COALESCE("BALYM1", 0) AS balance_amount
+        FROM iszdta."BIKYM1"
+        WHERE {where_clause}
+        ORDER BY "IDTYM1" ASC, "DNOYM1" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    running_balance = 0.0
+
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
+        item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
+        item["dr_cr_amount"] = float(item["dr_cr_amount"])
+        item["balance_amount"] = float(item["balance_amount"])
+        running_balance += item["dr_cr_amount"]
+        item["running_balance"] = round(running_balance, 2)
+        items.append(item)
+
+    return {
+        "vendor_code": code,
+        "count": len(items),
+        "total_dr_cr": round(sum(i["dr_cr_amount"] for i in items), 2),
+        "ending_balance": round(items[-1]["balance_amount"] if items else 0.0, 2),
+        "items": items,
+    }
+
+
+# ─── 5. F2: P.O. Outstanding (SCRDA02) ─────────────────────────────────────────
+@router.get("/vendors/{vdno}/po-outstanding")
+def get_po_outstanding(vdno: str, db: Session = Depends(get_db)):
+    """
+    P.O. Outstanding List (F2 - SCRDA02)
+    """
+    code = vdno.strip().upper()
+    sql = text("""
+        SELECT 
+            TRIM("DEPOM3") AS account_type,
+            "ORDOM3" AS po_no,
+            "ODTOM3" AS po_date,
+            TRIM("VNOOM3") AS vendor_code,
+            TRIM("SEROM3") AS serial_no,
+            TRIM("PRDOM3") AS product_code,
+            COALESCE("QO1OM3", 0) AS po_qty1,
+            COALESCE("QO2OM3", 0) AS po_qty2,
+            (COALESCE("QO1OM3", 0) - COALESCE("QR1OM3", 0)) AS balance_qty1,
+            (COALESCE("QO2OM3", 0) - COALESCE("QR2OM3", 0)) AS balance_qty2,
+            COALESCE("UC1OM3", 0) AS unit_cost1
+        FROM iszdta."BIKOM3"
+        WHERE TRIM("VNOOM3") = :code
+          AND ("QO1OM3" > COALESCE("QR1OM3", 0) OR "QO2OM3" > COALESCE("QR2OM3", 0))
+        ORDER BY "ODTOM3" DESC, "ORDOM3" DESC
+    """)
+
+    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["po_date_formatted"] = format_as400_date(item["po_date"])
+        item["unit_cost1"] = float(item["unit_cost1"])
+        items.append(item)
+
+    return {
+        "vendor_code": code,
+        "count": len(items),
+        "items": items,
+    }
+
+
+# ─── 6. F3: P.O. Statement (SCRDA03) ───────────────────────────────────────────
+@router.get("/vendors/{vdno}/po-statement")
+def get_po_statement(vdno: str, db: Session = Depends(get_db)):
+    """
+    P.O. Statement History (F3 - SCRDA03)
+    """
+    code = vdno.strip().upper()
+    sql = text("""
+        SELECT 
+            TRIM("DEPOM3") AS account_type,
+            TRIM("DCDOM3") AS doc_code,
+            "ORDOM3" AS doc_po_no,
+            "ODTOM3" AS doc_date,
+            TRIM("SEROM3") AS serial_no,
+            TRIM("PRDOM3") AS product_code,
+            COALESCE("QO1OM3", 0) AS qty1,
+            COALESCE("QO2OM3", 0) AS qty2,
+            COALESCE("QR1OM3", 0) AS received_qty1,
+            COALESCE("QR2OM3", 0) AS received_qty2,
+            (COALESCE("QO1OM3", 0) - COALESCE("QR1OM3", 0)) AS balance_qty1,
+            (COALESCE("QO2OM3", 0) - COALESCE("QR2OM3", 0)) AS balance_qty2
+        FROM iszdta."BIKOM3"
+        WHERE TRIM("VNOOM3") = :code
+        ORDER BY "ODTOM3" DESC, "ORDOM3" DESC
+    """)
+
+    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        items.append(item)
+
+    return {
+        "vendor_code": code,
+        "count": len(items),
+        "items": items,
+    }
+
+
+# ─── 7. F8: A/P Summary (SCRN03) ───────────────────────────────────────────────
+@router.get("/vendors/{vdno}/summary")
+def get_ap_summary(vdno: str, db: Session = Depends(get_db)):
+    """
+    A/P Summary by Vendor (F8 - SCRN03)
+    """
+    code = vdno.strip().upper()
+
+    # Vendor info
+    v_sql = text('SELECT TRIM("TNMVM1") AS name FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code')
+    v_name = db.execute(v_sql, {"code": code}).scalar() or ""
+
+    # Aggregate amounts from BIKYM1
+    sql = text("""
+        SELECT 
+            COALESCE(SUM(CASE WHEN "DCDYM1" = 'RCV' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_receipt_voucher,
+            COALESCE(SUM(CASE WHEN "DCDYM1" = 'PAY' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_payment,
+            COALESCE(SUM(CASE WHEN "DCDYM1" = 'DRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_debit_note,
+            COALESCE(SUM(CASE WHEN "DCDYM1" = 'CRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_credit_note,
+            COALESCE(SUM(CASE WHEN "DCDYM1" = 'ADJ' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_adjustment,
+            COALESCE(SUM(CASE WHEN "CQSYM1" = 'P' THEN "BALYM1" ELSE 0 END), 0) AS post_date_cheque_bal,
+            COALESCE(SUM(CASE WHEN "CQSYM1" = 'U' THEN "BALYM1" ELSE 0 END), 0) AS unclear_cheque_bal,
+            COALESCE(SUM(CASE WHEN "CQSYM1" = 'R' THEN "BALYM1" ELSE 0 END), 0) AS cheque_return_bal,
+            COALESCE(SUM("BALYM1"), 0) AS total_balance
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("VNOYM1") = :code
+    """)
+
+    row = db.execute(sql, {"code": code}).mappings().fetchone()
+    res = dict(row) if row else {}
+
+    # Cast to float
+    for k, v in res.items():
+        res[k] = float(v)
+
+    res["vendor_code"] = code
+    res["vendor_name"] = v_name
+    res["balance_forward"] = 0.0
+    res["advance_debit_note"] = 0.0
+    res["advance_credit_note"] = 0.0
+    res["advance_payment_bal"] = 0.0
+    res["ytd_po"] = 0.0
+    res["ytd_payment"] = res.get("mtd_payment", 0.0)
+
+    return res
+
+
+# ─── 8. F9: Age By Vendor (SCRN04) ─────────────────────────────────────────────
+@router.get("/vendors/{vdno}/aging")
+def get_ap_aging(vdno: str, db: Session = Depends(get_db)):
+    """
+    A/P Aging Buckets (F9 - SCRN04)
+    Buckets: 1-30, 31-60, 61-90, Over 90 (Not Yet Due vs Over Due)
+    """
+    code = vdno.strip().upper()
+
+    v_sql = text('SELECT TRIM("TNMVM1") AS name FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code')
+    v_name = db.execute(v_sql, {"code": code}).scalar() or ""
+
+    # Fetch outstanding records with due date
+    sql = text("""
+        SELECT 
+            "DCDYM1" AS doc_code,
+            "DDTYM1" AS due_date,
+            "IDTYM1" AS doc_date,
+            COALESCE("BALYM1", 0) AS balance_amount,
+            "CQSYM1" AS cheque_status
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("VNOYM1") = :code AND "BALYM1" != 0
+    """)
+
+    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+
+    # Buckets calculation
+    today_int = int(datetime.now().strftime("%y%m%d"))
+
+    # Receipt Vouchers (Not Yet Due vs Over Due)
+    rcv_nyd = [0.0, 0.0, 0.0, 0.0]  # 1-30, 31-60, 61-90, >90
+    rcv_ovd = [0.0, 0.0, 0.0, 0.0]
+
+    # Cheques (Not Yet Due vs Over Due)
+    chq_nyd = [0.0, 0.0, 0.0, 0.0]
+    chq_ovd = [0.0, 0.0, 0.0, 0.0]
+
+    for r in rows:
+        amt = float(r["balance_amount"])
+        dd = r["due_date"] or r["doc_date"] or today_int
+        diff_days = abs(today_int - dd)  # approx
+
+        bucket_idx = 0
+        if diff_days <= 30:
+            bucket_idx = 0
+        elif diff_days <= 60:
+            bucket_idx = 1
+        elif diff_days <= 90:
+            bucket_idx = 2
+        else:
+            bucket_idx = 3
+
+        is_overdue = dd < today_int
+
+        if r["cheque_status"]:
+            if is_overdue:
+                chq_ovd[bucket_idx] += amt
+            else:
+                chq_nyd[bucket_idx] += amt
+        else:
+            if is_overdue:
+                rcv_ovd[bucket_idx] += amt
+            else:
+                rcv_nyd[bucket_idx] += amt
+
+    return {
+        "vendor_code": code,
+        "vendor_name": v_name,
+        "receipt_voucher": {
+            "not_yet_due": [round(x, 2) for x in rcv_nyd],
+            "over_due": [round(x, 2) for x in rcv_ovd],
+            "total_not_yet_due": round(sum(rcv_nyd), 2),
+            "total_over_due": round(sum(rcv_ovd), 2),
+        },
+        "cheque": {
+            "not_yet_due": [round(x, 2) for x in chq_nyd],
+            "over_due": [round(x, 2) for x in chq_ovd],
+            "total_not_yet_due": round(sum(chq_nyd), 2),
+            "total_over_due": round(sum(chq_ovd), 2),
+        },
+        "grand_total": round(sum(rcv_nyd) + sum(rcv_ovd) + sum(chq_nyd) + sum(chq_ovd), 2),
+    }
+
+
+# ─── 9. F11: Cheque By Due Date (SCRDA06) ─────────────────────────────────────
+@router.get("/cheques-by-due")
+def get_cheques_by_due_date(
+    from_date: Optional[int] = Query(None, description="Due date from YYMMDD"),
+    to_date: Optional[int] = Query(None, description="Due date to YYMMDD"),
+    bank_code: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    Cheques by Due Date (F11 - SCRDA06)
+    """
+    conditions = ['"NTEYM1" IS NOT NULL AND TRIM("NTEYM1") != \'\'']
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if from_date:
+        conditions.append('"CQDYM1" >= :from_date')
+        params["from_date"] = from_date
+    if to_date:
+        conditions.append('"CQDYM1" <= :to_date')
+        params["to_date"] = to_date
+    if bank_code:
+        conditions.append('TRIM("BNKYM1") = :bank')
+        params["bank"] = bank_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKYM1" WHERE {where_clause}')
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            "CQDYM1" AS due_date,
+            TRIM("PRCYM1") AS process_code,
+            TRIM("CQSYM1") AS status_code,
+            TRIM("CQPYM1") AS payment_type,
+            TRIM("BNKYM1") AS bank_code,
+            TRIM("NTEYM1") AS cheque_no,
+            TRIM("DCDYM1") AS doc_code,
+            TRIM("DNOYM1") AS doc_no,
+            "IDTYM1" AS doc_date,
+            TRIM("ABBYM1") AS account_type,
+            TRIM("VNOYM1") AS vendor_code,
+            COALESCE("AMTYM1", 0) AS cheque_amount
+        FROM iszdta."BIKYM1"
+        WHERE {where_clause}
+        ORDER BY "CQDYM1" ASC, "NTEYM1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    total_amount = 0.0
+
+    for r in rows:
+        item = dict(r)
+        item["due_date_formatted"] = format_as400_date(item["due_date"])
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["cheque_amount"] = float(item["cheque_amount"])
+        total_amount += item["cheque_amount"]
+        items.append(item)
+
+    return {
+        "total": total,
+        "total_amount": round(total_amount, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }

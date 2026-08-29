@@ -1,0 +1,65 @@
+     A*%%TS  SD  20180713  105627  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R MRP14001
+     A*%%TS  SD  20180713  105627  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'MRP140F'
+     A                                      DSPATR(HI)
+     A                                  1 22' Process Monthly Transfer Cost For-
+     A                                       Mirai '
+     A                                      DSPATR(RI)
+     A                                  7 14'Select'
+     A                                      DSPATR(HI)
+     A                                  7 23'Company Code'
+     A            CMP#           2A  B  7 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 47'( Blank - For All )'
+     A                                      DSPATR(HI)
+     A            REPORT         1A  B 16 42VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 47'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 17 47'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 18 47'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Process Monthly Transfer Cost Fo-
+     A                                      r Mirai'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            STDT           6A  B 11 37DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 23'As Month'
+     A                                 11 47'( MM/YYYY)'
+     A                                      DSPATR(HI)
+     A                                  9 23'Branch Code'
+     A            BRN#           2A  B  9 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A                                  9 47'( Blank - For All )'
+     A                                      DSPATR(HI)
+     A            SELECT         1A  B 13 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 47'( 1 - ๑ูยึ็ยฅ๙ๅสๅฬ๒ย )'
+     A                                      DSPATR(HI)
+     A                                 14 47'( 2 - ๑ูยึ็ยฅ๙ๅฮใืา๘ๅฉึๅฃๅ )'
+     A                                      DSPATR(ND)
+     A                                 16 23'Report Type'
+     A                                 13 23'Select By'
+     A                                 15 47'( Blank For All)'
+     A                                      DSPATR(ND)
+     A                                  1 65' '

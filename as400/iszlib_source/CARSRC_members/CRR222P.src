@@ -1,0 +1,100 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R FHDR
+     A                                      SKIPB(2)
+     A                                     1'Car.Sale     - CRR221'
+     A                                    48'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   102'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    45'Listing Cancel Deposit Document'
+     A                                   102'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A*                                   70
+     A*                                     'A s   D a t e'
+     A*           IDMY           6S 0     86
+     A*                                     EDTWRD('  /  /  ')
+     A*                                   95
+     A*                                     '-'
+     A*           TDMY           6S 0     97
+     A*                                     EDTWRD('  /  /  ')
+     A                                   102'Time'
+     A                                   113TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPRT4    R        O    16
+     A            TNMCMP        30A  O    20
+     A                                    65'Branch'
+     A            BRNRT4    R             73
+     A            TNMBRN        30A  O    77
+     A*                                  121
+     A*                                     'Document Code'
+     A*           DCDRT4    R            136
+     A*           TNMCDE    R            141
+     A                                      SPACEA(1)
+     A                                     1'Customer'
+     A                                    49'<- Cust.Order ->'
+     A                                    65'<-- Reference -->'
+     A                                    82'<------- Cancel ------->'
+     A*                                  118'<--------------- S a l e s m a n --
+     A*                                     --------------->No.'
+     A                                      SPACEA(1)
+     A                                     3'Code'
+     A                                    20'Name'
+     A                                    52 'No.'
+     A                                    59'Date'
+     A                                    66'Receipt  Date'
+     A                                    81'Type'
+     A                                    90'Description'
+     A                                   109'Amount'
+     A*                                  121'Code'
+     A*                                  140'Name'
+     A*                                  168'Day'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------'
+     A                                      SPACEA(1)
+     A          R FDTL
+     A            CNO@           7A  O     1
+     A            CNOTNM        40A  O     9
+     A            CORD#          6  0O    50
+     A            SALDMY         6  0O    57EDTWRD('  /  /  ')
+     A            REC#           6  0O    66
+     A            RECDMY         6  0O    73EDTWRD('  /  /  ')
+     A            TYP@           2A  O    82
+     A            TYPNAM        20A  O    85
+     A            AMT#           9  2O   106EDTWRD(' ,   ,   .  -')
+     A*           SMN#           6  0O   120
+     A*           SMNTNM        40A  O   127
+     A*           NODAY          3  0O   168EDTWRD('   ')
+     A                                      SPACEA(1)
+     A          R FDTL1
+     A            TYP@           2A  O    82
+     A            TYPNAM        20A  O    85
+     A            AMT#           9  2O   106EDTWRD(' ,   ,   .  -')
+     A                                      SPACEA(1)
+     A          R FTOTL
+     A                                   103'----------------'
+     A                                      SPACEA(001)
+     A                                    81'** Total '
+     A            TAMT#         11  2O   104EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                   103'================'
+     A                                      SPACEA(001)
+     A          R FEND
+     A                                      SPACEB(001)
+     A                                    10'ลํ๙ซไปภๆ _____________'
+     A                                      SKIPB(028)
+     A                                   +10
+     A                                      'ืไาืย๙ๅึๆยไกฉๅย _____________'
+     A                                   +10
+     A                                      'ลํ๙ซไปกๅฮึๅฃๅ_____________'

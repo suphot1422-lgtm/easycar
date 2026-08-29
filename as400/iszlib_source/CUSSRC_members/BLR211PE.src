@@ -1,0 +1,99 @@
+     A*  LINE PER PAGE 88, SIZE 222(16), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(2)
+     A                                     1'Cust.Ord     - Blr211'
+     A                                    91'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    75'Listing Customer Order Outstanding-
+     A                                       As Request By Customer'
+     A                                   179'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    87'Shiped By Month Of'
+     A            ODTFRM         4  0    106EDTWRD('  /  ')
+     A                                   112'-'
+     A            ODTTO          4  0    114EDTWRD('  /  ')
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM1    R             13
+     A            CMPENM        30        16
+     A                                      SPACEA(1)
+     A                                     1'<------------ Customer ------------
+     A                                      ->'
+     A                                    39'E.T.D.'
+     A                                    47'<-- Cust.Ord ->'
+     A                                    62'<--- Curr.--->'
+     A                                    76'Engine'
+     A                                    85'Style'
+     A                                    92'<---- Prod.Code --->'
+     A                                   159'<--- Unit Price -->'
+     A                                   179'<-------- Balance -------->'
+     A                                   207'<--- Amount --->'
+     A                                      SPACEA(1)
+     A                                     3'No.'
+     A                                    18'Name'
+     A                                    39'Date'
+     A                                    49'No.'
+     A                                    56'Date'
+     A                                    62'Type'
+     A                                    68'Rate'
+     A                                    78'No.'
+     A                                    87'No.'
+     A                                    92'Cls Mat Color Size'
+     A                                   119'Product Name'
+     A                                   148'Colour'
+     A                                   163'#1'
+     A                                   172'#2'
+     A                                   183'#1'
+     A                                   197'#2'
+     A                                      SPACEA(1)
+     A            UND          222         1
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            CNO@           5         1
+     A            CNOENM        30         1
+     A                                      SPACEA(1)
+     A          R DTL22
+     A            ETDOM1    R             38EDTWRD('  /  /  ')
+     A          R DTL23
+     A            ORDOM1    R             47
+     A            ODTOM1    R             54EDTWRD('  /  /  ')
+     A            CYTOM1    R             63
+     A            CYROM1    R             67EDTCDE(2)
+     A            SEROM1    R             75
+     A            SNOSTY    R             84
+     A            PRD@          18        93
+     A            PRDENM        30       113
+     A            COLENM        15       143
+     A            UP1OM1    R            159EDTCDE(2)
+     A            UP2OM1    R            169EDTCDE(2)
+     A            BO1OM1    R            179EDTCDE(2)
+     A            UT1@           5       189
+     A            BO2OM1    R            195EDTCDE(2)
+     A            UT2@           5       201
+     A            AMT@          12  2    207EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R DTL24
+     A            PRD@          18        93
+     A            PRDENM        30       113
+     A            COLENM        15       143
+     A            UP1OM1    R            159EDTCDE(2)
+     A            UP2OM1    R            169EDTCDE(2)
+     A            BO1OM1    R            179EDTCDE(2)
+     A            UT1@           5       189
+     A            BO2OM1    R            195EDTCDE(2)
+     A            UT2@           5       201
+     A            AMT@          12  2    207EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT2
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

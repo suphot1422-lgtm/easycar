@@ -1,0 +1,122 @@
+     A*  LINE PER PAGE 88, SIZE 193(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR11                     SKIPB(2)
+     A                                     1'System       - Pmr140'
+     A                                    84'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    67'Listing Month End Insurance (Ne-
+     A                                      xt Year) Statement-
+     A                                       By Customer'
+     A                                   178'Prod.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    83'From Date'
+     A            FDMY#          6  0     94EDTWRD('  /  /  ')
+     A                                   104'-'
+     A            TDMY#          6  0    106EDTWRD('  /  /  ')
+     A                                   178'Time :'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company Code'
+     A            CMPAM4    R             16REFFLD(CMPAM4 GMKKREF)
+     A            CMPENM        30A       20
+     A                                    55'Branch Code'
+     A            BRNAM4    R             68
+     A            BRNENM        30A       72
+     A                                      SPACEA(1)
+     A                                     3'Cust.'
+     A                                    50'Dp'
+     A                                    61'<---- Document ----->Sales '
+     A                                    91'Due'
+     A                                    98'P<--- Cheque --->'
+     A*                                  153'<--------- Total By ---------->'
+     A                                      SPACEA(1)
+     A                                     3'Code'
+     A                                    21'Customer Name'
+     A                                    50'Cd'
+     A                                    55'Date'
+     A                                    62'Cde'
+     A                                    68'No.'
+     A                                    74'Date'
+     A                                    84'No.'
+     A                                    91'Date'
+     A                                    98'T Bank   No.  Tp'
+     A                                   118'Cr-Amt'
+     A                                   131'Dr-Amt'
+     A                                   143'Balance'
+     A                                   165'Narration'
+     A*                                  155'Department'
+     A*                                  174'Customer'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------'
+     A          R DET11
+     A                                      SPACEB(1)
+     A            CNO@           8         3
+     A            CNOENM        37        12
+     A            DEP@           2        50
+     A            AM4IDT    R             53REFFLD(IDTAM4 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DOCCD$    R             62REFFLD(DCDAM4 GMKKREF)
+     A            DNOAM4    R             66REFFLD(DNOAM4 GMKKREF)
+     A            YARSAL         2  0     79
+     A                                    81'/'
+     A            ORDAM4    R             82REFFLD(ORDAM4 GMKKREF)
+     A*                                     EDTCDE(4)
+     A                                    89'ผ็ปผๅหฤ้'
+     A            YARFLO         2  0     98
+     A*           DDTAM4    R             89REFFLD(DDTAM4 GMKKREF)
+     A*                                     EDTWRD('  /  /  ')
+     A            DRAM4          9  2    115EDTCDE(J)
+     A            NAR@          45A      154
+     A          R DET21
+     A                                      SPACEB(1)
+     A            DOCCD$    R             62REFFLD(DCDAM5 GMKKREF)
+     A            DNOAM5    R             66REFFLD(DNOAM5 GMKKREF)
+     A            IDTAM5    R             74REFFLD(IDTAM5 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            CDTAM5    R             89REFFLD(CDTAM5 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            PAYAM5    R             98REFFLD(PAYAM5 GMKKREF)
+     A            BNKAM5    R            100REFFLD(BNKAM5 GMKKREF)
+     A            NTEAM5    R            104REFFLD(NTEAM5 GMKKREF)
+     A            NTPAM5    R            113REFFLD(NTPAM5 GMKKREF)
+     A            DRAM5          9  2    115EDTCDE(K)
+     A            CRAM5          9  2    128EDTCDE(K)
+     A          R TOT11
+     A            BAL@           9  2    141EDTCDE(K)
+     A*         R TOT21
+     A*           TDEP@         11  2    154EDTCDE(K)
+     A*         R TOT31
+     A*           TCNO@         11  2    169EDTCDE(K)
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------'
+     A          R TOT41                     SPACEB(2)
+     A                                   141'*** Total By Company'
+     A            CMPAM4    R            163REFFLD(CMPAM4 GMKKREF)
+     A            TCMP@         11  2    169EDTCDE(K)
+     A          R TOT51                     SPACEB(2)
+     A                                     1'*** End Of Report'

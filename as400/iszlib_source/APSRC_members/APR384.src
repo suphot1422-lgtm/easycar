@@ -1,0 +1,331 @@
+* ISZLIB/APSRC(APR384) — READ ONLY via FTP
+* Lines: 328
+
+     H DFTNAME(APR384)
+     FBIKRT107  IP   E           K DISK
+     F                                     RENAME(RRT1:RRT10)
+     FBIKRT115  IF   E           K DISK
+     F                                     RENAME(RRT1:RRT11)
+     FBIKPT164  IF   E           K DISK
+     FBIKPV156  IF   E           K DISK
+     FGSKGMM71  IF   E           K DISK
+     FRT1WRK    O    E           K DISK
+     D*
+     D                UDS
+     D  FDTE                   1      6  0
+     D  TDTE                   7     12  0
+     D  CMP                   13     14
+     D  BRN                   15     16
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D                 DS
+     D  WRKACC                 1      7
+     D  ACC1                   1      1
+     D  ACC2                   2      2
+     D  ACC3                   3      4
+     D  ACC4                   5      7
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KPT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KVNO              5
+     C                   KFLD                    KRCD              3
+     C                   KFLD                    KRNO             15
+     C*
+     C     KGMM          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C*
+     C     KRT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ1             3 0
+     C*
+     C                   MOVE      FDTE          WYMD              4 0
+     C                   MOVE      WYMD          Y1
+     C                   MOVEL     WYMD          M1
+     C                   MOVEL     FDTE          D1
+     C                   MOVE      YMD           FDTE#             6 0
+     C*
+     C                   MOVE      TDTE          WYMD
+     C                   MOVE      WYMD          Y1
+     C                   MOVEL     WYMD          M1
+     C                   MOVEL     TDTE          D1
+     C                   MOVE      YMD           TDTE#             6 0
+     C*
+     C     CMPRT1        COMP      CMP                                1010
+     C   10              GOTO      EHDGMM
+     C*
+     C     BRN           IFNE      *BLANKS
+     C     BRNRT1        COMP      BRN                                1010
+     C   10              GOTO      EHDGMM
+     C                   END
+     C*
+     C                   SETOFF                                       1011
+     C     IDTRT1        COMP      FDTE#                              10  10
+     C   10IDTRT1        COMP      TDTE#                                1010
+     C  N10              GOTO      EHDGMM
+     C*
+     C     NOTRT1        IFEQ      *BLANKS
+     C                   GOTO      EHDGMM
+     C                   END
+     C*
+     C     DNORT1        IFNE      WDNO1
+     C                   Z-ADD     DNORT1        WDNO1             6 0
+     C                   Z-ADD     *ZEROS        WSEQ              3 0
+     C                   END
+     C*
+     C                   MOVE      *ZEROS        KYAR
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C                   MOVE      *BLANKS       KDNO
+     C                   MOVE      *ZEROS        KSEQ1
+     C                   Z-ADD     YARRT1        KYAR
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     BRNRT1        KBRN
+     C                   Z-ADD     DNORT1        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ1
+     C                   SETOFF                                       52
+     C     KRT1          SETLL     RRT11                              52
+     C     *IN52         IFEQ      '1'
+     C                   GOTO      EHDRT1
+     C                   ENDIF
+     C     RHDRT1        TAG
+     C                   READ      RRT11                                  70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDRT1
+     C                   ENDIF
+     C     KYAR          IFNE      YARRT1
+     C                   GOTO      EHDRT1
+     C                   ENDIF
+     C     KCMP          IFNE      CMPRT1
+     C                   GOTO      EHDRT1
+     C                   ENDIF
+     C     KBRN          IFNE      BRNRT1
+     C                   GOTO      EHDRT1
+     C                   ENDIF
+     C     KDNO          IFNE      DNORT1
+     C                   GOTO      EHDRT1
+     C                   END
+     C     STSRT1        IFNE      'A'
+     C                   GOTO      RHDRT1
+     C                   END
+     C                   Z-ADD     *ZEROS        RT1TAX
+     C                   MOVE      *ZEROS        KYAR
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C                   MOVE      *BLANKS       KDCD
+     C                   MOVE      *BLANKS       KDNO
+     C                   MOVE      *ZEROS        KSEQ
+     C                   Z-ADD     YARRT1        KYAR
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     BRNRT1        KBRN
+     C                   MOVEL     RGCRT1        KDCD
+     C                   Z-ADD     RGDRT1        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   SETOFF                                       52
+     C     KGMM          SETLL     RGMM                               52
+     C     *IN52         IFEQ      '1'
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     RHDGT1        TAG
+     C                   READ      RGMM                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     YARGMM        IFNE      YARRT1
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     CMPGMM        IFNE      CMPRT1
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     BRNGMM        IFNE      BRNRT1
+     C                   GOTO      EHDGT1
+     C                   ENDIF
+     C     DCDGMM        IFNE      RGCRT1
+     C                   GOTO      EHDGT1
+     C                   END
+     C     DNOGMM        IFNE      RGDRT1
+     C                   GOTO      EHDGT1
+     C                   END
+     C     DCRGMM        IFNE      'C'
+     C                   GOTO      RHDGT1
+     C                   END
+     C     STSGMM        IFNE      'A'
+     C                   GOTO      RHDGT1
+     C                   END
+     C                   MOVEL     AGPGMM        ACC1
+     C                   MOVEL     ASGGMM        ACC2
+     C                   MOVEL     ATPGMM        ACC3
+     C                   MOVEL     ARNGMM        ACC4
+     C     WRKACC        IFEQ      '2550100'
+     C     WRKACC        OREQ      '2550200'
+     C     WRKACC        OREQ      '2550250'
+     C     WRKACC        OREQ      '2550300'
+     C                   ADD       AMTGMM        RT1TAX
+     C                   END
+     C                   GOTO      RHDGT1
+     C*
+     C     EHDGT1        TAG
+     C*
+     C                   MOVEL     *BLANKS       WDCD              3
+     C                   Z-ADD     *ZEROS        WDNO              6 0
+     C                   MOVEL     *BLANKS       DCDPT1
+     C                   Z-ADD     *ZEROS        DNOPT1
+     C*
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C                   MOVEL     *BLANKS       KVNO
+     C                   MOVEL     *BLANKS       KRCD
+     C                   MOVEL     *BLANKS       KRNO
+     C                   Z-ADD     YARRT1        KYAR
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     BRNRT1        KBRN
+     C                   MOVEL     VNORT1        KVNO
+     C                   MOVEL     RDCRT1        KRCD
+     C                   MOVEL     RDNRT1        KRNO
+     C     KPT1          CHAIN     RPT1                               5151
+     C     *IN51         IFEQ      '0'
+     C     DCDPT1        IFEQ      '611'
+     C                   MOVEL     '405'         WDCD
+     C                   ELSE
+     C                   MOVEL     '404'         WDCD
+     C                   END
+     C                   Z-ADD     DNOPT1        WDNO
+     C                   ELSE
+     C                   Z-ADD     YARRT1        KYAR
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     BRNRT1        KBRN
+     C                   MOVEL     VNORT1        KVNO
+     C                   MOVEL     '601'         KRCD
+     C                   MOVEL     RDNRT1        KRNO
+     C     KPT1          CHAIN     RPV1                               5252
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     RDCPV1        WDCD
+     C                   Z-ADD     RDNPV1        WDNO
+     C                   END
+     C                   END
+     C     WDCD          IFEQ      *BLANKS
+     C     WDNO          OREQ      *ZEROS
+     C                   MOVEL     RGCRT1        WDCD
+     C                   Z-ADD     RGDRT1        WDNO
+     C                   SETON                                        53
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C                   MOVE      *BLANKS       KDCD
+     C                   Z-ADD     *ZEROS        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   Z-ADD     YARRT1        KYAR
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     BRNRT1        KBRN
+     C                   MOVEL     WDCD          KDCD
+     C                   Z-ADD     WDNO          KDNO
+     C                   SETOFF                                       52
+     C     KGMM          SETLL     RGMM                               52
+     C     *IN52         IFEQ      '1'
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     RHDGMM        TAG
+     C                   READ      RGMM                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     YARRT1        IFNE      YARGMM
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     CMPRT1        IFNE      CMPGMM
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     BRNRT1        IFNE      BRNGMM
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     WDCD          IFNE      DCDGMM
+     C                   GOTO      EHDGMM
+     C                   END
+     C     WDNO          IFNE      DNOGMM
+     C                   GOTO      EHDGMM
+     C                   END
+     C     STSGMM        IFNE      'A'
+     C                   GOTO      RHDGMM
+     C                   END
+     C     DCRGMM        IFNE      'D'
+     C                   GOTO      RHDGMM
+     C                   END
+     C     DCRGMM        IFNE      'D'
+     C                   GOTO      RHDGMM
+     C                   END
+     C                   ADD       1             WSEQ
+     C     *IN53         IFEQ      '0'
+     C                   MOVEL     AGPGMM        RT1AGP
+     C                   MOVEL     ASGGMM        RT1ASG
+     C                   MOVEL     ATPGMM        RT1ATP
+     C                   MOVEL     ARNGMM        RT1ARN
+     C                   Z-ADD     AMTGMM        RT1CAT
+     C                   Z-ADD     AMTGMM        RT1AMT
+     C                   ELSE
+     C                   MOVEL     '9'           RT1AGP
+     C                   MOVEL     '9'           RT1ASG
+     C                   MOVEL     '99'          RT1ATP
+     C                   MOVEL     '999'         RT1ARN
+     C                   Z-ADD     AMTGMM        RT1CAT
+     C                   Z-ADD     AMTGMM        RT1AMT
+     C                   END
+     C*
+     C                   MOVEL     STSRT1        RT1STS
+     C                   Z-ADD     YARRT1        RT1YAR
+     C                   MOVEL     CMPRT1        RT1CMP
+     C                   MOVEL     VNORT1        RT1VNO
+     C                   MOVEL     RDCRT1        RT1RDC
+     C                   MOVEL     RDNRT1        RT1RDN
+     C                   Z-ADD     RSQRT1        RT1RSQ
+     C                   Z-ADD     RDTRT1        RT1RDT
+     C                   MOVEL     RRCRT1        RT1RRC
+     C                   MOVEL     BRNRT1        RT1BRN
+     C                   MOVEL     DEPRT1        RT1DEP
+     C                   MOVEL     PTPRT1        RT1PTP
+     C                   Z-ADD     IDTRT1        RT1IDT
+     C                   MOVEL     DCDRT1        RT1DCD
+     C                   MOVEL     DNORT1        RT1DNO
+     C                   Z-ADD     WSEQ          RT1SEQ
+     C                   MOVEL     CYTRT1        RT1CYT
+     C                   Z-ADD     CYRRT1        RT1CYR
+     C                   MOVEL     ATPRT1        RT1TYP
+     C                   MOVEL     VTPRT1        RT1VTP
+     C                   MOVEL     CPSRT1        RT1CPS
+     C                   Z-ADD     DDTRT1        RT1DDT
+     C                   MOVEL     PINRT1        RT1PIN
+     C                   MOVEL     BAKRT1        RT1BAK
+     C                   MOVEL     NOTRT1        RT1NOT
+     C                   MOVEL     NTYRT1        RT1NTY
+     C                   MOVEL     TGLRT1        RT1TGL
+     C                   MOVEL     RGCRT1        RT1RGC
+     C                   MOVEL     RGDRT1        RT1RGD
+     C                   MOVEL     RGSRT1        RT1RGS
+     C                   MOVEL     RSCRT1        RT1RSC
+     C                   MOVEL     RSDRT1        RT1RSD
+     C                   MOVEL     RSSRT1        RT1RSS
+     C                   MOVEL     TCFRT1        RT1TCF
+     C                   MOVEL     NARRT1        RT1NAR
+     C                   WRITE     RRT1
+     C                   GOTO      RHDGMM
+     C     EHDGMM        TAG
+     C                   SETOFF                                       53
+     C                   GOTO      RHDRT1
+     C     EHDRT1        TAG

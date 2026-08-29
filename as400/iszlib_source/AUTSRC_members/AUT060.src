@@ -1,0 +1,203 @@
+     H DFTNAME(AUT060)
+     F****************************************************************
+     F*       Program Name   -  AUT060                               *
+     F*       Written By     -  S. Chuenprasert                      *
+     F*       UPDATED By     -  W. PHATTHARA                         *
+     F****************************************************************
+     FAUT060S   CF   E             WORKSTN
+     FBIKSEC01  IF   E           K DISK
+     F                                     RENAME(RSEC:RSEC01)
+     FBIKSEC    UF A E           K DISK
+     D                SDS
+     D  PGM              *PROC
+     C*
+     C*                 +-----------------------+
+     C*                 ฆ    P A R A M E T E R  ฆ
+     C*                 +-----------------------+
+     C*
+     C     PUSR          PLIST
+     C                   PARM                    USRSTS            1
+     C                   PARM                    USRID            10
+     C                   PARM                    TEXT             50
+     C     PDLT          PLIST
+     C                   PARM                    DLTSTS            1
+     C                   PARM                    DLTUSR           10
+     C     CHKERR        PLIST
+     C                   PARM                    ERR               1
+     C                   PARM                    PGM              10
+     C     KSEC          KLIST
+     C                   KFLD                    KUSR             10
+     C                   KFLD                    KPGM             10
+     C                   KFLD                    KSYS              3
+     C******************************************************
+     C*              M A I N    P R O G R A M              *
+     C******************************************************
+     C                   MOVE      '01'          RPGSTS            2
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      *BLANKS       FUSR#
+     C                   MOVE      *BLANKS       FNAME@
+     C                   CALL      'GETPGM'      CHKERR
+     C     ERR           IFEQ      '1'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       ERR
+     C                   SETOFF                                       2161
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '01'          RTN001
+     C     RPGSTS        CASEQ     '02'          RTN002
+     C                   ENDCS
+     C                   ENDDO
+     C                   SETON                                        LR
+     C*============================================================
+     C*          RPGSTS = '01'   A C C E P T  A C P H D R         *
+     C*============================================================
+     C     RTN001        BEGSR
+     C*
+     C     ACP001        TAG
+     C                   EXFMT     ACPUSR
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      *BLANKS       FNAME@
+     C     *IN03         IFEQ      '1'
+     C                   GOTO      EXT#02
+     C                   ENDIF
+     C                   SETON                                        2161
+     C*
+     C     FUSR#         IFEQ      *BLANKS
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVEL     FUSR#         USRID
+     C                   CALL      'RTVUSR'      PUSR
+     C                   MOVEL     TEXT          FNAME@
+     C     USRSTS        IFEQ      '0'
+     C                   SETOFF                                       2161
+     C                   GOTO      EXT#01
+     C                   ENDIF
+     C     USRSTS        IFEQ      '1'
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '2'
+     C                   MOVE      '0172'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '3'
+     C                   MOVE      '0173'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '4'
+     C                   MOVE      '0270'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVE      '0174'        MSG#
+     C                   GOTO      ACP001
+     C*
+     C     EXT#01        TAG
+     C*
+     C                   SETON                                        2162
+     C     TUSR#         IFEQ      *BLANKS
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVEL     TUSR#         USRID
+     C                   CALL      'RTVUSR'      PUSR
+     C                   MOVEL     TEXT          TNAME@
+     C     USRSTS        IFEQ      '0'
+     C                   SETOFF                                       2162
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      EXT#02
+     C                   ENDIF
+     C     USRSTS        IFEQ      '1'
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '2'
+     C                   MOVE      '0172'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '3'
+     C                   MOVE      '0173'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '4'
+     C                   MOVE      '0270'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVE      '0174'        MSG#
+     C                   GOTO      ACP001
+     C*
+     C     EXT#02        TAG
+     C*
+     C                   ENDSR
+     C*============================================================
+     C*          RPGSTS = '02'   ADD USERID                       *
+     C*============================================================
+     C     RTN002        BEGSR
+     C*
+     C     ACP002        TAG
+     C                   MOVEL     '0341'        MSG#
+     C                   EXFMT     ACPCFM
+     C                   MOVEL     *BLANKS       MSG#
+     C     *IN08         IFEQ      '1'
+     C                   GOTO      ADDRTN
+     C                   ENDIF
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT002
+     C                   ENDIF
+     C                   SETON                                        216162
+     C                   GOTO      ACP002
+     C*
+     C     ADDRTN        TAG
+     C                   SETOFF                                       216162
+     C*
+     C                   EXSR      DELRTN
+     C*
+     C                   SETOFF                                       51
+     C                   MOVEL     FUSR#         USRSEC
+     C     USRSEC        SETLL     RSEC01                             51
+     C*
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      *BLANKS       FUSR#
+     C                   MOVEL     *BLANKS       TEXT
+     C                   MOVEL     *BLANKS       FNAME@
+     C                   GOTO      EXT002
+     C                   ENDIF
+     C*
+     C                   READ      RSEC01                                 51
+     C     *IN51         DOWEQ     '0'
+     C     FUSR#         ANDEQ     USRSEC
+     C                   MOVEL     TUSR#         KUSR
+     C                   MOVEL     PGMSEC        KPGM
+     C                   MOVEL     SYSSEC        KSYS
+     C                   SETOFF                                       52
+     C     KSEC          CHAIN     RSEC                               52
+     C                   MOVEL     TUSR#         USRSEC
+     C   52              WRITE     RSEC
+     C                   READ      RSEC01                                 51
+     C                   ENDDO
+     C*
+     C                   MOVE      *BLANKS       FUSR#
+     C                   MOVEL     *BLANKS       FNAME@
+     C                   MOVE      *BLANKS       TUSR#
+     C                   MOVEL     *BLANKS       TNAME@
+     C                   MOVEL     *BLANKS       TEXT
+     C*                    MOVEL'0134'    MSG#
+     C     EXT002        TAG
+     C                   MOVE      '01'          RPGSTS
+     C                   ENDSR
+     C*===========*
+     C*  DELRTN   *
+     C*===========*
+     C     DELRTN        BEGSR
+     C*
+     C                   SETOFF                                       51
+     C     TUSR#         SETLL     RSEC                               51
+     C                   READ      RSEC                                   51
+     C     *IN51         DOWEQ     '0'
+     C     TUSR#         ANDEQ     USRSEC
+     C                   DELETE    RSEC
+     C                   READ      RSEC                                   51
+     C                   ENDDO
+     C*
+     C                   ENDSR

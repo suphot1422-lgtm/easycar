@@ -1,0 +1,60 @@
+  CRR290C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(CRR290S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(CRR290)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR290   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR29001)
+            CHGDTAARA  DTAARA(*LDA ( 1  2)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA ( 3  4)) VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA ( 5 10)) VALUE(&FCNO#)
+            CHGDTAARA  DTAARA(*LDA (11 16)) VALUE(&TCNO#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKOM560) TOFILE(BIKOM560)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+            OVRDBF    FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+            OVRDBF    FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+            OVRDBF    FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&YAR# *NE '  ') THEN(DO)
+            IF        COND(&FCNO# *NE '       ') THEN(DO)
+            IF        COND(&TCNO# *NE '       ') THEN(DO)
+            OPNQRYF   FILE((BIKOM560)) OPTION(*ALL) QRYSLT('ORDOM5 +
+                          *GE ' || &FCNO# +
+                          || ' *AND ORDOM5 *LE ' || &TCNO# || ' *AND +
+                          YAROM5 *EQ ' || &YAR# ) +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&YAR# *NE '  ') THEN(DO)
+            IF        COND(&FCNO# *NE '       ') THEN(DO)
+            IF        COND(&TCNO# *NE '       ') THEN(DO)
+            OPNQRYF   FILE((BIKOM560)) OPTION(*ALL) QRYSLT('ORDOM5 +
+                          *GE ' || &FCNO# +
+                          || ' *AND ORDOM5 *LE ' || &TCNO# || ' *AND +
+                          YAROM5 *EQ ' || &YAR# ||  +
+                          ' *AND BRNOM5 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+            CALL      CRR290
+            CLOF      OPNID(BIKOM560)
+            DLTOVR    FILE(BIKOM560 BIKMAS51 BIKCDE03 BIKCM152 BIKSBN)
+                      MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

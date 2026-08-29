@@ -1,0 +1,14 @@
+  APM180C:  PGM       PARM(&STS &OBJNAME) /*  APM180 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(APM180) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APM180    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APM180)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

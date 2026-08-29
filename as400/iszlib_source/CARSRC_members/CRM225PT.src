@@ -1,0 +1,74 @@
+     A                                      REF(GMKKREF)
+     A          R HDT1
+     A                                    72'          '
+     A                                      SKIPB(002)
+     A* 61 21                             72'๒รฮไร๏ฉ็ย๐ภย ููก๑ปฬ ึๆยไกฉๅย๒ืฑ๘'
+     A* 62 21                             72'๒ร๏ึฮ๗ซฮไร๏ฉ็ย ููก๑ปฬ ึๆยไกฉๅย๒ืฑ๘'
+     A* 61 22                             72'๒รฮไร๏ฉ็ย๐ภย ููก๑ปฬ ึๅฃๅ 00001'
+     A* 62 22                             72'๒ร๏ึฮ๗ซฮไร๏ฉ็ย ููก๑ปฬ ึๅฃๅ 00001'
+     A                                   100'   '
+     A                                      SPACEB(002)
+     A  21                                90'RY-'
+     A  22                                90'PD-'
+     A            DNORT4    R             93
+     A                                     1'ึๅฃๅภ้๘ููก๒รกๆกไรสๅี้'
+     A                                      SPACEB(001)
+     A                                    23'ฅู๋'
+     A            IDTDMY         6  0     90EDTWRD('  /  /  ')
+     A  21                                 6'ึๆยไกฉๅย๒ืฑ๘'
+     A  21                                  SPACEB(001)
+     A  22                                 6'ึๅฃๅ 00001'
+     A  22                                  SPACEB(001)
+     A            CONTNO         6  0     90
+     A                                      SPACEB(001)
+     A            FLNAME        60A       24
+     A                                      SPACEB(002)
+     A                                    24'๏ะฃฤฮใซๆผไาลํ๙๏ึ้ฬสๅี้'
+     A                                      SPACEB(001)
+     A            TAXID         13A       47
+     A            PRDNME        40A      100
+     A            PSADR1        50A       24
+     A                                      SPACEB(001)
+     A            PSADR2        50A       24
+     A                                      SPACEB(001)
+     A            MCHNNO    R            100REFFLD(STYOT5 GMKKREF)
+     A            PSADR3        70A       24
+     A                                      SPACEB(001)
+     A*                                   24'๑ภฮ.'
+     A*                                     SPACEB(001)
+     A*           PSTELP    R             30REFFLD(DTLMAS GMKKREF)
+     A*
+     A            CASENO    R            100REFFLD(SEROT5 GMKKREF)
+     A            READR1        50A       24
+     A                                      SPACEB(001)
+     A            REGCAR        20A      100
+     A            RSADR2        50A       24
+     A                                      SPACEB(001)
+     A            RSADR3        70A       24
+     A                                      SPACEB(001)
+     A*                                   24'๑ภฮ.'
+     A*                                     SPACEB(001)
+     A*           RSTELP    R             30REFFLD(RTLMAS GMKKREF)
+     A                                      SPACEA(003)
+     A          R DTL1
+     A                                      SPACEB(001)
+     A            TYPRT4    R             11
+     A            TYPNAM        35A       14
+     A  90                               105'('
+     A            RT4AMT        11  2    107EDTCDE(K)
+     A  90                               122')'
+     A                                    14'สๅี้หํะฅ๘ๅ๏ศ็๘ห 7 %'
+     A                                      SPACEB(001)
+     A            RT4TAX        11  2    107EDTCDE(K)
+     A          R TTL1
+     A                                      SKIPB(026)
+     A                                    16'('
+     A            SNUM$         65A       18
+     A                                    88')'
+     A            TAM           11  2    107EDTCDE(K)
+     A            PAYTP         10A       16
+     A                                      SPACEB(001)
+     A  91                                27'๏ะฃภ้๘๑ูย๏ฉ็ย -'
+     A  91        REFTF         20A       43
+     A            NOTE$         60A       16
+     A                                      SPACEB(002)

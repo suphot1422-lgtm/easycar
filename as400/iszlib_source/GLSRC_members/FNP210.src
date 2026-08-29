@@ -1,0 +1,520 @@
+     H DFTNAME(FNP210)
+     FGSKRB151  IP   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     FGSKR1154  IF   E           K DISK
+     FGSKR1201  IF   E           K DISK
+     FGSKRM401  IF   E           K DISK
+     FGSKFM0    UF A E           K DISK
+     FGSKFM1    UF A E           K DISK
+     FGSKFM2    UF A E           K DISK
+     FGSKFM3    UF A E           K DISK
+     FGSKFM4    UF A E           K DISK
+     FGSKFM5    UF A E           K DISK
+     FGSKFM6    UF A E           K DISK
+     FGSKFM7    UF A E           K DISK
+     FGSKFM8    UF A E           K DISK
+     FGSKFM9    UF A E           K DISK
+     D**
+     D**
+     D                UDS
+     D  YEAR                   1      2
+     D  PERIOD                 3      4
+     D*
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     I*
+     IRRB1          01
+     I*                                             CMPRB1L2
+     I                                          REPRB1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      YEAR          J                 2 0
+     C                   MOVE      PERIOD        I                 2 0
+     C     KFM0          KLIST
+     C                   KFLD                    FM0ORG            8
+     C                   KFLD                    FM0RCD            2
+     C                   KFLD                    FM0RLN            3 0
+     C                   MOVEL     CMPRB1        FM0ORG
+     C                   MOVE      PFXRB1        FM0ORG
+     C                   MOVE      REPRB1        FM0RCD
+     C                   Z-ADD     0             FM0RLN
+     C                   SETOFF                                       51
+     C     KFM0          CHAIN     RFM0                               51
+     C*
+     C                   MOVE      'A'           STSFM0
+     C                   MOVEL     CMPRB1        ORGFM0
+     C                   MOVE      PFXRB1        ORGFM0
+     C                   MOVE      REPRB1        RCDFM0
+     C                   Z-ADD     0             RLNFM0
+     C                   MOVE      '00'          LAYFM0
+     C     KDTE          KLIST
+     C                   KFLD                    KYEAR             2 0
+     C                   KFLD                    CMPRB1
+     C                   KFLD                    KSED              1
+     C                   MOVE      J             KYEAR
+     C                   MOVE      'S'           KSED
+     C                   SETOFF                                       52
+     C     KDTE          CHAIN     RDTE                               52
+     C  N52              MOVE      DTE(I)        SDMFM0
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       52
+     C     KDTE          CHAIN     RDTE                               52
+     C  N52              MOVE      DTE(I)        EDMFM0
+     C*
+     C  N51              UPDATE    RFM0
+     C   51              WRITE     RFM0
+     C*
+     C*                    END
+     C***
+     C*  L1      '1'       IFEQ '1'
+     C     KR11          KLIST
+     C                   KFLD                    R11REP            2
+     C                   KFLD                    R11RLN            3 0
+     C                   MOVE      REPRB1        R11REP
+     C                   Z-ADD     0             R11RLN
+     C                   SETOFF                                       52
+     C     KR11          CHAIN     RR11                               52
+     C  N52              MOVE      SUBR11        FM1SUB            1
+     C  N52              MOVE      SUBR11        FM2SUB            1
+     C  N52              MOVE      SUBR11        FM3SUB            1
+     C  N52              MOVE      SUBR11        FM4SUB            1
+     C  N52              MOVE      SUBR11        FM5SUB            1
+     C  N52              MOVE      SUBR11        FM6SUB            1
+     C  N52              MOVE      SUBR11        FM7SUB            1
+     C  N52              MOVE      SUBR11        FM8SUB            1
+     C  N52              MOVE      SUBR11        FM9SUB            1
+     C  N52              MOVE      CPYR11        FM1CPY            2
+     C  N52              MOVE      CPYR11        FM2CPY            2
+     C  N52              MOVE      CPYR11        FM3CPY            2
+     C  N52              MOVE      CPYR11        FM4CPY            2
+     C  N52              MOVE      CPYR11        FM5CPY            2
+     C  N52              MOVE      CPYR11        FM6CPY            2
+     C  N52              MOVE      CPYR11        FM7CPY            2
+     C  N52              MOVE      CPYR11        FM8CPY            2
+     C  N52              MOVE      CPYR11        FM9CPY            2
+     C*
+     C                   MOVE      *BLANKS       SUBREP            1
+     C                   SETOFF                                       52
+     C     REPRB1        CHAIN     RRM4                               52
+     C  N52              MOVE      '1'           SUBREP
+     C   52              MOVE      '2'           SUBREP
+     C                   END
+     C***
+     C     KR12          KLIST
+     C                   KFLD                    R12REP            2
+     C                   KFLD                    R12RLN            3 0
+     C                   MOVE      REPRB1        R12REP
+     C                   Z-ADD     0             R12RLN
+     C     KR12          SETLL     RR12
+     C*
+     C     LOOP          TAG
+     C                   SETOFF                                           52
+     C                   READ      RR12                                   52
+     C  N52REPR12        COMP      REPRB1                             5252
+     C   52              GOTO      ENDFM
+     C     LAYR12        COMP      '01'                                   61
+     C     LAYR12        COMP      '02'                                   62
+     C     LAYR12        COMP      '03'                                   63
+     C     LAYR12        COMP      '04'                                   64
+     C     LAYR12        COMP      '05'                                   65
+     C     LAYR12        COMP      '06'                                   66
+     C     LAYR12        COMP      '07'                                   67
+     C     LAYR12        COMP      '08'                                   68
+     C     LAYR12        COMP      '09'                                   69
+     C*
+     C   61              EXSR      UPDFM1
+     C   62              EXSR      UPDFM2
+     C   63              EXSR      UPDFM3
+     C   64              EXSR      UPDFM4
+     C   65              EXSR      UPDFM5
+     C   66              EXSR      UPDFM6
+     C   67              EXSR      UPDFM7
+     C   68              EXSR      UPDFM8
+     C   69              EXSR      UPDFM9
+     C*
+     C                   GOTO      LOOP
+     C     ENDFM         TAG
+     C************
+     C*  UPDFM1  *         MAINTAIN GSK.FM1 FILE
+     C************
+     C     UPDFM1        BEGSR
+     C*
+     C     KFM1          KLIST
+     C                   KFLD                    FM1ORG            8
+     C                   KFLD                    FM1RCD            2
+     C                   KFLD                    FM1RLN            3 0
+     C                   MOVEL     CMPRB1        FM1ORG
+     C                   MOVE      PFXRB1        FM1ORG
+     C                   MOVE      REPR12        FM1RCD
+     C                   Z-ADD     RLNR12        FM1RLN
+     C                   SETOFF                                       52
+     C     KFM1          CHAIN     RFM1                               52
+     C                   MOVE      'A'           STSFM1
+     C                   MOVE      YEAR          YARFM1
+     C                   MOVEL     CMPRB1        ORGFM1
+     C                   MOVE      PFXRB1        ORGFM1
+     C                   MOVE      REPR12        RCDFM1
+     C                   Z-ADD     RLNR12        RLNFM1
+     C                   MOVE      '01'          LAYFM1
+     C                   Z-ADD     REFR12        REFFM1
+     C                   MOVE      VALR12        VALFM1
+     C                   MOVE      FM2R12        FMUFM1
+     C                   Z-ADD     0             CATFM1
+     C                   Z-ADD     0             LATFM1
+     C                   Z-ADD     0             VARFM1
+     C                   Z-ADD     0             PCFM1
+     C                   MOVE      FM1SUB        SUBFM1
+     C                   MOVE      FM1CPY        CPYFM1
+     C                   MOVE      RNDRB1        RNDFM1
+     C*
+     C  N52              UPDATE    RFM1
+     C   52              WRITE     RFM1
+     C                   ENDSR
+     C************
+     C*  UPDFM2  *         MAINTAIN GSK.FM2 FILE
+     C************
+     C     UPDFM2        BEGSR
+     C*
+     C     KFM2          KLIST
+     C                   KFLD                    FM2ORG            8
+     C                   KFLD                    FM2RCD            2
+     C                   KFLD                    FM2RLN            3 0
+     C                   MOVEL     CMPRB1        FM2ORG
+     C                   MOVE      PFXRB1        FM2ORG
+     C                   MOVE      REPR12        FM2RCD
+     C                   Z-ADD     RLNR12        FM2RLN
+     C                   SETOFF                                       52
+     C     KFM2          CHAIN     RFM2                               52
+     C                   MOVE      'A'           STSFM2
+     C                   MOVE      YEAR          YARFM2
+     C                   MOVEL     CMPRB1        ORGFM2
+     C                   MOVE      PFXRB1        ORGFM2
+     C                   MOVE      REPR12        RCDFM2
+     C                   Z-ADD     RLNR12        RLNFM2
+     C                   MOVE      '02'          LAYFM2
+     C                   Z-ADD     REFR12        REFFM2
+     C                   MOVE      VALR12        VALFM2
+     C                   MOVE      FM2R12        FMUFM2
+     C                   Z-ADD     0             CATFM2
+     C                   Z-ADD     0             CBGFM2
+     C                   Z-ADD     0             CVAFM2
+     C                   Z-ADD     0             PCFM2
+     C                   Z-ADD     0             YATFM2
+     C                   Z-ADD     0             YBGFM2
+     C                   Z-ADD     0             YVAFM2
+     C                   Z-ADD     0             YPCFM2
+     C                   MOVE      FM2SUB        SUBFM2
+     C                   MOVE      FM2CPY        CPYFM2
+     C                   MOVE      RNDRB1        RNDFM2
+     C*
+     C  N52              UPDATE    RFM2
+     C   52              WRITE     RFM2
+     C                   ENDSR
+     C************
+     C*  UPDFM3  *         MAINTAIN GSK.FM3 FILE
+     C************
+     C     UPDFM3        BEGSR
+     C*
+     C     KFM3          KLIST
+     C                   KFLD                    FM3ORG            8
+     C                   KFLD                    FM3RCD            2
+     C                   KFLD                    FM3RLN            3 0
+     C                   MOVEL     CMPRB1        FM3ORG
+     C                   MOVE      PFXRB1        FM3ORG
+     C                   MOVE      REPR12        FM3RCD
+     C                   Z-ADD     RLNR12        FM3RLN
+     C                   SETOFF                                       52
+     C     KFM3          CHAIN     RFM3                               52
+     C                   MOVE      'A'           STSFM3
+     C                   MOVE      YEAR          YARFM3
+     C                   MOVEL     CMPRB1        ORGFM3
+     C                   MOVE      PFXRB1        ORGFM3
+     C                   MOVE      REPR12        RCDFM3
+     C                   Z-ADD     RLNR12        RLNFM3
+     C                   MOVE      '03'          LAYFM3
+     C                   Z-ADD     REFR12        REFFM3
+     C                   MOVE      VALR12        VALFM3
+     C                   MOVE      FM2R12        FMUFM3
+     C                   Z-ADD     0             CATFM3
+     C                   Z-ADD     0             CPCFM3
+     C                   Z-ADD     0             CBGFM3
+     C                   Z-ADD     0             CBPFM3
+     C                   Z-ADD     0             YATFM3
+     C                   Z-ADD     0             YPCFM3
+     C                   Z-ADD     0             YBGFM3
+     C                   Z-ADD     0             YBPFM3
+     C                   MOVE      FM3SUB        SUBFM3
+     C                   MOVE      FM3CPY        CPYFM3
+     C                   MOVE      RNDRB1        RNDFM3
+     C*
+     C  N52              UPDATE    RFM3
+     C   52              WRITE     RFM3
+     C                   ENDSR
+     C************
+     C*  UPDFM4  *         MAINTAIN GSK.FM4 FILE
+     C************
+     C     UPDFM4        BEGSR
+     C*
+     C     KFM4          KLIST
+     C                   KFLD                    FM4ORG            8
+     C                   KFLD                    FM4RCD            2
+     C                   KFLD                    FM4RLN            3 0
+     C                   MOVEL     CMPRB1        FM4ORG
+     C                   MOVE      PFXRB1        FM4ORG
+     C                   MOVE      REPR12        FM4RCD
+     C                   Z-ADD     RLNR12        FM4RLN
+     C                   SETOFF                                       52
+     C     KFM4          CHAIN     RFM4                               52
+     C                   MOVE      'A'           STSFM4
+     C                   MOVE      YEAR          YARFM4
+     C                   MOVEL     CMPRB1        ORGFM4
+     C                   MOVE      PFXRB1        ORGFM4
+     C                   MOVE      REPR12        RCDFM4
+     C                   Z-ADD     RLNR12        RLNFM4
+     C                   MOVE      '04'          LAYFM4
+     C                   Z-ADD     REFR12        REFFM4
+     C                   MOVE      VALR12        VALFM4
+     C                   MOVE      FM2R12        FMUFM4
+     C                   Z-ADD     0             CATFM4
+     C                   Z-ADD     0             LATFM4
+     C                   Z-ADD     0             CVAFM4
+     C                   Z-ADD     0             CPCFM4
+     C                   Z-ADD     0             YATFM4
+     C                   Z-ADD     0             LYAFM4
+     C                   Z-ADD     0             YVAFM4
+     C                   Z-ADD     0             YPCFM4
+     C                   MOVE      FM4SUB        SUBFM4
+     C                   MOVE      FM4CPY        CPYFM4
+     C                   MOVE      RNDRB1        RNDFM4
+     C*
+     C  N52              UPDATE    RFM4
+     C   52              WRITE     RFM4
+     C                   ENDSR
+     C************
+     C*  UPDFM5  *         MAINTAIN GSK.FM5 FILE
+     C************
+     C     UPDFM5        BEGSR
+     C*
+     C     KFM5          KLIST
+     C                   KFLD                    FM5ORG            8
+     C                   KFLD                    FM5RCD            2
+     C                   KFLD                    FM5RLN            3 0
+     C                   MOVEL     CMPRB1        FM5ORG
+     C                   MOVE      PFXRB1        FM5ORG
+     C                   MOVE      REPR12        FM5RCD
+     C                   Z-ADD     RLNR12        FM5RLN
+     C                   SETOFF                                       52
+     C     KFM5          CHAIN     RFM5                               52
+     C                   MOVE      'A'           STSFM5
+     C                   MOVE      YEAR          YARFM5
+     C                   MOVEL     CMPRB1        ORGFM5
+     C                   MOVE      PFXRB1        ORGFM5
+     C                   MOVE      REPR12        RCDFM5
+     C                   Z-ADD     RLNR12        RLNFM5
+     C                   MOVE      '05'          LAYFM5
+     C                   Z-ADD     REFR12        REFFM5
+     C                   MOVE      VALR12        VALFM5
+     C                   MOVE      FM2R12        FMUFM5
+     C                   Z-ADD     0             CBGFM5
+     C                   Z-ADD     0             CBPFM5
+     C                   Z-ADD     0             CATFM5
+     C                   Z-ADD     0             CAPFM5
+     C                   Z-ADD     0             CVAFM5
+     C                   Z-ADD     0             CPCFM5
+     C                   Z-ADD     0             YBGFM5
+     C                   Z-ADD     0             YBPFM5
+     C                   Z-ADD     0             YATFM5
+     C                   Z-ADD     0             YAPFM5
+     C                   Z-ADD     0             YVAFM5
+     C                   Z-ADD     0             YPCFM5
+     C                   MOVE      FM5SUB        SUBFM5
+     C                   MOVE      FM5CPY        CPYFM5
+     C                   MOVE      RNDRB1        RNDFM5
+     C*
+     C  N52              UPDATE    RFM5
+     C   52              WRITE     RFM5
+     C                   ENDSR
+     C************
+     C*  UPDFM6  *         MAINTAIN GSK.FM6 FILE
+     C************
+     C     UPDFM6        BEGSR
+     C*
+     C     KFM6          KLIST
+     C                   KFLD                    FM6ORG            8
+     C                   KFLD                    FM6RCD            2
+     C                   KFLD                    FM6RLN            3 0
+     C                   MOVEL     CMPRB1        FM6ORG
+     C                   MOVE      PFXRB1        FM6ORG
+     C                   MOVE      REPR12        FM6RCD
+     C                   Z-ADD     RLNR12        FM6RLN
+     C                   SETOFF                                       52
+     C     KFM6          CHAIN     RFM6                               52
+     C                   MOVE      'A'           STSFM6
+     C                   MOVE      YEAR          YARFM6
+     C                   MOVEL     CMPRB1        ORGFM6
+     C                   MOVE      PFXRB1        ORGFM6
+     C                   MOVE      REPR12        RCDFM6
+     C                   Z-ADD     RLNR12        RLNFM6
+     C                   Z-ADD     REFR12        REFFM6
+     C                   MOVE      '06'          LAYFM6
+     C                   MOVE      VALR12        VALFM6
+     C                   MOVE      FM2R12        FMUFM6
+     C                   Z-ADD     0             CP1FM6
+     C                   Z-ADD     0             CA1FM6
+     C                   Z-ADD     0             CP2FM6
+     C                   Z-ADD     0             CA2FM6
+     C                   Z-ADD     0             CP3FM6
+     C                   Z-ADD     0             CA3FM6
+     C                   Z-ADD     0             CP4FM6
+     C                   Z-ADD     0             CA4FM6
+     C                   Z-ADD     0             CP5FM6
+     C                   Z-ADD     0             CA5FM6
+     C                   MOVE      SUBREP        SRPFM6
+     C                   MOVE      FM6SUB        SUBFM6
+     C                   MOVE      FM6CPY        CPYFM6
+     C                   MOVE      RNDRB1        RNDFM6
+     C*
+     C  N52              UPDATE    RFM6
+     C   52              WRITE     RFM6
+     C                   ENDSR
+     C************
+     C*  UPDFM7  *         MAINTAIN GSK.FM7 FILE
+     C************
+     C     UPDFM7        BEGSR
+     C*
+     C     KFM7          KLIST
+     C                   KFLD                    FM7ORG            8
+     C                   KFLD                    FM7RCD            2
+     C                   KFLD                    FM7RLN            3 0
+     C                   MOVEL     CMPRB1        FM7ORG
+     C                   MOVE      PFXRB1        FM7ORG
+     C                   MOVE      REPR12        FM7RCD
+     C                   Z-ADD     RLNR12        FM7RLN
+     C                   SETOFF                                       52
+     C     KFM7          CHAIN     RFM7                               52
+     C                   MOVE      'A'           STSFM7
+     C                   MOVE      YEAR          YARFM7
+     C                   MOVEL     CMPRB1        ORGFM7
+     C                   MOVE      PFXRB1        ORGFM7
+     C                   MOVE      REPR12        RCDFM7
+     C                   Z-ADD     RLNR12        RLNFM7
+     C                   MOVE      '07'          LAYFM7
+     C                   Z-ADD     REFR12        REFFM7
+     C                   MOVE      VALR12        VALFM7
+     C                   MOVE      FM2R12        FMUFM7
+     C                   Z-ADD     0             YATFM7
+     C                   Z-ADD     0             YPCFM7
+     C                   Z-ADD     0             YLPFM7
+     C                   Z-ADD     0             YLCFM7
+     C                   Z-ADD     0             YBFFM7
+     C                   Z-ADD     0             YPBFM7
+     C                   Z-ADD     0             VARFM7
+     C                   Z-ADD     0             PVRFM7
+     C                   Z-ADD     0             VBGFM7
+     C                   Z-ADD     0             VPBFM7
+     C                   MOVE      FM7SUB        SUBFM7
+     C                   MOVE      FM7CPY        CPYFM7
+     C                   MOVE      RNDRB1        RNDFM7
+     C*
+     C  N52              UPDATE    RFM7
+     C   52              WRITE     RFM7
+     C                   ENDSR
+     C************
+     C*  UPDFM8  *         MAINTAIN GSK.FM8 FILE
+     C************
+     C     UPDFM8        BEGSR
+     C*
+     C     KFM8          KLIST
+     C                   KFLD                    FM8ORG            8
+     C                   KFLD                    FM8RCD            2
+     C                   KFLD                    FM8RLN            3 0
+     C                   MOVEL     CMPRB1        FM8ORG
+     C                   MOVE      PFXRB1        FM8ORG
+     C                   MOVE      REPR12        FM8RCD
+     C                   Z-ADD     RLNR12        FM8RLN
+     C                   SETOFF                                       52
+     C     KFM8          CHAIN     RFM8                               52
+     C                   MOVE      'A'           STSFM8
+     C                   MOVE      YEAR          YARFM8
+     C                   MOVEL     CMPRB1        ORGFM8
+     C                   MOVE      PFXRB1        ORGFM8
+     C                   MOVE      REPR12        RCDFM8
+     C                   Z-ADD     RLNR12        RLNFM8
+     C                   MOVE      '08'          LAYFM8
+     C                   Z-ADD     REFR12        REFFM8
+     C                   MOVE      VALR12        VALFM8
+     C                   MOVE      FM2R12        FMUFM8
+     C                   Z-ADD     0             YATFM8
+     C                   Z-ADD     0             YPCFM8
+     C                   Z-ADD     0             YLPFM8
+     C                   Z-ADD     0             YLCFM8
+     C                   Z-ADD     0             YBGFM8
+     C                   Z-ADD     0             YPBFM8
+     C                   Z-ADD     0             VARFM8
+     C                   Z-ADD     0             PVRFM8
+     C                   Z-ADD     0             VBGFM8
+     C                   Z-ADD     0             VPBFM8
+     C                   MOVE      FM8SUB        SUBFM8
+     C                   MOVE      FM8CPY        CPYFM8
+     C                   MOVE      RNDRB1        RNDFM8
+     C*
+     C  N52              UPDATE    RFM8
+     C   52              WRITE     RFM8
+     C                   ENDSR
+     C************
+     C*  UPDFM9  *         MAINTAIN GSK.FM9 FILE
+     C************
+     C     UPDFM9        BEGSR
+     C*
+     C     KFM9          KLIST
+     C                   KFLD                    FM9ORG            8
+     C                   KFLD                    FM9RCD            2
+     C                   KFLD                    FM9RLN            3 0
+     C                   MOVEL     CMPRB1        FM9ORG
+     C                   MOVE      PFXRB1        FM9ORG
+     C                   MOVE      REPR12        FM9RCD
+     C                   Z-ADD     RLNR12        FM9RLN
+     C                   SETOFF                                       52
+     C     KFM9          CHAIN     RFM9                               52
+     C                   MOVE      'A'           STSFM9
+     C                   MOVE      YEAR          YARFM9
+     C                   MOVEL     CMPRB1        ORGFM9
+     C                   MOVE      PFXRB1        ORGFM9
+     C                   MOVE      REPR12        RCDFM9
+     C                   Z-ADD     RLNR12        RLNFM9
+     C                   MOVE      '09'          LAYFM9
+     C                   Z-ADD     REFR12        REFFM9
+     C                   MOVE      VALR12        VALFM9
+     C                   MOVE      FM2R12        FMUFM9
+     C                   Z-ADD     0             CATFM9
+     C                   Z-ADD     0             CPCFM9
+     C                   Z-ADD     0             CLPFM9
+     C                   Z-ADD     0             CLCFM9
+     C                   Z-ADD     0             CBGFM9
+     C                   Z-ADD     0             CPBFM9
+     C                   Z-ADD     0             VARFM9
+     C                   Z-ADD     0             PVRFM9
+     C                   Z-ADD     0             VBGFM9
+     C                   Z-ADD     0             VPBFM9
+     C                   MOVE      FM9SUB        SUBFM9
+     C                   MOVE      FM9CPY        CPYFM9
+     C                   MOVE      RNDRB1        RNDFM9
+     C*
+     C  N52              UPDATE    RFM9
+     C   52              WRITE     RFM9
+     C                   ENDSR

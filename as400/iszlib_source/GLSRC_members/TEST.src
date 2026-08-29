@@ -1,0 +1,28 @@
+     H                                                                    TEST
+     FBIKAS1  IP  E           K        DISK
+     I*
+     IRAS1        01
+     I                                              CMPAS1L5
+     I                                              BRNAS1L4
+     I                                              ASBAS1L3
+     I                                              ASTAS1L2
+     I                                              SERAS1L1
+     I            DS
+     I                                        1   60STDAS1
+     I                                        1   20YYY
+     I                                        3   40YMM
+     I                                        5   60YDD
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C           STSAS1    IFEQ 'A'
+     C           *INL1     IFEQ '1'                        <--+
+     C                     Z-ADDYYY       WRKYY   20          |
+     C                     ELSE                               +
+     C                     ADD  1         WRKYY               |
+     C           YYY       IFNE WRKYY                      <+ |
+     C           ENDAS1    ANDNE999999                      | |
+     C           BARAS1    DSPLY                            | |
+     C                     END                             <+ |
+     C                     END                             <--+
+     C                     END                             <--+

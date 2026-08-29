@@ -1,0 +1,298 @@
+     H DFTNAME(APP117)
+     FBIKMP154  IP   E           K DISK
+     FBIKMP161  IF   E           K DISK
+     F                                     RENAME(RMP1:RMP11)
+     FBIKPW4    UF A E           K DISK
+     FBIKPM151  IF   E           K DISK
+     D**
+     D**
+     D Q11             S              7  0 DIM(12)
+     D Q12             S              4  0 DIM(12)
+     D C1S             S             11  2 DIM(12)
+     D R11             S              7  0 DIM(12)
+     D R12             S              4  0 DIM(12)
+     D R1S             S             11  2 DIM(12)
+     D**
+     D Q21             S              7  0 DIM(12)
+     D Q22             S              4  0 DIM(12)
+     D C2S             S             11  2 DIM(12)
+     D R21             S              7  0 DIM(12)
+     D R22             S              4  0 DIM(12)
+     D R2S             S             11  2 DIM(12)
+     D*
+     D                 DS
+     D  QO1                    1     84  0
+     D                                     DIM(12)
+     D  Q01MP1                 1      7  0
+     D  Q02MP1                 8     14  0
+     D  Q03MP1                15     21  0
+     D  Q04MP1                22     28  0
+     D  Q05MP1                29     35  0
+     D  Q06MP1                36     42  0
+     D  Q07MP1                43     49  0
+     D  Q08MP1                50     56  0
+     D  Q09MP1                57     63  0
+     D  Q10MP1                64     70  0
+     D  Q11MP1                71     77  0
+     D  Q12MP1                78     84  0
+     D*
+     D                 DS
+     D  QO2                    1     48  0
+     D                                     DIM(12)
+     D  Q13MP1                 1      4  0
+     D  Q14MP1                 5      8  0
+     D  Q15MP1                 9     12  0
+     D  Q16MP1                13     16  0
+     D  Q17MP1                17     20  0
+     D  Q18MP1                21     24  0
+     D  Q19MP1                25     28  0
+     D  Q20MP1                29     32  0
+     D  Q21MP1                33     36  0
+     D  Q22MP1                37     40  0
+     D  Q23MP1                41     44  0
+     D  Q24MP1                45     48  0
+     D*
+     D                 DS
+     D  COS                    1    132  2
+     D                                     DIM(12)
+     D  C01MP1                 1     11  2
+     D  C02MP1                12     22  2
+     D  C03MP1                23     33  2
+     D  C04MP1                34     44  2
+     D  C05MP1                45     55  2
+     D  C06MP1                56     66  2
+     D  C07MP1                67     77  2
+     D  C08MP1                78     88  2
+     D  C09MP1                89     99  2
+     D  C10MP1               100    110  2
+     D  C11MP1               111    121  2
+     D  C12MP1               122    132  2
+     D*
+     D                 DS
+     D  RO1                    1     84  0
+     D                                     DIM(12)
+     D  R01MP1                 1      7  0
+     D  R02MP1                 8     14  0
+     D  R03MP1                15     21  0
+     D  R04MP1                22     28  0
+     D  R05MP1                29     35  0
+     D  R06MP1                36     42  0
+     D  R07MP1                43     49  0
+     D  R08MP1                50     56  0
+     D  R09MP1                57     63  0
+     D  R10MP1                64     70  0
+     D  R11MP1                71     77  0
+     D  R12MP1                78     84  0
+     D*
+     D                 DS
+     D  RO2                    1     48  0
+     D                                     DIM(12)
+     D  R13MP1                 1      4  0
+     D  R14MP1                 5      8  0
+     D  R15MP1                 9     12  0
+     D  R16MP1                13     16  0
+     D  R17MP1                17     20  0
+     D  R18MP1                21     24  0
+     D  R19MP1                25     28  0
+     D  R20MP1                29     32  0
+     D  R21MP1                33     36  0
+     D  R22MP1                37     40  0
+     D  R23MP1                41     44  0
+     D  R24MP1                45     48  0
+     D*
+     D                 DS
+     D  RCS                    1    132  2
+     D                                     DIM(12)
+     D  T01MP1                 1     11  2
+     D  T02MP1                12     22  2
+     D  T03MP1                23     33  2
+     D  T04MP1                34     44  2
+     D  T05MP1                45     55  2
+     D  T06MP1                56     66  2
+     D  T07MP1                67     77  2
+     D  T08MP1                78     88  2
+     D  T09MP1                89     99  2
+     D  T10MP1               100    110  2
+     D  T11MP1               111    121  2
+     D  T12MP1               122    132  2
+     IRMP1          01
+     I                                          CMPMP1        L4
+     I                                          BRNMP1        L3
+     I                                          SERMP1        L2
+     I                                          YARMP1        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C*
+     C                   Z-ADD     0             Q11
+     C                   Z-ADD     0             Q12
+     C                   Z-ADD     0             C1S
+     C                   Z-ADD     0             R11
+     C                   Z-ADD     0             R12
+     C                   Z-ADD     0             R1S
+     C*
+     C                   Z-ADD     0             Q21
+     C                   Z-ADD     0             Q22
+     C                   Z-ADD     0             C2S
+     C                   Z-ADD     0             R21
+     C                   Z-ADD     0             R22
+     C                   Z-ADD     0             R2S
+     C                   END
+     C***
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITCMP1    KITC
+     C                   MOVEL     ITNMP1        KITN
+     C*                    MOVE *BLANKS   KK      8
+     C*                    MOVE KK        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       51
+     C     KPM151        CHAIN     RPM1                               51
+     C*
+     C                   Z-ADD     1             I                 2 0
+     C*
+     C     I             DOWLE     CRMMP1
+     C     Q11(I)        ADD       QO1(I)        Q11(I)
+     C     Q12(I)        ADD       QO2(I)        Q12(I)
+     C     C1S(I)        ADD       COS(I)        C1S(I)
+     C     R11(I)        ADD       RO1(I)        R11(I)
+     C     R12(I)        ADD       RO2(I)        R12(I)
+     C     R1S(I)        ADD       RCS(I)        R1S(I)
+     C     Q12(I)        IFGT      CVTPM1
+     C                   ADD       1             Q11(I)
+     C                   SUB       CVTPM1        Q12(I)
+     C                   END
+     C     R12(I)        IFGT      CVTPM1
+     C                   ADD       1             R11(I)
+     C                   SUB       CVTPM1        R12(I)
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C     I             IFGT      12
+     C                   Z-ADD     12            I
+     C                   END
+     CL1                 EXSR      SUBR10
+     C************
+     C*  SUBR10  *        Subroutine For Create APK.PW4 File
+     C************
+     C     SUBR10        BEGSR
+     C                   MOVE      CMPMP1        CMP               2
+     C                   MOVE      BRNMP1        BRN               2
+     C                   MOVE      SERMP1        SER              20
+     C                   Z-ADD     YARMP1        YTD               2 0
+     C     KEYSET        KLIST
+     C                   KFLD                    CMP
+     C                   KFLD                    BRN
+     C                   KFLD                    SER
+     C                   KFLD                    YAR               2 0
+     C     YTD           SUB       1             YAR
+     C                   SETOFF                                       51
+     C     KEYSET        SETLL     RMP11
+     C     *IN51         DOWEQ     '0'
+     C                   READ      RMP11                                  51
+     C   51              GOTO      END99
+     C     CMPMP1        COMP      CMP                                    52
+     C   52BRNMP1        COMP      BRN                                    52
+     C   52SERMP1        COMP      SER                                    52
+     C   52YARMP1        COMP      YAR                                    52
+     C  N52              GOTO      END99
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITCMP1    KITC                    |
+     C                   MOVEL     ITNMP1        KITN
+     C*                    MOVE *BLANKS   KK                      |
+     C*                    MOVE KK        KITN                    |
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       51
+     C     KPM151        CHAIN     RPM1                               51
+     C                   Z-ADD     1             J                 2 0
+     C     J             DOWLE     CRMMP1
+     C     Q21(J)        ADD       QO1(J)        Q21(J)
+     C     Q22(J)        ADD       QO2(J)        Q22(J)
+     C     C2S(J)        ADD       COS(J)        C2S(J)
+     C     R21(J)        ADD       RO1(J)        R21(J)
+     C     R22(J)        ADD       RO2(J)        R22(J)
+     C     R2S(J)        ADD       RCS(J)        R2S(J)
+     C     Q22(J)        IFGT      CVTPM1
+     C                   ADD       1             Q21(J)
+     C                   SUB       CVTPM1        Q22(J)
+     C                   END
+     C     R22(I)        IFGT      CVTPM1
+     C                   ADD       1             R21(J)
+     C                   SUB       CVTPM1        R22(J)
+     C                   END
+     C     J             ADD       1             J
+     C                   END
+     C                   END
+     C     END99         TAG
+     C                   Z-ADD     0             TQ1PW4
+     C                   Z-ADD     0             TQ2PW4
+     C                   Z-ADD     0             TCTPW4
+     C                   Z-ADD     0             LT1PW4
+     C                   Z-ADD     0             LT2PW4
+     C                   Z-ADD     0             LTCPW4
+     C                   Z-ADD     1             I
+     C     I             DOWLE     12
+     C*          Q11,I     SUB  R11,I     QT1PW4                |
+     C*          Q12,I     SUB  R12,I     QT2PW4                |
+     C*          C1S,I     SUB  R1S,I     CSTPW4                |
+     C                   Z-ADD     Q11(I)        QT1PW4
+     C                   Z-ADD     Q12(I)        QT2PW4
+     C                   Z-ADD     C1S(I)        CSTPW4
+     C     QT2PW4        IFLT      0
+     C                   ADD       CVTPM1        QT2PW4
+     C                   SUB       1             QT1PW4
+     C                   END
+     C     TQ1PW4        ADD       QT1PW4        TQ1PW4
+     C     TQ2PW4        ADD       QT2PW4        TQ2PW4
+     C     TCTPW4        ADD       CSTPW4        TCTPW4
+     C     TQ2PW4        IFGT      CVTPM1
+     C                   ADD       1             TQ1PW4
+     C                   SUB       CVTPM1        TQ2PW4
+     C                   END
+     C*                                                         |
+     C*          Q21,I     SUB  R21,I     LQ1PW4                |
+     C*          Q22,I     SUB  R22,I     LQ2PW4                |
+     C*          C2S,I     SUB  R2S,I     LCTPW4                |
+     C                   Z-ADD     Q21(I)        LQ1PW4
+     C                   Z-ADD     Q22(I)        LQ2PW4
+     C                   Z-ADD     C2S(I)        LCTPW4
+     C     LQ2PW4        IFLT      0
+     C                   ADD       CVTPM1        LQ2PW4
+     C                   SUB       1             LQ1PW4
+     C                   END
+     C*                                                         |
+     C     LT1PW4        ADD       LQ1PW4        LT1PW4
+     C     LT2PW4        ADD       LQ2PW4        LT2PW4
+     C     LTCPW4        ADD       LCTPW4        LTCPW4
+     C     LT2PW4        IFGT      CVTPM1
+     C                   ADD       1             LT1PW4
+     C                   SUB       CVTPM1        LT2PW4
+     C                   END
+     C*                                                         |
+     C     QT1PW4        COMP      0                                      60
+     C   60QT2PW4        COMP      0                                      60
+     C   60CSTPW4        COMP      0                                      60
+     C   60              GOTO      END10
+     C     KPW4          KLIST
+     C                   KFLD                    CMP
+     C                   KFLD                    BRN
+     C                   KFLD                    SER
+     C                   KFLD                    YTD
+     C                   KFLD                    I
+     C                   SETOFF                                       51
+     C     KPW4          CHAIN     RPW4                               51
+     C                   MOVE      CMP           CMPPW4
+     C                   MOVE      BRN           BRNPW4
+     C                   MOVE      SER           SERPW4
+     C                   MOVE      YTD           YARPW4
+     C                   MOVE      I             CYMPW4
+     C                   MOVE      'A'           STSPW4
+     C  N51              UPDATE    RPW4
+     C   51              WRITE     RPW4
+     C     END10         TAG
+     C     I             ADD       1             I
+     C                   END
+     C                   ENDSR

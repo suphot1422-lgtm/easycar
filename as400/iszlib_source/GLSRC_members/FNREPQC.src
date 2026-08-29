@@ -1,0 +1,92 @@
+     A*  90/09/28  10:11:44    SUPHOT      REL-R02M00  5728-PW1
+0000 A*0IGC 0DS4                            890421
+0000 A*                                     DSPSIZ(*DS3 *DS4)
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT
+     A                                      USRDSPMGT
+     A                                      INDARA
+     A                                      PRINT
+     A          R FNREPQ
+     A*  90/09/28  10:11:44    SUPHOT      REL-R02M00  5728-PW1
+     A                                      LOCK
+     A                                      SLNO(01)
+     A                                      CLRL(*ALL)
+     A                                      ALWROL
+     A                                      CF03
+     A                                      HLPRTN
+     A                                      HOME
+     A                                      HELP
+     A            WSID           2A  O  1 78
+     A            MNUID         10A  O  1  2
+     A                                  1 20'              MENU: FNREPQ        -
+     A                                            '
+     A                                      DSPATR(HI)
+     A                                 19  2'Selection or command              -
+     A                                               '
+     A                                  2  1'**********************************-
+     A                                      ***********************************-
+     A                                      ************'
+     A                                  3 27'Fin.Rep - Reports & Inquiry'
+     A                                      DSPATR(HI)
+     A                                  3 80'**********************************-
+     A                                      ***********************************-
+     A                                      *************'
+     A                                  5  5'Financial Reports :'
+     A                                      DSPATR(HI)
+     A                                  5 80'**'
+     A                                  6  7'1. Current Month - Last Month Layo-
+     A                                      ut'
+     A                                  6 66'fnr310r'
+     A                                      DSPATR(HI)
+     A                                  6 80'**'
+     A                                  7  7'2. Current-Act,Bgt,Var,% ... Ytd-A-
+     A                                      ct,Bgt,Var,% Layout'
+     A                                  7 66'fnr320r'
+     A                                      DSPATR(HI)
+     A                                  7 80'**'
+     A                                  8  7'3. Current-Act,%,Bgt,%'
+     A                                  8 32'... Ytd-Act,%,Bgt,% Layout'
+     A                                  8 66'fnr330r'
+     A                                      DSPATR(HI)
+     A                                  8 80'**'
+     A                                  9  7'4. Current-1,2,Var,%'
+     A                                  9 32'... Ytd-1,2,Var,% Layout'
+     A                                  9 66'fnr340r'
+     A                                      DSPATR(HI)
+     A                                  9 80'**'
+     A                                 10  7'5. Current-Bgt,%,Act,%,Var,% ... Y-
+     A                                      td-Bgt,%,Act,%,Var,%'
+     A                                 10 66'fnr350r'
+     A                                      DSPATR(HI)
+     A                                 10 80'**'
+     A                                 11  7'6. % Amt1, % Amt2, % Amt3, % Amt4,-
+     A                                       % Amt5 Layout'
+     A                                 11 66'fnr360r'
+     A                                      DSPATR(HI)
+     A                                 11 80'**'
+     A                                 12  7'7. Ytd-Act %, Ytd-Beg %, Ytd-Last -
+     A                                      %, Var-Las %, Var-Beg %'
+     A                                 12 66'fnr370r'
+     A                                      DSPATR(HI)
+     A                                 12 80'**'
+     A                                 13  7'8. Ytd-Act %, Bgt %, Last Yrs %, V-
+     A                                      ar-Bgt %, Var-Last %'
+     A                                 13 66'fnr380r'
+     A                                      DSPATR(HI)
+     A                                 13 80'**'
+     A                                 14  7'9. Cur-Act %, Bgt %, Last Yrs %, V-
+     A                                      ar-Bgt %, Var-Last %'
+     A                                 14 66'fnr390r'
+     A                                      DSPATR(HI)
+     A                                 14 80'**'
+     A                                 15 80'**'
+     A                                 16  6'10. Inquiry Financial Report As Re-
+     A                                      quest'
+     A                                 16 66'fnq310f'
+     A                                      DSPATR(HI)
+     A                                 16 80'**'
+     A                                 17 51'23. Return to Fin.Rep Menu'
+     A                                      DSPATR(HI)
+     A                                 17 80'**********************************-
+     A                                      ***********************************-
+     A                                      ************'

@@ -1,0 +1,72 @@
+     H                                                                    TEST98
+     FBIKPV2  UP  E           K        DISK
+     FBIKRT4  IF  E           K        DISK
+     FBIKMAS  IF  E           K        DISK
+     FBIKCDE03IF  E           K        DISK
+     I            DS
+     I                                        1   60IDTPV2
+     I                                        1   40IDTYM
+     I                                        5   60IDTDD
+     C           YARPV2    IFEQ 18                         <----+
+     C           DCDPV2    ANDEQ'421'                           |
+     C           IDTYM     ANDEQ1812                            |
+     C           KRT4      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KDNO    60            |
+     C                     KFLD           KSEQ    30            |
+     C           KMAS      KLIST                                |
+     C                     KFLD           KCMP@   2             |
+     C                     KFLD           KDIV@   2             |
+     C                     KFLD           KETY@   1             |
+     C                     KFLD           KEPN@   60            |
+     C           KCDE      KLIST                                |
+     C                     KFLD           KFMT    1             |
+     C                     KFLD           KID@    2             |
+     C                     KFLD           KNO@    5             |
+     C*                                                         |
+     C                     Z-ADDYARPV2    KYAR                  |
+     C                     MOVELCMPPV2    KCMP                  |
+     C                     MOVELBRNPV2    KBRN                  |
+     C                     MOVEL'176'     KDCD                  |
+     C                     Z-ADDDNOPV2    KDNO                  |
+     C                     Z-ADD1         KSEQ                  |
+     C                     SETOF                     51         |
+     C           KRT4      CHAINRRT4                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELCMPRT4    KCMP@               | |
+     C                     MOVELBRNRT4    KDIV@               | |
+     C                     MOVEL*BLANKS   KETY@               | |
+     C                     Z-ADD*ZEROS    KEPN@               | |
+     C                     MOVELCNORT4    KETY@               | |
+     C                     MOVE CNORT4    KEPN@               | |
+     C                     SETOF                     52       | |
+     C           KMAS      CHAINRPMAS                52       | |
+     C           *IN52     IFEQ '0'                        <+ | |
+     C                     EXSR DSPPRE                      | | |
+     C                     MOVEL*BLANKS   VDNAME 60         | | |
+     C           PRENM@    CAT  FNMMAS:1  VDNAME            | | |
+     C           VDNAME    CAT  LNMMAS:1  VDNAME            | | |
+     C                     MOVELVDNAME    TNMPV2            | | |
+     C                     UPDATRPV2                        | | |
+     C                     END                             <+ | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C           DSPPRE    BEGSR
+     C*
+     C                     MOVEL*BLANKS   PRENM@  4
+     C                     MOVEL*BLANKS   KNO@
+     C                     MOVE '1'       KFMT
+     C                     MOVEL'PE'      KID@
+     C                     MOVELPREMAS    KNO@
+     C                     CLEARRCDE
+     C           KCDE      CHAINRCDE                 5353
+     C           *IN53     IFEQ '0'                        <--+
+     C                     MOVELTNMCDE    PRENM@              |
+     C                     ENDIF                           <--+
+     C                     ENDSR

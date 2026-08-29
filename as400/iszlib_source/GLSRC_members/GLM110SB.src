@@ -1,0 +1,279 @@
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(GASJT/GMKKGAS)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R SCRN02
+     A                                      CA12
+     A  21                                  ALARM
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  2 53'  '
+     A                                      DSPATR(ND)
+     A                                  4 15'Coding'
+     A                                  4 22'I.D.'
+     A                                  4 27'................'
+     A            SCDID     R        O  4 46REFFLD(CIDCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A                                  8  7'Enter :'
+     A                                      DSPATR(HI)
+     A                                  8 15'Coding'
+     A                                  8 22'I.D.'
+     A                                  8 27'Description'
+     A                                  8 39'(Eg)'
+     A            SENAME    R        B  8 46REFFLD(ENMCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 39'(Th)'
+     A            STNAME    R        B  9 46REFFLD(TNMCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 11 15'Status'
+     A                                 11 22'.....................'
+     A            SSTAT     R        B 11 46REFFLD(STSCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                 23 16'Edit'
+     A                                 23 21'Inputs'
+     A                                 24 10'F12 :'
+     A                                      DSPATR(HI)
+     A                                 24 16'Return'
+     A                                 24 23'To'
+     A                                 24 26'Select'
+     A                                 24 33'New'
+     A                                 24 37'Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A                                      CA12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                 22 30'AA'
+     A                                      DSPATR(ND)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                 23 16'Accept'
+     A                                 23 23'&'
+     A                                 23 25'Continue'
+     A                                 23 34'To'
+     A                                 23 37'Process'
+     A                                 24 16'Return'
+     A                                 24 23'To'
+     A                                 24 26'Edit'
+     A                                 24 31'Inputs'
+     A                                 24 10'F12 :'
+     A                                      DSPATR(HI)
+     A          R SCRN06
+     A                                      CA12
+     A  21                                  ALARM
+     A                                      SLNO(18)
+     A                                      CLRL(07)
+     A                                  1  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                  2  2'Enter :'
+     A                                      DSPATR(HI)
+     A            SRC1           3N 0B  2 10
+     A                                      DSPATR(CS)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  2 14'Code'
+     A                                  2 19'No.'
+     A            SNO1      R        B  2 28REFFLD(CNOCDE GMKKGAS)
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  2 36'Eng. Name'
+     A            SENM1     R        B  2 46REFFLD(ENMCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  3 14'Short'
+     A                                  3 20'Name'
+     A            SABB1     R        B  3 29REFFLD(ABBCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  3 36'Thai'
+     A                                  3 41'Name'
+     A            STNM1     R        B  3 46REFFLD(TNMCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  4 14'Value-1'
+     A            SVAL1          7Y 0B  4 23EDTWRD(' ,   ,   ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 33'(0D)'
+     A                                      DSPATR(HI)
+     A                                  4 38'Value-2'
+     A            SVAL2          7Y 4B  4 46EDTWRD('   .    ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 55'(4D)'
+     A                                      DSPATR(HI)
+     A                                  4 69'Status'
+     A            SSTAT1    R        B  4 80REFFLD(STSCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O  5  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                  6  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                  6  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 16'Edit'
+     A                                  6 21'Inputs'
+     A                                  7 10'F12 :'
+     A                                      DSPATR(HI)
+     A                                  7 16'Return'
+     A                                  7 23'To'
+     A                                  7 26'Select'
+     A                                  7 33'New'
+     A                                  7 37'Option'
+     A                                  7 50'Roll :'
+     A                                      DSPATR(HI)
+     A                                  7 57'Paging'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRRCD                    SFL
+     A                                      SETOF(41)
+     A  41                                  SFLNXTCHG
+     A            SRC2           3S 0O  6  2DSPATR(HI)
+     A            SNO2      R        O  6  6REFFLD(CNOCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A            SENM2         20A  O  6 12DSPATR(HI)
+     A            STNM2         22A  O  6 33DSPATR(HI)
+     A            SVAL12         7Y 0O  6 56EDTWRD(' ,   ,   ')
+     A                                      DSPATR(HI)
+     A            SVAL22         7Y 4O  6 66EDTWRD('   .    ')
+     A                                      DSPATR(HI)
+     A            SABB2     R        O  6 75REFFLD(ABBCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A            SSTAT2    R        O  6 79REFFLD(STSCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A          R SCRCTL                    SFLCTL(SCRRCD)
+     A                                      SFLSIZ(1000)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            SFREC#         3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain Coding Table File '
+     A                                      DSPATR(RI)
+     A                                  2  2'Coding'
+     A                                  2  9'I.D.'
+     A            ID#1           2A  O  2 15DSPATR(HI)
+     A            TNAME         30A  O  2 20DSPATR(HI)
+     A                                  3  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                  4  2'RC  Code                          -
+     A                                                                         -
+     A                                        Short S'
+     A                                  5  1' No.  No.     English Name        -
+     A                                         Thai Name          Value-1  Valu-
+     A                                      e-2 Name T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                  1 75'GLM110'
+     A                                      DSPATR(HI)
+     A          R SCRN10
+     A                                      CF02
+     A                                      CA03
+     A  21                                  ALARM
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 19 17'Enter :'
+     A                                      DSPATR(HI)
+     A                                 19 25'Coding'
+     A                                 19 32'I.D.'
+     A                                 19 37'.....'
+     A            SCDID     R        B 19 47REFFLD(CIDCDE GMKKGAS)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 21  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept'
+     A                                 22 23'&'
+     A                                 22 25'Continue'
+     A                                 22 34'To'
+     A                                 22 37'Process'
+     A                                 23 11'F2 :'
+     A                                      DSPATR(HI)
+     A                                 23 16'Add'
+     A                                 23 20'/'
+     A                                 23 22'Change'
+     A                                 23 29'Coding'
+     A                                 23 36'I.D.'
+     A                                 24 11'F3 :'
+     A                                      DSPATR(HI)
+     A                                 24 16'End'
+     A                                 24 20'Of'
+     A                                 24 23'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRSD1                    SFL
+     A            FID       R        O  4  5REFFLD(CIDCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A            FTNM      R        O  4 13REFFLD(TNMCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A            FENM      R        O  4 49REFFLD(ENMCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A            FSTS      R        O  4 78REFFLD(STSCDE GMKKGAS)
+     A                                      DSPATR(HI)
+     A          R SCRSC1                    SFLCTL(SCRSD1)
+     A                                      SFLSIZ(0200)
+     A                                      SFLPAG(0014)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                  3  1' Code I.D.           Thai Name    -
+     A                                                        English Name     -
+     A                                           Status'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 26' Maintain Coding Table File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM110'
+     A                                      DSPATR(HI)

@@ -1,0 +1,14 @@
+  RUNSALC:  PGM       PARM(&STS &OBJNAME) /*  RUNSAL CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(RUNSAL) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RUNSAL    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(RUNSAL)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

@@ -1,0 +1,236 @@
+     H                                                                    TEST93
+     FBIKYM158IP  E           K        DISK
+     FBIKNB101UF  E           K        DISK
+     FGSKGT1  UF  E           K        DISK                      A
+     E                    NB1        12  6 0
+     I            DS
+     I                                        1  72 NB1
+     I                                        1   60N01NB1
+     I                                        7  120N02NB1
+     I                                       13  180N03NB1
+     I                                       19  240N04NB1
+     I                                       25  300N05NB1
+     I                                       31  360N06NB1
+     I                                       37  420N07NB1
+     I                                       43  480N08NB1
+     I                                       49  540N09NB1
+     I                                       55  600N10NB1
+     I                                       61  660N11NB1
+     I                                       67  720N12NB1
+     I            DS
+     I                                        1   60CQDYM1
+     I                                        1   20CQDYY
+     I                                        3   40CQDMM
+     I                                        5   60CQDDD
+     I            DS
+     I                                        1   60DDTYM1
+     I                                        1   20DDTYY
+     I                                        3   40DDTMM
+     I                                        5   60DDTDD
+     I            DS
+     I                                        1   7 ACCGT1
+     I                                        1   1 AGPGT1
+     I                                        2   2 ASGGT1
+     I                                        3   4 ATPGT1
+     I                                        5   7 ARNGT1
+     C************
+     C*  MAIN    *         MAIN PROGRAM
+     C************
+     C           CQDYY     IFEQ 03
+     C*
+     C           KNB1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KDCD    3
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     MOVEL'990'     KDCD
+     C           KNB1      CHAINRNB1                 5151
+     C           *IN51     IFEQ '0'
+     C                     Z-ADDCQDMM     WI      20
+     C                     Z-ADDNB1,WI    WNUM    60
+     C           WNUM      ADD  1         NB1,WI
+     C                     Z-ADDNB1,WI    WNUM    60
+     C                     UPDATRNB1
+     C                     END
+     C**************************************************************
+     C           BNKYM1    IFEQ '101'
+     C           KGT1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD1         KSEQ
+     C                     SETOF                     52
+     C           KGT1      CHAINRGT1                 5252
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD1         KSEQ
+     C                     MOVELSTSYM1    STSGT1
+     C                     Z-ADDCQDYY     YARGT1
+     C                     MOVELCMPYM1    CMPGT1
+     C                     Z-ADDCQDMM     PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     Z-ADDWNUM      DNOGT1
+     C                     Z-ADD1         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDCQDYM1    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELVNOYM1    RVCGT1
+     C                     MOVELDCDYM1    RCDGT1
+     C                     MOVELDNOYM1    RNOGT1
+     C                     Z-ADDSEQYM1    RSQGT1
+     C                     Z-ADDIDTYM1    RDTGT1
+     C                     MOVELBRNYM1    WPFX    4
+     C                     MOVE DEPYM1    WPFX
+     C                     MOVELWPFX      PFXGT1
+     C                     MOVEL'2140110' ACCGT1
+     C                     MOVEL'D'       DCRGT1
+     C                     Z-ADDAMTYM1    AMTGT1
+     C                     MOVELNTEYM1    CHQGT1
+     C                     MOVEL*BLANKS   BNOGT1
+     C                     MOVEL*BLANKS   VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C  N52                UPDATRGT1
+     C   52                WRITERGT1
+     C*
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD2         KSEQ
+     C                     SETOF                     52
+     C           KGT1      CHAINRGT1                 5252
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD2         KSEQ
+     C                     MOVELSTSYM1    STSGT1
+     C                     Z-ADDCQDYY     YARGT1
+     C                     MOVELCMPYM1    CMPGT1
+     C                     Z-ADDCQDMM     PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     Z-ADDWNUM      DNOGT1
+     C                     Z-ADD2         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDCQDYM1    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELVNOYM1    RVCGT1
+     C                     MOVELDCDYM1    RCDGT1
+     C                     MOVELDNOYM1    RNOGT1
+     C                     Z-ADDSEQYM1    RSQGT1
+     C                     Z-ADDIDTYM1    RDTGT1
+     C                     MOVELBRNYM1    WPFX    4
+     C                     MOVE DEPYM1    WPFX
+     C                     MOVELWPFX      PFXGT1
+     C                     MOVEL'1110210' ACCGT1
+     C                     MOVEL'C'       DCRGT1
+     C                     Z-ADDAMTYM1    AMTGT1
+     C                     MOVELNTEYM1    CHQGT1
+     C                     MOVEL*BLANKS   BNOGT1
+     C                     MOVEL*BLANKS   VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C  N52                UPDATRGT1
+     C   52                WRITERGT1
+     C                     END                             <-+
+     C**************************************************************
+     C           BNKYM1    IFEQ '102'
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD1         KSEQ
+     C                     SETOF                     52
+     C           KGT1      CHAINRGT1                 5252
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD1         KSEQ
+     C                     MOVELSTSYM1    STSGT1
+     C                     Z-ADDCQDYY     YARGT1
+     C                     MOVELCMPYM1    CMPGT1
+     C                     Z-ADDCQDMM     PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     Z-ADDWNUM      DNOGT1
+     C                     Z-ADD1         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDCQDYM1    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELVNOYM1    RVCGT1
+     C                     MOVELDCDYM1    RCDGT1
+     C                     MOVELDNOYM1    RNOGT1
+     C                     Z-ADDSEQYM1    RSQGT1
+     C                     Z-ADDIDTYM1    RDTGT1
+     C                     MOVELBRNYM1    WPFX    4
+     C                     MOVE DEPYM1    WPFX
+     C                     MOVELWPFX      PFXGT1
+     C                     MOVEL'2140120' ACCGT1
+     C                     MOVEL'D'       DCRGT1
+     C                     Z-ADDAMTYM1    AMTGT1
+     C                     MOVELNTEYM1    CHQGT1
+     C                     MOVEL*BLANKS   BNOGT1
+     C                     MOVEL*BLANKS   VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C  N52                UPDATRGT1
+     C   52                WRITERGT1
+     C*
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD2         KSEQ
+     C                     SETOF                     52
+     C           KGT1      CHAINRGT1                 5252
+     C                     Z-ADDCQDYY     KYAR
+     C                     MOVELCMPYM1    KCMP
+     C                     Z-ADDCQDMM     KPRD
+     C                     MOVEL'990'     KDCD
+     C                     Z-ADDWNUM      KDNO
+     C                     Z-ADD2         KSEQ
+     C                     MOVELSTSYM1    STSGT1
+     C                     Z-ADDCQDYY     YARGT1
+     C                     MOVELCMPYM1    CMPGT1
+     C                     Z-ADDCQDMM     PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     Z-ADDWNUM      DNOGT1
+     C                     Z-ADD2         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDCQDYM1    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELVNOYM1    RVCGT1
+     C                     MOVELDCDYM1    RCDGT1
+     C                     MOVELDNOYM1    RNOGT1
+     C                     Z-ADDSEQYM1    RSQGT1
+     C                     Z-ADDIDTYM1    RDTGT1
+     C                     MOVELBRNYM1    WPFX    4
+     C                     MOVE DEPYM1    WPFX
+     C                     MOVELWPFX      PFXGT1
+     C                     MOVEL'1110220' ACCGT1
+     C                     MOVEL'C'       DCRGT1
+     C                     Z-ADDAMTYM1    AMTGT1
+     C                     MOVELNTEYM1    CHQGT1
+     C                     MOVEL*BLANKS   BNOGT1
+     C                     MOVEL*BLANKS   VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C  N52                UPDATRGT1
+     C   52                WRITERGT1
+     C                     END
+     C*
+     C                     END                             <-+

@@ -1,0 +1,131 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR114'
+     A                                    71'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   151'Page'
+     A                                   166PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    70'Listing Daily Sales By Salesman'
+     A                                   151'Proc.Date'
+     A                                   162DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    72'For Month Of'
+     A            YAR#           4  0O    86EDTWRD('  /  ')
+     A                                    92
+     A                                      '-'
+     A            TYAR#          4  0     94
+     A                                      EDTWRD('  /  ')
+     A                                   151'Time'
+     A                                   162TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPSM3    R        O    10
+     A            CMPENM        30   O    14
+     A                                    46'Branch'
+     A            BRNSM3    R             54
+     A            BRNENM        30   O    58
+     A                                    91
+     A                                      'Department'
+     A            DEP#           2       103
+     A            DEPENM        30   O   107
+     A                                      SPACEA(1)
+     A                                     1'<------- Salesman -------->'
+     A                                    31'Sales'
+     A*                                   36'<--------- Prod. Code ---------->'
+     A                                      SPACEA(1)
+     A                                     2'Code'
+     A                                    14'Name'
+     A                                    31'Date'
+     A                                    41'Product Code'
+     A                                    66'Name'
+     A                                    87'Engine No.'
+     A                                   105'Chassis No.'
+     A                                   125'Qty'
+     A*                                  105'Qty#2'
+     A                                   132'Sales Amt.'
+     A                                   148'Base Amt.'
+     A                                   161'Varience Amt.'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------------------------'
+     A                                      SPACEA(1)
+     A          R EDTL
+     A            DTLCDE         6A  O     1
+     A            DTLENM        20A  O     8
+     A            SHPDTE         6  0O    29EDTWRD('  /  /  ')
+     A            PRD@          20   O    38
+     A            PRDENM        25   O    59
+     A            STYSM3        15A  O    85
+     A            SERSM3        20A  O   101
+     A            QTY1           6  0O   122EDTWRD('   ,   -')
+     A*           QTY2           4  0O   108EDTWRD(' ,   -')
+     A            AMT           11  2O   130EDTWRD('   ,   ,   .  -')
+     A            BSAMT         11  2O   145EDTWRD('   ,   ,   .  -')
+     A            VARAMT        11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A          R EDTL1
+     A            SHPDTE         6  0O    29EDTWRD('  /  /  ')
+     A            PRD@          20   O    38
+     A            PRDENM        25   O    59
+     A            STYSM3        15A  O    85
+     A            SERSM3        20A  O   101
+     A            QTY1           6  0O   122EDTWRD('   ,   -')
+     A*           QTY2           4  0O   104EDTWRD(' ,   -')
+     A            AMT           11  2O   130EDTWRD('   ,   ,   .  -')
+     A            BSAMT         11  2O   145EDTWRD('   ,   ,   .  -')
+     A            VARAMT        11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A          R ETOT
+     A                                      SPACEB(1)
+     A                                    96'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ----------'
+     A                                      SPACEA(001)
+     A                                    97'Total By Salesman'
+     A            DTLCDE         6   O   115
+     A            QTYTOT         6  0O   122EDTWRD('   ,   -')
+     A            GRATOT        11  2O   130EDTWRD('   ,   ,   .  -')
+     A            GRABAS        11  2O   145EDTWRD('   ,   ,   .  -')
+     A            GRAVAR        11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A                                    96'==================================-
+     A                                      ===================================-
+     A                                      =========='
+     A                                      SPACEA(001)
+     A          R ETOT1
+     A                                    97'Total By Branch'
+     A            BRNCOD         2   O   115
+     A            QTYBRN         6  0O   122EDTWRD('   ,   ')
+     A            GRABRN        11  2O   130EDTWRD('   ,   ,   .  -')
+     A            GRABBN        11  2O   145EDTWRD('   ,   ,   .  -')
+     A            GRAVBN        11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A                                    96'==================================-
+     A                                      ===================================-
+     A                                      =========='
+     A                                      SPACEA(001)
+     A          R ETOT2
+     A                                    97'Total By Company'
+     A            QTYCMP         6  0O   122EDTWRD('   ,   ')
+     A            GRACMP        11  2O   130EDTWRD('   ,   ,   .  -')
+     A            GRABCM        11  2O   145EDTWRD('   ,   ,   .  -')
+     A            GRAVCM        11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A                                    96'==================================-
+     A                                      ===================================-
+     A                                      =========='
+     A                                      SPACEA(001)
+     A          R EEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

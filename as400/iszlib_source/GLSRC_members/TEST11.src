@@ -1,0 +1,22 @@
+     H                                                                    TEST11
+     FBIKCDE  UP  E           K        DISK                      A
+     I            DS
+     I                                        1   5 CNOCDE
+     I                                        1   2 CNO1
+     I                                        3   5 CNO2
+     I            DS
+     I                                        1   5 WRKCDE
+     I                                        1   2 WCNO1
+     I                                        3   5 WCNO2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           CIDCDE    IFGE '21'
+     C           CNO1      ANDEQ'RY'
+     C                     MOVEL'PB'      WCNO1
+     C                     MOVELCNO2      WCNO2
+     C                     MOVELWRKCDE    CNOCDE
+     C                     Z-ADD*ZEROS    VA1CDE
+     C*                    Z-ADD*ZEROS    VA2CDE
+     C                     WRITERCDE
+     C                     END

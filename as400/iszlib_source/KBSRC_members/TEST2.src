@@ -1,0 +1,185 @@
+     H                                                                    TEST2
+     FBIKKB351UP  E           K        DISK
+     FBIKAM101UF  E           K        DISK                      A
+     FBIKAM195IF  E           K        DISK
+     F            RAM1                              KRENAMERAM195
+     I**
+     I            DS
+     I                                        1   60DCYMD
+     I                                        1   20DCYY
+     I                                        3   40DCMM
+     I                                        5   60DCDD
+     I            DS
+     I                                        1   60WDMY
+     I                                        1   20WDDD
+     I                                        3   40WDMM
+     I                                        5   60WDYY
+     I            DS
+     I                                        1  14 KB3LC
+     I                                        1   6 KB3LC1
+     I                                        7   7 KB3FLG
+     I                                        8   8 KB3LC2
+     I*
+     C           KAM1      KLIST
+     C                     KFLD           KYARA1  20
+     C                     KFLD           KCMPA1  2
+     C                     KFLD           KBRNA1  2
+     C                     KFLD           KDCDA1  3
+     C                     KFLD           KORDA1 30
+     C                     KFLD           KSEQA1  30
+     C*
+     C           KAM195    KLIST
+     C                     KFLD           KYAR@1  20
+     C                     KFLD           KCMP@1  2
+     C                     KFLD           KBRN@1  2
+     C                     KFLD           KDCD@1  3
+     C                     KFLD           KORD@1 30
+     C                     KFLD           KSEQ@1  30
+     C                     KFLD           KAMT@1 112
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           DCDKB3    IFEQ 'CAM'                      <--+
+     C                     GOTO EXTPGM                        |
+     C                     ENDIF                           <--+
+     C*
+     C                     Z-ADDYARKB3    KYAR@1
+     C                     MOVE CMPKB3    KCMP@1
+     C                     MOVE BRNKB3    KBRN@1
+     C           DCDKB3    COMP 'CKB'                    02
+     C           DCDKB3    COMP 'CVP'                    03
+     C           DCDKB3    COMP 'RKB'                    04
+     C           DCDKB3    COMP 'CAM'                    05
+     C           DCDKB3    COMP 'BKB'                    06
+     C   02                MOVEL'117'     KDCD@1
+     C   03                MOVEL'118'     KDCD@1
+     C   04                MOVEL'116'     KDCD@1
+     C   05                MOVEL'119'     KDCD@1
+     C   06                MOVEL'122'     KDCD@1
+     C                     MOVE *BLANKS   KORD@1
+     C                     MOVELLCKB3     KORD@1
+     C                     Z-ADD*ZEROS    KSEQ@1
+     C                     Z-ADDAMTKB3    KAMT@1
+     C           KAM195    CHAINRAM195               57
+     C           *IN57     IFEQ '0'                        <----+
+     C                     UPDATRKB3                            |
+     C                     GOTO EXTPGM                          |
+     C                     ELSE                                 +
+     C                     Z-ADDYARKB3    KYARA1                |
+     C                     MOVE CMPKB3    KCMPA1                |
+     C                     MOVE BRNKB3    KBRNA1                |
+     C           DCDKB3    COMP 'CKB'                    02     |
+     C           DCDKB3    COMP 'CVP'                    03     |
+     C           DCDKB3    COMP 'RKB'                    04     |
+     C           DCDKB3    COMP 'CAM'                    05     |
+     C           DCDKB3    COMP 'BKB'                    06     |
+     C   02                MOVE '117'     KDCDA1                |
+     C   03                MOVE '118'     KDCDA1                |
+     C   04                MOVE '116'     KDCDA1                |
+     C   05                MOVE '119'     KDCDA1                |
+     C   06                MOVE '122'     KDCDA1                |
+     C                     MOVEL*BLANKS   KORDA1                |
+     C                     MOVELLCKB3     KORDA1                |
+     C                     Z-ADD*ZEROS    KSEQA1                |
+     C           KAM1      CHAINRAM1                 58         |
+     C                     UNLCKBIKAM101                        |
+     C           *IN58     IFEQ '0'                        <--+ |
+     C                     MOVEL*BLANKS   KB3LC               | |
+     C                     MOVELLCKB3     KB3LC1              | |
+     C                     MOVEL'/'       KB3FLG              | |
+     C                     MOVEL'1'       KB3LC2              | |
+     C                     MOVELKB3LC     LCKB3               | |
+     C                     MOVEL*BLANKS   KORDA1              | |
+     C                     MOVELLCKB3     KORDA1              | |
+     C           KAM1      CHAINRAM1                 56       | |
+     C                     UNLCKBIKAM101                      | |
+     C           *IN56     IFEQ '0'                        <+ | |
+     C                     MOVEL*BLANKS   KB3LC             | | |
+     C                     MOVELLCKB3     KB3LC1            | | |
+     C                     MOVEL'/'       KB3FLG            | | |
+     C                     MOVEL'2'       KB3LC2            | | |
+     C                     MOVELKB3LC     LCKB3             | | |
+     C                     MOVEL*BLANKS   KORDA1            | | |
+     C                     MOVELLCKB3     KORDA1            | | |
+     C                     END                             <+ | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     C                     EXSR UPDAM1
+     C*
+     C                     MOVEL'Y'       APPKB3
+     C                     UPDATRKB3
+     C***
+     C           EXTPGM    TAG
+     C**********
+     C* UPDAM1 * Update BIKAM1-File
+     C**********
+     C           UPDAM1    BEGSR
+     C*
+     C                     Z-ADDYARKB3    KYARA1
+     C                     MOVE CMPKB3    KCMPA1
+     C                     MOVE BRNKB3    KBRNA1
+     C           DCDKB3    COMP 'CKB'                    02
+     C           DCDKB3    COMP 'CVP'                    03
+     C           DCDKB3    COMP 'RKB'                    04
+     C           DCDKB3    COMP 'CAM'                    05
+     C           DCDKB3    COMP 'BKB'                    06
+     C   02                MOVEL'117'     KDCDA1
+     C   03                MOVEL'118'     KDCDA1
+     C   04                MOVEL'116'     KDCDA1
+     C   05                MOVEL'119'     KDCDA1
+     C   06                MOVEL'122'     KDCDA1
+     C                     MOVEL*BLANKS   KORDA1
+     C                     MOVELLCKB3     KORDA1
+     C                     Z-ADD*ZEROS    KSEQA1
+     C           KAM1      CHAINRAM1                 59
+     C                     Z-ADDYARKB3    YARAM1
+     C                     MOVELCMPKB3    CMPAM1
+     C                     MOVELBRNKB3    BRNAM1
+     C           DCDKB3    COMP 'CKB'                    02
+     C           DCDKB3    COMP 'CVP'                    03
+     C           DCDKB3    COMP 'RKB'                    04
+     C           DCDKB3    COMP 'CAM'                    05
+     C           DCDKB3    COMP 'BKB'                    06
+     C   02                MOVEL'117'     DCDAM1
+     C   03                MOVEL'118'     DCDAM1
+     C   04                MOVEL'116'     DCDAM1
+     C   05                MOVEL'119'     DCDAM1
+     C   06                MOVEL'122'     DCDAM1
+     C                     MOVEL*BLANKS   DNOAM1
+     C                     MOVELLCKB3     DNOAM1
+     C                     Z-ADD*ZEROS    SEQAM1
+     C                     MOVEL'A'       STSAM1
+     C                     MOVEL'2300010' CNOAM1
+     C*                    Z-ADDEDATE     IDTAM1
+     C                     Z-ADDODTKB3    IDTAM1
+     C                     MOVE 'Y'       PRTAM1
+     C                     MOVELDEPKB3    DEPAM1
+     C                     MOVE 'D'       ATPAM1
+     C                     MOVEL'BHT'     CYTAM1
+     C                     Z-ADD1         CYRAM1
+     C                     Z-ADDAMTKB3    ACYAM1
+     C                     Z-ADDAMTKB3    AMTAM1
+     C                     Z-ADDAMTKB3    BCYAM1
+     C                     Z-ADDAMTKB3    BALAM1
+     C                     MOVE 'U'       PRCAM1
+     C                     MOVE 'Y'       PRTAM1
+     C*
+     C                     MOVEL*BLANKS   REGAM1
+     C                     MOVEL*BLANKS   AREAM1
+     C                     MOVEL*BLANKS   SUBAM1
+     C                     MOVEL*BLANKS   AMPAM1
+     C                     MOVEL*BLANKS   CTPAM1
+     C*
+     C                     MOVEL*BLANKS   DTLAM1
+     C                     Z-ADD30        CRTAM1
+     C                     Z-ADD*ZEROS    SDTAM1
+     C                     Z-ADD*ZEROS    CPDAM1
+     C                     MOVE 'N'       FLGAM1
+     C                     MOVEL*BLANKS   ORDAM1
+     C                     MOVELSERKB3    SERAM1
+     C                     Z-ADDODTKB3    DDTAM1
+     C                     Z-ADD999999    INVAM1
+     C   59                WRITERAM1
+     C*
+     C                     ENDSR
+     C*************************************************************

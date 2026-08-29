@@ -1,0 +1,98 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- GLR140'
+     A            ENMORG    R             79
+     A                                   173'PAGE'
+     A                                   190PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    72'LISTING BUDGET VALUE FOR TRIAL +
+     A                                       BALANCE MASTER FILE'
+     A                                   173'PROC.DATE'
+     A                                   186DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    91'AS YEAR'
+     A            YARBYY    R            100
+     A                                   173'TIME'
+     A                                   186TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'--------------      '
+     A          R HDG5                      SPACEB(1)
+     A                                     1'|  ACCOUNT   |  PREFIX  |'
+     A                                    38'|            |            |'
+     A                                    77'|            |            |'
+     A                                   116'|            |            |'
+     A                                   155'|            |            |'
+     A                                   182'            |'
+     A          R HDG6                      SPACEB(1)
+     A                                     1'|    CODE    |   CODE   |'
+     A                                    27'PERIOD - 01'
+     A                                    38'| PERIOD - 02| PERIOD - 03|'
+     A                                    66'PERIOD - 04'
+     A                                    77'| PERIOD - 05| PERIOD - 06|'
+     A                                   105'PERIOD - 07'
+     A                                   116'| PERIOD - 08| PERIOD - 09|'
+     A                                   144'PERIOD - 10'
+     A                                   155'| PERIOD - 11| PERIOD - 12|'
+     A                                   182'   TOTAL    |'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|------------|----------|'
+     A                                    26'------------'
+     A                                    38'|------------|------------|'
+     A                                    65'------------'
+     A                                    77'|------------|------------|'
+     A                                   104'------------'
+     A                                   116'|------------|------------|'
+     A                                   143'------------'
+     A                                   155'|------------|------------|'
+     A                                   182'------------|'
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|            |          |'
+     A                                    38'|            |            |'
+     A                                    77'|            |            |'
+     A                                   116'|            |            |'
+     A                                   155'|            |            |'
+     A                                   182'            |'
+     A          R DTL2                      SPACEB(0)
+     A            BYYACC        10A        3
+     A            BYYPFX         8A       16
+     A            A01BYY    R             27EDTWRD('      ,   ')
+     A            A02BYY    R             40EDTWRD('      ,   ')
+     A            A03BYY    R             53EDTWRD('      ,   ')
+     A            A04BYY    R             66EDTWRD('      ,   ')
+     A            A05BYY    R             79EDTWRD('      ,   ')
+     A            A06BYY    R             92EDTWRD('      ,   ')
+     A            A07BYY    R            105EDTWRD('      ,   ')
+     A            A08BYY    R            118EDTWRD('      ,   ')
+     A            A09BYY    R            131EDTWRD('      ,   ')
+     A            A10BYY    R            144EDTWRD('      ,   ')
+     A            A11BYY    R            157EDTWRD('      ,   ')
+     A            A12BYY    R            170EDTWRD('      ,   ')
+     A            TATBYY         9  0    183EDTWRD('      ,   ')
+     A          R TOT1                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'--------------      '
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** END OF REPORT'

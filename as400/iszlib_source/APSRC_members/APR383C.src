@@ -1,0 +1,64 @@
+* ISZLIB/APSRC(APR383C) — READ ONLY via FTP
+* Lines: 61
+
+  APR373C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR373S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BANK#)   TYPE(*CHAR) LEN(3)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(APR373)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR373   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR37301)
+            CHGDTAARA DTAARA(*LDA (1  6))  VALUE(&FDTE#)
+            CHGDTAARA DTAARA(*LDA (7  12)) VALUE(&TDTE#)
+            CHGDTAARA DTAARA(*LDA (13 14)) VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (15 16)) VALUE(&BRN#)
+            CHGDTAARA DTAARA(*LDA (17 19)) VALUE(&BANK#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+            CLRPFM    *LIBL/RT1WRK
+            OVRDBF    FILE(BIKRT107) TOFILE(BIKRT107) SHARE(*YES)
+            OVRDBF    FILE(BIKRT106) TOFILE(BIKRT106) SHARE(*YES)
+            OVRDBF    FILE(BIKPT164) TOFILE(BIKPT164) SHARE(*YES)
+            OVRDBF    FILE(BIKPV156) TOFILE(BIKPV156) SHARE(*YES)
+            OVRDBF    FILE(GSKGMM66) TOFILE(GSKGMM66) SHARE(*YES)
+            CALL      APR374
+            DLTOVR    FILE(BIKRT107  BIKRT106 BIKPT164 BIKPV156 GSKGMM66)
+  IF  COND((&BANK# = '   ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      MONMSG    MSGID(CPF0000)
+            OVRDBF    FILE(RT1WRK01) TOFILE(RT1WRK01) SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)   TOFILE(GSKAC1)   SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKVM1)   TOFILE(BIKVM1)   SHARE(*YES)
+            CALL      APR373
+            CALL      APR375
+            DLTOVR    FILE(RT1WRK01 GSKAC1 BIKVM1 BIKCDE)
+  ENDDO
+  IF  COND((&BANK# *NE '   ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      MONMSG    MSGID(CPF0000)
+            OVRDBF    FILE(RT1WRK01) TOFILE(RT1WRK01) SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)   TOFILE(GSKAC1)   SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKVM1)   TOFILE(BIKVM1)   SHARE(*YES)
+            OPNQRYF   FILE(RT1WRK01) QRYSLT('RT1BAK *EQ ' *CAT +
+                      '"' *CAT &BANK# *CAT '"') +
+                      KEYFLD(*FILE)
+            CALL      APR373
+            CALL      APR375
+            CLOF      OPNID(RT1WRK01)
+            DLTOVR    FILE(RT1WRK01 GSKAC1 BIKVM1 BIKCDE)
+  ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,14 @@
+     H DFTNAME(APP114)
+     FBIKPW153  UP   E           K DISK
+     IRPW1          01
+     I                                          CMPPW1        L4
+     I                                          BRNPW1        L3
+     I                                          YARPW1        L2
+     I                                          CYMPW1        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C   L1              Z-ADD     0             PW1RK1            4 0
+     C     PW1RK1        ADD       1             PW1RK1
+     C                   Z-ADD     PW1RK1        RK1PW1
+     C                   UPDATE    RPW1

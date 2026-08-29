@@ -1,0 +1,62 @@
+     A*%%TS  SD  20040925  225411  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ICR22001
+     A*%%TS  SD  20040925  225411  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 25' Listing Mtd. Stock Movement Summa-
+     A                                      ry '
+     A                                      DSPATR(RI)
+     A                                  1 74'ICR220S'
+     A                                      DSPATR(HI)
+     A                                  6  5'Select'
+     A                                      DSPATR(HI)
+     A                                  6 26'Company Code'
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 13'Stock Movement Summary By'
+     A            SELECT         1A  B 10 41VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 44'(1-Product 2-Warehouse 3-Frame No.-
+     A                                      )'
+     A                                      DSPATR(HI)
+     A                                 11 44'(Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                 13 25'Product Code '
+     A                                 13 63'(Blank - For All)'
+     A                                      DSPATR(HI)
+     A            REPORT         1A  B 16 41VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 44'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(HI)
+     A                                 18 35'Lot'
+     A            LOT#           1A  B 18 41VALUES('Y' 'N')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 44'(Y,N)'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Listing Mtd. Stock Movement Summ-
+     A                                      ary'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 16 27'Report Type'
+     A                                  8 26'For Month Of'
+     A            MMYY#          4A  B  8 41DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  8 47'(MM/YY)'
+     A                                      DSPATR(HI)
+     A            ITC#          20A  B 13 41DSPATR(CS)
+     A                                      DSPATR(UL)

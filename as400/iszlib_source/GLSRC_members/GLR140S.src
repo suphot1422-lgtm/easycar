@@ -1,0 +1,36 @@
+     A*%%TS  SD  19950830  153750  SUPHOT      REL-V2R2M0  5738-PW1
+     A*  90/05/16  10:21:15    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/05/16  10:21:15    SUPHOT      REL-R01M02  5728-PW1
+     A          R GLR14001
+     A*%%TS  SD  19950830  153750  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'GLR140F'
+     A                                      DSPATR(HI)
+     A                                 10 13'Select'
+     A                                      DSPATR(HI)
+     A                                 10 21'Company Code'
+     A            SELECT         2A  B 10 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 40'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A            DTEYY          2A  B 12 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                  1 18' Listing Budget Value For Trial Ba-
+     A                                      lance Master File '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing Budget Value For Trail B-
+     A                                      alance Master File'
+     A                                 12 21'As Year'

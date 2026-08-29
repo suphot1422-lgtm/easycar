@@ -1,0 +1,149 @@
+     H DFTNAME(BLP251)
+     FBIKOM1    IP   E           K DISK
+     F                                     RENAME(ROM1:ROM101)
+     FOM1WRK    UF A E           K DISK
+     C*                 +---------------+
+     C*                 ฆ    K L I S T  ฆ
+     C*                 +---------------+
+     C     KROM1         KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KORD              6 0
+     C                   KFLD                    KSEQ              3 0
+     C                   KFLD                    KSQ1              2 0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C*          CATOM1    COMP *BLANKS                  10
+     C*          CA1OM1    COMP *BLANKS                  20
+     C*          *IN10     IFEQ '0'                        <--+
+     C                   Z-ADD     YAROM1        KYAR
+     C                   MOVEL     CMPOM1        KCMP
+     C                   MOVEL     DCDOM1        KDCD
+     C                   Z-ADD     ORDOM1        KORD
+     C                   Z-ADD     SEQOM1        KSEQ
+     C                   Z-ADD     1             KSQ1
+     C                   SETOFF                                       51
+     C     KROM1         CHAIN     ROM1                               51
+     C                   MOVEL     STSOM1        OM1STS
+     C                   MOVEL     CMPOM1        OM1CMP
+     C                   MOVEL     BRNOM1        OM1BRN
+     C                   Z-ADD     YAROM1        OM1YAR
+     C                   MOVEL     DCDOM1        OM1DCD
+     C                   Z-ADD     ORDOM1        OM1ORD
+     C                   Z-ADD     SEQOM1        OM1SEQ
+     C                   Z-ADD     1             OM1SQ1
+     C                   Z-ADD     ODTOM1        OM1ODT
+     C                   MOVEL     DEPOM1        OM1DEP
+     C                   MOVEL     CNOOM1        OM1CNO
+     C                   MOVEL     CTPOM1        OM1CTP
+     C                   MOVEL     CPSOM1        OM1CPS
+     C*                    MOVELRDCOM1    OM1RDC              |
+     C*                    MOVELRSPOM1    OM1RSP              |
+     C*                    MOVELMLBOM1    OM1MLB              |
+     C                   MOVEL     PTYOM1        OM1PTY
+     C                   Z-ADD     CRTOM1        OM1CRT
+     C                   MOVEL     DTLOM1        OM1DTL
+     C                   MOVEL     SEROM1        OM1SER
+     C                   MOVEL     STYOM1        OM1STY
+     C                   MOVEL     SHPOM1        OM1SHP
+     C                   MOVEL     SPROM1        OM1SPR
+     C*                    MOVELCATOM1    OM1CAT              |
+     C*                    MOVELQSTOM1    OM1QST              |
+     C*                    MOVELLCOM1     OM1LC               |
+     C*                    MOVELLATOM1    OM1LAT              |
+     C                   Z-ADD     EPDOM1        OM1EPD
+     C                   MOVEL     CYTOM1        OM1CYT
+     C                   Z-ADD     CYROM1        OM1CYR
+     C                   MOVEL     WHSOM1        OM1WHS
+     C                   MOVEL     PSHOM1        OM1PSH
+     C                   Z-ADD     ETAOM1        OM1ETA
+     C                   Z-ADD     ETDOM1        OM1ETD
+     C                   MOVEL     LSTOM1        OM1LST
+     C                   MOVEL     PRCOM1        OM1PRC
+     C                   MOVEL     PRDOM1        OM1PRD
+     C                   Z-ADD     QO1OM1        OM1QO1
+     C                   Z-ADD     QO2OM1        OM1QO2
+     C                   Z-ADD     QP1OM1        OM1QP1
+     C                   Z-ADD     QP2OM1        OM1QP2
+     C                   Z-ADD     BO1OM1        OM1BO1
+     C                   Z-ADD     BO2OM1        OM1BO2
+     C                   Z-ADD     BP1OM1        OM1BP1
+     C                   Z-ADD     BP2OM1        OM1BP2
+     C                   Z-ADD     PDCOM1        OM1PDC
+     C                   Z-ADD     UP1OM1        OM1UP1
+     C                   Z-ADD     UP2OM1        OM1UP2
+     C                   MOVEL     NTEOM1        OM1NTE
+     C                   MOVEL     APPOM1        OM1APP
+     C                   MOVEL     REJOM1        OM1REJ
+     C                   MOVEL     PRTOM1        OM1PRT
+     C                   MOVEL     ABBOM1        OM1ABB
+     C                   MOVEL     USROM1        OM1USR
+     C   51              WRITE     ROM1
+     C*                    END                             <--+
+     C*          *IN20     IFEQ '0'                        <--+
+     C                   Z-ADD     YAROM1        KYAR
+     C                   MOVEL     CMPOM1        KCMP
+     C                   MOVEL     DCDOM1        KDCD
+     C                   Z-ADD     ORDOM1        KORD
+     C                   Z-ADD     SEQOM1        KSEQ
+     C                   Z-ADD     2             KSQ1
+     C                   SETOFF                                       51
+     C     KROM1         CHAIN     ROM1                               51
+     C                   MOVEL     STSOM1        OM1STS
+     C                   MOVEL     CMPOM1        OM1CMP
+     C                   MOVEL     BRNOM1        OM1BRN
+     C                   Z-ADD     YAROM1        OM1YAR
+     C                   MOVEL     DCDOM1        OM1DCD
+     C                   Z-ADD     ORDOM1        OM1ORD
+     C                   Z-ADD     SEQOM1        OM1SEQ
+     C                   Z-ADD     2             OM1SQ1
+     C                   Z-ADD     ODTOM1        OM1ODT
+     C                   MOVEL     DEPOM1        OM1DEP
+     C                   MOVEL     CNOOM1        OM1CNO
+     C                   MOVEL     CTPOM1        OM1CTP
+     C                   MOVEL     CPSOM1        OM1CPS
+     C*                    MOVELRDCOM1    OM1RDC              |
+     C*                    MOVELRSPOM1    OM1RSP              |
+     C*                    MOVELMLBOM1    OM1MLB              |
+     C                   MOVEL     PTYOM1        OM1PTY
+     C                   Z-ADD     CRTOM1        OM1CRT
+     C                   MOVEL     DTLOM1        OM1DTL
+     C                   MOVEL     SEROM1        OM1SER
+     C                   MOVEL     STYOM1        OM1STY
+     C                   MOVEL     SHPOM1        OM1SHP
+     C                   MOVEL     SPROM1        OM1SPR
+     C*                    MOVELCA1OM1    OM1CAT              |
+     C*                    MOVELQS1OM1    OM1QST              |
+     C*                    MOVELLCOM1     OM1LC               |
+     C*                    MOVELLATOM1    OM1LAT              |
+     C                   Z-ADD     EPDOM1        OM1EPD
+     C                   MOVEL     CYTOM1        OM1CYT
+     C                   Z-ADD     CYROM1        OM1CYR
+     C                   MOVEL     WHSOM1        OM1WHS
+     C                   MOVEL     PSHOM1        OM1PSH
+     C                   Z-ADD     ETAOM1        OM1ETA
+     C                   Z-ADD     ETDOM1        OM1ETD
+     C                   MOVEL     LSTOM1        OM1LST
+     C                   MOVEL     PRCOM1        OM1PRC
+     C                   MOVEL     PRDOM1        OM1PRD
+     C                   Z-ADD     QO1OM1        OM1QO1
+     C                   Z-ADD     QO2OM1        OM1QO2
+     C                   Z-ADD     QP1OM1        OM1QP1
+     C                   Z-ADD     QP2OM1        OM1QP2
+     C                   Z-ADD     BO1OM1        OM1BO1
+     C                   Z-ADD     BO2OM1        OM1BO2
+     C                   Z-ADD     BP1OM1        OM1BP1
+     C                   Z-ADD     BP2OM1        OM1BP2
+     C                   Z-ADD     PDCOM1        OM1PDC
+     C                   Z-ADD     UP1OM1        OM1UP1
+     C                   Z-ADD     UP2OM1        OM1UP2
+     C                   MOVEL     NTEOM1        OM1NTE
+     C                   MOVEL     APPOM1        OM1APP
+     C                   MOVEL     REJOM1        OM1REJ
+     C                   MOVEL     PRTOM1        OM1PRT
+     C                   MOVEL     ABBOM1        OM1ABB
+     C                   MOVEL     USROM1        OM1USR
+     C   51              WRITE     ROM1
+     C*                    END                             <--+

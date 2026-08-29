@@ -1,0 +1,122 @@
+     A*%%TS  SD  19960521  144750  GARMENT     REL-V2R2M0  5738-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/PAYREF)
+     A                                      CHGINPDFT(UL)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                  1  2'PRR110'
+     A                                      DSPATR(HI)
+     A            DSUSER        12A  O  1 11DSPATR(HI)
+     A                                  1 24'     ฮๅฬฉๅยกๅฮฤฮไรฤฮ์ฉฮืไึฮใรร๏ฉ็ย-
+     A                                      ๏ปู๋ย'
+     A                                      DSPATR(RI)
+     A            DDTE@          6Y 0O  1 72EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A          R ACPSLT
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(16)
+     A                                      CF03(03 'EXIT')
+     A            SLT#           3A  B  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                  9 22'๏ะู๋ก'
+     A                                      DSPATR(HI)
+     A                                  9 28'- Code Id'
+     A                                  9 44'(Blank - ฟ๙ๅผ๙ูฉกๅฮศ็หศ�ภไ๙ฉืหป)'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SNDMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                 12  2'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A                                 16  2':'
+     A                                      DSPATR(RI)
+     A                                 14 27'** กๆะไฉ PROCESS ฃ๙ูหํะ **'
+     A                                      DSPATR(HI)
+     A                                 17  2':'
+     A                                      DSPATR(RI)
+     A                                 16 12'Code Id. ...........'
+     A                                      DSPATR(HI)
+     A            DESC@         44A  O 19 34DSPATR(HI)
+     A                                 16 80':'
+     A                                      DSPATR(RI)
+     A                                 21  2':.................................-
+     A                                      ...................................-
+     A                                      .........:'
+     A                                      DSPATR(RI)
+     A                                 17 80':'
+     A                                      DSPATR(RI)
+     A                                 18 80':'
+     A                                      DSPATR(RI)
+     A                                 19 80':'
+     A                                      DSPATR(RI)
+     A                                 20 80':'
+     A                                      DSPATR(RI)
+     A                                 18  2':'
+     A                                      DSPATR(RI)
+     A                                 19  2':'
+     A                                      DSPATR(RI)
+     A                                 20  2':'
+     A                                      DSPATR(RI)
+     A                                 19 12'Description.........'
+     A                                      DSPATR(HI)
+     A            CDE@           3A  O 16 34DSPATR(HI)
+     A                                      DSPATR(RI)
+     A                                 17 12'Code No. ...........'
+     A                                      DSPATR(HI)
+     A                                 18 12'Seq. No. ...........'
+     A                                      DSPATR(HI)
+     A            SEQN@          2  0O 18 34DSPATR(HI)
+     A            CDENO@         5   O 17 34DSPATR(HI)
+     A                                 13  2':'
+     A                                      DSPATR(RI)
+     A                                 14  2':'
+     A                                      DSPATR(RI)
+     A                                 15  2':'
+     A                                      DSPATR(RI)
+     A                                 13 80':'
+     A                                      DSPATR(RI)
+     A                                 14 80':'
+     A                                      DSPATR(RI)
+     A                                 15 80':'
+     A                                      DSPATR(RI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R ACPCFM
+     A*%%TS  SD  19960521  144750  GARMENT     REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(03)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22 17'Continue To Process'
+     A                                 23 17'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'

@@ -1,0 +1,137 @@
+     H                                                                    TEST31
+     FBIKRT7  IP  E           K        DISK
+     FBIKMAS51IF  E           K        DISK
+     FBIKCM152IF  E           K        DISK
+     FGSKGMM  UF  E           K        DISK
+     C**********
+     C*        *
+     C**********
+     I            DS
+     I                                        1  60 TXT#
+     I                                        1   7 TXT1
+     I                                        8   8 FLAG1
+     I                                        9  15 TXT2
+     I                                       16  16 FLAG2
+     I                                       17  60 TXT3
+     I            DS
+     I                                        1   7 REGNO
+     I                                        1   2 REG#2
+     I                                        3   3 FLG#2
+     I                                        4   7 RGN#2
+     I            DS
+     I                                        1   60DCYMD
+     I                                        1   20DCYY
+     I                                        3   40DCMM
+     I                                        5   60DCDD
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C           KGMM      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C           KCM1      KLIST
+     C                     KFLD           KCUS    7
+     C           KMAS      KLIST
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KDIV@   2
+     C                     KFLD           KETY@   1
+     C                     KFLD           KEPN@   60
+     C**********
+     C*  MAIN  *
+     C**********
+     C           YARRT7    IFEQ 21                         <------+
+     C           CMPRT7    ANDEQ'99'                              |
+     C           BRNRT7    ANDEQ'02'                              |
+     C           DCDRT7    ANDEQ'171'                             |
+     C           STSRT7    ANDEQ'A'                               |
+     C           IDTRT7    ANDGT210400                            |
+     C*                                                           |
+     C           DNORT7    IFNE RT7DNO                     <----+ |
+     C                     Z-ADDDNORT7    RT7DNO  60            | |
+     C*                                                         | |
+     C                     MOVEL*BLANKS   REGNO                 | |
+     C                     MOVELREGRT7    REG#2                 | |
+     C                     MOVEL'-'       FLG#2                 | |
+     C                     MOVELRGNRT7    RGN#2                 | |
+     C*                                                         | |
+     C                     MOVELCNORT7    WRKCNO  7             | |
+     C*                                                         | |
+     C                     MOVEL*BLANKS   VDNM1$ 45             | |
+     C                     MOVELWRKCNO    CUSTYP  1             | |
+     C           CUSTYP    IFEQ '1'                        <--+ | |
+     C                     MOVELCMPRT7    KCMP@               | | |
+     C                     MOVELBRNRT7    KDIV@               | | |
+     C                     MOVEL*BLANKS   KETY@               | | |
+     C                     Z-ADD*ZEROS    KEPN@               | | |
+     C                     MOVELWRKCNO    KETY@               | | |
+     C                     MOVE WRKCNO    KEPN@               | | |
+     C           KMAS      CHAINRPMAS                5151     | | |
+     C  N51      FNMMAS    CAT  LNMMAS:1  VDNM1$              | | |
+     C                     END                             <--+ | |
+     C           CUSTYP    IFEQ '2'                        <--+ | |
+     C                     MOVEL*BLANKS   KCUS                | | |
+     C                     MOVELWRKCNO    KCUS                | | |
+     C           KCM1      CHAINRCM1                 5151     | | |
+     C  N51                MOVELTNMCM1    VDNM1$              | | |
+     C                     END                             <--+ | |
+     C*                                                         | |
+     C                     MOVEL*BLANKS   TXT#                  | |
+     C                     MOVELREGNO     TXT1                  | |
+     C                     MOVELWRKCNO    TXT2                  | |
+     C                     MOVELVDNM1$    TXT3                  | |
+     C                     MOVE ','       FLAG1                 | |
+     C                     MOVE ','       FLAG2                 | |
+     C*                                                         | |
+     C                     EXSR UPDGMM                          | |
+     C*                                                         | |
+     C                     END                              <---+ |
+     C                     END                              <-----+
+     C**********
+     C* UPDGMM *
+     C**********
+     C           UPDGMM    BEGSR
+     C*
+     C                     MOVELIDTRT7    KYAR
+     C                     MOVELCMPRT7    KCMP
+     C                     MOVELBRNRT7    KBRN
+     C                     Z-ADDIDTRT7    DCYMD
+     C                     Z-ADDDCMM      KPRD
+     C                     MOVEL'421'     KDCD
+     C                     Z-ADDDNORT7    KDNO
+     C                     Z-ADD*ZEROS    KSEQ
+     C                     SETOF                     70
+     C           KGMM      SETLLRGMM
+     C           RTN#      TAG
+     C                     READ RGMM                     70
+     C           *IN70     IFEQ '1'                        <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           YARGMM    IFNE KYAR                       <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           CMPGMM    IFNE KCMP                       <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           BRNGMM    IFNE KBRN                       <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           PRDGMM    IFNE KPRD                       <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           DCDGMM    IFNE '421'                      <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C           DNOGMM    IFNE KDNO                       <--+
+     C                     GOTO EXT#                          |
+     C                     ENDIF                           <--+
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELTXT#      NARGMM
+     C                     UPDATRGMM
+     C                     GOTO RTN#
+     C           EXT#      TAG
+     C                     ENDSR

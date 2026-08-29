@@ -1,0 +1,299 @@
+     A*%%TS  SD  20000128  101718  SUPHOT      REL-V4R2M0  5769-PW1
+     A*  90/04/24  10:45:42    SURAPONG    REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A*  90/04/24  10:45:42    SURAPONG    REL-R01M02  5728-PW1
+     A          R SCRN01
+     A*%%TS  SD  20000128  101718  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CF03
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Maintain Organization Chart Maste-
+     A                                      r File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM120'
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Company Code'
+     A            CMPCD#         2A  B  9 46
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CMPNM$        30A  O  9 50DSPATR(HI)
+     A                                 10 25'Branch Code'
+     A            DIVCD#         2A  B 10 46
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DIVNM$        30A  O 10 50DSPATR(HI)
+     A                                 11 25'Department Code'
+     A            DEPCD#         2A  B 11 46
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM$        30A  O 11 50DSPATR(HI)
+     A                                 12 25'Section Code'
+     A            SECCD#         2A  B 12 46
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SECNM$        30A  O 12 50DSPATR(HI)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'End Of Job'
+     A*  90/04/19  14:38:27    SURAPONG    REL-R01M02  5728-PW1
+     A          R SCRN02
+     A*%%TS  SD  19950713  142728  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Maintain Organization Chart Maste-
+     A                                      r File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM120'
+     A                                      DSPATR(HI)
+     A                                 11  6'Enter'
+     A                                      DSPATR(HI)
+     A                                  5  2'Company Code'
+     A            CMPCD$         2A  O  5 20DSPATR(HI)
+     A                                 11 13'Company English Name'
+     A            ORGEN#        35A  B 11 39
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 13'Company Thai Name'
+     A            ORGTN#        40A  B 12 39
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 13'Record Activity'
+     A            STS#           1A  B 13 39
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 13 42'(A-Active,I-Inactive)'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'Return To Select New Option'
+     A*  90/04/19  14:38:27    SURAPONG    REL-R01M02  5728-PW1
+     A          R SCRN03
+     A*%%TS  SD  20000128  101718  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Maintain Organization Chart Maste-
+     A                                      r File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM120'
+     A                                      DSPATR(HI)
+     A                                  5  2'Company Code'
+     A            CMPCD$         2A  O  5 20DSPATR(HI)
+     A            CMPEN$        35A  O  5 24DSPATR(HI)
+     A                                  6  2'Branch Code'
+     A            DIVCD$         2A  O  6 20DSPATR(HI)
+     A                                 11  6'Enter'
+     A                                      DSPATR(HI)
+     A                                 11 13'Branch English Name'
+     A            ORGEN#        35A  B 11 39
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 13'Branch Thai Name'
+     A            ORGTN#        40A  B 12 39
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 13'Record Activity'
+     A            STS#           1A  B 13 39
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 13 42'(A-Active,I-Inactive)'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'Return To Select New Option'
+     A*  90/04/19  14:38:27    SURAPONG    REL-R01M02  5728-PW1
+     A          R SCRN04
+     A*%%TS  SD  20000128  101718  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Maintain Organization Chart Maste-
+     A                                      r File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM120'
+     A                                      DSPATR(HI)
+     A                                  5  2'Company Code'
+     A            CMPCD$         2A  O  5 20DSPATR(HI)
+     A            CMPEN$        35A  O  5 24DSPATR(HI)
+     A                                  6  2'Branch Code'
+     A            DIVCD$         2A  O  6 20DSPATR(HI)
+     A            DIVEN$        35A  O  6 24DSPATR(HI)
+     A                                  7  2'Department Code'
+     A            DEPCD$         2A  O  7 20DSPATR(HI)
+     A                                 11  6'Enter'
+     A                                      DSPATR(HI)
+     A                                 11 13'Department English Name'
+     A            ORGEN#        35A  B 11 39
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 13'Department Thai Name'
+     A            ORGTN#        40A  B 12 39
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 13'Record Activity'
+     A            STS#           1A  B 13 39
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 13 42'(A-Active,I-Inactive)'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'Return To Select New Option'
+     A*  90/04/19  14:38:27    SURAPONG    REL-R01M02  5728-PW1
+     A          R SCRN05
+     A*%%TS  SD  20000128  101718  SUPHOT      REL-V4R2M0  5769-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Maintain Organization Chart Maste-
+     A                                      r File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM120'
+     A                                      DSPATR(HI)
+     A                                  5  2'Company Code'
+     A            CMPCD$         2A  O  5 20DSPATR(HI)
+     A            CMPEN$        35A  O  5 24DSPATR(HI)
+     A                                  6  2'Branch Code'
+     A            DIVCD$         2A  O  6 20DSPATR(HI)
+     A            DIVEN$        35A  O  6 24DSPATR(HI)
+     A                                  7  2'Department Code'
+     A            DEPCD$         2A  O  7 20DSPATR(HI)
+     A            DEPEN$        35A  O  7 24DSPATR(HI)
+     A                                  8  2'Section Code'
+     A            SECCD$         2A  O  8 20DSPATR(HI)
+     A                                 11  6'Enter'
+     A                                      DSPATR(HI)
+     A                                 11 13'Section English Name'
+     A            ORGEN#        35A  B 11 39
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 13'Section Thai Name'
+     A            ORGTN#        40A  B 12 39
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 13'Record Activity'
+     A            STS#           1A  B 13 39
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASJT/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 13 42'(A-Active,I-Inactive)'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'Return To Select New Option'
+     A          R SCRN06
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Accept And Continute To Process'
+     A                                 24 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 24 17'Return To Edit Input Data'

@@ -1,0 +1,53 @@
+     H                                                                    TEST9
+     FBIKRT4  IP  E           K        DISK
+     FBIKAM5  UF  E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KAM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C                     Z-ADDYARRT4    KYAR
+     C                     MOVELCMPRT4    KCMP
+     C                     MOVELBRNRT4    KBRN
+     C                     MOVELDCDRT4    KDCD
+     C                     Z-ADDDNORT4    KDNO
+     C                     Z-ADDSEQRT4    KSEQ
+     C           KAM5      CHAINRAM5                 51
+     C           *IN51     IFEQ '1'
+     C                     Z-ADDYARRT4    YARAM5
+     C                     MOVELCMPRT4    CMPAM5
+     C                     MOVELBRNRT4    BRNAM5
+     C                     MOVELDCDRT4    DCDAM5
+     C                     Z-ADDDNORT4    DNOAM5
+     C                     Z-ADDSEQRT4    SEQAM5
+     C                     MOVELSTSRT4    STSAM5
+     C                     MOVELCNORT4    CNOAM5
+     C                     Z-ADDRDTRT4    RDTAM5
+     C                     MOVELRDCRT4    RDCAM5
+     C                     MOVELRDNRT4    RDNAM5
+     C                     Z-ADDRSQRT4    RSQAM5
+     C                     MOVELDEPRT4    DEPAM5
+     C                     MOVEL'Y'       PRTAM5
+     C                     Z-ADDIDTRT4    IDTAM5
+     C                     MOVELATPRT4    ATPAM5
+     C                     Z-ADDCATRT4    ACYAM5
+     C                     Z-ADDAMTRT4    AMTAM5
+     C                     MOVELCTPRT4    CTPAM5
+     C                     MOVEL*BLANKS   DTLAM5
+     C                     MOVELTYPRT4    TYPAM5
+     C                     MOVEL*BLANKS   BILAM5
+     C                     Z-ADDDDTRT4    CDTAM5
+     C                     MOVELPINRT4    PAYAM5
+     C                     MOVELBAKRT4    BNKAM5
+     C                     MOVELNOTRT4    NTEAM5
+     C                     MOVELNTYRT4    NTPAM5
+     C                     MOVEL*BLANKS   ABBAM5
+     C                     Z-ADDDDTRT4    DDTAM5
+     C                     MOVEL*BLANKS   SERAM5
+     C   51                WRITERAM5
+     C                     END

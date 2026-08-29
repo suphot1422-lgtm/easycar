@@ -1,0 +1,76 @@
+     A*  LINE PER PAGE 88, SIZE 203(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(1)
+     A                                     1'Invent       - ICR240'
+     A                                    84'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   181'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    85'Listing Raw Material Usage Under S-
+     A                                      erial No.'
+     A                                   181'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   181'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIS1    R             13
+     A            CMPENM        40        16
+     A                                    55'Branch Code'
+     A            BRNIS1         2        68
+     A            BRNENM        30A       72
+     A                                      SPACEA(1)
+     A                                     2'Engine'
+     A                                    40'<---- Prod.Code ---->'
+     A                                   123'Convt'
+     A                                   129'<- Unit Name ->'
+     A                                   145'<---------- Stock Issuing ---------
+     A                                      -->'
+     A                                   184'<--- Total/Cls --->'
+     A                                      SPACEA(1)
+     A                                     2' No.'
+     A                                    18'Article'
+     A*                                   40'Cls Mat Color Wgt Wd'
+     A                                    40'Cls   Mat.     Color'
+     A                                    72'Product Name'
+     A                                   106'Color'
+     A                                   124'Qty.'
+     A                                   131'#1'
+     A                                   139'#2'
+     A                                   150'Qty#1'
+     A                                   160'Qty#2'
+     A                                   170'Cost Amount'
+     A                                   193'Amount'
+     A                                      SPACEA(1)
+     A            UND          183         1
+     A          R DTL2
+     A                                      SPACEB(1)
+     A            SERIS1        20         1
+     A            SERENM        18        22
+     A            PRD@          19        41
+     A            PRDENM        30        61
+     A            COLENM        20        92
+     A            CVTPM1    R            113EDTCDE(2)
+     A            UE1PM1    R            119
+     A            UE2PM1    R            127
+     A            QTY1@          7  0    135EDTCDE(K)
+     A            QTY2@          4  0    145EDTCDE(K)
+     A            COST          11  2    151EDTCDE(K)
+     A          R TOT21
+     A            AMTCLS        13  2    166EDTCDE(K)
+     A          R TOT22
+     A                                      SPACEB(1)
+     A                                   142'Total By Engine'
+     A            SER@          10       157
+     A            AMTSER        13  2    166EDTCDE(K)
+     A                                      SPACEA(1)
+     A*           UND1          17       166
+     A*                                     SPACEA(1)
+     A          R TOT23
+     A                                      SPACEA(3)
+     A                                     1'*** End Of Report'

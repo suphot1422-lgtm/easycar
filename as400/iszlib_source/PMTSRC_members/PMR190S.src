@@ -1,0 +1,57 @@
+     A*%%TS  SD  20170318  092751  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R PMR19001
+     A*%%TS  SD  20170318  092751  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'PMR190'
+     A                                      DSPATR(HI)
+     A                                  6 12'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 19'ฮืไึรฮ็ีไภ'
+     A            CMP#           2A  B  6 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PR)
+     A                                  7 19'ฮืไึึๅฃๅ'
+     A            BRN#           2A  B  7 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 45'-'
+     A            TDD#           6A  B 11 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOD#           6A  B 11 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 19'ฎ๘าฉาไยภ้๘ฮไร๏ฉ็ย'
+     A                                 11 55'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 15 19'Report Type'
+     A            REPORT         1A  B 15 38VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 47'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 16 47'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 17 47'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23 15'- ฮๅฬฉๅย กๅฮฮไร๏ฉ็ยฅ๘ๅผ๘ูภใ๏ร้ฬยฤ้-
+     A                                      ฟไป๓ฤ'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                  9 19'ฮืไึะํกฅ๙ๅ'
+     A            SCUS           7A  B  9 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ECUS           7A  B  9 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 46'-'
+     A                                  1 21'     ฮๅฬฉๅย กๅฮฮไร๏ฉ็ยฅ๘ๅผ๘ูภใ๏ร้ฬ-
+     A                                      ยฤ้ฟไป๓ฤ'
+     A                                      DSPATR(RI)

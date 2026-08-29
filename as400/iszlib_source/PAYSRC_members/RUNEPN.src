@@ -1,0 +1,1761 @@
+     H DFTNAME(RUNEPN) DATEDIT(*YMD)
+     F****************************************************************
+     F*       WRITTEN BY     -  PHATHARA W.                          *
+     F****************************************************************
+     FRUNEPNS   CF   E             WORKSTN
+     F                                     SFILE(CMPSFL:RRNCMP)
+     FPAYMAS    UF A E           K DISK
+     FPAYMAS24  IF   E           K DISK
+     F                                     RENAME(RPMAS:RPMAS24)
+     FPAYEHM    UF A E           K DISK
+     FPAYEHM01  IF   E           K DISK
+     F                                     RENAME(RPEHM:RPEHM1)
+     FPAYECI    UF A E           K DISK
+     FPAYECI01  IF   E           K DISK
+     F                                     RENAME(RPECI:RPECI1)
+     FPAYESB    UF A E           K DISK
+     FPAYESB01  IF   E           K DISK
+     F                                     RENAME(RPESB:RPESB1)
+     FPAYEFI    UF A E           K DISK
+     FPAYEFI01  IF   E           K DISK
+     F                                     RENAME(RPEFI:RPEFI1)
+     FPAYTRN    UF A E           K DISK
+     FPAYTRN01  UF   E           K DISK
+     F                                     RENAME(RPTRN:RPTRN1)
+     FPAYITY    UF A E           K DISK
+     FPAYITY01  IF   E           K DISK
+     F                                     RENAME(RPITY:RPITY1)
+     FPAYDTY    UF A E           K DISK
+     FPAYDTY03  IF   E           K DISK
+     F                                     RENAME(RPDTY:RPDTY1)
+     FPAYAPA    UF A E           K DISK
+     FPAYAPA01  UF   E           K DISK
+     F                                     RENAME(RPAPA:RPAPA1)
+     FPAYDTR    UF A E           K DISK
+     FPAYDTR01  UF   E           K DISK
+     F                                     RENAME(RPDTR:RPDTR1)
+     FPAYSAL    UF A E           K DISK
+     FPAYSAL01  UF   E           K DISK
+     F                                     RENAME(RPSAL:RPSAL1)
+     FPAYORG    IF   E           K DISK
+     FPAYTAB    UF   E           K DISK
+     FBIKSEC03  IF   E           K DISK
+     D** VALUE FROM SYSTEM
+     D                SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USER                 254    263
+     D  ULIB                  81     90
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS                  INZ
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D  CURDMY                 7     12  0
+     D  CURDDD                 7      8  0
+     D  CURDMM                 9     10  0
+     D  CURDYY                11     12  0
+     D** VARIABLE FOR CURENT DATE (FORM YYYY/MM/DD)
+     D                 DS                  INZ
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D** VARIABLE FOR TRAN. YEAR
+     D                 DS                  INZ
+     D  SYEAR                  1      4  0
+     D  SYY1                   1      2  0
+     D  SYY2                   3      4  0
+     D                 DS                  INZ
+     D  WCMDV                  1      3
+     D  WCMP                   1      2
+     D  WDIV                   3      3
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPN              6 0
+     C     KMAS24        KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPN24            6 0
+     C     KEHM          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNE             6 0
+     C                   KFLD                    KDPTE             3
+     C                   KFLD                    KSECE             2
+     C     KEHM1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNE1            6 0
+     C                   KFLD                    KDPTE1            3
+     C                   KFLD                    KSECE1            2
+     C     KECI          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNC             6 0
+     C                   KFLD                    KCDCC             3
+     C     KECI1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNC1            6 0
+     C                   KFLD                    KCDCC1            3
+     C     KESB          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNS             6 0
+     C                   KFLD                    KDPTS             3
+     C                   KFLD                    KSECS             2
+     C                   KFLD                    KSMBS            11 2
+     C     KESB1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNS1            6 0
+     C                   KFLD                    KDPTS1            3
+     C                   KFLD                    KSECS1            2
+     C                   KFLD                    KSMBS1           11 2
+     C     KEFI          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNF             6 0
+     C                   KFLD                    KCDEF             3
+     C                   KFLD                    KSEQF             2 0
+     C     KEFI1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNF1            6 0
+     C                   KFLD                    KCDEF1            3
+     C                   KFLD                    KSEQF1            2 0
+     C     KTRN          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KYART             2 0
+     C                   KFLD                    KPRDT             2 0
+     C                   KFLD                    KTIMT             2 0
+     C                   KFLD                    KEPNT             6 0
+     C                   KFLD                    KDPTT             3
+     C                   KFLD                    KSECT             2
+     C                   KFLD                    KDTET             6 0
+     C                   KFLD                    KFINT             3
+     C     KTRN1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNT1            6 0
+     C                   KFLD                    KYART1            2 0
+     C                   KFLD                    KPRDT1            2 0
+     C                   KFLD                    KTIMT1            2 0
+     C                   KFLD                    KDPTT1            3
+     C                   KFLD                    KSECT1            2
+     C                   KFLD                    KDTET1            6 0
+     C                   KFLD                    KFINT1            3
+     C     KITY          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNI             6 0
+     C                   KFLD                    KYARI             2 0
+     C                   KFLD                    KPRDI             2 0
+     C                   KFLD                    KTIMI             2 0
+     C     KITY1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNI1            6 0
+     C                   KFLD                    KYARI1            2 0
+     C                   KFLD                    KPRDI1            2 0
+     C                   KFLD                    KTIMI1            2 0
+     C     KDTY          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPND             6 0
+     C                   KFLD                    KYARD             2 0
+     C     KDTY1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPND1            6 0
+     C                   KFLD                    KYARD1            2 0
+     C                   KFLD                    KDPTD1            3
+     C                   KFLD                    KSECD1            2
+     C     KAPA          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KYARA             2 0
+     C                   KFLD                    KPRDA             2 0
+     C                   KFLD                    KEPNA             6 0
+     C                   KFLD                    KDPTA             3
+     C                   KFLD                    KSECA             2
+     C                   KFLD                    KDTEA             6 0
+     C                   KFLD                    KFINA             3
+     C     KAPA1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNA1            6 0
+     C                   KFLD                    KYARA1            2 0
+     C                   KFLD                    KPRDA1            2 0
+     C                   KFLD                    KDPTA1            3
+     C                   KFLD                    KSECA1            2
+     C                   KFLD                    KDTEA1            6 0
+     C                   KFLD                    KFINA1            3
+     C     KDTR          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KYARR             2 0
+     C                   KFLD                    KPRDR             2 0
+     C                   KFLD                    KDTER             6 0
+     C                   KFLD                    KEPNR             6 0
+     C                   KFLD                    KTINR             4 2
+     C                   KFLD                    KTOTR             4 2
+     C     KDTR1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNR1            6 0
+     C                   KFLD                    KYARR1            2 0
+     C                   KFLD                    KPRDR1            2 0
+     C                   KFLD                    KDTER1            6 0
+     C                   KFLD                    KTINR1            4 2
+     C                   KFLD                    KTOTR1            4 2
+     C     KSAL          KLIST
+     C                   KFLD                    KYARS             2 0
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNS             6 0
+     C     KSAL1         KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPNS1            6 0
+     C                   KFLD                    KYARS1            2 0
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C     KTAB          KLIST
+     C                   KFLD                    KTABFM            1
+     C                   KFLD                    KTABID            3
+     C                   KFLD                    KTABNO            5
+     C                   KFLD                    KTABSQ            2 0
+     C     KRSEC         KLIST
+     C                   KFLD                    KUSR             10
+     C                   KFLD                    KSYS              3
+     C                   KFLD                    KPGM             10
+     C*************************************************************
+     C** PARAMETER FOR SEND **                                    *
+     C*************************************************************
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C     CHKDMY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    ERR#              1
+     C     PRCNM         PLIST
+     C                   PARM                    PRCFNM           15
+     C                   PARM                    PRCLNM           25
+     C     RCVRON        PLIST
+     C                   PARM                    RCMPC             2
+     C                   PARM                    RCMPN            35
+     C                   PARM                    RDIVC             1
+     C                   PARM                    RDIVN            23
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   EXSR      GETCUR
+     C                   EXSR      BEGSTP
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       EERR
+     C     RPGSTS        IFNE      *BLANKS
+     C                   EXSR      CHKPWD
+     C                   ENDIF
+     C     RPGSTS        DOWNE     *BLANKS
+     C                   EXSR      PRCSTP
+     C                   END
+     C                   SETON                                        LR
+     C*************************************************************
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *
+     C*************************************************************
+     C     GETCUR        BEGSR
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY ๏ฤ๗ย ศ.ำ. ๏ฎ๘ย 25XX)
+     C                   Z-ADD     *DATE         CURSYS
+     C     CURSYY        ADD       543           CURSYY
+     C** SAVE DATE CURENT = YY/MM/DD
+     C                   Z-ADD     CURSDD        CURYDD
+     C                   Z-ADD     CURSDD        CURDDD
+     C                   Z-ADD     CURSMM        CURYMM
+     C                   Z-ADD     CURSMM        CURDMM
+     C                   Z-ADD     CURSYY        SYEAR
+     C                   Z-ADD     SYY2          CURYYY
+     C                   Z-ADD     SYY2          CURDYY
+     C                   ENDSR
+     C*************************************************************
+     C** CHKPWD :                                                 *
+     C*-----------------------------------------------------------*
+     C     CHKPWD        BEGSR
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USER          KUSR
+     C                   MOVEL     'PAY'         KSYS
+     C                   MOVEL     PGM           KPGM
+     C                   CLEAR                   RSEC
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVEL     PGM           WPGM
+     C                   WRITE     EXCCLR
+     C                   EXFMT     EXCMSG
+     C                   SETOFF                                       21
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C* BEGSTP : GEGIN MAIN ROUTINE                               *
+     C*************************************************************
+     C     BEGSTP        BEGSR
+     C                   CLEAR                   ACPTYP
+     C                   MOVEL     *BLANKS       DSPLIB
+     C                   MOVEL     ULIB          DSPLIB
+     C                   MOVEL     *BLANKS       DSUSER
+     C     '<'           CAT       USER:0        DSUSER
+     C     DSUSER        CAT       '>':0         DSUSER
+     C                   Z-ADD     CURDMY        DDTE@
+     C                   MOVE      '1'           KTABFM
+     C                   MOVE      '00A'         RPGSTS            3
+     C                   MOVEL     *BLANKS       FOUND             1
+     C                   MOVEL     *BLANKS       BOF               1
+     C                   MOVEL     *BLANKS       EOF               1
+     C                   Z-ADD     *ZEROS        CHKRCN            2 0
+     C*                                                      IN SUBFILE *
+     C                   MOVEL     *BLANKS       F12               1
+     C                   MOVE      *BLANKS       WCID              3
+     C                   MOVE      *BLANKS       WCNO              5
+     C                   MOVE      *BLANKS       PRE#              1
+     C                   ENDSR
+     C*************************************************************
+     C* PRCSTP : PROCESS ROUTINE                                  *
+     C*************************************************************
+     C     PRCSTP        BEGSR
+     C     RPGSTS        CASEQ     '00A'         RTN00A
+     C     RPGSTS        CASEQ     '00B'         RTN00B
+     C     RPGSTS        CASEQ     '001'         RTN001
+     C                   END
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '00A' PERFORM...RTN00A                 *
+     C*************************************************************
+     C     RTN00A        BEGSR
+     C*
+     C                   WRITE     DSPHDR
+     C                   SETOFF                                       2161
+     C     ACP00A        TAG
+     C                   EXFMT     ACPCMP
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       2161
+     C** CHECK FUNCTION KEY **
+     C     *IN03         IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   GOTO      EXT00A
+     C                   ENDIF
+     C     *IN02         IFEQ      '1'
+     C                   MOVEL     *BLANKS       CHKCMP            2
+     C                   MOVEL     CMP#          CHKCMP
+     C                   MOVEL     *BLANKS       CMP#
+     C                   MOVEL     *BLANKS       CHKDIV            1
+     C                   MOVEL     *BLANKS       DIV#
+     C                   EXSR      SCHCMP
+     C     F12           IFEQ      'Y'
+     C                   MOVE      CHKCMP        CMP#
+     C                   MOVEL     *BLANKS       F12
+     C                   GOTO      ACP00A
+     C                   ENDIF
+     C     FOUND         IFEQ      'N'
+     C                   SETON                                        2161
+     C                   GOTO      ACP00A
+     C                   ELSE
+     C                   MOVEL     *BLANKS       NCMP@
+     C                   MOVEL     CMP#          KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVEL     '0013'        MSG#
+     C                   ELSE
+     C                   MOVEL     ORGTNM        NCMP@
+     C                   END
+     C                   GOTO      ACP00A
+     C                   ENDIF
+     C                   ENDIF
+     C                   SETOFF                                       2161
+     C** CHECK INPUT DATA **
+     C                   MOVEL     *BLANKS       NCMP@
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     CMP#          KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVEL     '0013'        MSG#
+     C                   GOTO      ACP00A
+     C                   ELSE
+     C                   MOVEL     ORGTNM        NCMP@
+     C                   END
+     C                   MOVEL     *BLANKS       MSG#
+     C                   WRITE     ACPCMP
+     C** RPGSTS FOR NEXT ROUTINE **
+     C                   MOVE      '00B'         RPGSTS
+     C     EXT00A        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** SCHCMP :                                                 *
+     C*-----------------------------------------------------------*
+     C     SCHCMP        BEGSR
+     C                   WRITE     CL0424
+     C                   SETOFF                                       2161
+     C                   Z-ADD     13            CHKRCN
+     C                   MOVEL     *BLANKS       CHKPDN            1
+     C                   MOVEL     *BLANKS       F12               1
+     C                   MOVEL     *BLANKS       BOF
+     C                   MOVEL     *BLANKS       EOF
+     C                   MOVEL     *BLANKS       FOUND
+     C                   EXSR      CMPCLR
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     CMP#          KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C     KORG          SETLL     RPORG
+     C*** ROUTINE READ FROM BIKCMP-FILE ***
+     C     RD#CMP        TAG
+     C                   CLEAR                   RPORG
+     C                   READ      RPORG                                  70
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C     ORGCMP        IFLT      CMP#
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C     CHKDIV        IFEQ      *BLANKS
+     C     ORGDIV        IFNE      *BLANKS
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C                   ELSE
+     C     ORGCMP        IFNE      CMP#
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C     ORGDIV        IFEQ      *BLANKS
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C     ORGDIV        IFLT      DIV#
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C                   ENDIF
+     C     ORGDPT        IFNE      *BLANKS
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C     ORGSEC        IFNE      *BLANKS
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C     CHKPDN        IFEQ      'Y'
+     C                   EXSR      CMPCLR
+     C                   MOVEL     *BLANKS       CHKPDN
+     C                   ENDIF
+     C     RRNCMP        IFEQ      *ZEROS
+     C                   MOVEL     ORGCMP        KOCMP
+     C                   MOVEL     ORGDIV        KODIV
+     C                   MOVEL     ORGDPT        KODPT
+     C                   MOVEL     ORGSEC        KOSEC
+     C                   ENDIF
+     C                   MOVEL     'Y'           FOUND
+     C                   MOVE      *BLANKS       OPT
+     C                   MOVEL     ORGCMP        DCMP@
+     C                   MOVEL     ORGDIV        DDIV@
+     C                   MOVEL     ORGENM        DENM@
+     C                   MOVEL     ORGTNM        DTNM@
+     C                   ADD       1             RRNCMP
+     C                   WRITE     CMPSFL
+     C                   SETOFF                                       2161
+     C*** CHECK DATA IN SUBFILE ***
+     C     RRNCMP        IFEQ      CHKRCN
+     C                   GOTO      DS#CMP
+     C                   ELSE
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C*** DISPLAY DATA AND MESAGE FROM SUBFILE ***
+     C     DS#CMP        TAG
+     C                   MOVEL     *BLANKS       MSG#
+     C     *IN61         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0020'        MSG#
+     C                   GOTO      DSCMP1
+     C                   ENDIF
+     C     BOF           IFEQ      'Y'
+     C                   MOVEL     '0017'        MSG#
+     C                   GOTO      DSCMP1
+     C                   ENDIF
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0018'        MSG#
+     C                   ELSE
+     C                   MOVEL     '0021'        MSG#
+     C                   ENDIF
+     C     EOF           IFEQ      'Y'
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0019'        MSG#
+     C                   GOTO      DSCMP1
+     C                   ELSE
+     C                   MOVEL     '0021'        MSG#
+     C                   GOTO      DSCMP1
+     C                   ENDIF
+     C                   ENDIF
+     C     DSCMP1        TAG
+     C     RRNCMP        IFEQ      *ZEROS
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C                   WRITE     CMPCTL
+     C                   WRITE     DSPMSG
+     C                   EXFMT     CMPCTL
+     C                   SETOFF                                       2161
+     C                   MOVEL     *BLANKS       BOF
+     C                   MOVEL     *BLANKS       EOF
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      'Y'           F12
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C     *IN26         IFEQ      '1'
+     C                   MOVE      '0'           *IN26
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DS#CMP
+     C                   ELSE
+     C                   MOVEL     'Y'           CHKPDN
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C                   ENDIF
+     C     *IN27         IFEQ      '1'
+     C                   MOVE      '0'           *IN27
+     C     KORG          SETLL     RPORG
+     C                   EXSR      CMPPGE
+     C                   EXSR      CMPCLR
+     C     KORG          SETLL     RPORG
+     C                   GOTO      RD#CMP
+     C                   ENDIF
+     C     RRNCMP        IFEQ      *ZEROS
+     C                   SETON                                        21
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C*** CHECK OPT. ON SUBFILE (SELECT..DATA) ***
+     C                   Z-ADD     1             Z                 3 0
+     C     CK#CMP        TAG
+     C     Z             CHAIN     CMPSFL                             5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        61
+     C                   GOTO      DS#CMP
+     C                   ENDIF
+     C     OPT           IFEQ      '/'
+     C     OPT           OREQ      '1'
+     C                   MOVEL     *BLANKS       OPT
+     C                   MOVEL     DCMP@         CMP#
+     C                   MOVEL     DDIV@         DIV#
+     C                   UPDATE    CMPSFL
+     C                   GOTO      EX#CMP
+     C                   ELSE
+     C                   ADD       1             Z
+     C                   GOTO      CK#CMP
+     C                   ENDIF
+     C*** EXIT FROM ROUTINE ***
+     C     EX#CMP        TAG
+     C                   EXSR      CMPCLR
+     C     EXTCMP        TAG
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       2161
+     C                   ENDSR
+     C*************************************************************
+     C** CMPCLR : CLEAR SUBFILE                                   *
+     C*-----------------------------------------------------------*
+     C     CMPCLR        BEGSR
+     C                   MOVE      '1'           *IN83
+     C                   SETOFF                                       8182
+     C                   WRITE     CMPCTL
+     C                   MOVE      '0'           *IN83
+     C                   SETON                                        8182
+     C                   Z-ADD     *ZERO         RRNCMP            3 0
+     C                   ENDSR
+     C*************************************************************
+     C** CMPPGE : CHECK POINTER FROM BIKCMP-FILE                  *
+     C*-----------------------------------------------------------*
+     C     CMPPGE        BEGSR
+     C                   Z-ADD     *ZEROS        RRNCMP
+     C     RD#CCD        TAG
+     C                   CLEAR                   RPORG
+     C                   READP     RPORG                                  70
+     C     *IN70         IFEQ      '1'
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#CCD
+     C                   ENDIF
+     C     ORGCMP        IFLT      CMP#
+     C                   SETON                                        70
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#CCD
+     C                   ENDIF
+     C     CHKDIV        IFEQ      *BLANKS
+     C     ORGDIV        IFNE      *BLANKS
+     C                   GOTO      RD#CCD
+     C                   ENDIF
+     C                   ELSE
+     C     ORGCMP        IFNE      CMP#
+     C                   SETON                                        70
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#CCD
+     C                   ENDIF
+     C     ORGDIV        IFEQ      *BLANKS
+     C                   GOTO      RD#CCD
+     C                   ENDIF
+     C     ORGDIV        IFLT      DIV#
+     C                   SETON                                        70
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#CCD
+     C                   ENDIF
+     C                   ENDIF
+     C     ORGDPT        IFNE      *BLANKS
+     C                   GOTO      RD#CCD
+     C                   ENDIF
+     C     ORGSEC        IFNE      *BLANKS
+     C                   GOTO      RD#CCD
+     C                   ENDIF
+     C                   ADD       1             RRNCMP
+     C                   MOVEL     ORGCMP        KOCMP
+     C                   MOVEL     ORGDIV        KODIV
+     C                   MOVEL     ORGDPT        KODPT
+     C                   MOVEL     ORGSEC        KOSEC
+     C     RRNCMP        IFEQ      CHKRCN
+     C                   GOTO      EX#CCD
+     C                   ELSE
+     C                   GOTO      RD#CCD
+     C                   ENDIF
+     C     EX#CCD        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '00B' PERFORM...RTN00B                 *
+     C*************************************************************
+     C     RTN00B        BEGSR
+     C*
+     C                   SETOFF                                       2161
+     C                   MOVE      '0'           DIV#
+     C                   MOVEL     *BLANKS       NDIV@
+     C     ACP00B        TAG
+     C                   EXFMT     ACPDIV
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       2161
+     C** CHECK FUNCTION KEY **
+     C     *IN03         IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   GOTO      EXT00B
+     C                   ENDIF
+     C     *IN12         IFEQ      '1'
+     C                   MOVEL     '00A'         RPGSTS
+     C                   GOTO      EXT00B
+     C                   ENDIF
+     C     *IN02         IFEQ      '1'
+     C                   MOVEL     'Y'           CHKDIV
+     C                   MOVEL     *BLANKS       WRKDIV            1
+     C                   MOVE      DIV#          WRKDIV
+     C                   MOVEL     *BLANKS       DIV#
+     C                   EXSR      SCHCMP
+     C     F12           IFEQ      'Y'
+     C                   MOVE      WRKDIV        DIV#
+     C                   MOVEL     *BLANKS       F12
+     C                   GOTO      ACP00B
+     C                   ENDIF
+     C     FOUND         IFEQ      'N'
+     C                   SETON                                        2161
+     C                   GOTO      ACP00B
+     C                   ELSE
+     C                   MOVEL     *BLANKS       NDIV@
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     CMP#          KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     DIV#          KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVEL     '0013'        MSG#
+     C                   ELSE
+     C                   MOVEL     ORGTNM        NDIV@
+     C                   END
+     C                   GOTO      ACP00B
+     C                   ENDIF
+     C                   ENDIF
+     C                   SETOFF                                       2161
+     C** CHECK INPUT DATA **
+     C     DIV#          IFEQ      *BLANKS
+     C                   MOVE      '0'           DIV#
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       NDIV@
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     CMP#          KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     DIV#          KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVEL     '0013'        MSG#
+     C                   GOTO      ACP00B
+     C                   ELSE
+     C                   MOVEL     ORGTNM        NDIV@
+     C                   END
+     C                   MOVEL     *BLANKS       MSG#
+     C                   WRITE     ACPDIV
+     C** RPGSTS FOR NEXT ROUTINE **
+     C                   MOVEL     *BLANKS       HCMP@
+     C                   MOVEL     *BLANKS       HDIV@
+     C                   MOVEL     NCMP@         HCMP@
+     C                   MOVEL     NDIV@         HDIV@
+     C                   WRITE     DSPCMP
+     C                   Z-ADD     CURDYY        YAR#              2 0
+     C                   WRITE     ACPTYP
+     C                   MOVE      '001'         RPGSTS
+     C     EXT00B        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '001' PERFORM...RTN001                 *
+     C*************************************************************
+     C     RTN001        BEGSR
+     C*
+     C                   MOVE      '0050'        MSG#
+     C     ACP001        TAG
+     C                   WRITE     ACPSLT
+     C                   EXFMT     ACPCFM
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       21
+     C** CHECK FUNCTION KEY
+     C     *IN03         IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   GOTO      EX#001
+     C                   ENDIF
+     C     *IN12         IFEQ      '1'
+     C                   MOVEL     '00A'         RPGSTS
+     C                   GOTO      EX#001
+     C                   ENDIF
+     C                   WRITE     CL0824
+     C** PROCESS DATA IN PAYMAS-FILE
+     C                   MOVEL     *BLANKS       CHKTAB            1
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     *ZEROS        KEPN24
+     C     KMAS24        SETLL     RPMAS24
+     C     RD#MAS        TAG
+     C                   READ      RPMAS24                                70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#MAS
+     C                   ENDIF
+     C     MASCMP        IFNE      CMP#
+     C                   GOTO      EX#MAS
+     C                   ENDIF
+     C     MASDIV        IFNE      DIV#
+     C                   GOTO      EX#MAS
+     C                   ENDIF
+     C     CHKTAB        IFEQ      *BLANKS
+     C                   EXSR      CLREPN
+     C                   MOVEL     'Y'           CHKTAB
+     C                   ENDIF
+     C                   EXSR      GENEPN
+     C     WEMPNO        IFGE      999999
+     C                   MOVE      '0026'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   EXSR      CHKMSG
+     C     WEMPNO        IFNE      MASEPN
+     C                   Z-ADD     MASEPN        WSEPNO            6 0
+     C                   Z-ADD     WEMPNO        MASEPN
+     C                   WRITE     RPMAS
+     C                   EXSR      DLTEPN
+     C                   EXSR      CHGEHM
+     C                   EXSR      CHGECI
+     C                   EXSR      CHGESB
+     C                   EXSR      CHGEFI
+     C                   EXSR      CHGTRN
+     C                   EXSR      CHGITY
+     C                   EXSR      CHGDTY
+     C                   EXSR      CHGAPA
+     C                   EXSR      CHGDTR
+     C                   EXSR      CHGSAL
+     C                   ENDIF
+     C                   GOTO      RD#MAS
+     C     EX#MAS        TAG
+     C                   MOVEL     *BLANKS       RCMPC
+     C                   MOVEL     *BLANKS       RCMPN
+     C                   MOVEL     *BLANKS       RDIVC
+     C                   MOVEL     *BLANKS       RDIVN
+     C                   MOVEL     CMP#          RCMPC
+     C                   MOVEL     HCMP@         RCMPN
+     C                   MOVEL     DIV#          RDIVC
+     C                   MOVEL     HDIV@         RDIVN
+     C                   CALL      'RONEPN'      RCVRON
+     C                   MOVEL     '0052'        MSG#
+     C                   MOVEL     '00A'         RPGSTS
+     C     EX#001        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* CLRENP : GEN. EMPLOYEE NO.                                *
+     C*-----------------------------------------------------------*
+     C     CLREPN        BEGSR
+     C                   MOVE      *BLANKS       KTABNO
+     C                   MOVE      '1'           KTABFM
+     C                   MOVE      'EPN'         KTABID
+     C                   MOVEL     *BLANKS       WCMDV
+     C                   MOVEL     *BLANKS       KTABNO
+     C                   MOVEL     CMP#          WCMP
+     C                   MOVEL     DIV#          WDIV
+     C                   MOVEL     WCMDV         KTABNO
+     C                   Z-ADD     *ZEROS        KTABSQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '0'
+     C                   Z-ADD     *ZEROS        TABVA1
+     C                   UPDATE    RPTAB
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C* GENENP : GEN. EMPLOYEE NO.                                *
+     C*-----------------------------------------------------------*
+     C     GENEPN        BEGSR
+     C                   Z-ADD     *ZEROS        WEMPNO            6 0
+     C                   MOVE      *BLANKS       KTABNO
+     C                   MOVE      '1'           KTABFM
+     C                   MOVE      'EPN'         KTABID
+     C                   MOVEL     *BLANKS       WCMDV
+     C                   MOVEL     *BLANKS       KTABNO
+     C                   MOVEL     CMP#          WCMP
+     C                   MOVEL     DIV#          WDIV
+     C                   MOVEL     WCMDV         KTABNO
+     C                   Z-ADD     *ZEROS        KTABSQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '1'
+     C                   Z-ADD     999999        WEMPNO
+     C                   ELSE
+     C     TABVA1        IFEQ      *ZEROS
+     C                   Z-ADD     1             WEMPNO
+     C                   ELSE
+     C                   Z-ADD     TABVA1        WEMPNO
+     C     WEMPNO        ADD       1             WEMPNO
+     C                   ENDIF
+     C                   Z-ADD     WEMPNO        TABVA1
+     C                   UPDATE    RPTAB
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C** CHKMSG : DISPLAY MESSAGE FROM PROCESS DATA               *
+     C*-----------------------------------------------------------*
+     C     CHKMSG        BEGSR
+     C                   MOVEL     '0051'        MSG#
+     C                   Z-ADD     WEMPNO        EPNN#
+     C                   Z-ADD     MASEPN        EPN@
+     C                   MOVEL     *BLANKS       EPNNM@
+     C                   MOVEL     *BLANKS       KTABNO
+     C                   MOVEL     'PRE'         KTABID
+     C                   MOVEL     MASPRE        KTABNO
+     C                   Z-ADD     *ZEROS        KTABSQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C  N51              UPDATE    RPTAB
+     C     TABTNM        CAT       MASFNM:2      EPNNM@
+     C     EPNNM@        CAT       MASLNM:2      EPNNM@
+     C                   WRITE     SNDMSG
+     C                   MOVEL     *BLANKS       MSG#
+     C                   ENDSR
+     C*************************************************************
+     C* ADDENP : ADD. EMPLOYEE NO.                                *
+     C*-----------------------------------------------------------*
+     C     ADDEPN        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPN
+     C                   CLEAR                   RPMAS
+     C     KMAS          CHAIN     RPMAS                              5151
+     C                   Z-ADD     WEMPNO        MASEPN
+     C   51              WRITE     RPMAS
+     C                   ENDSR
+     C*************************************************************
+     C* DLTENP : DLT. EMPLOYEE NO.                                *
+     C*-----------------------------------------------------------*
+     C     DLTEPN        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPN
+     C                   CLEAR                   RPMAS
+     C     KMAS          CHAIN     RPMAS                              5151
+     C  N51              DELETE    RPMAS
+     C                   ENDSR
+     C*************************************************************
+     C* CHGEHM : CHANGE EMPLOYEE NO. IN EHM.-FILE                 *
+     C*-----------------------------------------------------------*
+     C     CHGEHM        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNE1
+     C                   MOVEL     *BLANKS       KDPTE1
+     C                   MOVEL     *BLANKS       KSECE1
+     C     KEHM1         SETLL     RPEHM1
+     C     RD#EHM        TAG
+     C                   READ      RPEHM1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#EHM
+     C                   ENDIF
+     C     EHMCMP        IFNE      CMP#
+     C                   GOTO      EX#EHM
+     C                   ENDIF
+     C     EHMDIV        IFNE      DIV#
+     C                   GOTO      EX#EHM
+     C                   ENDIF
+     C*                    EXSR CHKMSG                     * DISPLAY MSG.
+     C     EHMEPN        IFNE      WSEPNO
+     C                   GOTO      EX#EHM
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        EHMEPN
+     C                   MOVEL     *BLANKS       WSDPT             3
+     C                   MOVEL     EHMDPT        WSDPT
+     C                   MOVEL     *BLANKS       WSSEC             2
+     C                   MOVEL     EHMSEC        WSSEC
+     C                   WRITE     RPEHM
+     C                   EXSR      DLTEHM
+     C                   ENDIF
+     C                   GOTO      RD#EHM
+     C     EX#EHM        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTEHM : DLT. EMPLOYEE NO. IN PAYEHM-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTEHM        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNE
+     C                   MOVEL     *BLANKS       KDPTE
+     C                   MOVEL     WSDPT         KDPTE
+     C                   MOVEL     *BLANKS       KSECE
+     C                   MOVEL     WSSEC         KSECE
+     C                   CLEAR                   RPEHM
+     C     KEHM          CHAIN     RPEHM                              5151
+     C  N51              DELETE    RPEHM
+     C                   ENDSR
+     C*************************************************************
+     C* CHGECI : CHANGE EMPLOYEE NO. IN PAYECI-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGECI        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNC1
+     C                   MOVEL     *BLANKS       KCDCC1
+     C     KECI1         SETLL     RPECI1
+     C     RD#ECI        TAG
+     C                   READ      RPECI1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#ECI
+     C                   ENDIF
+     C     ECICMP        IFNE      CMP#
+     C                   GOTO      EX#ECI
+     C                   ENDIF
+     C     ECIDIV        IFNE      DIV#
+     C                   GOTO      EX#ECI
+     C                   ENDIF
+     C     ECIEPN        IFNE      WSEPNO
+     C                   GOTO      EX#ECI
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        ECIEPN
+     C                   MOVEL     *BLANKS       WSCDC             3
+     C                   MOVEL     ECICDC        WSCDC
+     C                   WRITE     RPECI
+     C                   EXSR      DLTECI
+     C                   ENDIF
+     C                   GOTO      RD#ECI
+     C     EX#ECI        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTECI : DLT. EMPLOYEE NO. IN PAYECI-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTECI        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNC
+     C                   MOVEL     *BLANKS       KCDCC
+     C                   MOVEL     WSCDC         KCDCC
+     C                   CLEAR                   RPECI
+     C     KECI          CHAIN     RPECI                              5151
+     C  N51              DELETE    RPECI
+     C                   ENDSR
+     C*************************************************************
+     C* CHGESB : CHANGE EMPLOYEE NO. IN PAYESB-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGESB        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNS
+     C                   MOVEL     *BLANKS       KDPTS
+     C                   MOVEL     *BLANKS       KSECS
+     C                   Z-ADD     *ZEROS        KSMBS
+     C     KESB          SETLL     RPESB
+     C     RD#D4         TAG
+     C                   READ      RPESB                                  41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D4
+     C                   ENDIF
+     C     ESBCMP        IFNE      CMP#
+     C                   UPDATE    RPESB
+     C                   SETON                                        41
+     C                   GOTO      EX#D4
+     C                   ENDIF
+     C     ESBDIV        IFNE      DIV#
+     C                   UPDATE    RPESB
+     C                   SETON                                        41
+     C                   GOTO      EX#D4
+     C                   ENDIF
+     C     ESBEPN        IFNE      WEMPNO
+     C                   UPDATE    RPESB
+     C                   SETON                                        41
+     C                   GOTO      EX#D4
+     C                   ELSE
+     C                   DELETE    RPESB
+     C                   ENDIF
+     C                   GOTO      RD#D4
+     C     EX#D4         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNS1
+     C                   MOVEL     *BLANKS       KDPTS1
+     C                   MOVEL     *BLANKS       KSECS1
+     C                   Z-ADD     *ZEROS        KSMBS1
+     C     KESB1         SETLL     RPESB1
+     C     RD#ESB        TAG
+     C                   READ      RPESB1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#ESB
+     C                   ENDIF
+     C     ESBCMP        IFNE      CMP#
+     C                   GOTO      EX#ESB
+     C                   ENDIF
+     C     ESBDIV        IFNE      DIV#
+     C                   GOTO      EX#ESB
+     C                   ENDIF
+     C     ESBEPN        IFNE      WSEPNO
+     C                   GOTO      EX#ESB
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        ESBEPN
+     C                   MOVEL     *BLANKS       WSDPT             3
+     C                   MOVEL     ESBDPT        WSDPT
+     C                   MOVEL     *BLANKS       WSSEC             2
+     C                   MOVEL     ESBSEC        WSSEC
+     C                   Z-ADD     ESBSMB        WSSMB            11 2
+     C                   WRITE     RPESB
+     C                   EXSR      DLTESB
+     C                   ENDIF
+     C                   GOTO      RD#ESB
+     C     EX#ESB        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTESB : DLT. EMPLOYEE NO. IN PAYESB-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTESB        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNS
+     C                   MOVEL     *BLANKS       KDPTS
+     C                   MOVEL     WSDPT         KDPTS
+     C                   MOVEL     *BLANKS       KSECS
+     C                   MOVEL     WSSEC         KSECS
+     C                   Z-ADD     WSSMB         KSMBS
+     C                   CLEAR                   RPESB
+     C     KESB          CHAIN     RPESB                              5151
+     C  N51              DELETE    RPESB
+     C                   ENDSR
+     C*************************************************************
+     C* CHGEFI : CHANGE EMPLOYEE NO. IN PAYEFI-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGEFI        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNF
+     C                   MOVEL     *BLANKS       KCDEF
+     C                   Z-ADD     *ZEROS        KSEQF
+     C     KEFI          SETLL     RPEFI
+     C     RD#D5         TAG
+     C                   READ      RPEFI                                  41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D5
+     C                   ENDIF
+     C     EFICMP        IFNE      CMP#
+     C                   UPDATE    RPEFI
+     C                   SETON                                        41
+     C                   GOTO      EX#D5
+     C                   ENDIF
+     C     EFIDIV        IFNE      DIV#
+     C                   UPDATE    RPEFI
+     C                   SETON                                        41
+     C                   GOTO      EX#D5
+     C                   ENDIF
+     C     EFIEPN        IFNE      WEMPNO
+     C                   UPDATE    RPEFI
+     C                   SETON                                        41
+     C                   GOTO      EX#D5
+     C                   ELSE
+     C                   DELETE    RPEFI
+     C                   ENDIF
+     C                   GOTO      RD#D5
+     C     EX#D5         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNF1
+     C                   MOVEL     *BLANKS       KCDEF1
+     C                   Z-ADD     *ZEROS        KSEQF1
+     C     KEFI1         SETLL     RPEFI1
+     C     RD#EFI        TAG
+     C                   READ      RPEFI1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#EFI
+     C                   ENDIF
+     C     EFICMP        IFNE      CMP#
+     C                   GOTO      EX#EFI
+     C                   ENDIF
+     C     EFIDIV        IFNE      DIV#
+     C                   GOTO      EX#EFI
+     C                   ENDIF
+     C     EFIEPN        IFNE      WSEPNO
+     C                   GOTO      EX#EFI
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        EFIEPN
+     C                   MOVEL     *BLANKS       WSCDE             3
+     C                   MOVEL     EFICDE        WSCDE
+     C                   Z-ADD     EFISEQ        WSSEQ             2 0
+     C                   WRITE     RPEFI
+     C                   EXSR      DLTEFI
+     C                   ENDIF
+     C                   GOTO      RD#EFI
+     C     EX#EFI        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTEFI : DLT. EMPLOYEE NO. IN PAYEFI-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTEFI        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNF
+     C                   MOVEL     *BLANKS       KCDEF
+     C                   MOVEL     WSCDE         KCDEF
+     C                   Z-ADD     WSSEQ         KSEQF
+     C                   CLEAR                   RPEFI
+     C     KEFI          CHAIN     RPEFI                              5151
+     C  N51              DELETE    RPEFI
+     C                   ENDSR
+     C*************************************************************
+     C* CHGTRN : CHANGE EMPLOYEE NO. IN PAYTRN-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGTRN        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNT1
+     C                   Z-ADD     *ZEROS        KYART1
+     C                   Z-ADD     *ZEROS        KPRDT1
+     C                   Z-ADD     *ZEROS        KTIMT1
+     C                   MOVEL     *BLANKS       KDPTT1
+     C                   MOVEL     *BLANKS       KSECT1
+     C                   Z-ADD     *ZEROS        KDTET1
+     C                   MOVEL     *BLANKS       KFINT1
+     C     KTRN1         SETLL     RPTRN1
+     C     RD#D6         TAG
+     C                   READ      RPTRN1                                 41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D6
+     C                   ENDIF
+     C     TRNCMP        IFNE      CMP#
+     C                   UPDATE    RPTRN1
+     C                   SETON                                        41
+     C                   GOTO      EX#D6
+     C                   ENDIF
+     C     TRNDIV        IFNE      DIV#
+     C                   UPDATE    RPTRN1
+     C                   SETON                                        41
+     C                   GOTO      EX#D6
+     C                   ENDIF
+     C     TRNEPN        IFNE      WEMPNO
+     C                   UPDATE    RPTRN1
+     C                   SETON                                        41
+     C                   GOTO      EX#D6
+     C                   ELSE
+     C                   DELETE    RPTRN1
+     C                   ENDIF
+     C                   GOTO      RD#D6
+     C     EX#D6         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNT1
+     C                   Z-ADD     *ZEROS        KYART1
+     C                   Z-ADD     *ZEROS        KPRDT1
+     C                   Z-ADD     *ZEROS        KTIMT1
+     C                   MOVEL     *BLANKS       KDPTT1
+     C                   MOVEL     *BLANKS       KSECT1
+     C                   Z-ADD     *ZEROS        KDTET1
+     C                   MOVEL     *BLANKS       KFINT1
+     C     KTRN1         SETLL     RPTRN1
+     C     RD#TRN        TAG
+     C                   READ      RPTRN1                                 71
+     C  N71              UPDATE    RPTRN1
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNCMP        IFNE      CMP#
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNDIV        IFNE      DIV#
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNEPN        IFNE      WSEPNO
+     C                   GOTO      EX#TRN
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        TRNEPN
+     C                   Z-ADD     TRNYAR        WSYAR             2 0
+     C                   Z-ADD     TRNPRD        WSPRD             2 0
+     C                   Z-ADD     TRNTIM        WSTIM             2 0
+     C                   MOVEL     *BLANKS       WSDPT             3
+     C                   MOVEL     TRNDPT        WSDPT
+     C                   MOVEL     *BLANKS       WSSEC             2
+     C                   MOVEL     TRNSEC        WSSEC
+     C                   Z-ADD     TRNDTE        WSDTE             6 0
+     C                   MOVEL     *BLANKS       WSFIN             3
+     C                   MOVEL     TRNFIN        WSFIN
+     C                   WRITE     RPTRN
+     C                   EXSR      DLTTRN
+     C                   ENDIF
+     C                   GOTO      RD#TRN
+     C     EX#TRN        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTTRN : DLT. EMPLOYEE NO. IN PAYTRN-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTTRN        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSYAR         KYART
+     C                   Z-ADD     WSPRD         KPRDT
+     C                   Z-ADD     WSTIM         KTIMT
+     C                   Z-ADD     WSEPNO        KEPNT
+     C                   MOVEL     *BLANKS       KDPTT
+     C                   MOVEL     WSDPT         KDPTT
+     C                   MOVEL     *BLANKS       KSECT
+     C                   MOVEL     WSSEC         KSECT
+     C                   Z-ADD     WSDTE         KDTET
+     C                   MOVEL     *BLANKS       KFINT
+     C                   MOVEL     WSFIN         KFINT
+     C                   CLEAR                   RPTRN
+     C     KTRN          CHAIN     RPTRN                              5151
+     C  N51              DELETE    RPTRN
+     C                   ENDSR
+     C*************************************************************
+     C* CHGITY : CHANGE EMPLOYEE NO. IN PAYITY-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGITY        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNI
+     C                   Z-ADD     *ZEROS        KYARI
+     C                   Z-ADD     *ZEROS        KPRDI
+     C                   Z-ADD     *ZEROS        KTIMI
+     C     KITY          SETLL     RPITY
+     C     RD#D7         TAG
+     C                   READ      RPITY                                  41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D7
+     C                   ENDIF
+     C     ITYCMP        IFNE      CMP#
+     C                   UPDATE    RPITY
+     C                   SETON                                        41
+     C                   GOTO      EX#D7
+     C                   ENDIF
+     C     ITYDIV        IFNE      DIV#
+     C                   UPDATE    RPITY
+     C                   SETON                                        41
+     C                   GOTO      EX#D7
+     C                   ENDIF
+     C     ITYEPN        IFNE      WEMPNO
+     C                   UPDATE    RPITY
+     C                   SETON                                        41
+     C                   GOTO      EX#D7
+     C                   ELSE
+     C                   DELETE    RPITY
+     C                   ENDIF
+     C                   GOTO      RD#D7
+     C     EX#D7         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNI1
+     C                   Z-ADD     *ZEROS        KYARI1
+     C                   Z-ADD     *ZEROS        KPRDI1
+     C                   Z-ADD     *ZEROS        KTIMI1
+     C     KITY1         SETLL     RPITY1
+     C     RD#ITY        TAG
+     C                   READ      RPITY1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYCMP        IFNE      CMP#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYDIV        IFNE      DIV#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYEPN        IFNE      WSEPNO
+     C                   GOTO      EX#ITY
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        ITYEPN
+     C                   Z-ADD     ITYYAR        WSYAR             2 0
+     C                   Z-ADD     ITYPRD        WSPRD             2 0
+     C                   Z-ADD     ITYTIM        WSTIM             2 0
+     C                   WRITE     RPITY
+     C                   EXSR      DLTITY
+     C                   ENDIF
+     C                   GOTO      RD#ITY
+     C     EX#ITY        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTITY : DLT. EMPLOYEE NO. IN PAYITY-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTITY        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNI
+     C                   Z-ADD     WSYAR         KYARI
+     C                   Z-ADD     WSPRD         KPRDI
+     C                   Z-ADD     WSTIM         KTIMI
+     C                   CLEAR                   RPITY
+     C     KITY          CHAIN     RPITY                              5151
+     C  N51              DELETE    RPITY
+     C                   ENDSR
+     C*************************************************************
+     C* CHGDTY : CHANGE EMPLOYEE NO. IN PAYDTY-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGDTY        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPND
+     C                   Z-ADD     *ZEROS        KYARD
+     C     KDTY          SETLL     RPDTY
+     C     RD#D8         TAG
+     C                   READ      RPDTY                                  41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D8
+     C                   ENDIF
+     C     DTYCMP        IFNE      CMP#
+     C                   UPDATE    RPDTY
+     C                   SETON                                        41
+     C                   GOTO      EX#D8
+     C                   ENDIF
+     C     DTYDIV        IFNE      DIV#
+     C                   UPDATE    RPDTY
+     C                   SETON                                        41
+     C                   GOTO      EX#D8
+     C                   ENDIF
+     C     DTYEPN        IFNE      WEMPNO
+     C                   UPDATE    RPDTY
+     C                   SETON                                        41
+     C                   GOTO      EX#D8
+     C                   ELSE
+     C                   DELETE    RPDTY
+     C                   ENDIF
+     C                   GOTO      RD#D8
+     C     EX#D8         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPND1
+     C                   Z-ADD     *ZEROS        KYARD1
+     C                   MOVEL     *BLANKS       KDPTD1
+     C                   MOVEL     *BLANKS       KSECD1
+     C     KDTY1         SETLL     RPDTY1
+     C     RD#DTY        TAG
+     C                   READ      RPDTY1                                 71
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#DTY
+     C                   ENDIF
+     C     DTYCMP        IFNE      CMP#
+     C                   GOTO      EX#DTY
+     C                   ENDIF
+     C     DTYDIV        IFNE      DIV#
+     C                   GOTO      EX#DTY
+     C                   ENDIF
+     C     DTYEPN        IFNE      WSEPNO
+     C                   GOTO      EX#DTY
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        DTYEPN
+     C                   Z-ADD     DTYYAR        WSYAR             2 0
+     C                   WRITE     RPDTY
+     C                   EXSR      DLTDTY
+     C                   ENDIF
+     C                   GOTO      RD#DTY
+     C     EX#DTY        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTDTY : DLT. EMPLOYEE NO. IN PAYDTY-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTDTY        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPND
+     C                   Z-ADD     WSYAR         KYARD
+     C                   CLEAR                   RPDTY
+     C     KDTY          CHAIN     RPDTY                              5151
+     C  N51              DELETE    RPDTY
+     C                   ENDSR
+     C*************************************************************
+     C* CHGAPA : CHANGE EMPLOYEE NO. IN PAYAPA-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGAPA        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNA1
+     C                   Z-ADD     *ZEROS        KYARA1
+     C                   Z-ADD     *ZEROS        KPRDA1
+     C                   MOVEL     *BLANKS       KDPTA1
+     C                   MOVEL     *BLANKS       KSECA1
+     C                   Z-ADD     *ZEROS        KDTEA1
+     C                   MOVEL     *BLANKS       KFINA1
+     C     KAPA1         SETLL     RPAPA1
+     C     RD#D9         TAG
+     C                   READ      RPAPA1                                 41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D9
+     C                   ENDIF
+     C     APACMP        IFNE      CMP#
+     C                   UPDATE    RPAPA1
+     C                   SETON                                        41
+     C                   GOTO      EX#D9
+     C                   ENDIF
+     C     APADIV        IFNE      DIV#
+     C                   UPDATE    RPAPA1
+     C                   SETON                                        41
+     C                   GOTO      EX#D9
+     C                   ENDIF
+     C     APAEPN        IFNE      WEMPNO
+     C                   UPDATE    RPAPA1
+     C                   SETON                                        41
+     C                   GOTO      EX#D9
+     C                   ELSE
+     C                   DELETE    RPAPA1
+     C                   ENDIF
+     C                   GOTO      RD#D9
+     C     EX#D9         TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNA1
+     C                   Z-ADD     *ZEROS        KYARA1
+     C                   Z-ADD     *ZEROS        KPRDA1
+     C                   MOVEL     *BLANKS       KDPTA1
+     C                   MOVEL     *BLANKS       KSECA1
+     C                   Z-ADD     *ZEROS        KDTEA1
+     C                   MOVEL     *BLANKS       KFINA1
+     C     KAPA1         SETLL     RPAPA1
+     C     RD#APA        TAG
+     C                   READ      RPAPA1                                 71
+     C  N71              UPDATE    RPAPA1
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#APA
+     C                   ENDIF
+     C     APACMP        IFNE      CMP#
+     C                   GOTO      EX#APA
+     C                   ENDIF
+     C     APADIV        IFNE      DIV#
+     C                   GOTO      EX#APA
+     C                   ENDIF
+     C     APAEPN        IFNE      WSEPNO
+     C                   GOTO      EX#APA
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        APAEPN
+     C                   Z-ADD     APAYAR        WSYAR             2 0
+     C                   Z-ADD     APAPRD        WSPRD             2 0
+     C                   MOVEL     *BLANKS       WSDPT             3
+     C                   MOVEL     APADPT        WSDPT
+     C                   MOVEL     *BLANKS       WSSEC             2
+     C                   MOVEL     APASEC        WSSEC
+     C                   Z-ADD     APADTE        WSDTE             6 0
+     C                   MOVEL     *BLANKS       WSFIN             3
+     C                   MOVEL     APAFIN        WSFIN
+     C                   WRITE     RPAPA
+     C                   EXSR      DLTAPA
+     C                   ENDIF
+     C                   GOTO      RD#APA
+     C     EX#APA        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTAPA : DLT. EMPLOYEE NO. IN PAYAPA-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTAPA        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSYAR         KYARA
+     C                   Z-ADD     WSPRD         KPRDA
+     C                   Z-ADD     WSEPNO        KEPNA
+     C                   MOVEL     *BLANKS       KDPTA
+     C                   MOVEL     WSDPT         KDPTA
+     C                   MOVEL     *BLANKS       KSECA
+     C                   MOVEL     WSSEC         KSECA
+     C                   Z-ADD     WSDTE         KDTEA
+     C                   MOVEL     *BLANKS       KFINA
+     C                   MOVEL     WSFIN         KFINA
+     C                   CLEAR                   RPAPA
+     C     KAPA          CHAIN     RPAPA                              5151
+     C  N51              DELETE    RPAPA
+     C                   ENDSR
+     C*************************************************************
+     C* CHGDTR : CHANGE EMPLOYEE NO. IN PAYDTR-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGDTR        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNR1
+     C                   Z-ADD     *ZEROS        KYARR1
+     C                   Z-ADD     *ZEROS        KPRDR1
+     C                   Z-ADD     *ZEROS        KDTER1
+     C                   Z-ADD     *ZEROS        KTINR1
+     C                   Z-ADD     *ZEROS        KTOTR1
+     C     KDTR1         SETLL     RPDTR1
+     C     RD#D10        TAG
+     C                   READ      RPDTR1                                 41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D10
+     C                   ENDIF
+     C     DTRCMP        IFNE      CMP#
+     C                   UPDATE    RPDTR1
+     C                   SETON                                        41
+     C                   GOTO      EX#D10
+     C                   ENDIF
+     C     DTRDIV        IFNE      DIV#
+     C                   UPDATE    RPDTR1
+     C                   SETON                                        41
+     C                   GOTO      EX#D10
+     C                   ENDIF
+     C     DTREPN        IFNE      WEMPNO
+     C                   UPDATE    RPDTR1
+     C                   SETON                                        41
+     C                   GOTO      EX#D10
+     C                   ELSE
+     C                   DELETE    RPDTR1
+     C                   ENDIF
+     C                   GOTO      RD#D10
+     C     EX#D10        TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNR1
+     C                   Z-ADD     *ZEROS        KYARR1
+     C                   Z-ADD     *ZEROS        KPRDR1
+     C                   Z-ADD     *ZEROS        KDTER1
+     C                   Z-ADD     *ZEROS        KTINR1
+     C                   Z-ADD     *ZEROS        KTOTR1
+     C     KDTR1         SETLL     RPDTR1
+     C     RD#DTR        TAG
+     C                   READ      RPDTR1                                 71
+     C  N71              UPDATE    RPDTR1
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#DTR
+     C                   ENDIF
+     C     DTRCMP        IFNE      CMP#
+     C                   GOTO      EX#DTR
+     C                   ENDIF
+     C     DTRDIV        IFNE      DIV#
+     C                   GOTO      EX#DTR
+     C                   ENDIF
+     C     DTREPN        IFNE      WSEPNO
+     C                   GOTO      EX#DTR
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        DTREPN
+     C                   Z-ADD     DTRYAR        WSYAR             2 0
+     C                   Z-ADD     DTRPRD        WSPRD             2 0
+     C                   Z-ADD     DTRDTE        WSDTE             6 0
+     C                   Z-ADD     DTRTIN        WSTIN             4 2
+     C                   Z-ADD     DTRTOT        WSTOT             4 2
+     C                   WRITE     RPDTR
+     C                   EXSR      DLTDTR
+     C                   ENDIF
+     C                   GOTO      RD#DTR
+     C     EX#DTR        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTDTR : DLT. EMPLOYEE NO. IN PAYDTR-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTDTR        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSYAR         KYARR
+     C                   Z-ADD     WSPRD         KPRDR
+     C                   Z-ADD     WSDTE         KDTER
+     C                   Z-ADD     WSEPNO        KEPNR
+     C                   Z-ADD     WSTIN         KTINR
+     C                   Z-ADD     WSTOT         KTOTR
+     C                   CLEAR                   RPDTR
+     C     KDTR          CHAIN     RPDTR                              5151
+     C  N51              DELETE    RPDTR
+     C                   ENDSR
+     C*************************************************************
+     C* CHGSAL : CHANGE EMPLOYEE NO. IN PAYSAL-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHGSAL        BEGSR
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WEMPNO        KEPNS1
+     C                   Z-ADD     *ZEROS        KYARS1
+     C     KSAL1         SETLL     RPSAL1
+     C     RD#D11        TAG
+     C                   READ      RPSAL1                                 41
+     C     *IN41         IFEQ      '1'
+     C                   GOTO      EX#D11
+     C                   ENDIF
+     C     SALCMP        IFNE      CMP#
+     C                   UPDATE    RPSAL1
+     C                   SETON                                        41
+     C                   GOTO      EX#D11
+     C                   ENDIF
+     C     SALDIV        IFNE      DIV#
+     C                   UPDATE    RPSAL1
+     C                   SETON                                        41
+     C                   GOTO      EX#D11
+     C                   ENDIF
+     C     SALEPN        IFNE      WEMPNO
+     C                   UPDATE    RPSAL1
+     C                   SETON                                        41
+     C                   GOTO      EX#D11
+     C                   ELSE
+     C                   DELETE    RPSAL1
+     C                   ENDIF
+     C                   GOTO      RD#D11
+     C     EX#D11        TAG
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNS1
+     C                   Z-ADD     *ZEROS        KYARS1
+     C     KSAL1         SETLL     RPSAL1
+     C     RD#SAL        TAG
+     C                   READ      RPSAL1                                 71
+     C  N71              UPDATE    RPSAL1
+     C     *IN71         IFEQ      '1'
+     C                   GOTO      EX#SAL
+     C                   ENDIF
+     C     SALCMP        IFNE      CMP#
+     C                   GOTO      EX#SAL
+     C                   ENDIF
+     C     SALDIV        IFNE      DIV#
+     C                   GOTO      EX#SAL
+     C                   ENDIF
+     C     SALEPN        IFNE      WSEPNO
+     C                   GOTO      EX#SAL
+     C                   ELSE
+     C                   Z-ADD     WEMPNO        SALEPN
+     C                   Z-ADD     SALYAR        WSYAR             2 0
+     C                   WRITE     RPSAL
+     C                   EXSR      DLTSAL
+     C                   ENDIF
+     C                   GOTO      RD#SAL
+     C     EX#SAL        TAG
+     C                   ENDSR
+     C*************************************************************
+     C* DLTSAL : DLT. EMPLOYEE NO. IN PAYSAL-FILE                 *
+     C*-----------------------------------------------------------*
+     C     DLTSAL        BEGSR
+     C                   Z-ADD     WSYAR         KYARS
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     CMP#          KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     DIV#          KDIVM
+     C                   Z-ADD     WSEPNO        KEPNS
+     C                   CLEAR                   RPSAL
+     C     KSAL          CHAIN     RPSAL                              5151
+     C  N51              DELETE    RPSAL
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

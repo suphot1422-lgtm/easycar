@@ -1,0 +1,113 @@
+     H DFTNAME(APP210)
+     FBIKAM158  UP   E           K DISK
+     FBIKRT2    UF A E           K DISK
+     FBIKAM3    UF   E           K DISK
+     D**
+     D                UDS
+     D  USERID                 1     10
+     D  DATE                  11     16  0
+     D  IDMY                  21     26  0
+     D*
+     D                 DS
+     D  ACCAM1                 1      4
+     D  CMPAM1                 1      2
+     D  DEPAM1                 3      4
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   MOVEL     IDMY          WDMY              4 0
+     C                   MOVEL     WDMY          D1
+     C                   MOVE      WDMY          M1
+     C                   MOVE      IDMY          Y1
+     C     YMD           COMP      CDTAM1                               46
+     C  N46PRCAM1        COMP      'P'                                    46
+     C   46              GOTO      END10
+     C*
+     C     KRT2          KLIST
+     C                   KFLD                    YARAM1
+     C                   KFLD                    CMPAM1
+     C                   KFLD                    BRNAM1
+     C                   KFLD                    DCDAM1
+     C                   KFLD                    AM1DNO            6 0
+     C                   KFLD                    AM1SEQ            4 0
+     C*
+     C     KAM3          KLIST
+     C                   KFLD                    CNOAM1
+     C                   KFLD                    ACCAM1
+     C***
+     C     PAYAM1        IFEQ      'L'
+     C                   MOVE      'N'           PRTAM1
+     C                   MOVE      'P'           PRCAM1
+     C                   MOVE      'P'           CQPAM1
+     C                   MOVE      'P'           CQSAM1
+     C                   Z-ADD     YMD           CDTAM1
+     C                   MOVE      'N'           FLGAM1
+     C                   ELSE
+     C                   MOVE      'Y'           PRTAM1
+     C                   MOVE      'U'           PRCAM1
+     C                   MOVE      'U'           CQPAM1
+     C                   MOVE      'O'           CQSAM1
+     C                   END
+     C***
+     C                   UPDATE    RAM1
+     C***
+     C                   SETOFF                                       51
+     C                   MOVEL     DNOAM1        AM1DNO
+     C                   Z-ADD     SEQAM1        AM1SEQ
+     C     KRT2          CHAIN     RRT2                               51
+     C                   MOVE      STSAM1        STSRT2
+     C                   MOVE      CNOAM1        CNORT2
+     C                   MOVE      CMPAM1        CMPRT2
+     C*                    MOVE DEVAM1    RDNRT2
+     C                   MOVE      DEPAM1        DEPRT2
+     C                   MOVE      'P'           PTPRT2
+     C                   MOVE      IDTAM1        IDTRT2
+     C                   MOVE      DCDAM1        DCDRT2
+     C                   MOVEL     DNOAM1        DNORT2
+     C                   MOVE      SEQAM1        SEQRT2
+     C                   MOVE      CYTAM1        CYTRT2
+     C                   MOVE      CYRAM1        CYRRT2
+     C                   MOVE      ATPAM1        ATPRT2
+     C                   Z-ADD     BCYAM1        CATRT2
+     C                   Z-ADD     BALAM1        AMTRT2
+     C                   MOVE      REGAM1        REGRT2
+     C                   MOVE      AREAM1        ARERT2
+     C                   MOVE      SUBAM1        SUBRT2
+     C                   MOVE      AMPAM1        AMPRT2
+     C                   MOVE      CTPAM1        CTPRT2
+     C                   MOVE      DTLAM1        CPSRT2
+     C                   Z-ADD     CDTAM1        DDTRT2
+     C                   MOVE      PAYAM1        PINRT2
+     C                   MOVE      BNKAM1        BAKRT2
+     C                   MOVE      NTEAM1        NOTRT2
+     C                   MOVE      NTYAM1        NTYRT2
+     C                   MOVE      'Y'           TGLRT2
+     C                   MOVE      'Y'           TCFRT2
+     C**
+     C  N51              UPDATE    RRT2
+     C   51              WRITE     RRT2
+     C***
+     C                   SETOFF                                       51
+     C     KAM3          CHAIN     RAM3                               51
+     C  N51PAYAM1        IFEQ      'L'
+     C     PDCAM3        SUB       BALAM1        PDCAM3
+     C                   ADD       BALAM1        MRCAM3
+     C                   ELSE
+     C     PDCAM3        SUB       BALAM1        PDCAM3
+     C                   ADD       BALAM1        UNCAM3
+     C                   END
+     C**
+     C  N51              UPDATE    RAM3
+     C***
+     C     END10         TAG

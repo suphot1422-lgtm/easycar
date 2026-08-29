@@ -1,0 +1,222 @@
+     A*  LINE PER PAGE 88, SIZE 90(12), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1
+     A                                      SKIPB(10)
+     A                                    37'Commercial Invoice'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A                                     1'Invoice No.'
+     A*                                     HIGHLIGHT
+     A            INVST3    R             15
+     A                                    68'Invoice No.'
+     A*                                     HIGHLIGHT
+     A            DNOST3    R             84
+     A                                      SPACEA(1)
+     A                                     9'Of'
+     A*                                     HIGHLIGHT
+     A            IQTST3    R             15EDTCDE(2)
+     A            IQNST3    R             25
+     A                                    76'Date'
+     A*                                     HIGHLIGHT
+     A            IDTST3    R             82EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Shipped In Goods Order & Condition-
+     A                                      Per :'
+     A*                                     HIGHLIGHT
+     A            CDTST3    R             42
+     A                                      SPACEA(1)
+     A                                     1'FROM :'
+     A*                                     HIGHLIGHT
+     A            SFRNAM        30         8
+     A                                    36'TO  :'
+     A*                                     HIGHLIGHT
+     A            STONAM        30        42
+     A                                      SPACEA(1)
+     A                                     1'Sold To Messrs. :'
+     A*                                     HIGHLIGHT
+     A            CNONAM        35        20
+     A                                      SPACEA(1)
+     A            TA1@          40        20
+     A                                      SPACEA(1)
+     A            TA2@          40        20
+     A                                      SPACEA(1)
+     A                                     1'L/C No.  :'
+     A*                                     HIGHLIGHT
+     A            LCNST3    R             12
+     A                                    29'Bank :'
+     A*                                     HIGHLIGHT
+     A            BNKNAM        30        36
+     A                                    71'Due Date'
+     A*                                     HIGHLIGHT
+     A            CRTDTE         6S 0     82EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Category :'
+     A*                                     HIGHLIGHT
+     A            CATST3    R             12
+     A            CATNAM        25        18
+     A                                    45'Quota Status :'
+     A*                                     HIGHLIGHT
+     A            QSTST3    R             60
+     A            QSTNAM        28        62
+     A                                      SPACEA(1)
+     A                                     1'Insurance  :'
+     A*                                     HIGHLIGHT
+     A                                    18'('
+     A*                                     HIGHLIGHT
+     A            FOB@           1        19
+     A                                    20') F.O.B. ('
+     A*                                     HIGHLIGHT
+     A            CIF@           1        30
+     A                                    31') C.I.F. ('
+     A*                                     HIGHLIGHT
+     A            C$F@           1        40
+     A                                    41') C&F ('
+     A*                                     HIGHLIGHT
+     A            NON@           1        48
+     A                                    49') None'
+     A*                                     HIGHLIGHT
+     A                                    60'Curr.'
+     A*                                     HIGHLIGHT
+     A            CYTST3    R             66
+     A                                    71'Exchg.Rate'
+     A*                                     HIGHLIGHT
+     A            CYRST3    R             82EDTCDE(2)
+     A                                      SPACEA(1)
+     A                                     1'Trade Mark :'
+     A*                                     HIGHLIGHT
+     A            TDEST3    R             14
+     A                                      SPACEA(1)
+     A                                     1'Refer C.O. :'
+     A*                                     HIGHLIGHT
+     A            RNOST3    R             14
+     A                                      SPACEA(1)
+     A            UND1          90         1
+     A                                      SPACEA(1)
+     A                                     1'<-- Prod.Code -->'
+     A*                                     HIGHLIGHT
+     A                                    46'<----- Quantity ----->'
+     A*                                     HIGHLIGHT
+     A                                    71'Price'
+     A*                                     HIGHLIGHT
+     A                                    80'<- C/No. ->'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A                                     1'Cl Mat Color Size'
+     A*                                     HIGHLIGHT
+     A                                    25'Product Name'
+     A*                                     HIGHLIGHT
+     A                                    49'#1  U.Name #2 U.name Amount'
+     A*                                     HIGHLIGHT
+     A                                    80'From / To'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A            UND2          90         1
+     A                                      SPACEA(1)
+     A                                     1'Style No.'
+     A*                                     HIGHLIGHT
+     A            SERST3    R             11
+     A            EATSTY    R             20
+     A                                      SPACEA(1)
+     A          R DTL1
+     A            PRDNAM        28        20
+     A          R DTL2
+     A            PRD@          18         1
+     A            SQ1@           5S 0O    46EDTCDE(2)
+     A            UT1@           5        53
+     A            SQ2@           3S 0O    59EDTCDE(2)
+     A            UT2@           5        63
+     A            AMT@           8S 2O    69EDTCDE(2)
+     A            CNF@           5  0     80EDTCDE(Z)
+     A            BNK@           1        85
+     A            CNT@           5  0     86EDTCDE(Z)
+     A                                      SPACEA(1)
+     A          R TOT1
+     A                                    20'*** Total Amount'
+     A            TOTAMT         8S 2     69EDTCDE(2)
+     A            TOTSQ1         5S 0     46EDTCDE(2)
+     A            UT1@1          5        53
+     A            TOTSQ2         3S 0     59EDTCDE(2)
+     A            UT2@1          5        63
+     A                                      SPACEA(1)
+     A          R DTL5
+     A                                     2'('
+     A*                                     HIGHLIGHT
+     A            DESC@         50A        4
+     A*                                     HIGHLIGHT
+     A                                    73')'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A            UND1          90         1
+     A                                      SPACEA(1)
+     A                                    11'<-- Carton No.--> Qty Pcs:'
+     A*                                     HIGHLIGHT
+     A                                    40'Total'
+     A*                                     HIGHLIGHT
+     A                                    48'N.W.'
+     A*                                     HIGHLIGHT
+     A                                    55'G.W. <- Total Weight/Kgs ->'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A                                    12'From'
+     A*                                     HIGHLIGHT
+     A                                    19'-'
+     A*                                     HIGHLIGHT
+     A                                    24'To'
+     A*                                     HIGHLIGHT
+     A                                    29'Ctn Ctn'
+     A*                                     HIGHLIGHT
+     A                                    41'Pcs.  :Kgs'
+     A*                                     HIGHLIGHT
+     A                                    54':Kgs'
+     A*                                     HIGHLIGHT
+     A                                    63'N.W.'
+     A*                                     HIGHLIGHT
+     A                                    73'G.W.'
+     A*                                     HIGHLIGHT
+     A                                      SPACEA(1)
+     A            UND2          90         1
+     A                                      SPACEA(1)
+     A          R DTL3
+     A            CNF@3          7  0     10EDTCDE(Z)
+     A            BNK@           1        19
+     A            CNT@3          7  0     21EDTCDE(Z)
+     A            QTY@           3S 0     29EDTCDE(2)
+     A            PKGST4    R             33EDTCDE(2)
+     A            TOTPCS         7S 0     37EDTCDE(2)
+     A            NWGST4    R             47EDTCDE(2)
+     A            GWGST4    R             54EDTCDE(2)
+     A            TOTNW@         7S 2     61EDTCDE(2)
+     A            TOTGW@         7S 2     71EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT2
+     A            TOTQTY         3S 0     29EDTCDE(2)
+     A            NETPCS         7S 0     33EDTCDE(2)
+     A            NETNW@         7S 2     61EDTCDE(2)
+     A            NETGW@         7S 2     71EDTCDE(2)
+     A                                      SPACEA(1)
+     A                                    36'Measurement :'
+     A*                                     HIGHLIGHT
+     A            MEANAM        30        50
+     A                                      SPACEA(1)
+     A            S01@          30        19
+     A                                      SPACEA(1)
+     A            S02@          30        19
+     A                                      SPACEA(1)
+     A            S03@          30        19
+     A                                      SPACEA(1)
+     A            S04@          30        19
+     A                                      SPACEA(1)
+     A                                     1'Shiping Marks. :'
+     A*                                     HIGHLIGHT
+     A            S05@          30        19
+     A                                      SPACEA(1)
+     A            S06@          30        19
+     A                                      SPACEA(1)
+     A            S07@          30        19
+     A                                      SPACEA(1)
+     A            S08@          30        19
+     A                                      SPACEA(1)
+     A            S09@          30        19
+     A                                      SPACEA(1)
+     A            S10@          30        19
+     A                                      SPACEA(1)

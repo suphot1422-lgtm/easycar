@@ -1,0 +1,11 @@
+  /*   */
+                      OVRDBF     FILE(BIKKB361)  SHARE(*YES)
+                      OPNQRYF FILE((BIKKB361)) OPTION(*ALL) QRYSLT('YARKB3 +
+                      *EQ ' || '19' || ' *AND PRDKB3 *EQ ' ||  +
+                      '09') +
+                      KEYFLD(*FILE)
+                      CALL    TEST8
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKKB361)
+                      DLTOVR  FILE(BIKKB361)
+  /*   */

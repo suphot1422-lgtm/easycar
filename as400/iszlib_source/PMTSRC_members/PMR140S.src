@@ -1,0 +1,57 @@
+     A*%%TS  SD  20170713  012030  SUPHOT      REL-V5R2M0  5722-WDS
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A          R PMR14001
+     A*%%TS  SD  20170713  012030  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'PMR140F'
+     A                                      DSPATR(HI)
+     A                                  5 16'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 13 24'Report type'
+     A            REPORT         1A  B 13 50VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 54'( 1 - Thai : 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 14 54'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                  1 21' Listing Insurance (Next Year) Sta-
+     A                                      tement '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing A/R Statement By Custome-
+     A                                      r'
+     A                                  8 24'For Period Of'
+     A            FVEND          7A  B 10 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TVEND          7A  B 10 54DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 52'-'
+     A                                  5 24'Company Code'
+     A                                  6 24'Branch  Code'
+     A            CMP#           2A  B  5 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRN#           2A  B  6 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A                                  6 55'( Blank For All)'
+     A                                      DSPATR(HI)
+     A            FDMY           6A  B  8 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 52'-'
+     A            TDMY           6A  B  8 55DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 24'Customer Code'

@@ -1,0 +1,87 @@
+  PMR110C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PMR110S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&FDD#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TDD#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PMR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PMR110   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PMR11001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&FDD#)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TDD#)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&FDD# 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FDD# 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FDD# 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&TDD# 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TDD# 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TDD# 5  2))
+            CHGVAR    &STDT (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDDT (&EDY# *CAT &EDM# *CAT &EDD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+/* */
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+                      CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM556) SHARE(*YES)
+            OPNQRYF   FILE((BIKOM556)) OPTION(*ALL) QRYSLT('APDOM5 +
+                          *GE ' || &STDT || ' *AND APDOM5 *LE ' || +
+                          &EDDT || ' *AND BRNOM5 *EQ ' || '"' || +
+                          &BRN# || '"') KEYFLD(*FILE)
+                      CALL      PMR110
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKOM556)
+                      DLTOVR  FILE(BIKOM556)
+            GOTO      EXIT
+            ENDDO
+                      CALL      PMR110
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM556) SHARE(*YES)
+            OPNQRYF   FILE((BIKOM556)) OPTION(*ALL) QRYSLT('APDOM5 +
+                          *GE ' || &STDT || ' *AND APDOM5 *LE ' || +
+                          &EDDT || ' *AND CMPOM5 *EQ ' || '"' || +
+                          &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM556) SHARE(*YES)
+            OPNQRYF   FILE((BIKOM556)) OPTION(*ALL) QRYSLT('APDOM5 +
+                          *GE ' || &STDT || ' *AND APDOM5 *LE ' || +
+                          &EDDT || ' *AND BRNOM5 *EQ ' || '"' || +
+                          &BRN# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      PMR110
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKOM556)
+                      DLTOVR  FILE(BIKOM556)
+            ENDDO
+            /*  */
+  EXIT:     ENDPGM

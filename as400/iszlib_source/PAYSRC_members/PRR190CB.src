@@ -1,0 +1,84 @@
+  PRR190C:  PGM       PARM(&STS &OBJNAME) /*  PRR190 CL   */
+            DCLF      FILE(PRR190S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&SYAR@)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EYAR@)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&MM)      TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YY)      TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&SEL#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PRR190)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRR190   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  /*        CHKOBJ    OBJ(PRR191)   OBJTYPE(*PGM)                          */
+  /*        MONMSG    MSGID(CPF9801) +                                     */
+  /*                  EXEC(DO)                                             */
+  /*                  CHGVAR    VAR(&OBJNAME) VALUE('PRR191   ')           */
+  /*                  CHGVAR    VAR(&STS) VALUE('1')                       */
+  /*                  GOTO      EXIT                                       */
+  /*                  ENDDO                                                */
+  PROCESS:  SNDRCVF   RCDFMT(PRR19001)
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   6))    VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (7   7))    VALUE(&BRN#)
+            RTVDTAARA  DTAARA(*LDA (3 2)) RTNVAR(&MM)
+            RTVDTAARA  DTAARA(*LDA (5 2)) RTNVAR(&YY)
+            CHGVAR     VAR(&SYAR@) VALUE(%SST(&YAR# 3 2))
+            CHGVAR     VAR(&SYAR@) VALUE(&SYAR@ || (%SST(&YAR# 1 2)))
+            CHGVAR     VAR(&SYAR@) VALUE(&SYAR@ || ('01'))
+            CHGVAR     VAR(&EYAR@) VALUE(%SST(&YAR# 3 2))
+            CHGVAR     VAR(&EYAR@) VALUE(&EYAR@ || (%SST(&YAR# 1 2)))
+            CHGVAR     VAR(&EYAR@) VALUE(&EYAR@ || ('31'))
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      CHGVAR    VAR(&IN21) VALUE('0')
+                      CHGVAR    VAR(&IN61) VALUE('0')
+                      CHGVAR    VAR(&LIN)  VALUE('0')
+                      CHGVAR    VAR(&POS)  VALUE('0')
+                      CHGVAR    VAR(&MSG#) VALUE('    ')
+            IF        (&MM   *EQ '01')  GOTO CHKSCR
+            IF        (&MM   *EQ '02')  GOTO CHKSCR
+            IF        (&MM   *EQ '03')  GOTO CHKSCR
+            IF        (&MM   *EQ '04')  GOTO CHKSCR
+            IF        (&MM   *EQ '05')  GOTO CHKSCR
+            IF        (&MM   *EQ '06')  GOTO CHKSCR
+            IF        (&MM   *EQ '07')  GOTO CHKSCR
+            IF        (&MM   *EQ '08')  GOTO CHKSCR
+            IF        (&MM   *EQ '09')  GOTO CHKSCR
+            IF        (&MM   *EQ '10')  GOTO CHKSCR
+            IF        (&MM   *EQ '11')  GOTO CHKSCR
+            IF        (&MM   *NE '12') THEN(DO)
+                      CHGVAR    VAR(&MSG#) VALUE('0269')
+                      CHGVAR    VAR(&IN21) VALUE('1')
+                      CHGVAR    VAR(&IN61) VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+  CHKSCR:
+            IF        (&YY   *LT '00') THEN(DO)
+                      CHGVAR    VAR(&MSG#) VALUE('0235')
+                      CHGVAR    VAR(&IN21) VALUE('1')
+                      CHGVAR    VAR(&IN61) VALUE('1')
+                      CHGVAR    VAR(&LIN)  VALUE(7)
+                      CHGVAR    VAR(&POS)  VALUE(48)
+                      GOTO PROCESS
+                      ENDDO
+/* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                IF    COND((&SEL# = '1') *OR (&SEL# = ' ')) THEN(DO)
+                      OVRDBF  FILE(PAYIT201) SHARE(*YES)
+                      OPNQRYF FILE((PAYIT201)) OPTION(*ALL) QRYSLT('IT2IDT +
+                          *GE ' || &SYAR@ || ' *AND IT2IDT *LE ' || &EYAR@ || +
+                          ' *AND IT2CMP *EQ ' ||  +
+                          '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    PRR190
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(PAYIT201)
+                      DLTOVR  FILE(PAYIT201)
+                ENDDO
+            ENDDO
+  EXIT:     ENDPGM

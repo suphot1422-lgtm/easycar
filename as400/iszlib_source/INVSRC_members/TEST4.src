@@ -1,0 +1,67 @@
+     H                                                                    TEST4
+     FBIKIM1B IP  E           K        DISK
+     FBIKIM270UF  E           K        DISK                      A
+     I**
+     I           UDS
+     I                                        1   6 BFDATE
+     I            DS
+     I                                        1   60BDATE
+     I                                        1   20BDD
+     I                                        3   40BMM
+     I                                        5   60BYY
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KIM2      KLIST
+     C                     KFLD           CMPIM1
+     C                     KFLD           WHSIM1
+     C*                    KFLD           ITCIM1
+     C                     KFLD           ITNIM1
+     C                     KFLD           COLIM1
+     C                     KFLD           SERIM1
+     C                     KFLD           MOVCDE  2
+     C                     MOVE '00'      MOVCDE
+     C*
+     C  N02                Z-ADD1         WSEQ    30
+     C  N02                MOVE *BLANKS   IM2DNO  60
+     C                     SETON                     02
+     C*
+     C           WSEQ      IFGE 999
+     C           IM2DNO    ADD  1         IM2DNO
+     C                     Z-ADD1         WSEQ
+     C                     END
+     C*
+     C           QT1IM1    COMP 0                        10
+     C   10      QT2IM1    COMP 0                        10
+     C   10      CT1IM1    COMP 0                        10
+     C   10      CT2IM1    COMP 0                        10
+     C*
+     C  N10      '1'       IFEQ '1'
+     C*
+     C                     SETOF                     51
+     C           KIM2      CHAINRIM2                 51
+     C                     MOVE STSIM1    STSIM2
+     C                     MOVE CMPIM1    CMPIM2
+     C                     MOVE WHSIM1    BRNIM2
+     C*                    MOVE ITCIM1    ITCIM2
+     C                     MOVE ITNIM1    ITNIM2
+     C                     MOVE COLIM1    COLIM2
+     C                     MOVE SERIM1    SERIM2
+     C*                    MOVE BFDATE    BDATE
+     C*                    MOVE BDATE     IDTIM2
+     C*                    MOVE BDD       IDTIM2
+     C*                    MOVELBYY       IDTIM2
+     C                     MOVE 080701    IDTIM2
+     C                     MOVE '00'      MOVIM2
+     C                     MOVE '000'     DCDIM2
+     C                     Z-ADDIM2DNO    DNOIM2
+     C                     Z-ADDWSEQ      SEQIM2
+     C                     MOVE WHSIM1    FWHIM2
+     C                     Z-ADDQT1IM1    QT1IM2
+     C                     Z-ADDQT2IM1    QT2IM2
+     C                     Z-ADDCT1IM1    CT1IM2
+     C                     Z-ADDCT2IM1    CT2IM2
+     C                     ADD  1         WSEQ
+     C  N51                UPDATRIM2                       * OLD DATA
+     C   51                WRITERIM2                       * NEW DATA
+     C                     END

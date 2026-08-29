@@ -1,0 +1,139 @@
+     H            Y                                                       TEST31
+     F****************************************************************
+     F*       Program Name   -  APM130                               *
+     F*       Written By     -  Surapong Wat.                        *
+     F*       Update By      -  Phatthara W.                         *
+     F****************************************************************
+     F*SKGT164IP  E           K        DISK
+     FGSKGMM96IP  E           K        DISK
+     F            RGMM                              KRENAMERGMM1
+     FGSKGMM  UF  E           K        DISK                      A
+     I*
+     IRGMM1       01
+     I                                              YARGMML6
+     I                                              CMPGMML5
+     I                                              BRNGMML4
+     I                                              PRDGMML3
+     I                                              DCDGMML2
+     I                                              DNOGMML1
+     I*
+     I************** START VARIABLE FORM SYSTEM  *************
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C           KGMM      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KPER@   20
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@@  60
+     C                     KFLD           KSEQ@@  20
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGMM    IFEQ 05                         <----+
+     C           PRDGMM    ANDEQ02                              |
+     C           CMPGMM    ANDEQ'99'                            |
+     C           DCDGMM    ANDEQ'405'                           |
+     C           DNOGMM    ANDLE020216                          |
+     C*                                                         |
+     C           DNOGMM    IFNE WDNO                       <-+  |
+     C           DCRGMM    ANDEQ'D'                          |  |
+     C                     Z-ADDDNOGMM    WDNO    60         |  |
+     C                     MOVEL*BLANKS   WACCT   7          |  |
+     C                     MOVELACCGMM    WACCT              |  |
+     C                     MOVELPFXGMM    GMMPFX  4          |  |
+     C                     Z-ADDAMTGMM    WRKVAT 112         |  |
+     C                     END                             <-+  |
+     C*                                                         |
+     C                     SETON                     10         |
+     C                     END                             <----+
+     C*
+     CL1 10      WACCT     IFEQ '911100 '
+     CL1                   EXSR FSTCG1
+     CL1                   EXSR FSTCG2
+     CL1                   END
+     CL1                   SETOF                     10
+     C***********
+     C** FSTCG1 : UPDATE GSKGMM FOR FIST ROUND PROD. & ACCT CODE  *
+     C***********
+     C           FSTCG1    BEGSR
+     C*
+     C                     Z-ADDYARGMM    KYAR@
+     C                     MOVELCMPGMM    KCMP@
+     C                     MOVELBRNGMM    KBRN@
+     C                     Z-ADDPRDGMM    KPER@
+     C                     MOVELDCDGMM    KDCD@
+     C                     Z-ADDDNOGMM    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK      30
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGMM      CHAINRGMM                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGMM    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     Z-ADDKK        SEQGMM
+     C                     MOVE 'D'       DCRGMM
+     C                     MOVEL*BLANKS   ACCGMM
+     C                     MOVEL'072100'  ACCGMM
+     C                     MOVELGMMPFX    PFXGMM
+     C                     Z-ADDWRKVAT    AMTGMM
+     C   51                WRITERGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** FSTCG2 : UPDATE BIKSV1 FOR FIST ROUND PROD. & ACCT CODE
+     C***********
+     C           FSTCG2    BEGSR
+     C*
+     C                     Z-ADDYARGMM    KYAR@
+     C                     MOVELCMPGMM    KCMP@
+     C                     MOVELBRNGMM    KBRN@
+     C                     Z-ADDPRDGMM    KPER@
+     C                     MOVELDCDGMM    KDCD@
+     C                     Z-ADDDNOGMM    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGMM      CHAINRGMM                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGMM    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     Z-ADDKK        SEQGMM
+     C                     MOVE 'C'       DCRGMM
+     C                     MOVEL*BLANKS   ACCGMM
+     C                     MOVEL'912100'  ACCGMM
+     C                     MOVELGMMPFX    PFXGMM
+     C                     Z-ADDWRKVAT    AMTGMM
+     C   51                WRITERGMM
+     C*
+     C                     ENDSR

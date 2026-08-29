@@ -1,0 +1,58 @@
+     H                                                                    TEST99
+     FGSKGT1  IP  E           K        DISK
+     FGSKGMM  UF  E           K        DISK                      A
+     C           YARGT1    IFEQ 22
+     C           CMPGT1    ANDEQ'99'
+     C           BRNGT1    ANDEQ'00'
+     C           PRDGT1    ANDEQ03
+     C           DCDGT1    ANDEQ'416'
+     C           DNOGT1    IFGE 030016
+     C           DNOGT1    ANDLE030020
+     C           KGMM      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C                     Z-ADDYARGT1    KYAR
+     C                     MOVELCMPGT1    KCMP
+     C                     MOVELBRNGT1    KBRN
+     C                     Z-ADDPRDGT1    KPRD
+     C                     MOVELDCDGT1    KDCD
+     C                     Z-ADDDNOGT1    KDNO
+     C                     Z-ADDSEQGT1    KSEQ
+     C                     SETOF                     52
+     C           KGMM      CHAINRGMM                 5252
+     C                     MOVELSTSGT1    STSGMM
+     C                     Z-ADDYARGT1    YARGMM
+     C                     MOVELCMPGT1    CMPGMM
+     C                     MOVELBRNGT1    BRNGMM
+     C                     Z-ADDPRDGT1    PRDGMM
+     C                     MOVELDCDGT1    DCDGMM
+     C                     Z-ADDDNOGT1    DNOGMM
+     C                     Z-ADDSEQGT1    SEQGMM
+     C                     Z-ADDBATGT1    BATGMM
+     C                     Z-ADDDDTGT1    DDTGMM
+     C                     MOVELNARGT1    NARGMM
+     C                     MOVELRVCGT1    RVCGMM
+     C                     MOVELRCDGT1    RCDGMM
+     C                     MOVELRNOGT1    RNOGMM
+     C                     Z-ADDRSQGT1    RSQGMM
+     C                     Z-ADDRDTGT1    RDTGMM
+     C                     MOVELPFXGT1    PFXGMM
+     C                     MOVELAGPGT1    AGPGMM
+     C                     MOVELASGGT1    ASGGMM
+     C                     MOVELATPGT1    ATPGMM
+     C                     MOVELARNGT1    ARNGMM
+     C                     MOVELDCRGT1    DCRGMM
+     C                     Z-ADDAMTGT1    AMTGMM
+     C                     MOVELCHQGT1    CHQGMM
+     C                     MOVELBNOGT1    BNOGMM
+     C                     MOVELVATGT1    VATGMM
+     C                     MOVELLNKGT1    LNKGMM
+     C* N52                UPDATRGMM
+     C   52                WRITERGMM
+     C                     END
+     C                     END

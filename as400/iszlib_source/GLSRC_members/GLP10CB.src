@@ -1,0 +1,29 @@
+  GLP100C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(GLP100S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  BEGIN:    CHKOBJ    OBJ(GLP10B)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLP10B   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLP10001)
+            CHGDTAARA  DTAARA(*LDA (1 6))   VALUE(&IDMY)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      CHGVAR    VAR(&STS) VALUE('0')
+  /* */
+            CALL      GLP101
+  /* */
+            OVRDBF    FILE(GSKGT168) TOFILE(GSKGT168)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)   TOFILE(GSKAC1)    SHARE(*YES)
+            OVRDBF    FILE(GSKTDD)   TOFILE(GSKTDD)    SHARE(*YES)
+            OPNQRYF   FILE((GSKGT168)) OPTION(*INP) QRYSLT('CMPGT1 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            CALL      GLP10B
+  CLOSE:    CLOF      OPNID(GSKGT168)
+            DLTOVR    FILE(GSKGT168 GSKAC1 GSKTDD)
+                      MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

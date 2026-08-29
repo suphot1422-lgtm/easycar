@@ -1,0 +1,217 @@
+     H DFTNAME(SAR280)
+     FBIKSW151  IP   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FBIKMAS51  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FSAR280PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FSAR280PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  MM#                    3      4  0
+     D  YY#                    5      6  0
+     D  YAR#                   3      6  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     I*
+     IRSW1          01
+     I                                          CMPSW1        L3
+     I                                          BRNSW1        L2
+     I                                          CNOSW1        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KCM152        KLIST
+     C                   KFLD                    KCUS              7
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             2
+     C                   KFLD                    KETY              1
+     C                   KFLD                    KEPN              6 0
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNSW1        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C     YARSW1        IFGT      YY#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     CYMSW1        IFGT      MM#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     *INL2         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVE      *BLANKS       CMPTNM
+     C                   MOVE      *BLANKS       CMPENM
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPSW1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        CMPTNM
+     C   U2
+     CANN51              MOVEL     ENMCDE        CMPENM
+     C   U1              WRITE     THDR
+     C   U2              WRITE     EHDR
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   MOVEL     CMPSW1        CMPCDE
+     C                   ENDIF
+     C     *INL2         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     TTCMP
+     C   U2              WRITE     ETCMP
+     C                   Z-ADD     *ZEROS        GCAMT
+     C                   Z-ADD     *ZEROS        GCTAMT
+     C                   Z-ADD     *ZEROS        GLAMT
+     C                   Z-ADD     *ZEROS        GLTAMT
+     C                   ENDIF
+     C     *INL1         IFEQ      '1'
+     C     *IN40         ANDEQ     '1'
+     C                   MOVEL     *BLANKS       CUSTNM
+     C                   MOVEL     *BLANKS       CUSENM
+     C                   MOVEL     CNOSW1        CTP#              1
+     C     CTP#          IFEQ      '1'
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     CMPSW1        KCMPM
+     C                   MOVEL     BRNSW1        KDIVM
+     C                   MOVEL     *BLANKS       KETY
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     CNOSW1        KETY
+     C                   MOVE      CNOSW1        KEPN
+     C     KMAS          CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      DSPPRE
+     C     PRENM@        CAT       FNMMAS:1      CUSTNM
+     C     CUSTNM        CAT       LNMMAS:1      CUSTNM
+     C                   MOVEL     CUSTNM        CUSENM
+     C   U1              WRITE     TDTL
+     C   U2              WRITE     EDTL
+     C                   EXSR      CHKHDR
+     C                   END
+     C                   END
+     C     CTP#          IFEQ      '2'
+     C                   MOVE      *BLANKS       KCUS
+     C                   MOVE      CNOSW1        KCUS
+     C     KCM152        CHAIN     RCM1                               51
+     C   U1
+     CANN51              MOVEL     TNMCM1        CUSTNM
+     C   U2
+     CANN51              MOVEL     ENMCM1        CUSENM
+     C   U1              WRITE     TDTL
+     C   U2              WRITE     EDTL
+     C                   EXSR      CHKHDR
+     C                   ENDIF
+     C                   Z-ADD     *ZEROS        CRUN
+     C                   Z-ADD     *ZEROS        CAMT
+     C                   Z-ADD     *ZEROS        CTAMT
+     C                   Z-ADD     *ZEROS        LRUN
+     C                   Z-ADD     *ZEROS        LAMT
+     C                   Z-ADD     *ZEROS        LTAMT
+     C                   ENDIF
+     C** CALCULATE AMOUNT  **
+     C                   Z-ADD     RK1SW1        CRUN
+     C                   Z-ADD(H)  SALSW1        CAMT
+     C                   Z-ADD(H)  TSLSW1        CTAMT
+     C                   Z-ADD     RK2SW1        LRUN
+     C                   Z-ADD(H)  LSLSW1        LAMT
+     C                   Z-ADD(H)  LTSSW1        LTAMT
+     C*
+     C                   ADD(H)    SALSW1        GCAMT
+     C                   ADD(H)    TSLSW1        GCTAMT
+     C                   ADD(H)    LSLSW1        GLAMT
+     C                   ADD(H)    LTSSW1        GLTAMT
+     C*
+     C                   MOVE      CNOSW1        CUSCDE
+     C                   SETON                                        40
+     C     EXTPGM        TAG
+     C*** CUSTOMER NAME
+     CLR                 MOVE      *BLANKS       CUSTNM
+     CLR                 MOVE      *BLANKS       CUSENM
+     CLR                 MOVE      *BLANKS       KCUS
+     CLR                 MOVE      CUSCDE        KCUS
+     CLR   KCM152        CHAIN     RCM1                               51
+     CLR 51              MOVE      *BLANKS       TNMCM1
+     CLR 51              MOVE      *BLANKS       ENMCM1
+     CLR U1              MOVEL     TNMCM1        CUSTNM
+     CLR U2              MOVEL     ENMCM1        CUSENM
+     C*
+     CLR U1
+     CAN 40              WRITE     TDTL
+     CLR U2
+     CAN 40              WRITE     EDTL
+     CLR U1
+     CAN 40              WRITE     TTCMP
+     CLR U2
+     CAN 40              WRITE     ETCMP
+     CLR U1
+     CAN 40              WRITE     TEND
+     CLR U2
+     CAN 40              WRITE     EEND
+     C********************* END OF RPG-CYCLE **********************
+     C*************************************************************
+     C** CHKHDR :  CHECK PRINT HEADER                             *
+     C*-----------------------------------------------------------*
+     C     CHKHDR        BEGSR
+     C     *IN81         IFEQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVE      *BLANKS       CMPTNM
+     C                   MOVE      *BLANKS       CMPENM
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPSW1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        CMPTNM
+     C   U2
+     CANN51              MOVEL     ENMCDE        CMPENM
+     C   U1              WRITE     THDR
+     C   U2              WRITE     EHDR
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   ENDIF
+     C                   ENDSR
+     C***********
+     C*  DSPPRE *                                                 *
+     C***********
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            6
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PE'          KCID
+     C                   MOVEL     PREMAS        KCNO
+     C                   CLEAR                   RCDE
+     C     KRCDE         CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C     NTVMAS        COMP      'THA'                                  95
+     C   95              MOVEL     TNMCDE        PRENM@
+     C  N95              MOVEL     ENMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************

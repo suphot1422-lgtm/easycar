@@ -1,0 +1,14 @@
+     H                                                                    TEST81
+     FBIKST3  UP  E           K        DISK
+     FBIKOM599IF  E           K        DISK
+     I**
+     C           KOM5      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KSER   20
+     C                     MOVELCMPST3    KCMP
+     C                     MOVELSERST3    KSER
+     C           KOM5      CHAINROM5                 51
+     C           *IN51     IFEQ '0'                        <--+
+     C                     MOVE SMNOM5    DTLST3              |
+     C                     UPDATRST3                          |
+     C                     END                             <--+

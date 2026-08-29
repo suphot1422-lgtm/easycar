@@ -1,0 +1,307 @@
+     H DFTNAME(PRR310)
+     FPRKEMP10  IP   E           K DISK
+     FPRKET101  IF   E           K DISK
+     FPRKACC01  IF   E           K DISK
+     FPRKFML01  IF   E           K DISK
+     FPRKORG01  IF   E           K DISK
+     FPRR310P   O    E             PRINTER OFLIND(*IN81)
+     D ACC             S             11  2 DIM(12) CTDATA PERRCD(1)
+     D*                                             DIVORGL3
+     D*                                             DEPORGL4
+     D*                                             SECORGL5
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  DCORG                  1      8
+     D  DCCMP                  1      2
+     D  DCDIV                  3      3
+     D  DCDEP                  4      6
+     D  DCSEC                  7      8
+     D*
+     D  DSORG                 11     21
+     D  DSCMP                 11     12
+     D  DSH1                  13     13
+     D  DSDIV                 14     14
+     D  DSH2                  15     15
+     D  DSDEP                 16     18
+     D  DSH3                  19     19
+     D  DSSEC                 20     21
+     IREMP          01
+     I                                          EMPNO         L1
+     I                                          CMPORG        L2
+     C***********
+     C* DEFINE  *
+     C***********
+     C     KFML          KLIST
+     C                   KFLD                    KFMLCD            3
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C*
+     C     KTEMP         KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KFINCD            3
+     C*
+     C     KACC          KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KCMPCD            2
+     C                   KFLD                    KDIVCD            1
+     C                   KFLD                    KDEPCD            3
+     C                   KFLD                    KSECCD            2
+     C                   KFLD                    KACCCD            3
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMPCD            2
+     C                   KFLD                    KDIVCD            1
+     C                   KFLD                    KDEPCD            3
+     C                   KFLD                    KSECCD            2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   Z-ADD     EMPNO         WEMPNO            6 0
+     C                   MOVEL     EMPTNM        WEMPNM           40
+     C                   MOVEL     CMPORG        WCMPCD            2
+     C                   MOVEL     DIVORG        WDIVCD            1
+     C                   MOVEL     DEPORG        WDEPCD            3
+     C                   MOVEL     SECORG        WSECCD            2
+     C                   MOVEL     BNKNO         WBNKNO           10
+     C                   MOVEL     FMLCDE        WFMLCD            3
+     C*
+     C  N70
+     COR 81'1'           IFEQ      '1'
+     C                   MOVEL     CMPORG        DSCMP
+     C                   MOVEL     '-'           DSH1
+     C                   MOVEL     DIVORG        DSDIV
+     C                   MOVEL     '-'           DSH2
+     C                   MOVEL     DEPORG        DSDEP
+     C                   MOVEL     '-'           DSH3
+     C                   MOVEL     SECORG        DSSEC
+     C*                    MOVELDSORG     ORGCD$
+     C                   MOVEL     DCCMP         KCMPCD
+     C                   MOVEL     DCDIV         KDIVCD
+     C                   MOVEL     DCDEP         KDEPCD
+     C                   MOVEL     DCSEC         KSECCD
+     C     KORG          CHAIN     RORG                               5151
+     C*                    MOVEL*BLANKS   ORGNM$
+     C*    N51             MOVELTNMORG    ORGNM$
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C*                    WRITEHDG04
+     C                   WRITE     HDG05
+     C                   WRITE     HDG06
+     C                   WRITE     HDG07
+     C                   SETON                                        70
+     C                   SETOFF                                       81
+     C                   END
+     C*
+     C  N90              EXSR      RDEFML
+     C  N90              SETON                                        90
+     C*
+     C                   Z-ADD     *ZEROS        WTRNAD           11 2
+     C                   Z-ADD     *ZEROS        WTRNSB           11 2
+     C                   EXSR      CALTRN
+     C*
+     C                   Z-ADD     *ZEROS        WTRNAC           11 2
+     C                   EXSR      CALACC
+     C*
+     C     INCMTD        SUB       TAXMTD        WACPAT           11 2
+     C                   ADD       WTRNAD        WACPAT
+     C                   SUB       WTRNSB        WACPAT
+     C                   SUB       WTRNAC        WACPAT
+     C                   Z-ADD     WACPAT        AMT$
+     C                   ADD       WACPAT        WTAMT            11 2
+     C*
+     C                   CALL      'PRC100'
+     C                   PARM                    WACPAT
+     C                   PARM                    WN500             7 0
+     C                   PARM                    WN100             7 0
+     C                   PARM                    WN50              7 0
+     C                   PARM                    WN20              7 0
+     C                   PARM                    WN10              7 0
+     C                   PARM                    WC05              7 0
+     C                   PARM                    WC01              7 0
+     C                   PARM                    WC50              7 0
+     C                   PARM                    WC25              7 0
+     C*
+     C                   Z-ADD     WN500         N500$
+     C                   Z-ADD     WN100         N100$
+     C                   Z-ADD     WN50          N50$
+     C                   Z-ADD     WN20          N20$
+     C                   Z-ADD     WN10          N10$
+     C                   Z-ADD     WC05          C05$
+     C                   Z-ADD     WC01          C01$
+     C                   Z-ADD     WC50          C50$
+     C                   Z-ADD     WC25          C25$
+     C*
+     C                   ADD       WN500         WTN500            7 0
+     C                   ADD       WN100         WTN100            7 0
+     C                   ADD       WN50          WTN50             7 0
+     C                   ADD       WN20          WTN20             7 0
+     C                   ADD       WN10          WTN10             7 0
+     C                   ADD       WC05          WTC05             7 0
+     C                   ADD       WC01          WTC01             7 0
+     C                   ADD       WC50          WTC50             7 0
+     C                   ADD       WC25          WTC25             7 0
+     C*
+     C                   Z-ADD     WEMPNO        EMPNO
+     C                   MOVEL     WEMPNM        EMPTNM
+     C                   WRITE     DTL01
+     C*
+     C*2                   Z-ADDWTAMT     AMT$
+     C*2                   Z-ADDWTN500    N500$
+     C*2                   Z-ADDWTN100    N100$
+     C*2                   Z-ADDWTN50     N50$
+     C*2                   Z-ADDWTN20     N20$
+     C*2                   Z-ADDWTN10     N10$
+     C*2                   Z-ADDWTC05     C05$
+     C*2                   Z-ADDWTC01     C01$
+     C*2                   Z-ADDWTC50     C50$
+     C*2                   Z-ADDWTC25     C25$
+     C*2                   WRITEDTL02
+     CL2                 ADD       WTAMT         WGAMT            11 2
+     CL2                 ADD       WTN500        WGN500            7 0
+     CL2                 ADD       WTN100        WGN100            7 0
+     CL2                 ADD       WTN50         WGN50             7 0
+     CL2                 ADD       WTN20         WGN20             7 0
+     CL2                 ADD       WTN10         WGN10             7 0
+     CL2                 ADD       WTC05         WGC05             7 0
+     CL2                 ADD       WTC01         WGC01             7 0
+     CL2                 ADD       WTC50         WGC50             7 0
+     CL2                 ADD       WTC25         WGC25             7 0
+     CL2                 Z-ADD     *ZEROS        WTAMT            11 2
+     CL2                 Z-ADD     *ZEROS        WTN500            7 0
+     CL2                 Z-ADD     *ZEROS        WTN100            7 0
+     CL2                 Z-ADD     *ZEROS        WTN50             7 0
+     CL2                 Z-ADD     *ZEROS        WTN20             7 0
+     CL2                 Z-ADD     *ZEROS        WTN10             7 0
+     CL2                 Z-ADD     *ZEROS        WTC05             7 0
+     CL2                 Z-ADD     *ZEROS        WTC01             7 0
+     CL2                 Z-ADD     *ZEROS        WTC50             7 0
+     CL2                 Z-ADD     *ZEROS        WTC25             7 0
+     CL2NLR              WRITE     HDG07
+     CL2                 SETOFF                                       70
+     C*
+     CLR                 Z-ADD     WGAMT         AMT$
+     CLR                 Z-ADD     WGN500        N500$
+     CLR                 Z-ADD     WGN100        N100$
+     CLR                 Z-ADD     WGN50         N50$
+     CLR                 Z-ADD     WGN20         N20$
+     CLR                 Z-ADD     WGN10         N10$
+     CLR                 Z-ADD     WGC05         C05$
+     CLR                 Z-ADD     WGC01         C01$
+     CLR                 Z-ADD     WGC50         C50$
+     CLR                 Z-ADD     WGC25         C25$
+     CLR                 WRITE     DTL03
+     CLR                 WRITE     HDG07
+     CLR                 WRITE     TOTLR
+     C*************
+     C*   RDEFML  *
+     C*************
+     C     RDEFML        BEGSR
+     C*
+     C                   Z-ADD     *ZEROS        WPRIOD            2 0
+     C                   Z-ADD     *ZEROS        WTMEPD            2 0
+     C                   MOVEL     FMLCDE        KFMLCD
+     C                   Z-ADD     *ZEROS        KPRIOD
+     C                   Z-ADD     *ZEROS        KTMEPD
+     C     KFML          SETLL     RFML
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RFML                                   70
+     C  N70FMLCDE        COMP      WFMLCD                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C                   Z-ADD     PERIOD        WPRIOD
+     C                   Z-ADD     TMEPRD        WTMEPD
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C*************
+     C*   CALTRN  *
+     C*************
+     C     CALTRN        BEGSR
+     C*
+     C                   Z-ADD     WEMPNO        KEMPNO
+     C                   Z-ADD     WPRIOD        KPRIOD
+     C                   Z-ADD     WTMEPD        KTMEPD
+     C                   MOVEL     *BLANKS       KFINCD
+     C     KTEMP         SETLL     RET1
+     C                   SETOFF                                       32
+     C*
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RET1                                   70
+     C  N70EMPNO         COMP      WEMPNO                             70  46
+     C  N70
+     CAN 46PERIOD        COMP      WPRIOD                             70  46
+     C  N70
+     CAN 46TMEPRD        COMP      WTMEPD                             70  46
+     C  N70
+     CAN 46TAXFAG        COMP      'N'                                    46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C*
+     C     OPTION        IFEQ      '+'
+     C                   ADD       AMOUNT        WTRNAD
+     C                   ELSE
+     C                   ADD       AMOUNT        WTRNSB
+     C                   END
+     C*
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C*************
+     C*   CALACC  *
+     C*************
+     C     CALACC        BEGSR
+     C*
+     C                   Z-ADD     WEMPNO        KEMPNO
+     C                   MOVEL     WCMPCD        KCMPCD
+     C                   MOVEL     WDIVCD        KDIVCD
+     C                   MOVEL     WDEPCD        KDEPCD
+     C                   MOVEL     WSECCD        KSECCD
+     C                   MOVEL     *BLANKS       KACCCD
+     C                   Z-ADD     WPRIOD        KPRIOD
+     C                   Z-ADD     *ZEROS        KTMEPD
+     C     KACC          SETLL     RACC
+     C                   SETOFF                                       32
+     C*
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RACC                                   70
+     C  N70EMPNO         COMP      WEMPNO                             70  46
+     C  N70
+     CAN 46CMPORG        COMP      WCMPCD                             70  46
+     C  N70
+     CAN 46DIVORG        COMP      WDIVCD                             70  46
+     C  N70
+     CAN 46DEPORG        COMP      WDEPCD                             70  46
+     C  N70
+     CAN 46SECORG        COMP      WSECCD                             70  46
+     C  N70
+     CAN 46PERIOD        COMP      WPRIOD                                 46
+     C*
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C     WTMEPD        IFEQ      *ZERO
+     C                   Z-ADD     WPRIOD        X                 7 0
+     C                   ADD       ACC(X)        WTRNAC
+     C                   ELSE
+     C     TMEPRD        COMP      WTMEPD                                 46
+     C   46              ADD       AMOUNT        WTRNAC
+     C                   END
+     C                   END
+     C*
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+** ACC   (ARRAY OF ACCUMULATE)

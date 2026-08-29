@@ -1,0 +1,58 @@
+A                                           REF(PAYREF)
+A               R HDG01                     SKIPB(2)
+A                                          1'PAYROLL'
+A                                         15'- PRR430'
+A                                        111'PAGE'
+A                                        129PAGNBR EDTCDE(Z)
+A               R HDG02                     SPACEB(1)
+A                                          1'USER I.D.'
+A                                         15'-'
+A                 USERID        10A       17
+A                                         60'รไฑฎ้๏ฉ็ย๏ปู๋ย๐ะใฅ๘ๅ๐ฮฉ'
+A                                        111'PROCESS DATE'
+A                                        125DATE EDTCDE(Y)
+A               R HDG03                     SPACEB(1)
+A                                          1'WORK STATION  -'
+A                 WSID          10A       17
+A                                        119'TIME'
+A                                        125TIME
+A               R HDG04                     SPACEB(1)
+A                                          1'!'
+A                                          2'ฮใืไึศยไกฉๅย'
+A                                         27'ฎู๋/ยๅหึก์ะ'
+A                                         64'ผๆ๐ืย๘ฉ'
+A                                         95'๏ฉ็ย๏ปู๋ย'
+A                                        120'ฬูปฮาห'
+A                                        132'!'
+A               R HDG05                     SPACEB(2)
+A                                          1'!-------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'-----------!'
+A               R HDG06                     SPACEB(1)
+A                                          1'!-------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'-----------!'
+A               R DTL01                     SPACEB(1)
+A                 EMPNO$         6  0      2
+A                 EMTNM$        40A       26
+A                 POION$        30A       54
+A                 SLARY$        11  2     93EDTWRD('   ,   ,   .  ')
+A                 AMT$          11  2    116EDTWRD('   ,   ,   .  ')
+A               R DTL02                     SPACEB(1)
+A                                         27'ฮๅฬกๅฮ๏ฉ็ยฮไร'
+A                 FINN1$        30A       54
+A                 TOTM1$        11  2    116EDTWRD('   ,   ,   .  ')
+A               R DTL03                     SPACEB(1)
+A                                         27'ฮๅฬกๅฮ๏ฉ็ยซ๘ๅฬ'
+A                 FINN2$        30A       54
+A                 TOTM2$        11  2    116EDTWRD('   ,   ,   .  ')
+A               R TOTLR                     SPACEB(2)
+A                                          1'*** END OF REPORT'

@@ -1,0 +1,55 @@
+     H            Y                                                       TEST91
+     FGSKGMM  UP  E           K        DISK
+     FBIKOM589IF  E           K        DISK
+     FBIKIM298IF  E           K        DISK
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KOM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KAPN    60
+     C                     KFLD           KSEQ    30
+     C           KIM2      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KSER   20
+     C                     KFLD           KITN   20
+     C*
+     C           YARGMM    IFEQ 04                         <--------+
+     C           CMPGMM    ANDEQ'99'                                |
+     C           PRDGMM    ANDEQ12                                  |
+     C           DCDGMM    ANDEQ'416'                               |
+     C           ACCGMM    COMP '912100 '                21         |
+     C  N21      ACCGMM    COMP '072100 '                21         |
+     C*                                                             |
+     C           *IN21     IFEQ '1'                        <------+ |
+     C           AMTGMM    ANDEQ*ZEROS                            | |
+     C                     Z-ADDYARGMM    KYAR                    | |
+     C                     MOVELCMPGMM    KCMP                    | |
+     C                     MOVELBRNGMM    KBRN                    | |
+     C                     MOVEL'102'     KDCD                    | |
+     C                     Z-ADDDNOGMM    KAPN                    | |
+     C                     Z-ADD*ZEROS    KSEQ                    | |
+     C           KOM5      CHAINROM5                 51           | |
+     C           *IN51     IFEQ '0'                        <----+ | |
+     C                     MOVELCMPOM5    KCMP                  | | |
+     C                     MOVELBRNOM5    KBRN                  | | |
+     C                     MOVELSEROM5    KSER                  | | |
+     C                     MOVELPRDOM5    KITN                  | | |
+     C           KIM2      CHAINRIM2                 52         | | |
+     C           *IN52     IFEQ '0'                        <--+ | | |
+     C                     Z-ADDCT1IM2    AMTGMM              | | | |
+     C                     UPDATRGMM                          | | | |
+     C                     END                             <--+ | | |
+     C                     END                             <----+ | |
+     C                     END                             <------+ |
+     C                     END                             <--------+

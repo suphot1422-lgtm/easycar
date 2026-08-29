@@ -1,0 +1,35 @@
+  FNP220C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNP220S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(FNP220)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNP220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (3 4)) VALUE(&PERIOD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /* */
+            CLRPFM    FILE(GSKTMM)
+  /* */
+            OVRDBF    FILE(GSKTYY)  SHARE(*YES)
+            OVRDBF    FILE(GSKLYY)  SHARE(*YES)
+            OVRDBF    FILE(GSKTMM)  SHARE(*YES)
+    /*      OPNQRYF   FILE((GSKTYY)) QRYSLT('STSTYY *EQ ' || '"' || 'A' +  */
+    /*                || '"') KEYFLD(*FILE)                                  */
+            OPNQRYF   FILE((GSKTYY)) OPTION(*ALL) QRYSLT('YARTYY +
+                      *EQ ' || &YEAR || ' *AND STSTYY *EQ ' || '"' || 'A' +
+                      || '"') KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+            CALL      FNP220
+                      MONMSG   MSGID(CPF0000)
+            CLOF      OPNID(GSKTYY)
+                      DLTOVR   FILE(*ALL)
+  EXIT:     ENDPGM

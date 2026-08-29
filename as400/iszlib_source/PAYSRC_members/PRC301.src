@@ -1,0 +1,117 @@
+     H DFTNAME(PRC301)
+     F****************************************************************
+     F*       PROGRAM        -  PRC301                               *
+     F*                      -  CALCULATE OVER TIME FROM HOUR & RATE *
+     F*       FILE USED      -  PRDEMP                               *
+     F*                      -  PRTEMP                               *
+     F*       WRITTEN BY     -  SURAPONG WAT.                        *
+     F*       COMPLETED DATE -  ../../..                             *
+     F****************************************************************
+     FPRKEM202  UP   E           K DISK
+     FPRKET1    UF A E           K DISK
+     D*
+     D                 DS
+     D  DCHHMM                 1      5  2
+     D  DCHH                   1      3  0
+     D  DCMM                   4      5  0
+     D                 DS
+     D  WVALUE                 1     11  2
+     D  DCBHT                  1      9  0
+     D  DCSTR                 10     11  0
+     C*************
+     C*  DEFINE   *
+     C*************
+     C*
+     C     KTEMP         KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KFINCD            3
+     C*************
+     C*   MAIN    *
+     C*************
+     C*
+     C                   Z-ADD     EMPNO         WEMPNO            6 0
+     C                   MOVEL     CMPORG        WCMPCD            2
+     C                   MOVEL     DIVORG        WDIVCD            1
+     C                   MOVEL     DEPORG        WDEPCD            3
+     C                   MOVEL     SECORG        WSECCD            2
+     C                   MOVEL     FINCDE        WFINCD            3
+     C                   Z-ADD     PERIOD        WPRIOD            2 0
+     C                   Z-ADD     TMEPRD        WTMEPD            2 0
+     C                   Z-ADD     DAYMTH        WDAYMH            2 0
+     C                   Z-ADD     WAGEH         WWAGE             8 2
+     C*
+     C                   Z-ADD     *ZEROS        WVALUE           11 2
+     C*
+     C                   Z-ADD     HOUR          DCHHMM
+     C*
+     C     DAYWRK        IFNE      *ZERO
+     C     DAYWRK        MULT      WWAGE         WAMT
+     C                   ADD       WAMT          WVALUE
+     C     WWAGE         DIV       8             WWAGE
+     C                   END
+     C*
+     C     WWAGE         MULT      DCHH          WAMT             11 2
+     C                   ADD       WAMT          WVALUE
+     C     WWAGE         MULT      DCMM          WAMT             11 2
+     C     WAMT          DIV       60            WAMT
+     C                   ADD       WAMT          WVALUE
+     C*
+     C     WVALUE        DIV       2             WOT              11 2
+     C*
+     C     WFINCD        IFEQ      '602'
+     C                   ADD       WOT           WVALUE
+     C                   END
+     C*
+     C     WFINCD        IFEQ      '603'
+     C     WVALUE        MULT      2             WVALUE
+     C                   END
+     C*
+     C     WFINCD        IFEQ      '604'
+     C     WVALUE        MULT      3             WVALUE
+     C                   END
+     C*
+     C     DCSTR         COMP      75                                 46  46
+     C                   Z-ADD     *ZEROS        DCSTR
+     C   46              ADD       1             DCBHT
+     C*
+     C                   MOVEL     'Y'           CALFAG
+     C                   UPDATE    REM2
+     C*
+     C     WVALUE        IFNE      *ZERO
+     C                   Z-ADD     WEMPNO        KEMPNO
+     C                   Z-ADD     WPRIOD        KPRIOD
+     C                   Z-ADD     WTMEPD        KTMEPD
+     C                   MOVEL     WFINCD        KFINCD
+     C     KTEMP         CHAIN     RET1                               5151
+     C*
+     C     *IN51         IFEQ      '0'
+     C     STSEMP        COMP      'A'                                    46
+     C   46              ADD       WVALUE        AMOUNT
+     C  N46              Z-ADD     WVALUE        AMOUNT
+     C                   ELSE
+     C                   Z-ADD     WVALUE        AMOUNT
+     C                   END
+     C*
+     C                   MOVEL     'A'           STSEMP
+     C                   Z-ADD     WEMPNO        EMPNO
+     C                   MOVEL     WCMPCD        CMPORG
+     C                   MOVEL     WDIVCD        DIVORG
+     C                   MOVEL     WDEPCD        DEPORG
+     C                   MOVEL     WSECCD        SECORG
+     C                   Z-ADD     WPRIOD        PERIOD
+     C                   Z-ADD     WTMEPD        TMEPRD
+     C                   MOVEL     *BLANKS       DOCCDE
+     C                   Z-ADD     *ZEROS        DOCNO
+     C                   Z-ADD     *ZEROS        DOCDTE
+     C                   MOVEL     WFINCD        FINCDE
+     C                   MOVEL     '+'           OPTION
+     C                   MOVEL     'N'           ACCFAG
+     C                   MOVEL     'Y'           TAXFAG
+     C                   MOVEL     'N'           CALFAG
+     C                   MOVEL     'N'           MTHFAG
+     C   51              WRITE     RET1
+     C  N51              UPDATE    RET1
+     C                   END
+     C******************************************************

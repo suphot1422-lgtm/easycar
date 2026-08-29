@@ -1,0 +1,799 @@
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      CHGINPDFT(UL)
+     A                                      PRINT
+     A          R SCRR01
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      CF03(03 'EXIT')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 17' Online Issue R.V. By Production O-
+     A                                      rder As Request '
+     A                                      DSPATR(RI)
+     A                                  1 74'APM160'
+     A                                      DSPATR(HI)
+     A                                  9 25'Product To Process Is Fabric'
+     A            ACCFA          1A  B  9 56VALUES('Y' 'N')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 59'(Y/N)'
+     A                                      DSPATR(HI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept & Continute To Process'
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A          R SCRN00
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF12(12 'RETURN')
+     A                                  2  2'Document Code'
+     A            DCODE          3A  O  2 17DSPATR(HI)
+     A            NMCODE    R        O  2 21REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 52'Product To Process Fabric'
+     A            ACCFA          1   O  2 79DSPATR(RI)
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Company Code'
+     A            CIDC#0    R        B  9 40REFFLD(CIDCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TNMC@0    R        O  9 44REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return Change Product To Process F-
+     A                                      abric'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN01
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(22)
+     A                                      CF01(01 'CANCEL R.V.')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  3  2'Company Code'
+     A            CIDC#0    R        O  3 18REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  3 21REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'R.V. (Production) No.'
+     A            PRDRV#         6Y 0B  9 49EDTCDE(4)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  9 57'(Blanks For New)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Process R.V. (Production)'
+     A                                 23 45'F12'
+     A                                      DSPATR(HI)
+     A                                 23 49'- Return To Company Code'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 22 49'- Cancel R.V.'
+     A                                 22 46'F1'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job/Printing R.V.'
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(22)
+     A                                      CF01(01 'END OF R.V.')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  3  2'Company Code'
+     A            CIDC#0    R        O  3 18REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  3 21REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  3 52'R.V. (Production) No.'
+     A            PRDRV#         6Y 0O  3 74DSPATR(HI)
+     A                                      EDTCDE(4)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Vendor No.'
+     A            VEDNO#         4A  B  9 43DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            VEDNM$        30A  O  9 49DSPATR(HI)
+     A                                 10 25'Department Code'
+     A            DEP#           2A  B 10 45DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DEPNM$        30A  O 10 49DSPATR(HI)
+     A                                 11 25'R.V. Date'
+     A            DATE#          6Y 0B 11 39EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            RVNO#          6Y 0O 12 41DSPATR(HI)
+     A                                      EDTCDE(4)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 40'F12'
+     A                                      DSPATR(HI)
+     A                                 23 44'- Return To Change R.V.(Prod.)'
+     A                                 22 41'F1'
+     A                                      DSPATR(HI)
+     A                                 22 44'- End Of R.V. (Production)'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A                                 12 32'No.'
+     A          R SCRN03
+     A                                      OVERLAY
+     A                                      CLRL(12)
+     A                                      CF12(12 'RETURN')
+     A                                 13 28'Total Amt./RV.(Prod)'
+     A            PRDAT$        11Y 2O 13 49DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 14 34'Other Cost Amt'
+     A            OTHCS#        11Y 2B 14 49DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And ContinueE To Process'
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Add More Items'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA01                   SFL
+     A            RECNO@         2N 0O  8  2DSPATR(HI)
+     A            SEQNO@         2N 0O  8  5DSPATR(HI)
+     A            ITEM@         19A  O  8  8DSPATR(HI)
+     A            QTY1@          7Y 0O  8 28DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QTY2@          4Y 0O  8 38DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            UNT1@          7Y 2O  8 44DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            UNT2@          7Y 3O  8 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            AMT@          11Y 2O  8 64DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            STS@           1A  O  8 79DSPATR(HI)
+     A            NTE@          25A  H
+     A          R SCRCT01                   SFLCTL(SCRDA01)
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0011)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                  3  2'Vendor No.'
+     A            VEDNO$         5A  O  3 15DSPATR(HI)
+     A            VEDNM$        30A  O  3 21DSPATR(HI)
+     A                                  3 52'R.V. (Production) No.'
+     A            PRDRV#         6Y 0O  3 74DSPATR(HI)
+     A                                      EDTCDE(4)
+     A                                  4  2'Account Type'
+     A            ACCT           5A  O  4 15DSPATR(HI)
+     A            ACCTNM        30A  O  4 21DSPATR(HI)
+     A                                  4 52'R.V. No.'
+     A            RVNO#          6Y 0O  4 74DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                  5  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                  6  2'Rc Sq<--- Prod. Code ----><-- Quan-
+     A                                      tity --><--- Unit Cost --->      Co-
+     A                                      st      S'
+     A                                  7  2'No No Cl Mat Color Wgt Wd    #1   -
+     A                                          #2       #1      #2          Am-
+     A                                      ount    T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A          R CLR0818
+     A                                      CLRL(11)
+     A                                      OVERLAY
+     A            BEGCLR        79      8  2
+     A            ENDCLR        79     18  2
+     A          R SCRN04
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'END OF R.V.')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A            RECNO#         2N 0B 20  2DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SEQNO#         2N 0B 20  5DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ITEM#         15A  B 20  9DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  10                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            QTY1#          7Y 0B 20 28EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            QTY2#          4Y 0B 20 38EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            UNT1#          7Y 2B 20 44EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            UNT2#          7Y 3B 20 54EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            AMT#          11Y 2B 20 64EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  68                                  DSPATR(RI)
+     A  68                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            STS#           1A  B 20 79DSPATR(UL)
+     A  69                                  DSPATR(RI)
+     A  69                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            NTEDSC        25   B 21  2DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 12'F1'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of R.V.'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN05
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF12(12 'RETURN')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A            RECNO$         2  0O 20  2DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SEQNO$         2  0O 20  5DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ITEM$         19   O 20  8DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY1$          7  0O 20 28EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY2$          4  0O 20 38EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UNT1$          7  2O 20 44EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UNT2$          7  3O 20 54EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            AMT$          11  2O 20 64EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STS$           1   O 20 79DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            NTEDSC        25A  O 21  2DSPATR(HI)
+     A            ITEMN$        30A  O 21 50DSPATR(HI)
+     A            QTY1N$         7A  O 21 29DSPATR(HI)
+     A            QTY2N$         7A  O 21 38DSPATR(HI)
+     A            CLRNM         30A  O 22 50DSPATR(HI)
+     A            SERNM         30A  O 23 50DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process'
+     A                                 23 15'- Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN06
+     A                                      OVERLAY
+     A                                      CLRL(4)
+     A                                      CF12(12 'RETURN')
+     A            AMTNO$        75A  O 21  2DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A            CFM            1   I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process '
+     A                                 23 15'- Return To Add More Items'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA02                   SFL
+     A            PRDRV@         6Y 0O  6  2DSPATR(HI)
+     A                                      EDTCDE(4)
+     A  41                                  DSPATR(ND)
+     A            VEDNO@         5A  O  6 10DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            DEP@           2A  O  6 17DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            RVNO@          6N 0O  6 21DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            ITEM@         19A  O  6 28DSPATR(HI)
+     A            QTY1@          7Y 0O  6 48DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QTY2@          4Y 0O  6 59DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            AMT@          11Y 2O  6 66DSPATR(HI)
+     A                                      EDTCDE(2)
+     A          R SCRCT02                   SFLCTL(SCRDA02)
+     A                                      SFLSIZ(8450)
+     A                                      SFLPAG(0013)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                  4  3'R.V.   Vend.  Dep. R.V. <---- Prod-
+     A                                      .Code ----><-- Quantity -->      Co-
+     A                                      st'
+     A                                  5  2'Prod.    No.   Code  No.  Cl Mat C-
+     A                                      olor Wgt Wd    #1       #2       Am-
+     A                                      ount     '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A          R CLR0618
+     A                                      CLRL(13)
+     A                                      OVERLAY
+     A            BEGCLR        79      6  2
+     A            ENDCLR        79     18  2
+     A          R SCRN07
+     A                                      OVERLAY
+     A                                      CLRL(07)
+     A                                      CF12(12 'RETURN')
+     A                                 19 43'Total R.V. (Product)'
+     A            PRDAT$        11Y 2O 19 66DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 20 49'Other Cost Amt'
+     A            OTHCS$        11Y 2O 20 66DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 21 43'Grand Total'
+     A            GRDAT$        12Y 2O 21 64DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Continue To Process '
+     A            CFM            1   I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Add More Items'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRDA03                   SFL
+     A            RECNO@         2N 0O  7  2DSPATR(HI)
+     A            SEQNO@         2N 0O  7  5DSPATR(HI)
+     A            ITEM@         19A  O  7  8DSPATR(HI)
+     A            QTY1@          7Y 0O  7 28DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QTY2@          4Y 0O  7 38DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            UNT1@          7Y 2O  7 44DSPATR(HI)
+     A                                      EDTCDE(2)
+     A  40                                  DSPATR(ND)
+     A            UNT2@          7Y 3O  7 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A  40                                  DSPATR(ND)
+     A            AMT@          11Y 2O  7 64DSPATR(HI)
+     A                                      EDTCDE(2)
+     A  40                                  DSPATR(ND)
+     A            STS@           1A  O  7 79DSPATR(HI)
+     A          R SCRCT03                   SFLCTL(SCRDA03)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0009)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A            GRDAT$        12Y 2O  4 64DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ,   .  ')
+     A                                  5  2'Rc Sq<---- Prod.Code ----><-- Quan-
+     A                                      tity --><-- Unit Cost ---->      Co-
+     A                                      st      S'
+     A                                  6  2'No No Cl Mat Color Wgt Wd    #1   -
+     A                                          #2      #1        #2         Am-
+     A                                      ount    T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  4 52'Grand Total'
+     A          R CLR0715
+     A                                      CLRL(9)
+     A                                      OVERLAY
+     A            BEGCLR        79      7  2
+     A            ENDCLR        79     15  2
+     A          R SCRN08
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'END OF P.O.')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A            RECNO#         2N 0B 20  2
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SEQNO#         2N 0B 20  5
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ITEM#         15A  B 20  9
+     A  63                                  DSPATR(RI)
+     A  10                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY1#          7Y 0B 20 28EDTCDE(2)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY2#          4Y 0B 20 38EDTCDE(2)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STS#           1A  B 20 79
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 12'F1'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Purchasing Order'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN09
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF12(12 'RETURN')
+     A                                 19  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A            RECNO$         2  0O 20  2DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SEQNO$         2  0O 20  5DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ITEM$         19   O 20  8DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY1$          7  0O 20 28EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY2$          4  0O 20 38EDTCDE(4)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STS$           1   O 20 79DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            QTY1N$         7A  O 21 28DSPATR(HI)
+     A            QTY2N$         7A  O 21 38DSPATR(HI)
+     A            ITEMN$        30A  O 21 50DSPATR(HI)
+     A            CLRNM         30A  O 22 50DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process '
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA04                   SFL
+     A            RECNO@         2N 0O  7  2DSPATR(HI)
+     A            SEQNO@         2N 0O  7  5DSPATR(HI)
+     A            ITEM@         19A  O  7  8DSPATR(HI)
+     A            QTY1@          7Y 0O  7 28DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            QTY2@          4Y 0O  7 38DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            UNT1@          7Y 2O  7 44DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            UNT2@          7Y 3O  7 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            AMT@          11Y 2O  7 64DSPATR(HI)
+     A                                      EDTCDE(2)
+     A            STS@           1A  O  7 79DSPATR(HI)
+     A          R SCRCT04                   SFLCTL(SCRDA04)
+     A                                      SFLSIZ(9990)
+     A                                      SFLPAG(0009)
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A            GRDAT$        12Y 2O  4 64DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ,   .  ')
+     A                                  5  2'Rc Sq<---- Prod.Code ----><-- Quan-
+     A                                      tity --><--- Unit Cost --->      Co-
+     A                                      st      S'
+     A                                  6  2'No No Cl Mat Color Wgt Wd     #1  -
+     A                                          #2      #1        #2         Am-
+     A                                      ount    T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  4 52'Grand Total'
+     A          R SCRN10
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(10)
+     A                                      CF24(24 'END OF JOB(NO REFER P.O.)')
+     A                                 16  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 17 10'Enter'
+     A                                      DSPATR(HI)
+     A                                 17 17'Record No.'
+     A            RCN#10         2Y 0B 17 40EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 18 10'Refer'
+     A                                      DSPATR(HI)
+     A                                 18 17'P.O. No./Seq'
+     A            ORDNO#         6Y 0B 18 31EDTCDE(4)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 18 38'/'
+     A            SEQNO#         2Y 0B 18 40EDTCDE(4)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 11'F24'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job (Not Refer Purchase O-
+     A                                      rder)'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN11
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF12(12 'RETURN')
+     A                                 19 17'Item Code'
+     A            ITEM$         19A  O 19 30DSPATR(HI)
+     A            ITEMN$        30A  O 19 50DSPATR(HI)
+     A                                 20 17'PO. Before Bal Qty#1 '
+     A            QT1BF$         7Y 0O 20 40DSPATR(HI)
+     A                                      EDTCDE(K)
+     A                                 20 52'After Bal Qty#1'
+     A            QT1AF$         7Y 0O 20 70DSPATR(HI)
+     A                                      EDTCDE(K)
+     A                                 21 32'Qty#2'
+     A            QT2BF$         4Y 0O 21 44DSPATR(HI)
+     A                                      EDTCDE(K)
+     A                                 21 62'Qty#2'
+     A            QT2AF$         4Y 0O 21 74DSPATR(HI)
+     A                                      EDTCDE(K)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process '
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN12
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(21)
+     A                                      CF12(12 'RETURN')
+     A                                  4 56'Date'
+     A            DATE$          6Y 0O  4 72DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  5 12'Enter'
+     A                                      DSPATR(HI)
+     A                                  5 20'Vendor No.'
+     A            VEDNO#         4A  B  5 37DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            VEDNM$        30A  O  5 43DSPATR(HI)
+     A                                  6 20'Department Code'
+     A            DEP#           2A  B  6 39DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DEPNM$        30A  O  6 43DSPATR(HI)
+     A                                  7 20'Order Type'
+     A            ORDTP#         1A  B  7 40DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  7 43'(P-Phone,T-Telex,S-Salesman,L-Lett-
+     A                                      er)'
+     A                                  8 20'Payment Type'
+     A            PAYTP#         1A  B  8 40DSPATR(UL)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  8 43'(S-Cash Payment, C-Credit Payment)'
+     A                                  9 20'Credit Term'
+     A            CRETM#         3Y 0B  9 38EDTWRD('   ')
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DUEDT$         6Y 0O  9 43DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                 10 20'Contact Person'
+     A            CNTPS#         4A  B 10 37DSPATR(UL)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CNTNM$        35A  O 10 43DSPATR(HI)
+     A                                 11 20'Ship Date'
+     A            SHPDT#         6Y 0B 11 33EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 12 20'Serial No.'
+     A            SERNO#         8A  B 12 33DSPATR(UL)
+     A  68                                  DSPATR(RI)
+     A  68                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SERNM$        35A  O 12 43DSPATR(HI)
+     A                                 13 20'Warehouse'
+     A            WHCD#          3A  B 13 38DSPATR(UL)
+     A  69                                  DSPATR(RI)
+     A  69                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            WHNM$         35A  O 13 43DSPATR(HI)
+     A                                 14 20'Ship To Company'
+     A            SHPTO#         2A  B 14 39DSPATR(UL)
+     A  40                                  DSPATR(RI)
+     A  40                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SHPNME        35A  O 14 43DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Edit Input Data'
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRCNF1
+     A                                      OVERLAY
+     A                                      CLRL(4)
+     A                                      CF12(12 'RETURN')
+     A                                 21  2' '
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process'
+     A            CFM            1   I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRCNF2
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(3)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Cancel Receipt (Production) Vouc-
+     A                                      her No.'
+     A            CFM            1   I 23  2
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(1)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

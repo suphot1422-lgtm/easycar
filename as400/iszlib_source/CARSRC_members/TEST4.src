@@ -1,0 +1,85 @@
+     H            Y                                                       TEST4
+     FGSKGT1  UP  E           K        DISK
+     F*SKGMM96IF  E           K        DISK
+     F*SKGT164IF  E           K        DISK
+     F*           RGT1                              KRENAMERGT101
+     FBIKPT198IF  E           K        DISK
+     I            DS
+     I                                        1   7 ACCGT1
+     I                                        1   1 AGPGT1
+     I                                        2   2 ASGGT1
+     I                                        3   4 ATPGT1
+     I                                        5   7 ARNGT1
+     I            DS
+     I                                        1   6 PFXGT1
+     I                                        1   2 BNNGT1
+     I                                        3   4 DPPGT1
+     I            DS
+     I                                        1   60GT1DNO
+     I                                        1   20DNO1
+     I                                        3   60DNO2
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGT1    IFEQ 04
+     C           CMPGT1    ANDEQ'99'
+     C           BRNGT1    ANDEQ'00'
+     C           PRDGT1    ANDEQ12
+     C           DCDGT1    ANDEQ'405'
+     C           KPT1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KVNO@   5
+     C                     KFLD           KRCD@   3
+     C                     KFLD           KRNO@  15
+     C           KGT1      KLIST
+     C                     KFLD           YARGT1
+     C                     KFLD           CMPGT1
+     C                     KFLD           BRNGT1
+     C                     KFLD           PRDGT1
+     C                     KFLD           DCDGT1
+     C                     KFLD           GT1DNO
+     C                     KFLD           SEQGT1
+     C*
+     C                     MOVEL*BLANKS   KVNO@
+     C                     MOVEL*BLANKS   KRCD@
+     C                     MOVEL*BLANKS   KRNO@
+     C                     Z-ADDYARGT1    KYAR@
+     C                     MOVELCMPGT1    KCMP@
+     C                     MOVELRVCGT1    KVNO@
+     C                     MOVELRCDGT1    KRCD@
+     C                     MOVELRNOGT1    KRNO@
+     C           KPT1      CHAINRPT1                 5151
+     C           *IN51     IFEQ '0'                        <--+
+     C                     MOVE TWHPT1    TWHGT1  2           |
+     C                     ELSE                               |
+     C                     MOVEL'00'      TWHGT1              |
+     C                     END                             <--+
+     C           ACCGT1    COMP '911100 '                10
+     C  N10      ACCGT1    COMP '072100 '                10
+     C  N10      ACCGT1    COMP '912100 '                10
+     C           *IN10     IFEQ '1'                        <--+
+     C                     MOVELTWHGT1    BNNGT1              |
+     C                     END                             <--+
+     C*                    MOVELTWHGT1    BRNGT1
+     C*          SEQGT1    IFEQ 01                         <----+
+     C*                    Z-ADDDNOGT1    WDNO    60            |
+     C*                    Z-ADD12        DNO1                  |
+     C*                    Z-ADD1         DNO2                  |
+     C*          BEG       TAG                                  |
+     C*          KGT1      CHAINRGMM                 5151       |
+     C*          *IN51     IFEQ '0'                        <--+ |
+     C*                    ADD  1         DNO2                | |
+     C*                    GOTO BEG                           | |
+     C*                    END                             <--+ |
+     C*                    END                             <----+
+     C*                    Z-ADDGT1DNO    DNOGT1
+     C*          YARGT1    DSPLY
+     C*          CMPGT1    DSPLY
+     C*          PRDGT1    DSPLY
+     C*          PRDGT1    DSPLY
+     C*          DCDGT1    DSPLY
+     C*          DNOGT1    DSPLY
+     C*          SEQGT1    DSPLY
+     C                     UPDATRGT1
+     C                     END

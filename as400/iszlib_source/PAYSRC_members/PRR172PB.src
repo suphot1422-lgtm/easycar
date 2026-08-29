@@ -1,0 +1,118 @@
+     A*  LINE PER PAGE 88, SIZE 198(15), LINE PER INCH 8, EOP 80
+A                                           REF(PAYREF)
+A               R HDG1O                     SKIPB(1)
+A                                          1'PAYROLL'
+A                                         14'- PRR172'
+A*                NCMP1         40A       11
+A                                        177'Page'
+A                                        195PAGNBR EDTCDE(Z)
+A*                                          SPACEA(1)
+A*                NCMP2         40A       11
+A*                                        85'         ไ ๊    ไ็ ไ           '
+A               R HDG2O                     SPACEB(1)
+A                                          1'CMP.'
+A                 CMP#           2A        7
+A                 NCMP3         40A       11
+A                                         85'ฮๅฬฉๅยกๅฮรยภกฤฮใาผศยกฉๅยผๅห๐ลยก'
+A                                        177'Process Date'
+A                                        191DATE EDTCDE(Y)
+A               R HDG3O                     SPACEB(1)
+A                 NCMP4         40A       11
+A                 NDIV1         40A       11
+C                                           SPACEA(1)
+A                 NDIV2         40A       11
+C                                           SPACEA(1)
+A                                          1'ึๅฃๅ'
+A                 DIV#           1A        8
+A                 NDIV3         40A       11
+A                                        177'Time'
+A                                        191TIME
+A               R HDG4O                     SPACEB(1)
+A                 NDIV4         40A       11
+A                                          1'EMPLOYEE'
+A                                         68'COUPLE'
+A                                         75'TAX'
+A                                         79'<--- CHILD --->'
+A                                         95'<- HIRE ->'
+A                                        112'EMP'
+A                                        121'<-RESIGN->'
+A                                        137'<- PAY->'
+A                                        147'<------------   BANK   +
+A                                           ------------>WHO PAY'
+A               R HDG5O                     SPACEB(1)
+A                                          3'NO.'
+A                                         14'NAME/ADDRESS1-2'
+A                                         61'SEX STS WORK  SEP TOT STEP SCHOOL'
+A                                         95'TYPE  DATE  P.S TYPE O/F  TYPE'
+A                                        127'DATE  CAL T/M WITH'
+A                                        147'CODE'
+A                                        161'NAME'
+A                                        177'NO.'
+A                                        185'TAX'
+A                                        190'SHIFT GRP'
+A               R HDG6O                     SPACEB(1)
+A                                          1'--------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'--------------------'
+A                                        141'--------------------'
+A                                        161'--------------------'
+A                                        181'------------------'
+A               R ORG
+A                 ORG1O         40A       33
+A                                           SPACEA(1)
+A                 ORG2O         40A       33
+A                                           SPACEA(1)
+A                                          1'Organization Code'
+A                 ORGCD$        11A       20
+A                 ORG3O         40A       33
+A                                           SPACEA(1)
+A                 ORG4O         40A       33
+A               R DTL1O
+A                 TNM1O         50A        8
+A                 BNK1          20A      151
+A                                           SPACEA(1)
+A                 TNM2O         50A        8
+A                 BNK2          20A      151
+A                                           SPACEA(1)
+A                 MASEPN    R              1
+A                 TNM3O         50A        8
+A                 MASSEX    R             62
+A                 MASSSM    R             66
+A                 MASCPW    R             71
+A                 MASSPT    R             76
+A                 TTCHD          2  0     80
+A                 MASENC    R             85
+A                 MASECH    R             90
+A                 MASHTP    R             95
+A                 HIRDT$         6  0     98EDTWRD('  /  /  ')
+A                 MASPST    R            107
+A                 MASETP    R            113
+A                 MASOOF    R            117
+A                 MASRSN    R            121
+A                 RESDT$         6  0    124EDTWRD('  /  /  ')
+A                 MASECL    R            134
+A                 MASTIM    R            138
+A                 MASPTP    R            143
+A                 MASBKC    R            147
+A                 BNK3          20A      151
+A                 MASBKN    R            173
+A                 MASWPT    R            186
+A                 MASCRS    R            191
+A                 MASCRG    R            197
+A                                           SPACEA(1)
+A                 TNM4O         50A        8
+A                 BNK4          20A      151
+A               R DTL2O
+A                 ADR1O        100A        8
+A                                           SPACEA(1)
+A                 ADR2O        100A        8
+A                                           SPACEA(1)
+A                 ADR3O        100A        8
+A                                           SPACEA(1)
+A                 ADR4O        100A        8
+A               R TOT1O                     SPACEB(2)
+A                                          1'*** END OF REPORT'

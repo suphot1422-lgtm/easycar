@@ -1,0 +1,26 @@
+  RGM260C:  PGM       PARM(&STS &OBJNAME) /*  RGM260 CL   */
+            DCLF      FILE(CRM224S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+            CHGVAR    VAR(&CMP#)  VALUE('88')
+  BEGIN:    CHKOBJ    OBJ(RGM260) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RGM260    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRM22401)
+            IF        (&IN03 *EQ &TRUE)  GOTO FINAL
+            IF        COND(&CMP# = '88') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(RGM260)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&CMP# = '99') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(RGM261)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+  FINAL:    ENDPGM

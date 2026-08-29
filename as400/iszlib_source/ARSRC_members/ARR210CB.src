@@ -1,0 +1,137 @@
+  ARR210C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ARR210S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(ARR210)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR210   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ARR21001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&DOD#)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TDD#)
+            CHGDTAARA  DTAARA(*LDA (17 18))   VALUE(&DEP#)
+            CHGDTAARA  DTAARA(*LDA (19 25))   VALUE(&SCUS)
+            CHGDTAARA  DTAARA(*LDA (26 32))   VALUE(&ECUS)
+            CHGDTAARA  DTAARA(*LDA (33 35))   VALUE(&DCD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('BRNAM2 +
+                          *EQ ' || '"' || &BRN# || '"') KEYFLD(*FILE)
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+            GOTO      EXIT
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM2 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+            ENDDO
+                      ENDDO
+            /*  */
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('BRNAM2 +
+                          *EQ ' || '"' || &BRN# || '"') KEYFLD(*FILE)
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+            GOTO      EXIT
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM2 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+                      ENDDO
+            ENDDO
+      /*   */
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('BRNAM2 +
+                          *EQ ' || '"' || &BRN# || '"') KEYFLD(*FILE)
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+            GOTO      EXIT
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKAM2) SHARE(*YES)
+             OPNQRYF    FILE((BIKAM2)) OPTION(*INP) QRYSLT('CMPAM2 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM2 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+                      CALL      ARR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKAM2)
+                      DLTOVR  FILE(BIKAM2)
+                      ENDDO
+            ENDDO
+  EXIT:     ENDPGM

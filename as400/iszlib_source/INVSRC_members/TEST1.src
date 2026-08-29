@@ -1,0 +1,68 @@
+     H                                                                    TEST1
+     FBIKIT2  IP  E           K        DISK
+     FIM21113 UF  E           K        DISK                      A
+     I            DS
+     I                                        1   60IDTIT2
+     I                                        1   40IDTYM
+     I                                        1   20IDTYY
+     I                                        3   40IDTMM
+     I                                        5   60IDTDD
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           IDTYM     IFEQ 1311
+     C           KIM2      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C                     MOVELCMPIT2    KCMP
+     C                     MOVELBRNIT2    KBRN
+     C                     MOVELDCDIT2    KDCD
+     C                     Z-ADDDNOIT2    KDNO
+     C                     Z-ADDSEQIT2    KSEQ
+     C                     SETOF                     51
+     C           KIM2      CHAINRIM2                 5151
+     C                     MOVELSTSIT2    STSIM2
+     C                     MOVELCMPIT2    CMPIM2
+     C                     MOVELBRNIT2    BRNIM2
+     C                     MOVELITNIT2    ITNIM2
+     C                     MOVELCOLIT2    COLIM2
+     C                     MOVELSERIT2    SERIM2
+     C                     Z-ADDIDTIT2    IDTIM2
+     C                     MOVELMOVIT2    MOVIM2
+     C                     MOVELDCDIT2    DCDIM2
+     C                     Z-ADDDNOIT2    DNOIM2
+     C                     Z-ADDSEQIT2    SEQIM2
+     C                     MOVELDEPIT2    DEPIM2
+     C*                    MOVEL*BLANKS   NA1IM2
+     C*                    MOVEL*BLANKS   NA2IM2
+     C*                    MOVEL*BLANKS   TRAIM2
+     C                     MOVELDESIT2    DESIM2
+     C                     MOVELFWHIT2    FWHIM2
+     C                     MOVELTWHIT2    TWHIM2
+     C                     Z-ADDQT1IT2    QT1IM2
+     C                     Z-ADDQT2IT2    QT2IM2
+     C                     Z-ADDCT1IT2    CT1IM2
+     C                     Z-ADDCT2IT2    CT2IM2
+     C                     Z-ADDAT1IT2    AT1IM2
+     C                     Z-ADDAT2IT2    AT2IM2
+     C                     Z-ADDUC1IT2    UC1IM2
+     C                     Z-ADDUC2IT2    UC2IM2
+     C                     Z-ADDUP1IT2    UP1IM2
+     C                     Z-ADDUP2IT2    UP2IM2
+     C                     MOVELABBIT2    ABBIM2
+     C                     MOVELFURIT2    FURIM2
+     C                     MOVELRVDIT2    VNOIM2
+     C*                    MOVELORDIT2    RDNIM2
+     C*                    Z-ADD*ZEROS    RDTIM2
+     C*                    Z-ADD*ZEROS    RLTIM2
+     C*                    MOVEL'Y'       PRTIM2
+     C*                    MOVEL'SUPHOT  'USRIM2
+     C*                    MOVEL*BLANKS   WSTIM2
+     C*                    MOVEL'DSP01   'WSTIM2
+     C*                    MOVEL*BLANKS   FOMIM2
+     C   51                WRITERIM2
+     C                     END

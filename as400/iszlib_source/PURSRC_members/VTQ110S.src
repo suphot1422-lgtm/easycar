@@ -1,0 +1,102 @@
+     A*%%TS  SD  20230216  015121  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  20151023  005713  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Purchase Tax Invoice - V.-
+     A                                      A.T. '
+     A                                      DSPATR(RI)
+     A                                  1 73'VTQ110'
+     A                                      DSPATR(HI)
+     A          R SFL05                     SFL
+     A*%%TS  SD  20151022  010346  SUPHOT      REL-V5R2M0  5722-WDS
+     A            RRN05          4S 0H
+     A            VNO@           5A  H
+     A            RDV@           6Y 0O  7  2EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A            RNO@          15A  O  7 11DSPATR(HI)
+     A            VAT@           7Y 2O  7 47DSPATR(HI)
+     A                                      EDTWRD('  ,   .  ')
+     A            DCD@           3A  O  7 27DSPATR(HI)
+     A            DNO@           6S 0O  7 31DSPATR(HI)
+     A            DDT@           6Y 0O  7 38EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A            RNO$          13   O  7 57COLOR(BLU)
+     A            DCD$           3   O  7 71COLOR(BLU)
+     A            DNO$           6  0O  7 75EDTWRD('      ')
+     A                                      COLOR(BLU)
+     A          R CTL05                     SFLCTL(SFL05)
+     A*%%TS  SD  20151021  164653  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      SFLSIZ(0140)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            RRN            4S 0H      SFLRCDNBR
+     A                                  2  2'Company'
+     A                                  2 10'Code'
+     A            CMP#           2A  O  2 15DSPATR(HI)
+     A            CMPTNM        30A  O  2 18DSPATR(HI)
+     A                                  3 61'For Month Of'
+     A            RDV#           4Y 0O  3 75EDTWRD('  /  ')
+     A                                      DSPATR(HI)
+     A                                  4 65'Period'
+     A*           VTM#           1Y 0O  4 75DSPATR(HI)
+     A*                                     EDTCDE(1)
+     A                                  5  2'<---- Tax Invoice -----><-- Link F-
+     A                                      rom G/L -->         <---- Bill/Deli-
+     A                                      very ---->'
+     A                                  6  2'  Date       Number      Cod   No.-
+     A                                          Date    Vat Amt.    Number     -
+     A                                      Cod   No. '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A                                  3  2'Branch'
+     A                                  3  9'Code'
+     A            BRN#           2A  O  3 15DSPATR(HI)
+     A            BRNTNM        30A  O  3 18DSPATR(HI)
+     A                                  4  2'Department'
+     A            DEP#           2A  O  4 15DSPATR(HI)
+     A            DEPTNM        30A  O  4 18DSPATR(HI)
+     A          R HLP05
+     A*%%TS  SD  20230216  015121  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(03)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Inquiry Purchase Tax Invoice No.'
+     A                                 23 11'F03 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            INV#          15A  B 22 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R CLR005
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(18)
+     A                                  7  2' '

@@ -1,0 +1,53 @@
+     H DFTNAME(FNP251)
+     FGSKFM253  IP   E           K DISK
+     F                                     RENAME(RFM2:RFM21)
+     FGSKFM2    UF   E           K DISK
+     E**
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KFM2          KLIST
+     C                   KFLD                    FM2ORG            8
+     C                   KFLD                    FM2RCD            2
+     C                   KFLD                    FM2RLN            3 0
+     C                   MOVE      ORGFM2        FM2ORG
+     C                   MOVE      RCDFM2        FM2RCD
+     C                   Z-ADD     RLNFM2        FM2RLN
+     C                   SETOFF                                       99
+     C     KFM2          CHAIN     RFM2                               9999
+     C     CBGFM2        COMP      0                                      51
+     C     CATFM2        SUB       CBGFM2        CVAFM2
+     C     CVAFM2        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    CBGFM2        PCFM2
+     C   51              Z-ADD     0             PCFM2
+     C     PCFM2         COMP      0                                    52
+     C   52              Z-SUB     PCFM2         PCFM2
+     C*
+     C     PCFM2         IFNE      0
+     C     CVAFM2        COMP      0                                    53
+     C     PCFM2         COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            PCFM2
+     C                   END
+     C*
+     C     YBGFM2        COMP      0                                      51
+     C     YATFM2        SUB       YBGFM2        YVAFM2
+     C     YVAFM2        MULT      100           VAR
+     C  N51VAR           DIV(H)    YBGFM2        YPCFM2
+     C   51              Z-ADD     0             YPCFM2
+     C     YPCFM2        COMP      0                                    52
+     C   52              Z-SUB     YPCFM2        YPCFM2
+     C*
+     C     YPCFM2        IFNE      0
+     C     YVAFM2        COMP      0                                    53
+     C     YPCFM2        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            YPCFM2
+     C                   END
+     C*
+     C*
+     C  N99              UPDATE    RFM2

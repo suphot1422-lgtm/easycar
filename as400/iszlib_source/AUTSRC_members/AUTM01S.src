@@ -1,0 +1,230 @@
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R ACPCFM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(*END)
+     A                                      CF08(08 'DELETE')
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Inputs'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R ACPSYS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(07)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                 20  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 21  2'System...'
+     A            SYS#      R        B 21 13REFFLD(SYSAUT GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A                                 22 49'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 55'Return To Display Data'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R ACPNAM
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(06)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                 21  2'System...'
+     A            SYS#      R        O 21 13REFFLD(SYSAUT GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 21 18'Name...'
+     A            SNM#      R        B 21 27REFFLD(SNMAUT GMKKREF)
+     A N61                                  DSPATR(HI)
+     A  61                                  DSPATR(RI)
+     A                                      CHECK(LC)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A                                 22 49'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 55'Return To Display Data'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRSYS                    SFL
+     A            OPT            1A  B  4  4DSPATR(CS)
+     A            SYS@      R        O  4 11REFFLD(SYSAUT GMKKREF)
+     A                                      DSPATR(HI)
+     A            SYSNM@    R        O  4 18REFFLD(SNMAUT GMKKREF)
+     A                                      DSPATR(HI)
+     A          R CTLSYS                    SFLCTL(SCRSYS)
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      CF03(03 'EXIT')
+     A                                      CF06(06 'EDIT')
+     A                                      CF08(08 'DELETE')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain System For Bicarsa '
+     A                                      DSPATR(RI)
+     A                                  1 74'AUTM01'
+     A                                      DSPATR(HI)
+     A                                  2  2'Company...'
+     A            CMP@      R        O  2 14REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 18'Name...'
+     A            CMPNM@    R        O  2 27REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  3  2'Option  System             System -
+     A                                       Name                              -
+     A                                               '
+     A                                      DSPATR(UL)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(07)
+     A                                 20  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 21  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 21  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 47'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 52'End Of Job'
+     A                                 22 12'F6 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Add / Change System'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 12'F8 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Delete System In Bicarsa'
+     A                                 21 17'Add / Change Program'
+     A          R SCRRCD                    SFL
+     A            RCN@           3Y 0O  5  3DSPATR(HI)
+     A            PGM@      R        O  5 11REFFLD(PGMAUT GMKKREF)
+     A                                      DSPATR(HI)
+     A            PNM@      R        O  5 27REFFLD(PNMAUT GMKKREF)
+     A                                      DSPATR(HI)
+     A          R SCRCTL                    SFLCTL(SCRRCD)
+     A                                      SFLSIZ(9999)
+     A                                      SFLPAG(0015)
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain System For Bicarsa '
+     A                                      DSPATR(RI)
+     A                                  1 74'AUTM01'
+     A                                      DSPATR(HI)
+     A            SFREC#         3S 0H      SFLRCDNBR
+     A                                  2  2'Company...'
+     A            CMP@      R        O  2 14REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 18'Name...'
+     A            CMPNM@    R        O  2 27REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  3  2'System....'
+     A            SYS#           3A  O  3 13DSPATR(HI)
+     A                                  3 18'Name...'
+     A            SNM#          50A  O  3 27DSPATR(HI)
+     A                                  4  2' Rcn.     Program               Pr-
+     A                                      ogram  Name                        -
+     A                                               '
+     A                                      DSPATR(UL)
+     A          R ACPPGM
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(07)
+     A                                      CF03(03 'EXIT')
+     A                                      CF08(08 'DELETE')
+     A                                      CF12(12 'RETURN')
+     A                                 20  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A            RCN#           3Y 0B 21  3
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A            PGM#      R        B 21 10REFFLD(PGMAUT GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A            PNM#      R        B 21 25REFFLD(PNMAUT GMKKREF)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      CHECK(LC)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 52'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 58'Return To System'
+     A                                 23 30'F8 -'
+     A                                      DSPATR(HI)
+     A                                 23 35'Delete Program'
+     A          R CL0419
+     A                                      OVERLAY
+     A                                      CLRL(16)
+     A                                  4  2' '

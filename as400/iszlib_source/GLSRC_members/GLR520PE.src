@@ -1,0 +1,160 @@
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- Glr520'
+     A            ENMORG        35A       80
+     A                                   164'Page'
+     A                                   181PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    73'Listing Summary Asset Depreciation+
+     A                                        Status By Type '
+     A                                   164'Proc.Date'
+     A                                   177DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    85'A s   D a t e '
+     A            FDMY#          6  0    101EDTCDE(Y)
+     A                                   164'Time'
+     A                                   177TIME
+     A          R HDG41                     SPACEB(1)
+     A                                     1'Company Code'
+     A            CMPAS1    R             16
+     A            ENMORG        35A       20
+     A*                                   61'Branch Code'
+     A*           BRNAS1    R             74
+     A*           BRNENM        40        78
+     A                                   119'Asset Type'
+     A            AST#           2       131
+     A            ASTENM        40       135
+     A          R HDG51                     SPACEB(2)
+     A                                     1'+-------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---+'
+     A          R HDG61                     SPACEB(1)
+     A                                     1'| Br     Account'
+     A                                    60'|'
+     A                                    76'|       Cost     |'
+     A                                    99'| B/f Accumulate |   B/f Asset'
+     A                                   133'| Current Period | B/L Accumulate'
+     A                                   167'|   B/L Asset    |'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'| Cd      Code  '
+     A                                    28'Description'
+     A                                    60'|'
+     A                                    76'|      Amount    |  %'
+     A                                    99'|   Depreciate   |     Value  '
+     A                                   133'|   Depreciate   |   Depreciate  '
+     A                                   167'|     Value      |'
+     A          R HDG81                     SPACEB(1)
+     A                                     1'|------------------------'
+     A                                    26'--------------------'
+     A                                    46'--------------+-----'
+     A                                    66'----------+---------'
+     A                                    86'-------+-----+--'
+     A                                   102'--------------+-----'
+     A                                   122'-----------+--------'
+     A                                   142'--------+-----------'
+     A                                   162'-----+--------------'
+     A                                   182'--+'
+     A          R DTL11                     SPACEB(1)
+     A                                     1'|    |'
+     A                                    46'              |     '
+     A                                    66'          |         '
+     A                                    86'       |     |  '
+     A                                   102'              |     '
+     A                                   122'           |        '
+     A                                   142'        |           '
+     A                                   162'     |              '
+     A                                   182'  |'
+     A          R DTL21                     SPACEB(0)
+     A            BRNCDE         2A        3
+     A            ACCODE        10A        8
+     A            AC1ENM        38A       18
+     A            TREC           5  0     62EDTCDE(2)
+     A                                    69'ฮๅฬกๅฮ'
+     A            TO1CST        11  2     78EDTCDE(2)
+     A            WPC            3  0     95EDTCDE(Z)
+     A            TO1BFD        11  2    101EDTCDE(2)
+     A            TO1BFA        11  2    118EDTCDE(2)
+     A            TO1TAT        11  2    135EDTCDE(2)
+     A            TO1BLD        11  2    152EDTCDE(2)
+     A            TO1BLA        11  2    169EDTCDE(2)
+     A          R TOT11                     SPACEB(1)
+     A                                     1'|========================'
+     A                                    26'===================='
+     A                                    46'==============+====='
+     A                                    66'==========+========='
+     A                                    86'=======+=====+=='
+     A                                   102'==============+====='
+     A                                   122'===========+========'
+     A                                   142'========+==========='
+     A                                   162'=====+=============='
+     A                                   182'==+'
+     A          R TOT21                     SPACEB(1)
+     A            TO2CST        11  2     78EDTCDE(2)
+     A            TO2BFD        11  2    101EDTCDE(2)
+     A            TO2BFA        11  2    118EDTCDE(2)
+     A            TO2TAT        11  2    135EDTCDE(2)
+     A            TO2BLD        11  2    152EDTCDE(2)
+     A            TO2BLA        11  2    169EDTCDE(2)
+     A                                     1'|'
+     A                                    66'          |         '
+     A                                    86'       |     |  '
+     A                                   102'              |     '
+     A                                   122'           |        '
+     A                                   142'        |           '
+     A                                   162'     |              '
+     A                                   182'  |'
+     A          R TOT31                     SPACEB(1)
+     A                                     1'|====+==================='
+     A                                    26'===================='
+     A                                    46'===================='
+     A                                    66'==========+========='
+     A                                    86'=======+=====+=='
+     A                                   102'==============+====='
+     A                                   122'===========+========'
+     A                                   142'========+==========='
+     A                                   162'=====+=============='
+     A                                   182'==+'
+     A          R TOT51                     SPACEB(1)
+     A            TOTREC         5  0     62EDTCDE(2)
+     A                                    69'ฮๅฬกๅฮ'
+     A            TOTCST        11  2     78EDTCDE(2)
+     A            TOTBFD        11  2    101EDTCDE(2)
+     A            TOTBFA        11  2    118EDTCDE(2)
+     A            TOTTAT        11  2    135EDTCDE(2)
+     A            TOTBLD        11  2    152EDTCDE(2)
+     A            TOTBLA        11  2    169EDTCDE(2)
+     A                                     1'|'
+     A                                    46'              |     '
+     A                                    66'          |         '
+     A                                    86'       |     |  '
+     A                                   102'              |     '
+     A                                   122'           |        '
+     A                                   142'        |           '
+     A                                   162'     |              '
+     A                                   182'  |'
+     A          R TOT61                     SPACEB(1)
+     A                                     1'|====+==================='
+     A                                    26'===================='
+     A                                    46'==============+====='
+     A                                    66'==========+========='
+     A                                    86'=======+=====+=='
+     A                                   102'==============+====='
+     A                                   122'===========+========'
+     A                                   142'========+==========='
+     A                                   162'=====+=============='
+     A                                   182'==+'
+     A          R TOTLR1                    SPACEB(2)
+     A                                     1'*** END OF REPORT'

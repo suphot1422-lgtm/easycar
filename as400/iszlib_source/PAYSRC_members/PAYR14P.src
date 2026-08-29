@@ -1,0 +1,46 @@
+     A*%%***********************************************************************
+     A*%%TS  RD  20060829  160616  IASACC      REL-V5R3M0  5722-WDS
+     A*%%FI+10660100000000000000000000000000000000000000000000000000
+     A*%%FI       0000000000000000000000000000000000000000000000000
+     A*%%***********************************************************************
+     A*  LINE PER PAGE 44, SIZE 84(16.7), LINE PER INCH 8, EOP 40
+     A                                      REF(PAYREF)
+     A          R HDR
+     A*%%***********************************************************************
+     A*%%RI 00000
+     A*%%FS 001
+     A*%%***********************************************************************
+     A                                      SKIPB(4)
+     A            SQNO           6  0O    66EDTWRD('      ')
+     A                                      SPACEA(3)
+     A*           NCMP3@        35A  O     8
+     A            NACT#         15A  O    61
+     A                                      SPACEA(3)
+     A            CAD3@         80A  O     4
+     A                                      SPACEA(2)
+     A            TNM3@         35A  O     4
+     A                                      SKIPB(21)
+     A            CDNECI        13A  O    61
+     A                                      SPACEA(2)
+     A            NAD3@         50A  O     4
+     A                                      SPACEA(3)
+     A                                    21'X'
+     A                                      SPACEA(0)
+     A            TDAT@          6  0O    42EDTWRD('  /  /  ')
+     A                                      SKIPB(31)
+     A            SALAMT        10  2O    50EDTWRD('  ,   ,   .  ')
+     A            SALTAL         9  2O    63EDTWRD(' ,   ,   .  ')
+     A                                      SPACEA(3)
+     A            NETAMT        10  2O    50EDTWRD('  ,   ,   .  ')
+     A                                      SKIPB(50)
+     A            TTNET         11  2O    61EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A            TNM#3         65A       22
+     A                                      SPACEA(3)
+     A            TTNET1        11  2O    19EDTWRD('   ,   ,   .  ')
+     A*                                     SPACEB(1)
+     A            NBANK         10A  O    41
+     A            CDNEC1        13A  O    57
+     A                                      SPACEA(3)
+     A                                     1'X'
+     A                                      SPACEB(1)

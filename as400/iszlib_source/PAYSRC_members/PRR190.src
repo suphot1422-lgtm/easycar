@@ -1,0 +1,212 @@
+     H DFTNAME(PRR190)
+     FPAYIT201  IP   E           K DISK
+     FPAYORG    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPAYMAS24  IF   E           K DISK
+     FPAYTAB    UF   E           K DISK
+     FPRR190P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  YAR#                   3      6  0
+     D  BRN#                   7      7
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D                 DS
+     D  WYMD                   1      4  0
+     D  WYYY                   1      2  0
+     D  WYMM                   3      4  0
+     D*
+     D  WDMY                   5      8  0
+     D  WDMM                   5      6  0
+     D  WDYY                   7      8  0
+     I*
+     IRPIT2         01
+     I                                          IT2CMP        L4
+     I                                          IT2DCD        L3
+     I                                          IT2DNO        L2
+     I                                          IT2SEQ        L1
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C     KMAS24        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              1
+     C                   KFLD                    KEPN              6 0
+     C*
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C*
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     IT2IDT        WYMD
+     C                   MOVEL     WYYY          WDYY
+     C                   MOVEL     WYMM          WDMM
+     C     YAR#          IFNE      WDMY
+     C                   GOTO      EXTPGM
+     C                   END
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C                   MOVE      BRNSBN        SBNBRN            1
+     C     IT2DIV        COMP      SBNBRN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     IT2DIV
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     *INL4         IFEQ      '1'
+     C     *IN43         OREQ      '0'
+     C     *IN81         OREQ      '1'
+     C                   MOVEL     *BLANKS       CMPTNM
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVEL     IT2CMP        KOCMP
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        CMPTNM
+     C*                                                       |
+     C                   WRITE     THDR
+     C                   SETON                                        43
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C*** Receive Date
+     C*
+     C     IT2IDT        IFNE      IDTIT2
+     C                   Z-ADD     IT2IDT        IDTIT2            6 0
+     C                   MOVE      IT2IDT        YMD
+     C                   MOVE      YDD           DDD
+     C                   MOVE      YMM           DMM
+     C                   MOVE      YYY           DYY
+     C                   MOVE      DMY           SHPDTE
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        SHPDTE
+     C                   END
+     C*
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     IT2CMP        KCMP
+     C                   MOVEL     IT2TBN        KDIV
+     C                   Z-ADD     IT2EPN        KEPN
+     C                   MOVEL     *BLANKS       EPNTNM
+     C                   CLEAR                   RPMAS
+     C     KMAS24        CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     MASPRE        PRE#              1
+     C                   EXSR      DSPPRE
+     C     PRENM@        CAT       MASFNM:2      EPNTNM
+     C     EPNTNM        CAT       MASLNM:2      EPNTNM
+     C                   END
+     C*
+     C                   MOVEL     *BLANKS       DIVTNM
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVEL     IT2CMP        KOCMP
+     C                   MOVEL     IT2DIV        KODIV
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        DIVTNM
+     C*
+     C                   MOVEL     *BLANKS       DEPTNM
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVEL     IT2CMP        KOCMP
+     C                   MOVEL     IT2DIV        KODIV
+     C                   MOVEL     IT2DEP        KODPT
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        DEPTNM
+     C*
+     C                   MOVEL     *BLANKS       TBNTNM
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVEL     IT2CMP        KOCMP
+     C                   MOVEL     IT2TBN        KODIV
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        TBNTNM
+     C*
+     C                   MOVEL     *BLANKS       TDPTNM
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVEL     IT2CMP        KOCMP
+     C                   MOVEL     IT2TBN        KODIV
+     C                   MOVEL     IT2TDP        KODPT
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        TDPTNM
+     C*
+     C     *INL2         IFEQ      '1'
+     C                   WRITE     TDTL
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        SHPDTE
+     C                   WRITE     TDTL
+     C                   ENDIF
+     C                   ADD       1             TNUM
+     C                   SETON                                        44
+     C     EXTPGM        TAG
+     C*
+     CLR 44              WRITE     TTOT2
+     CLR 44              WRITE     TEND
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            4
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PRE'         KCID
+     C                   MOVEL     MASPRE        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C  N51              UPDATE    RPTAB
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TABTNM        PRENM@
+     C                   ENDIF
+     C                   ENDSR

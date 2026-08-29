@@ -1,0 +1,30 @@
+     H                                                                    TEST8
+     FBIKYM1  UP  E           K        DISK
+     FBIKPT164IF  E           K        DISK
+     C************
+     C*          *        CHECK ERROR
+     C************
+     C           DCDYM1    IFEQ '602'                      <--+
+     C           KPT1      KLIST
+     C                     KFLD           YAR     20
+     C                     KFLD           CMP     2
+     C                     KFLD           BRN     2
+     C                     KFLD           VNO     5
+     C                     KFLD           RCD     3
+     C                     KFLD           RNO    15
+     C*
+     C                     Z-ADDYARYM1    YAR
+     C                     MOVELCMPYM1    CMP
+     C                     MOVELBRNYM1    BRN
+     C                     MOVELVNOYM1    VNO
+     C                     MOVELDCDYM1    RCD
+     C                     MOVELDNOYM1    RNO
+     C                     SETOF                     51
+     C           KPT1      CHAINRPT1                 51
+     C           *IN51     IFEQ '0'                        <--+
+     C                     Z-ADDDODPT1    INVYM1              |
+     C                     ELSE                              *+
+     C                     Z-ADDIDTYM1    INVYM1              |
+     C                     END                             <--+
+     C                     UPDATRYM1
+     C                     END

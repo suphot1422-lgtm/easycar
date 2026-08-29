@@ -1,0 +1,147 @@
+     H DFTNAME(FNP258)
+     F*SKFM901IP  E           K        DISK
+     FGSKFM953  IP   E           K DISK
+     F                                     RENAME(RFM9:RFM91)
+     FGSKFM902  IF   E           K DISK
+     F                                     RENAME(RFM9:RFM92)
+     FGSKFM9    UF   E           K DISK
+     I*
+     IRFM91         01
+     I                                          ORGFM9        L2
+     I                                          RCDFM9        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      ORGFM9        FM9ORG            8
+     C                   MOVE      RCDFM9        FM9RCD            2
+     C*
+     C     KFM92         KLIST
+     C                   KFLD                    ORGFM9
+     C                   KFLD                    RCDFM9
+     C                   KFLD                    FM9RLN            3 0
+     C                   Z-ADD     0             FM9RLN
+     C     KFM92         SETLL     RFM92
+     C                   END
+     C***
+     C     FM9RLN        IFLE      RLNFM9
+     C                   Z-ADD     RLNFM9        FM9RNN            3 0
+     C                   Z-ADD     CATFM9        FM9CAT           12 2
+     C                   Z-ADD     CLPFM9        FM9CLP           12 2
+     C                   Z-ADD     CBGFM9        FM9CBG           12 2
+     C                   Z-ADD     VARFM9        FM9VAR           12 2
+     C                   Z-ADD     VBGFM9        FM9VBG           12 2
+     C*
+     C                   Z-ADD     *ZEROS        FM91CA           12 2
+     C                   Z-ADD     *ZEROS        FM91CL           12 2
+     C                   Z-ADD     *ZEROS        FM91CB           12 2
+     C                   Z-ADD     *ZEROS        FM91VA           12 2
+     C                   Z-ADD     *ZEROS        FM91VB           12 2
+     C*
+     C                   SETOFF                                       70
+     C                   READ      RFM92                                  70
+     C   70              GOTO      END10
+     C     FM9ORG        COMP      ORGFM9                                 70
+     C   70FM9RCD        COMP      RCDFM9                                 70
+     C  N70              Z-ADD     0             FM9RLN
+     C  N70              GOTO      END10
+     C*
+     C                   Z-ADD     RLNFM9        FM9RLN
+     C*
+     C                   Z-ADD     CATFM9        FM91CA
+     C                   Z-ADD     CLPFM9        FM91CL
+     C                   Z-ADD     CBGFM9        FM91CB
+     C                   Z-ADD     VARFM9        FM91VA
+     C                   Z-ADD     VBGFM9        FM91VB
+     C*
+     C                   Z-ADD     FM9RNN        RLNFM9
+     C                   Z-ADD     FM9CAT        CATFM9
+     C                   Z-ADD     FM9CLP        CLPFM9
+     C                   Z-ADD     FM9CBG        CBGFM9
+     C                   Z-ADD     FM9VAR        VARFM9
+     C                   Z-ADD     FM9VBG        VBGFM9
+     C     END10         TAG
+     C                   END
+     C***
+     C     FM91CA        COMP      0                                      51
+     C     CATFM9        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM91CA        FM9CPC            5 2
+     C   51              Z-ADD     0             FM9CPC
+     C*
+     C     FM9CPC        IFNE      0
+     C     CATFM9        COMP      0                                    53
+     C     FM9CPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM9CPC
+     C                   END
+     C*
+     C     FM91CL        COMP      0                                      51
+     C     CLPFM9        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM91CL        FM9CLC            5 2
+     C   51              Z-ADD     0             FM9CLC
+     C*
+     C     FM9CLC        IFNE      0
+     C     CLPFM9        COMP      0                                    53
+     C     FM9CLC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM9CLC
+     C                   END
+     C*
+     C     FM91CB        COMP      0                                      51
+     C     CBGFM9        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM91CB        FM9CPB            5 2
+     C   51              Z-ADD     0             FM9CPB
+     C*
+     C     FM9CPB        IFNE      0
+     C     CBGFM9        COMP      0                                    53
+     C     FM9CPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM9CPB
+     C                   END
+     C*
+     C     FM91VA        COMP      0                                      51
+     C     VARFM9        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM91VA        FM9PVR            5 2
+     C   51              Z-ADD     0             FM9PVR
+     C*
+     C     FM9PVR        IFNE      0
+     C     VARFM9        COMP      0                                    53
+     C     FM9PVR        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM9PVR
+     C                   END
+     C*
+     C     FM91VB        COMP      0                                      51
+     C     VBGFM9        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM91VB        FM9VPB            5 2
+     C   51              Z-ADD     0             FM9VPB
+     C*
+     C     FM9VPB        IFNE      0
+     C     VBGFM9        COMP      0                                    53
+     C     FM9VPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM9VPB
+     C                   END
+     C***
+     C     KFM9          KLIST
+     C                   KFLD                    ORGFM9
+     C                   KFLD                    RCDFM9
+     C                   KFLD                    RLNFM9
+     C                   SETOFF                                       51
+     C     KFM9          CHAIN     RFM9                               51
+     C                   Z-ADD     FM9CPC        CPCFM9
+     C                   Z-ADD     FM9CLC        CLCFM9
+     C                   Z-ADD     FM9CPB        CPBFM9
+     C                   Z-ADD     FM9PVR        PVRFM9
+     C                   Z-ADD     FM9VPB        VPBFM9
+     C  N51              UPDATE    RFM9

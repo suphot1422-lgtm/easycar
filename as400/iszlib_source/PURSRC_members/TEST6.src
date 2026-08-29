@@ -1,0 +1,347 @@
+     H                                                                    TEST6
+     FBIKRT1  IP  E           K        DISK
+     FBIKYM1  IF  E           K        DISK
+     FBIKCDE  IF  E           K        DISK
+     FBIKNB101UF  E           K        DISK
+     FGSKGT1  UF  E           K        DISK                      A
+     FGSKGMM  UF  E           K        DISK                      A
+     E**
+     E                    NB1        12  6 0
+     I**
+     I           SDS
+     I                                     *PROGRAM PGM
+     I           UDS
+     I                                        1  10 USERID
+     I                                       11  160DATE
+     I                                       21  260IDMY
+     I                                       27  29 BNK
+     I                                       30  37 NTE
+     I*
+     I            DS
+     I                                        1   4 ACCYM1
+     I                                        1   2 CMPYM1
+     I                                        3   4 DEPYM1
+     I*
+     I            DS
+     I                                        1   60YMD
+     I                                        1   20Y1
+     I                                        3   40M1
+     I                                        5   60D1
+     I*
+     I                                        7  120DMY
+     I                                        7   80DD
+     I                                        9  100MM
+     I                                       11  120YY
+     I            DS
+     I                                        1   7 ACCGT8
+     I                                        1   1 AGPGT8
+     I                                        2   2 ASGGT8
+     I                                        3   4 ATPGT8
+     I                                        5   7 ARNGT8
+     I            DS
+     I                                        1   7 ACCGT9
+     I                                        1   1 AGPGT9
+     I                                        2   2 ASGGT9
+     I                                        3   4 ATPGT9
+     I                                        5   7 ARNGT9
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     I            DS
+     I                                        1  72 NB1
+     I                                        1   60N01NB1
+     I                                        7  120N02NB1
+     I                                       13  180N03NB1
+     I                                       19  240N04NB1
+     I                                       25  300N05NB1
+     I                                       31  360N06NB1
+     I                                       37  420N07NB1
+     I                                       43  480N08NB1
+     I                                       49  540N09NB1
+     I                                       55  600N10NB1
+     I                                       61  660N11NB1
+     I                                       67  720N12NB1
+     C************
+     C*          *        CHECK ERROR
+     C************
+     C           DCDRT1    IFNE '175'                      <--+
+     C                     GOTO EXIT                          |
+     C                     END                             <--+
+     C           BAKRT1    IFEQ 'CBR'                      <--+
+     C                     GOTO EXIT                          |
+     C                     END                             <--+
+     C           KYM1      KLIST
+     C                     KFLD           YAR     20
+     C                     KFLD           CMP     2
+     C                     KFLD           BRN     2
+     C                     KFLD           VNO     5
+     C                     KFLD           DCD     3
+     C                     KFLD           DNO    15
+     C                     KFLD           SEQ     30
+     C           KGT1      KLIST
+     C                     KFLD           YAR1    20
+     C                     KFLD           CMP1    2
+     C                     KFLD           BRN1    2
+     C                     KFLD           PRD1    20
+     C                     KFLD           DCD1    3
+     C                     KFLD           DNO1    60
+     C                     KFLD           SEQ1    20
+     C           KRCDE     KLIST
+     C                     KFLD           CID1    2
+     C                     KFLD           CNO1    5
+     C           KNB1      KLIST
+     C                     KFLD           KYAR2   20
+     C                     KFLD           KCMP2   2
+     C                     KFLD           KBRN2   2
+     C                     KFLD           KDCD2   3
+     C*
+     C                     MOVEL*BLANKS   DCD
+     C                     MOVEL*BLANKS   DNO
+     C                     Z-ADD*ZEROS    SEQ
+     C                     Z-ADDYARRT1    YAR
+     C                     MOVELCMPRT1    CMP
+     C                     MOVELBRNRT1    BRN
+     C                     MOVELVNORT1    VNO
+     C                     MOVELDCDRT1    DCD
+     C                     MOVELDNORT1    DNO
+     C                     Z-ADDSEQRT1    SEQ
+     C                     SETOF                     51
+     C           KYM1      CHAINRYM1                 51
+     C           *IN51     IFEQ '0'                        <--+
+     C                     Z-ADDCDTYM1    YMD                 |
+     C                     ELSE                               |
+     C                     Z-ADDIDTRT1    YMD                 |
+     C                     END                             <--+
+     C*
+     C                     MOVEL*BLANKS   ACCGT8
+     C                     MOVEL*BLANKS   ACCGT8
+     C                     MOVEL*BLANKS   CID1
+     C                     MOVEL*BLANKS   CNO1
+     C                     MOVE 'BK'      CID1
+     C                     MOVELBAKRT1    CNO1
+     C           KRCDE     CHAINRCDE                 62
+     C           *IN62     IFEQ '0'                        <-+
+     C                     MOVE VA1CDE    CDEVA1  6          |
+     C                     MOVELCDEVA1    GT1ACC  60         |
+     C                     MOVELGT1ACC    ACCGT8             |
+     C                     MOVE VA2CDE    CDEVA2  6          |
+     C                     MOVELCDEVA2    GT2ACC  60         |
+     C                     MOVELGT2ACC    ACCGT9             |
+     C                     END                             <-+
+     C*
+     C                     EXSR GENVOU
+     C                     EXSR AD1GT1
+     C                     EXSR AD2GT1
+     C                     EXSR AD1GMM
+     C                     EXSR AD2GMM
+     C*
+     C           EXIT      TAG
+     C**********
+     C* GENVOU * Generate Voucher No
+     C**********
+     C           GENVOU    BEGSR
+     C*
+     C*** Chain Purchasing Order No. In Bikcde File ***
+     C                     Z-ADD*ZEROS    WDNO    60
+     C                     Z-ADDY1        KYAR2
+     C                     MOVELCMPRT1    KCMP2
+     C                     MOVELBRNRT1    KBRN2
+     C                     MOVEL'990'     KDCD2
+     C           KNB1      CHAINRNB1                 5151
+     C           *IN51     IFEQ '1'                        <----+
+     C                     Z-ADD999999    WDNO                  |
+     C                     ELSE                                 |
+     C                     Z-ADDM1        WI      20            |
+     C                     Z-ADDNB1,WI    WDNO                  |
+     C           WDNO      ADD  1         WDNO                  |
+     C                     Z-ADDWDNO      NB1,WI                |
+     C                     UPDATRNB1                            |
+     C                     ENDIF                           <----+
+     C                     ENDSR
+     C**********
+     C* AD1GT1 * Generate Voucher No
+     C**********
+     C           AD1GT1    BEGSR
+     C*
+     C                     Z-ADDY1        YAR1
+     C                     MOVELCMPRT1    CMP1
+     C                     MOVELBRNRT1    BRN1
+     C                     Z-ADDM1        PRD1
+     C                     MOVEL'990'     DCD1
+     C                     Z-ADDWDNO      DNO1
+     C                     Z-ADD1         SEQ1
+     C                     SETOF                     51
+     C           KGT1      CHAINRGT1                 51
+     C                     Z-ADDY1        YARGT1
+     C                     MOVELCMPRT1    CMPGT1
+     C                     MOVELBRNRT1    BRNGT1
+     C                     Z-ADDM1        PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     MOVELWDNO      DNOGT1
+     C                     Z-ADD1         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C*                    MOVEL          NARGT1
+     C                     MOVELVNORT1    RVCGT1
+     C                     MOVEL'176'     RCDGT1
+     C                     MOVELDNORT1    RNOGT1
+     C                     Z-ADDSEQRT1    RSQGT1
+     C                     Z-ADDIDTRT1    RDTGT1
+     C                     MOVELAGPGT8    AGPGT1
+     C                     MOVELASGGT8    ASGGT1
+     C                     MOVELATPGT8    ATPGT1
+     C                     MOVELARNGT8    ARNGT1
+     C                     MOVELYMD       DDTGT1
+     C                     MOVEL'0000'    PFXGT1
+     C                     MOVEL'D'       DCRGT1
+     C                     Z-ADDAMTRT1    AMTGT1
+     C                     MOVELNOTRT1    CHQGT1
+     C                     Z-ADD*ZEROS    BNOGT1
+     C                     MOVEL'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVELUSERID    USRGT1
+     C                     Z-ADD999999    UDTGT1
+     C                     TIME           TIMGT1
+     C  N51                UPDATRGT1
+     C   51                WRITERGT1
+     C                     ENDSR
+     C**********
+     C* AD2GT1 * Generate Voucher No
+     C**********
+     C           AD2GT1    BEGSR
+     C*
+     C                     Z-ADDY1        YAR1
+     C                     MOVELCMPRT1    CMP1
+     C                     MOVELBRNRT1    BRN1
+     C                     Z-ADDM1        PRD1
+     C                     MOVEL'990'     DCD1
+     C                     Z-ADDWDNO      DNO1
+     C                     Z-ADD2         SEQ1
+     C                     SETOF                     51
+     C           KGT1      CHAINRGT1                 51
+     C                     Z-ADDY1        YARGT1
+     C                     MOVELCMPRT1    CMPGT1
+     C                     MOVELBRNRT1    BRNGT1
+     C                     Z-ADDM1        PRDGT1
+     C                     MOVEL'990'     DCDGT1
+     C                     MOVELWDNO      DNOGT1
+     C                     Z-ADD2         SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C*                    MOVEL          NARGT1
+     C                     MOVELVNORT1    RVCGT1
+     C                     MOVEL'176'     RCDGT1
+     C                     MOVELDNORT1    RNOGT1
+     C                     Z-ADDSEQRT1    RSQGT1
+     C                     Z-ADDIDTRT1    RDTGT1
+     C                     MOVELAGPGT9    AGPGT1
+     C                     MOVELASGGT9    ASGGT1
+     C                     MOVELATPGT9    ATPGT1
+     C                     MOVELARNGT9    ARNGT1
+     C                     MOVELYMD       DDTGT1
+     C                     MOVEL'0000'    PFXGT1
+     C                     MOVEL'C'       DCRGT1
+     C                     Z-ADDAMTRT1    AMTGT1
+     C                     MOVELNOTRT1    CHQGT1
+     C                     Z-ADD*ZEROS    BNOGT1
+     C                     MOVEL'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVELUSERID    USRGT1
+     C                     Z-ADD999999    UDTGT1
+     C                     TIME           TIMGT1
+     C  N51                UPDATRGT1
+     C   51                WRITERGT1
+     C                     ENDSR
+     C**********
+     C* AD1GMM * Generate Voucher No
+     C**********
+     C           AD1GMM    BEGSR
+     C*
+     C                     Z-ADDY1        YAR1
+     C                     MOVELCMPRT1    CMP1
+     C                     MOVELBRNRT1    BRN1
+     C                     Z-ADDM1        PRD1
+     C                     MOVEL'990'     DCD1
+     C                     Z-ADDWDNO      DNO1
+     C                     Z-ADD1         SEQ1
+     C                     SETOF                     51
+     C           KGT1      CHAINRGMM                 51
+     C                     Z-ADDY1        YARGMM
+     C                     MOVELCMPRT1    CMPGMM
+     C                     MOVELBRNRT1    BRNGMM
+     C                     Z-ADDM1        PRDGMM
+     C                     MOVEL'990'     DCDGMM
+     C                     MOVELWDNO      DNOGMM
+     C                     Z-ADD1         SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C*                    MOVEL          NARGMM
+     C                     MOVELVNORT1    RVCGMM
+     C                     MOVEL'176'     RCDGMM
+     C                     MOVELDNORT1    RNOGMM
+     C                     Z-ADDSEQRT1    RSQGMM
+     C                     Z-ADDIDTRT1    RDTGMM
+     C                     MOVELAGPGT8    AGPGMM
+     C                     MOVELASGGT8    ASGGMM
+     C                     MOVELATPGT8    ATPGMM
+     C                     MOVELARNGT8    ARNGMM
+     C                     MOVELYMD       DDTGMM
+     C                     MOVEL'0000'    PFXGMM
+     C                     MOVEL'D'       DCRGMM
+     C                     Z-ADDAMTRT1    AMTGMM
+     C                     MOVELNOTRT1    CHQGMM
+     C                     Z-ADD*ZEROS    BNOGMM
+     C                     MOVEL'N'       VATGMM
+     C                     MOVEL'N'       LNKGMM
+     C                     MOVELUSERID    USRGMM
+     C                     Z-ADD999999    UDTGMM
+     C                     TIME           TIMGMM
+     C  N51                UPDATRGMM
+     C   51                WRITERGMM
+     C                     ENDSR
+     C**********
+     C* AD2GMM * Generate Voucher No
+     C**********
+     C           AD2GMM    BEGSR
+     C*
+     C                     Z-ADDY1        YAR1
+     C                     MOVELCMPRT1    CMP1
+     C                     MOVELBRNRT1    BRN1
+     C                     Z-ADDM1        PRD1
+     C                     MOVEL'990'     DCD1
+     C                     Z-ADDWDNO      DNO1
+     C                     Z-ADD2         SEQ1
+     C                     SETOF                     51
+     C           KGT1      CHAINRGMM                 51
+     C                     Z-ADDY1        YARGMM
+     C                     MOVELCMPRT1    CMPGMM
+     C                     MOVELBRNRT1    BRNGMM
+     C                     Z-ADDM1        PRDGMM
+     C                     MOVEL'990'     DCDGMM
+     C                     MOVELWDNO      DNOGMM
+     C                     Z-ADD2         SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C*                    MOVEL          NARGMM
+     C                     MOVELVNORT1    RVCGMM
+     C                     MOVEL'176'     RCDGMM
+     C                     MOVELDNORT1    RNOGMM
+     C                     Z-ADDSEQRT1    RSQGMM
+     C                     Z-ADDIDTRT1    RDTGMM
+     C                     MOVELAGPGT9    AGPGMM
+     C                     MOVELASGGT9    ASGGMM
+     C                     MOVELATPGT9    ATPGMM
+     C                     MOVELARNGT9    ARNGMM
+     C                     MOVELYMD       DDTGMM
+     C                     MOVEL'0000'    PFXGMM
+     C                     MOVEL'C'       DCRGMM
+     C                     Z-ADDAMTRT1    AMTGMM
+     C                     MOVELNOTRT1    CHQGMM
+     C                     Z-ADD*ZEROS    BNOGMM
+     C                     MOVEL'N'       VATGMM
+     C                     MOVEL'N'       LNKGMM
+     C                     MOVELUSERID    USRGMM
+     C                     Z-ADD999999    UDTGMM
+     C                     TIME           TIMGMM
+     C  N51                UPDATRGMM
+     C   51                WRITERGMM
+     C                     ENDSR

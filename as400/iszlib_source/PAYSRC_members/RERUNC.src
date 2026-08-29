@@ -1,0 +1,118 @@
+/**** ---------------------------------------------------------- ***/
+/**** RERUNF : RERUN CALCULATE TAX BY FORMULA                    ***/
+/***           BY ... SURAPONG                                   ***/
+/**** ---------------------------------------------------------- ***/
+  RERUNC:   PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(RERUNS)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&FORML) VALUE('   ')
+            CHGVAR    VAR(&PRIOD) VALUE('  ')
+            CHGVAR    VAR(&PRCDT) VALUE('      ')
+  BEGIN:    CHKOBJ    OBJ(PRC501)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRC501    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            CHGDTAARA DTAARA(*LDA (1 3)) VALUE(&FORML)
+            CHGDTAARA DTAARA(*LDA (4 5)) VALUE(&PRIOD)
+            CHGDTAARA DTAARA(*LDA (6 11)) VALUE(&PRCDT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND((&FORML = '01')) THEN(DO)
+          /*                                  */
+          /*        FLAG 'I'  PRM.ACC         */
+          /*                                  */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC501
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                         */
+          /*        FLAG 'N'  CALFAG ==> PRT.EMP     */
+          /*                                         */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC502
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                                   */
+          /*        CLEAR CURRENT INCOME & TAX ==> PRM.EMP     */
+          /*                                                   */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC503
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+                                ENDDO
+      IF  COND((&FORML = '02')) THEN(DO)
+          /*                                  */
+          /***      FLAG 'I'  PRM.ACC       ***/
+          /*                                  */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC501
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                         */
+          /***      FLAG 'N'  CALFAG ==> PRT.EMP   ***/
+          /*                                         */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC502
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                                   */
+          /***      CLEAR CURRENT INCOME & TAX ==> PRM.EMP   ***/
+          /*                                                   */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC503
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+                                ENDDO
+      IF  COND((&FORML = '03')) THEN(DO)
+          /*                                  */
+          /***      FLAG 'I'  PRM.ACC       ***/
+          /*                                  */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC501
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                         */
+          /***      FLAG 'N'  CALFAG ==> PRT.EMP   ***/
+          /*                                         */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"' +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC502
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+          /*                                                   */
+          /***      CLEAR CURRENT INCOME & TAX ==> PRM.EMP   ***/
+          /*                                                   */
+             CHGVAR   VAR(&STS) VALUE('0')
+             OPNQRYF  FILE((PRKEMP05)) QRYSLT('FMLCDE *EQ ' *CAT '"'    +
+                          *CAT &FORML *CAT '"') KEYFLD(*FILE)
+             CALL     PRC503
+             CLOF     OPNID(PRKEMP05)
+             MONMSG   MSGID(CPF0000)
+                                ENDDO
+          /*                                   */
+          /***      FLAG  'I'  FORMULA       ***/
+          /*                                   */
+             CHGVAR   VAR(&STS) VALUE('0')
+             CALL     PRC504
+             MONMSG   MSGID(CPF0000)
+      EXIT:  ENDPGM

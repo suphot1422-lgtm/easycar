@@ -1,0 +1,81 @@
+     A*%%TS  SD  20221229  121535  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R PUR22001
+     A*%%TS  SD  20221229  121535  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 25' Listing Purchase Order Statement '
+     A                                      DSPATR(RI)
+     A                                  1 74'PUR220'
+     A                                      DSPATR(HI)
+     A                                  3 10'Enter'
+     A                                      DSPATR(HI)
+     A                                  3 17'Company Code'
+     A            CMP#           2A  B  3 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 17'Transaction Date'
+     A            FRMODT         6A  B  5 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 49'To'
+     A            TOODT          6A  B  5 53DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 60'(DDMMYY)'
+     A                                      DSPATR(HI)
+     A            SER1#         20A  B  6 27DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 49'To'
+     A            SER2#         20A  B  6 53DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 60'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  7 17'Vendor No.'
+     A            VNO1#          5A  B  7 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 49'To'
+     A            VNO2#          5A  B  7 53DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 17'Purchase Order Statement By'
+     A            SELECT         1A  B  9 56DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2' '3' ' ')
+     A                                 10 59'(2- By Vendor)'
+     A                                      DSPATR(HI)
+     A                                 11 59'(3- By Frame No.)'
+     A                                      DSPATR(HI)
+     A                                  9 59'(1- By P/O)'
+     A                                      DSPATR(HI)
+     A                                 12 59'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 15 31'Product Class'
+     A            ITC#           1A  B 15 56DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 59'(Blanks For All)'
+     A                                      DSPATR(HI)
+     A                                 17 33'Report type'
+     A            REPORT         1A  B 17 56VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17 59'(1- Thai)'
+     A                                      DSPATR(HI)
+     A                                 18 59'(2- English)'
+     A                                      DSPATR(HI)
+     A                                 19 59'(3- Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter :'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listint Purchase Order Statement'
+     A                                 23 12'F3 :'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of job'
+     A                                  4 17'Branch  Code'
+     A            BRN#           2A  B  4 45DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  4 53'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  6 17'Frame No.'

@@ -1,0 +1,49 @@
+     H                                                                    TEST98
+     FBIKPV2  UP  E           K        DISK
+     FBIKRT4  IF  E           K        DISK
+     FBIKECI  IF  E           K        DISK
+     I            DS
+     I                                        1   60IDTPV2
+     I                                        1   40IDTYM
+     I                                        5   60IDTDD
+     C           YARPV2    IFEQ 18                         <----+
+     C           DCDPV2    ANDEQ'421'                           |
+     C           IDTYM     ANDEQ1812                            |
+     C           KRT4      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KDNO    60            |
+     C                     KFLD           KSEQ    30            |
+     C           KECI      KLIST                                |
+     C                     KFLD           KCMPI   2             |
+     C                     KFLD           KDIVI   2             |
+     C                     KFLD           KETYI   1             |
+     C                     KFLD           KEPNI   60            |
+     C                     KFLD           KCDCI   3             |
+     C*                                                         |
+     C                     Z-ADDYARPV2    KYAR                  |
+     C                     MOVELCMPPV2    KCMP                  |
+     C                     MOVELBRNPV2    KBRN                  |
+     C                     MOVEL'176'     KDCD                  |
+     C                     Z-ADDDNOPV2    KDNO                  |
+     C                     Z-ADD1         KSEQ                  |
+     C                     SETOF                     51         |
+     C           KRT4      CHAINRRT4                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELCMPRT4    KCMPI               | |
+     C                     MOVELBRNRT4    KDIVI               | |
+     C                     MOVEL*BLANKS   KETYI               | |
+     C                     Z-ADD*ZEROS    KEPNI               | |
+     C                     MOVELCNORT4    KETYI               | |
+     C                     MOVE CNORT4    KEPNI               | |
+     C                     MOVE '001'     KCDCI               | |
+     C                     SETOF                     52       | |
+     C           KECI      CHAINRPECI                52       | |
+     C           *IN52     IFEQ '0'                        <+ | |
+     C                     MOVELCDNECI    TAXPV2            | | |
+     C                     UPDATRPV2                        | | |
+     C                     END                             <+ | |
+     C                     END                             <--+ |
+     C                     END                             <----+

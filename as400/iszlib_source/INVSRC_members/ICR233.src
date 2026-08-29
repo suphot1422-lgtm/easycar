@@ -1,0 +1,486 @@
+     H DFTNAME(ICR233)
+     FBIKIM457  IP   E           K DISK
+     FBIKIM352  IF   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR233PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR233PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  KPROD                  1     19
+     D*                                       1   1 K$CS
+     D*                                       2   4 K$SC
+     D*                                       5  10 K$MT
+     D*                                      11  13 K$SM
+     D*                                      14  19 K$CL
+     D**
+     D  ITNIM4                21     40
+     D*                                      21  22 SCSIM4
+     D*                                      23  27 MATIM4
+     D*                                      28  29 SMTIM4
+     D*                                      30  34 CLRIM4
+     D*
+     D  ITNIM                 41     60
+     D*
+     D                 DS
+     D  YYMM                   1      4  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D*
+     D  MMYY                   5      8  0
+     D  MMM                    5      6  0
+     D  MYY                    7      8  0
+     D*
+     D  MOVIM4                 9     10
+     D  MOVE1                  9      9
+     D  MOVE2                 10     10
+     D*
+     D                 DS
+     D  SDMY                   1      6  0
+     D  SDDD                   1      2  0
+     D  SDMM                   3      4  0
+     D  SDYY                   5      6  0
+     D*
+     D  SYMD                   7     12  0
+     D  SYYY                   7      8  0
+     D  SYMM                   9     10  0
+     D  SYDD                  11     12  0
+     I*
+     IRIM4          01
+     I                                          CMPIM4        L9
+     I                                          BRNIM4        L8
+     I                                          ITNIM4        L7
+     I                                          IDTIM4        L6
+     I                                          DCDIM4        L5
+     I                                          DNOIM4        L4
+     I                                          MOVIM4        L3
+     I                                          SERIM4        L2
+     I                                          FWHIM4        L1
+     C******=============**********************===============*****
+     C******             M A I N  P R O G R A M               *****
+     C******=============**********************===============*****
+     C******************** <---------------->
+     C**   KEY  FIELD   **  DEFINE KEY-FIELD
+     C******************** <---------------->
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPRD          KLIST
+     C*                    KFLD           ITCIM4
+     C                   KFLD                    ITNIM
+     C*
+     C     KIM3          KLIST
+     C                   KFLD                    CMPIM4
+     C*                    KFLD           ITCIM4
+     C                   KFLD                    ITNIM4
+     C                   KFLD                    COLIM4
+     C                   KFLD                    SERBLK           20
+     C                   KFLD                    WHBLK             3
+     C                   KFLD                    LOTBLK            3 0
+     C*** MOVE CONSTANT FOR VARIABLE ***
+     C                   MOVEL     '1'           KFMT
+     C                   MOVE      *ZEROS        SAVQ1            10 0
+     C                   MOVE      *ZEROS        SAVQ2            11 0
+     C                   MOVE      *ALL'-'       UND
+     C                   MOVE      *ALL'='       UND1
+     C*************************************************************
+     C** CRCPRT : CIRCLE PRINT REPORT                             *
+     C*-----------------------------------------------------------*
+     C   L8
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   EXSR      CHNCMP
+     C                   MOVEL     IDTIM4        YYMM
+     C                   MOVE      YYY           MYY
+     C                   MOVE      YMM           MMM
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   ENDIF
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   ENDIF
+     C                   SETOFF                                       8182
+     C                   ENDIF
+     C*
+     C   L7'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       TNMCLR
+     C                   MOVE      *BLANKS       ENMCLR
+     C                   MOVEL     COLIM4        COL3              4
+     C     COL3          IFNE      *BLANKS
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COL3          KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C   U1              MOVEL     TNMCDE        TNMCLR
+     C   U2              MOVEL     ENMCDE        ENMCLR
+     C                   ENDIF
+     C                   ENDIF
+     C*                                                           I
+     C                   MOVE      *BLANKS       KPROD
+     C                   MOVEL     ITNIM4        KPROD
+     C*                    MOVE ITCIM4    K$CS                    I
+     C*                    MOVEL'-'       K$MT                    I
+     C*                    MOVE MATIM4    K$MT                    I
+     C*                    MOVEL'-'       K$CL                    I
+     C*                    MOVE CLRIM4    K$CL                    I
+     C*                    MOVEL'-'       K$SM                    I
+     C*                    MOVE SMTIM4    K$SM                    I
+     C*                    MOVEL'-'       K$SC                    I
+     C*                    MOVE SCSIM4    K$SC                    I
+     C*                                                           I
+     C                   MOVE      ITNIM4        ITNIM
+     C     KPRD          CHAIN     RPM1                               51
+     C*                                                           I
+     C   U1              WRITE     DTL9
+     C   U1              WRITE     DTL8
+     C   U1              MOVE      *BLANKS       TN1PM1
+     C   U2              WRITE     DTL91
+     C   U2              WRITE     DTL81
+     C   U2              MOVE      *BLANKS       EN1PM1
+     C*                                                           I
+     C                   Z-ADD     *ZEROS        YDATE             6 0
+     C                   Z-ADD     WBLQT1        WQTY3
+     C                   Z-ADD     WBLQT2        WQTY4
+     C                   Z-ADD     WBCST1        WCST2
+     C                   Z-ADD     *ZEROS        TTRQT1
+     C                   Z-ADD     *ZEROS        TTRQT2
+     C                   Z-ADD     *ZEROS        TREQT1
+     C                   Z-ADD     *ZEROS        TREQT2
+     C                   Z-ADD     *ZEROS        TREAMT
+     C                   Z-ADD     *ZEROS        TISQT1
+     C                   Z-ADD     *ZEROS        TISQT2
+     C                   Z-ADD     *ZEROS        TISAMT
+     C                   Z-ADD     *ZEROS        TQTY1
+     C                   Z-ADD     *ZEROS        TQTY2
+     C                   Z-ADD     *ZEROS        TCST1
+     C                   ENDIF
+     C***
+     C     MOVIM4        IFEQ      '00'
+     C                   SETOFF                                       99
+     C   L7              SETON                                        99
+     C   L7              Z-ADD     IDTIM4        SYMD
+     C   L7              MOVE      SYDD          SDDD
+     C   L7              MOVE      SYMM          SDMM
+     C   L7              MOVE      SYYY          SDYY
+     C   L7              MOVE      SDMY          IDATE
+     C                   Z-ADD     QT1IM4        WBLQT1
+     C                   Z-ADD     QT2IM4        WBLQT2
+     C     CT1IM4        ADD       CT2IM4        WBCST1
+     C*                                                       I
+     C     QT1IM4        ADD       QT1           QT1
+     C     QT2IM4        ADD       QT2           QT2
+     C     WBCST1        ADD       TCST          TCST
+     C  NL2              MOVE      *BLANKS       SERIM4
+     C  NL1              MOVE      *BLANKS       FWHIM4
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C                   GOTO      END10
+     C                   ELSE
+     C   L7              SETON                                        99
+     C   L7
+     CAN U1              WRITE     DTL0
+     C   L7
+     CAN U2              WRITE     DTL01
+     C   L7              SETOFF                                           99
+     C                   END
+     C***
+     C     MOVIM4        COMP      '00'                                   52
+     C   52              GOTO      END10
+     C*
+     C                   Z-ADD     *ZEROS        WTRQT1
+     C                   Z-ADD     *ZEROS        WTRQT2
+     C                   Z-ADD     *ZEROS        WREQT1
+     C                   Z-ADD     *ZEROS        WREQT2
+     C                   Z-ADD     *ZEROS        WREAMT
+     C                   Z-ADD     *ZEROS        WISQT1
+     C                   Z-ADD     *ZEROS        WISQT2
+     C                   Z-ADD     *ZEROS        WISAMT
+     C                   Z-ADD     *ZEROS        WQTY1
+     C                   Z-ADD     *ZEROS        WQTY2
+     C                   Z-ADD     *ZEROS        WCST1
+     C*
+     C     IDTIM4        IFNE      YDATE
+     C                   Z-ADD     IDTIM4        YDATE
+     C                   Z-ADD     IDTIM4        SYMD
+     C                   MOVE      SYDD          SDDD
+     C                   MOVE      SYMM          SDMM
+     C                   MOVE      SYYY          SDYY
+     C                   MOVE      SDMY          IDATE
+     C                   END
+     C*
+     C     DCDIM4        COMP      WDCCD                              6262
+     C  N62DNOIM4        COMP      WDCNO                              6262
+     C   62              MOVE      DCDIM4        WDCCD             3
+     C   62              MOVE      DCDIM4        DOCCD
+     C   62              Z-ADD     DNOIM4        WDCNO             6 0
+     C   62              MOVE      DNOIM4        DOCNO
+     C*
+     C                   MOVE      *BLANKS       CDETNM
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'MV'          KCID
+     C                   MOVEL     MOVIM4        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        CDETNM
+     C*
+     C                   MOVEL     DESIM4        WDESC            28
+     C                   EXSR      SUBR10
+     C*
+     C   U1              WRITE     DTL3
+     C   U2              WRITE     DTL31
+     C*
+     C                   Z-ADD     *ZEROS        IDATE
+     C                   MOVE      *BLANKS       DOCCD
+     C                   MOVE      *BLANKS       DOCNO
+     C*
+     C     END10         TAG
+     C***
+     CL3   MOVIM4        IFEQ      '00'
+     C*                                                       I
+     CL3                 EXSR      CVTQTY
+     CL3   QT1           MULT      CVTPM1        SAVQ1
+     CL3   SAVQ1         ADD       QT2           SAVQ2
+     CL3   SAVQ2         DIV       CVTPM1        QT1
+     CL3                 MVR                     QT2
+     C*                                                       I
+     CL3 U1              WRITE     DTL2
+     CL3 U2              WRITE     DTL21
+     C*                                                       I
+     CL3                 Z-ADD     *ZEROS        QT1
+     CL3                 Z-ADD     *ZEROS        QT2
+     CL3                 Z-ADD     *ZEROS        TCST
+     CL3                 END
+     C***
+     CL7                 EXSR      SUBR30
+     C***
+     CL7   TTRQT1        MULT      CVTPM1        SAVQ1
+     CL7   SAVQ1         ADD       TTRQT2        SAVQ2
+     CL7   SAVQ2         DIV       CVTPM1        TTRQT1
+     CL7                 MVR                     TTRQT2
+     C*
+     CL7   TREQT1        MULT      CVTPM1        SAVQ1
+     CL7   SAVQ1         ADD       TREQT2        SAVQ2
+     CL7   SAVQ2         DIV       CVTPM1        TREQT1
+     CL7                 MVR                     TREQT2
+     C*
+     CL7   TISQT1        MULT      CVTPM1        SAVQ1
+     CL7   SAVQ1         ADD       TISQT2        SAVQ2
+     CL7   SAVQ2         DIV       CVTPM1        TISQT1
+     CL7                 MVR                     TISQT2
+     C*
+     CL7   TQTY1         MULT      CVTPM1        SAVQ1
+     CL7   SAVQ1         ADD       TQTY2         SAVQ2
+     CL7   SAVQ2         DIV       CVTPM1        TQTY1
+     CL7                 MVR                     TQTY2
+     C*
+     CL7 U1              WRITE     TOTL2
+     CL7 U1              WRITE     TOTL3
+     CL7 U1              WRITE     TOTL4
+     C*
+     CL7 U2              WRITE     TOTL21
+     CL7 U2              WRITE     TOTL31
+     CL7 U2              WRITE     TOTL41
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1
+     C*************************************************************
+     C** CHNCMP : CHAIN COMPANY NAME IN BIKCDE-FILE               *
+     C*-----------------------------------------------------------*
+     C     CHNCMP        BEGSR
+     C*
+     C                   MOVE      *BLANKS       TNMCDE
+     C                   MOVE      *BLANKS       ENMCDE
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM4        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** SUBR10 : CALCULATE STOCK ON HAMD                         *
+     C*-----------------------------------------------------------*
+     C     SUBR10        BEGSR
+     C     MOVIM4        COMP      '01'                                   60
+     C  N60MOVIM4        COMP      '03'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   Z-SUB     QT1IM4        WTRQT1
+     C                   Z-SUB     QT2IM4        WTRQT2
+     C     TTRQT1        SUB       QT1IM4        TTRQT1
+     C     TTRQT2        SUB       QT2IM4        TTRQT2
+     C     WCST2         SUB       CT1IM4        WCST2
+     C     WCST2         SUB       CT2IM4        WCST2
+     C                   END
+     C***
+     C     MOVIM4        COMP      '02'                                   60
+     C  N60MOVIM4        COMP      '04'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   Z-ADD     QT1IM4        WTRQT1
+     C                   Z-ADD     QT2IM4        WTRQT2
+     C     QT1IM4        ADD       TTRQT1        TTRQT1
+     C     QT2IM4        ADD       TTRQT2        TTRQT2
+     C     WCST2         ADD       CT1IM4        WCST2
+     C     WCST2         ADD       CT2IM4        WCST2
+     C                   END
+     C***
+     C     MOVE1         COMP      '1'                                    60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVE      *BLANKS       FWHIM4
+     C                   Z-ADD     QT1IM4        WREQT1
+     C                   Z-ADD     QT2IM4        WREQT2
+     C     CT1IM4        ADD       CT2IM4        WREAMT
+     C     QT1IM4        ADD       TREQT1        TREQT1
+     C     QT2IM4        ADD       TREQT2        TREQT2
+     C     CT1IM4        ADD       TREAMT        TREAMT
+     C     CT2IM4        ADD       TREAMT        TREAMT
+     C                   END
+     C***
+     C     MOVE1         COMP      '2'                                    60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVE      *BLANKS       TWHIM4
+     C                   Z-ADD     QT1IM4        WISQT1
+     C                   Z-ADD     QT2IM4        WISQT2
+     C     CT1IM4        ADD       CT2IM4        WISAMT
+     C     QT1IM4        ADD       TISQT1        TISQT1
+     C     QT2IM4        ADD       TISQT2        TISQT2
+     C     CT1IM4        ADD       TISAMT        TISAMT
+     C     CT2IM4        ADD       TISAMT        TISAMT
+     C                   END
+     C***
+     C     MOVIM4        COMP      '31'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVE      *BLANKS       FWHIM4
+     C     CT1IM4        ADD       CT2IM4        WREAMT
+     C     CT1IM4        ADD       TREAMT        TREAMT
+     C     CT2IM4        ADD       TREAMT        TREAMT
+     C                   END
+     C***
+     C     MOVIM4        COMP      '32'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVE      *BLANKS       TWHIM4
+     C     CT1IM4        ADD       CT2IM4        WISAMT
+     C     CT1IM4        ADD       TISAMT        TISAMT
+     C     CT2IM4        ADD       TISAMT        TISAMT
+     C                   END
+     C***
+     C                   ENDSR
+     C*************************************************************
+     C** SUBR20 : SUBROUTINE - 2                                  *
+     C*-----------------------------------------------------------*
+     C     SUBR20        BEGSR
+     C                   EXSR      CVTQTY
+     C     WQTY3         MULT      CVTPM1        SAVQ1
+     C     SAVQ1         ADD       WQTY4         SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WQTY3
+     C                   ENDSR
+     C*************************************************************
+     C*  SUBR30  *        SUBROUTINE FOR PRINT BALANCE LEFT
+     C*-----------------------------------------------------------*
+     C     SUBR30        BEGSR
+     C*
+     C                   SETON                                        98
+     C                   SETOFF                                       51
+     C     KIM3          SETLL     RIM3
+     C     *IN51         DOWEQ     '0'
+     C                   READ      RIM3                                   51
+     C     ITNIM3        IFNE      ITNIM4
+     C                   MOVE      *BLANKS       IM3SER           10
+     C                   MOVE      *BLANKS       IM3WH             3
+     C   U1
+     CAN 98              WRITE     DTL4
+     C   U2
+     CAN 98              WRITE     DTL41
+     C   U1
+     CAN 98              WRITE     TOTL0
+     C   U2
+     CAN 98              WRITE     TOTL01
+     C                   GOTO      END20
+     C                   END
+     C     *IN51         IFEQ      '0'
+     C     CT1IM3        ADD       CT2IM3        TCOST             9 2
+     C     QT1IM3        ADD       TQTY1         TQTY1
+     C     QT2IM3        ADD       TQTY2         TQTY2
+     C     TCOST         ADD       TCST1         TCST1
+     C*                                                          I  I
+     C                   Z-ADD     QT1IM3        WQTY3
+     C                   Z-ADD     QT2IM3        WQTY4
+     C                   Z-ADD     TCOST         WCST2
+     C     SERIM3        IFNE      IM3SER
+     C                   MOVE      SERIM3        IM3SER
+     C                   ELSE
+     C                   MOVE      *BLANKS       SERIM3
+     C                   END
+     C     WHSIM3        IFNE      IM3WH
+     C                   MOVE      WHSIM3        IM3WH
+     C                   ELSE
+     C                   MOVE      *BLANKS       WHSIM3
+     C                   END
+     C*                                                          I  I
+     C   81
+     COR 82'1'           IFEQ      '1'
+     C   U1              WRITE     HDG1
+     C   U1              WRITE     HDG2
+     C   U1              WRITE     HDG3
+     C   U1              WRITE     HDG4
+     C   U1              WRITE     HDG5
+     C   U1              WRITE     HDG6
+     C   U1              WRITE     HDG7
+     C*                                                       I  I  I
+     C   U2              WRITE     HDG11
+     C   U2              WRITE     HDG21
+     C   U2              WRITE     HDG31
+     C   U2              WRITE     HDG41
+     C   U2              WRITE     HDG51
+     C   U2              WRITE     HDG61
+     C   U2              WRITE     HDG71
+     C                   END
+     C                   SETOFF                                       8182
+     C   U1
+     CAN 98              WRITE     DTL4
+     C   U2
+     CAN 98              WRITE     DTL41
+     C   U1              WRITE     TOTL1
+     C   U2              WRITE     TOTL11
+     C                   SETOFF                                       98
+     C                   END
+     C                   END
+     C*
+     C     END20         TAG
+     C                   Z-ADD     *ZEROS        QT1
+     C                   Z-ADD     *ZEROS        QT2
+     C                   Z-ADD     *ZEROS        TCST
+     C                   ENDSR
+     C*************************************************************
+     C** CVTQTY : CHECK CONVERT QUANTITY FROM BIKPM1-FILE         *
+     C*-----------------------------------------------------------*
+     C     CVTQTY        BEGSR
+     C     CVTPM1        IFEQ      *ZEROS
+     C                   Z-ADD     1             CVTPM1
+     C                   END
+     C                   ENDSR

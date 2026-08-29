@@ -1,0 +1,107 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- IDP110'
+     A            REPSTS        20A       24
+     A            ENMORG    R             79
+     A                                   170'PAGE'
+     A                                   187PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    73'LISTING DAILY CASH R.V.+
+     A                                       (PART) FOR IDEAS LINKING'
+     A                                   170'PROC.DATE'
+     A                                   183DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    78'FOR THE PERIOD OF'
+     A            SDATE          6S 0     97EDTWRD('  /  /  ')
+     A                                   106'-'
+     A            EDATE          6S 0    108EDTWRD('  /  /  ')
+     A*                                   86'     AS YEAR'
+     A*           YARGT1    R            100
+     A                                   170'TIME'
+     A                                   183TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'DOCUMENT CODE'
+     A            DCDGT1    R             16
+     A            ENMCDE    R             22
+     A          R HDG51                     SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'----------          '
+     A          R HDG61                     SPACEB(1)
+     A                                     1'|_____DOCUMENT______| BATCH  |'
+     A                                    73'|SEQ.|  PREFIX  |   ACCOUNT'
+     A                                   142'|    CHEQUE    |'
+     A                                   158'___________A_M_O_U_N_T__________|'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'|   NO.  |   DATE   |  NO.   |'
+     A                                    43'DESCRIPTION'
+     A                                    73'| NO.|   CODE   |     CODE '
+     A                                   110'ACCOUNT DESCRIPTION'
+     A                                   142'|      NO.     |'
+     A                                   159'       DEBIT         CREDIT    |'
+     A          R HDG81                     SPACEB(1)
+     A                                     1'|--------|----------|--------|'
+     A                                    31'----------------------------------+
+     A                                      --------'
+     A                                    73'|----|----------|'
+     A                                    90'------------------------------+
+     A                                      -----------------------'
+     A                                   142'|--------------|'
+     A                                   159'-------------------------------|'
+     A          R DTL11                     SPACEB(1)
+     A                                     1'|        |          |        |'
+     A                                    73'|    |          |'
+     A                                   142'|              |'
+     A                                   190'|'
+     A          R DTL21                     SPACEB(0)
+     A            DNOGT1    R              3EDTCDE(Z)
+     A            DDTGT1    R             12EDTWRD('  /  /  ')
+     A            GT1BNO         6A       23
+     A            GT1NAR        40A       32
+     A            SEQGT1    R             75
+     A            GT1PFX         8A       80
+     A            GT1ACC        10A       90
+     A            ENMAC1    R            102
+     A            CHQGT1    R            145
+     A            GT1DR         11  2    160EDTCDE(2)
+     A            GT1CR         11  2    175EDTCDE(2)
+     A          R TOT11                     SPACEB(0)
+     A                                    32'TOTAL BY DOCUMENT NO.'
+     A            GT1DNO         6S 0     55
+     A            TOTDR         11  2    160EDTCDE(2)
+     A            TOTCR         11  2    175EDTCDE(2)
+     A          R TOT21                     SPACEB(1)
+     A                                     1'|--------|----------|--------|'
+     A                                    31'----------------------------------+
+     A                                      --------'
+     A                                    73'|----|----------|'
+     A                                    90'------------------------------+
+     A                                      -----------------------'
+     A                                   142'|--------------|'
+     A                                   159'-------------------------------|'
+     A          R TOT31                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'----------          '
+     A          R TOTLR1                    SPACEB(2)
+     A                                     1'*** END OF REPORT'

@@ -1,0 +1,138 @@
+     H            Y                                                       TEST2
+     FBIKPT1  IP  E           K        DISK
+     FBIKPV1  UF  E           K        DISK                      A
+     C**********
+     C           DODPT1    IFEQ 051125
+     C*
+     C           KPV1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KVNO@   5
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRNO@  15
+     C                     KFLD           KSEQ@   30
+     C*
+     C                     Z-ADDYARPT1    KYAR@
+     C                     MOVELCMPPT1    KCMP@
+     C                     MOVELBRNPT1    KBRN@
+     C                     MOVELVNOPT1    KVNO@
+     C                     MOVELRCDPT1    KDCD@
+     C                     MOVELRNOPT1    KRNO@
+     C                     Z-ADDRSQPT1    KSEQ@
+     C                     SETOF                     51
+     C           KPV1      CHAINRPV1                 5151
+     C                     MOVELSTSPT1    STSPV1
+     C                     Z-ADDYARPT1    YARPV1
+     C                     MOVELCMPPT1    CMPPV1
+     C                     MOVELBRNPT1    BRNPV1
+     C                     MOVELDEPPT1    DEPPV1
+     C                     MOVELRCDPT1    RCDPV1
+     C                     MOVELRNOPT1    RNOPV1
+     C                     Z-ADDRSQPT1    RSQPV1
+     C                     Z-ADDRDVPT1    RDVPV1
+     C                     MOVELSERPT1    SERPV1
+     C                     MOVELVNOPT1    VNOPV1
+     C                     MOVELREGPT1    REGPV1
+     C                     MOVELAREPT1    AREPV1
+     C                     MOVELSUBPT1    SUBPV1
+     C                     MOVELAMPPT1    AMPPV1
+     C                     MOVELVTPPT1    VTPPV1
+     C                     MOVELAGPPT1    AGPPV1
+     C                     MOVELASGPT1    ASGPV1
+     C                     MOVELATPPT1    ATPPV1
+     C                     MOVELARNPT1    ARNPV1
+     C*                    MOVELWTNM      TNMPV1
+     C*                    MOVE ORTOM3    ORTPV1
+     C                     MOVE CPSOM3    CPSPV1
+     C                     MOVE SDTOM3    SDTPV1
+     C                     MOVE CRTOM3    CRTPV1
+     C                     MOVE 'C'       TTPPV1
+     C                     MOVEL'404'     RDCPV1
+     C                     Z-ADDDNOPT1    RDNPV1
+     C                     Z-ADDSEQPT1    RSEPV1
+     C                     Z-ADDDODPT1    RDTPV1
+     C                     Z-ADDDDTPT1    DDTPV1
+     C                     MOVELSHPPT1    SHPPV1
+     C                     MOVELSBNPT1    SBNPV1
+     C                     MOVELPRDPT1    PRDPV1
+     C                     MOVELCOLPT1    COLPV1
+     C                     MOVE CYTPT1    CYTPV1
+     C                     Z-ADDCYRPT1    CYRPV1
+     C                     Z-ADDWVAT      AC1PV1
+     C                     Z-ADD*ZEROS    AC2PV1
+     C           AC1PV1    MULT EXG#      AT1PV1
+     C                     Z-ADD*ZEROS    AT2PV1
+     C                     MOVEL'Y'       VATPV1
+     C                     MOVE '0'       VTEPV1
+     C                     Z-ADDVPC#      VPCPV1
+     C                     Z-ADDRVAMT#    VAMPV1
+     C                     MOVE 'N'       VUPPV1
+     C                     MOVE 'N'       PRTPV1
+     C*
+     C   51                WRITERPV1
+     C  N51                UPDATRPV1
+     C*
+     C**********
+     C*        *    INVOICE ฅ๘ๅ๐ูฮ�
+     C**********
+     C                     Z-ADDPERD2     KYAR@
+     C                     MOVELCIDC#2    KCMP@
+     C                     MOVELBRN#      KBRN@
+     C                     MOVE VNO#      KVNO@
+     C                     MOVEL'602'     KDCD@
+     C                     MOVELRFINV#    KRNO@
+     C                     Z-ADD1         KSEQ@
+     C                     SETOF                     51
+     C           KPV1      CHAINRPV1                 5151
+     C                     MOVE 'A'       STSPV1
+     C                     Z-ADDPERD2     YARPV1
+     C                     MOVE CIDC#2    CMPPV1
+     C                     MOVEL'00'      BRNPV1
+     C                     MOVE DEP#1     DEPPV1
+     C                     MOVEL'602'     RCDPV1
+     C                     MOVELRFINV#    RNOPV1
+     C                     Z-ADDKK        RSQPV1
+     C                     Z-ADDDCYMD     RDVPV1
+     C                     MOVE SEROM3    SERPV1
+     C                     MOVE VNO#      VNOPV1
+     C                     MOVE REGOM3    REGPV1
+     C                     MOVE AREOM3    AREPV1
+     C                     MOVE SUBOM3    SUBPV1
+     C                     MOVE AMPOM3    AMPPV1
+     C                     MOVE VTPOM3    VTPPV1
+     C                     MOVE WWAGP     AGPPV1
+     C                     MOVE WWASG     ASGPV1
+     C                     MOVE WWATP     ATPPV1
+     C                     MOVE WWARN     ARNPV1
+     C                     MOVELWTNM      TNMPV1
+     C                     MOVE ORTOM3    ORTPV1
+     C                     MOVE CPSOM3    CPSPV1
+     C                     MOVE SDTOM3    SDTPV1
+     C                     MOVE CRTOM3    CRTPV1
+     C                     MOVE 'C'       TTPPV1
+     C                     MOVEL'404'     RDCPV1
+     C                     MOVE WRVNO     RDNPV1
+     C                     Z-ADDWKK       RSEPV1
+     C                     Z-ADDDCYMD     RDTPV1
+     C                     MOVE DCYMD     DDTPV1
+     C                     MOVE STOOM3    SHPPV1
+     C                     MOVE SBNOM3    SBNPV1
+     C                     MOVELWWPRD     PRDPV1
+     C*                                   COLPV1
+     C                     MOVE CYTOM3    CYTPV1
+     C                     Z-ADDEXG#      CYRPV1
+     C                     Z-ADDRFAMT#    AC1PV1
+     C                     Z-ADD*ZEROS    AC2PV1
+     C           AC1PV1    MULT EXG#      AT1PV1
+     C                     Z-ADD*ZEROS    AT2PV1
+     C                     MOVEL'Y'       VATPV1
+     C                     MOVE '0'       VTEPV1
+     C                     Z-ADDVPC#      VPCPV1
+     C                     Z-ADDRVAMT#    VAMPV1
+     C                     MOVE 'N'       VUPPV1
+     C                     MOVE 'N'       PRTPV1
+     C*
+     C   51                WRITERPV1
+     C  N51                UPDATRPV1
+     C*

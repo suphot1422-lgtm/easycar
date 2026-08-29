@@ -1,0 +1,59 @@
+     H                                                                    TEST91
+     FGSKGT1  UP  E           K        DISK
+     FBIKPT1  IF  E           K        DISK
+     FBIKSTY  IF  E           K        DISK
+     I            DS
+     I                                        1  60 NARGT1
+     I                                        1   4 GNAR11
+     I                                        5  15 GNAR12
+     I                                       16  30 GNAR2
+     I                                       31  40 GNAR3
+     I                                       41  50 GTEST
+     I            DS
+     I                                        1  60 WNAR
+     I                                        1   4 WNAR11
+     I                                        5  20 WNAR12
+     I                                       21  35 WNAR2
+     I                                       36  50 WNAR3
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARGT1    IFEQ 16                         <----+
+     C           CMPGT1    ANDEQ'99'                            |
+     C           BRNGT1    ANDEQ'00'                            |
+     C           DCDGT1    ANDEQ'404'                           |
+     C           GTEST     ANDEQ*BLANKS                         |
+     C           KPT1      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KDNO    60            |
+     C                     KFLD           KSEQ    30            |
+     C           KSTY      KLIST                                |
+     C                     KFLD           KSNO   20             |
+     C*                                                         |33
+     C                     MOVEL*BLANKS   WNAR                  |
+     C                     Z-ADDYARGT1    KYAR                  |
+     C                     MOVELCMPGT1    KCMP                  |
+     C                     MOVELBRNGT1    KBRN                  |
+     C                     MOVEL'614'     KDCD                  |
+     C                     Z-ADDDNOGT1    KDNO                  |
+     C                     Z-ADD1         KSEQ                  |
+     C                     SETOF                     51         |
+     C           KPT1      CHAINRPT1                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELSERPT1    KSNO                | |
+     C           KSTY      CHAINRSTY                 52       | |
+     C                     MOVEL*BLANKS   WNAR2               | |
+     C  N52                MOVELSNOSTY    WNAR2               | |
+     C                     ELSE                              *+ |
+     C                     MOVEL*BLANKS   WNAR2               | |
+     C                     END                             <--+ |
+     C                     MOVELGNAR11    WNAR11                |
+     C                     MOVEL*BLANKS   WNAR12                |
+     C                     MOVELRNOGT1    WNAR12                |
+     C                     MOVEL','       WNAR12                |
+     C                     MOVELGNAR3     WNAR3                 |
+     C                     UPDATRGT1                            |
+     C                     END                             <----+

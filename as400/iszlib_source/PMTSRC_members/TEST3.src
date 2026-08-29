@@ -1,0 +1,14 @@
+     H                                                                    TEST3
+     FBIKPMT  UP  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           STSPMT    IFNE '3'
+     C           STSPMT    ANDNE'4'
+     C           IT3PMT    IFNE *ZEROS
+     C                     MOVELSTSPMT    ST0PMT
+     C                     MOVELISDPMT    IS1PMT
+     C                     Z-ADDIVSPMT    IV2PMT
+     C                     UPDATRPMT
+     C                     END
+     C                     END

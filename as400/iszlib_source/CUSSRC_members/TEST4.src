@@ -1,0 +1,23 @@
+     H                                                                    TEST4
+     FBIKAM4  UP  E           K        DISK
+     FBIKOM5  IF  E           K        DISK
+     C           KOM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C                     Z-ADDYARAM4    KYAR
+     C                     MOVELCMPAM4    KCMP
+     C                     MOVELBRNAM4    KBRN
+     C                     MOVELDCDAM4    KDCD
+     C                     Z-ADDDNOAM4    KDNO
+     C                     Z-ADD*ZEROS    KSEQ
+     C                     SETOF                     51
+     C           KOM5      CHAINROM5                 5151
+     C           *IN51     IFEQ '0'                        <--+
+     C           APPOM5    COMP 'Y'                      52   |
+     C   52                MOVEL'P'       PRCAM4              |
+     C   52                UPDATRAM4                          |
+     C                     END                             <--+

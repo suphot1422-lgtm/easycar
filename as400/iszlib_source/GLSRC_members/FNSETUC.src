@@ -1,0 +1,78 @@
+     A*  90/09/28  10:07:26    SUPHOT      REL-R02M00  5728-PW1
+0000 A*0IGC 0DS4                            890421
+0000 A*                                     DSPSIZ(*DS3 *DS4)
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT
+     A                                      USRDSPMGT
+     A                                      INDARA
+     A                                      PRINT
+     A          R FNSETU
+     A*  90/09/28  10:07:26    SUPHOT      REL-R02M00  5728-PW1
+     A                                      LOCK
+     A                                      SLNO(01)
+     A                                      CLRL(*ALL)
+     A                                      ALWROL
+     A                                      CF03
+     A                                      HLPRTN
+     A                                      HOME
+     A                                      HELP
+     A            WSID           2A  O  1 78
+     A            MNUID         10A  O  1  2
+     A                                  1 20'              MENU: FNSETU        -
+     A                                            '
+     A                                      DSPATR(HI)
+     A                                 19  2'Selection or command              -
+     A                                               '
+     A                                  2  1'**********************************-
+     A                                      ***********************************-
+     A                                      ************'
+     A                                  3 25'Fin.Rep - System Setup Application'
+     A                                      DSPATR(HI)
+     A                                  3 80'**********************************-
+     A                                      ***********************************-
+     A                                      *************'
+     A                                  5  7'1. Maintain Financial Report name -
+     A                                      & Information'
+     A                                  5 66'fnm110f'
+     A                                      DSPATR(HI)
+     A                                  5 80'**'
+     A                                  6  7'2. Maintain Account Code Under Eac-
+     A                                      h Rep.Line No.'
+     A                                  6 66'fnm120f'
+     A                                      DSPATR(HI)
+     A                                  6 80'**'
+     A                                  7  7'3. Maintain Formula For Each Repor-
+     A                                      t Summary Line No.'
+     A                                  7 66'fnm130f'
+     A                                      DSPATR(HI)
+     A                                  7 80'**'
+     A                                  8 80'**'
+     A                                  9  7'4. Copy/Cancel Financial Report Fo-
+     A                                      rmula Level 1 & 2'
+     A                                  9 66'fnm140f'
+     A                                      DSPATR(HI)
+     A                                  9 80'**'
+     A                                 10 80'**'
+     A                                 11  7'5. Listing Financial Report Name &-
+     A                                       Information'
+     A                                 11 66'fnr110r'
+     A                                      DSPATR(HI)
+     A                                 11 80'**'
+     A                                 12  7'6. Listing Account Code Under Each-
+     A                                       Rep.Line No.'
+     A                                 12 66'fnr120r'
+     A                                      DSPATR(HI)
+     A                                 12 80'**'
+     A                                 13  7'7. Listing Formula For Each Report-
+     A                                       Summary Line NO.'
+     A                                 13 66'fnr130r'
+     A                                      DSPATR(HI)
+     A                                 13 80'**'
+     A                                 14 80'**'
+     A                                 15 80'**'
+     A                                 16 80'**'
+     A                                 17 51'23. Return to Fin.Rep Menu'
+     A                                      DSPATR(HI)
+     A                                 17 80'**********************************-
+     A                                      ***********************************-
+     A                                      ************'

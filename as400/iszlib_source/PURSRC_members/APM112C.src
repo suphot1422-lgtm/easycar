@@ -1,0 +1,24 @@
+ APM112C:   PGM       PARM(&SID)
+            DCL       &WUSR     *CHAR     LEN(10)
+            DCL       &WDTE     *CHAR     LEN(6)
+            DCL       &SID      *CHAR     LEN(7)
+            DCL       VAR(&CURRCD) TYPE(*DEC) LEN(10 0)
+            DCL       VAR(&DELRCD) TYPE(*DEC) LEN(10 0)
+            MONMSG    MSGID(CPF0000)
+  BEGIN:    RTVJOBA   USER(&WUSR) DATE(&WDTE)
+            CHGVAR    VAR(&SID) VALUE('       ')
+  RTN01:    RTVMBRD   FILE(BIKSPP) MBR(*FIRST) NBRCURRCD(&CURRCD) +
+                      NBRDLTRCD(&DELRCD)
+            MONMSG    MSGID(CPF0000)
+        /*  IF        COND(&CURRCD *EQ 0)  THEN(GOTO CMDLBL(FINAL))  */
+            IF        COND(&DELRCD *LT 1) THEN(GOTO CMDLBL(FINAL))
+            RGZPFM    FILE(*CURLIB/BIKSPP)
+            MONMSG    MSGID(CPF2981) EXEC(DO)
+                      RCVMSG    MSGID(&SID)
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF0001 CPF9999) EXEC(DO)
+                      RCVMSG    MSGID(&SID)
+                      GOTO      FINAL
+                      ENDDO
+  FINAL:    ENDPGM

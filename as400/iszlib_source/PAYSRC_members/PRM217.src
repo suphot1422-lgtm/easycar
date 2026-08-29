@@ -1,0 +1,98 @@
+     H DFTNAME(PRM217) DATEDIT(*YMD)
+     F****************************************************************
+     F*       WRITTEN BY     -  PHATHARA W.                          *
+     F****************************************************************
+     FPAYTME    IP   E           K DISK
+     FPAYMAS58  IF   E           K DISK
+     FPAYDTR    UF A E           K DISK
+     D                SDS
+     D  PGM              *PROC
+     D  USER                 254    263
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  TMEIDT                 1      6  0
+     D  IDTYY                  1      2  0
+     D  IDTMM                  3      4  0
+     D  IDTDD                  5      6  0
+     D                 DS                  INZ
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D  CURDMY                 7     12  0
+     D  CURDDD                 7      8  0
+     D  CURDMM                 9     10  0
+     D  CURDYY                11     12  0
+     IRTME          01
+     I                                          TMEDNO        L3
+     I                                          TMEIDT        L2
+     I                                          TMETIM        L1
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KMAS          KLIST
+     C                   KFLD                    KCDN              6 0
+     C     KDTR          KLIST
+     C                   KFLD                    KDCMP             2
+     C                   KFLD                    KDDIV             1
+     C                   KFLD                    KDYAR             2 0
+     C                   KFLD                    KDPRD             2 0
+     C                   KFLD                    KDDTE             6 0
+     C                   KFLD                    KDEPN             6 0
+     C                   KFLD                    KDTIN             4 2
+     C                   KFLD                    KDTOT             4 2
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C     *INL2         IFEQ      '1'
+     C                   Z-ADD     *ZEROS        BEGTIM            4 2
+     C                   Z-ADD     *ZEROS        ENDTIM            4 2
+     C                   END
+     C     TMETIM        IFLT      12.00
+     C                   Z-ADD     TMETIM        BEGTIM
+     C                   ELSE
+     C                   Z-ADD     TMETIM        ENDTIM
+     C                   END
+     CL2                 EXSR      UPDDTR
+     C*************************************************************
+     C** UPDDTR :                                                 *
+     C*-----------------------------------------------------------*
+     C     UPDDTR        BEGSR
+     C                   Z-ADD     *ZEROS        KCDN
+     C                   Z-ADD     TMEDNO        KCDN
+     C                   SETOFF                                       51
+     C                   CLEAR                   RPMAS
+     C     KMAS          CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     MASCMP        KDCMP
+     C                   MOVEL     MASDIV        KDDIV
+     C                   Z-ADD     IDTYY         KDYAR
+     C                   Z-ADD     IDTMM         KDPRD
+     C                   Z-ADD     TMEIDT        KDDTE
+     C                   Z-ADD     MASEPN        KDEPN
+     C                   Z-ADD     BEGTIM        KDTIN
+     C                   Z-ADD     ENDTIM        KDTOT
+     C                   SETOFF                                       52
+     C                   CLEAR                   RPDTR
+     C     KDTR          CHAIN     RPDTR                              5252
+     C                   Z-ADD     IDTYY         DTRYAR
+     C                   Z-ADD     IDTMM         DTRPRD
+     C                   Z-ADD     MASEPN        DTREPN
+     C                   MOVE      MASCMP        DTRCMP
+     C                   MOVE      MASDIV        DTRDIV
+     C                   Z-ADD     MASPTY        DTRPTY
+     C                   MOVE      MASDPT        DTRDPT
+     C                   MOVE      MASSEC        DTRSEC
+     C                   Z-ADD     TMEIDT        DTRDTE
+     C                   Z-ADD     BEGTIM        DTRTIN
+     C                   Z-ADD     ENDTIM        DTRTOT
+     C                   MOVEL     'Y'           DTRCFG
+     C                   MOVEL     *BLANKS       DTRMFG
+     C                   Z-ADD     CURYMD        DTRUPD
+     C                   TIME                    DTRUPT
+     C                   MOVEL     USER          DTRUSR
+     C   52              WRITE     RPDTR
+     C  N52              UPDATE    RPDTR
+     C                   END
+     C                   ENDSR

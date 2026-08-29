@@ -1,0 +1,17 @@
+     H            Y                                                       TEST1
+     FPAYMAS04UP  E           K        DISK
+     I            DS
+     I                                        1   60MASEPN
+     I                                        1   30MASEP1
+     I                                        4   60MASEP2
+     C           MASSTS    IFNE 'S'
+     C           MASDPT    IFNE WDPT
+     C                     MOVE MASDPT    WDPT    3
+     C                     Z-ADD*ZEROS    WEPN    30
+     C                     END
+     C                     ADD  1         WEPN
+     C                     MOVE WDPT      MASEP1
+     C                     Z-ADDWEPN      MASEP2
+     C                     MOVE 'S'       MASSTS
+     C                     UPDATRPMAS
+     C                     END

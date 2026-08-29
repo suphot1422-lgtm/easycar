@@ -1,0 +1,125 @@
+     H                                                                    TEST11
+     F*****************************************************************
+     F*       Program Name   -  ARM211                                *
+     F*****************************************************************
+     FBIKRT2  IP  E           K        DISK
+     FBIKSV1  UF  E           K        DISK                      A
+     FBIKCDE03IF  E           K        DISK
+     E*                   NDM    12  12  2 0             * #OF DAYS IN EACH MTH
+     I            DS
+     I                                        1   60YMD
+     I                                        1   20YYY
+     I                                        3   40YMM
+     I                                        5   60YDD
+     I*
+     I                                        7  120DMY
+     I                                        7   80DDD
+     I                                        9  100DMM
+     I                                       11  120DYY
+     I*
+     I                                       18  25 CUSNO
+     I                                       18  18 CNO1
+     I                                       19  19 HIF2
+     I                                       20  25 CNO3
+     I            DS
+     I                                        1   60ORDT
+     I                                        1   20ORDY
+     I                                        3   40ORDM
+     I                                        5   60ORDD
+     I            DS
+     I                                        1  30 RDNRT2
+     I                                        1   6 RDN#1
+     I                                        7   8 RDN#2
+     I            DS
+     I                                        1  15 SV1RNO
+     I                                        1   6 SV1RN1
+     I                                        7   8 SV1RN2
+     C*
+     C           KSV1      KLIST
+     C                     KFLD           KYY     20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KCUS    7
+     C                     KFLD           KRCD    3
+     C                     KFLD           KRNO   15
+     C                     KFLD           KRSQ    30
+     C           KCDE      KLIST
+     C                     KFLD           KFMT    1
+     C                     KFLD           KID@    2
+     C                     KFLD           KNO@    5
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           RDN#2     IFNE *BLANKS
+     C                     MOVELIDTRT2    KYY
+     C                     MOVELCMPRT2    KCMP
+     C                     MOVELBRNRT2    KBRN
+     C                     MOVELCNORT2    KCUS
+     C                     MOVEL'115'     KRCD
+     C                     MOVEL*BLANKS   KRNO
+     C                     MOVEL*BLANKS   SV1RNO
+     C                     MOVELDNORT2    SV1RN1
+     C                     MOVEL'/1'      SV1RN2
+     C                     MOVELSV1RNO    KRNO
+     C                     Z-ADD1         KRSQ
+     C                     SETOF                     51
+     C           KSV1      CHAINRSV1                 5151
+     C                     MOVEL'A'       STSSV1
+     C                     MOVELIDTRT2    YARSV1
+     C                     MOVE CMPRT2    CMPSV1
+     C                     MOVE BRNRT2    BRNSV1
+     C                     MOVE DEPRT2    DEPSV1
+     C                     MOVEL'115'     RCDSV1
+     C                     MOVEL*BLANKS   RNOSV1
+     C                     MOVELSV1RNO    RNOSV1
+     C                     Z-ADD1         RSQSV1
+     C                     Z-ADDIDTRT2    RDVSV1
+     C                     MOVE *BLANKS   SERSV1
+     C                     MOVELCNORT2    CNOSV1
+     C                     MOVEL*BLANKS   REGSV1
+     C                     MOVEL*BLANKS   ARESV1
+     C                     MOVEL*BLANKS   SUBSV1
+     C                     MOVEL*BLANKS   AMPSV1
+     C                     MOVEL*BLANKS   CTPSV1
+     C                     MOVEL*BLANKS   CPSSV1
+     C                     Z-ADDDDTRT2    SDTSV1
+     C                     Z-ADD*ZEROS    CRTSV1
+     C                     MOVE 'C'       TTPSV1
+     C                     MOVELRDCRT2    RDCSV1
+     C                     MOVELRDNRT2    RDNSV1
+     C                     Z-ADDRDTRT2    RDTSV1
+     C                     Z-ADDRSQRT2    RSESV1
+     C                     MOVE DDTRT2    DDTSV1
+     C                     MOVE BRNRT2    SBNSV1
+     C                     MOVE 'BHT'     CYTSV1
+     C                     Z-ADD1         CYRSV1
+     C                     MOVELCNORT2    SHPSV1
+     C                     Z-ADD*ZEROS    VPCSV1
+     C           '1'       IFEQ '1'                        <----+
+     C                     MOVE '5'       VTESV1                |
+     C                     MOVE '1'       KFMT                  |
+     C                     MOVE *BLANK    KNO@                  |
+     C                     MOVE 'VA'      KID@                  |
+     C                     MOVEL'5'       KNO@                  |
+     C           KCDE      CHAINRCDE                 52         |
+     C           *IN52     IFEQ '0'                        <--+ |
+     C                     Z-ADDVA2CDE    VPCSV1              | |
+     C           VPCSV1    DIV  100       WVPC    74H         | |
+     C                     ENDIF                           <--+ |
+     C                     ENDIF                           <----+
+     C                     ADD  1         WVPC
+     C           AMTRT2    DIV  WVPC      AC1SV1
+     C                     Z-ADD*ZEROS    AC2SV1
+     C           AC1SV1    MULT 1         AT1SV1
+     C                     Z-ADD*ZEROS    AT2SV1
+     C                     MOVE 'Y'       VATSV1
+     C                     MOVE 'N'       VUPSV1
+     C                     MOVE 'N'       PRTSV1
+     C           AMTRT2    SUB  AT1SV1    VAMSV1
+     C                     Z-ADD*ZEROS    VDNSV1
+     C                     Z-ADD*ZEROS    VPRSV1
+     C                     Z-ADD*ZEROS    VTMSV1
+     C                     MOVEL*BLANKS   PRDSV1
+     C   51                WRITERSV1
+     C* N51                UPDATRSV1
+     C                     END

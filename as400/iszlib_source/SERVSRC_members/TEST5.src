@@ -1,0 +1,35 @@
+     H                                                                    TEST5
+     FBIKAM1  UP  E           K        DISK
+     FASEAREPXIF  E           K        DISK
+     FBIKCMX02IF  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARAM1    IFEQ 18                         <----+
+     C           DCDAM1    ANDEQ'125'                           |
+     C           CNOAM1    ANDEQ*BLANKS                         |
+     C           KASEA     KLIST                                |
+     C                     KFLD           EYAR    20            |
+     C                     KFLD           ECMP    2             |
+     C                     KFLD           EBRN    2             |
+     C                     KFLD           EDCD    3             |
+     C                     KFLD           EDNO   15             |
+     C                     KFLD           ESEQ    30            |
+     C           KCMX      KLIST                                |
+     C                     KFLD           EPSC   15             |
+     C*                                                         |
+     C                     Z-ADDYARAM1    EYAR                  |
+     C                     MOVELCMPAM1    ECMP                  |
+     C                     MOVELBRNAM1    EBRN                  |
+     C                     MOVEL'171'     EDCD                  |
+     C                     MOVELDNOAM1    EDNO                  |
+     C                     Z-ADD1         ESEQ                  |
+     C           KASEA     CHAINFEARESY0             5151       |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVEL*BLANKS   EPSC                | |
+     C                     MOVELEACUST    EPSC                | |
+     C           KCMX      CHAINRCMX                 5252     | |
+     C  N52                MOVELCNOCMX    CNOAM1              | |
+     C  N52                UPDATRAM1                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

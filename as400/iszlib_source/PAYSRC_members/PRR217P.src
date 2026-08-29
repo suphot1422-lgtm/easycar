@@ -1,0 +1,172 @@
+     A                                      REF(PAYREF)
+     A          R HDG01                     SKIPB(2)
+     A                                     1'PAYROLL'
+     A                                    15'- PRR217'
+     A            CMPNAM        40A       44
+     A                                   102'PAGE'
+     A                                   116PAGNBR EDTCDE(Z)
+     A          R HDG02                     SPACEB(1)
+     A                                     1'USER I.D.'
+     A                                    15'-'
+     A            USERID        10A       17
+     A                                    48'ฮๅฬฉๅยศยไกฉๅยภ้๘๓ห๘ผูกรไผฮรๅฉฎ๘าฉ'
+     A                                   102'PROC.DATE'
+     A                                   112DATE EDTCDE(Y)
+     A          R HDG03                     SPACEB(1)
+     A                                     1'WORK STATION  -'
+     A            WSID          10A       17
+     A                                    50'ฤฮใซๆ๏ปู๋ย'
+     A            PERD           4  0     62EDTWRD('  /  ')
+     A                                   102'TIME'
+     A                                   112TIME
+     A*         R HDG04                     SPACEB(1)
+     A*                                    1'ึๅฃๅ'
+     A*           DIV            1A        8
+     A*           DIVNAM        40A       11
+     A          R HDG05                     SPACEB(1)
+     A                                     1'ฤฮใ๏สภ'
+     A            PTY            1  0     17
+     A                                    21'ฤฮใซๆฉาป'
+     A            FRDTE          6  0     31EDTCDE(Y)
+     A                                    41'ฟ๊ฉ'
+     A            TODTE          6  0     46EDTCDE(Y)
+     A                                    71'๏ฮ็๘ห๑ูภ้ :'
+     A            SF1STD         4  2     84EDTWRD('  :  ')
+     A          R HDG06                     SPACEB(1)
+     A                                     1'หๅผฮๅถๅย :'
+     A                                    15'|'
+     A            SHF            3A       16
+     A                                    19'|'
+     A            SF1ST1         4  2     20EDTWRD('  :  ')
+     A                                    25'|'
+     A            SF1EN1         4  2     26EDTWRD('  :  ')
+     A                                    31'|'
+     A            SF1ST2         4  2     32EDTWRD('  :  ')
+     A                                    37'|'
+     A            SF1EN2         4  2     38EDTWRD('  :  ')
+     A                                    43'|'
+     A            SF1STD         4  2     44EDTWRD('  :  ')
+     A                                    49'|'
+     A            SF1END         4  2     50EDTWRD('  :  ')
+     A                                    55'|'
+     A                                    70'าไยภๆฉๅย :'
+     A                                    82'ูๅ:'
+     A            SF1WK7         1A       85
+     A                                    87'ซ:'
+     A            SF1WK1         1A       89
+     A                                    91'ู:'
+     A            SF1WK2         1A       93
+     A                                    95'ศ:'
+     A            SF1WK3         1A       97
+     A                                    99'ศฯ:'
+     A            SF1WK4         1A      102
+     A                                   104'ำ:'
+     A            SF1WK5         1A      106
+     A                                   108'ึ:'
+     A            SF1WK6         1A      110
+     A          R HDG07                     SPACEB(1)
+     A                                     1'+-------------+-----'
+     A                                    21'--------------------'
+     A                                    41'+---+---------------'
+     A                                    61'--------------------'
+     A                                    81'---+-----+-----+----'
+     A                                   101'-+-----+-----+-----+'
+     A          R HDG08                     SPACEB(1)
+     A                                     1'|'
+     A                                     6'าไยภ้๘'
+     A                                    15'|'
+     A                                    22'  ึๅฃๅ '
+     A                                    41'|'
+     A                                    42'กใ'
+     A                                    45'|'
+     A                                    47'ฮืไึ          ฎ๋๘ูศยไกฉๅย'
+     A                                    84'|'
+     A                                    85'IN.1'
+     A                                    90'|'
+     A                                    91'OUT.1'
+     A                                    96'|'
+     A                                    97'IN.2'
+     A                                   102'|'
+     A                                   103'OUT.2'
+     A                                   108'|'
+     A                                   109'IN.3'
+     A                                   114'|'
+     A                                   115'OUT.3'
+     A                                   120'|'
+     A          R HDG09                     SPACEB(1)
+     A                                     1'+-------------+-----'
+     A                                    21'--------------------'
+     A                                    41'+---+---------------'
+     A                                    61'--------------------'
+     A                                    81'---+-----+-----+----'
+     A                                   101'-+-----+-----+-----+'
+     A          R DTL01                     SPACEB(1)
+     A                                     1'|'
+     A            MON            3         2
+     A            DATE           6  0      6EDTWRD('  /  /  ')
+     A                                    15'|'
+     A            DIV1           1A       16
+     A            DIVNAM        22A       18
+     A                                    41'|'
+     A            SHF            3        42
+     A                                    45'|'
+     A            EMPNO$         6  0     46
+     A            EMPNM$        30A       53
+     A                                    84'|'
+     A            IN01           4  2     85EDTWRD('  :  ')
+     A                                    90'|'
+     A            OUT01          4  2     91EDTWRD('  :  ')
+     A                                    96'|'
+     A            IN02           4  2     97EDTWRD('  :  ')
+     A                                   102'|'
+     A            OUT02          4  2    103EDTWRD('  :  ')
+     A                                   108'|'
+     A            IN03           4  2    109EDTWRD('  :  ')
+     A                                   114'|'
+     A            OUT03          4  2    115EDTWRD('  :  ')
+     A                                   120'|'
+     A          R TOT01                     SPACEB(1)
+     A                                     1'|'
+     A                                    15'|'
+     A                                    41'|'
+     A                                    45'|'
+     A                                    84'|'
+     A                                    90'|'
+     A                                    96'|'
+     A                                   102'|'
+     A                                   108'|'
+     A                                   114'|'
+     A                                   120'|'
+     A          R HDG10                     SPACEB(1)
+     A                                     1'+-------------+-----'
+     A                                    21'--------------------'
+     A                                    41'+---+---------------'
+     A                                    61'--------------------'
+     A                                    81'---+-----+-----+----'
+     A                                   101'-+-----+-----+-----+'
+     A          R TOT02                     SPACEB(4)
+     A                                    10
+     A                                      'Prepared By _ _ _ _ _ _ _ _ _ _'
+     A                                    45
+     A                                      'Approved By _ _ _ _ _ _ _ _ _ _'
+     A                                    80
+     A                                      'Approved By _ _ _ _ _ _ _ _ _ _'
+     A                                    45
+     A                                      '   (  ืย.๐ลยก / ลซก.ึๅฃๅ   )'
+     A                                      SPACEB(001)
+     A                                    80
+     A                                      '   ( M.D. - ฅ์บ๏ึยๅใ ึยม็ศไยม� )'
+     A                                     1'BEF.1=ก๘ูย๏ฎ๙ๅ'
+     A                                      SPACEB(002)
+     A                                    25'LAT.1=ึๅฬ๏ฎ๙ๅ'
+     A                                    50'BEF.2=ููกก๘ูย๏ะ็ก'
+     A                                    75'LAT.2=ููกืะไฉ๏ะ็ก'
+     A                                     1'OT.A=ฅ๘ๅะ๘าฉ๏าะๅ๒ยาไยฤกผ็-
+     A                                       1.5 ๏ภ๘ๅ'
+     A                                      SPACEB(1)
+     A                                    40'OT.B=ฅ๘ๅภๆฉๅย๏าะๅฤกผ็-
+     A                                      ๒ยาไยืฬ์ป 1 ๏ภ๘ๅ'
+     A                                    80'OT.C=ฅ๘ๅะ๘าฉ๏าะๅ๒ยาไยืฬ์ป-
+     A                                       3 ๏ภ๘ๅ'
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** END OF REPORT'

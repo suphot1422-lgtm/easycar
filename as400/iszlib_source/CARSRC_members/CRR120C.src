@@ -1,0 +1,41 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    CRR120C                            */
+     /*  APPLICATION ID      -    CRR120                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+  CRR120C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(CRR120S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('CRR120    ')
+  BEGIN:    CHKOBJ    OBJ(CRR120)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR12001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&FCUST#)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TCUST#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /* */
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      CRR120
+                      MONMSG    MSGID(CPF0000)
+  /* */
+  EXIT:     ENDPGM

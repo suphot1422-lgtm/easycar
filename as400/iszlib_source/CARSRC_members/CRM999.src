@@ -1,0 +1,67 @@
+     H DFTNAME(CRM999)
+     FBIKOM3    IP   E           K DISK
+     FBIKOT3    UF A E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KOT3          KLIST
+     C                   KFLD                    YAROM3
+     C                   KFLD                    CMPOM3
+     C                   KFLD                    BRNOM3
+     C                   KFLD                    DCDOM3
+     C                   KFLD                    ORDOM3
+     C                   KFLD                    SEQOM3
+     C     KOT3          CHAIN     ROT3                               5151
+     C                   MOVEL     STSOM3        STSOT3
+     C                   Z-ADD     YAROM3        YAROT3
+     C                   MOVEL     CMPOM3        CMPOT3
+     C                   MOVEL     BRNOM3        BRNOT3
+     C                   MOVEL     DCDOM3        DCDOT3
+     C                   Z-ADD     ORDOM3        ORDOT3
+     C                   Z-ADD     SEQOM3        SEQOT3
+     C                   Z-ADD     ODTOM3        ODTOT3
+     C                   MOVEL     DEPOM3        DEPOT3
+     C                   MOVEL     VNOOM3        VNOOT3
+     C                   MOVEL     REGOM3        REGOT3
+     C                   MOVEL     AREOM3        AREOT3
+     C                   MOVEL     SUBOM3        SUBOT3
+     C                   MOVEL     AMPOM3        AMPOT3
+     C                   MOVEL     VTPOM3        VTPOT3
+     C                   MOVEL     CPSOM3        CPSOT3
+     C                   MOVEL     PPOOM3        PPOOT3
+     C                   Z-ADD     CRTOM3        CRTOT3
+     C                   MOVEL     ROROM3        ROROT3
+     C                   MOVEL     SEROM3        SEROT3
+     C                   MOVEL     CNOOM3        CNOOT3
+     C                   MOVEL     PRCOM3        PRCOT3
+     C                   MOVEL     PRDOM3        PRDOT3
+     C                   MOVEL     COLOM3        COLOT3
+     C                   MOVEL     STYOM3        STYOT3
+     C                   Z-ADD     SDTOM3        SDTOT3
+     C                   MOVEL     STOOM3        STOOT3
+     C                   MOVEL     SBNOM3        SBNOT3
+     C                   MOVEL     LCOM3         LCOT3
+     C                   Z-ADD     QO1OM3        QO1OT3
+     C                   Z-ADD     QO2OM3        QO2OT3
+     C                   Z-ADD     QR1OM3        QR1OT3
+     C                   Z-ADD     QR2OM3        QR2OT3
+     C                   MOVEL     CYTOM3        CYTOT3
+     C                   Z-ADD     CYROM3        CYROT3
+     C                   Z-ADD     UC1OM3        UC1OT3
+     C                   Z-ADD     UC2OM3        UC2OT3
+     C                   MOVEL     TWHOM3        TWHOT3
+     C                   MOVEL     NTEOM3        NTEOT3
+     C                   MOVEL     DS1OM3        DS1OT3
+     C                   MOVEL     DS2OM3        DS2OT3
+     C                   MOVEL     DS3OM3        DS3OT3
+     C                   MOVEL     APPOM3        APPOT3
+     C                   MOVEL     ORTOM3        ORTOT3
+     C                   MOVEL     REJOM3        REJOT3
+     C                   MOVEL     PRTOM3        PRTOT3
+     C                   MOVEL     FREOM3        FREOT3
+     C                   MOVEL     APROM3        APROT3
+     C                   MOVEL     INVOM3        INVOT3
+     C                   MOVEL     RECOM3        RECOT3
+     C                   Z-ADD     RDTOM3        RDTOT3
+     C                   MOVEL     USROM3        USROT3
+     C   51              WRITE     ROT3

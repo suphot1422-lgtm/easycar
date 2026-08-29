@@ -1,0 +1,54 @@
+     H                                                                    TEST99
+     FGSKGMM  IP  E           K        DISK
+     FGSKGT1  UF  E           K        DISK
+     C           YARGMM    IFEQ 25
+     C           CMPGMM    ANDEQ'99'
+     C           BRNGMM    ANDEQ'00'
+     C           PRDGMM    ANDEQ01
+     C           DCDGMM    ANDEQ'428'
+     C           KGT1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C                     Z-ADDYARGMM    KYAR
+     C                     MOVELCMPGMM    KCMP
+     C                     MOVELBRNGMM    KBRN
+     C                     Z-ADDPRDGMM    KPRD
+     C                     MOVELDCDGMM    KDCD
+     C                     Z-ADDDNOGMM    KDNO
+     C                     Z-ADDSEQGMM    KSEQ
+     C                     SETOF                     52
+     C           KGT1      CHAINRGT1                 5252
+     C                     MOVELSTSGMM    STSGT1
+     C                     Z-ADDYARGMM    YARGT1
+     C                     MOVELCMPGMM    CMPGT1
+     C                     MOVELBRNGMM    BRNGT1
+     C                     Z-ADDPRDGMM    PRDGT1
+     C                     MOVELDCDGMM    DCDGT1
+     C                     Z-ADDDNOGMM    DNOGT1
+     C                     Z-ADDSEQGMM    SEQGT1
+     C                     Z-ADDBATGMM    BATGT1
+     C                     Z-ADDDDTGMM    DDTGT1
+     C                     MOVELNARGMM    NARGT1
+     C                     MOVELRVCGMM    RVCGT1
+     C                     MOVELRCDGMM    RCDGT1
+     C                     MOVELRNOGMM    RNOGT1
+     C                     Z-ADDRSQGMM    RSQGT1
+     C                     Z-ADDRDTGMM    RDTGT1
+     C                     MOVELPFXGMM    PFXGT1
+     C                     MOVELAGPGMM    AGPGT1
+     C                     MOVELASGGMM    ASGGT1
+     C                     MOVELATPGMM    ATPGT1
+     C                     MOVELARNGMM    ARNGT1
+     C                     MOVELDCRGMM    DCRGT1
+     C                     Z-ADDAMTGMM    AMTGT1
+     C                     MOVELCHQGMM    CHQGT1
+     C                     MOVELBNOGMM    BNOGT1
+     C                     MOVELVATGMM    VATGT1
+     C                     MOVELLNKGMM    LNKGT1
+     C  N52                UPDATRGT1
+     C                     END

@@ -1,0 +1,9 @@
+     H                                                                    TEST8
+     F*M20723 UP  E           K        DISK
+     FBIKIM2  UP  E           K        DISK
+     C*
+     C           BRNIM2    IFNE '00'                       <--+
+     C           BRNIM2    ANDNE'01'                          |
+     C                     MOVEL'00'      BRNIM2              |
+     C                     UPDATRIM2                          |
+     C                     END                             <--+

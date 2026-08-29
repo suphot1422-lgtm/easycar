@@ -1,0 +1,85 @@
+     A*  LINE PER PAGE 66, SIZE 120(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDRE
+     A                                      SKIPB(1)
+     A                                     1'Cust.Ord     - BLR242'
+     A                                    49'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   100'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    36'Listing Monthly Customer Order For-
+     A                                       L/C Infor. By Engine'
+     A                                   100'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    45'Shiped By Month Of'
+     A            ETDFRM         4  0O    65EDTWRD('  /  ')
+     A                                    71'-'
+     A            ETDTO          4  0O    73EDTWRD('  /  ')
+     A                                   100'Time'
+     A                                   113TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM1    R        O    13
+     A            CMPENM        30   O    16
+     A                                      SPACEA(1)
+     A                                     2'Engine'
+     A                                    13'Style'
+     A                                    62'Order'
+     A                                    69'E.T.D.'
+     A                                    77'Cur'
+     A                                    81'<----- Quantity ----->'
+     A                                   104'<---- Price ---->'
+     A                                      SPACEA(1)
+     A                                     4' No.'
+     A                                    13' No.'
+     A                                    25'Artocle'
+     A                                    45'Customer.Name'
+     A                                    63'No.'
+     A                                    70'Date'
+     A                                    77'Type'
+     A                                    84'#1'
+     A                                    88'U.Nm'
+     A                                    95'#2'
+     A                                    99'U.Nm'
+     A                                   105'Unit'
+     A                                   114'Amount'
+     A                                      SPACEA(1)
+     A            UND          120         1
+     A                                      SPACEA(1)
+     A          R DTLE1
+     A            SER@           8         1
+     A            SNOSTY    R             10
+     A            SERENM        20        19
+     A            CUSENM        20        40
+     A          R DTLE2
+     A            ORD@           6  0     61
+     A            ETD@           6  0     68EDTWRD('  /  /  ')
+     A            CYTOM1    R             77
+     A          R DTLE3
+     A            QT1@           6  0     81EDTCDE(2)
+     A            UE1@           3        89
+     A            QT2@           4  0     93EDTCDE(2)
+     A            UE2@           3        99
+     A            UP2@           5  2    103EDTCDE(2)
+     A            AMT@           9  2    110EDTWRD('    ,   .  ')
+     A                                      SPACEA(1)
+     A          R TOTE1
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                    59'Total By Month'
+     A            TOTQT1         7  0     79EDTCDE(2)
+     A            TUE1@          3        89
+     A            TOTQT2         4  0     93EDTCDE(2)
+     A            TUE2@          3        99
+     A            TOTAMT         9  2    109EDTCDE(2)
+     A          R TOTE2
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

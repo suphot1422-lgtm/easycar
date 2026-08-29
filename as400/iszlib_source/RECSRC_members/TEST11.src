@@ -1,0 +1,23 @@
+     H                                                                    TEST11
+     FCSTORH01IP  E           K        DISK
+     FTEST11PTO   E             81     PRINTER
+     F*
+     I*
+     IORHREC      01
+     I                                              ORHSTYL1
+     I*
+     I*          UDS
+     I*                                       1   2 CMP#
+     I*                                       3   60FYAR#
+     I*                                       7  100TYAR#
+     I*                                      11  20 FPRD#
+     I*                                      21  30 TPRD#
+     I*                                      31  34 VEND#
+     I*                                      35  36 BRN#
+     C                     MOVELORHFUL    FULORH
+     C                     ADD  ORHLPR    TAMT   132
+     C                     ADD  1         TNO     30
+     C                     WRITEDTL12
+     CL1                   WRITETOT11
+     CL1                   Z-ADD*ZEROS    TAMT
+     CL1                   Z-ADD*ZEROS    TNO

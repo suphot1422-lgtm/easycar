@@ -1,0 +1,133 @@
+     A*  LINE PER PAGE 88, SIZE 188(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDT1
+     A                                      SKIPB(001)
+     A            CMPHDR        35A       45
+     A*                                   45'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   102
+     A                                      'Page'
+     A                                   114
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A                                     1
+     A                                      'Purchase     - APR221'
+     A                                      SPACEB(001)
+     A                                   +28
+     A                                      'ฮๅฬฉๅยึฮ์ฤกๅฮฃููย์หไผ็ซ๘ๅฬ'
+     A                                   102
+     A                                      'Time'
+     A                                   110
+     A                                      TIME
+     A                                     1
+     A                                      'User I.d.    -'
+     A                                      SPACEB(001)
+     A            USERID        10        16
+     A                                   +18
+     A                                      'ฮใืา๘ๅฉาไยภ้๘'
+     A            STDT           6  0     +1
+     A                                      EDTWRD('  /  /  ')
+     A                                    +1
+     A                                      '-'
+     A            EDDT           6  0     +1
+     A                                      EDTWRD('  /  /  ')
+     A                                   +25
+     A                                      'Date'
+     A                                   110
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                     1
+     A                                      'Work Station -'
+     A                                      SPACEB(001)
+     A            WSID          10        16
+     A                                     1
+     A                                      'รฮ็ีไภ'
+     A                                      SPACEB(001)
+     A            CMPRT3         2A  O    +3
+     A            CMPNM         30A  O    +4
+     A                                    +1
+     A                                      'ึๅฃๅ'
+     A            BRNRT3         2A  O    +1
+     A            BRNNM         30A  O    +1
+     A                                   +15
+     A                                      '<--มยๅฅๅฮ-->'
+     A          R HDT2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '๏ะฃภ้๘'
+     A                                     8
+     A                                      'าไยภ้๘'
+     A                                    16
+     A                                      '๐ลยก'
+     A                                    30
+     A                                      'ฮๅฬกๅฮ'
+     A                                    52
+     A                                      'ฮืไึ'
+     A                                    60
+     A                                      'ฎ๋๘ู๏ซ๙ๅืย้๙'
+     A                                    78
+     A                                      'ซๆยาย๏ฉ็ย'
+     A                                    +3
+     A                                      'Due date'
+     A                                    +2
+     A                                      'ฮืไึ'
+     A                                    +4
+     A                                      'ฎ๋๘ู'
+     A                                    +7
+     A                                      'าไยฅฮรกๆืยป'
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEB(001)
+     A          R TTL1
+     A                                      SPACEB(001)
+     A                                      SPACEA(001)
+     A            DNORT3         6  0      1
+     A                                      EDTCDE(Z)
+     A            OIDT           6  0      8
+     A                                      EDTWRD('  /  /  ')
+     A            DEPRT3         2A  O    17
+     A            ONAR          30A  O    20
+     A            VNORT3         5A  O    51
+     A            TNMVN         18A  O    57
+     A            BAMT          10  2     76
+     A                                      EDTCDE(J)
+     A            DDTDMY         6  0O    +1
+     A                                      EDTWRD('  /  /  ')
+     A                                   100
+     A                                      '___'
+     A                                   104
+     A                                      '_______________'
+     A                                   120
+     A                                      '__/__/__'
+     A          R TTL2
+     A                                      SPACEB(001)
+     A                                      SPACEA(005)
+     A                                    56
+     A                                      'ฮาหซๆยาย๏ฉ็ย'
+     A            TAMT          11  2     75
+     A                                      EDTCDE(J)
+     A          R TTL3
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'ลํ๙ซไป๏ผฮ้ฬห_________'
+     A                                    +0
+     A                                      'ลํ๙ซไปกๅฮึๅฃๅ_________'
+     A                                    +0
+     A                                      'ลํ๙ผฮาซภๅย_________'
+     A                                    +0
+     A                                      'ลํ๙ูย์หไผ็_________'
+     A                                    +0
+     A                                      'รไฑฎ้_________'
+     A                                    +0
+     A                                      'กๅฮ๏ฉ็ย_________'
+     A                                    +0
+     A                                      'ลํ๙ูย์หไผ็_________'
+     A*%%***********************************************************************
+     A*%%SS
+     A*%%CP+999CRTPRTF
+     A*%%CP+    FILE(CARJT/APR260PT)
+     A*%%CP+    DEVTYPE(*SCS)
+     A*%%CP     PAGESIZE(*N       198      *N     )
+     A*%%***********************************************************************

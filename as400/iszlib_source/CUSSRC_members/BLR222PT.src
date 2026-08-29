@@ -1,0 +1,125 @@
+     A*  LINE PER PAGE 66, SIZE 198(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Cust.Ord     - Blr222'
+     A                                    89'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    74'Listing Customer Order Statement A-
+     A                                      s Request By Engine No.'
+     A                                   179'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM1    R             13
+     A            CMPTNM        30        16
+     A                                      SPACEA(1)
+     A                                     2'Engine'
+     A                                    24'<-- Cust.Ord --->'
+     A                                    41'Cust.'
+     A                                    47'Acct'
+     A                                    54'E.T.A.'
+     A                                    62'To'
+     A                                    65'<--- Prod.Code ---->'
+     A                                   101'<----- Refer ------>'
+     A                                   121'<---- Customer Order ---->'
+     A                                   147'<------- Movement ------->'
+     A                                   173'<------- Balance -------->'
+     A                                      SPACEA(1)
+     A                                     3' No.'
+     A                                    12'Chassis'
+     A                                    27'No.'
+     A                                    34'Date'
+     A                                    41'Code'
+     A                                    47'Type'
+     A                                    55'Date'
+     A                                    62'Wh'
+     A                                    65'Cls Mat Color Size  '
+     A                                    90'Name'
+     A                                   102'Cde'
+     A                                   108'No.'
+     A                                   115'Date'
+     A                                   124'Qty#1'
+     A                                   130'Qty#2'
+     A                                   138'Amount'
+     A                                   150'Qty#1'
+     A                                   156'Qty#2'
+     A                                   164'Amount'
+     A                                   176'Qty#1'
+     A                                   182'Qty#2'
+     A                                   190'Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------'
+     A                                      SPACEA(1)
+     A          R DTL11
+     A            SEROM1    R              1
+     A            SERTNM        14        10
+     A            ORDOM1    R             25
+     A            ODT@           6  0     32EDTWRD('  /  /  ')
+     A            CNO@           7        41
+     A            ACC@           5        47
+     A            SDT@           6  0     53EDTWRD('  /  /  ')
+     A            WHSOM1    R             62
+     A            PRD@          20        66
+     A            PRDTNM        14        87
+     A            QO1OM1    R            120EDTCDE(2)
+     A            QO2OM1    R            130EDTCDE(2)
+     A            ORDAMT         9  2    136EDTWRD('    ,   .  ')
+     A            QO1@           7  0    172EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            QO2@           4  0    182EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            BALAMT         9  2    188EDTWRD('    ,   .  ')
+     A  99                                  UNDERLINE
+     A                                      SPACEA(1)
+     A          R DTL12
+     A            ORDOM1    R             25
+     A            ODT@           6  0     32EDTWRD('  /  /  ')
+     A            CNO@           7        41
+     A            ACC@           5        47
+     A            SDT@           6  0     53EDTWRD('  /  /  ')
+     A            WHSOM1    R             62
+     A            PRD@          20        66
+     A            PRDTNM        14        87
+     A            QO1OM1    R            120EDTCDE(2)
+     A            QO2OM1    R            130EDTCDE(2)
+     A            ORDAMT         9  2    136EDTWRD('    ,   .  ')
+     A            QO1@           7  0    172EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            QO2@           4  0    182EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            BALAMT         9  2    188EDTWRD('    ,   .  ')
+     A  99                                  UNDERLINE
+     A                                      SPACEA(1)
+     A          R DTL13
+     A            RDC@           3       102
+     A            RDN@           6       106
+     A            RDT@           6  0    113EDTWRD('  /  /  ')
+     A            QR1@           7  0    146EDTCDE(2)
+     A            QR2@           4  0    156EDTCDE(2)
+     A            MOVAMT         9  2    162EDTWRD('    ,   .  ')
+     A            BAL1@          6  0    174EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            BAL2@          4  0    182EDTCDE(2)
+     A  99                                  UNDERLINE
+     A            BALAMT         9  2    188EDTWRD('    ,   .  ')
+     A  99                                  UNDERLINE
+     A                                      SPACEA(1)
+     A          R TOT1
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

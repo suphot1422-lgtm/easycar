@@ -1,0 +1,124 @@
+     A*  LINE PER PAGE 88, SIZE 203(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2
+     A                                      SKIPB(002)
+     A                                     1
+     A                                      'Invent       - ICR252'
+     A                                    80'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   170
+     A                                      'Page'
+     A                                   184
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10        16
+     A                                    75
+     A                                      'Listing Stock Age Analysis By Prod-
+     A                                      uct'
+     A                                   170
+     A                                      'Proc.Date'
+     A                                   180
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10        16
+     A                                    85'As Date'
+     A            DMY            6  0     94EDTWRD('  /  /  ')
+     A                                   170
+     A                                      'Time'
+     A                                   180
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company'
+     A            CMPIM1    R             13
+     A            CMPENM        40        16
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '<--- Prod.Code --->'
+     A                                    99'W/H'
+     A                                   102
+     A                                      '<-- Unit Name -->  Rec.'
+     A                                   127
+     A                                      '<--------     -     --------->'
+     A            PRV11@         3  0    137
+     A            PRV12@         3  0    143
+     A                                   157
+     A                                      '<---------     -      --------->'
+     A            PRV21@         3  0    168
+     A            PRV22@         3  0    175
+     A                                      SPACEA(001)
+     A                                     3
+     A                                      'Cls  Material'
+     A                                    31
+     A                                      'Product Name'
+     A                                    61'Color'
+     A                                    71'Chassis'
+     A                                    90'Engine'
+     A                                    99'Cde'
+     A                                   106
+     A                                      '#1'
+     A                                   114
+     A                                      '#2'
+     A                                   121
+     A                                      'Date'
+     A                                   130
+     A                                      'Qty#1'
+     A                                   137
+     A                                      'Qty#2'
+     A                                   147
+     A                                      ' Amount'
+     A                                   160
+     A                                      'Qty#1'
+     A                                   167
+     A                                      'Qty#2'
+     A                                   178
+     A                                      'Amount'
+     A                                      SPACEA(001)
+     A            UND          188         1
+     A                                      SPACEA(001)
+     A          R DTL21
+     A            PRD@          19         1
+     A            PM1EN1        40        21
+     A            IM1COL         4        62
+     A            SER@          20        67
+     A            IM1STY        10        88
+     A            CHKWHS         3        99
+     A            PM1UE1         7       103
+     A            PM1UE2         7       111
+     A            IM1CDT         6  0    119EDTWRD('  /  /  ')
+     A            QT11@          7  0    128
+     A                                      EDTWRD('    ,   ')
+     A            QT21@          4  0    137
+     A                                      EDTWRD(' ,   ')
+     A            CST1@         11  2    143
+     A                                      EDTCDE(K)
+     A            QT12@          7  0    158
+     A                                      EDTWRD('    ,   ')
+     A            QT22@          4  0    167
+     A                                      EDTWRD(' ,   ')
+     A            CST2@         11  2    173
+     A                                      EDTCDE(K)
+     A                                      SPACEA(001)
+     A          R TOT21
+     A*                                     SPACEB(1)
+     A            UND          188         1
+     A                                      SPACEA(001)
+     A                                   115'Total Amount'
+     A            TQT11          7  0    128EDTWRD('    ,   ')
+     A            TQT21          4  0    137EDTWRD(' ,   ')
+     A            TCST1         11  2    143EDTCDE(K)
+     A            TQT12          7  0    158EDTWRD('    ,   ')
+     A            TQT22          4  0    167EDTWRD(' ,   ')
+     A            TCST2         11  2    173EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND1         188         1
+     A                                      SPACEA(001)
+     A          R TOT2
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '*** End Of Report'

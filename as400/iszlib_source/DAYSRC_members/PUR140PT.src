@@ -1,0 +1,161 @@
+     A*  LINE PER PAGE 66, SIZE 198(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(002)
+     A                                     1'Purchase     - PUR140'
+     A                                    87'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    75'Listing Daily Receipt Voucher Tran-
+     A                                      saction By Warehouse'
+     A                                   179'Proc.Date'
+     A                                   191DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    80'A S   D A T E'
+     A            DOD@           6S 0     96
+     A                                      EDTWRD('  /  /  ')
+     A                                   105
+     A                                      '-'
+     A            TDD@           6S 0O   108
+     A                                      EDTWRD('  /  /  ')
+     A                                   179
+     A                                      'Time'
+     A                                   191
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1'Company'
+     A            CMPPT1    R             13
+     A            CMPTNM        30        16
+     A                                    48'Warehouse'
+     A            TWHPT1    R             59
+     A            TWHTNM        30        63
+     A                                   127'Document Code'
+     A            DCDPT1    R            142
+     A            DCDTNM        30       146
+     A                                      SPACEA(001)
+     A                                     1'<- R.V. ->'
+     A                                    12'Acct'
+     A                                    18'Vend.'
+     A                                    24'Shp'
+     A                                    28'To'
+     A                                    32'Crt'
+     A*                                   38'Due'
+     A*                                   44'<- Currency ->'
+     A                                    58'Tax Invoice'
+     A                                    73'<- Refer P.O.->'
+     A                                    89'<---- Prod.Code ---->'
+     A                                   134'<--------- Quantity --------->'
+     A                                   164'<---- Unit Cost ---->'
+     A                                      SPACEA(001)
+     A                                     1'Cde'
+     A                                     6'No.'
+     A                                    12'Type'
+     A                                    18'Code'
+     A                                    24'To'
+     A                                    28'Whs'
+     A                                    32'Trm'
+     A                                    40'Vendor Name'
+     A*                                   38'Date'
+     A*                                   45'Typ'
+     A*                                   49'Exchange'
+     A                                    62'No.'
+     A                                    76'No.'
+     A                                    82'Date'
+     A                                    91'Cls Material Color'
+     A                                   114'Name'
+     A*                                  125'Job No.'
+     A                                   126'Engine'
+     A                                   138'#1'
+     A                                   144'Un.Nme'
+     A                                   152'#2'
+     A                                   157'Un.Nme'
+     A                                   168'#1'
+     A                                   179'#2'
+     A                                   189'Amount'
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(001)
+     A          R DTL11
+     A            DCDPT1    R              1
+     A            DNOPT1    R              5
+     A                                      EDTCDE(4)
+     A            ACC@           5        12
+     A            VNO@           5        18
+     A            SHPPT1    R             24
+     A            TWHPT1    R             28
+     A            CRTPT1    R             32EDTWRD('   ')
+     A            VNAME         21        36
+     A*           DDTPT1    R             36
+     A*                                     EDTWRD('  /  /  ')
+     A*           CYTPT1    R             45
+     A*           CYRPT1    R             49
+     A*                                     EDTCDE(2)
+     A            RNOPT1    R             58
+     A            RDNPT1    R             74EDTWRD('      ')
+     A            RDTPT1    R             81
+     A                                      EDTWRD('  /  /  ')
+     A            PRD@          19        90
+     A            PRDTNM        14       110
+     A            PT1STY         8       125
+     A            QR1PT1    R            134
+     A                                      EDTWRD('    ,   ')
+     A            UT1PM1    R            143
+     A            QR2PT1    R            151
+     A                                      EDTWRD('    ')
+     A            UT2PM1    R            156
+     A            PT1UC1         9  2    164EDTWRD('    ,   .  ')
+     A*           PT1UC2         7  3    176EDTWRD('    .0  ')
+     A            PT1UC2         7  3    176EDTCDE(2)
+     A            AMT@          10  2    185
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A          R DTL12
+     A            PRD@          19        90
+     A            PRDTNM        14       110
+     A            PT1STY         8       125
+     A            QR1PT1    R            134
+     A                                      EDTWRD('    ,   ')
+     A            UT1PM1    R            143
+     A            QR2PT1    R            151
+     A                                      EDTWRD('    ')
+     A            UT2PM1    R            156
+     A            PT1UC1         9  2    164EDTWRD('    ,   .  ')
+     A            PT1UC2         7  3    176EDTCDE(2)
+     A*           PT1UC2         7  3    176EDTWRD('    .0  ')
+     A            AMT@          10  2    185
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A          R TOT11
+     A                                   147
+     A                                      'Total By Receipt No.'
+     A            RDR@           6  0    174
+     A                                      EDTCDE(4)
+     A            TOTAMT        11  2    184
+     A                                      EDTCDE(2)
+     A                                      UNDERLINE
+     A                                      SPACEA(2)
+     A          R TOT12
+     A                                   147
+     A                                      'Total By Date'
+     A            TOTDAT        11  2    184
+     A                                      EDTCDE(2)
+     A                                      UNDERLINE
+     A                                      SPACEA(2)
+     A          R TOT13
+     A                                     1
+     A                                      ' '
+     A                                      SPACEA(002)
+     A                                     1
+     A                                      '*** End Of Report'

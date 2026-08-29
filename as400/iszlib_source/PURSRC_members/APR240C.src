@@ -1,0 +1,41 @@
+  APR240C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR240S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&DCD#)    TYPE(*CHAR) LEN(3)
+  BEGIN:    CHKOBJ    OBJ(APR240)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR240   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR24001)
+            CHGVAR    VAR(&DCD#) VALUE('176')
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SRRC = '               ') THEN(DO)
+                      OVRDBF  FILE(BIKRT1) SHARE(*YES)
+             OPNQRYF    FILE((BIKRT1)) OPTION(*INP) QRYSLT('DCDRT1 +
+                          *EQ ' || '"' || &DCD# || '"') KEYFLD(*FILE)
+                      CALL      APR240
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKRT1)
+                      DLTOVR  FILE(BIKRT1)
+            GOTO      EXIT
+            ENDDO
+            /*       */
+            IF        COND(&SRRC *NE '               ') THEN(DO)
+                      OVRDBF  FILE(BIKRT1) SHARE(*YES)
+             OPNQRYF    FILE((BIKRT1)) OPTION(*INP) QRYSLT('RRCRT1 +
+                          *EQ ' || '"' || &SRRC || '"' || ' *AND +
+                          DCDRT1 *EQ ' || '"' || &DCD# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      APR240
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKRT1)
+                      DLTOVR  FILE(BIKRT1)
+            ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,102 @@
+     H                                                                    TEST1
+     FBIKOT5  IP  E           K        DISK
+     FBIKOM5  UF  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KOM5      KLIST
+     C                     KFLD           YAROT5
+     C                     KFLD           CMPOT5
+     C                     KFLD           BRNOT5
+     C                     KFLD           DCDOT5
+     C                     KFLD           ORDOT5
+     C                     KFLD           SEQOT5
+     C           KOM5      CHAINROM5                 5151
+     C                     MOVELSTSOT5    STSOM5
+     C                     Z-ADDYAROT5    YAROM5
+     C                     MOVELCMPOT5    CMPOM5
+     C                     MOVELBRNOT5    BRNOM5
+     C                     MOVELDCDOT5    DCDOM5
+     C                     Z-ADDORDOT5    ORDOM5
+     C                     Z-ADDSEQOT5    SEQOM5
+     C                     Z-ADDODTOT5    ODTOM5
+     C                     MOVELDEPOT5    DEPOM5
+     C                     MOVELCNOOT5    CNOOM5
+     C                     MOVELETYOT5    ETYOM5
+     C                     Z-ADDCRTOT5    CRTOM5
+     C                     Z-ADDSMNOT5    SMNOM5
+     C                     MOVELBRKOT5    BRKOM5
+     C                     MOVELGN1OT5    GN1OM5
+     C                     MOVELGN2OT5    GN2OM5
+     C                     MOVELSEROT5    SEROM5
+     C                     MOVELSTYOT5    STYOM5
+     C                     Z-ADDEPDOT5    EPDOM5
+     C                     MOVELCYTOT5    CYTOM5
+     C                     Z-ADDCYROT5    CYROM5
+     C                     MOVELWHSOT5    WHSOM5
+     C                     MOVELRDYOT5    RDYOM5
+     C                     MOVELPRCOT5    PRCOM5
+     C                     MOVELPTYOT5    PTYOM5
+     C                     MOVELPRDOT5    PRDOM5
+     C                     MOVELCOLOT5    COLOM5
+     C                     Z-ADDQO1OT5    QO1OM5
+     C                     Z-ADDQO2OT5    QO2OM5
+     C                     Z-ADDBO1OT5    BO1OM5
+     C                     Z-ADDBO2OT5    BO2OM5
+     C                     Z-ADDPDCOT5    PDCOM5
+     C                     Z-ADDPDAOT5    PDAOM5
+     C                     Z-ADDUP1OT5    UP1OM5
+     C                     Z-ADDUP2OT5    UP2OM5
+     C                     Z-ADDNETOT5    NETOM5
+     C                     Z-ADDPPYOT5    PPYOM5
+     C                     Z-ADDTAXOT5    TAXOM5
+     C                     MOVELSTPOT5    STPOM5
+     C                     MOVELFCDOT5    FCDOM5
+     C                     Z-ADDDWTOT5    DWTOM5
+     C                     Z-ADDNLEOT5    NLEOM5
+     C                     Z-ADDRATOT5    RATOM5
+     C                     Z-ADDPMMOT5    PMMOM5
+     C                     Z-ADDCM1OT5    CM1OM5
+     C                     Z-ADDCM2OT5    CM2OM5
+     C                     MOVELAPPOT5    APPOM5
+     C                     Z-ADDAPNOT5    APNOM5
+     C                     Z-ADDAPDOT5    APDOM5
+     C                     MOVELREJOT5    REJOM5
+     C                     MOVELNT1OT5    NT1OM5
+     C                     MOVELNT2OT5    NT2OM5
+     C                     MOVELNT3OT5    NT3OM5
+     C                     MOVELNT4OT5    NT4OM5
+     C                     MOVELNT5OT5    NT5OM5
+     C                     MOVELNT6OT5    NT6OM5
+     C***   ฃ๙ูหํะฃูฉฤฮใกไยสไฬ
+     C                     MOVELICDOT5    ICDOM5
+     C                     MOVELCN1OT5    CN1OM5
+     C                     Z-ADDITSOT5    ITSOM5
+     C                     Z-ADDSDTOT5    SDTOM5
+     C                     Z-ADDEDTOT5    EDTOM5
+     C                     MOVELISDOT5    ISDOM5
+     C                     Z-ADDIVSOT5    IVSOM5
+     C                     Z-ADDINTOT5    INTOM5
+     C                     Z-ADDBDTOT5    BDTOM5
+     C                     Z-ADDFDTOT5    FDTOM5
+     C                     Z-ADDRDTOT5    RDTOM5
+     C                     MOVELDNOOT5    DNOOM5
+     C                     MOVELPSROT5    PSROM5
+     C                     MOVELPAYOT5    PAYOM5
+     C***   ฃ๙ูหํะฃูฉ๐ฟห
+     C                     MOVELFGDOT5    FGDOM5
+     C                     MOVELFRDOT5    FRDOM5
+     C                     MOVELFSROT5    FSROM5
+     C                     MOVELFWHOT5    FWHOM5
+     C                     MOVELFPDOT5    FPDOM5
+     C                     MOVELFCLOT5    FCLOM5
+     C                     Z-ADDFQ1OT5    FQ1OM5
+     C                     Z-ADDFQ2OT5    FQ2OM5
+     C                     Z-ADDFDSOT5    FDSOM5
+     C                     Z-ADDFPAOT5    FPAOM5
+     C                     Z-ADDFU1OT5    FU1OM5
+     C                     Z-ADDFU2OT5    FU2OM5
+     C                     MOVELPRTOT5    PRTOM5
+     C                     MOVELABBOT5    ABBOM5
+     C                     MOVELUSROT5    USROM5
+     C                     WRITEROM5

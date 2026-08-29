@@ -1,0 +1,14 @@
+     H                                                                    TESTB
+     FBIKAM1  IP  E           K        DISK
+     I            DS
+     I                                        1  30 DNOAM1
+     I                                        1   6 DNO1
+     I                                        7   8 DNO2
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARAM1    IFEQ 19
+     C           DNO2      ANDEQ'/5'
+     C           CNOAM1    ANDNE'2406011'
+     C           DNOAM1    DSPLY
+     C                     END

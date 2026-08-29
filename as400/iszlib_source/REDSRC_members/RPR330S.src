@@ -1,0 +1,71 @@
+     A*%%TS  SD  20240120  135928  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R RPR33001
+     A*%%TS  SD  20240120  135928  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 15' Listing Balance Adv.Payment Red P-
+     A                                      late By Pay Date '
+     A                                      DSPATR(RI)
+     A                                  6 13'Enter '
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  1 74'RPR330'
+     A                                      DSPATR(HI)
+     A                                  8 21'Branch Code'
+     A                                  6 21'Company Code'
+     A            BRN#           2A  B  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A                                 10 21'Document Date'
+     A                                 10 44'-'
+     A            STDT           6A  B 10 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A            EDDT           6A  B 10 46DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                 10 54'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 15 21'Select type'
+     A            REPORT         1A  B 20 42VALUES('1' '2' '3')
+     A                                      DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 21 46'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(ND)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'to'
+     A                                 22 29'process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                  6 46'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  8 46'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 15 46'( 1 - Outstanding )'
+     A                                      DSPATR(HI)
+     A                                 16 46'( 2 - Statement )'
+     A                                      DSPATR(HI)
+     A            SELECT         1A  B 15 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 46'( Blanks For All )'
+     A                                      DSPATR(HI)
+     A                                 12 21'As Of Date'
+     A            ASDT           6A  B 12 37DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 46'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 17 46'( 3 - Statement - Short Form )'
+     A                                      DSPATR(HI)

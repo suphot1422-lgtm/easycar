@@ -1,0 +1,204 @@
+     H DFTNAME(FNR310)
+     F*SKFM104IP  E           K        DISK
+     FGSKFM154  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FGSKR11    IF   E           K DISK
+     FGSKR12    IF   E           K DISK
+     FGSKFM0    IF   E           K DISK
+     FFNR310PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FFNR310PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  ORGFM1                 1      8
+     D  FM1CMP                 1      2
+     D  FM1DIV                 3      4
+     D  FM1DEP                 5      6
+     D  FM1SEC                 7      8
+     I*
+     IRFM1          01
+     I                                          RCDFM1        L2
+     I                                          ORGFM1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L2'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       ENMR11
+     C                   MOVE      *BLANKS       TNMR11
+     C                   SETOFF                                       686951
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     RCDFM1        KRCD
+     C                   Z-ADD     0             KRLN
+     C     KR11          CHAIN     RR11                               51
+     C                   END
+     C***
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       ENMORG
+     C                   MOVE      *BLANKS       TNMORG
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVEL     FM1CMP        KCMP
+     C                   MOVE      *BLANKS       KDIV
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVE      FM1CMP        ORGCMP
+     C*
+     C                   Z-ADD     0             SDMFM0
+     C                   Z-ADD     0             EDMFM0
+     C     KFM0          KLIST
+     C                   KFLD                    FM0ORG            8
+     C                   KFLD                    FM0RCD            2
+     C                   KFLD                    FM0RLN            3 0
+     C                   MOVEL     ORGFM1        FM0ORG
+     C                   MOVEL     RCDFM1        FM0RCD
+     C                   Z-ADD     0             FM0RLN
+     C                   SETOFF                                       51
+     C     KFM0          CHAIN     RFM0                               51
+     C                   MOVEL     SDMFM0        YY                2 0
+     C                   MOVE      SDMFM0        DD                2 0
+     C                   MOVEL     DD            SDMFM0
+     C                   MOVE      YY            SDMFM0
+     C                   MOVEL     EDMFM0        YY
+     C                   MOVE      EDMFM0        DD
+     C                   MOVEL     DD            EDMFM0
+     C                   MOVE      YY            EDMFM0
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   WRITE     HDG9
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   WRITE     HDG91
+     C                   END
+     C*
+     C                   Z-ADD     10            CURLIN            2 0
+     C*
+     C                   END
+     C***
+     C                   MOVE      *BLANKS       ENMR12
+     C                   MOVE      *BLANKS       TNMR12
+     C     KR12          KLIST
+     C                   KFLD                    R12REP            2
+     C                   KFLD                    R12RLN            3 0
+     C                   MOVEL     RCDFM1        R12REP
+     C                   Z-ADD     RLNFM1        R12RLN
+     C                   SETOFF                                       51
+     C     KR12          CHAIN     RR12                               51
+     C*
+     C                   SETOFF                                       525354
+     C                   SETOFF                                       5556
+     C     PRNR12        COMP      '2'                                545253
+     C   54PRNR12        COMP      '4'                                565455
+     C*
+     C     VALR12        COMP      '0'                                    57
+     C*
+     C     UNLR12        COMP      '1'                                    68
+     C     UNLR12        COMP      '2'                                    69
+     C*
+     C     AMTR12        COMP      '1'                                    58
+     C*
+     C   58'1'           IFEQ      '1'
+     C     CATFM1        COMP      0                                    60
+     C     LATFM1        COMP      0                                    61
+     C     VARFM1        COMP      0                                    62
+     C     PCFM1         COMP      0                                    63
+     C                   END
+     C*
+     C  N58'1'           IFEQ      '1'
+     C     CATFM1        COMP      0                                  60
+     C     LATFM1        COMP      0                                  61
+     C     VARFM1        COMP      0                                  62
+     C     PCFM1         COMP      0                                  63
+     C                   END
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     TAB1
+     C   52              WRITE     DTL1
+     C   53              WRITE     DTL2
+     C   54              WRITE     DTL3
+     C   55              WRITE     DTL4
+     C   56              WRITE     DTL5
+     C                   WRITE     DTL9
+     C   68              WRITE     TOT2
+     C   69              WRITE     TOT3
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     TAB11
+     C   52              WRITE     DTL11
+     C   53              WRITE     DTL21
+     C   54              WRITE     DTL31
+     C   55              WRITE     DTL41
+     C   56              WRITE     DTL51
+     C                   WRITE     DTL91
+     C   68              WRITE     TOT21
+     C   69              WRITE     TOT31
+     C                   END
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C     CURLIN        IFGE      45
+     C   U1              WRITE     TOT4
+     C   U2              WRITE     TOT41
+     C                   EXSR      SUBR10
+     C                   END
+     C*
+     CLR U1              WRITE     TOT4
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOT41
+     CLR U2              WRITE     TOTLR1
+     C************
+     C*  SUBR10  *         WRITE HEADING
+     C************
+     C     SUBR10        BEGSR
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   WRITE     HDG9
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   WRITE     HDG91
+     C                   END
+     C                   Z-ADD     10            CURLIN
+     C                   ENDSR

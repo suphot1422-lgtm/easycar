@@ -1,0 +1,94 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Kick Back    - KBR120'
+     A                                    44'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   102'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    33'Listing Monthly K.B. Invoice By -
+     A                                       Received Voucher'
+     A                                   102'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    43'Period Of'
+     A            STDT           6  0     54EDTWRD('  /  /  ')
+     A                                    63'-'
+     A            EDDT           6  0     65EDTWRD('  /  /  ')
+     A                                   102'Time'
+     A                                   113TIME
+     A                                      SPACEA(001)
+     A                                     1'Company      -'
+     A            CMPRT6    R             16
+     A            ENMCMP        30A  O    20
+     A                                    52'Branch'
+     A            BRNRT6    R             59
+     A            ENMBRN        25A  O    62
+     A                                    88'Doc.Code'
+     A            DCDRT6    R             97
+     A            ENMDCD        20A  O   101
+     A
+     A                                      SPACEA(001)
+     A                                     1' RV.No.  Date'
+     A                                    17'Cust.'
+     A                                    24'Tp Bank       Name'
+     A                                    62'Due Date'
+     A*                                   75'RV.Amt.'
+     A                                      SPACEA(001)
+     A                                    14'INV.No.    Date'
+     A                                    34'Product Code'
+     A                                    56'Name'
+     A                                    75'Engine No.'
+     A                                    94'Cost Amt.'
+     A                                   110'K/B Amt.'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------'
+     A                                      SPACEA(001)
+     A          R EDTL1
+     A            DOCDNO         6  0O     1
+     A            DOCDTE         6  0O     8EDTWRD('  /  /  ')
+     A            CUSCDE         7A  O    17
+     A            PINTYP         1A  O    25
+     A            BAKCDE         3A  O    27
+     A            BAKNME        30A  O    31
+     A            DDTDTE         6  0O    62EDTWRD('  /  /  ')
+     A            INVAMT        11  2O    71EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R EDTL2
+     A            RT6LC         10A  O    12
+     A            SHPDTE         6  0O    23EDTWRD('  /  /  ')
+     A            PRD@          18   O    32
+     A            PRDENM        18   O    51
+     A            STYRT6        20A  O    70
+     A            AMT           11  2O    91EDTWRD('   ,   ,   .  -')
+     A            AMT1          11  2O   106EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R ETOT
+     A                                   105'----------------'
+     A                                      SPACEA(001)
+     A                                    70'Total By R.V.'
+     A            DOCDNO         6  0O    91
+     A            GRATO1        11  2O   106EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A                                   105'================'
+     A                                      SPACEA(001)
+     A          R ETCM
+     A                                    70'Total By Company'
+     A            CMPCDE         2   O    91
+     A            GCATO1        11  2O   106EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A                                   105'================'
+     A                                      SPACEA(001)
+     A          R EEND
+     A                                      SPACEA(002)
+     A                                     1'*** End Of Report'

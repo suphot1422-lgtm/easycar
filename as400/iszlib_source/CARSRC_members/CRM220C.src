@@ -1,0 +1,26 @@
+  CRM220C:  PGM       PARM(&STS &OBJNAME) /*  CRM220 CL   */
+            DCLF      FILE(CRM224S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+            CHGVAR    VAR(&CMP#)  VALUE('99')
+  BEGIN:    CHKOBJ    OBJ(CRM220) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRM220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRM22401)
+            IF        (&IN03 *EQ &TRUE)  GOTO FINAL
+            IF        COND(&CMP# = '99') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(CRM220)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&CMP# = '88') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(CRM223)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+  FINAL:    ENDPGM

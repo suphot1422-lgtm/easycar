@@ -1,0 +1,22 @@
+  ARR110C:  PGM       PARM(&STS  &OBJNAME)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('ARR110    ')
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  BEGIN:    CHKOBJ    OBJ(ARR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR110   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ARR110
+                      MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

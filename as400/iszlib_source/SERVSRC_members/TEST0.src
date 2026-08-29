@@ -1,0 +1,105 @@
+     H                                                                    TEST0
+     FLBPINAC6IP  E           K        DISK
+     FBIKVM501IF  E           K        DISK
+     FBIKYM1  UF  E           K        DISK                      A
+     I            DS
+     I                                        1   80B1RCDT
+     I                                        1   60CJYYMM
+     I                                        1   40CJYYYY
+     I                                        3   40CJYY
+     I                                        5   60CJMM
+     I            DS
+     I                                        1   9 YM1INV
+     I                                        1   2 WKTIS
+     I                                        3   4 SDMMN
+     I                                        5   5 LINE@
+     I                                        6   9 SDYYN
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           CJYYMM    IFEQ 202506
+     C           B1DEPT    ANDEQ'99'
+     C           B1CB09    ANDEQ'00'
+     C           KYM1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KVNO@   5
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRNO@  15
+     C                     KFLD           KSEQ@   30
+     C*
+     C           KVM5      KLIST
+     C                     KFLD           KTYP    1
+     C                     KFLD           KVN1   10
+     C**
+     C                     MOVEL'P'       KTYP
+     C                     MOVE *BLANKS   KVN1
+     C                     MOVELB1VEND    KVN1
+     C           KVM5      CHAINRVM5                 5959
+     C           *IN59     IFEQ '1'                        <--+
+     C                     MOVEL'S'       KTYP                |
+     C           KVM5      CHAINRVM5                 5959     |
+     C                     END                             <--+
+     C   59                MOVEL'     '   WVEND   5
+     C  N59                MOVELVN2VM5    WVEND
+     C*
+     C                     MOVE *BLANKS   YM1INV
+     C                     MOVEL'S-'      WKTIS
+     C                     MOVE CJMM      SDMMN
+     C                     MOVE '/'       LINE@
+     C                     MOVE CJYYYY    SDYYN
+     C*
+     C                     Z-ADDCJYY      KYAR@
+     C                     MOVELB1DEPT    KCMP@
+     C                     MOVELB1CB09    KBRN@
+     C                     MOVELWVEND     KVNO@
+     C                     MOVEL'602'     KDCD@
+     C                     MOVEL*BLANKS   KRNO@
+     C                     MOVELYM1INV    KRNO@
+     C                     Z-ADD*ZEROS    KSEQ@
+     C                     SETOF                     69
+     C           KYM1      CHAINRYM1                 6969
+     C                     MOVE 'A'       STSYM1
+     C                     Z-ADDCJYY      YARYM1
+     C                     MOVE B1DEPT    CMPYM1
+     C                     MOVELB1CB09    BRNYM1
+     C                     MOVELWVEND     VNOYM1
+     C                     MOVEL'602'     DCDYM1
+     C                     MOVEL*BLANKS   DNOYM1
+     C                     MOVELYM1INV    DNOYM1
+     C*                    MOVELB1TXNO    DNOYM1
+     C                     MOVE *ZEROS    SEQYM1
+     C                     MOVE '02'      DEPYM1
+     C                     MOVE B1INDT    IDTYM1
+     C                     MOVE 'Y'       PRTYM1
+     C                     MOVE 'U'       PRCYM1
+     C                     MOVE 'D'       ATPYM1
+     C                     MOVE 'BHT'     CYTYM1
+     C                     Z-ADD1         CYRYM1
+     C                     MOVE *BLANKS   REGYM1
+     C                     MOVE *BLANKS   AREYM1
+     C                     MOVE *BLANKS   SUBYM1
+     C                     MOVE *BLANKS   AMPYM1
+     C                     MOVE *BLANKS   VTPYM1
+     C                     MOVE *BLANKS   CPSYM1
+     C                     MOVE B1RCDT    RDTYM1
+     C                     Z-ADD*ZEROS    CRTYM1
+     C                     MOVE 'N'       FLGYM1
+     C                     MOVEL*BLANKS   POYM1
+     C                     MOVE B1IDDT    DDTYM1
+     C                     MOVEL'MRI'     ABBYM1
+     C*
+     C   69                Z-ADD*ZEROS    ACYYM1
+     C                     ADD  B1CGAB    ACYYM1
+     C                     Z-ADDACYYM1    BCYYM1
+     C                     Z-ADDACYYM1    AVCYM1
+     C                     Z-ADDACYYM1    BALYM1
+     C                     Z-ADDACYYM1    AMTYM1
+     C                     Z-ADDACYYM1    AVBYM1
+     C                     MOVEL*BLANKS   AP1YM1
+     C*
+     C   69                WRITERYM1
+     C  N69                UPDATRYM1
+     C*
+     C                     END

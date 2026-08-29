@@ -1,0 +1,69 @@
+     H DFTNAME(KBP122)
+     FBIKKB351  UP   E           K DISK
+     FBIKOM561  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  YAR#                   3      8  0
+     D  BRN#                   9     10
+     D  SEL#                  11     11
+     D  PKB#                  12     15  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  DTE@                   1      4  0
+     D  DTE1                   1      2  0
+     D  DTE2                   3      4  0
+     I**
+     C     KOM5          KLIST
+     C                   KFLD                    KCMP5             2
+     C                   KFLD                    KSER5            20
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNKB3        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C     APPKB3        IFNE      'N'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C                   Z-ADD     PKB#          DTE@
+     C                   MOVEL     PRDKB3        YAR@              4 0
+     C                   MOVE      YARKB3        YAR@
+     C     DTE@          IFNE      YAR@
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPKB3        KCMP5
+     C                   MOVEL     SERKB3        KSER5
+     C     KOM5          CHAIN     ROM5                               5252
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     DEPOM5        DEPKB3
+     C                   END
+     C*
+     C                   MOVEL     '30001'       VNOKB3
+     C*
+     C                   UPDATE    RKB3
+     C*
+     C     EXTPGM        TAG
+     C*

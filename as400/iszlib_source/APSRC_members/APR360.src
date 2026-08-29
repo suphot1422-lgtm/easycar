@@ -1,0 +1,86 @@
+* ISZLIB/APSRC(APR360) — READ ONLY via FTP
+* Lines: 83
+
+     H DFTNAME(APR360)
+     FBIKYM3    IP   E           K DISK
+     FBIKVM1    IF   E           K DISK
+     FAPR360PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FAPR360PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D  VENDOR                 1      5
+     D*                                       1   2 K$VEN
+     D*                                       3   5 K$DOR
+     D*
+     D  VNOYM3                 8     12
+     I*
+     IRYM3          01
+     I                                          VNOYM3        L1
+     I*                                       8   8 K$VEN1
+     I*                                       9  11 K$DOR1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C  N59
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C                   SETOFF                                       8182
+     C                   SETON                                        59
+     C                   END
+     C   L1'1'           IFEQ      '1'
+     C*                                                        |
+     C                   MOVEL     VNOYM3        VENDOR
+     C*                    MOVELK$VEN1    K$VEN                |
+     C*                    MOVE '-'       K$VEN                |
+     C*                    MOVELK$DOR1    K$DOR                |
+     C*                                                        |
+     C                   SETOFF                                       51
+     C     VNOYM3        CHAIN     RVM1                               51
+     C   U1
+     CANN51              MOVEL     TNMVM1        VM1TNM
+     C   U2
+     CANN51              MOVEL     ENMVM1        VM1ENM
+     C                   END
+     C     BFIYM3        ADD       MINYM3        TOTYM3
+     C     TOTYM3        SUB       MPYYM3        TOTYM3
+     C     TOTYM3        ADD       MDNYM3        TOTYM3
+     C     TOTYM3        SUB       MCNYM3        TOTYM3
+     C     TOTYM3        SUB       MCHYM3        TOTYM3
+     C     TOTYM3        ADD       PDCYM3        TOTYM3
+     C     TOTYM3        ADD       UNCYM3        TOTYM3
+     C     TOTYM3        ADD       CQRYM3        TOTYM3
+     C     TOTYM3        SUB       ACNYM3        TOTYM3
+     C     TOTYM3        SUB       APYYM3        TOTYM3
+     C*
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C*
+     C                   MOVE      *BLANKS       VENDOR
+     C                   MOVE      *BLANKS       VM1TNM
+     C                   MOVE      *BLANKS       VM1ENM
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1

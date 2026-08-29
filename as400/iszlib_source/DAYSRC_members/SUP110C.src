@@ -1,0 +1,8 @@
+             CPYF       FROMFILE(BIKTRI) TOFILE(BIKTRI1) +
+                          FROMMBR(BIKTRI1) TOMBR(BIKTRI1) +
+                          MBROPT(*REPLACE) FMTOPT(*NOCHK)
+            CPYF      FROMFILE(BIKTRI1) TOFILE(BIKPET) FROMMBR(BIKTRI1) +
+                      TOMBR(BIKTRI1) MBROPT(*REPLACE)
+            CALL      CRP110
+            CALL      CRP111
+            CALL      CRP112

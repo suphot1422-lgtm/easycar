@@ -1,0 +1,741 @@
+     H DFTNAME(SSM110)
+     F****************************************************************
+     F*       PROGRAM TITLE  -  MAINTAIN BICARSA CODING TABLE        *
+     F*       PROGRAM NAME   -  SSM110                               *
+     F*       WRITTEN BY     -  MONTRI AT.                           *
+     F*       UPDATE BY      -  PHATTHARA W.                         *
+     F****************************************************************
+     FSSM110S   CF   E             WORKSTN
+     F                                     SFILE(SCRSD1:RRL)
+     F                                     SFILE(SCRRCD:RRN)
+     F                                     SFILE(SC1RCD:RRN)
+     F                                     SFILE(SC2RCD:RRN)
+     FBIKCDE    IF   E           K DISK
+     FBIKCDE01  UF A E           K DISK
+     F                                     RENAME(RCDE:RCDE1)
+     D                SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USER                 254    263
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KID@              2
+     C                   KFLD                    KNO@              5
+     C     KCODE         KLIST
+     C                   KFLD                    K@ID              2
+     C                   KFLD                    K@NO              5
+     C     CHKERR        PLIST
+     C                   PARM                    ERR               1
+     C                   PARM                    PGM              10
+     C******=============**********************===============*****
+     C******             M A I N  P R O G R A M               *****
+     C******=============**********************===============*****
+     C                   EXSR      STRPGM
+     C                   CALL      'GETPGM'      CHKERR
+     C     ERR           IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   ENDIF
+     C*                    CALL 'GETREC'  CHKERR
+     C*          ERR       IFEQ '1'
+     C*                    MOVEL*BLANKS   RPGSTS
+     C*                    ENDIF
+     C                   MOVEL     *BLANKS       ERR
+     C     RPGSTS        DOWNE     *BLANKS
+     C                   EXSR      PRCRTN
+     C                   END
+     C                   SETON                                        LR
+     C*************************************************************
+     C** STRPGM : CLEAR VARIABLE AND DEFINE VALUE TO VARIABLE     *
+     C*-----------------------------------------------------------*
+     C     STRPGM        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       RPGSTS            3
+     C                   MOVE      '001'         RPGSTS
+     C                   MOVEL     *BLANKS       FOUND             1
+     C                   MOVEL     *BLANKS       BOF               1
+     C                   MOVEL     *BLANKS       EOF               1
+     C                   Z-ADD     16            CHKRCN            2 0
+     C*                                                      IN SUBFILE *
+     C                   ENDSR
+     C*************************************************************
+     C** PRCRTN : CHECK PROCESS ROUTINE (MAIN PROCESS)            *
+     C*-----------------------------------------------------------*
+     C     PRCRTN        BEGSR
+     C*
+     C     RPGSTS        CASEQ     '001'         R001
+     C     RPGSTS        CASEQ     '002'         R002
+     C     RPGSTS        CASEQ     '003'         R003
+     C     RPGSTS        CASEQ     '004'         R004
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '001' PERFORM...R001                   *
+     C*************************************************************
+     C     R001          BEGSR
+     C*
+     C                   SETOFF                                       2161
+     C     ACP001        TAG
+     C                   MOVEL     *BLANKS       FOUND
+     C                   MOVEL     *BLANKS       BOF
+     C                   MOVEL     *BLANKS       EOF
+     C*** START SUBFILE FROM BIKCDE-FILE ***
+     C     ST#F1         TAG
+     C                   EXSR      SFLCL1
+     C     *LOVAL        SETLL     RCDE1
+     C*** ROUTINE READ FROM BIKCDE-FILE ***
+     C     RD#F1         TAG
+     C                   READ      RCDE1                                  70
+     C                   UNLOCK    BIKCDE01
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DSP#F1
+     C                   ENDIF
+     C     RRL           IFEQ      *ZEROS
+     C                   MOVEL     FMTCDE        KFMT
+     C                   MOVEL     CIDCDE        KID@
+     C                   MOVEL     CNOCDE        KNO@
+     C                   ENDIF
+     C     FMTCDE        IFNE      *BLANKS
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DSP#F1
+     C                   ENDIF
+     C                   MOVEL     'Y'           FOUND
+     C                   MOVE      *BLANKS       OPT
+     C                   MOVE      CIDCDE        FID
+     C                   MOVE      TNMCDE        FTNM
+     C                   MOVE      ENMCDE        FENM
+     C                   MOVE      STSCDE        FSTS
+     C                   ADD       1             RRL
+     C                   WRITE     SCRSD1
+     C                   SETOFF                                       2161
+     C*** CHECK DATA IN SUBFILE ***
+     C     RRL           IFEQ      CHKRCN
+     C                   GOTO      DSP#F1
+     C                   ELSE
+     C                   GOTO      RD#F1
+     C                   ENDIF
+     C*** DISPLAY DATA AND MESAGE FROM SUBFILE ***
+     C     DSP#F1        TAG
+     C                   MOVEL     *BLANKS       MSG#
+     C     *IN61         IFEQ      '1'
+     C                   SETON                                        21
+     C                   MOVE      '0260'        MSG#
+     C                   GOTO      DSP#CT
+     C                   ENDIF
+     C     EOF           IFEQ      'Y'
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0258'        MSG#
+     C                   GOTO      DSP#CT
+     C                   ELSE
+     C                   MOVEL     '0142'        MSG#
+     C                   GOTO      DSP#CT
+     C                   ENDIF
+     C                   ENDIF
+     C     BOF           IFEQ      'Y'
+     C                   MOVEL     '0256'        MSG#
+     C                   GOTO      DSP#CT
+     C                   ENDIF
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0257'        MSG#
+     C                   ELSE
+     C                   MOVEL     '0142'        MSG#
+     C                   ENDIF
+     C     DSP#CT        TAG
+     C     RRL           IFEQ      *ZEROS
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       USR@
+     C     '<'           CAT       USER:0        USR@
+     C     USR@          CAT       '>':0         USR@
+     C                   WRITE     SCRSC1
+     C                   WRITE     DSPMSG
+     C                   EXFMT     SCRSC1
+     C                   SETOFF                                       2161
+     C                   MOVEL     *BLANKS       BOF
+     C                   MOVEL     *BLANKS       EOF
+     C*** CHECK FUNCTION KEY ***
+     C     *IN02         IFEQ      '1'
+     C                   MOVEL     *BLANKS       SCDID
+     C                   MOVE      '002'         RPGSTS
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C     *IN03         IFEQ      '1'
+     C                   MOVE      *BLANKS       RPGSTS
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C     *IN26         IFEQ      '1'
+     C                   MOVE      '0'           *IN26
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      DSP#F1
+     C                   ELSE
+     C                   EXSR      SFLCL1
+     C                   GOTO      RD#F1
+     C                   ENDIF
+     C                   ENDIF
+     C     *IN27         IFEQ      '1'
+     C                   MOVE      '0'           *IN27
+     C     KCDE          SETLL     RCDE1
+     C                   EXSR      CHKPGE
+     C                   EXSR      SFLCL1
+     C     KCDE          SETLL     RCDE1
+     C                   GOTO      RD#F1
+     C                   ENDIF
+     C     RRL           IFEQ      *ZEROS
+     C                   SETON                                        21
+     C                   GOTO      DSP#F1
+     C                   ENDIF
+     C*** CHECK OPT. ON SUBFILE (SELECT..DATA) ***
+     C                   Z-ADD     1             X                 3 0
+     C     RD#CHK        TAG
+     C     X             CHAIN     SCRSD1                             5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        61
+     C                   GOTO      DSP#F1
+     C                   ENDIF
+     C*
+     C     OPT           IFEQ      '/'
+     C     OPT           OREQ      '1'
+     C                   MOVEL     FID           SCDID
+     C                   MOVEL     *BLANKS       OPT
+     C                   UPDATE    SCRSD1
+     C                   GOTO      EX#F1
+     C                   ELSE
+     C                   ADD       1             X
+     C                   GOTO      RD#CHK
+     C                   ENDIF
+     C*** EXIT FROM ROUTINE ***
+     C     EX#F1         TAG
+     C                   EXSR      SFLCL1
+     C*
+     C                   Z-ADD     1             SFREC#
+     C                   MOVE      *BLANKS       KFMT
+     C                   MOVE      SCDID         KID@
+     C                   MOVE      *BLANK        KNO@
+     C     KCDE          CHAIN     RCDE1                              5151
+     C  N51              UPDATE    RCDE1
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      TNMCDE        TNAME
+     C                   MOVE      SCDID         ID#1
+     C                   ELSE
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   UNLOCK    BIKCDE01
+     C                   MOVE      '004'         RPGSTS
+     C     EXT001        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** SFLCL1 : CLEAR SUBFILE                                   *
+     C*-----------------------------------------------------------*
+     C     SFLCL1        BEGSR
+     C                   MOVE      '1'           *IN83
+     C                   SETOFF                                       8182
+     C                   WRITE     SCRSC1
+     C                   MOVE      '0'           *IN83
+     C                   SETON                                        8182
+     C                   Z-ADD     *ZERO         RRL               3 0
+     C                   ENDSR
+     C*************************************************************
+     C** CHKPGE : CHECK POINTER FROM BIKCDE-FILE                  *
+     C*-----------------------------------------------------------*
+     C     CHKPGE        BEGSR
+     C                   Z-ADD     0             RRL
+     C     RD#F2         TAG
+     C                   READP     RCDE1                                  70
+     C                   UNLOCK    BIKCDE01
+     C     *IN70         IFEQ      '1'
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#F2
+     C                   ENDIF
+     C     FMTCDE        IFNE      *BLANKS
+     C                   MOVE      'Y'           BOF
+     C                   GOTO      EX#F2
+     C                   ENDIF
+     C                   ADD       1             RRL
+     C     RRL           IFEQ      CHKRCN
+     C                   MOVEL     FMTCDE        KFMT
+     C                   MOVEL     CIDCDE        KID@
+     C                   MOVEL     CNOCDE        KNO@
+     C                   GOTO      EX#F2
+     C                   ELSE
+     C                   GOTO      RD#F2
+     C                   ENDIF
+     C     EX#F2         TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '002'  PERFORM..R002                   *
+     C*************************************************************
+     C     R002          BEGSR
+     C                   SETOFF                                       2161
+     C                   MOVE      *BLANKS       MSG#
+     C     ACP002        TAG
+     C                   EXFMT     SCRN10
+     C                   SETOFF                                       2161
+     C                   MOVE      *BLANKS       MSG#
+     C*** CHECK FUNCTION KEY ***
+     C     *IN03         IFEQ      '1'
+     C                   MOVE      *BLANKS       RPGSTS
+     C                   GOTO      EXT002
+     C                   END
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '001'         RPGSTS
+     C                   GOTO      EXT002
+     C                   END
+     C*** CHECK INPUT DATA FROM SCREEN ***
+     C                   EXSR      EDIT01
+     C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+     C                   SETON                                        21
+     C     *IN61         IFEQ      '1'
+     C                   MOVE      '0001'        MSG#
+     C                   GOTO      ACP002
+     C                   END
+     C                   SETOFF                                       21
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   MOVE      '003'         RPGSTS
+     C     EXT002        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** EDIT01 :                                                 *
+     C*-----------------------------------------------------------*
+     C     EDIT01        BEGSR
+     C*
+     C                   SETOFF                                       61
+     C     SCDID         IFEQ      *BLANK
+     C                   SETON                                        61
+     C                   GOTO      EX#F03
+     C                   ELSE
+     C                   MOVEL     *BLANK        SENAME
+     C                   MOVEL     *BLANK        STNAME
+     C                   MOVEL     *BLANKS       KFMT
+     C                   MOVEL     SCDID         KID@
+     C                   MOVEL     *BLANK        KNO@
+     C     KCDE          CHAIN     RCDE1                              5151
+     C  N51              UPDATE    RCDE1
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      ENMCDE        SENAME
+     C                   MOVE      TNMCDE        STNAME
+     C                   MOVE      STSCDE        SSTAT
+     C                   ELSE
+     C                   MOVE      'A'           SSTAT
+     C                   ENDIF
+     C                   UNLOCK    BIKCDE01
+     C                   ENDIF
+     C     EX#F03        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '003'  PERFORM..R003                   *
+     C*************************************************************
+     C     R003          BEGSR
+     C*
+     C                   SETOFF                                       216162
+     C                   MOVE      *BLANKS       MSG#
+     C     ACP003        TAG
+     C                   EXFMT     SCRN02
+     C                   SETOFF                                       216162
+     C                   MOVE      *BLANKS       MSG#
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '001'         RPGSTS
+     C                   GOTO      EXT003
+     C                   END
+     C*** CHECK INPUT DATA FROM SCREEN ***
+     C                   EXSR      EDIT02
+     C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+     C                   SETON                                        21
+     C     *IN61         IFEQ      '1'
+     C                   MOVE      '0008'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C     *IN62         IFEQ      '1'
+     C                   MOVE      '0002'        MSG#
+     C                   GOTO      ACP003
+     C                   END
+     C                   SETOFF                                       21
+     C*** DISPLAY CONFIRM SCREEN (SCRN02) ***
+     C                   WRITE     SCRN02
+     C                   MOVE      '0217'        MSG#
+     C                   EXFMT     SCRN03
+     C                   MOVE      *BLANKS       MSG#
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   GOTO      ACP003
+     C                   END
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   EXSR      EDIT03
+     C                   MOVE      '001'         RPGSTS
+     C     EXT003        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** EDIT02 :                                                 *
+     C*-----------------------------------------------------------*
+     C     EDIT02        BEGSR
+     C                   SETOFF                                       6162
+     C     STNAME        IFEQ      *BLANKS
+     C                   SETON                                        61
+     C                   GOTO      EX#F04
+     C                   ENDIF
+     C     SSTAT         IFNE      'A'
+     C     SSTAT         IFNE      'I'
+     C                   SETON                                        62
+     C                   GOTO      EX#F04
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C     EX#F04        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** EDIT03 :                                                 *
+     C*-----------------------------------------------------------*
+     C     EDIT03        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KFMT
+     C                   MOVEL     SCDID         KID@
+     C                   MOVEL     *BLANK        KNO@
+     C     KCDE          CHAIN     RCDE1                              51
+     C                   MOVE      SSTAT         STSCDE
+     C                   MOVEL     *BLANKS       FMTCDE
+     C                   MOVE      SCDID         CIDCDE
+     C                   MOVE      *BLANK        CNOCDE
+     C                   MOVE      STNAME        TNMCDE
+     C                   MOVE      SENAME        ENMCDE
+     C  N51              UPDATE    RCDE1
+     C   51              WRITE     RCDE1
+     C                   UNLOCK    BIKCDE01
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '004'  PERFORM..R004                   *
+     C*************************************************************
+     C     R004          BEGSR
+     C                   EXSR      SFLPRC
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   SETON                                        41
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVEL     *BLANKS       SNO1
+     C                   MOVEL     *BLANKS       STNM1
+     C                   MOVEL     *BLANKS       SENM1
+     C                   MOVEL     *BLANKS       SABB1
+     C                   Z-ADD     *ZEROS        SVAL1
+     C                   Z-ADD     *ZEROS        SVAL2
+     C                   MOVE      'A'           SSTAT1
+     C     ACP004        TAG
+     C                   SETOFF                                       0102
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C   01              EXFMT     SCRN07
+     C   02              EXFMT     SCRN08
+     C  N01
+     CANN02              EXFMT     SCRN06
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       636441
+     C                   MOVE      *BLANKS       MSG#
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   EXSR      SFLCLR
+     C                   MOVE      '001'         RPGSTS
+     C                   GOTO      EXT004
+     C                   END
+     C*** CHECK INPUT DATA FROM SCREEN ***
+     C                   EXSR      EDIT04
+     C*** CHECK INDICATOR AFTER ENTER PRESSED ***
+     C                   SETON                                        21
+     C     *IN61         IFEQ      '1'
+     C                   SETON                                        41
+     C                   MOVE      '0005'        MSG#
+     C                   GOTO      ACP004
+     C                   END
+     C     *IN62         IFEQ      '1'
+     C                   MOVE      '0008'        MSG#
+     C                   GOTO      ACP004
+     C                   END
+     C     *IN63         IFEQ      '1'
+     C                   MOVE      '0002'        MSG#
+     C                   GOTO      ACP004
+     C                   END
+     C     *IN64         IFEQ      '1'
+     C                   MOVE      '0051'        MSG#
+     C                   GOTO      ACP004
+     C                   END
+     C                   SETOFF                                       21
+     C*** DISPLAY CONFIRM SCREEN (SCRN02) ***
+     C  N01
+     CANN02              EXFMT     SCRN06
+     C   01              EXFMT     SCRN07
+     C   02              EXFMT     SCRN08
+     C                   MOVE      '0217'        MSG#
+     C                   EXFMT     SCRN03
+     C                   MOVE      *BLANKS       MSG#
+     C*** CHECK FUNCTION KEY ***
+     C     *IN12         IFEQ      '1'
+     C                   SETON                                        41
+     C                   GOTO      ACP004
+     C                   END
+     C******* RPG-STS FOR NEXT ROUTINE ******************
+     C                   EXSR      EDIT05
+     C                   MOVEL     *BLANKS       SNO1
+     C                   MOVEL     *BLANKS       STNM1
+     C                   MOVEL     *BLANKS       SENM1
+     C                   MOVEL     *BLANKS       SABB1
+     C                   Z-ADD     *ZEROS        SVAL1
+     C                   Z-ADD     *ZEROS        SVAL2
+     C                   Z-ADD     *ZEROS        SVAL3
+     C                   MOVE      'A'           SSTAT1
+     C                   SETON                                        41
+     C                   GOTO      ACP004
+     C     EXT004        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** EDIT04 :                                                 *
+     C*-----------------------------------------------------------*
+     C     EDIT04        BEGSR
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       644151
+     C*
+     C     SRC1          IFNE      *ZERO
+     C                   SETOFF                                       010251
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C  N01
+     CANN02SRC1          CHAIN     SCRRCD                             5151
+     C   01SRC1          CHAIN     SC1RCD                             5151
+     C   02SRC1          CHAIN     SC2RCD                             5151
+     C     *IN51         IFEQ      '0'
+     C     SNO1          IFEQ      *BLANK
+     C                   MOVE      SNO2          SNO1
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      SCDID         KID@
+     C                   MOVE      SNO1          KNO@
+     C     KCDE          CHAIN     RCDE1                              5151
+     C  N51              UPDATE    RCDE1
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      TNMCDE        STNM1
+     C                   MOVE      ENMCDE        SENM1
+     C                   MOVE      VA1CDE        SVAL1
+     C  N01              MOVE      VA2CDE        SVAL2
+     C   01              MOVE      VA2CDE        SVAL3
+     C                   MOVE      ABBCDE        SABB1
+     C                   MOVE      STSCDE        SSTAT1
+     C                   END
+     C                   UNLOCK    BIKCDE01
+     C                   ELSE
+     C     SNO1          IFNE      SNO2
+     C                   SETON                                        61
+     C                   GOTO      EX#F05
+     C                   END
+     C                   END
+     C                   ELSE
+     C     RRN#          IFNE      SRC1
+     C                   SETON                                        64
+     C                   GOTO      EX#F05
+     C                   END
+     C                   END
+     C                   ELSE
+     C                   Z-ADD     RRN#          SRC1
+     C                   END
+     C*
+     C     SNO1          IFEQ      *BLANK
+     C                   SETON                                        61
+     C                   GOTO      EX#F05
+     C                   ENDIF
+     C*
+     C     STNM1         IFEQ      *BLANK
+     C                   SETON                                        62
+     C                   GOTO      EX#F05
+     C                   ENDIF
+     C*
+     C     SSTAT1        IFNE      'A'
+     C     SSTAT1        IFNE      'I'
+     C                   SETON                                        63
+     C                   GOTO      EX#F05
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C     EX#F05        TAG
+     C                   ENDSR
+     C*************************************************************
+     C** EDIT05 :                                                 *
+     C*-----------------------------------------------------------*
+     C     EDIT05        BEGSR
+     C*** CHAIN FOR UPDATE SUBFILE ***
+     C                   SETOFF                                       515253
+     C                   SETOFF                                       0102
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C  N01
+     CANN02SRC1          CHAIN     SCRRCD                             5151
+     C   01SRC1          CHAIN     SC1RCD                             5252
+     C   02SRC1          CHAIN     SC2RCD                             5353
+     C                   MOVE      SRC1          SRC2
+     C                   MOVE      SNO1          SNO2
+     C                   MOVEL     SENM1         SENM2
+     C                   MOVEL     STNM1         STNM2
+     C                   MOVE      SVAL1         SVAL12
+     C  N01
+     CANN02              MOVE      SVAL2         SVAL22
+     C   01              MOVE      SVAL3         SVAL32
+     C   02              MOVE      SVAL3         SVAL32
+     C                   MOVEL     SABB1         SABB2
+     C                   MOVE      SSTAT1        SSTAT2
+     C  N01
+     CANN02
+     CANN51              UPDATE    SCRRCD
+     C  N01
+     CANN02
+     CAN 51              WRITE     SCRRCD
+     C   01
+     CANN52              UPDATE    SC1RCD
+     C   01
+     CAN 52              WRITE     SC1RCD
+     C   02
+     CANN53              UPDATE    SC2RCD
+     C   02
+     CAN 53              WRITE     SC2RCD
+     C*** CHAIN FOR UPDATE OR WRITE BIKCDE-FILE ***
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      SCDID         KID@
+     C                   MOVE      SNO1          KNO@
+     C     KCDE          CHAIN     RCDE1                              5151
+     C                   MOVE      '1'           FMTCDE
+     C                   MOVE      STNM1         TNMCDE
+     C                   MOVE      SENM1         ENMCDE
+     C                   MOVE      SCDID         CIDCDE
+     C                   MOVE      SNO1          CNOCDE
+     C                   MOVE      SVAL1         VA1CDE
+     C  N01              MOVE      SVAL2         VA2CDE
+     C   01              MOVE      SVAL3         VA2CDE
+     C                   MOVE      SABB1         ABBCDE
+     C                   MOVE      SSTAT1        STSCDE
+     C  N51              UPDATE    RCDE1
+     C   51              WRITE     RCDE1
+     C                   UNLOCK    BIKCDE01
+     C*
+     C                   MOVE      '1'           *IN41
+     C                   Z-ADD     SRC1          SFREC#
+     C                   MOVEL     *BLANKS       USR@
+     C     '<'           CAT       USER:0        USR@
+     C     USR@          CAT       '>':0         USR@
+     C                   SETOFF                                       0102
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C  N01
+     CANN02              WRITE     SCRCTL
+     C   01              WRITE     SC1CTL
+     C   02              WRITE     SC2CTL
+     C                   Z-ADD     *ZEROS        RRN
+     C                   Z-ADD     *ZEROS        RRN#
+     C*
+     C                   MOVE      SCDID         K@ID
+     C                   MOVEL     *BLANKS       K@NO
+     C     KCODE         SETLL     RCDE
+     C     RD#F06        TAG
+     C                   READ      RCDE                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#F06
+     C                   ENDIF
+     C     CIDCDE        IFNE      SCDID
+     C                   GOTO      EX#F06
+     C                   ENDIF
+     C     CNOCDE        IFEQ      *BLANKS
+     C                   GOTO      RD#F06
+     C                   ENDIF
+     C*
+     C                   ADD       1             RRN
+     C                   GOTO      RD#F06
+     C*
+     C     EX#F06        TAG
+     C                   ADD       1             RRN
+     C                   Z-ADD     RRN           RRN#
+     C                   Z-ADD     RRN           SRC1
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** SFLPRC :                                                 *
+     C*-----------------------------------------------------------*
+     C     SFLPRC        BEGSR
+     C     NXT#01        TAG
+     C                   EXSR      SFLCLR
+     C                   EXSR      SFLFIL
+     C     NXT#02        TAG
+     C                   SETOFF                                       0102
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C  N01
+     CANN02              WRITE     SCRCTL
+     C   01              WRITE     SC1CTL
+     C   02              WRITE     SC2CTL
+     C                   MOVE      '1'           *IN81
+     C                   ENDSR
+     C*************************************************************
+     C** SFLFIL :                                                 *
+     C*-----------------------------------------------------------*
+     C     SFLFIL        BEGSR
+     C*
+     C                   MOVEL     SCDID         K@ID
+     C                   MOVE      *BLANKS       K@NO
+     C     KCODE         SETLL     RCDE
+     C     RD#F07        TAG
+     C                   READ      RCDE                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#F07
+     C                   ENDIF
+     C     CIDCDE        IFNE      SCDID
+     C                   GOTO      EX#F07
+     C                   ENDIF
+     C     CNOCDE        IFEQ      *BLANK
+     C                   GOTO      RD#F07
+     C                   ENDIF
+     C                   MOVE      CNOCDE        SNO2
+     C                   MOVEL     TNMCDE        STNM2
+     C                   MOVEL     ENMCDE        SENM2
+     C                   Z-ADD     VA1CDE        SVAL12
+     C                   SETOFF                                       0102
+     C     SCDID         COMP      'AV'                                   01
+     C  N01SCDID         COMP      'BK'                                   01
+     C  N01SCDID         COMP      'DA'                                   02
+     C  N01
+     CANN02              MOVEL     VA2CDE        SVAL22
+     C   01              MOVEL     VA2CDE        SVAL32
+     C   02              MOVEL     VA2CDE        SVAL32
+     C                   MOVE      ABBCDE        SABB2
+     C                   MOVE      STSCDE        SSTAT2
+     C                   ADD       1             RRN
+     C                   Z-ADD     RRN           SRC2
+     C  N01
+     CANN02              WRITE     SCRRCD
+     C   01              WRITE     SC1RCD
+     C   02              WRITE     SC2RCD
+     C                   GOTO      RD#F07
+     C     EX#F07        TAG
+     C     RRN           IFEQ      *ZERO
+     C                   MOVE      '0'           *IN81
+     C                   END
+     C                   ADD       1             RRN
+     C                   Z-ADD     RRN           RRN#
+     C                   Z-ADD     RRN           SRC1
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** SFLCLR :                                                 *
+     C*-----------------------------------------------------------*
+     C     SFLCLR        BEGSR
+     C*
+     C                   MOVE      '1'           *IN83
+     C                   SETOFF                                       818288
+     C                   WRITE     SCRCTL
+     C                   WRITE     SC1CTL
+     C                   MOVE      '0'           *IN83
+     C                   SETON                                        818288
+     C                   Z-ADD     *ZEROS        RRN               7 0
+     C                   Z-ADD     *ZEROS        RRN#              7 0
+     C*
+     C                   ENDSR

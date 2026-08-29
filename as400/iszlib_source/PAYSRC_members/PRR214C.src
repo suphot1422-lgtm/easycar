@@ -1,0 +1,67 @@
+/**** ---------------------------------------------------------- ***/
+/**** PRR214 : LISTING DAY/MONTH TRANSACTION FILE                ***/
+/***           BY ... SURAPONG                                   ***/
+/**** ---------------------------------------------------------- ***/
+  PRR214C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(PRR214S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&CMP#)    VALUE('  ')
+            CHGVAR    VAR(&BRN#)    VALUE(' ')
+            CHGVAR    VAR(&PERD#)   VALUE('    ')
+            CHGVAR    VAR(&PTY#)    VALUE(' ')
+            CHGVAR    VAR(&FEMP#)   VALUE('      ')
+            CHGVAR    VAR(&TEMP#)   VALUE('      ')
+            CHGVAR    VAR(&FORM#)   VALUE('1')
+            CHGVAR    VAR(&TYP#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PRR214)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRR214    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (3 3))   VALUE(&BRN#)
+            CHGDTAARA DTAARA(*LDA (4 7))   VALUE(&PERD#)
+            CHGDTAARA DTAARA(*LDA (8 8))   VALUE(&PTY#)
+            CHGDTAARA DTAARA(*LDA (9 11))  VALUE(&SHF#)
+            CHGDTAARA DTAARA(*LDA (12 17)) VALUE(&FEMP#)
+            CHGDTAARA DTAARA(*LDA (18 23)) VALUE(&TEMP#)
+           IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      CALL PAY999
+             IF  COND((&FORM# = '1') *OR (&FORM# = ' ')) THEN(DO)
+               IF     COND(&TYP# = '1') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR215
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+               IF     COND(&TYP# = '2') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR218
+   /*                 CALL PRR214                            */
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+             ENDDO
+             IF  COND((&FORM# = '2') *OR (&FORM# = ' ')) THEN(DO)
+               IF     COND(&TYP# = '1') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR216
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+               IF     COND(&TYP# = '2') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR218
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+             ENDDO
+             IF  COND((&FORM# = '3') *OR (&FORM# = ' ')) THEN(DO)
+               IF     COND(&TYP# = '1') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PRR217
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+             ENDDO
+  EXIT:    ENDPGM

@@ -1,0 +1,70 @@
+     A*%%TS  SD  20041226  101140  KEA         REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R BLR24001
+     A*%%TS  SD  20041226  101140  KEA         REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 21' Listing Monthly Customer Order As-
+     A                                       Request '
+     A                                      DSPATR(RI)
+     A                                  1 74'BLR240'
+     A                                      DSPATR(HI)
+     A                                  4 15'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 23'Company Code'
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SORTBY         1A  B 10 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 47'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 12 47'(2- By Customer)'
+     A                                      DSPATR(HI)
+     A                                 13 47'(3- By Serial)'
+     A                                      DSPATR(HI)
+     A            FRMODT         4A  B 15 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                 15 44'To'
+     A            TOODT          4A  B 15 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                 15 53'(MMYY)'
+     A                                      DSPATR(HI)
+     A                                 17 23'Report type'
+     A            REPORT         1A  B 17 42VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17 47'(1- Thai)'
+     A                                      DSPATR(HI)
+     A                                 18 47'(2- English)'
+     A                                      DSPATR(HI)
+     A                                 19 47'(3- Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                 22 16'Listing Monthly Customer Order As -
+     A                                      Request'
+     A                                 23 11'F3 :'
+     A                                      DSPATR(HI)
+     A                                 23 16'End Of Job'
+     A                                 11 47'(1- By C/O No.)'
+     A                                      DSPATR(HI)
+     A                                 10 23'Sort By'
+     A                                 15 23'Ship Month Of'
+     A                                  4 23'The Year Of'
+     A            YAR#           2A  B  4 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 23'Branch  Code'
+     A            BRN#           2A  B  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 47'(Blank For All)'
+     A                                      DSPATR(HI)

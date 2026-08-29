@@ -1,0 +1,209 @@
+     A*  LINE PER PAGE 88, SIZE 198(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R HDR
+     A                                      SKIPB(2)
+     A                                     1'Program      - PAYR01'
+     A                                   176'PAGE       :'
+     A                                   195PAGNBR
+     A                                      EDTCDE(Z)
+     A                                     1'User I.d.    -'
+     A                                      SPACEB(1)
+     A            USER          10   O    16
+     A                                    85'ฮๅฬฉๅยฤฮใซๆ๏ปู๋ย'
+     A            NPRD3@        16   O   102
+     A                                   176'Proc.Date  :'
+     A            PDTE@          6  0O   191EDTWRD('  /  /  ')
+     A                                     1'CMP. ...'
+     A                                      SPACEB(1)
+     A            NCMP3@        34   O    10
+     A                                    45'ึๅฃๅ ...'
+     A            NDIV3@        20   O    54
+     A                                    75'ืย๘าฬฉๅย ..'
+     A            OOF#           1A  O    87
+     A                                    90'( O - Office F - Service )'
+     A                                   176'Time       :'
+     A                                   191TIME
+     A                                     2'ฮืไึ'
+     A                                      SPACEB(1)
+     A                                    13'ฎ๋๘ู - ึก์ะ'
+     A                                    40'ฮืไึ'
+     A                                    49'ฎ๋๘ูมยๅฅๅฮ'
+     A                                    77'๏ะฃภรไฑฎ้'
+     A                                    90'Desc.'
+     A                                   112'ซๆยาย๏ฉ็ยภไ๙ฉืหป'
+     A                                   131'ซ๘ๅฬฅฮไ๙ฉภ๋๘ 1'
+     A                                   146'ซ๘ๅฬฅฮไ๙ฉภ๋๘ 2'
+     A                                   161'ซ๘ๅฬฅฮไ๙ฉภ๋๘ 3'
+     A                                   176'ฮาหซ๘ๅฬ๐ะ๙า'
+     A                                   188'ฮาหฅ๙ๅฉซ๘ๅฬ'
+     A            UND          198   O     1
+     A                                      SPACEB(1)
+     A          R DTL0
+     A                                      SPACEB(1)
+     A            ITYEPN    R        O     1
+     A            TNM3@         30   O     8
+     A                                    88'๏ฉ็ย๏ปู๋ย'
+     A            ITYSAL    R        O   114EDTCDE(2)
+     A            ITYI01    R        O   129EDTCDE(2)
+     A            ITYI02    R        O   144EDTCDE(2)
+     A            ITYI03    R        O   159EDTCDE(2)
+     A*           AMT           11  2O   174EDTCDE(2)
+     A*           NAMT           8  2O   189EDTCDE(2)
+     A                                    88'๏ฉ็ยผๆ๐ืย๘ฉ'
+     A                                      SPACEB(1)
+     A            ITYPOS        11  2O   114EDTCDE(2)
+     A            ITYI04        11  2O   129EDTCDE(2)
+     A            ITYI05        11  2O   144EDTCDE(2)
+     A            ITYI06        11  2O   159EDTCDE(2)
+     A          R DTL1
+     A                                      SPACEB(1)
+     A            D2NM3@        25   O    88
+     A  60        ITYAAS    R        O   114EDTCDE(K)
+     A  61        ITYSAS    R        O   114EDTCDE(K)
+     A            ITYI01    R        O   129EDTCDE(K)
+     A            ITYI02    R        O   144EDTCDE(K)
+     A            ITYI03    R        O   159EDTCDE(K)
+     A          R DTL4
+     A            AMT           11  2O   174EDTCDE(K)
+     A            NAMT           8  2O   189EDTCDE(K)
+     A          R DTL2
+     A                                      SPACEB(1)
+     A                                    88'สๅี้'
+     A*           ECICDN    R        O    98
+     A            ITYTTT    R        O   114EDTCDE(K)
+     A            ITYT01    R        O   129EDTCDE(K)
+     A            ITYT02    R        O   144EDTCDE(K)
+     A            ITYT03    R        O   159EDTCDE(K)
+     A          R DTL3
+     A                                      SPACEB(1)
+     A                                    88'ฤฮใกไยึไฉฅห'
+     A*           ECICDN    R        O    98
+     A            ITYSCP    R        O   119EDTCDE(K)
+     A            ITYSC1    R        O   135EDTCDE(K)
+     A            ITYSC2    R        O   150EDTCDE(K)
+     A            ITYSC3    R        O   165EDTCDE(K)
+     A            AMT           11  2O   174EDTCDE(K)
+     A            NAMT           8  2O   189EDTCDE(K)
+     A          R TAMT
+     A                                      SPACEB(1)
+     A            TUND1        159   O    40
+     A            MASBKC    R        O    40
+     A                                      SPACEB(1)
+     A            BNM3@         30   O    45
+     A            MASBKN    R        O    76
+     A                                    90'ึ์ภม็'
+     A            NAMT1         11  2O   114EDTCDE(2)
+     A            NAMT2         11  2O   129EDTCDE(2)
+     A            NAMT3         11  2O   144EDTCDE(2)
+     A            NAMT4         11  2O   159EDTCDE(2)
+     A            NAMT5         11  2O   174EDTCDE(2)
+     A            NAMT6          8  2O   189EDTCDE(2)
+     A                                      SPACEB(1)
+     A            TUND2        159   O    40
+     A          R PRTORG
+     A                                      SPACEB(1)
+     A                                     1'๐ลยกภึไฉกไป .....'
+     A            NORG3@        40   O    20
+     A          R END
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ========================'
+     A                                     8
+     A                                      'ฮาหภไ๙ฉึ็๙ย'
+     A                                      SPACEB(001)
+     A            ADREC          3  0     24
+     A                                      EDTCDE(2)
+     A                                    30
+     A                                      'ฅย    '
+     A                                    58
+     A                                      'ฬก๏ะ็ก'
+     A            CNREC          3  0     74
+     A                                      EDTCDE(2)
+     A                                    80
+     A                                      'ฅย    '
+     A            TAMT1         11  2O   114EDTCDE(2)
+     A            TAMT2         11  2O   129EDTCDE(2)
+     A            TAMT3         11  2O   144EDTCDE(2)
+     A            TAMT4         11  2O   159EDTCDE(2)
+     A            TAMT5         11  2O   174EDTCDE(2)
+     A            TAMT6          8  2O   189EDTCDE(2)
+     A                                     1
+     A                                      '==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ========================'
+     A                                      SPACEB(001)
+     A            TP1CD          3A        6
+     A                                      SPACEB(001)
+     A            TP1DS         30A       11
+     A            TP1AT         13  2     44
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP2CD          3A       66
+     A            TP2DS         30A       71
+     A            TP2AT         13  2    104
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP3CD          3A      126
+     A            TP3DS         30A      131
+     A            TP3AT         13  2    164
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP4CD          3A        6
+     A                                      SPACEB(001)
+     A            TP4DS         30A       11
+     A            TP4AT         13  2     44
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP5CD          3A       66
+     A            TP5DS         30A       71
+     A            TP5AT         13  2    104
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP6CD          3A      126
+     A            TP6DS         30A      131
+     A            TP6AT         13  2    164
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP7CD          3A        6
+     A                                      SPACEB(001)
+     A            TP7DS         30A       11
+     A            TP7AT         13  2     44
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP8CD          3A       66
+     A            TP8DS         30A       71
+     A            TP8AT         13  2    104
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP9CD          3A      126
+     A            TP9DS         30A      131
+     A            TP9AT         13  2    164
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP10C          3A        6
+     A                                      SPACEB(001)
+     A            TP10D         30A       11
+     A            TP10A         13  2     44
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP11C          3A       66
+     A            TP11D         30A       71
+     A            TP11A         13  2    104
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A            TP12C          3A      126
+     A            TP12D         30A      131
+     A            TP12A         13  2    164
+     A                                      EDTCDE(2)
+     A*                                     EDTCDE(K)
+     A*         R END
+     A                                     1'*** End Of Report'
+     A                                      SPACEB(2)

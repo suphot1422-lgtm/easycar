@@ -1,0 +1,76 @@
+  BIL140C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(BIL140S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&DCD#)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(BIL140)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BIL140   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(BIL14001)
+            CHGVAR    VAR(&DCD#) VALUE('112')
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&STDT)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&EDDT)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      OVRDBF  FILE(BIKST304) SHARE(*YES)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKST304)) OPTION(*INP) QRYSLT('DCDST3 +
+                          *EQ ' || '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKST304)) OPTION(*INP) QRYSLT('DDTST3 +
+                          *LE ' || &EDA# || ' *AND DCDST3 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      BIL140
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKST304)
+                      DLTOVR  FILE(BIKST304)
+            GOTO      EXIT
+            ENDDO
+            /*       */
+            IF        COND(&STDT *NE '      ') THEN(DO)
+                      OVRDBF  FILE(BIKST304) SHARE(*YES)
+            IF        COND(&EDA# = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKST304)) OPTION(*INP) QRYSLT('RDTST3 +
+                          *GE ' || &SDA# || ' *AND DCDST3 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKST304)) OPTION(*INP) QRYSLT('RDTST3 +
+                          *GE ' || &SDA# || ' *AND RDTST3 *LE ' || +
+                          &EDA# || ' *AND DCDST3 *EQ ' || '"' || +
+                          &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      BIL140
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKST304)
+                      DLTOVR  FILE(BIKST304)
+            ENDDO
+  EXIT:     ENDPGM

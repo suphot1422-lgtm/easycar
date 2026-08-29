@@ -1,0 +1,141 @@
+  ICR120C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ICR120S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&CROCHK)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(ICR120)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR120   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR121)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR121   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR122)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR122   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR123)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR123   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICR12001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&CMP#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+                 IF   COND(&CROCHK = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '4') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = ' ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+                 IF   COND(&CROCHK = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '4') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = ' ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+                 IF   COND(&CROCHK = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = '4') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+                 IF   COND(&CROCHK = ' ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR120
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR121
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR122
+                      MONMSG    MSGID(CPF0000)
+                      CALL      ICR123
+                      MONMSG    MSGID(CPF0000)
+                 ENDDO
+            ENDDO
+  EXIT:     ENDPGM

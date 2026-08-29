@@ -1,0 +1,690 @@
+     H DFTNAME(AUT020)
+     F****************************************************************
+     F*       Program Name   -  AUT020                               *
+     F*       Written By     -  S. Chuenprasert                      *
+     F*       UPDATED BY     -  W. PHATTHARA                         *
+     F****************************************************************
+     FAUT020S   CF   E             WORKSTN
+     F                                     SFILE(SF1SFL:RRN)
+     FBIKAUT01  IF   E           K DISK
+     FBIKSEC03  UF A E           K DISK
+     FBIKSBN    UF A E           K DISK
+     D SYS             S              3    DIM(30)
+     D STS             S              1    DIM(30)
+     D CHG             S              1    DIM(30)
+     D ASTS            C                   CONST('All Program')
+     D ESTS            C                   CONST('All Except')
+     D SSTS            C                   CONST('Specify')
+     D NSTS            C                   CONST('No. Authority')
+     D                SDS
+     D  PGM              *PROC
+     C*                 +-----------------------+
+     C*                 ฆ    P A R A M E T E R  ฆ
+     C*                 +-----------------------+
+     C     PUSR          PLIST
+     C                   PARM                    USRSTS            1
+     C                   PARM                    USRID            10
+     C                   PARM                    TEXT             50
+     C*               +----------------+
+     C*               ฆ   KEY  FIELD   ฆ
+     C*               +----------------+
+     C     KRAUT         KLIST
+     C                   KFLD                    KFMTA             1
+     C                   KFLD                    KSYSA             3
+     C                   KFLD                    KPGMA            10
+     C*
+     C     KRSEC         KLIST
+     C                   KFLD                    KUSR             10
+     C                   KFLD                    KSYS              3
+     C                   KFLD                    KPGM             10
+     C*
+     C     KRSBN         KLIST
+     C                   KFLD                    KUSR             10
+     C*
+     C     CHKERR        PLIST
+     C                   PARM                    ERR               1
+     C                   PARM                    PGM              10
+     C******************************************************
+     C*              M A I N    P R O G R A M              *
+     C******************************************************
+     C                   MOVE      '00'          RPGSTS            2
+     C                   SETOFF                                       2161
+     C                   MOVE      *BLANKS       MSG#
+     C                   CALL      'GETPGM'      CHKERR
+     C     ERR           IFEQ      '1'
+     C                   MOVE      '1'           *IN03
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       ERR
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '00'          RTN000
+     C     RPGSTS        CASEQ     '01'          RTN001
+     C     RPGSTS        CASEQ     '02'          RTN002
+     C     RPGSTS        CASEQ     '03'          RTN003
+     C                   ENDCS
+     C                   ENDDO
+     C                   SETON                                        LR
+     C*
+     C*================================================================
+     C*          RPGSTS = '00'     D I S P L Y   H E A D E R
+     C*================================================================
+     C     RTN000        BEGSR
+     C*                    MOVE *BLANKS   USR#
+     C                   MOVE      *BLANKS       TEXDES
+     C*                    CLEARACPUSR
+     C                   CLEAR                   ACPSYS
+     C                   MOVE      'SE1'         SYS(1)
+     C                   MOVEA     'N'           STS(1)
+     C                   MOVEA     ' '           CHG(1)
+     C                   MOVEA     'PUR'         SYS(2)
+     C                   MOVEA     'N'           STS(2)
+     C                   MOVEA     ' '           CHG(2)
+     C                   MOVEA     'ACC'         SYS(3)
+     C                   MOVEA     'N'           STS(3)
+     C                   MOVEA     ' '           CHG(3)
+     C                   MOVEA     'INV'         SYS(4)
+     C                   MOVEA     'N'           STS(4)
+     C                   MOVEA     ' '           CHG(4)
+     C                   MOVEA     'REC'         SYS(5)
+     C                   MOVEA     'N'           STS(5)
+     C                   MOVEA     ' '           CHG(5)
+     C                   MOVEA     'CUS'         SYS(6)
+     C                   MOVEA     'N'           STS(6)
+     C                   MOVEA     ' '           CHG(6)
+     C                   MOVEA     'ACR'         SYS(7)
+     C                   MOVEA     'N'           STS(7)
+     C                   MOVEA     ' '           CHG(7)
+     C                   MOVEA     'SAL'         SYS(8)
+     C                   MOVEA     'N'           STS(8)
+     C                   MOVEA     ' '           CHG(8)
+     C                   MOVEA     'GLF'         SYS(9)
+     C                   MOVEA     'N'           STS(9)
+     C                   MOVEA     ' '           CHG(9)
+     C                   MOVEA     'FNM'         SYS(10)
+     C                   MOVEA     'N'           STS(10)
+     C                   MOVEA     ' '           CHG(10)
+     C                   MOVEA     'PAY'         SYS(11)
+     C                   MOVEA     'N'           STS(11)
+     C                   MOVEA     ' '           CHG(11)
+     C                   MOVEA     'IDE'         SYS(12)
+     C                   MOVEA     'N'           STS(12)
+     C                   MOVEA     ' '           CHG(12)
+     C                   MOVEA     'KCK'         SYS(13)
+     C                   MOVEA     'N'           STS(13)
+     C                   MOVEA     ' '           CHG(13)
+     C                   MOVEA     'INS'         SYS(14)
+     C                   MOVEA     'N'           STS(14)
+     C                   MOVEA     ' '           CHG(14)
+     C                   MOVEA     '   '         SYS(15)
+     C                   MOVEA     'N'           STS(15)
+     C                   MOVEA     ' '           CHG(15)
+     C*
+     C                   MOVEA     'SE2'         SYS(16)
+     C                   MOVEA     'N'           STS(16)
+     C                   MOVEA     ' '           CHG(16)
+     C                   MOVEA     'DES'         SYS(17)
+     C                   MOVEA     'N'           STS(17)
+     C                   MOVEA     ' '           CHG(17)
+     C                   MOVEA     'MRP'         SYS(18)
+     C                   MOVEA     'N'           STS(18)
+     C                   MOVEA     ' '           CHG(18)
+     C                   MOVEA     'ROU'         SYS(19)
+     C                   MOVEA     'N'           STS(19)
+     C                   MOVEA     ' '           CHG(19)
+     C                   MOVEA     'WAG'         SYS(20)
+     C                   MOVEA     'N'           STS(20)
+     C                   MOVEA     ' '           CHG(20)
+     C                   MOVEA     'CAP'         SYS(21)
+     C                   MOVEA     'N'           STS(21)
+     C                   MOVEA     ' '           CHG(21)
+     C                   MOVEA     'SCH'         SYS(22)
+     C                   MOVEA     'N'           STS(22)
+     C                   MOVEA     ' '           CHG(22)
+     C                   MOVEA     'COS'         SYS(23)
+     C                   MOVEA     'N'           STS(23)
+     C                   MOVEA     ' '           CHG(23)
+     C                   MOVEA     'SIM'         SYS(24)
+     C                   MOVEA     'N'           STS(24)
+     C                   MOVEA     ' '           CHG(24)
+     C                   MOVEA     'DAY'         SYS(25)
+     C                   MOVEA     'N'           STS(25)
+     C                   MOVEA     ' '           CHG(25)
+     C                   MOVEA     'MON'         SYS(26)
+     C                   MOVEA     'N'           STS(26)
+     C                   MOVEA     ' '           CHG(26)
+     C                   MOVEA     'AUT'         SYS(27)
+     C                   MOVEA     'N'           STS(27)
+     C                   MOVEA     ' '           CHG(27)
+     C                   MOVEA     '   '         SYS(28)
+     C                   MOVEA     'N'           STS(28)
+     C                   MOVEA     ' '           CHG(28)
+     C                   MOVEA     '   '         SYS(29)
+     C                   MOVEA     'N'           STS(29)
+     C                   MOVEA     ' '           CHG(29)
+     C                   MOVEA     '   '         SYS(30)
+     C                   MOVEA     'N'           STS(30)
+     C                   MOVEA     ' '           CHG(30)
+     C                   MOVE      '01'          RPGSTS
+     C                   ENDSR
+     C*============================================================
+     C*          RPGSTS = '01'   A C C E P T  S C R N 0 1         *
+     C*============================================================
+     C     RTN001        BEGSR
+     C*                    CLEARACPUSR
+     C     ACP001        TAG
+     C                   WRITE     DSPMSG
+     C                   EXFMT     ACPUSR
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       2161
+     C     *IN03         IFEQ      '1'
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C     USR#          IFEQ      *BLANKS
+     C                   SETON                                        2161
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C*
+     C                   MOVEL     USR#          USRID
+     C                   CALL      'RTVUSR'      PUSR
+     C                   MOVEL     TEXT          TEXDES
+     C                   WRITE     ACPUSR
+     C                   SETON                                        2161
+     C     USRSTS        IFEQ      '0'
+     C                   SETOFF                                       2161
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '1'
+     C                   MOVE      '0171'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '2'
+     C                   MOVE      '0172'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C     USRSTS        IFEQ      '3'
+     C                   MOVE      '0173'        MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   SETON                                        2161
+     C                   MOVE      '0174'        MSG#
+     C                   GOTO      ACP001
+     C     EXT001        TAG
+     C                   ENDSR
+     C*============================================================
+     C*          RPGSTS = '02'   A C C E P T  S C R N 0 2         *
+     C*============================================================
+     C     RTN002        BEGSR
+     C*
+     C     ACP002        TAG
+     C                   WRITE     ACPCFM
+     C                   WRITE     DSPMSG
+     C                   CLEAR                   ACPSYS
+     C                   MOVEL     SYS(1)        SYS1@
+     C                   MOVEL     SYS(2)        SYS2@
+     C                   MOVEL     SYS(3)        SYS3@
+     C                   MOVEL     SYS(4)        SYS4@
+     C                   MOVEL     SYS(5)        SYS5@
+     C                   MOVEL     SYS(6)        SYS6@
+     C                   MOVEL     SYS(7)        SYS7@
+     C                   MOVEL     SYS(8)        SYS8@
+     C                   MOVEL     SYS(9)        SYS9@
+     C                   MOVEL     SYS(10)       SYS10@
+     C                   MOVEL     SYS(11)       SYS11@
+     C                   MOVEL     SYS(12)       SYS12@
+     C                   MOVEL     SYS(13)       SYS13@
+     C                   MOVEL     SYS(14)       SYS14@
+     C                   MOVEL     SYS(15)       SYS15@
+     C*
+     C                   MOVEL     SYS(16)       SYS31@
+     C                   MOVEL     SYS(17)       SYS32@
+     C                   MOVEL     SYS(18)       SYS33@
+     C                   MOVEL     SYS(19)       SYS34@
+     C                   MOVEL     SYS(20)       SYS35@
+     C                   MOVEL     SYS(21)       SYS36@
+     C                   MOVEL     SYS(22)       SYS37@
+     C                   MOVEL     SYS(23)       SYS38@
+     C                   MOVEL     SYS(24)       SYS39@
+     C                   MOVEL     SYS(25)       SYS40@
+     C                   MOVEL     SYS(26)       SYS41@
+     C                   MOVEL     SYS(27)       SYS42@
+     C                   MOVEL     SYS(28)       SYS43@
+     C                   MOVEL     SYS(29)       SYS44@
+     C                   MOVEL     SYS(30)       SYS45@
+     C*
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVEL     USR#          KUSR
+     C     KRSBN         CHAIN     RSBN                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     BRNSBN        BRN#
+     C                   ELSE
+     C                   MOVEL     *BLANKS       BRN#
+     C                   END
+     C*
+     C                   EXFMT     ACPSYS
+     C                   SELECT
+     C     *IN03         WHENEQ    '1'
+     C                   GOTO      EXT002
+     C     *IN12         WHENEQ    '1'
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT002
+     C                   ENDSL
+     C*
+     C                   MOVE      STS1#         STS(1)
+     C                   MOVE      STS2#         STS(2)
+     C                   MOVE      STS3#         STS(3)
+     C                   MOVE      STS4#         STS(4)
+     C                   MOVE      STS5#         STS(5)
+     C                   MOVE      STS6#         STS(6)
+     C                   MOVE      STS7#         STS(7)
+     C                   MOVE      STS8#         STS(8)
+     C                   MOVE      STS9#         STS(9)
+     C                   MOVE      STS10#        STS(10)
+     C                   MOVE      STS11#        STS(11)
+     C                   MOVE      STS12#        STS(12)
+     C                   MOVE      STS13#        STS(13)
+     C                   MOVE      STS14#        STS(14)
+     C                   MOVE      STS15#        STS(15)
+     C                   MOVE      STS31#        STS(16)
+     C                   MOVE      STS32#        STS(17)
+     C                   MOVE      STS33#        STS(18)
+     C                   MOVE      STS34#        STS(19)
+     C                   MOVE      STS35#        STS(20)
+     C                   MOVE      STS36#        STS(21)
+     C                   MOVE      STS37#        STS(22)
+     C                   MOVE      STS38#        STS(23)
+     C                   MOVE      STS39#        STS(24)
+     C                   MOVE      STS40#        STS(25)
+     C                   MOVE      STS41#        STS(26)
+     C                   MOVE      STS42#        STS(27)
+     C                   MOVE      STS43#        STS(28)
+     C                   MOVE      STS44#        STS(29)
+     C                   MOVE      STS45#        STS(30)
+     C*
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVEL     USR#          KUSR
+     C     KRSBN         CHAIN     RSBN                               40
+     C                   MOVEL     USR#          USRSBN
+     C                   MOVEL     BRN#          BRNSBN
+     C  N40              UPDATE    RSBN
+     C   40              WRITE     RSBN
+     C*
+     C                   MOVE      '03'          RPGSTS
+     C     EXT002        TAG
+     C                   ENDSR
+     C*============================================================
+     C*          RPGSTS = '03'   A C C E P T  S C R N 0 3         *
+     C*============================================================
+     C     RTN003        BEGSR
+     C                   SETOFF                                       21
+     C                   MOVE      *BLANKS       MSG#
+     C     LOP003        TAG
+     C     1             DO        30            C                 2 0
+     C     STS(C)        IFEQ      *BLANKS
+     C                   ITER
+     C                   ELSE
+     C                   MOVEA     SYS(C)        SYS@
+     C                   MOVEA     STS(C)        STS@
+     C                   SELECT
+     C     STS@          WHENEQ    'A'
+     C                   MOVEL     *BLANKS       STSDES
+     C                   MOVEL     ASTS          STSDES
+     C                   EXSR      CHKSTA
+     C                   ITER
+     C     STS@          WHENEQ    'E'
+     C                   MOVEL     *BLANKS       STSDES
+     C                   MOVEL     ESTS          STSDES
+     C     STS@          WHENEQ    'S'
+     C                   MOVEL     *BLANKS       STSDES
+     C                   MOVEL     SSTS          STSDES
+     C     STS@          WHENEQ    'N'
+     C                   MOVEL     *BLANKS       STSDES
+     C                   MOVEL     NSTS          STSDES
+     C                   EXSR      CHKSTN
+     C                   ITER
+     C                   ENDSL
+     C     ACP003        TAG
+     C*                  +---------------+                          ฆ ฆ
+     C*                  ฆ Clear subfile ฆ                          ฆ ฆ
+     C*                  +---------------+                          ฆ ฆ
+     C                   SETON                                        8283
+     C                   WRITE     SF1CTL
+     C                   SETOFF                                       828388
+     C                   Z-ADD     0             RRN               2 0
+     C     STS@          IFEQ      'E'
+     C                   EXSR      RTNSFL
+     C                   GOTO      DSP003
+     C                   ENDIF
+     C*                  +--------------------+                     ฆ ฆ
+     C*                  ฆ Set Lovel For Read ฆ                     ฆ ฆ
+     C*                  +--------------------+                     ฆ ฆ
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C     KRSEC         SETLL     RSEC                               88
+     C     *IN88         IFEQ      '1'
+     C                   GOTO      CHK003
+     C                   ENDIF
+     C*                  +-------------------+                      ฆ ฆ
+     C*                  ฆ Check End Of File ฆ                      ฆ ฆ
+     C*                  +-------------------+                      ฆ ฆ
+     C     *IN88         DOWEQ     '0'
+     C                   READ      RSEC                                   88
+     C     *IN88         IFEQ      '0'
+     C     USRSEC        IFNE      USR#
+     C     SYSSEC        ORNE      SYS@
+     C                   SETON                                        88
+     C                   GOTO      CHK003
+     C                   ELSE
+     C                   ADD       1             RRN
+     C                   MOVEL     PGMSEC        SF1PGM
+     C                   WRITE     SF1SFL
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDDO
+     C*                  +-----------------+                        ฆ ฆ
+     C*                  ฆ Check RRN = 60? ฆ                        ฆ ฆ
+     C*                  +---------------- +                        ฆ ฆ
+     C     CHK003        TAG
+     C                   UNLOCK    BIKSEC03
+     C     *IN88         DOWEQ     '1'
+     C     RRN           ANDNE     60
+     C                   ADD       1             RRN
+     C                   MOVEL     *BLANKS       SF1PGM
+     C                   WRITE     SF1SFL
+     C                   ENDDO
+     C*                  +-----------------+                        ฆ ฆ
+     C*                  ฆ Display Subfile ฆ                        ฆ ฆ
+     C*                  +---------------- +                        ฆ ฆ
+     C     DSP003        TAG
+     C                   Z-ADD     1             RRN
+     C                   SETON                                        8182
+     C                   MOVEL     *BLANKS       MSG#
+     C                   WRITE     ACPCFM
+     C                   WRITE     DSPMSG
+     C                   EXFMT     SF1CTL
+     C*                  +----------------+                         ฆ ฆ
+     C*                  ฆ Function Check ฆ                         ฆ ฆ
+     C*                  +--------------- +                         ฆ ฆ
+     C                   SELECT
+     C     *IN03         WHENEQ    '1'
+     C                   GOTO      EXT003
+     C     *IN12         WHENEQ    '1'
+     C                   MOVE      '02'          RPGSTS
+     C                   GOTO      EXT003
+     C                   ENDSL
+     C*                                                             ฆ ฆ
+     C                   READC     SF1SFL                                 88
+     C     *IN88         DOWEQ     '0'
+     C                   UPDATE    SF1SFL
+     C                   READC     SF1SFL                                 88
+     C                   ENDDO
+     C                   SETON                                        8182
+     C                   MOVEL     '0217'        MSG#
+     C                   WRITE     DSPMSG
+     C                   EXFMT     ACPCFM
+     C                   MOVEL     '0247'        MSG#
+     C                   WRITE     DSPMSG
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SELECT
+     C     *IN03         WHENEQ    '1'
+     C                   GOTO      EXT003
+     C     *IN12         WHENEQ    '1'
+     C                   MOVE      '03'          RPGSTS
+     C                   GOTO      EXT003
+     C                   ENDSL
+     C                   SELECT
+     C     STS@          WHENEQ    'E'
+     C                   EXSR      CHKSTE
+     C     STS@          WHENEQ    'S'
+     C                   EXSR      CHKSTS
+     C                   ENDSL
+     C                   ENDIF
+     C                   ENDDO
+     C                   MOVE      '0134'        MSG#
+     C                   MOVE      '00'          RPGSTS
+     C     EXT003        TAG
+     C                   ENDSR
+     C*=================================================
+     C*        SUBFILE FOR STS = 'E'                   *
+     C*=================================================
+     C*                  +--------------------+
+     C*                  ฆ Set Lovel For Read ฆ
+     C*                  +--------------------+
+     C     RTNSFL        BEGSR
+     C                   MOVE      *BLANKS       KSYSA
+     C                   MOVE      '1'           KFMTA
+     C                   MOVEL     SYS@          KSYSA
+     C                   MOVE      *BLANKS       KPGMA
+     C     KRAUT         SETLL     RAUT                               88
+     C     *IN88         IFEQ      '1'
+     C                   GOTO      CHKSFL
+     C                   ENDIF
+     C*                  +-------------------+
+     C*                  ฆ Check End Of File ฆ
+     C*                  +-------------------+
+     C  N88              READ      RAUT                                   88
+     C     *IN88         DOWEQ     '0'
+     C     FMTAUT        IFNE      '1'
+     C                   SETON                                        88
+     C                   GOTO      CHKSFL
+     C                   ENDIF
+     C     SYSAUT        IFNE      SYS(C)
+     C                   SETON                                        88
+     C                   GOTO      CHKSFL
+     C                   ELSE
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C                   MOVEL     PGMAUT        KPGM
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   ADD       1             RRN
+     C                   MOVEL     PGMAUT        SF1PGM
+     C                   WRITE     SF1SFL
+     C                   ENDIF
+     C                   READ      RAUT                                   88
+     C                   ENDIF
+     C                   ENDDO
+     C*                  +-----------------+
+     C*                  ฆ Check RRN = 60? ฆ
+     C*                  +---------------- +
+     C     CHKSFL        TAG
+     C     *IN88         DOWEQ     '1'
+     C     RRN           ANDNE     60
+     C                   ADD       1             RRN
+     C                   MOVEL     *BLANKS       SF1PGM
+     C                   WRITE     SF1SFL
+     C                   ENDDO
+     C     EXTSFL        TAG
+     C                   ENDSR
+     C*==================================================
+     C*                    Check Status = 'A'           *
+     C*==================================================
+     C     CHKSTA        BEGSR
+     C                   MOVE      *BLANKS       KSYSA
+     C                   MOVE      '1'           KFMTA
+     C                   MOVEL     SYS@          KSYSA
+     C                   MOVEL     *BLANKS       KPGMA
+     C     KRAUT         SETLL     RAUT                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EXTSTA
+     C                   ENDIF
+     C                   READ      RAUT                                   51
+     C     *IN51         DOWEQ     '0'
+     C     FMTAUT        IFNE      '1'
+     C                   SETON                                        51
+     C                   ELSE
+     C     SYSAUT        IFNE      SYS@
+     C                   SETON                                        51
+     C                   ELSE
+     C     PGMAUT        IFNE      *BLANKS
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C                   MOVEL     PGMAUT        KPGM
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     USR#          USRSEC
+     C                   MOVEL     SYS@          SYSSEC
+     C                   MOVEL     PGMAUT        PGMSEC
+     C                   WRITE     RSEC
+     C                   ENDIF
+     C                   ENDIF
+     C                   READ      RAUT                                   51
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDDO
+     C     EXTSTA        TAG
+     C                   ENDSR
+     C*============================================*
+     C*                  Check Status = 'E'        *
+     C*============================================*
+     C     CHKSTE        BEGSR
+     C                   Z-ADD     1             RRN
+     C                   SETOFF                                       40
+     C     RRN           CHAIN     SF1SFL                             88
+     C     *IN88         DOWEQ     '0'
+     C     SF1PGM        ANDNE     *BLANKS
+     C     RRN           ANDLE     60
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVEL     *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C                   MOVEL     SF1PGM        KPGM
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '0'
+     C                   DELETE    RSEC
+     C                   ENDIF
+     C                   ADD       1             RRN
+     C     RRN           CHAIN     SF1SFL                             88
+     C                   ENDDO
+     C*
+     C                   Z-ADD     1             RRN
+     C                   MOVE      *BLANKS       KSYSA
+     C                   MOVE      '1'           KFMTA
+     C                   MOVEL     SYS@          KSYSA
+     C                   MOVE      *BLANKS       KPGMA
+     C     KRAUT         SETLL     RAUT                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EXTSTE
+     C                   ENDIF
+     C*
+     C  N51              READ      RAUT                                   51
+     C     *IN51         DOWEQ     '0'
+     C     FMTAUT        ANDEQ     '1'
+     C     SYSAUT        ANDEQ     SYS@
+     C*                                                           ฆ
+     C     RRN           CHAIN     SF1SFL                             88
+     C     *IN88         DOWEQ     '0'
+     C     RRN           ANDLE     60
+     C     PGMAUT        IFEQ      SF1PGM
+     C                   SETON                                        4088
+     C                   ELSE
+     C                   ADD       1             RRN
+     C     RRN           CHAIN     SF1SFL                             88
+     C                   ENDIF
+     C                   ENDDO
+     C*                                                           ฆ
+     C     *IN88         IFEQ      '1'
+     C     *IN40         ANDEQ     '0'
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C                   MOVEL     PGMAUT        KPGM
+     C     KRSEC         CHAIN     RSEC                               40
+     C     *IN40         IFEQ      '1'
+     C                   MOVEL     USR#          USRSEC
+     C                   MOVEL     SYS@          SYSSEC
+     C                   MOVEL     PGMAUT        PGMSEC
+     C                   WRITE     RSEC
+     C                   ENDIF
+     C                   ENDIF
+     C                   SETOFF                                       40
+     C                   Z-ADD     1             RRN
+     C                   READ      RAUT                                   51
+     C                   ENDDO
+     C     EXTSTE        TAG
+     C                   ENDSR
+     C*============================================*
+     C*                   Check Status = 'S'       *
+     C*============================================*
+     C     CHKSTS        BEGSR
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C     KRSEC         SETLL     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      WRTSTS
+     C                   ENDIF
+     C                   READ      RSEC                                   51
+     C     *IN51         DOWEQ     '0'
+     C     USRSEC        IFNE      USR#
+     C     SYSSEC        ORNE      SYS@
+     C                   SETON                                        51
+     C                   ELSE
+     C                   DELETE    RSEC
+     C                   READ      RSEC                                   51
+     C                   ENDIF
+     C                   ENDDO
+     C***********
+     C     WRTSTS        TAG
+     C                   Z-ADD     1             RRN
+     C     RRN           CHAIN     SF1SFL                             88
+     C     *IN88         DOWEQ     '0'
+     C     SF1PGM        IFNE      *BLANKS
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KSYS
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C                   MOVEL     SF1PGM        KPGM
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     SF1PGM        PGMSEC
+     C                   MOVEL     USR#          USRSEC
+     C                   MOVEL     SYS@          SYSSEC
+     C                   WRITE     RSEC
+     C                   ENDIF
+     C                   ENDIF
+     C                   ADD       1             RRN
+     C     RRN           CHAIN     SF1SFL                             88
+     C                   ENDDO
+     C*
+     C     EXTSTS        TAG
+     C                   ENDSR
+     C*============================================*
+     C*                  Check Status = 'N'        *
+     C*============================================*
+     C     CHKSTN        BEGSR
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVEL     *BLANKS       KSYS
+     C                   MOVEL     *BLANKS       KPGM
+     C                   MOVEL     USR#          KUSR
+     C                   MOVEL     SYS@          KSYS
+     C     KRSEC         SETLL     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EXTSTN
+     C                   ENDIF
+     C                   READ      RSEC                                   51
+     C     *IN51         DOWEQ     '0'
+     C     SYSSEC        IFNE      SYS@
+     C                   SETON                                        51
+     C                   ELSE
+     C                   DELETE    RSEC
+     C                   ENDIF
+     C                   READ      RSEC                                   51
+     C                   ENDDO
+     C     EXTSTN        TAG
+     C                   ENDSR

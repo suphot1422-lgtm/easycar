@@ -1,0 +1,17 @@
+        PGM
+        DCL        VAR(&IN03) TYPE(*LGL) VALUE('0')
+        DCL        VAR(&COM)  TYPE(*CHAR) LEN(2)
+        DCL        VAR(&SER)  TYPE(*CHAR) LEN(8)
+        DCL        VAR(&SDMY)  TYPE(*CHAR) LEN(6)
+        DCLF       FILE(PONG6FM)
+        LOOP:  SNDRCVF RCDFMT(PONG601)
+        CHGDTAARA  DTAARA(*LDA (1 2)) VALUE(&COM)
+        CHGDTAARA  DTAARA(*LDA (3 10)) VALUE(&SER)
+        CHGDTAARA  DTAARA(*LDA (11 16)) VALUE(&SDMY)
+        IF  (&IN03 )  GOTO EXIT
+                    OVRDBF   FILE(BIKIM298) SHARE(*YES)
+                    OVRDBF   FILE(BIKIM299) SHARE(*YES)
+                    OVRDBF   FILE(BIKNB2) SHARE(*YES)
+                    CALL     PGM(PONG6)
+                    DLTOVR   FILE(BIKIM298 BIKIM299 BIKNB2)
+        EXIT:  ENDPGM

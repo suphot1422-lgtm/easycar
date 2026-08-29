@@ -1,0 +1,13 @@
+     H                                                                    TEST4
+     FBIKPV2  UP  E           K        DISK
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARPV2    IFEQ 20
+     C           IDTPV2    ANDGT201000
+     C           DCDPV2    ANDEQ'421'
+     C           TPIPV2    ANDEQ'15'
+     C                     Z-ADD3         VPCPV2
+     C                     UPDATRPV2
+     C                     END

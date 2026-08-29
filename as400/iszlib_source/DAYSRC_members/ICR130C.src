@@ -1,0 +1,60 @@
+  ICR130C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ICR130S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SORT)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(ICR130)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR130   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICR13001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3  8))    VALUE(&IDT#)
+            CHGDTAARA  DTAARA(*LDA (9 11))    VALUE(&FWH#1)
+            CHGDTAARA  DTAARA(*LDA (12 14))   VALUE(&FWH#2)
+            CHGDTAARA  DTAARA(*LDA (15 17))   VALUE(&TWH#1)
+            CHGDTAARA  DTAARA(*LDA (18 20))   VALUE(&TWH#2)
+            CHGDTAARA  DTAARA(*LDA (21 23))   VALUE(&DOC#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      IF   COND(&SORT = '1') THEN(DO)
+                      CALL      ICR131
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORT = '2') THEN(DO)
+                      CALL      ICR130
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      IF   COND(&SORT = '1') THEN(DO)
+                      CALL      ICR131
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORT = '2') THEN(DO)
+                      CALL      ICR130
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      IF   COND(&SORT = '1') THEN(DO)
+                      CALL      ICR131
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORT = '2') THEN(DO)
+                      CALL      ICR130
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+  EXIT:     ENDPGM

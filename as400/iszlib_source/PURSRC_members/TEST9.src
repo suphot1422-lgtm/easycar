@@ -1,0 +1,85 @@
+     H                                                                    TEST9
+     FBIKYM1  IP  E           K        DISK
+     FBIKPV1  UF  E           K        DISK                      A
+     I*
+     I            DS
+     I                                        1   60IDTYM1
+     I                                        1   40YM@
+     I                                        1   20YY@
+     I                                        3   40MM@
+     I                                        5   60DD@
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           ABBYM1    IFEQ 'IDE'
+     C           DCDYM1    ANDEQ'602'
+     C           YM@       ANDEQ1001
+     C           KPV1      KLIST
+     C                     KFLD           KYAR#   20
+     C                     KFLD           KCMP#   2
+     C                     KFLD           KBRN#   2
+     C                     KFLD           KVNO#   5
+     C                     KFLD           KDCD#   3
+     C                     KFLD           KRNO#  15
+     C                     KFLD           KSEQ#   30
+     C*
+     C                     Z-ADDYARYM1    KYAR#
+     C                     MOVELCMPYM1    KCMP#
+     C                     MOVELBRNYM1    KBRN#
+     C                     MOVELVNOYM1    KVNO#
+     C                     MOVELDCDYM1    KDCD#
+     C                     MOVEL*BLANKS   KRNO#
+     C                     MOVELDNOYM1    KRNO#
+     C                     Z-ADD1         KSEQ#
+     C                     SETOF                     48
+     C           KPV1      CHAINRPV1                 4848
+     C                     MOVEL'A'       STSPV1
+     C                     Z-ADDYARYM1    YARPV1
+     C                     MOVELCMPYM1    CMPPV1
+     C                     MOVELBRNYM1    BRNPV1
+     C                     MOVE '02'      DEPPV1
+     C                     MOVELDCDYM1    RCDPV1
+     C                     MOVELDNOYM1    RNOPV1
+     C                     Z-ADD1         RSQPV1
+     C                     Z-ADDIDTYM1    RDVPV1
+     C                     MOVE *BLANKS   SERPV1
+     C                     MOVELVNOYM1    VNOPV1
+     C                     MOVE *BLANKS   REGPV1
+     C                     MOVE *BLANKS   AREPV1
+     C                     MOVE *BLANKS   SUBPV1
+     C                     MOVE *BLANKS   AMPPV1
+     C                     MOVE *BLANKS   VTPPV1
+     C                     MOVE *BLANKS   AGPPV1
+     C                     MOVE *BLANKS   ASGPV1
+     C                     MOVE *BLANKS   ATPPV1
+     C                     MOVE *BLANKS   ARNPV1
+     C                     MOVEL*BLANKS   TNMPV1
+     C                     MOVE 'P'       ORTPV1
+     C                     MOVE *BLANKS   CPSPV1
+     C                     Z-ADDIDTYM1    SDTPV1
+     C                     Z-ADD30        CRTPV1
+     C                     MOVE 'C'       TTPPV1
+     C                     MOVEL'412'     RDCPV1
+     C                     MOVEL*BLANKS   RDNPV1
+     C                     Z-ADD*ZEROS    RSEPV1
+     C                     Z-ADDIDTYM1    RDTPV1
+     C                     Z-ADDDDTYM1    DDTPV1
+     C                     MOVELCMPYM1    SHPPV1
+     C                     MOVELBRNYM1    SBNPV1
+     C                     MOVEL*BLANKS   PRDPV1
+     C                     MOVEL'BHT'     CYTPV1
+     C                     Z-ADD1         CYRPV1
+     C                     Z-ADDAMTYM1    AC1PV1
+     C                     Z-ADD*ZEROS    AC2PV1
+     C                     Z-ADDAC1PV1    AT1PV1
+     C                     Z-ADD*ZEROS    AT2PV1
+     C                     MOVEL'Y'       VATPV1
+     C                     MOVE '0'       VTEPV1
+     C                     Z-ADD7         VPCPV1
+     C           AMTYM1    DIV  1.07      VAMPV1
+     C   48                MOVE 'N'       VUPPV1
+     C                     MOVE 'N'       PRTPV1
+     C                     MOVEL'IDE'     ABBPV1
+     C  N48                UPDATRPV1
+     C   48                WRITERPV1
+     C                     END

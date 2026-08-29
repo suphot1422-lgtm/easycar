@@ -1,0 +1,92 @@
+     A*%%TS  SD  20190326  000847  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R CRR27001
+     A*%%TS  SD  20190326  000847  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 23'   ฮๅฬฉๅย ฅ๘ๅฅูหห็ึฎไ๘ยฮฟฬยผ�ฤฮใซๆ-
+     A                                      าไย'
+     A                                      DSPATR(RI)
+     A                                  1 74'CRR270'
+     A                                      DSPATR(HI)
+     A                                  8 11'Enter'
+     A                                      DSPATR(HI)
+     A                                  4 25'ฮืไึรฮ็ีไภ'
+     A            CMP#           2A  B  4 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 25'ฮืไึึๅฃๅ'
+     A            BRN#           2A  B  5 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 48'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  8 19'Salesman Code'
+     A                                  8 56'(Blank-All)'
+     A                                      DSPATR(HI)
+     A            FRMODT         6A  B 10 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 45'To'
+     A            TOODT          6A  B 10 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 56'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 18 21'Report type'
+     A            REPORT         1A  B 18 43VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 47'(1- Thai)'
+     A                                      DSPATR(HI)
+     A                                 19 47'(2- English)'
+     A                                      DSPATR(HI)
+     A                                 20 47'(3- Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  8'Enter :'
+     A                                      DSPATR(HI)
+     A                                 22 16'Listing Daily Issue Car Sales'
+     A                                 23 11'F3 :'
+     A                                      DSPATR(HI)
+     A                                 23 16'End Of Job'
+     A                                  1 59' '
+     A            FSAL#          6A  B  8 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 45'To'
+     A            TSAL#          6A  B  8 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 23'Select Option'
+     A            SELECT         1A  B 15 43DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2')
+     A                                 15 47'('
+     A                                      DSPATR(HI)
+     A                                 15 49'1 -'
+     A                                      DSPATR(HI)
+     A                                 15 53'2 Line Form'
+     A                                      COLOR(PNK)
+     A                                 16 47'( 2 -'
+     A                                      DSPATR(HI)
+     A                                 16 53'1 Line Form'
+     A                                      COLOR(PNK)
+     A                                 15 65')'
+     A                                      DSPATR(HI)
+     A                                 16 65')'
+     A                                      DSPATR(HI)
+     A                                 12 23'Select By'
+     A            OPTION         1A  B 12 43DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 47'( 1 - Salesman Code )'
+     A                                      DSPATR(HI)
+     A                                 13 47'( 2 - Approved No. )'
+     A                                      DSPATR(HI)
+     A                                 10 17'Sales Date From'
+     A                                  6 25'ฮืไึ๐ลยก'
+     A            DEP#           2   B  6 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 48'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  6 48'(Blank For All)'
+     A                                      DSPATR(HI)

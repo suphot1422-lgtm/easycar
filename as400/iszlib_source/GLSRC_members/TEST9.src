@@ -1,0 +1,28 @@
+     H                                                                    TEST9
+     FGSKTYY  UP  E           K        DISK                      A
+     I*           DS
+     I*                                       1   6 PFXTYY
+     I*                                       1   2 PFX1
+     I*                                       3   4 PFX2
+     I*                                       5   6 PFX3
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C           YARTYY    IFEQ 25
+     C                     Z-ADD26        YARTYY
+     C                     Z-ADD*ZEROS    A01TYY
+     C                     Z-ADD*ZEROS    A02TYY
+     C                     Z-ADD*ZEROS    A03TYY
+     C                     Z-ADD*ZEROS    A04TYY
+     C                     Z-ADD*ZEROS    A05TYY
+     C                     Z-ADD*ZEROS    A06TYY
+     C                     Z-ADD*ZEROS    A07TYY
+     C                     Z-ADD*ZEROS    A08TYY
+     C                     Z-ADD*ZEROS    A09TYY
+     C                     Z-ADD*ZEROS    A10TYY
+     C                     Z-ADD*ZEROS    A11TYY
+     C                     Z-ADD*ZEROS    A12TYY
+     C                     Z-ADD*ZEROS    BFATYY
+     C                     MOVEL*BLANKS   GRPTYY
+     C                     WRITERTYY
+     C                     END

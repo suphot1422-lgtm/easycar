@@ -1,0 +1,52 @@
+  GLR530C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(GLR530S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRNC)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&CMP#)    VALUE('99')
+            CHGVAR    VAR(&ASSET)   VALUE('  ')
+  BEGIN:    CHKOBJ    OBJ(GLR530)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR530   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR53001)
+            CHGDTAARA  DTAARA(*LDA (1 6))   VALUE(&FDMY)
+             CHGDTAARA  DTAARA(*LDA (7 12)) VALUE(&EDMY)
+             CHGDTAARA  DTAARA(*LDA (13 14)) VALUE(&ASSET)
+             CHGDTAARA  DTAARA(*LDA (15 16)) VALUE(&BRN#)
+             CHGDTAARA  DTAARA(*LDA (17 18)) VALUE(&FITEM)
+             CHGDTAARA  DTAARA(*LDA (19 20)) VALUE(&TITEM)
+             CHGDTAARA  DTAARA(*LDA (21 21))  VALUE(&TYPE#)
+             CHGVAR     VAR(&BRNC)    VALUE(&BRN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS225)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS225))   OPTION(*INP) +
+                      QRYSLT('CMPAS2 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR530
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS225)
+                      DLTOVR  FILE(BIKAS225)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS225)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS225)) OPTION(*INP) +
+                      QRYSLT('CMPAS2 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ABBAS2 *EQ ' || '"' || &BRNC || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR530
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS225)
+                      DLTOVR  FILE(BIKAS225)
+  ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,360 @@
+     H DFTNAME(PAYR13) DATEDIT(*YMD)
+     F****************************************************************
+     F*       UPDATED BY     -  PHATTHARA W.                         *
+     F****************************************************************
+     FPAYITY01  IP   E           K DISK
+     FPAYMAS59  IF   E           K DISK
+     F*AYMAS  IF  E           K        DISK
+     F*           RPMAS                             KRENAMERPMAS1
+     FPAYECI03  IF   E           K DISK
+     FPAYORG    IF   E           K DISK
+     FPAYTAB    IF   E           K DISK
+     FPAYTRN56  IF   E           K DISK
+     F                                     RENAME(RPTRN:RPTRN1)
+     FPAYR13P   O    E             PRINTER OFLIND(*IN80)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  BRN#                   3      3
+     D  DEP#                   4      6
+     D  YEAR#                  7      8  0
+     D  PERD#                  9     10  0
+     D*
+     D                SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USER                 254    263
+     D  ULIB                  81     90
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURDMY                 1      6  0
+     D  CURDDD                 1      2  0
+     D  CURDMM                 3      4  0
+     D  CURDYY                 5      6  0
+     D                 DS
+     D** าไย ๏ปู๋ย ฤ้
+     D  WDMY                   1      6  0
+     D  WDDD                   1      2  0
+     D  WDMM                   3      4  0
+     D  WDYY                   5      6  0
+     D** ฤ้ ๏ปู๋ย าไย
+     D  WYMD                   7     12  0
+     D  WYYY                   7      8  0
+     D  WYMM                   9     10  0
+     D  WYDD                  11     12  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  WYYMM                  1      4  0
+     D  WYY                    1      2  0
+     D  WMM                    3      4  0
+     D*
+     D  WYAR                   5     13
+     D  WYAR#                  5      9
+     D  WYAR1                 10     11
+     D  WYAR2                 12     13
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D                 DS
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D  SYEAR                  9     12  0
+     D  SYY1                   9     10  0
+     D  SYY2                  11     12  0
+     I*
+     IRPITY         01
+     I                                          ITYCMP        L6
+     I                                          ITYDIV        L5
+     I                                          ITYEPN        L4
+     I                                          ITYYAR        L3
+     I                                          ITYPRD        L2
+     I                                          ITYTIM        L1
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KEPN              6 0
+     C*          KMAS1     KLIST
+     C*                    KFLD           KCMPM   2
+     C*                    KFLD           KDIVM   1
+     C*                    KFLD           KEPN    60
+     C     KECI          KLIST
+     C                   KFLD                    KCMPM             2
+     C*                    KFLD           KDIVM   1
+     C                   KFLD                    KEPN              6 0
+     C                   KFLD                    KCDC              3
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C     KTRN1         KLIST
+     C                   KFLD                    KCMPCD            2
+     C                   KFLD                    KDIVCD            1
+     C                   KFLD                    KTYAR             2 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KFINCD            3
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C     CMP#          IFNE      *BLANKS
+     C     ITYCMP        ANDNE     CMP#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     BRN#          IFNE      *BLANKS
+     C     ITYDIV        ANDNE     BRN#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYYAR        IFNE      YEAR#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C*          ITYPRD    IFNE PERD#                      <--+
+     C*                    GOTO EX#ITY                        |
+     C*                    ENDIF                           <--+
+     C     DEP#          IFNE      *BLANKS
+     C     ITYDPT        ANDNE     DEP#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C*
+     C     ITYSAL        IFEQ      *ZEROS
+     C     ITYTTT        ANDEQ     *ZEROS
+     C     ITYSCP        ANDEQ     *ZEROS
+     C     ITYAAS        ANDEQ     *ZEROS
+     C     ITYSAS        ANDEQ     *ZEROS
+     C                   GOTO      EX#ITY
+     C                   END
+     C*
+     C     ITYDIV        IFNE      DIVITY
+     C                   MOVEL     ITYDIV        DIVITY            1
+     C                   Z-ADD     *ZEROS        SQNO
+     C                   Z-ADD     *ZEROS        TAMT1
+     C                   Z-ADD     *ZEROS        TAMT2
+     C                   SETON                                        45
+     C                   ELSE
+     C                   SETOFF                                       45
+     C                   END
+     C*
+     C     *IN45         IFEQ      '1'
+     C     *IN80         OREQ      '1'
+     C                   EXSR      GETCUR
+     C                   MOVEL     *BLANKS       NPRD3@
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'MTH'         KCID
+     C                   MOVEL     PERD#         KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '0'
+     C*                    MOVELTABTNM    NPRD3@            | |
+     C                   MOVE      TABPCT        WDDD
+     C                   Z-ADD     PERD#         WDMM
+     C                   Z-ADD     YEAR#         WDYY
+     C                   END
+     C                   MOVEL     'ศ.ำ.'        WYAR#
+     C                   MOVEL     '25'          WYAR1
+     C                   MOVEL     YEAR#         WYAR2
+     C     NPRD3@        CAT       WYAR:1        NPRD3@
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVE      ITYCMP        KOCMP
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        NCMP3@
+     C  N51              MOVEL     ORGTXN        NACT#
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVE      ITYCMP        KOCMP
+     C                   MOVE      ITYDIV        KODIV
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        NDIV3@
+     C*                                                       |
+     C                   WRITE     HDR
+     C                   SETOFF                                       80
+     C                   ENDIF
+     C***>
+     C                   Z-ADD     *ZEROS        WRKTRN           11 2
+     C                   Z-ADD     WDMY          TDAT@
+     C     ITYTTI        ADD       ITYSAS        SALAMT
+     C*
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '029'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C*
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '102'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C***>
+     C                   SUB       WRKTRN        SALAMT
+     C**
+     C     ITYTTT        IFLE      *ZEROS
+     C                   Z-ADD     *ZEROS        ITYTTT
+     C                   Z-ADD     *ZEROS        ITYT01
+     C                   Z-ADD     *ZEROS        ITYT02
+     C                   Z-ADD     *ZEROS        ITYT03
+     C                   END
+     C*
+     C                   Z-ADD     ITYTTT        SALTAL
+     C                   ADD       SALAMT        TAT@1
+     C                   ADD       SALTAL        TAT@2
+     C                   SETON                                        404142
+     C*
+     C     EX#ITY        TAG
+     C*
+     CL4   *IN40         IFEQ      '1'
+     CL4                 MOVEL     *BLANKS       KCMPM
+     CL4                 MOVEL     ITYCMP        KCMPM
+     CL4                 Z-ADD     *ZEROS        KEPN
+     CL4                 Z-ADD     ITYEPN        KEPN
+     CL4                 CLEAR                   RPMAS
+     CL4   KMAS          CHAIN     RPMAS                              5151
+     CL4   *IN51         IFEQ      '0'
+     CL4                 EXSR      DSPPRE
+     CL4                 MOVEL     *BLANKS       TNM3@
+     CL4   PRENM@        CAT       MASFNM:2      TNM3@
+     CL4   TNM3@         CAT       MASLNM:2      TNM3@
+     C*                                                       | |
+     CL4                 MOVEL     *BLANKS       KCMPM
+     C*4                   MOVEL*BLANKS   KDIVM               | |
+     CL4                 Z-ADD     *ZEROS        KEPN
+     CL4                 MOVEL     *BLANKS       KCDC
+     CL4                 MOVEL     ITYCMP        KCMPM
+     C*4                   MOVELITYDIV    KDIVM               | |
+     CL4                 Z-ADD     ITYEPN        KEPN
+     CL4   KECI          SETLL     RPECI
+     CL4   RD#ECI        TAG
+     CL4                 CLEAR                   RPECI
+     CL4                 READ      RPECI                                  70
+     CL4   *IN70         IFEQ      '1'
+     CL4                 GOTO      ED#ECI
+     CL4                 ENDIF
+     CL4   ECICMP        IFNE      ITYCMP
+     CL4                 GOTO      ED#ECI
+     CL4                 ENDIF
+     C*4         ECIDIV    IFNE ITYDIV                     <+ | |
+     C*4                   GOTO ED#ECI                      | | |
+     C*4                   ENDIF                           <+ | |
+     CL4   ECIEPN        IFNE      ITYEPN
+     CL4                 GOTO      ED#ECI
+     CL4                 ENDIF
+     CL4   ECICDC        IFEQ      '001'
+     CL4                 MOVEL     ECICDN        CDNECI
+     CL4                 ENDIF
+     CL4   ECICDC        IFEQ      '002'
+     CL4                 MOVEL     ECICDN        CDNEC1
+     CL4                 ENDIF
+     CL4                 ELSE
+     CL4                 MOVEL     *BLANKS       TNM3@
+     CL4                 MOVEL     *BLANKS       CDNECI
+     CL4                 MOVEL     *BLANKS       CDNEC1
+     CL4                 END
+     CL4                 GOTO      RD#ECI
+     CL4   ED#ECI        TAG
+     CL4                 Z-ADD     TAT@1         SALAMT
+     CL4                 Z-ADD     TAT@2         SALTAL
+     CL4                 MOVEL     '1'           CONDIT
+     C*                                                         |
+     CL4                 MOVEL     *BLANKS       KCMPM
+     CL4                 MOVEL     ITYCMP        KCMPM
+     C*4                   MOVEL*BLANKS   KDIVM                 |
+     C*4                   MOVELITYDIV    KDIVM                 |
+     CL4                 Z-ADD     *ZEROS        KEPN
+     CL4                 Z-ADD     ITYEPN        KEPN
+     CL4                 CLEAR                   RPMAS
+     CL4   KMAS          CHAIN     RPMAS                              5959
+     CL4   *IN59         IFEQ      '0'
+     CL4                 ADD       1             SQNO
+     CL4                 ADD       SALAMT        TAMT1
+     CL4                 ADD       SALTAL        TAMT2
+     CL4                 WRITE     DTL1
+     CL4                 END
+     CL4                 END
+     CL4                 Z-ADD     *ZEROS        TAT@1            10 2
+     CL4                 Z-ADD     *ZEROS        TAT@2             9 2
+     CL4                 SETOFF                                       40
+     CL5 41              Z-ADD     SQNO          ADREC
+     CL5 41              WRITE     END
+     CL5                 SETOFF                                       41
+     CLR 42              WRITE     FIN
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C     DSPPRE        BEGSR
+     C                   MOVEL     *BLANKS       PRENM@
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'PRE'         KCID
+     C                   MOVEL     MASPRE        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TABTNM        PRENM@            4
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *
+     C*************************************************************
+     C     GETCUR        BEGSR
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY ๏ฤ๗ย ศ.ำ. ๏ฎ๘ย 25XX)
+     C                   Z-ADD     *DATE         CURSYS
+     C     CURSYY        ADD       543           CURSYY
+     C** SAVE DATE CURENT = YY/MM/DD
+     C                   Z-ADD     CURSDD        CURYDD
+     C                   Z-ADD     CURSDD        CURDDD
+     C                   Z-ADD     CURSMM        CURYMM
+     C                   Z-ADD     CURSMM        CURDMM
+     C                   Z-ADD     CURSYY        SYEAR
+     C                   Z-ADD     SYY2          CURYYY
+     C                   Z-ADD     SYY2          CURDYY
+     C                   Z-ADD     CURDMY        PDTE@
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

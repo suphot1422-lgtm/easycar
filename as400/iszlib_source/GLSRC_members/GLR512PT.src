@@ -1,0 +1,276 @@
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- Glr512'
+     A            ENMORG        35A       84
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    74'Listing Detail Asset Depreciation +
+     A                                       Status By Type - 2'
+     A                                   178'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    87'A s   D a t e '
+     A            FDMY#          6  0    103EDTCDE(Y)
+     A                                   178'Time'
+     A                                   191TIME
+     A          R HDG4                      SPACEB(1)
+     A                                     1'Company Code'
+     A            CMPAS1    R             16
+     A            TNMORG        40A       20
+     A                                    61'Branch Code'
+     A            BRNAS1    R             74
+     A            BRNTNM        40        78
+     A          R HDG5                      SPACEB(1)
+     A                                     1'Asset Type'
+     A            ASBAS1    R             16
+     A            TNMCDE    R             20
+     A                                    51'Account Code'
+     A            ACCODE        10A       66
+     A            TNMAC1        40A       78
+     A                                   122'% Preciate'
+     A            WPC            3  0    134EDTCDE(Z)
+     A          R HDG6                      SPACEB(2)
+     A                                     1'+----+-------+------'
+     A                                    21'----+-----------+---'
+     A                                    41'------------+------+'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-+---------------+  '
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|    |Purchase Received'
+     A                                    25'|  Serial   '
+     A                                    37'|      Cost     | Depr.|'
+     A                                    64'(1)       (2)       (3)       (4)'
+     A                                   104'(5)       (6)       (7)       (8)'
+     A                                   144'(9)      (10)      (11)      (12)'
+     A                                   181' |     Total     |'
+     A          R HDG8                      SPACEB(1)
+     A                                     1'|Sec.|  Date     Date  '
+     A                                    25'|    No.    '
+     A                                    37'|     Amount    | Days |'
+     A                                    64'Jan       Feb       Mar      April'
+     A                                   104'May       June      July      Aug'
+     A                                   144'Sep       Oct       Nov       Dec'
+     A                                   181' |  Depreciate   |'
+     A          R HDG9                      SPACEB(1)
+     A                                     1'+----+-------+------'
+     A                                    21'----+-----------+---'
+     A                                    41'------------+------+'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-+---------------+  '
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|    |              '
+     A*                                    1'|            |      '
+     A                                    21'    |           |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R DTL2                      SPACEB(0)
+     A            WTLOC          2A        3
+     A            PURDAY         6  0      7EDTWRD('  /  /  ')
+     A            SDTAS1    R             16EDTWRD('  /  /  ')
+     A            AS1SER         9A       27
+     A            CSTAS1    R             38EDTCDE(2)
+     A            AS1DAY         5  0     54EDTWRD('     ')
+     A            WA01           8  2     62EDTWRD('      .  ')
+     A            WA02           8  2     72EDTWRD('      .  ')
+     A            WA03           8  2     82EDTWRD('      .  ')
+     A            WA04           8  2     92EDTWRD('      .  ')
+     A            WA05           8  2    102EDTWRD('      .  ')
+     A            WA06           8  2    112EDTWRD('      .  ')
+     A            WA07           8  2    122EDTWRD('      .  ')
+     A            WA08           8  2    132EDTWRD('      .  ')
+     A            WA09           8  2    142EDTWRD('      .  ')
+     A            WA10           8  2    152EDTWRD('      .  ')
+     A            WA11           8  2    162EDTWRD('      .  ')
+     A            WA12           8  2    172EDTWRD('      .  ')
+     A            TWAMT         11  2    184EDTWRD('      ,   .  ')
+     A          R TOT1                      SPACEB(1)
+     A                                     1'+----+-------+------'
+     A                                    21'----+-----------+---'
+     A                                    41'------------+------+'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-+---------------+  '
+     A          R TOT2                      SPACEB(1)
+     A                                    14'** Total By Section'
+     A            TO1CST        11  2     38EDTCDE(2)
+     A            DPREC          4  0     54EDTCDE(2)
+     A            T1WA01         8  2     62EDTWRD('      .  ')
+     A            T1WA02         8  2     72EDTWRD('      .  ')
+     A            T1WA03         8  2     82EDTWRD('      .  ')
+     A            T1WA04         8  2     92EDTWRD('      .  ')
+     A            T1WA05         8  2    102EDTWRD('      .  ')
+     A            T1WA06         8  2    112EDTWRD('      .  ')
+     A            T1WA07         8  2    122EDTWRD('      .  ')
+     A            T1WA08         8  2    132EDTWRD('      .  ')
+     A            T1WA09         8  2    142EDTWRD('      .  ')
+     A            T1WA10         8  2    152EDTWRD('      .  ')
+     A            T1WA11         8  2    162EDTWRD('      .  ')
+     A            T1WA12         8  2    172EDTWRD('      .  ')
+     A            T1WAMT        11  2    184EDTWRD('      ,   .  ')
+     A                                     1'|    |              '
+     A                                    21'                |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R TOT3                      SPACEB(1)
+     A                                     1'+==================='
+     A                                    21'===================='
+     A                                    41'===================='
+     A                                    61'===================='
+     A                                    81'===================='
+     A                                   101'===================='
+     A                                   121'===================='
+     A                                   141'===================='
+     A                                   161'===================='
+     A                                   181'=================+  '
+     A          R TOTA                      SPACEB(1)
+     A                                    14'** Total By Cal.-'
+     A            CALTYP         3A       31
+     A            TO5CST        11  2     38EDTCDE(2)
+     A            TYPREC         4  0     54EDTCDE(2)
+     A            T5WA01         8  2     62EDTWRD('      .  ')
+     A            T5WA02         8  2     72EDTWRD('      .  ')
+     A            T5WA03         8  2     82EDTWRD('      .  ')
+     A            T5WA04         8  2     92EDTWRD('      .  ')
+     A            T5WA05         8  2    102EDTWRD('      .  ')
+     A            T5WA06         8  2    112EDTWRD('      .  ')
+     A            T5WA07         8  2    122EDTWRD('      .  ')
+     A            T5WA08         8  2    132EDTWRD('      .  ')
+     A            T5WA09         8  2    142EDTWRD('      .  ')
+     A            T5WA10         8  2    152EDTWRD('      .  ')
+     A            T5WA11         8  2    162EDTWRD('      .  ')
+     A            T5WA12         8  2    172EDTWRD('      .  ')
+     A            T5WAMT        11  2    184EDTWRD('      ,   .  ')
+     A                                     1'|                   '
+     A                                    21'                |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R TOTB                      SPACEB(1)
+     A                                     1'+==================='
+     A                                    21'===================='
+     A                                    41'===================='
+     A                                    61'===================='
+     A                                    81'===================='
+     A                                   101'===================='
+     A                                   121'===================='
+     A                                   141'===================='
+     A                                   161'===================='
+     A                                   181'=================+  '
+     A          R TOT4                      SPACEB(1)
+     A                                    14'** Total By Asset Type'
+     A            TO2CST        11  2     38EDTCDE(2)
+     A            ASTREC         4  0     54EDTCDE(2)
+     A            T2WA01         8  2     62EDTWRD('      .  ')
+     A            T2WA02         8  2     72EDTWRD('      .  ')
+     A            T2WA03         8  2     82EDTWRD('      .  ')
+     A            T2WA04         8  2     92EDTWRD('      .  ')
+     A            T2WA05         8  2    102EDTWRD('      .  ')
+     A            T2WA06         8  2    112EDTWRD('      .  ')
+     A            T2WA07         8  2    122EDTWRD('      .  ')
+     A            T2WA08         8  2    132EDTWRD('      .  ')
+     A            T2WA09         8  2    142EDTWRD('      .  ')
+     A            T2WA10         8  2    152EDTWRD('      .  ')
+     A            T2WA11         8  2    162EDTWRD('      .  ')
+     A            T2WA12         8  2    172EDTWRD('      .  ')
+     A            T2WAMT        11  2    184EDTWRD('      ,   .  ')
+     A                                     1'|                   '
+     A                                    21'                |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R TOT5                      SPACEB(1)
+     A                                     1'+==================='
+     A                                    21'===================='
+     A                                    41'===================+'
+     A                                    61'===================='
+     A                                    81'===================='
+     A                                   101'===================='
+     A                                   121'===================='
+     A                                   141'===================='
+     A                                   161'===================='
+     A                                   181'=================+  '
+     A          R TOT6                      SPACEB(1)
+     A                                    14'** Total By Branch'
+     A            TO3CST        11  2     38EDTCDE(2)
+     A            BNREC          4  0     54EDTCDE(2)
+     A            T3WA01         8  2     62EDTWRD('      .  ')
+     A            T3WA02         8  2     72EDTWRD('      .  ')
+     A            T3WA03         8  2     82EDTWRD('      .  ')
+     A            T3WA04         8  2     92EDTWRD('      .  ')
+     A            T3WA05         8  2    102EDTWRD('      .  ')
+     A            T3WA06         8  2    112EDTWRD('      .  ')
+     A            T3WA07         8  2    122EDTWRD('      .  ')
+     A            T3WA08         8  2    132EDTWRD('      .  ')
+     A            T3WA09         8  2    142EDTWRD('      .  ')
+     A            T3WA10         8  2    152EDTWRD('      .  ')
+     A            T3WA11         8  2    162EDTWRD('      .  ')
+     A            T3WA12         8  2    172EDTWRD('      .  ')
+     A            T3WAMT        11  2    184EDTWRD('      ,   .  ')
+     A                                     1'|                   '
+     A                                    21'                |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R TOT7                      SPACEB(1)
+     A                                     1'+==================='
+     A                                    21'===================='
+     A                                    41'===================='
+     A                                    61'===================='
+     A                                    81'===================='
+     A                                   101'===================='
+     A                                   121'===================='
+     A                                   141'===================='
+     A                                   161'===================='
+     A                                   181'=================+  '
+     A          R TOT8                      SPACEB(1)
+     A                                    14'** Total By Company'
+     A            TO4CST        11  2     38EDTCDE(2)
+     A            CMREC          4  0     54EDTCDE(2)
+     A            T4WA01         9  2     61EDTWRD('       .  ')
+     A            T4WA02         9  2     71EDTWRD('       .  ')
+     A            T4WA03         9  2     81EDTWRD('       .  ')
+     A            T4WA04         9  2     91EDTWRD('       .  ')
+     A            T4WA05         9  2    101EDTWRD('       .  ')
+     A            T4WA06         9  2    111EDTWRD('       .  ')
+     A            T4WA07         9  2    121EDTWRD('       .  ')
+     A            T4WA08         9  2    131EDTWRD('       .  ')
+     A            T4WA09         9  2    141EDTWRD('       .  ')
+     A            T4WA10         9  2    151EDTWRD('       .  ')
+     A            T4WA11         9  2    161EDTWRD('       .  ')
+     A            T4WA12         9  2    171EDTWRD('       .  ')
+     A            T4WAMT        11  2    184EDTWRD('      ,   .  ')
+     A                                     1'|                   '
+     A                                    21'                |   '
+     A                                    41'            |      |'
+     A                                   181' |               |  '
+     A          R TOT9                      SPACEB(1)
+     A                                     1'+==================='
+     A                                    21'===================='
+     A                                    41'===================='
+     A                                    61'===================='
+     A                                    81'===================='
+     A                                   101'===================='
+     A                                   121'===================='
+     A                                   141'===================='
+     A                                   161'===================='
+     A                                   181'=================+  '
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** END OF REPORT'

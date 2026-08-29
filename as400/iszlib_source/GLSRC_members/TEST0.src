@@ -1,0 +1,79 @@
+     H                                                                    TEST0
+     FGSKTYYC IP  E           K        DISK
+     FGSKTMM  UF  E           K        DISK                      A
+     E**
+     E                    TYY        13 13 2
+     E                    TMM        13 13 2
+     I**
+     I            DS
+     I                                        1 169 TYY
+     I                                        1  132A01TYY
+     I                                       14  262A02TYY
+     I                                       27  392A03TYY
+     I                                       40  522A04TYY
+     I                                       53  652A05TYY
+     I                                       66  782A06TYY
+     I                                       79  912A07TYY
+     I                                       92 1042A08TYY
+     I                                      105 1172A09TYY
+     I                                      118 1302A10TYY
+     I                                      131 1432A11TYY
+     I                                      144 1562A12TYY
+     I                                      157 1692BFATYY
+     I            DS
+     I                                        1 169 TMM
+     I                                        1  132A01TMM
+     I                                       14  262A02TMM
+     I                                       27  392A03TMM
+     I                                       40  522A04TMM
+     I                                       53  652A05TMM
+     I                                       66  782A06TMM
+     I                                       79  912A07TMM
+     I                                       92 1042A08TMM
+     I                                      105 1172A09TMM
+     I                                      118 1302A10TMM
+     I                                      131 1432A11TMM
+     I                                      144 1562A12TMM
+     I                                      157 1692BFATMM
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C           YARTYY    IFEQ 24
+     C           CMPTYY    ANDEQ'99'
+     C           KTMM      KLIST
+     C                     KFLD           YARTYY
+     C                     KFLD           CMPTYY
+     C                     KFLD           AGPTYY
+     C                     KFLD           ASGTYY
+     C                     KFLD           ATPTYY
+     C                     KFLD           ARNTYY
+     C                     KFLD           PFXTYY
+     C                     SETOF                     51
+     C           KTMM      CHAINRTMM                 51
+     C                     MOVE YARTYY    YARTMM
+     C                     MOVE CMPTYY    CMPTMM
+     C                     MOVE AGPTYY    AGPTMM
+     C                     MOVE ASGTYY    ASGTMM
+     C                     MOVE ATPTYY    ATPTMM
+     C                     MOVE ARNTYY    ARNTMM
+     C                     MOVE PFXTYY    PFXTMM
+     C                     MOVE 'A'       STSTMM
+     C                     MOVE ACTTYY    ACTTMM
+     C                     MOVE STTTYY    STTTMM
+     C                     Z-ADDA01TYY    A01TMM
+     C                     Z-ADDA02TYY    A02TMM
+     C                     Z-ADDA03TYY    A03TMM
+     C                     Z-ADDA04TYY    A04TMM
+     C                     Z-ADDA05TYY    A05TMM
+     C                     Z-ADDA06TYY    A06TMM
+     C                     Z-ADDA07TYY    A07TMM
+     C                     Z-ADDA08TYY    A08TMM
+     C                     Z-ADDA09TYY    A09TMM
+     C                     Z-ADDA10TYY    A10TMM
+     C                     Z-ADDA11TYY    A11TMM
+     C                     Z-ADDA12TYY    A12TMM
+     C                     Z-ADDBFATYY    BFATMM
+     C                     Z-ADD*ZEROS    PFATMM
+     C  N51                UPDATRTMM
+     C   51                WRITERTMM
+     C                     END

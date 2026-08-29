@@ -1,0 +1,59 @@
+     A*%%TS  SD  20030228  150919  SUPHOT      REL-V3R7M0  5716-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ICR25001
+     A*%%TS  SD  20030228  150919  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 74'ICR250'
+     A                                      DSPATR(HI)
+     A                                  1 25' Listing Stock Age Analysis By Ser-
+     A                                      ial '
+     A                                      DSPATR(RI)
+     A                                  6 11'Select'
+     A                                      DSPATR(HI)
+     A                                  6 21'Company Code'
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STOCK#         1A  B  7 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 45'(1-Summary 2-Lot 3-All)'
+     A                                      DSPATR(HI)
+     A                                  9 21'Required Date'
+     A            DTE#           6A  B  9 37DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 28'Period'
+     A            PRV#           3A  B 10 40CHECK(RB)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14 21'Report type'
+     A            REPORT         1A  B 14 42VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14 45'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Stock On Hand'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                  7 31'By'
+     A                                 16 21'Lot Number'
+     A            LOT#           1A  B 16 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 45'(Y-Yes,N-No)'
+     A                                      DSPATR(HI)
+     A                                 12 21'Warehouse'
+     A            WHS#           3   B 12 40DSPATR(CS)
+     A                                      DSPATR(UL)

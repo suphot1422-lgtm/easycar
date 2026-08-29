@@ -1,0 +1,111 @@
+* ISZLIB/APSRC(APR350PE) — READ ONLY via FTP
+* Lines: 108
+
+     A*  LINE PER PAGE 88, SIZE 193(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR11                     SKIPB(2)
+     A                                     1'System       - Apr350'
+     A            CMPHDR        35A       74
+     A*                                   74'  Rayong Isuzu Sales Co.,Ltd.'
+     A                                   169'Page'
+     A                                   186PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10A       16
+     A                                    73'Listing Month End A/P Statement-
+     A                                       By Vendor'
+     A                                   169'Prod.Date'
+     A                                   182DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    80'From Date'
+     A            FDMY#          6  0     91EDTWRD('  /  /  ')
+     A                                   101'-'
+     A            TDMY#          6  0    103EDTWRD('  /  /  ')
+     A                                   169'Time :'
+     A                                   182TIME
+     A                                      SPACEA(1)
+     A                                     1'Company Code'
+     A            CMPYM1    R             16REFFLD(CMPYM1 GMKKREF)
+     A            CMPENM        25A       20
+     A                                    55'Branch Code'
+     A            BRNYM1    R             68
+     A            BRNENM        30A       72
+     A                                      SPACEA(1)
+     A                                     3'Vend.'
+     A                                    50'Dp'
+     A                                    61'<---- Document ----->Purch.'
+     A                                    91'Due'
+     A                                    98'P<--- Cheque --->'
+     A                                   159'<--------- Total By ---------->'
+     A                                      SPACEA(1)
+     A                                     3'Code'
+     A                                    21'Vendor Name'
+     A                                    50'Cd'
+     A                                    55'Date'
+     A                                    62'Cde'
+     A                                    68'No.'
+     A                                    74'Date'
+     A                                    84'No.'
+     A                                    91'Date'
+     A                                    98'T Bank   No.  Tp'
+     A                                   120'Cr-Amt'
+     A                                   135'Dr-Amt'
+     A                                   149'Balance'
+     A                                   161'Department'
+     A                                   180'Vendor'
+     A                                      SPACEA(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------'
+     A          R DET11
+     A                                      SPACEB(1)
+     A            VNO@           5         3
+     A            VNOENM        40         9
+     A            DEP@           2        50
+     A            YM1IDT    R             53REFFLD(IDTYM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            DOCCD$    R             62REFFLD(DCDYM1 GMKKREF)
+     A            DNOYM1    R             66REFFLD(DNOYM1 GMKKREF)
+     A            POYM1     R             82REFFLD(POYM1 GMKKREF)
+     A                                      EDTCDE(4)
+     A            DDTYM1    R             89REFFLD(DDTYM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            PT1DCD    R            100REFFLD(BNKYM2 GMKKREF)
+     A            PT1DNO    R            104REFFLD(NTEYM2 GMKKREF)
+     A            DRYM1         11  2    115EDTCDE(J)
+     A          R DET21
+     A                                      SPACEB(1)
+     A            RT1NAR        40A       19
+     A            DOCCD$    R             62REFFLD(DCDYM2 GMKKREF)
+     A            DNOYM2    R             66REFFLD(DNOYM2 GMKKREF)
+     A            IDTYM2    R             73REFFLD(IDTYM2 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            CQDYM2    R             89REFFLD(CQDYM2 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A            PINYM2    R             98REFFLD(PINYM2 GMKKREF)
+     A            BNKYM2    R            100REFFLD(BNKYM2 GMKKREF)
+     A            NTEYM2    R            104REFFLD(NTEYM2 GMKKREF)
+     A            NTPYM2    R            113REFFLD(NTPYM2 GMKKREF)
+     A            DRYM2         11  2    115EDTCDE(K)
+     A            CRYM2         11  2    130EDTCDE(K)
+     A          R TOT11
+     A            BAL@          11  2    145EDTCDE(K)
+     A          R TOT21
+     A            TDEP@         11  2    160EDTCDE(K)
+     A          R TOT31
+     A            TVNO@         11  2    175EDTCDE(K)
+     A          R TOT41                     SPACEB(2)
+     A                                   147'*** Total By Company'
+     A            CMPYM1    R            169REFFLD(CMPYM1 GMKKREF)
+     A            TCMP@         11  2    175EDTCDE(K)
+     A          R TOT51                     SPACEB(2)
+     A                                     1'*** End Of Report'

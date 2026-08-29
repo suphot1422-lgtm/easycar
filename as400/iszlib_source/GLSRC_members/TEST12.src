@@ -1,0 +1,14 @@
+     H                                                                    TEST12
+     FBIKCDE  UP  E           K        DISK
+     I            DS
+     I                                        1   5 CNOCDE
+     I                                        1   2 CNO1
+     I                                        3   5 CNO2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           CIDCDE    IFEQ '25'
+     C           CNO1      ANDEQ'BP'
+     C                     Z-ADD5         VA2CDE
+     C                     UPDATRCDE
+     C                     END

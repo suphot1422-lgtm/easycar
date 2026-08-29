@@ -1,0 +1,22 @@
+/**** ------------------------------------------------------ ***/
+/**** GLM130 : MAINTAIN ACCOUNT CODE MASTER FILE             ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLM130C:  PGM       PARM(&STS &OBJNAME) /*  GLM130 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLM130) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG)  TOFILE(GSKORG)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)  TOFILE(GSKAC1)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC2)  TOFILE(GSKAC2)  SHARE(*YES)
+            CALL      GLM130
+            DLTOVR    FILE(GSKORG GSKAC1 GSKAC2)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

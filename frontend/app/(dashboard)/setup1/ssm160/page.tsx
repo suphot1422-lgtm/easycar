@@ -66,7 +66,8 @@ const emptyCustomerForm = (): Partial<CustomerTarget> => ({
   status: "A",
 })
 
-const fmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 0 })
+const fmt = (n: number) => (n ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 0 })
+const fmtAmt = (n: number) => (n ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const sumQty = (t: any) =>
   [t.qty01, t.qty02, t.qty03, t.qty04, t.qty05, t.qty06, t.qty07, t.qty08, t.qty09, t.qty10, t.qty11, t.qty12].reduce((a, b) => (a || 0) + (b || 0), 0)
@@ -421,7 +422,7 @@ export default function SSM160Page() {
                         <TableCell className="font-mono font-bold text-slate-800">{t.product_type}</TableCell>
                         <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
-                        <TableCell className="text-right font-mono font-semibold">{fmt(sumAmt(t))}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmtAmt(sumAmt(t))}</TableCell>
                         <TableCell className="text-center">
                           <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0.5 font-bold border-none",
                             t.status === "A" ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-700")}>
@@ -474,7 +475,7 @@ export default function SSM160Page() {
                         <TableCell className="font-mono text-slate-700">{t.product_type}</TableCell>
                         <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
-                        <TableCell className="text-right font-mono font-semibold">{fmt(sumAmt(t))}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold">{fmtAmt(sumAmt(t))}</TableCell>
                         <TableCell className="text-center">
                           <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0.5 font-bold border-none",
                             t.status === "A" ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-700")}>
@@ -696,7 +697,7 @@ export default function SSM160Page() {
                       )
                     })}
                     <TableCell className="text-right font-mono font-bold text-purple-600 bg-slate-50/30">
-                      {fmt(activeTab === "product" ? sumAmt(productForm) : sumAmt(customerForm))}
+                      {fmtAmt(activeTab === "product" ? sumAmt(productForm) : sumAmt(customerForm))}
                     </TableCell>
                   </TableRow>
                 </TableBody>

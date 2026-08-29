@@ -1,0 +1,120 @@
+     A*  LINE PER PAGE 66, SIZE 198(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Purchase     - PUR120'
+     A                                    82'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    83'Listing Daily A/P Movement For Aud-
+     A                                      iting'
+     A                                   179'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    90'A S   D A T E'
+     A            DOD@           6S 0    106EDTWRD('  /  /  ')
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPPT1    R             13
+     A            CMPTNM        40        16
+     A                                   149'Document Code'
+     A            DCDPT1    R            164
+     A            DCDTNM        40       168
+     A                                     2'Tax Invoice'
+     A                                      SPACEB(1)
+     A                                    17'<- R.V. ->'
+     A                                    28'Acct'
+     A                                    34'Vend.'
+     A                                    46'Frame'
+     A*                                   49'Shp'
+     A*                                   53'To'
+     A*                                   57'Crt'
+     A                                    63'Due'
+     A                                    69'<- Currency ->'
+     A                                    83'<- Refer P.O.->'
+     A                                    98'<---- Prod.Code ---->'
+     A                                   134'<------ Q u a n t i t y ------>'
+     A                                   165'<--- Unit Cost --->'
+     A                                      SPACEA(1)
+     A                                     2'   No.     '
+     A                                    17'Cde   No.'
+     A                                    28'Type'
+     A                                    34'Code'
+     A                                    46'  No.'
+     A*                                   49'To'
+     A*                                   53'Whs'
+     A*                                   57'Trm'
+     A                                    63'Date'
+     A                                    69'Typ Exchange'
+     A                                    83'  No.   Date'
+     A                                    98'Cls    Mat.    Color'
+     A                                   124'Name'
+     A                                   141'#1'
+     A                                   145'Un.Nme'
+     A                                   155'#2'
+     A                                   158'Un.Nme'
+     A                                   173'#1'
+     A*                                  178'#2'
+     A                                   190'Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(1)
+     A          R DTL11
+     A            RNOPT1    R              1
+     A            DCDPT1    R             17
+     A            DNOPT1    R             21
+     A            ACC@           5        28
+     A            VNO@           5        34
+     A            SERPT1    R             40
+     A*           SHPPT1    R             49
+     A*           TWHPT1    R             53
+     A*           CRTPT1    R             57EDTCDE(2)
+     A            DDTPT1    R             61EDTWRD('  /  /  ')
+     A            CYTPT1    R             70
+     A            CYRPT1    R             74EDTCDE(2)
+     A            RDNPT1    R             83EDTWRD('      ')
+     A            RDTPT1    R             90EDTWRD('  /  /  ')
+     A            PRD@          19        99
+     A            PRDTNM        15       119
+     A            QO1PT1    R            135EDTWRD('    ,   ')
+     A            UT1PM1    R            144
+     A            QO2PT1    R            152EDTWRD('    ')
+     A            UT2PM1    R            157
+     A            UC1PT1    R            165EDTCDE(2)
+     A*           UC2PT1    R            175EDTCDE(2)
+     A            AMT@          11  2    185EDTCDE(2)
+     A                                      SPACEA(1)
+     A*
+     A          R DTL12
+     A            PRD@          19        99
+     A            PRDTNM        15       119
+     A            QO1PT1    R            135EDTWRD('    ,   ')
+     A            UT1PM1    R            144
+     A            QO2PT1    R            152EDTWRD('    ')
+     A            UT2PM1    R            157
+     A            UC1PT1    R            165EDTCDE(2)
+     A*           UC2PT1    R            175EDTCDE(2)
+     A            AMT@          11  2    185EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT11
+     A                                      SPACEA(1)
+     A                                   149'Total By Doc.'
+     A            RNO@          15       165
+     A            TOTAMT        11  2    185EDTCDE(2)
+     A*                                     UNDERLINE
+     A                                      SPACEA(1)
+     A          R TOT12
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,195 @@
+  GLR510C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(GLR510S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&ASSET)   VALUE('  ')
+            CHGVAR    VAR(&ASTCD)   VALUE('    ')
+            CHGVAR    VAR(&ASTFN)   VALUE('0000')
+            CHGVAR    VAR(&ASTTN)   VALUE('0000')
+            CHGVAR    VAR(&SELECT)  VALUE('3')
+            CHGVAR    VAR(&VAL#)    VALUE('1')
+            CHGVAR    VAR(&TYPE#)   VALUE('2')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(GLR510)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR510   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR51001)
+            CHGDTAARA  DTAARA(*LDA (1   6))  VALUE(&FDMY)
+            CHGDTAARA  DTAARA(*LDA (7   8))  VALUE(&ASSET)
+            CHGDTAARA  DTAARA(*LDA (9  10))  VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (11 16))  VALUE(&SDTE)
+            CHGDTAARA  DTAARA(*LDA (17 22))  VALUE(&EDTE)
+            CHGDTAARA  DTAARA(*LDA (23 27))  VALUE(&FVND)
+            CHGDTAARA  DTAARA(*LDA (28 32))  VALUE(&TVND)
+            CHGDTAARA  DTAARA(*LDA (33 33))  VALUE(&VAL#)
+            CHGDTAARA  DTAARA(*LDA (34 34))  VALUE(&TYPE#)
+            CHGDTAARA  DTAARA(*LDA (35 38))  VALUE(&ASTCD)
+            CHGDTAARA  DTAARA(*LDA (39 42))  VALUE(&ASTFN)
+            CHGDTAARA  DTAARA(*LDA (43 46))  VALUE(&ASTTN)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS156)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS156))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR510
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS156)
+                      DLTOVR  FILE(BIKAS156)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS156)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS156)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR510
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS156)
+                      DLTOVR  FILE(BIKAS156)
+            ENDDO
+  ENDDO
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS157)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS157))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR515
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS157)
+                      DLTOVR  FILE(BIKAS157)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS157)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS157)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR515
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS157)
+                      DLTOVR  FILE(BIKAS157)
+            ENDDO
+  ENDDO
+  IF  COND((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR511
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR511
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+  ENDDO
+  IF  COND((&SELECT = '4') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR512
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR512
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+  ENDDO
+  IF  COND((&SELECT = '5') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR513
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR513
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+  ENDDO
+  IF  COND((&SELECT = '6') *OR (&SELECT = ' ')) THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159))   OPTION(*INP) +
+                      QRYSLT('CMPAS1 *EQ ' || '"' || &CMP#  +
+                       || '"') KEYFLD(*FILE)
+            CALL      GLR514
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKAS159)  SHARE(*YES)
+                      OPNQRYF FILE((BIKAS159)) OPTION(*INP) +
+                      QRYSLT('CMPAS1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      BRNAS1 *EQ ' || '"' || &BRN# || '"') +
+                      KEYFLD(*FILE)
+            CALL      GLR514
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKAS159)
+                      DLTOVR  FILE(BIKAS159)
+            ENDDO
+  ENDDO
+  EXIT:     ENDPGM

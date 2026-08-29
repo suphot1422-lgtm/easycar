@@ -1,0 +1,23 @@
+/**** ------------------------------------------------------ ***/
+/**** GLM150 : MAINTAIN B/F IN TRIAL BALANCE MASTER FILE     ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLM150C:  PGM       PARM(&STS &OBJNAME) /*  GLM150 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  BEGIN:    CHKOBJ    OBJ(GLM150) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM150    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG51)  TOFILE(GSKORG51)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC152)  TOFILE(GSKAC152)  SHARE(*YES)
+            OVRDBF    FILE(GSKTYY)  TOFILE(GSKTYY)  SHARE(*YES)
+            OVRDBF    FILE(GSKDTE)  TOFILE(GSKDTE)  SHARE(*YES)
+            CALL      GLM150
+            DLTOVR    FILE(GSKORG51 GSKAC152 GSKTYY GSKDTE)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

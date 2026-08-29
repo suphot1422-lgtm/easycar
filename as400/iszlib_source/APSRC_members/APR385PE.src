@@ -1,0 +1,80 @@
+* ISZLIB/APSRC(APR385PE) — READ ONLY via FTP
+* Lines: 77
+
+     A*  LINE PER PAGE 88, SIZE 168(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'Acc.Pay'
+     A                                    14'- Apr385'
+     A                                    86'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   194PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    78'Listing Accounts Payable Cash Flow-
+     A                                       By Vendor Code'
+     A                                   177'Proc.Date'
+     A                                   190DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work I.D. -'
+     A            WSID          10A       16
+     A                                    76'For The Period Of'
+     A            FDTE           6S 0     96EDTWRD('  /  /  ')
+     A                                   105'-'
+     A            TDTE           6S 0    107EDTWRD('  /  /  ')
+     A                                   177'Time'
+     A                                   190TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company'
+     A            CMPRT1    R             11
+     A            ENMCDE    R             15
+     A          R HDG51                     SPACEB(1)
+     A                                     2'Pay<---- Cheque Note ----->   Pay'
+     A                                    42'Due     Vend.'
+     A                                    88'<--------- A m o u n t'
+     A                                   111'-------->'
+     A          R HDG61                     SPACEB(1)
+     A                                     2'Typ Prc Sts Typ     No.'
+     A                                    32'Date      Date    Code'
+     A                                    67'Vendor Name'
+     A                                    94'Cheque'
+     A                                   106'Total/Bank'
+     A                                   120' P.v. No '
+     A                                   136'Narration'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------  '
+     A          R DTL01                     SPACEB(1)
+     A                                     1'Bank Code'
+     A            BAKRT1    R             11
+     A            ENMCDE    R             15
+     A          R DTL11                     SPACEB(1)
+     A            PINRT1    R              3
+     A*           CQPRT1    R              7
+     A*           CQSRT1    R             11
+     A            NTYRT1    R             15
+     A            NOTRT1    R             19
+     A            IDTRT1    R             30EDTWRD('  /  /  ')
+     A            DDTRT1    R             40EDTWRD('  /  /  ')
+     A            VENDOR         5A       50
+     A            VM1ENM        30A       57
+     A            AMTRT1    R             89EDTCDE(2)
+     A            DNORT1    R            121
+     A            NARRT1    R            128
+     A          R DTL21                     SPACEB(0)
+     A            TOTBAK        11  2    105EDTCDE(2)
+     A          R DTL31                     SPACEB(1)
+     A                                    83'** Total By Company'
+     A            TOTCMP        11  2    105EDTCDE(2)
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

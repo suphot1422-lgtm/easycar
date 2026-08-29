@@ -1,0 +1,161 @@
+  CRR240C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(CRR240S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&DEP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&FRMODT)  TYPE(*CHAR) LEN(6)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TOODT)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE(' ')
+  BEGIN:    CHKOBJ    OBJ(CRR240)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR240   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR24001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&FRMODT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FRMODT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FRMODT 5  2))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&TOODT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TOODT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TOODT 5  2))
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1  2))     VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))    VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  24))    VALUE(&FPRD#)
+            CHGDTAARA  DTAARA(*LDA (25 44))    VALUE(&TPRD#)
+            CHGDTAARA  DTAARA(*LDA (45 50))    VALUE(&FRMODT)
+            CHGDTAARA  DTAARA(*LDA (51 56))    VALUE(&TOODT)
+            CHGDTAARA  DTAARA(*LDA (57 76))    VALUE(&FSER#)
+            CHGDTAARA  DTAARA(*LDA (77 96))    VALUE(&TSER#)
+            CHGDTAARA  DTAARA(*LDA (97 116))   VALUE(&FREE#)
+            CHGDTAARA  DTAARA(*LDA (117 136))  VALUE(&FREE#1)
+            CHGDTAARA  DTAARA(*LDA (137 138))  VALUE(&DEP#)
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+               CHGVAR    VAR(&STS) VALUE('0')
+     OVRDBF  FILE(BIKOM556) TOFILE(BIKOM556)  SHARE(*YES)
+     OVRDBF  FILE(BIKPM151) TOFILE(BIKPM151)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS59) TOFILE(BIKMAS59)  SHARE(*YES)
+     OVRDBF  FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+     OVRDBF  FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+     OVRDBF  FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+                          OVRDBF   FILE(BIKOM556)  SHARE(*YES)
+                IF        COND(&FRMODT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR    VAR(&STS) VALUE('0')
+                CALL      CRR240
+                CLOF      OPNID(BIKOM556)
+     DLTOVR  FILE(BIKOM556 BIKPM151 BIKMAS51 BIKMAS59 BIKCDE03 BIKCM152 BIKSBN)
+                MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+               CHGVAR    VAR(&STS) VALUE('0')
+     OVRDBF  FILE(BIKOM556) TOFILE(BIKOM556)  SHARE(*YES)
+     OVRDBF  FILE(BIKPM151) TOFILE(BIKPM151)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS59) TOFILE(BIKMAS59)  SHARE(*YES)
+     OVRDBF  FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+     OVRDBF  FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+     OVRDBF  FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+                          OVRDBF   FILE(BIKOM556)  SHARE(*YES)
+                IF        COND(&FRMODT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR    VAR(&STS) VALUE('0')
+                CALL      CRR242
+                CLOF      OPNID(BIKOM556)
+     DLTOVR  FILE(BIKOM556 BIKPM151 BIKMAS51 BIKMAS59 BIKCDE03 BIKCM152 BIKSBN)
+             MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)
+               CHGVAR    VAR(&STS) VALUE('0')
+     OVRDBF  FILE(BIKOM563) TOFILE(BIKOM563)  SHARE(*YES)
+     OVRDBF  FILE(BIKPM151) TOFILE(BIKPM151)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS59) TOFILE(BIKMAS59)  SHARE(*YES)
+     OVRDBF  FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+     OVRDBF  FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+     OVRDBF  FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+                          OVRDBF   FILE(BIKOM563)  SHARE(*YES)
+                IF        COND(&FRMODT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKOM563)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR    VAR(&STS) VALUE('0')
+                CALL      CRR241
+                CLOF      OPNID(BIKOM563)
+     DLTOVR  FILE(BIKOM563 BIKPM151 BIKMAS51 BIKMAS59 BIKCDE03 BIKCM152 BIKSBN)
+             MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '4') *OR (&SELECT = ' ')) THEN(DO)
+               CHGVAR    VAR(&STS) VALUE('0')
+     OVRDBF  FILE(BIKOM556) TOFILE(BIKOM556)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS59) TOFILE(BIKMAS59)  SHARE(*YES)
+     OVRDBF  FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+     OVRDBF  FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+     OVRDBF  FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+                          OVRDBF   FILE(BIKOM556)  SHARE(*YES)
+                IF        COND(&FRMODT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR    VAR(&STS) VALUE('0')
+                CALL      CRR243
+                CLOF      OPNID(BIKOM556)
+     DLTOVR  FILE(BIKOM556 BIKMAS51 BIKMAS59 BIKCDE03 BIKCM152 BIKSBN)
+                MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '5') *OR (&SELECT = ' ')) THEN(DO)
+               CHGVAR    VAR(&STS) VALUE('0')
+     OVRDBF  FILE(BIKOM556) TOFILE(BIKOM556)  SHARE(*YES)
+     OVRDBF  FILE(BIKPM151) TOFILE(BIKPM151)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+     OVRDBF  FILE(BIKMAS59) TOFILE(BIKMAS59)  SHARE(*YES)
+     OVRDBF  FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+     OVRDBF  FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+     OVRDBF  FILE(BIKSBN)   TOFILE(BIKSBN)    SHARE(*YES)
+                          OVRDBF   FILE(BIKOM556)  SHARE(*YES)
+                IF        COND(&FRMODT *NE '        ') THEN(DO)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                CHGVAR    VAR(&STS) VALUE('0')
+                CALL      CRR244
+                CLOF      OPNID(BIKOM556)
+     DLTOVR  FILE(BIKOM556 BIKPM151 BIKMAS51 BIKMAS59 BIKCDE03 BIKCM152 BIKSBN)
+             MONMSG    MSGID(CPF0000)
+  ENDDO
+  EXIT:     ENDPGM

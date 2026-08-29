@@ -1,0 +1,48 @@
+     H DFTNAME(PRR430)
+     FPRMEMP03  IP   E           K DISK
+     FPRKCDE    IF   E           K DISK
+     FPRR430PT  O    E             PRINTER OFLIND(*IN81)
+     D*                                             EMPNO L1
+     D                UDS
+     D  USERID                 1     10
+     D  WSID                  11     20
+     I*
+     IRMEMP         01
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C*
+     C     KCDE          KLIST
+     C                   KFLD                    KCDEID            3
+     C                   KFLD                    KCDENO            5
+     C                   KFLD                    KSEQNO            2 0
+     C*
+     C     KEMP02        KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KFINCD            3
+     C*
+     C  N70
+     COR 81'1'           IFEQ      '1'
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG05
+     C                   WRITE     HDG04
+     C                   WRITE     HDG06
+     C                   SETON                                        70
+     C                   SETOFF                                       81
+     C                   END
+     C                   Z-ADD     EMPNO         EMPNO$
+     C                   MOVEL     EMPTNM        EMTNM$
+     C                   MOVEL     'PST'         KCDEID
+     C                   MOVEL     POSITN        KCDENO
+     C                   Z-ADD     *ZEROS        KSEQNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C                   MOVEL     *BLANKS       POION$
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        POION$
+     C                   END
+     C*
+     C                   WRITE     DTL01
+     CLR                 WRITE     TOTLR

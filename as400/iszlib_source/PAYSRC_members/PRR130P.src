@@ -1,0 +1,42 @@
+     A*  LINE PER PAGE 88, SIZE 80(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R PHDR
+     A                                      SKIPB(2)
+     A                                     1'System       - PRR130'
+     A                                    32'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    61'PAGE'
+     A                                    77PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A*           NCMP1         40A       20
+     A*                                     SPACEA(1)
+     A*           NCMP2         40A       20
+     A*                                     SPACEA(1)
+     A                                     1'Company      -'
+     A            CMP#           2A       16
+     A            NCMP3         40A       20
+     A                                      SPACEA(1)
+     A*           NCMP4         40A       20
+     A*                                     SPACEA(1)
+     A                                     1'Time         -'
+     A                                    16TIME
+     A                                    30'ฮๅฬฉๅยาไยืฬ์ปฤฮใซๆฤ้'
+     A            PYAR@          4  0O    51EDTWRD('    ')
+     A                                    61'Proc.Date'
+     A            PDTE@          6  0O    73EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A            UND           80   O     1
+     A                                      SPACEA(1)
+     A          R PDET
+     A*           TNM1@         40   O    31
+     A*                                     SPACEA(1)
+     A*           TNM2@         40   O    31
+     A*                                     SPACEA(1)
+     A            DTE@           6  0O    16EDTWRD('  /  /  ')
+     A            TNM3@         40   O    31
+     A                                      SPACEA(1)
+     A*           TNM4@         40   O    31
+     A          R PTOT
+     A                                      SPACEB(2)
+     A                                     1
+     A                                      '*** End Of Report'

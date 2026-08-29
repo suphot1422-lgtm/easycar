@@ -1,0 +1,29 @@
+     H                                                                    TEST96
+     FGSKGT1  UP  E           K        DISK
+     FBIKOM559IF  E           K        DISK
+     C           YARGT1    IFEQ 05
+     C           DCDGT1    ANDEQ'416'
+     C           KOM5      KLIST
+     C                     KFLD           KYARM1  20
+     C                     KFLD           KCMPM1  2
+     C                     KFLD           KBRNM1  2
+     C                     KFLD           KDCDM1  3
+     C                     KFLD           KAPNM1  60
+     C                     Z-ADDYARGT1    KYARM1
+     C                     MOVELCMPGT1    KCMPM1
+     C                     MOVELBRNGT1    KBRNM1
+     C                     MOVEL'102'     KDCDM1
+     C                     MOVELRNOGT1    KAPNM1
+     C           KOM5      CHAINROM5                 51
+     C           *IN51     IFEQ '0'                        <---+
+     C           STPOM5    IFEQ 'F'                            |
+     C                     MOVELFCDOM5    RVCGT1               |
+     C                     MOVEL*BLANKS   CHQGT1               |
+     C                     MOVELCNOOM5    CHQGT1               |
+     C                     ELSE                                |
+     C                     MOVELCNOOM5    RVCGT1               |
+     C                     MOVEL*BLANKS   CHQGT1               |
+     C                     END                                 |
+     C                     UPDATRGT1                           |
+     C                     END                             <---+
+     C                     END

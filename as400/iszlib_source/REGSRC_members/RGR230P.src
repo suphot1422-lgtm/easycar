@@ -1,0 +1,119 @@
+     A*  LINE PER PAGE 88, SIZE 190(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'System       - RGR230'
+     A                                    72'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   154'Page'
+     A                                   171PAGNBR EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10A       16
+     A                                    60
+     A                                      'Listing Issue Registation To -
+     A                                      Contractor For Approved'
+     A                                   154
+     A                                      'Prod.Date'
+     A                                   167
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10A       16
+     A                                    77'As Date'
+     A            IDATE          6  0     87EDTCDE(Y)
+     A                                   154
+     A                                      'Time :'
+     A                                   167
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company Code'
+     A            CMPRG1    R             16
+     A                                      REFFLD(CMPAM1 GMKKREF)
+     A*           CMPTNM        30A       20
+     A                                    25'Branch Code'
+     A            BRNRG1         2        38
+     A            BRNTNM        30        42
+     A*                                   79'Register Expense'
+     A*           TYPRG1         1A       97
+     A*                                   99'( 1-Company Expense 2-Customer Exp-
+     A*                                     ense )'
+     A                                   145'Send Contractor No. SND-'
+     A            DNORG1         6  0    169
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Contractor Code'
+     A            VENDOR         5A       17
+     A            VENNME        40A       23
+     A                                      SPACEA(001)
+     A                                     2'                                  +
+     A                                      Cust.                         '
+     A                                    87'                      <- Tax Invo+
+     A                                      ice ->      C.O.     Send     Rec. '
+     A*                                  151' Other          Total             '
+     A                                      SPACEA(001)
+     A                                     2'Seq       Product Name            +
+     A                                      Order    Engine        Chassis'
+     A                                    81'Customer Name                  No.'
+     A                                   119'Date        Amount    Date'
+     A                                   150'Date        Note '
+     A*                                  151'Amount         Amount         NOTE'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -'
+     A          R DET11
+     A                                      SPACEB(001)
+     A            SEQ@@          2  0      2
+     A            PRDNM@        30A        5
+     A            CORNO@         6  0     36
+     A            ENGIN@        10A       43
+     A            CHASE@        20A       54
+     A            CUSNM@        30A       75
+     A            INVNO@         6  0    110
+     A            INVDT@         6  0    117EDTWRD('  /  /  ')
+     A            CORAT@         9  2    126EDTWRD(' ,   ,   .  ')
+     A            SNDDT@         6  0    139EDTWRD('  /  /  ')
+     A            DUEDT@         6  0    148EDTWRD('  /  /  ')
+     A                                   157'__________________'
+     A          R TOT11
+     A                                      SPACEB(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -'
+     A                                   100'Record No.'
+     A                                      SPACEB(001)
+     A            RECNO$         3  0    113EDTWRD('   ')
+     A            CORAT$         9  2    126EDTWRD(' ,   ,   .  ')
+     A                                     1'==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ='
+     A                                      SPACEB(001)
+     A*%%***********************************************************************
+     A          R TTL
+     A                                    60'ลํ๙ซไปภๆ ______________________'
+     A                                      SKIPB(55)
+     A                                   104'ะฉฎ๋๘ู -
+     A                                       ______________________ ลํ๙ฮไรฉๅย'
+     A                                   108'(                        )'
+     A                                      SPACEB(003)
+     A*                                  104'ผๆ๐ืย๘ฉ _____________________'
+     A*                                     SPACEB(003)
+     A                                   104'ฬ๋๘ยาไยภ้๘ ____ ๏ปู๋ย ____________-
+     A                                      ____ ศ.ำ. _____'
+     A                                      SPACEB(002)
+     A          R TOT13
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

@@ -1,0 +1,1124 @@
+     H DFTNAME(CRR243)
+     FBIKOM556  IP   E           K DISK
+     FBIKMAS51  IF   E           K DISK
+     FPAYMAS59  IF   E           K DISK
+     F                                     RENAME(RPMAS:RMAS59)
+     FBIKCDE03  IF   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FCRR243PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FCRR243PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D                UDS
+     D  CMP#                   1      2
+     D  BRN#                   3      4
+     D  FPRD#                  5     24
+     D  TPRD#                 25     44
+     D  FRMODT                45     50
+     D  TOODT                 51     56
+     D  FSER#                 57     76
+     D  TSER#                 77     96
+     D  DEP#                 137    138
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D                 DS
+     D  PRD@                   1     20
+     D*
+     D  PRDCDE                21     40
+     D*
+     D  CNVDTE                65     70
+     D  CNVYY                 65     66
+     D  CNVMM                 67     68
+     D  CNVDD                 69     70
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  YY                     1      2  0
+     D  YM                     3      4  0
+     D  YD                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  DM                     9     10  0
+     D  DY                    11     12  0
+     D*
+     D  CHKDTE                13     18  0
+     D  CHKYY                 13     14  0
+     D  CHKMM                 15     16  0
+     D  CHKDD                 17     18  0
+     D*
+     D  CHKTO                 19     24  0
+     D  CTOYY                 19     20  0
+     D  CTOMM                 21     22  0
+     D  CTODD                 23     24  0
+     D*
+     D  CHKFRM                25     30  0
+     D  CFRMYY                25     26  0
+     D  CFRMMM                27     28  0
+     D  CFRMDD                29     30  0
+     D                 DS
+     D  WPRE                   1      6
+     D  WPRE1                  1      3
+     D  WPRE2                  4      6
+     D                 DS
+     D  NAME$                  1    100
+     D  NME1                   1      2
+     D  NME2                   2      3
+     D  NME3                   3      4
+     D  NME4                   4      5
+     D  NME5                   5      6
+     D  NME6                   6      7
+     D  NME7                   7      8
+     D  NME8                   8      9
+     D  NME9                   9     10
+     D  NME10                 10     11
+     D  NME11                 11     12
+     D  NME12                 12     13
+     D  NME13                 13     14
+     D  NME14                 14     15
+     D  NME15                 15     16
+     D  NME16                 16     17
+     D  NME17                 17     18
+     D  NME18                 18     19
+     D  NME19                 19     20
+     D  NME20                 20     21
+     D  NME21                 21     22
+     D  NME22                 22     23
+     D  NME23                 23     24
+     D  NME24                 24     25
+     D  NME25                 25     26
+     D  NME26                 26     27
+     D  NME27                 27     28
+     D  NME28                 28     29
+     D  NME29                 29     30
+     D  NME30                 30     31
+     D  NME31                 31     32
+     D  NME32                 32     33
+     D  NME33                 33     34
+     D  NME34                 34     35
+     D  NME35                 35     36
+     D  NME36                 36     37
+     D  NME37                 37     38
+     D  NME38                 38     39
+     D  NME39                 39     40
+     D  NME40                 40     41
+     D  NME41                 41     42
+     D  NME42                 42     43
+     D  NME43                 43     44
+     D  NME44                 44     45
+     D  NME45                 45     46
+     D  NME46                 46     47
+     D  NME47                 47     48
+     D  NME48                 48     49
+     D  NME49                 49     50
+     D  NME50                 50     51
+     D  NME51                 51     52
+     D  NME52                 52     53
+     D  NME53                 53     54
+     D  NME54                 54     55
+     D  NME55                 55     56
+     D  NME56                 56     57
+     D  NME57                 57     58
+     D  NME58                 58     59
+     D  NME59                 59     60
+     D  NME60                 60     61
+     D  NME61                 61     62
+     D  NME62                 62     63
+     D  NME63                 63     64
+     D  NME64                 64     65
+     D  NME65                 65     66
+     D  NME66                 66     67
+     D  NME67                 67     68
+     D  NME68                 68     69
+     D  NME69                 69     70
+     D  NME70                 70     71
+     D  NME71                 71     72
+     D  NME72                 72     73
+     D  NME73                 73     74
+     D  NME74                 74     75
+     D  NME75                 75     76
+     D  NME76                 76     77
+     D  NME77                 77     78
+     D  NME78                 78     79
+     D  NME79                 79     80
+     D  NME80                 80     81
+     D  NME81                 81     82
+     D  NME82                 82     83
+     D  NME83                 83     84
+     D  NME84                 84     85
+     D  NME85                 85     86
+     D  NME86                 86     87
+     D  NME87                 87     88
+     D  NME88                 88     89
+     D  NME89                 89     90
+     D  NME90                 90     91
+     D  NME91                 91     92
+     D  NME92                 92     93
+     D  NME93                 93     94
+     D  NME94                 94     95
+     D  NME95                 95     96
+     D  NME96                 96     97
+     D  NME97                 97     98
+     D  NME98                 98     99
+     D  NME99                 99    100
+     D                 DS
+     D  NME#1                  1      1
+     D  NME#2                  1      2
+     D  NME#3                  1      3
+     D  NME#4                  1      4
+     D  NME#5                  1      5
+     D  NME#6                  1      6
+     D  NME#7                  1      7
+     D  NME#8                  1      8
+     D  NME#9                  1      9
+     D  NME#10                 1     10
+     D  NME#11                 1     11
+     D  NME#12                 1     12
+     D  NME#13                 1     13
+     D  NME#14                 1     14
+     D  NME#15                 1     15
+     D  NME#16                 1     16
+     D  NME#17                 1     17
+     D  NME#18                 1     18
+     D  NME#19                 1     19
+     D  NME#20                 1     20
+     D  NME#21                 1     21
+     D  NME#22                 1     22
+     D  NME#23                 1     23
+     D  NME#24                 1     24
+     D  NME#25                 1     25
+     D  NME#26                 1     26
+     D  NME#27                 1     27
+     D  NME#28                 1     28
+     D  NME#29                 1     29
+     D  NME#30                 1     30
+     D  NME#31                 1     31
+     D  NME#32                 1     32
+     D  NME#33                 1     33
+     D  NME#34                 1     34
+     D  NME#35                 1     35
+     D  NME#36                 1     36
+     D  NME#37                 1     37
+     D  NME#38                 1     38
+     D  NME#39                 1     39
+     D  NME#40                 1     40
+     D  NME#41                 1     41
+     D  NME#42                 1     42
+     D  NME#43                 1     43
+     D  NME#44                 1     44
+     D  NME#45                 1     45
+     D  NME#46                 1     46
+     D  NME#47                 1     47
+     D  NME#48                 1     48
+     D  NME#49                 1     49
+     D  NME#50                 1     50
+     D  NME#51                 1     51
+     D  NME#52                 1     52
+     D  NME#53                 1     53
+     D  NME#54                 1     54
+     D  NME#55                 1     55
+     D  NME#56                 1     56
+     D  NME#57                 1     57
+     D  NME#58                 1     58
+     D  NME#59                 1     59
+     D  NME#60                 1     60
+     D  NME#61                 1     61
+     D  NME#62                 1     62
+     D  NME#63                 1     63
+     D  NME#64                 1     64
+     D  NME#65                 1     65
+     D  NME#66                 1     66
+     D  NME#67                 1     67
+     D  NME#68                 1     68
+     D  NME#69                 1     69
+     D  NME#70                 1     70
+     D  NME#71                 1     71
+     D  NME#72                 1     72
+     D  NME#73                 1     73
+     D  NME#74                 1     74
+     D  NME#75                 1     75
+     D  NME#76                 1     76
+     D  NME#77                 1     77
+     D  NME#78                 1     78
+     D  NME#79                 1     79
+     D  NME#80                 1     80
+     D  NME#81                 1     81
+     D  NME#82                 1     82
+     D  NME#83                 1     83
+     D  NME#84                 1     84
+     D  NME#85                 1     85
+     D  NME#86                 1     86
+     D  NME#87                 1     87
+     D  NME#88                 1     88
+     D  NME#89                 1     89
+     D  NME#90                 1     90
+     D  NME#91                 1     91
+     D  NME#92                 1     92
+     D  NME#93                 1     93
+     D  NME#94                 1     94
+     D  NME#95                 1     95
+     D  NME#96                 1     96
+     D  NME#97                 1     97
+     D  NME#98                 1     98
+     D  NME#99                 1     99
+     D  NM#100                 1    100
+     D                 DS
+     D  NME@1                  1    100
+     D  NME@2                  2    100
+     D  NME@3                  3    100
+     D  NME@4                  4    100
+     D  NME@5                  5    100
+     D  NME@6                  6    100
+     D  NME@7                  7    100
+     D  NME@8                  8    100
+     D  NME@9                  9    100
+     D  NME@10                10    100
+     D  NME@11                11    100
+     D  NME@12                12    100
+     D  NME@13                13    100
+     D  NME@14                14    100
+     D  NME@15                15    100
+     D  NME@16                16    100
+     D  NME@17                17    100
+     D  NME@18                18    100
+     D  NME@19                19    100
+     D  NME@20                20    100
+     D  NME@21                21    100
+     D  NME@22                22    100
+     D  NME@23                23    100
+     D  NME@24                24    100
+     D  NME@25                25    100
+     D  NME@26                26    100
+     D  NME@27                27    100
+     D  NME@28                28    100
+     D  NME@29                29    100
+     D  NME@30                30    100
+     D  NME@31                31    100
+     D  NME@32                32    100
+     D  NME@33                33    100
+     D  NME@34                34    100
+     D  NME@35                35    100
+     D  NME@36                36    100
+     D  NME@37                37    100
+     D  NME@38                38    100
+     D  NME@39                39    100
+     D  NME@40                40    100
+     D  NME@41                41    100
+     D  NME@42                42    100
+     D  NME@43                43    100
+     D  NME@44                44    100
+     D  NME@45                45    100
+     D  NME@46                46    100
+     D  NME@47                47    100
+     D  NME@48                48    100
+     D  NME@49                49    100
+     D  NME@50                50    100
+     D  NME@51                51    100
+     D  NME@52                52    100
+     D  NME@53                53    100
+     D  NME@54                54    100
+     D  NME@55                55    100
+     D  NME@56                56    100
+     D  NME@57                57    100
+     D  NME@58                58    100
+     D  NME@59                59    100
+     D  NME@60                60    100
+     D  NME@61                61    100
+     D  NME@62                62    100
+     D  NME@63                63    100
+     D  NME@64                64    100
+     D  NME@65                65    100
+     D  NME@66                66    100
+     D  NME@67                67    100
+     D  NME@68                68    100
+     D  NME@69                69    100
+     D  NME@70                70    100
+     D  NME@71                71    100
+     D  NME@72                72    100
+     D  NME@73                73    100
+     D  NME@74                74    100
+     D  NME@75                75    100
+     D  NME@76                76    100
+     D  NME@77                77    100
+     D  NME@78                78    100
+     D  NME@79                79    100
+     D  NME@80                80    100
+     D  NME@81                81    100
+     D  NME@82                82    100
+     D  NME@83                83    100
+     D  NME@84                84    100
+     D  NME@85                85    100
+     D  NME@86                86    100
+     D  NME@87                87    100
+     D  NME@88                88    100
+     D  NME@89                89    100
+     D  NME@90                90    100
+     D  NME@91                91    100
+     D  NME@92                92    100
+     D  NME@93                93    100
+     D  NME@94                94    100
+     D  NME@95                95    100
+     D  NME@96                96    100
+     D  NME@97                97    100
+     D  NME@98                98    100
+     D  NME@99                99    100
+     D  NM@100               100    100
+     I*
+     IROM5          01
+     I                                          CMPOM5        L5
+     I                                          BRNOM5        L4
+     I                                          APDOM5        L3
+     I                                          DCDOM5        L2
+     I                                          APNOM5        L1
+     C*                 +---------------+
+     C*                 ฆ    K L I S T  ฆ
+     C*                 +---------------+
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             2
+     C                   KFLD                    KETY              1
+     C                   KFLD                    KEPN              6 0
+     C*
+     C     KMAS59        KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KEPNPR            6 0
+     C*
+     C     KCM1          KLIST
+     C                   KFLD                    KCUS              7
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     SEQOM5        IFNE      *ZEROS
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        79
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNOM5        COMP      BRNSBN                             6262
+     C   62              SETON                                        79
+     C  N62              SETOFF                                       79
+     C                   ELSE
+     C                   SETOFF                                       79
+     C                   END
+     C                   END
+     C   79              GOTO      EXTPGM
+     C*
+     C     CMP#          IFNE      *BLANKS
+     C     CMP#          IFNE      CMPOM5
+     C                   GOTO      EXTPGM
+     C                   END
+     C                   END
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNOM5
+     C                   GOTO      EXTPGM
+     C                   END
+     C                   END
+     C     DEP#          IFNE      *BLANKS
+     C     DEP#          IFNE      DEPOM5
+     C                   GOTO      EXTPGM
+     C                   END
+     C                   END
+     C     FPRD#         IFNE      *BLANKS
+     C     PRDOM5        ANDLT     FPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TPRD#         IFNE      *BLANKS
+     C     PRDOM5        ANDGT     TPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     FSER#         IFNE      *BLANKS
+     C     SEROM5        ANDLT     FSER#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TSER#         IFNE      *BLANKS
+     C     SEROM5        ANDGT     TSER#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C                   Z-ADD     APDOM5        YMD
+     C                   MOVE      YY            CHKYY
+     C                   MOVE      YM            CHKMM
+     C                   MOVE      YD            CHKDD
+     C     2             SUBST     TOODT:1       CNVDD
+     C     2             SUBST     TOODT:3       CNVMM
+     C     2             SUBST     TOODT:5       CNVYY
+     C                   MOVE      CNVDD         CTODD
+     C                   MOVE      CNVMM         CTOMM
+     C                   MOVE      CNVYY         CTOYY
+     C     2             SUBST     FRMODT:1      CNVDD
+     C     2             SUBST     FRMODT:3      CNVMM
+     C     2             SUBST     FRMODT:5      CNVYY
+     C                   MOVE      CNVDD         CFRMDD
+     C                   MOVE      CNVMM         CFRMMM
+     C                   MOVE      CNVYY         CFRMYY
+     C*
+     C     CHKTO         IFNE      *ZEROS
+     C     CHKDTE        IFGT      CHKTO
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C     CHKFRM        IFNE      *ZEROS
+     C     CHKDTE        IFLT      CHKFRM
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C     *INL2         IFEQ      '1'
+     C                   Z-ADD     *ZEROS        TOTQR1
+     C                   ENDIF
+     C*
+     C     BRNOM5        IFNE      OM5BRN
+     C                   MOVE      BRNOM5        OM5BRN            2
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPOM5        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C*                                                         |
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'BN'          KCID
+     C                   MOVEL     CMPOM5        WCDE              4
+     C                   MOVE      BRNOM5        WCDE
+     C                   MOVEL     WCDE          KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C   U1              MOVEL     TNMCDE        BRNTNM
+     C   U2              MOVEL     ENMCDE        BRNENM
+     C*                                                         |
+     C     DEP#          IFEQ      *BLANKS
+     C                   MOVEL     '*ALL'        DEPTNM
+     C                   MOVEL     '*ALL'        DEPENM
+     C                   ELSE
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'DP'          KCID
+     C                   MOVEL     DEP#          KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C   U1              MOVEL     TNMCDE        DEPTNM
+     C   U2              MOVEL     ENMCDE        DEPENM
+     C                   END
+     C*                                                         |
+     C                   MOVE      FRMODT        ODTFRM            6 0
+     C                   MOVE      TOODT         ODTTO             6 0
+     C     *INU1         IFEQ      '1'
+     C                   WRITE     HDR1
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   WRITE     HDR2
+     C                   SETOFF                                       82
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C     *IN81         IFEQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *INU1         IFEQ      '1'
+     C                   WRITE     HDR1
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   WRITE     HDR2
+     C                   SETOFF                                       82
+     C                   ENDIF
+     C                   ENDIF
+     C*** Ship Date
+     C                   Z-ADD     APDOM5        YMD
+     C                   Z-ADD     YY            DY
+     C                   Z-ADD     YM            DM
+     C                   Z-ADD     YD            DD
+     C                   Z-ADD     DMY           APDOM5
+     C*** Vendor Number
+     C                   MOVEL     *BLANKS       CNOENM
+     C                   MOVEL     *BLANKS       CNOTNM
+     C                   MOVEL     *BLANKS       ADRES            70
+     C                   MOVEL     *BLANKS       ADRES1
+     C                   MOVEL     *BLANKS       ADRES2
+     C                   MOVEL     *BLANKS       ADRES3
+     C                   MOVEL     *BLANKS       ADRES4
+     C                   MOVEL     CNOOM5        CTP#              1
+     C     CTP#          IFEQ      '1'
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     *BLANKS       KETY
+     C                   MOVEL     *BLANKS       KEPN
+     C                   MOVEL     CMPOM5        KCMPM
+     C                   MOVEL     BRNOM5        KDIVM
+     C                   MOVEL     CNOOM5        KETY
+     C                   MOVE      CNOOM5        KEPN
+     C     KMAS          CHAIN     RPMAS                              51
+     C                   EXSR      DSPPRE
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C  N51
+     CAN U1PRENM@        CAT       FNMMAS:0      CNOTNM
+     C  N51
+     CAN U1CNOTNM        CAT       LNMMAS:1      CNOTNM
+     C  N51
+     CAN U2PRENM@        CAT       FNMMAS:0      CNOENM
+     C  N51
+     CAN U2CNOENM        CAT       LNMMAS:1      CNOENM
+     C  N51AD1MAS        CAT       AD2MAS:1      ADRES
+     C                   END
+     C     CTP#          IFEQ      '2'
+     C                   MOVEL     *BLANKS       CNOTNM
+     C                   MOVEL     *BLANKS       CNOENM
+     C                   MOVEL     *BLANKS       KCUS
+     C                   MOVEL     CNOOM5        KCUS
+     C     KCM1          CHAIN     RCM1                               5151
+     C  N51
+     CAN U1              MOVEL     TNMCM1        CNOTNM
+     C  N51
+     CAN U2              MOVEL     ENMCM1        CNOENM
+     C  N51TA1CM1        CAT       TA2CM1:1      ADRES
+     C                   END
+     C*
+     C                   EXSR      CALADR
+     C*** SALESMAN NAME
+     C                   MOVEL     *BLANKS       SALENM
+     C                   MOVEL     *BLANKS       SALTNM
+     C     SMNOM5        IFNE      *ZEROS
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   Z-ADD     *ZEROS        KEPNPR
+     C                   MOVEL     CMPOM5        KCMPM
+     C                   Z-ADD     SMNOM5        KEPNPR
+     C     KMAS59        CHAIN     RMAS59                             5151
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      DSPPR1
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C     MASFNM        CAT       MASLNM:1      SALENM
+     C     MASFNM        CAT       MASLNM:1      SALTNM
+     C                   END
+     C                   END
+     C*
+     C                   MOVEL     STYOM5        OM5STY
+     C*
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C*
+     C                   ADD       1             TOTQR1
+     C                   ADD       1             TOTQR2
+     C                   SETON                                        4042
+     C*** End Of Program
+     C     EXTPGM        TAG
+     CL3 U1
+     CAN 42              WRITE     TOT1
+     CL3 U2
+     CAN 42              WRITE     TOT2
+     CL3                 SETOFF                                       42
+     C*
+     CLR U1
+     CAN 40              WRITE     TOTLR
+     CLR U2
+     CAN 40              WRITE     TOTLR1
+     C     EXIT          TAG
+     C***********
+     C** DSPPRE *
+     C***********
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            6
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PE'          KCID
+     C                   MOVEL     PREMAS        KCNO
+     C                   CLEAR                   RCDE
+     C     KRCDE         CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C     NTVMAS        COMP      'THA'                                  95
+     C   95              MOVEL     TNMCDE        PRENM@
+     C  N95              MOVEL     ENMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C***********
+     C** DSPPR1 *
+     C***********
+     C     DSPPR1        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            6
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PE'          KCID
+     C                   MOVEL     MASPRE        KCNO
+     C                   CLEAR                   RCDE
+     C     KRCDE         CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C***********
+     C** CALADR *
+     C***********
+     C     CALADR        BEGSR
+     C                   MOVEL     *BLANKS       BEFNAM           60
+     C                   MOVEL     *BLANKS       AFTNAM           60
+     C*
+     C                   MOVEL     'ผ.'          WNM               2
+     C                   MOVEL     *BLANKS       NAME$
+     C                   MOVEL     *BLANKS       NM#100
+     C                   MOVEL     *BLANKS       NME@1
+     C                   MOVEL     ADRES         NAME$
+     C                   MOVEL     ADRES         NM#100
+     C                   MOVEL     ADRES         NME@1
+     C                   EXSR      RTNNME
+     C                   MOVEL     BEFNAM        ADRES1
+     C*
+     C                   MOVEL     'ู.'          WNM               2
+     C                   MOVEL     *BLANKS       NAME$
+     C                   MOVEL     *BLANKS       NM#100
+     C                   MOVEL     *BLANKS       NME@1
+     C                   MOVEL     AFTNAM        NAME$
+     C                   MOVEL     AFTNAM        NM#100
+     C                   MOVEL     AFTNAM        NME@1
+     C                   EXSR      RTNNME
+     C                   MOVEL     BEFNAM        ADRES2
+     C*
+     C                   MOVEL     'ซ.'          WNM               2
+     C                   MOVEL     *BLANKS       NAME$
+     C                   MOVEL     *BLANKS       NM#100
+     C                   MOVEL     *BLANKS       NME@1
+     C                   MOVEL     AFTNAM        NAME$
+     C                   MOVEL     AFTNAM        NM#100
+     C                   MOVEL     AFTNAM        NME@1
+     C                   EXSR      RTNNME
+     C                   MOVEL     BEFNAM        ADRES3
+     C                   MOVEL     AFTNAM        ADRES4
+     C*
+     C                   ENDSR
+     C************
+     C*  RTNNME  *
+     C************
+     C     RTNNME        BEGSR
+     C                   MOVEL     *BLANKS       BEFNAM
+     C                   MOVEL     *BLANKS       AFTNAM
+     C     NME1          COMP      WNM                                    01
+     C     NME2          COMP      WNM                                    02
+     C     NME3          COMP      WNM                                    03
+     C     NME4          COMP      WNM                                    04
+     C     NME5          COMP      WNM                                    05
+     C     NME6          COMP      WNM                                    06
+     C     NME7          COMP      WNM                                    07
+     C     NME8          COMP      WNM                                    08
+     C     NME9          COMP      WNM                                    09
+     C     NME10         COMP      WNM                                    10
+     C     NME11         COMP      WNM                                    11
+     C     NME12         COMP      WNM                                    12
+     C     NME13         COMP      WNM                                    13
+     C     NME14         COMP      WNM                                    14
+     C     NME15         COMP      WNM                                    15
+     C     NME16         COMP      WNM                                    16
+     C     NME17         COMP      WNM                                    17
+     C     NME18         COMP      WNM                                    18
+     C     NME19         COMP      WNM                                    19
+     C     NME20         COMP      WNM                                    20
+     C     NME21         COMP      WNM                                    21
+     C     NME22         COMP      WNM                                    22
+     C     NME23         COMP      WNM                                    23
+     C     NME24         COMP      WNM                                    24
+     C     NME25         COMP      WNM                                    25
+     C     NME26         COMP      WNM                                    26
+     C     NME27         COMP      WNM                                    27
+     C     NME28         COMP      WNM                                    28
+     C     NME29         COMP      WNM                                    29
+     C     NME30         COMP      WNM                                    30
+     C     NME31         COMP      WNM                                    31
+     C     NME32         COMP      WNM                                    32
+     C     NME33         COMP      WNM                                    33
+     C     NME34         COMP      WNM                                    34
+     C     NME35         COMP      WNM                                    35
+     C     NME36         COMP      WNM                                    36
+     C     NME37         COMP      WNM                                    37
+     C     NME38         COMP      WNM                                    38
+     C     NME39         COMP      WNM                                    39
+     C     NME40         COMP      WNM                                    40
+     C     NME41         COMP      WNM                                    41
+     C     NME42         COMP      WNM                                    42
+     C     NME43         COMP      WNM                                    43
+     C     NME44         COMP      WNM                                    44
+     C     NME45         COMP      WNM                                    45
+     C     NME46         COMP      WNM                                    46
+     C     NME47         COMP      WNM                                    47
+     C     NME48         COMP      WNM                                    48
+     C     NME49         COMP      WNM                                    49
+     C     NME50         COMP      WNM                                    50
+     C     NME51         COMP      WNM                                    51
+     C     NME52         COMP      WNM                                    52
+     C     NME53         COMP      WNM                                    53
+     C     NME54         COMP      WNM                                    54
+     C     NME55         COMP      WNM                                    55
+     C     NME56         COMP      WNM                                    56
+     C     NME57         COMP      WNM                                    57
+     C     NME58         COMP      WNM                                    58
+     C     NME59         COMP      WNM                                    59
+     C     NME60         COMP      WNM                                    60
+     C     NME61         COMP      WNM                                    61
+     C     NME62         COMP      WNM                                    62
+     C     NME63         COMP      WNM                                    63
+     C     NME64         COMP      WNM                                    64
+     C     NME65         COMP      WNM                                    65
+     C     NME66         COMP      WNM                                    66
+     C     NME67         COMP      WNM                                    67
+     C     NME68         COMP      WNM                                    68
+     C     NME69         COMP      WNM                                    69
+     C     NME70         COMP      WNM                                    70
+     C     NME71         COMP      WNM                                    71
+     C     NME72         COMP      WNM                                    72
+     C     NME73         COMP      WNM                                    73
+     C     NME74         COMP      WNM                                    74
+     C     NME75         COMP      WNM                                    75
+     C     NME76         COMP      WNM                                    76
+     C     NME77         COMP      WNM                                    77
+     C     NME78         COMP      WNM                                    78
+     C     NME79         COMP      WNM                                    79
+     C     NME80         COMP      WNM                                    80
+     C     NME81         COMP      WNM                                    81
+     C     NME82         COMP      WNM                                    82
+     C     NME83         COMP      WNM                                    83
+     C     NME84         COMP      WNM                                    84
+     C     NME85         COMP      WNM                                    85
+     C     NME86         COMP      WNM                                    86
+     C     NME87         COMP      WNM                                    87
+     C     NME88         COMP      WNM                                    88
+     C     NME89         COMP      WNM                                    89
+     C     NME90         COMP      WNM                                    90
+     C     NME91         COMP      WNM                                    91
+     C     NME92         COMP      WNM                                    92
+     C     NME93         COMP      WNM                                    93
+     C     NME94         COMP      WNM                                    94
+     C     NME95         COMP      WNM                                    95
+     C     NME96         COMP      WNM                                    96
+     C     NME97         COMP      WNM                                    97
+     C     NME98         COMP      WNM                                    98
+     C     NME99         COMP      WNM                                    99
+     C   01              MOVEL     NAME$         BEFNAM
+     C   01              MOVEL     *BLANKS       AFTNAM
+     C   01              GOTO      ENDRN
+     C   02              MOVEL     NME#1         BEFNAM
+     C   02              MOVEL     NME@2         AFTNAM
+     C   02              GOTO      ENDRN
+     C   03              MOVEL     NME#2         BEFNAM
+     C   03              MOVEL     NME@3         AFTNAM
+     C   03              GOTO      ENDRN
+     C   04              MOVEL     NME#3         BEFNAM
+     C   04              MOVEL     NME@4         AFTNAM
+     C   04              GOTO      ENDRN
+     C   05              MOVEL     NME#4         BEFNAM
+     C   05              MOVEL     NME@5         AFTNAM
+     C   05              GOTO      ENDRN
+     C   06              MOVEL     NME#5         BEFNAM
+     C   06              MOVEL     NME@6         AFTNAM
+     C   06              GOTO      ENDRN
+     C   07              MOVEL     NME#6         BEFNAM
+     C   07              MOVEL     NME@7         AFTNAM
+     C   07              GOTO      ENDRN
+     C   08              MOVEL     NME#7         BEFNAM
+     C   08              MOVEL     NME@8         AFTNAM
+     C   08              GOTO      ENDRN
+     C   09              MOVEL     NME#8         BEFNAM
+     C   09              MOVEL     NME@9         AFTNAM
+     C   09              GOTO      ENDRN
+     C   10              MOVEL     NME#9         BEFNAM
+     C   10              MOVEL     NME@10        AFTNAM
+     C   10              GOTO      ENDRN
+     C   11              MOVEL     NME#10        BEFNAM
+     C   11              MOVEL     NME@11        AFTNAM
+     C   11              GOTO      ENDRN
+     C   12              MOVEL     NME#11        BEFNAM
+     C   12              MOVEL     NME@12        AFTNAM
+     C   12              GOTO      ENDRN
+     C   13              MOVEL     NME#12        BEFNAM
+     C   13              MOVEL     NME@13        AFTNAM
+     C   13              GOTO      ENDRN
+     C   14              MOVEL     NME#13        BEFNAM
+     C   14              MOVEL     NME@14        AFTNAM
+     C   14              GOTO      ENDRN
+     C   15              MOVEL     NME#14        BEFNAM
+     C   15              MOVEL     NME@15        AFTNAM
+     C   15              GOTO      ENDRN
+     C   16              MOVEL     NME#15        BEFNAM
+     C   16              MOVEL     NME@16        AFTNAM
+     C   16              GOTO      ENDRN
+     C   17              MOVEL     NME#16        BEFNAM
+     C   17              MOVEL     NME@17        AFTNAM
+     C   17              GOTO      ENDRN
+     C   18              MOVEL     NME#17        BEFNAM
+     C   18              MOVEL     NME@18        AFTNAM
+     C   18              GOTO      ENDRN
+     C   19              MOVEL     NME#18        BEFNAM
+     C   19              MOVEL     NME@19        AFTNAM
+     C   19              GOTO      ENDRN
+     C   20              MOVEL     NME#19        BEFNAM
+     C   20              MOVEL     NME@20        AFTNAM
+     C   20              GOTO      ENDRN
+     C   21              MOVEL     NME#20        BEFNAM
+     C   21              MOVEL     NME@21        AFTNAM
+     C   21              GOTO      ENDRN
+     C   22              MOVEL     NME#21        BEFNAM
+     C   22              MOVEL     NME@22        AFTNAM
+     C   22              GOTO      ENDRN
+     C   23              MOVEL     NME#22        BEFNAM
+     C   23              MOVEL     NME@23        AFTNAM
+     C   23              GOTO      ENDRN
+     C   24              MOVEL     NME#23        BEFNAM
+     C   24              MOVEL     NME@24        AFTNAM
+     C   24              GOTO      ENDRN
+     C   25              MOVEL     NME#24        BEFNAM
+     C   25              MOVEL     NME@25        AFTNAM
+     C   25              GOTO      ENDRN
+     C   26              MOVEL     NME#25        BEFNAM
+     C   26              MOVEL     NME@26        AFTNAM
+     C   26              GOTO      ENDRN
+     C   27              MOVEL     NME#26        BEFNAM
+     C   27              MOVEL     NME@27        AFTNAM
+     C   27              GOTO      ENDRN
+     C   28              MOVEL     NME#27        BEFNAM
+     C   28              MOVEL     NME@28        AFTNAM
+     C   28              GOTO      ENDRN
+     C   29              MOVEL     NME#28        BEFNAM
+     C   29              MOVEL     NME@29        AFTNAM
+     C   29              GOTO      ENDRN
+     C   30              MOVEL     NME#29        BEFNAM
+     C   30              MOVEL     NME@30        AFTNAM
+     C   30              GOTO      ENDRN
+     C   31              MOVEL     NME#30        BEFNAM
+     C   31              MOVEL     NME@31        AFTNAM
+     C   31              GOTO      ENDRN
+     C   32              MOVEL     NME#31        BEFNAM
+     C   32              MOVEL     NME@32        AFTNAM
+     C   32              GOTO      ENDRN
+     C   33              MOVEL     NME#32        BEFNAM
+     C   33              MOVEL     NME@33        AFTNAM
+     C   33              GOTO      ENDRN
+     C   34              MOVEL     NME#33        BEFNAM
+     C   34              MOVEL     NME@34        AFTNAM
+     C   34              GOTO      ENDRN
+     C   35              MOVEL     NME#34        BEFNAM
+     C   35              MOVEL     NME@35        AFTNAM
+     C   35              GOTO      ENDRN
+     C   36              MOVEL     NME#35        BEFNAM
+     C   36              MOVEL     NME@36        AFTNAM
+     C   36              GOTO      ENDRN
+     C   37              MOVEL     NME#36        BEFNAM
+     C   37              MOVEL     NME@37        AFTNAM
+     C   37              GOTO      ENDRN
+     C   38              MOVEL     NME#37        BEFNAM
+     C   38              MOVEL     NME@38        AFTNAM
+     C   38              GOTO      ENDRN
+     C   39              MOVEL     NME#38        BEFNAM
+     C   39              MOVEL     NME@39        AFTNAM
+     C   39              GOTO      ENDRN
+     C   40              MOVEL     NME#39        BEFNAM
+     C   40              MOVEL     NME@40        AFTNAM
+     C   40              GOTO      ENDRN
+     C   41              MOVEL     NME#40        BEFNAM
+     C   41              MOVEL     NME@41        AFTNAM
+     C   41              GOTO      ENDRN
+     C   42              MOVEL     NME#41        BEFNAM
+     C   42              MOVEL     NME@42        AFTNAM
+     C   42              GOTO      ENDRN
+     C   43              MOVEL     NME#42        BEFNAM
+     C   43              MOVEL     NME@43        AFTNAM
+     C   43              GOTO      ENDRN
+     C   44              MOVEL     NME#43        BEFNAM
+     C   44              MOVEL     NME@44        AFTNAM
+     C   44              GOTO      ENDRN
+     C   45              MOVEL     NME#44        BEFNAM
+     C   45              MOVEL     NME@45        AFTNAM
+     C   45              GOTO      ENDRN
+     C   46              MOVEL     NME#45        BEFNAM
+     C   46              MOVEL     NME@46        AFTNAM
+     C   46              GOTO      ENDRN
+     C   47              MOVEL     NME#46        BEFNAM
+     C   47              MOVEL     NME@47        AFTNAM
+     C   47              GOTO      ENDRN
+     C   48              MOVEL     NME#47        BEFNAM
+     C   48              MOVEL     NME@48        AFTNAM
+     C   48              GOTO      ENDRN
+     C   49              MOVEL     NME#48        BEFNAM
+     C   49              MOVEL     NME@49        AFTNAM
+     C   49              GOTO      ENDRN
+     C   50              MOVEL     NME#49        BEFNAM
+     C   50              MOVEL     NME@50        AFTNAM
+     C   50              GOTO      ENDRN
+     C   51              MOVEL     NME#50        BEFNAM
+     C   51              MOVEL     NME@51        AFTNAM
+     C   51              GOTO      ENDRN
+     C   52              MOVEL     NME#51        BEFNAM
+     C   52              MOVEL     NME@52        AFTNAM
+     C   52              GOTO      ENDRN
+     C   53              MOVEL     NME#52        BEFNAM
+     C   53              MOVEL     NME@53        AFTNAM
+     C   53              GOTO      ENDRN
+     C   54              MOVEL     NME#53        BEFNAM
+     C   54              MOVEL     NME@54        AFTNAM
+     C   54              GOTO      ENDRN
+     C   55              MOVEL     NME#54        BEFNAM
+     C   55              MOVEL     NME@55        AFTNAM
+     C   55              GOTO      ENDRN
+     C   56              MOVEL     NME#55        BEFNAM
+     C   56              MOVEL     NME@56        AFTNAM
+     C   56              GOTO      ENDRN
+     C   57              MOVEL     NME#56        BEFNAM
+     C   57              MOVEL     NME@57        AFTNAM
+     C   57              GOTO      ENDRN
+     C   58              MOVEL     NME#57        BEFNAM
+     C   58              MOVEL     NME@58        AFTNAM
+     C   58              GOTO      ENDRN
+     C   59              MOVEL     NME#58        BEFNAM
+     C   59              MOVEL     NME@59        AFTNAM
+     C   59              GOTO      ENDRN
+     C   60              MOVEL     NME#59        BEFNAM
+     C   60              MOVEL     NME@60        AFTNAM
+     C   60              GOTO      ENDRN
+     C   61              MOVEL     NME#60        BEFNAM
+     C   61              MOVEL     NME@61        AFTNAM
+     C   61              GOTO      ENDRN
+     C   62              MOVEL     NME#61        BEFNAM
+     C   62              MOVEL     NME@62        AFTNAM
+     C   62              GOTO      ENDRN
+     C   63              MOVEL     NME#62        BEFNAM
+     C   63              MOVEL     NME@63        AFTNAM
+     C   63              GOTO      ENDRN
+     C   64              MOVEL     NME#63        BEFNAM
+     C   64              MOVEL     NME@64        AFTNAM
+     C   64              GOTO      ENDRN
+     C   65              MOVEL     NME#64        BEFNAM
+     C   65              MOVEL     NME@65        AFTNAM
+     C   65              GOTO      ENDRN
+     C   66              MOVEL     NME#65        BEFNAM
+     C   66              MOVEL     NME@66        AFTNAM
+     C   66              GOTO      ENDRN
+     C   67              MOVEL     NME#66        BEFNAM
+     C   67              MOVEL     NME@67        AFTNAM
+     C   67              GOTO      ENDRN
+     C   68              MOVEL     NME#67        BEFNAM
+     C   68              MOVEL     NME@68        AFTNAM
+     C   68              GOTO      ENDRN
+     C   69              MOVEL     NME#68        BEFNAM
+     C   69              MOVEL     NME@69        AFTNAM
+     C   69              GOTO      ENDRN
+     C   70              MOVEL     NME#69        BEFNAM
+     C   70              MOVEL     NME@70        AFTNAM
+     C   70              GOTO      ENDRN
+     C   71              MOVEL     NME#70        BEFNAM
+     C   71              MOVEL     NME@71        AFTNAM
+     C   71              GOTO      ENDRN
+     C   72              MOVEL     NME#71        BEFNAM
+     C   72              MOVEL     NME@72        AFTNAM
+     C   72              GOTO      ENDRN
+     C   73              MOVEL     NME#72        BEFNAM
+     C   73              MOVEL     NME@73        AFTNAM
+     C   73              GOTO      ENDRN
+     C   74              MOVEL     NME#73        BEFNAM
+     C   74              MOVEL     NME@74        AFTNAM
+     C   74              GOTO      ENDRN
+     C   75              MOVEL     NME#74        BEFNAM
+     C   75              MOVEL     NME@75        AFTNAM
+     C   75              GOTO      ENDRN
+     C   76              MOVEL     NME#75        BEFNAM
+     C   76              MOVEL     NME@76        AFTNAM
+     C   76              GOTO      ENDRN
+     C   77              MOVEL     NME#76        BEFNAM
+     C   77              MOVEL     NME@77        AFTNAM
+     C   77              GOTO      ENDRN
+     C   78              MOVEL     NME#77        BEFNAM
+     C   78              MOVEL     NME@78        AFTNAM
+     C   78              GOTO      ENDRN
+     C   79              MOVEL     NME#78        BEFNAM
+     C   79              MOVEL     NME@79        AFTNAM
+     C   79              GOTO      ENDRN
+     C   80              MOVEL     NME#79        BEFNAM
+     C   80              MOVEL     NME@80        AFTNAM
+     C   80              GOTO      ENDRN
+     C   81              MOVEL     NME#80        BEFNAM
+     C   81              MOVEL     NME@81        AFTNAM
+     C   81              GOTO      ENDRN
+     C   82              MOVEL     NME#81        BEFNAM
+     C   82              MOVEL     NME@82        AFTNAM
+     C   82              GOTO      ENDRN
+     C   83              MOVEL     NME#82        BEFNAM
+     C   83              MOVEL     NME@83        AFTNAM
+     C   83              GOTO      ENDRN
+     C   84              MOVEL     NME#83        BEFNAM
+     C   84              MOVEL     NME@84        AFTNAM
+     C   84              GOTO      ENDRN
+     C   85              MOVEL     NME#84        BEFNAM
+     C   85              MOVEL     NME@85        AFTNAM
+     C   85              GOTO      ENDRN
+     C   86              MOVEL     NME#85        BEFNAM
+     C   86              MOVEL     NME@86        AFTNAM
+     C   86              GOTO      ENDRN
+     C   87              MOVEL     NME#86        BEFNAM
+     C   87              MOVEL     NME@87        AFTNAM
+     C   87              GOTO      ENDRN
+     C   88              MOVEL     NME#87        BEFNAM
+     C   88              MOVEL     NME@88        AFTNAM
+     C   88              GOTO      ENDRN
+     C   89              MOVEL     NME#88        BEFNAM
+     C   89              MOVEL     NME@89        AFTNAM
+     C   89              GOTO      ENDRN
+     C   90              MOVEL     NME#89        BEFNAM
+     C   90              MOVEL     NME@90        AFTNAM
+     C   90              GOTO      ENDRN
+     C   91              MOVEL     NME#90        BEFNAM
+     C   91              MOVEL     NME@91        AFTNAM
+     C   91              GOTO      ENDRN
+     C   92              MOVEL     NME#91        BEFNAM
+     C   92              MOVEL     NME@92        AFTNAM
+     C   92              GOTO      ENDRN
+     C   93              MOVEL     NME#92        BEFNAM
+     C   93              MOVEL     NME@93        AFTNAM
+     C   93              GOTO      ENDRN
+     C   94              MOVEL     NME#93        BEFNAM
+     C   94              MOVEL     NME@94        AFTNAM
+     C   94              GOTO      ENDRN
+     C   95              MOVEL     NME#94        BEFNAM
+     C   95              MOVEL     NME@95        AFTNAM
+     C   95              GOTO      ENDRN
+     C   96              MOVEL     NME#95        BEFNAM
+     C   96              MOVEL     NME@96        AFTNAM
+     C   96              GOTO      ENDRN
+     C   97              MOVEL     NME#96        BEFNAM
+     C   97              MOVEL     NME@97        AFTNAM
+     C   97              GOTO      ENDRN
+     C   98              MOVEL     NME#97        BEFNAM
+     C   98              MOVEL     NME@98        AFTNAM
+     C   98              GOTO      ENDRN
+     C   99              MOVEL     NME#98        BEFNAM
+     C   99              MOVEL     NME@99        AFTNAM
+     C   99              GOTO      ENDRN
+     C     ENDRN         ENDSR

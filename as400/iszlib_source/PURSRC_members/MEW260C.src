@@ -1,0 +1,25 @@
+  MEW260C:  DCLF      FILE(MEW260S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&CMP#) TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STDOC) TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDDOC) TYPE(*CHAR) LEN(6)
+            DCL       VAR(&YAR#) TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(MEW260)   OBJTYPE(*PGM)
+  PROCESS:  SNDRCVF   RCDFMT(APR26001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (3  4))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (5 10))    VALUE(&STDOC)
+            CHGDTAARA  DTAARA(*LDA (11 16))    VALUE(&EDDOC)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                      OVRDBF     FILE(BIKRT3)  SHARE(*YES)
+             OPNQRYF    FILE((BIKRT3)) OPTION(*ALL) QRYSLT('YARRT3 +
+                          *EQ ' || &YAR# || ' *AND DNORT3 *GE ' || +
+                          &STDOC || ' *AND DNORT3 *LE ' || &EDDOC +
+                          || ' *AND CMPRT3 *EQ ' || '"' || &CMP# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL    MEW260
+                      CLOF     OPNID(BIKRT3)
+                      DLTOVR   FILE(BIKRT3)
+  EXIT:     ENDPGM

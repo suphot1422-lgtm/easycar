@@ -1,0 +1,96 @@
+     H                                                                    TESTD
+     FBIKAS2  IP  E           K        DISK
+     FGSKGMM  UF  E           K        DISK
+     I            DS
+     I                                        1  60 NARGMM
+     I                                        1   9 FBAR@
+     I                                       11  11 FLAG@
+     I                                       13  21 TBAR@
+     I            DS
+     I                                        1  15 RNOAS2
+     I                                        1   3 RNOYY
+     I                                        4   9 RNONO
+     I            DS
+     I                                        1   60RDTAS2
+     I                                        1   20RDTYY
+     I                                        3   40RDTMM
+     I                                        5   60RDTDD
+     I            DS
+     I                                        1   30RSQAS2
+     I                                        1   20RSQ#1
+     I                                        3   30RSQ#2
+     I            DS
+     I                                        1   9 FSER                  ;Y/M/D
+     I                                        1   4 AST1
+     I                                        5   5 FLG1
+     I                                        6   9 SER1
+     I            DS
+     I                                        1   9 TSER                  ;Y/M/D
+     I                                        1   4 AST2
+     I                                        5   5 FLG2
+     I                                        6   9 SER2
+     C*
+     C           CMPAS2    IFEQ '99'
+     C           BRNAS2    ANDEQ'00'
+     C           RCDAS2    ANDEQ'607'
+     C           KGMM      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C           RSQAS2    IFEQ 220                        <--+
+     C                     MOVELASTAS2    AST1                |
+     C                     MOVEL'-'       FLG1                |
+     C                     MOVE SERAS2    SER1                |
+     C                     END                             <--+           ;Y/M/D
+     C           RSQAS2    IFEQ 221                        <--+
+     C                     MOVELASTAS2    AST2                |
+     C                     MOVEL'-'       FLG2                |
+     C                     MOVE SERAS2    SER2                |
+     C*                                                       |
+     C                     MOVELRDTYY     KYAR                |
+     C                     MOVELCMPAS2    KCMP                |
+     C                     MOVELBRNAS2    KBRN                |
+     C                     Z-ADDRDTMM     KPRD                |
+     C                     MOVEL'429'     KDCD                |
+     C                     MOVE RNONO     KDNO                |
+     C                     Z-ADD85        KSEQ                |
+     C                     SETOF                     70       |
+     C           KGMM      SETLLRGMM                          |
+     C           RTN#      TAG                                |
+     C                     READ RGMM                     70   |
+     C           *IN70     IFEQ '1'                        <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           YARGMM    IFNE KYAR                       <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           CMPGMM    IFNE KCMP                       <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           BRNGMM    IFNE KBRN                       <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           PRDGMM    IFNE KPRD                       <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           DCDGMM    IFNE '429'                      <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           DNOGMM    IFNE KDNO                       <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C           SEQGMM    IFGT 88                         <+ |
+     C                     GOTO EXT#                        | |
+     C                     ENDIF                           <+ |
+     C                     MOVE FSER      FBAR@               |           ;Y/M/D
+     C                     MOVE ','       FLAG@               |
+     C                     MOVE TSER      TBAR@               |           ;Y/M/D
+     C                     UPDATRGMM                          |
+     C                     GOTO RTN#                          |
+     C           EXT#      TAG                                |
+     C                     END                             <--+
+     C                     END

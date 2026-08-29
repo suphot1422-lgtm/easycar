@@ -1,0 +1,38 @@
+     H                                                                    TEST94
+     FGSKGT1  UP  E           K        DISK
+     FBIKPV190IF  E           K        DISK
+     I            DS
+     I                                        1  60 NARGT1
+     I                                        1  18 NAR0
+     I                                       19  21 NAR10
+     I                                       22  22 NFLAG
+     I                                       23  28 NAR11
+     I                                       29  29 NFLG1
+     I                                       30  44 NAR20
+     I                                       45  45 NFLG2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           CMPGT1    IFEQ '99'                       <----+
+     C           BRNGT1    ANDEQ'01'                            |
+     C           DCDGT1    ANDEQ'408'                           |
+     C           NAR20     ANDEQ*BLANKS                         |
+     C           KPV1      KLIST                                |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KVNO    5             |
+     C                     KFLD           KRDC    3             |
+     C                     KFLD           KRDN    60            |
+     C*                                                         |
+     C                     MOVELCMPGT1    KCMP                  |
+     C                     MOVELBRNGT1    KBRN                  |
+     C                     MOVELRVCGT1    KVNO                  |
+     C                     MOVELNAR10     KRDC                  |
+     C                     MOVE NAR11     KRDN                  |
+     C                     SETOF                     51         |
+     C           KPV1      CHAINRPV1                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELRNOPV1    NAR20               | |
+     C                     UPDATRGT1                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

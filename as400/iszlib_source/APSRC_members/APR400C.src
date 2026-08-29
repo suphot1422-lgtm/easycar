@@ -1,0 +1,53 @@
+* ISZLIB/APSRC(APR400C) — READ ONLY via FTP
+* Lines: 50
+
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    APR400C                            */
+     /*  APPLICATION ID      -    APR400                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  APR400C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(APR401S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  /*        DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')        */
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('APR400    ')
+  BEGIN:    CHKOBJ    OBJ(APR400) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR400    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(APR404) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR404    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  CHGVAR    VAR(&SEL1#) VALUE('1')
+  LOOP:     SNDRCVF   RCDFMT(APR40101)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SEL1# = '1') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+             CALL       PGM(APR401C) PARM('1' '1')
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SEL1# = '2') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+             CALL       PGM(APR404C) PARM('1' '1')
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,337 @@
+     A                                      REF(GMKKREF)
+     A          R HEAD1
+     A                                      SKIPB(005)
+     A            SPO#1     R             12REFFLD(ORDOT5 GMKKREF)
+     A            CMPN#1    R             45REFFLD(TNMCDE GMKKREF)
+     A            S#DMY     R             92REFFLD(ODTOT5 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A*****************************************************************
+     A            FNMLNM        60A       12
+     A                                      SPACEB(002)
+     A            PRDTYP        20A      116
+     A            CASETP         5  0    168
+     A                                      EDTWRD('  ,   ')
+     A            INVTYT        15A      188
+     A            ADR#1     R             12REFFLD(AD1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            ADR#2     R             53REFFLD(AD1MAS GMKKREF)
+     A            BRAND         20A      114
+     A            COLOR         10A      127
+     A            GEAR          20A      143
+     A            MACHNE         3  0    164
+     A                                      EDTWRD('   ')
+     A            CMPN#2    R             40REFFLD(TNMCDE GMKKREF)
+     A                                      SPACEB(003)
+     A            PROD#         20A      114
+     A            PRDTY1        20A      167
+     A            RVNO#          6  0    192
+     A            ENGIN         20A      114
+     A                                      SPACEB(002)
+     A*****************************************************************
+     A            FNMLMN        60A       20
+     A                                      SKIPB(016)
+     A            IDCRD#        15A       82
+     A            SER#          20A      114
+     A            B#DMY     R             11REFFLD(BRNMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            AGE#           3  0     30
+     A                                      EDTWRD('   ')
+     A            OCCU#         20A       45
+     A            POSI#         20A       70
+     A            WKAG#          3  0     93
+     A                                      EDTWRD('   ')
+     A            CASH#     R            112REFFLD(UP1OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            PRIC#     R            137REFFLD(UP1OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            RATE#     R            165REFFLD(RATOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            SALR#     R              7REFFLD(SALMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            OTHI#     R             32REFFLD(OTHMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            SSMT#         20A       65
+     A            CHID#          3  0     90
+     A                                      EDTWRD('   ')
+     A            CDIS#     R            112REFFLD(PDAOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            DWAT#     R            137REFFLD(DWTOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            NLEA#     R            159REFFLD(NLEOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            PAYA#     R            162REFFLD(PMMOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            EXPN#     R              7REFFLD(EXPMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            COUP#         30A       39
+     A            CAGE#          3  0     70
+     A                                      EDTWRD('   ')
+     A            CAMT#     R             83REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            ADVA#     R            112REFFLD(PDAOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            INVT#     R            137REFFLD(DWTOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A*****************************************************************
+     A            TUNA#     R            112REFFLD(PDAOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            BALA#     R            137REFFLD(DWTOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            ADR#3     R             26REFFLD(RA1MAS GMKKREF)
+     A*                                     SPACEB(001)
+     A            ADR#4     R             67REFFLD(RA2MAS GMKKREF)
+     A            DZIP#     R             20REFFLD(RZPMAS GMKKREF)
+     A                                      SPACEB(002)
+     A            DTEL#     R             42REFFLD(RTLMAS GMKKREF)
+     A            ICDNME        30       116
+     A            ISDNME        30       168
+     A            RDTE#     R             20REFFLD(RDTMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            RDES#         20        45
+     A            RAMT#     R             81REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            INT1#     R            112REFFLD(ITSOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            ISN1#     R            138REFFLD(CN1OT5 GMKKREF)
+     A            INT2#     R            161REFFLD(INTOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A            INV2#     R            185REFFLD(IVSOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A*****************************************************************
+     A            PCOM#     R             24REFFLD(PCMMAS GMKKREF)
+     A                                      SPACEB(003)
+     A            PTEL#     R             84REFFLD(PTLMAS GMKKREF)
+     A            STDT#     R            116REFFLD(SDTOT5 GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A            EDDT#     R            142REFFLD(EDTOT5 GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A            BGDT#     R            165REFFLD(BDTOT5 GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A            FDDT#     R            189REFFLD(FDTOT5 GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A            ADR#5     R             24REFFLD(DA1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            ADR#6     R             65REFFLD(DA2MAS GMKKREF)
+     A            ATEL#     R             84REFFLD(DTLMAS GMKKREF)
+     A*****************************************************************
+     A            CUSE#         20A       24
+     A                                      SPACEB(002)
+     A            CBND#         30A       50
+     A            LSCMP         23A       83
+     A            T1AT#     R            122REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            T2AT#     R            138REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            T3AT#     R            161REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            TTAT#     R            184REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            CARD#         23A       16
+     A                                      SPACEB(002)
+     A            GPRSN     R             46REFFLD(GPSMAS GMKKREF)
+     A            RELAT         25A       80
+     A            R1AT#     R            122REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            R2AT#     R            138REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            R3AT#     R            161REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            RTAT#     R            184REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            VA1#      R             18 REFFLD(VA1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            VA2#          25A       58
+     A            GPHNE     R             84REFFLD(VPHMAS GMKKREF)
+     A            P1AT#     R            122REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            P2AT#     R            138REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            P3AT#     R            161REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            PTAT#     R            184REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A***********************
+     A* ฤฮใาไผ็ลํ๙ฅ๙ๆฤฮใกไย ฅยภ้๘ 1 *
+     A***********************
+     A            GFNLMN        40A       20
+     A                                      SPACEB(003)
+     A            GIDCD#        15A       82
+     A            I1AT#     R            122REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            I2AT#     R            138REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            I3AT#     R            161REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            ITAT#     R            184REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            GB#DMY    R             11REFFLD(BRNMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            GAGE#          3  0     30
+     A                                      EDTWRD('   ')
+     A            GOCCU#        20A       45
+     A            GPOSI#        20A       70
+     A            GWKAG#         3  0     93
+     A                                      EDTWRD('   ')
+     A                                   105'ฅ๘ๅฉาปฮไร๐ภย'
+     A            F1AT#     R            122REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            F2AT#     R            138REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            F3AT#     R            161REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            FTAT#     R            184REFFLD(AMTEXP GMKKREF)
+     A                                      EDTCDE(2)
+     A            GSALR#    R              7REFFLD(SALMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            GOTHI#    R             32REFFLD(OTHMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            GSSMT#        20A       65
+     A            GCHID#         3  0     90
+     A                                      EDTWRD('   ')
+     A            GEXPN#    R              7REFFLD(EXPMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            GCOUP#        30A       39
+     A            GCAGE#         3  0     70
+     A                                      EDTWRD('   ')
+     A            GCAMT#    R             83REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            CMPN#3    R            135REFFLD(TNMCDE GMKKREF)
+     A*****************************************************************
+     A            GADR#3    R             26REFFLD(RA1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            GADR#4    R             67REFFLD(RA2MAS GMKKREF)
+     A            GDZIP#    R             20REFFLD(RZPMAS GMKKREF)
+     A                                      SPACEB(002)
+     A            GDTEL#    R             42REFFLD(RTLMAS GMKKREF)
+     A            GRDTE#    R             20REFFLD(RDTMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            GRDES#        20        45
+     A            GRAMT#    R             81REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A*****************************************************************
+     A            GPCOM#    R             24REFFLD(PCMMAS GMKKREF)
+     A                                      SPACEB(003)
+     A            GPTEL#    R             84REFFLD(PTLMAS GMKKREF)
+     A
+     A            NAR#1         80A      110
+     A*           FPDN#1        30A      110
+     A*           FCOL#1        15A      141
+     A*           FSRL#1    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#1         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#1    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A            GADR#5    R             24REFFLD(DA1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            GADR#6    R             65REFFLD(DA2MAS GMKKREF)
+     A            GATEL#    R             84REFFLD(DTLMAS GMKKREF)
+     A            NAR#2         80A      110
+     A*           FPDN#2        30A      110
+     A*           FCOL#2        15A      141
+     A*           FSRL#2    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#2         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#2    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A***********************
+     A* ฤฮใาไผ็ลํ๙ฅ๙ๆฤฮใกไย ฅยภ้๘ 2 *
+     A***********************
+     A            ZFNLMN        40A       20
+     A                                      SPACEB(002)
+     A            ZIDCD#        15A       82
+     A            NAR#3         80A      110
+     A*           FPDN#3        30A      110
+     A*           FCOL#3        15A      141
+     A*           FSRL#3    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#3         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#3    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A            ZB#DMY    R             11REFFLD(BRNMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            ZAGE#          3  0     30
+     A                                      EDTWRD('   ')
+     A            ZOCCU#        20A       45
+     A            ZPOSI#        20A       70
+     A            ZWKAG#         3  0     93
+     A                                      EDTWRD('   ')
+     A            NAR#4         80A      110
+     A*           FPDN#4        30A      110
+     A*           FCOL#4        15A      141
+     A*           FSRL#4    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#4         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#4    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A            ZSALR#    R              7REFFLD(SALMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            ZOTHI#    R             32REFFLD(OTHMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            ZSSMT#        20A       65
+     A            ZCHID#         3  0     90
+     A                                      EDTWRD('   ')
+     A            NAR#5         80A      110
+     A*           FPDN#5        30A      110
+     A*           FCOL#5        15A      141
+     A*           FSRL#5    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#5         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#5    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A            ZEXPN#    R              7REFFLD(EXPMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      SPACEB(002)
+     A            ZCOUP#        30A       39
+     A            ZCAGE#         3  0     70
+     A                                      EDTWRD('   ')
+     A            ZCAMT#    R             83REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A            NAR#6         80A      110
+     A*           FPDN#6        30A      110
+     A*           FCOL#6        15A      141
+     A*           FSRL#6    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#6         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#6    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A*****************************************************************
+     A            ZADR#3    R             26REFFLD(RA1MAS GMKKREF)
+     A                                      SPACEB(003)
+     A            ZADR#4    R             67REFFLD(RA2MAS GMKKREF)
+     A            NAR#7         80A      110
+     A*           FPDN#7        30A      110
+     A*           FCOL#7        15A      141
+     A*           FSRL#7    R            157REFFLD(FSROT5 GMKKREF)
+     A*           FPDQ#7         3  0    178
+     A*                                     EDTCDE(2)
+     A*           FPDA#7    R            182REFFLD(FU1OT5 GMKKREF)
+     A*                                     EDTCDE(2)
+     A            ZDZIP#    R             20REFFLD(RZPMAS GMKKREF)
+     A                                      SPACEB(002)
+     A            ZDTEL#    R             42REFFLD(RTLMAS GMKKREF)
+     A            ZRDTE#    R             20REFFLD(RDTMAS GMKKREF)
+     A                                      EDTWRD('  /  /    ')
+     A                                      SPACEB(002)
+     A            ZRDES#        20        45
+     A            ZRAMT#    R             81REFFLD(RATMAS GMKKREF)
+     A                                      EDTCDE(2)
+     A*****************************************************************
+     A            ZPCOM#    R             24REFFLD(PCMMAS GMKKREF)
+     A                                      SPACEB(002)
+     A            ZPTEL#    R             84REFFLD(PTLMAS GMKKREF)
+     A            ZADR#5    R             24REFFLD(DA1MAS GMKKREF)
+     A                                      SPACEB(002)
+     A            ZADR#6    R             65REFFLD(DA2MAS GMKKREF)
+     A            ZATEL#    R             84REFFLD(DTLMAS GMKKREF)
+     A*****************************************************************

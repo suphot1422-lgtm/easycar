@@ -1,0 +1,14 @@
+     H            Y                                                       TEST3
+     FPAYMASB IP  E           K        DISK
+     F            RPMAS                             KRENAMERPMAS1
+     FPAYMAS  UF  E           K        DISK                      A
+     C           KMAS      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KDIV    1
+     C                     KFLD           KEPN    60
+     C                     MOVELMASCMP    KCMP
+     C                     MOVELMASDIV    KDIV
+     C                     MOVELMASEPN    KEPN
+     C                     SETOF                     51
+     C           KMAS      CHAINRPMAS                5151
+     C   51                WRITERPMAS

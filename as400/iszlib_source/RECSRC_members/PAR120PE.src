@@ -1,0 +1,126 @@
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(1)
+     A                                     1'Invent       - PAR120'
+     A            CMPHDR        35A       80
+     A*                                   80'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    74'Listing Mtd & Ytd Receipt By Vendo-
+     A                                      r/Month'
+     A                                   180'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    88'For The Month Of'
+     A            YAR#           4  0    106EDTWRD('  /  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPMP1    R             13
+     A            CMPENM        40        16
+     A                                    55'Branch Code'
+     A            BRNMP1    R             68
+     A            BRNENM        30A       72
+     A                                    69'<-------------------------- C u r -
+     A                                      r e n t  Y e a r -------------------
+     A                                      --------->'
+     A                                   149'<--------------- L a s t  Y e a r -
+     A                                      --------------->'
+     A                                      SPACEA(1)
+     A                                     1'Vend.'
+     A                                    27'<---- Prod.Code ---->'
+     A                                    69'<------ Current Month ----->'
+     A                                    98'<------- Last Month ------->'
+     A                                   138'Cumm.Ytd.'
+     A                                   149'<------ Current Month ----->'
+     A                                   189'Cumm.Ytd.'
+     A                                      SPACEA(1)
+     A                                     1'Code'
+     A                                    12'Vendor Name'
+     A*                                   27'Cls Mat Color  Size '
+     A                                    27'Cls    Mat.    Color'
+     A                                    51'Product Name'
+     A                                    73'Qty#1'
+     A                                    79'Qty#2'
+     A                                    88'Amount'
+     A                                   102'Qty#1'
+     A                                   108'Qty#2'
+     A                                   117'Amount'
+     A                                   130'%'
+     A                                   139'Amount'
+     A                                   153'Qty#1'
+     A                                   159'Qty#2'
+     A                                   168'Amount'
+     A                                   180'%'
+     A                                   190'Amount'
+     A                                      SPACEA(1)
+     A            UND          198         1
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            VNO@           5         1
+     A            VNOENM        19         8
+     A          R DTL22
+     A            PRD@          19        28
+     A            PRDENM        20        48
+     A            CCMQT1         7  0     69EDTCDE(2)
+     A            CCMQT2         4  0     79EDTCDE(2)
+     A            CCMAMT         9  2     85EDTCDE(2)
+     A            CLMQT1         7  0     98EDTCDE(2)
+     A            CLMQT2         4  0    108EDTCDE(2)
+     A            CLMAMT         9  2    114EDTCDE(2)
+     A            CURPER         5  2    127EDTCDE(2)
+     A            CURCUM        11  2    134EDTCDE(2)
+     A*
+     A            LCMQT1         7  0    149EDTCDE(2)
+     A            LCMQT2         4  0    159EDTCDE(2)
+     A            LCMAMT         9  2    165EDTCDE(2)
+     A            LASPER         5  2    178EDTCDE(2)
+     A            LASCUM        11  2    185EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R TOT21
+     A                                    48'Total By Vendor'
+     A            SUMVNO         5        69
+     A            CMTAMT        11  2     83EDTCDE(2)
+     A            CLTAMT        11  2    112EDTCDE(2)
+     A            CTPER          5  2    127EDTCDE(2)
+     A            CTCUM         11  2    134EDTCDE(2)
+     A*
+     A            LMTAMT        11  2    163EDTCDE(2)
+     A            LTPER          5  2    178EDTCDE(2)
+     A            LTCUM         11  2    185EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND1          14        83
+     A            UND2          14       112
+     A            UND3           6       127
+     A            UND4          14       134
+     A            UND5          14       163
+     A            UND6           6       178
+     A            UND7          14       185
+     A                                      SPACEA(1)
+     A          R TOT22
+     A                                    48'Total By Company'
+     A            SUMCMP         2        72
+     A            CGTAMT        11  2     83EDTCDE(2)
+     A            CGLAMT        11  2    112EDTCDE(2)
+     A            CGTPER         5  2    127EDTCDE(2)
+     A            CGTCUM        11  2    134EDTCDE(2)
+     A*
+     A            LGTAMT        11  2    163EDTCDE(2)
+     A            LGTPER         5  2    178EDTCDE(2)
+     A            LGTCUM        11  2    185EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND1          14        83
+     A            UND2          14       112
+     A            UND3           6       127
+     A            UND4          14       134
+     A            UND5          14       163
+     A            UND6           6       178
+     A            UND7          14       185
+     A                                      SPACEA(3)
+     A                                     1'*** End Of Report'

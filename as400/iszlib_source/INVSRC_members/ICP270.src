@@ -1,0 +1,50 @@
+     H DFTNAME(ICP270)
+     F*M2XXXX0IP  E           K        DISK
+     FBIKIM272  IP   E           K DISK
+     FBIKIM7    UF A E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     DCDIM2        IFEQ      '611'
+     C     DCDIM2        OREQ      '221'
+     C     DCDIM2        OREQ      '115'
+     C     KIM7          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KSER             20
+     C                   MOVEL     CMPIM2        KCMP
+     C                   MOVEL     ITNIM2        KITN
+     C                   MOVEL     SERIM2        KSER
+     C                   SETOFF                                       51
+     C     KIM7          CHAIN     RIM7                               5151
+     C     *IN51         IFEQ      '1'
+     C                   Z-ADD     *ZEROS        GD1IM7
+     C                   Z-ADD     *ZEROS        W00IM7
+     C                   Z-ADD     *ZEROS        W01IM7
+     C                   Z-ADD     *ZEROS        SALIM7
+     C                   END
+     C                   MOVEL     CMPIM2        CMPIM7
+     C                   MOVEL     ITNIM2        ITNIM7
+     C                   MOVEL     COLIM2        COLIM7
+     C                   MOVEL     SERIM2        SERIM7
+     C                   MOVEL     STSIM2        STSIM7
+     C     CT1IM2        ADD       CT2IM2        AMTIM7
+     C     DCDIM2        IFEQ      '611'
+     C                   Z-ADD     IDTIM2        GD1IM7
+     C                   MOVEL     DCDIM2        DCDIM7
+     C                   Z-ADD     DNOIM2        DNOIM7
+     C                   END
+     C     DCDIM2        IFEQ      '221'
+     C     FWHIM2        IFEQ      'W00'
+     C                   Z-ADD     IDTIM2        W00IM7
+     C                   END
+     C     FWHIM2        IFEQ      'W01'
+     C                   Z-ADD     IDTIM2        W01IM7
+     C                   END
+     C                   END
+     C     DCDIM2        IFEQ      '115'
+     C                   Z-ADD     IDTIM2        SALIM7
+     C                   END
+     C  N51              UPDATE    RIM7
+     C   51              WRITE     RIM7
+     C                   END

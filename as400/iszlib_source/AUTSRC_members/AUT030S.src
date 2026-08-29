@@ -1,0 +1,58 @@
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R ACPUSR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(23)
+     A                                      CF03(03 'Exit')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 23'      ** กๅฮฬก๏ะ็กึ็ภม็ลํ๙๒ฎ๙ **'
+     A                                      DSPATR(RI)
+     A                                  1 75'AUT030'
+     A                                      DSPATR(HI)
+     A            USR#      R        B 10 28REFFLD(USRSEC GMKKREF)
+     A N61                                  DSPATR(HI)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A            TEXDES        40A  O 10 40DSPATR(HI)
+     A                                 10 13'Enter'
+     A                                      DSPATR(HI)
+     A                                 10 19'User-Id'
+     A                                 22  2'Press'
+     A                                      DSPATR(HI)
+     A                                      DSPATR(RI)
+     A                                 22  8'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 16'Accept To Continue'
+     A                                 23  8'   F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 16'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R ACPCFM
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(03)
+     A                                      CF08(08 'Delete')
+     A                                      CF12(12 'Cancel')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 22 10'F8 -'
+     A                                      DSPATR(HI)
+     A                                 22 15'Delete User-Id'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23  9'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 15'Return To Accept User-Id'

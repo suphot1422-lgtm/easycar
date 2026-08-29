@@ -1,0 +1,117 @@
+     A*  LINE PER PAGE 66, SIZE 197(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Invent       - ICR131'
+     A                                    84'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   176'Page'
+     A                                   194PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    84'Listing Daily Stock Movement'
+     A                                   176'Proc.Date'
+     A                                   190DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    86'A S   D A T E'
+     A            IDT@           6S 0    102EDTWRD('  /  /  ')
+     A                                   176'Time'
+     A                                   190TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIT2    R             13
+     A            CMPTNM        40        16
+     A                                    60'Warehouse From'
+     A            FWHIT2    R             76
+     A            FWHTNM        20        80
+     A                                   102'To'
+     A            TWHIT2    R            105
+     A            TWHTNM        20       109
+     A                                   130'Document Code'
+     A            IT2DCD         3       145
+     A            DCDTNM        40       149
+     A                                      SPACEA(1)
+     A                                     1'Document'
+     A                                    40'<-------- Movement -------->'
+     A*                                   68'<- Wh ->'
+     A                                    68'<---- Prod.Code ---->'
+     A                                   114'<------ Colour ------->'
+     A*                                  125'Convet'
+     A*                                  132'<- Unit Name ->'
+     A                                   168'<--------- Movement --------->'
+     A                                      SPACEA(1)
+     A                                     4'No.'
+     A                                    15'Description'
+     A                                    40'Cde'
+     A                                    51'Name'
+     A                                    69'Cls   Material      '
+     A                                    94'Product Name'
+     A                                   115'Code      Name'
+     A*                                  127'Qty.'
+     A*                                  135'#1'
+     A*                                  143'#2'
+     A                                   136' Engine No. '
+     A                                   151' Chassis No.'
+     A                                   172'Qty#1'
+     A                                   179'Qty#2'
+     A                                   187'Cost Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------------'
+     A                                      SPACEA(1)
+     A          R DTL11
+     A            DNOIT2    R              2
+     A            DESIT2    R              9
+     A            IT2MOV         2        40
+     A            MOVTNM        25        43
+     A            PRD@          19        69
+     A            PRDTNM        25        89
+     A            COLCD          4       115
+     A            COLTNM        16       120
+     A*           CVTPM1    R            125EDTCDE(2)
+     A*           UT1PM1    R            132
+     A*           UT2PM1    R            140
+     A            IT2STY        10       137
+     A            SERIT2    R            148
+     A            QT1IT2    R            169EDTCDE(K)
+     A            QT2IT2    R            179EDTCDE(K)
+     A*           TCOST          9  2    194EDTCDE(K)
+     A            AMT@           9  2    185EDTCDE(K)
+     A                                      SPACEA(1)
+     A          R DTL12
+     A            PRD@          19        69
+     A            PRDTNM        25        89
+     A            COLCD          4       115
+     A            COLTNM        16       120
+     A*           CVTPM1    R            125EDTCDE(2)
+     A*           UT1PM1    R            132
+     A*           UT2PM1    R            140
+     A            IT2STY        10       137
+     A            SERIT2    R            148
+     A            QT1IT2    R            169EDTCDE(K)
+     A            QT2IT2    R            179EDTCDE(K)
+     A*           TCOST          9  2    194EDTCDE(K)
+     A            AMT@           9  2    185EDTCDE(K)
+     A                                      SPACEA(1)
+     A          R TOT11
+     A                                   132'Total By Document No.'
+     A            DNO@           6       154
+     A            DNOQT1         7  0    169EDTCDE(K)
+     A            DNOQT2         4  0    179EDTCDE(K)
+     A            DNOAMT         9  2    185EDTCDE(K)
+     A                                      SPACEA(2)
+     A          R TOT12
+     A                                   132'Total By Date'
+     A            DATQT1         7  0    169EDTCDE(K)
+     A            DATQT2         4  0    179EDTCDE(K)
+     A            DATAMT        11  2    183EDTCDE(K)
+     A                                      SPACEA(2)
+     A          R TOT13
+     A                                     1' '
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

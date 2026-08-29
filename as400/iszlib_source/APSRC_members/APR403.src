@@ -1,0 +1,117 @@
+* ISZLIB/APSRC(APR403) — READ ONLY via FTP
+* Lines: 114
+
+     H DFTNAME(APR403)
+     FBIKYM182  IP   E           K DISK
+     FGSKVM201  IF   E           K DISK
+     FYM1WRK    O    E             DISK
+     F                                     RENAME(RYM1:RYM11)
+     D*
+     D                UDS
+     D  FDMY#                  1      6  0
+     D  FDD#                   1      2  0
+     D  FMM#                   3      4  0
+     D  FYY#                   5      6  0
+     D  TDMY#                  7     12  0
+     D  TDD#                   7      8  0
+     D  TMM#                   9     10  0
+     D  TYY#                  11     12  0
+     D  FVEND                 13     16
+     D  TVEND                 17     20
+     C*                 +---------------+
+     C*                 ฆ    K L I S T  ฆ
+     C*                 +---------------+
+     C     KPM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KLVL@             3 0
+     C*                ******************************
+     C*                *  M A I N    P R O G R A M  *
+     C*                ******************************
+     C     FVEND         IFNE      *BLANKS
+     C     TVEND         IFNE      *BLANKS
+     C     VNOYM1        COMP      FVEND                              71  71
+     C   71VNOYM1        COMP      TVEND                                7171
+     C                   ELSE
+     C     VNOYM1        COMP      FVEND                              71  71
+     C                   END
+     C                   ELSE
+     C                   SETON                                        71
+     C                   END
+     C*
+     C     *IN71         IFEQ      '1'
+     C                   MOVEL     FYY#          WIDT              4 0
+     C                   MOVE      FMM#          WIDT
+     C                   MOVEL     WIDT          FIDT#             6 0
+     C                   MOVE      FDD#          FIDT#
+     C                   MOVEL     TYY#          WIDT
+     C                   MOVE      TMM#          WIDT
+     C                   MOVEL     WIDT          TIDT#             6 0
+     C                   MOVE      TDD#          TIDT#
+     C     RDTYM1        COMP      FIDT#                              71  71
+     C   71RDTYM1        COMP      TIDT#                                7171
+     C                   END
+     C*
+     C     *IN71         IFEQ      '1'
+     C                   MOVE      VNOYM1        OM3VNO            4
+     C                   MOVEL     CMPYM1        KCMP@
+     C                   Z-ADD     *ZEROS        KLVL@
+     C     KPM3          SETLL     RVM2
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RVM2                                   70
+     C   70              SETON                                        32
+     C  N70OM3VNO        COMP      FVDVM2                             46  46
+     C  N70
+     CAN 46OM3VNO        COMP      TVDVM2                               4646
+     C  N70*IN46         IFEQ      '1'
+     C                   MOVE      ACCVM2        YM1ACC
+     C                   SETON                                        32
+     C                   END
+     C                   END
+     C                   MOVEL     STSYM1        YM1STS
+     C                   Z-ADD     YARYM1        YM1YAR
+     C                   MOVEL     VNOYM1        YM1VNO
+     C                   MOVEL     CMPYM1        YM1CMP
+     C                   Z-ADD     IDTYM1        YM1IDT
+     C                   MOVEL     DCDYM1        YM1DCD
+     C                   MOVEL     DNOYM1        YM1DNO
+     C                   Z-ADD     SEQYM1        YM1SEQ
+     C                   MOVEL     BRNYM1        YM1BRN
+     C                   MOVEL     DEPYM1        YM1DEP
+     C                   MOVEL     PRTYM1        YM1PRT
+     C                   MOVEL     PRCYM1        YM1PRC
+     C                   MOVEL     CQPYM1        YM1CQP
+     C                   MOVEL     CQSYM1        YM1CQS
+     C                   MOVEL     ATPYM1        YM1ATP
+     C                   MOVEL     CYTYM1        YM1CYT
+     C                   Z-ADD     CYRYM1        YM1CYR
+     C                   Z-ADD     ACYYM1        YM1ACY
+     C                   Z-ADD     BALYM1        YM1BAL
+     C                   Z-ADD     BCYYM1        YM1BCY
+     C                   Z-ADD     AMTYM1        YM1AMT
+     C                   Z-ADD     AVCYM1        YM1AVC
+     C                   Z-ADD     AVBYM1        YM1AVB
+     C                   MOVEL     REGYM1        YM1REG
+     C                   MOVEL     AREYM1        YM1ARE
+     C                   MOVEL     SUBYM1        YM1SUB
+     C                   MOVEL     AMPYM1        YM1AMP
+     C                   MOVEL     VTPYM1        YM1VTP
+     C                   MOVEL     CPSYM1        YM1CPS
+     C                   Z-ADD     RDTYM1        YM1RDT
+     C                   Z-ADD     CRTYM1        YM1CRT
+     C                   MOVEL     CQDYM1        YM1CQD
+     C                   MOVEL     BNKYM1        YM1BNK
+     C                   MOVEL     NTEYM1        YM1NTE
+     C                   MOVEL     PINYM1        YM1PIN
+     C                   MOVEL     NTPYM1        YM1NTP
+     C                   Z-ADD     CDTYM1        YM1CDT
+     C                   MOVEL     FLGYM1        YM1FLG
+     C                   MOVEL     POYM1         YM1PO
+     C                   MOVEL     LCYM1         YM1LC
+     C                   Z-ADD     DDTYM1        YM1DDT
+     C                   MOVEL     INVYM1        YM1INV
+     C                   MOVEL     ITPYM1        YM1ITP
+     C                   MOVEL     ABBYM1        YM1ABB
+     C                   MOVEL     SERYM1        YM1SER
+     C                   WRITE     RYM11
+     C                   ENDIF

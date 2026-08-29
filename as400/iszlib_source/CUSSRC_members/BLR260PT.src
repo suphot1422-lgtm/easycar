@@ -1,0 +1,89 @@
+     A*  LINE PER PAGE 88, SIZE 213(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(1)
+     A                                     1'Cust.Ord     - BLR260'
+     A                                    83'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                     1'User I.d.    -'
+     A                                      SPACEB(1)
+     A            USERID        10        16
+     A                                    67'Listing Summary Profit/Loss A-
+     A                                      s Request By Engine No.'
+     A                                   180'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                     1'Work Station -'
+     A                                      SPACEB(1)
+     A            WSID          10        16
+     A                                    82'As Month Of'
+     A            ODTFRM         4  0     95EDTWRD('  /  ')
+     A                                   101'-'
+     A            ODTTO          4  0    103EDTWRD('  /  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                     1'Company'
+     A                                      SPACEB(1)
+     A            CMPOM1    R             13
+     A            CMPTNM        30        16
+     A                                    30'<---------------------------- '
+     A                                      SPACEB(1)
+     A                                    60'Customer Order ---------------'
+     A                                    90'------------->'
+     A                                   104'<-----------------------------'
+     A                                   134'-- Purchasing ----------'
+     A                                   158'-------------------->'
+     A                                     2'Engine'
+     A                                      SPACEB(1)
+     A                                    12'Customer Name'
+     A                                    34'Quantity U.Name   U.Price'
+     A                                    61'Typ Exg.Rate  Amount(Cur)'
+     A                                    89'Amount(Baht)'
+     A                                   108'Fabric'
+     A                                   120'Accessary'
+     A                                   137'Packing'
+     A                                   154'Other'
+     A                                   169'Total'
+     A                                   179'Profit/Lost'
+     A                                   196'%'
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEB(1)
+     A          R DTL1                      SPACEB(1)
+     A            SERNO          8         1
+     A            CUSTNM        20        10
+     A            OQTAMT         9  0     31EDTCDE(2)
+     A            OUNTNM         7        43
+     A            OUPRIC         7  2     51EDTCDE(2)
+     A            OCURNM         3        61
+     A            OEXCHG         7  4     65EDTCDE(2)
+     A            OAMTCR        11  2     75EDTCDE(2)
+     A            OAMTBH        11  2     89EDTCDE(2)
+     A            PFBAMT        11  2    104EDTCDE(2)
+     A            PACAMT        11  2    119EDTCDE(2)
+     A            PPKAMT        11  2    135EDTCDE(2)
+     A            POTAMT        11  2    149EDTCDE(2)
+     A            PTTAMT        11  2    164EDTCDE(2)
+     A            PLAMT         11  2    179EDTCDE(K)
+     A            PCT            3  0    195EDTCDE(2)
+     A          R TOTL1                     SPACEB(1)
+     A                                    21'*** Total'
+     A            TOQTAT         9  0     31EDTCDE(2)
+     A            TOUTNM         7        43
+     A            TOUPRC         7  2     51EDTCDE(2)
+     A            TOCUNM         3        61
+     A            TOAMTC        11  2     75EDTCDE(2)
+     A            TOAMTB        11  2     90EDTWRD('      ,   .  ')
+     A            TPFBAT        11  2    104EDTCDE(2)
+     A            TPACAT        11  2    119EDTCDE(2)
+     A            TPPKAT        11  2    135EDTCDE(2)
+     A            TPOTAT        11  2    149EDTCDE(2)
+     A            TPTTAT        11  2    164EDTCDE(2)
+     A            TPLAMT        11  2    179EDTCDE(K)
+     A            TPCT           3  0    195EDTCDE(2)
+     A          R TOT1                      SPACEB(2)
+     A                                     1' '
+     A                                     1'*** End Of Report'

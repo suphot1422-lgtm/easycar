@@ -1,0 +1,108 @@
+     H                                                                    TEST90
+     FGSKTYY52IP  E           K        DISK
+     FGSKGT1  UF  E           K        DISK                      A
+     FGSKAC1  IF  E           K        DISK
+     E**
+     E                    TYY        13 13 2
+     E**
+     I            DS
+     I                                        1 169 TYY
+     I                                        1  132A01TYY
+     I                                       14  262A02TYY
+     I                                       27  392A03TYY
+     I                                       40  522A04TYY
+     I                                       53  652A05TYY
+     I                                       66  782A06TYY
+     I                                       79  912A07TYY
+     I                                       92 1042A08TYY
+     I                                      105 1172A09TYY
+     I                                      118 1302A10TYY
+     I                                      131 1432A11TYY
+     I                                      144 1562A12TYY
+     I                                      157 1692BFATYY
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C           YARTYY    COMP 05                       55
+     C  N55                GOTO FINAL#
+     C*
+     C           *IN10     IFEQ '0'
+     C                     Z-ADD*ZEROS    WSEQ    20
+     C                     MOVE *BLANKS   S60     60
+     C                     SETON                     10
+     C                     END
+     C*
+     C           KAC1      KLIST
+     C                     KFLD           CMPTYY
+     C                     KFLD           AGPTYY
+     C                     KFLD           ASGTYY
+     C                     KFLD           ATPTYY
+     C                     KFLD           ARNTYY
+     C                     SETOF                     525354
+     C           KAC1      CHAINRAC1                 52
+     C**
+     C           *IN52     IFEQ '0'
+     C           STTAC1    COMP 'B'                  5353
+     C*
+     C           *IN53     IFEQ '1'
+     C           WSEQ      ADD  1         WSEQ
+     C           KGT1      KLIST
+     C                     KFLD           GT1YAR  20
+     C                     KFLD           GT1CMP  2
+     C                     KFLD           GT1BRN  2
+     C                     KFLD           GT1PRD  20
+     C                     KFLD           GT1DCD  3
+     C                     KFLD           GT1DNO  60
+     C                     KFLD           GT1SEQ  20
+     C                     MOVE YARTYY    GT1YAR
+     C                     MOVE CMPTYY    GT1CMP
+     C                     MOVEL'00'      GT1BRN
+     C                     MOVE 12        GT1PRD
+     C                     MOVE '999'     GT1DCD
+     C                     MOVE S60       GT1DNO
+     C                     Z-ADDWSEQ      GT1SEQ
+     C           KGT1      CHAINRGT1                 54
+     C*
+     C                     MOVE 'A'       STSGT1
+     C                     MOVE YARTYY    YARGT1
+     C                     MOVE CMPTYY    CMPGT1
+     C                     MOVEL'00'      BRNGT1
+     C                     MOVE 12        PRDGT1
+     C                     MOVE '999'     DCDGT1
+     C                     MOVE S60       DNOGT1
+     C                     Z-ADDWSEQ      SEQGT1
+     C                     Z-ADD0         BATGT1
+     C                     MOVE *BLANKS   NARGT1
+     C                     MOVE AGPTYY    AGPGT1
+     C                     MOVE ASGTYY    ASGGT1
+     C                     MOVE ATPTYY    ATPGT1
+     C                     MOVE ARNTYY    ARNGT1
+     C                     Z-ADD051231    DDTGT1
+     C                     MOVE PFXTYY    PFXGT1
+     C*
+     C                     Z-ADD01        I       20
+     C                     Z-ADD0         YTDAMT 122
+     C           I         DOWLE12
+     C           TYY,I     ADD  YTDAMT    YTDAMT
+     C                     ADD  1         I
+     C                     END
+     C*
+     C           YTDAMT    COMP 0                      11
+     C  N11                MOVE 'D'       DCRGT1
+     C  N11                Z-ADDYTDAMT    AMTGT1
+     C   11                MOVE 'C'       DCRGT1
+     C   11                Z-SUBYTDAMT    AMTGT1
+     C*
+     C           AMTGT1    IFNE *ZEROS                     <--+
+     C  N54                UPDATRGT1                          |
+     C   54                WRITERGT1                          |
+     C                     END                             <--+
+     C*
+     C           WSEQ      COMP 99                   99  99
+     C   99      S60       ADD  1         S60
+     C   99                Z-ADD0         WSEQ
+     C*
+     C                     END
+     C*
+     C                     END
+     C           FINAL#    TAG

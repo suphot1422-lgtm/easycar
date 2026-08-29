@@ -1,0 +1,540 @@
+     H DFTNAME(FNP233)
+     F*SKFM401UP  E           K        DISK
+     FGSKFM451  IP   E           K DISK
+     FGSKFM405  IF   E           K DISK
+     F                                     RENAME(RFM4:RFM41)
+     FGSKFM406  UF   E           K DISK
+     F                                     RENAME(RFM4:RFM42)
+     FGSKTMM02  IF   E           K DISK
+     F                                     RENAME(RTMM:RTM1)
+     F*SKTMM01IF  E           K        DISK
+     FGSKTMM03  IF   E           K DISK
+     F                                     RENAME(RTMM:RTM2)
+     FGSKRM251  IF   E           K DISK
+     FGSKLYY    IF   E           K DISK
+     D**
+     D CAM             S             12  2 DIM(8)
+     D VAR             S             12  2 DIM(2)
+     D**
+     D                UDS
+     D  YEAR                   1      2
+     D  PERIOD                 3      4
+     D                 DS
+     D  TMM                    1    182  2
+     D                                     DIM(14)
+     D  A01TMM                 1     13  2
+     D  A02TMM                14     26  2
+     D  A03TMM                27     39  2
+     D  A04TMM                40     52  2
+     D  A05TMM                53     65  2
+     D  A06TMM                66     78  2
+     D  A07TMM                79     91  2
+     D  A08TMM                92    104  2
+     D  A09TMM               105    117  2
+     D  A10TMM               118    130  2
+     D  A11TMM               131    143  2
+     D  A12TMM               144    156  2
+     D  BFATMM               157    169  2
+     D  PFATMM               170    182  2
+     D                 DS
+     D  LYY                    1    182  2
+     D                                     DIM(14)
+     D  A01LYY                 1     13  2
+     D  A02LYY                14     26  2
+     D  A03LYY                27     39  2
+     D  A04LYY                40     52  2
+     D  A05LYY                53     65  2
+     D  A06LYY                66     78  2
+     D  A07LYY                79     91  2
+     D  A08LYY                92    104  2
+     D  A09LYY               105    117  2
+     D  A10LYY               118    130  2
+     D  A11LYY               131    143  2
+     D  A12LYY               144    156  2
+     D  BFALYY               157    169  2
+     D  PFALYY               170    182  2
+     D                 DS
+     D  ORGFM4                 1      8
+     D  CMPFM4                 1      2
+     D  DIVFM4                 3      3
+     D  DEPFM4                 4      6
+     D  SECFM4                 7      8
+     D  PFXFM4                 3      8
+     D                 DS
+     D  PFXTMM                 1      6
+     D  DIVTMM                 1      1
+     D  DEPTMM                 2      4
+     D  SECTMM                 5      6
+     D                 DS
+     D  ORGRM2                 1      8
+     D  RM2CMP                 1      2
+     D  RM2DIV                 3      3
+     D  RM2DEP                 4      6
+     D  RM2SEC                 7      8
+     D  RM2PFX                 3      8
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KFM1          KLIST
+     C                   KFLD                    FM1REP            2
+     C                   KFLD                    FM1RLN            3 0
+     C     KFM2          KLIST
+     C                   KFLD                    FM2REP            2
+     C                   KFLD                    FM2RLN            3 0
+     C     KRM2          KLIST
+     C                   KFLD                    RM2REP            2
+     C                   KFLD                    RM2RLN            3 0
+     C                   KFLD                    RM2RNO            3 0
+     C     KTM1          KLIST
+     C                   KFLD                    TM1YAR            2 0
+     C                   KFLD                    TM1CMP            2
+     C                   KFLD                    TM1PFX            6
+     C                   KFLD                    TM1AGP            1
+     C                   KFLD                    TM1ASG            1
+     C                   KFLD                    TM1ATP            2
+     C                   KFLD                    TM1ARN            3
+     C     KTM2          KLIST
+     C                   KFLD                    TM2AGP            1
+     C                   KFLD                    TM2ASG            1
+     C                   KFLD                    TM2ATP            2
+     C                   KFLD                    TM2ARN            3
+     C                   KFLD                    TM2YAR            2 0
+     C                   KFLD                    TM2CMP            2
+     C                   KFLD                    TM2PFX            6
+     C     KLYY          KLIST
+     C                   KFLD                    LYYYAR            2 0
+     C                   KFLD                    LYYCMP            2
+     C                   KFLD                    LYYAGP            1
+     C                   KFLD                    LYYASG            1
+     C                   KFLD                    LYYATP            2
+     C                   KFLD                    LYYARN            3
+     C                   KFLD                    LYYPFX            6
+     C*
+     C                   MOVE      RCDFM4        RCD               2
+     C                   Z-ADD     RLNFM4        RLN               3 0
+     C                   MOVE      CPYFM4        CPY               2
+     C                   Z-ADD     REFFM4        REF               3 0
+     C*
+     C  N90'1'           IFEQ      '1'
+     C                   MOVE      PERIOD        I                 2 0
+     C     I             COMP      2                                  828081
+     C   80              Z-ADD     14            M                 2 0
+     C   80              Z-ADD     13            N                 2 0
+     C*
+     C   81              Z-ADD     13            M
+     C   81              Z-ADD     1             N
+     C*
+     C   82I             SUB       2             M
+     C   82I             SUB       1             N
+     C*
+     C                   SETON                                        90
+     C                   END
+     C***
+     C     REF           COMP      *ZEROS                             7171
+     C*
+     C                   MOVE      RCDFM4        RM2REP
+     C                   Z-ADD     RLNFM4        RM2RLN
+     C                   Z-ADD     0             RM2RNO
+     C     KRM2          SETLL     RRM2
+     C*
+     C     LOOP          TAG
+     C                   SETOFF                                       70
+     C                   READ      RRM2                                   70
+     C   70              GOTO      END10
+     C     RCDFM4        COMP      REPRM2                                 70
+     C   70RLNFM4        COMP      RLNRM2                                 70
+     C  N70              GOTO      END10
+     C*
+     C     ACTRM2        COMP      'A'                                    51
+     C     ACTRM2        COMP      'S'                                    52
+     C     ACTRM2        COMP      'M'                                    53
+     C     ACTRM2        COMP      'D'                                    54
+     C  N51
+     CANN52
+     CANN53
+     CANN54              GOTO      LOOP
+     C*
+     C     VALRM2        COMP      'B'                                    55
+     C     VALRM2        COMP      'C'                                    56
+     C     VALRM2        COMP      'Y'                                    57
+     C     VALRM2        COMP      'L'                                    58
+     C     VALRM2        COMP      'P'                                    59
+     C     VALRM2        COMP      'F'                                    60
+     C  N55
+     CANN56
+     CANN57
+     CANN58
+     CANN59
+     CANN60              GOTO      LOOP
+     C*
+     C                   MOVE      TOCRM2        T                 1 0
+     C*
+     C                   Z-ADD     0             CAMT             12 2
+     C                   Z-ADD     0             LAMT             12 2
+     C                   Z-ADD     0             LYRS             12 2
+     C*
+     C     ORGRM2        COMP      *BLANK                                 36
+     C     SECFM4        COMP      *BLANK                                 33
+     C     RM2SEC        COMP      *BLANK                                 43
+     C*
+     C   36
+     CANN33              EXSR      TRNF10
+     C   36
+     CAN 33              EXSR      TRNF20
+     C  N36
+     CANN43              EXSR      TRNF30
+     C  N36
+     CAN 43              EXSR      TRNF40
+     C**
+     C     T             IFEQ      1
+     C   51CAM(T)        ADD       CAMT          CAM(T)
+     C   52CAM(T)        SUB       CAMT          CAM(T)
+     C   53CAM(T)        MULT      CAMT          CAM(T)
+     C   54CAMT          COMP      0                                      50
+     C   54
+     CANN50CAM(T)        DIV       CAMT          CAM(T)
+     C*
+     C   51CAM(3)        ADD       LAMT          CAM(3)
+     C   52CAM(3)        SUB       LAMT          CAM(3)
+     C   53CAM(3)        MULT      LAMT          CAM(3)
+     C   54LAMT          COMP      0                                      50
+     C   54
+     CANN50CAM(3)        DIV       LAMT          CAM(3)
+     C                   END
+     C**
+     C     T             IFEQ      2
+     C   51CAM(T)        ADD       CAMT          CAM(T)
+     C   52CAM(T)        SUB       CAMT          CAM(T)
+     C   53CAM(T)        MULT      CAMT          CAM(T)
+     C   54CAMT          COMP      0                                      50
+     C   54
+     CANN50CAM(T)        DIV       CAMT          CAM(T)
+     C*
+     C   51CAM(4)        ADD       LYRS          CAM(4)
+     C   52CAM(4)        SUB       LYRS          CAM(4)
+     C   53CAM(4)        MULT      LYRS          CAM(4)
+     C   54LYRS          COMP      0                                      50
+     C   54
+     CANN50CAM(4)        DIV       LYRS          CAM(4)
+     C                   END
+     C**
+     C                   GOTO      LOOP
+     C**
+     C     END10         TAG
+     C**
+     C   71              EXSR      CALREF
+     C**
+     C                   MOVE      RCD           FM2REP
+     C                   Z-ADD     RLN           FM2RLN
+     C                   SETOFF                                       99
+     C     KFM2          CHAIN     RFM42                              9999
+     C**
+     C     CAM(1)        SUB       CAM(3)        VAR(1)
+     C                   Z-ADD     CAM(1)        CATFM4
+     C                   Z-ADD     CAM(3)        LATFM4
+     C                   Z-ADD     VAR(1)        CVAFM4
+     C*
+     C     CAM(2)        SUB       CAM(4)        VAR(2)
+     C                   Z-ADD     CAM(2)        YATFM4
+     C                   Z-ADD     CAM(4)        LYAFM4
+     C                   Z-ADD     VAR(2)        YVAFM4
+     C**
+     C  N99              UPDATE    RFM42
+     C**
+     C                   Z-ADD     0             CAM
+     C                   Z-ADD     0             VAR
+     C************
+     C*  TRNF10  *         TRANSFER VALUES FROM GSKTMM TO GSKFMM (FORMUAL-1)
+     C************
+     C     TRNF10        BEGSR
+     C                   MOVE      YARFM4        TM1YAR
+     C                   MOVE      CMPFM4        TM1CMP
+     C                   MOVE      PFXFM4        TM1PFX
+     C                   MOVE      SAGRM2        TM1AGP
+     C                   MOVE      SASRM2        TM1ASG
+     C                   MOVE      SATRM2        TM1ATP
+     C                   MOVE      SARRM2        TM1ARN
+     C     KTM1          SETLL     RTM1
+     C*
+     C     LOOP1         TAG
+     C                   SETOFF                                       70
+     C                   READ      RTM1                                   70
+     C   70              GOTO      END1
+     C     YARTMM        COMP      YARFM4                             7070
+     C  N70CMPTMM        COMP      CMPFM4                             7070
+     C  N70PFXTMM        COMP      PFXFM4                             7070
+     C   70              GOTO      END1
+     C*
+     C     SACRM2        COMP      EACRM2                                 35
+     C   35ACCTMM        COMP      SACRM2                             50
+     C  N35ACCTMM        COMP      EACRM2                             50  40
+     C   50              GOTO      END1
+     C*
+     C                   EXSR      CALACT
+     C     CAMT          ADD       TAMT          CAMT
+     C*
+     C                   EXSR      CALLST
+     C     LAMT          ADD       TAMT          LAMT
+     C*
+     C                   EXSR      CALAST
+     C     LYRS          ADD       TAMT          LYRS
+     C  N40              GOTO      LOOP1
+     C     END1          TAG
+     C                   ENDSR
+     C************
+     C*  TRNF20  *         TRANSFER VALUES FROM GSKTMM TO GSKFMM (FORMUAL-1)
+     C************
+     C     TRNF20        BEGSR
+     C     DIVFM4        COMP      *BLANK                                 31
+     C     DEPFM4        COMP      *BLANK                                 32
+     C     SECFM4        COMP      *BLANK                                 33
+     C                   MOVE      SAGRM2        TM2AGP
+     C                   MOVE      SASRM2        TM2ASG
+     C                   MOVE      SATRM2        TM2ATP
+     C                   MOVE      SARRM2        TM2ARN
+     C                   MOVE      YARFM4        TM2YAR
+     C                   MOVE      CMPFM4        TM2CMP
+     C                   MOVE      PFXFM4        TM2PFX
+     C     KTM2          SETLL     RTM2
+     C*
+     C     LOOP2         TAG
+     C                   SETOFF                                       7050
+     C                   READ      RTM2                                   70
+     C   70              GOTO      END2
+     C*
+     C     YARTMM        COMP      YARFM4                             7070
+     C   70              GOTO      LOOP2
+     C*
+     C     CMPFM4        IFNE      *BLANKS
+     C     CMPTMM        COMP      CMPFM4                             7070
+     C   70              GOTO      LOOP2
+     C                   END
+     C*
+     C  N31DIVTMM        COMP      DIVFM4                             5050
+     C  N32
+     CANN50DEPTMM        COMP      DEPFM4                             5050
+     C  N33
+     CANN50SECTMM        COMP      SECFM4                             5050
+     C   50              GOTO      LOOP2
+     C*
+     C     SACRM2        COMP      EACRM2                                 35
+     C   35ACCTMM        COMP      SACRM2                             50
+     C  N35ACCTMM        COMP      EACRM2                             50
+     C   50              GOTO      END2
+     C*
+     C                   EXSR      CALACT
+     C     CAMT          ADD       TAMT          CAMT
+     C*
+     C                   EXSR      CALLST
+     C     LAMT          ADD       TAMT          LAMT
+     C*
+     C                   EXSR      CALAST
+     C     LYRS          ADD       TAMT          LYRS
+     C                   GOTO      LOOP2
+     C     END2          TAG
+     C                   ENDSR
+     C************
+     C*  TRNF30  *         TRANSFER VALUES FROM GSKTMM TO GSKFMM (FORMUAL-1)
+     C************
+     C     TRNF30        BEGSR
+     C                   MOVE      YARFM4        TM1YAR
+     C                   MOVEL     ORGRM2        TM1CMP
+     C                   MOVE      ORGRM2        TM1PFX
+     C                   MOVE      SAGRM2        TM1AGP
+     C                   MOVE      SASRM2        TM1ASG
+     C                   MOVE      SATRM2        TM1ATP
+     C                   MOVE      SARRM2        TM1ARN
+     C     KTM1          SETLL     RTM1
+     C*
+     C     LOOP3         TAG
+     C                   SETOFF                                       7050
+     C                   READ      RTM1                                   70
+     C   70              GOTO      END3
+     C     YARTMM        COMP      TM1YAR                             7070
+     C  N70CMPTMM        COMP      TM1CMP                             7070
+     C  N70PFXTMM        COMP      TM1PFX                             7070
+     C   70              GOTO      END3
+     C*
+     C     SACRM2        COMP      EACRM2                                 35
+     C   35ACCTMM        COMP      SACRM2                             50
+     C  N35ACCTMM        COMP      EACRM2                             50
+     C   50              GOTO      END3
+     C*
+     C                   EXSR      CALACT
+     C     CAMT          ADD       TAMT          CAMT
+     C*
+     C                   EXSR      CALLST
+     C     LAMT          ADD       TAMT          LAMT
+     C*
+     C                   EXSR      CALAST
+     C     LYRS          ADD       TAMT          LYRS
+     C                   GOTO      LOOP3
+     C     END3          TAG
+     C                   ENDSR
+     C************
+     C*  TRNF40  *         TRANSFER VALUES FROM GSKTMM TO GSKFMM (FORMUAL-1)
+     C************
+     C     TRNF40        BEGSR
+     C     RM2DIV        COMP      *BLANK                                 41
+     C     RM2DEP        COMP      *BLANK                                 42
+     C     RM2SEC        COMP      *BLANK                                 43
+     C                   MOVE      SAGRM2        TM2AGP
+     C                   MOVE      SASRM2        TM2ASG
+     C                   MOVE      SATRM2        TM2ATP
+     C                   MOVE      SARRM2        TM2ARN
+     C                   MOVE      YARFM4        TM2YAR
+     C                   MOVE      RM2CMP        TM2CMP
+     C                   MOVE      RM2PFX        TM2PFX
+     C     KTM2          SETLL     RTM2
+     C*
+     C     LOOP4         TAG
+     C                   SETOFF                                       7050
+     C                   READ      RTM2                                   70
+     C   70              GOTO      END4
+     C*
+     C     YARTMM        COMP      YARFM4                             7070
+     C   70              GOTO      LOOP4
+     C*
+     C     CMPFM4        IFNE      *BLANKS
+     C     CMPTMM        COMP      CMPFM4                             7070
+     C   70              GOTO      LOOP4
+     C                   END
+     C*
+     C  N41DIVTMM        COMP      RM2DIV                             5050
+     C  N42
+     CANN50DEPTMM        COMP      RM2DEP                             5050
+     C  N43
+     CANN50SECTMM        COMP      RM2SEC                             5050
+     C   50              GOTO      LOOP4
+     C*
+     C     SACRM2        COMP      EACRM2                                 35
+     C   35ACCTMM        COMP      SACRM2                             50
+     C  N35ACCTMM        COMP      EACRM2                             50
+     C   50              GOTO      END4
+     C*
+     C                   EXSR      CALACT
+     C     CAMT          ADD       TAMT          CAMT
+     C*
+     C                   EXSR      CALLST
+     C     LAMT          ADD       TAMT          LAMT
+     C*
+     C                   EXSR      CALAST
+     C     LYRS          ADD       TAMT          LYRS
+     C                   GOTO      LOOP4
+     C     END4          TAG
+     C                   ENDSR
+     C************
+     C*  CALACT  *         CALCULATE FINANCIAL REPORT AMOUNT TO WORK FILE
+     C************
+     C     CALACT        BEGSR
+     C*
+     C                   Z-ADD     0             TAMT             13 2
+     C**
+     C     STTTMM        IFEQ      'B'
+     C   55              Z-ADD     TMM(13)       TAMT
+     C   56TMM(I)        SUB       TMM(N)        TAMT
+     C   57              Z-ADD     TMM(I)        TAMT
+     C   58              Z-ADD     TMM(N)        TAMT
+     C   59              Z-ADD     TMM(M)        TAMT
+     C   60              Z-ADD     TMM(1)        TAMT
+     C*
+     C                   ELSE
+     C*
+     C   55              Z-ADD     TMM(13)       TAMT
+     C   56              Z-ADD     TMM(I)        TAMT
+     C   57'1'           IFEQ      '1'
+     C                   Z-ADD     1             J                 2 0
+     C     J             DOWLE     I
+     C     TMM(J)        ADD       TAMT          TAMT
+     C     J             ADD       1             J
+     C                   END
+     C                   END
+     C   58              Z-ADD     TMM(N)        TAMT
+     C   59              Z-ADD     TMM(M)        TAMT
+     C   60              Z-ADD     TMM(1)        TAMT
+     C                   END
+     C**
+     C                   ENDSR
+     C************
+     C*  CALLST  *         CALCULATE FINANCIAL REPORT LAST PERIOD
+     C************
+     C     CALLST        BEGSR
+     C*
+     C                   Z-ADD     0             TAMT
+     C**
+     C     STTTMM        IFEQ      'B'
+     C   56TMM(N)        SUB       TMM(M)        TAMT
+     C   57              Z-ADD     TMM(N)        TAMT
+     C*
+     C                   ELSE
+     C*
+     C   56              Z-ADD     TMM(N)        TAMT
+     C   57'1'           IFEQ      '1'
+     C     N             IFEQ      13
+     C                   Z-ADD     TMM(N)        TAMT
+     C                   ELSE
+     C                   Z-ADD     1             J
+     C     J             DOWLE     N
+     C     TMM(J)        ADD       TAMT          TAMT
+     C     J             ADD       1             J
+     C                   END
+     C                   END
+     C                   END
+     C                   END
+     C**
+     C                   ENDSR
+     C************
+     C*  CALAST  *         CALCULATE FINANCIAL REPORT LAST YEAR AMOUNT
+     C************
+     C     CALAST        BEGSR
+     C*
+     C                   Z-ADD     0             TAMT
+     C*
+     C                   MOVE      YARFM4        LYYYAR
+     C                   MOVE      CMPFM4        LYYCMP
+     C                   MOVE      SAGRM2        LYYAGP
+     C                   MOVE      SASRM2        LYYASG
+     C                   MOVE      SATRM2        LYYATP
+     C                   MOVE      SARRM2        LYYARN
+     C                   MOVE      PFXFM4        LYYPFX
+     C                   SETOFF                                       71
+     C     KLYY          CHAIN     RLYY                               7171
+     C**
+     C  N71STTTMM        IFEQ      'B'
+     C   55              Z-ADD     LYY(13)       TAMT
+     C   56LYY(I)        SUB       LYY(N)        TAMT
+     C   57              Z-ADD     LYY(I)        TAMT
+     C   58              Z-ADD     LYY(N)        TAMT
+     C   59              Z-ADD     LYY(M)        TAMT
+     C   60              Z-ADD     LYY(1)        TAMT
+     C*
+     C                   ELSE
+     C*
+     C   55              Z-ADD     LYY(13)       TAMT
+     C   56              Z-ADD     LYY(I)        TAMT
+     C   57'1'           IFEQ      '1'
+     C                   Z-ADD     1             J                 2 0
+     C     J             DOWLE     I
+     C     LYY(J)        ADD       TAMT          TAMT
+     C     J             ADD       1             J
+     C                   END
+     C                   END
+     C   58              Z-ADD     LYY(N)        TAMT
+     C   59              Z-ADD     LYY(M)        TAMT
+     C   60              Z-ADD     LYY(1)        TAMT
+     C                   END
+     C**
+     C                   ENDSR
+     C************
+     C*  CALREF  *         CALCULATE FINANCIAL REPORT REFERENCE
+     C************
+     C     CALREF        BEGSR
+     C                   MOVE      CPY           FM1REP
+     C                   Z-ADD     REF           FM1RLN
+     C                   SETOFF                                       99
+     C     KFM1          CHAIN     RFM41                              9999
+     C  N99              Z-ADD     CATFM4        CAM(1)
+     C  N99              Z-ADD     LATFM4        CAM(3)
+     C  N99              Z-ADD     YATFM4        CAM(2)
+     C  N99              Z-ADD     LYAFM4        CAM(4)
+     C                   ENDSR

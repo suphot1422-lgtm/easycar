@@ -1,0 +1,33 @@
+     H DFTNAME(KBP110)
+     FBIKKB3    UP   E           K DISK
+     FBIKOM374  IF   E           K DISK
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C     YARKB3        IFGE      07
+     C     PRDKB3        ANDGE     10
+     C     CMPKB3        ANDEQ     '99'
+     C     KOM3          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KLC              14
+     C                   KFLD                    KPRD             20
+     C                   KFLD                    KCOL              4
+     C                   MOVE      *BLANKS       KLC
+     C                   MOVE      *BLANKS       KPRD
+     C                   MOVE      *BLANKS       KCOL
+     C                   Z-ADD     YARKB3        KYAR
+     C                   MOVE      CMPKB3        KCMP
+     C                   MOVEL     '501'         KDCD
+     C                   MOVEL     LCKB3         KLC
+     C                   MOVEL     ITNKB3        KPRD
+     C                   MOVEL     COLKB3        KCOL
+     C     KOM3          CHAIN     ROM3                               56
+     C     *IN56         IFEQ      '0'
+     C                   MOVEL     SEROM3        SERKB3
+     C                   MOVEL     STYOM3        STYKB3
+     C                   UPDATE    RKB3
+     C                   END
+     C                   END
+     C*************************************************************

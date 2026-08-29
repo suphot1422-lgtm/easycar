@@ -1,0 +1,83 @@
+     H                                                                    TEST9
+     FBIKRT4  IP  E           K        DISK
+     FBIKCM151IF  E           K        DISK
+     FBIKAM1  UF  E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           DCDRT4    IFEQ '176'
+     C           NOTRT4    ANDNE*BLANKS
+     C           KAM1      KLIST
+     C                     KFLD           KYARA1  20
+     C                     KFLD           KCMPA1  2
+     C                     KFLD           KBRNA1  2
+     C                     KFLD           KDCDA1  3
+     C                     KFLD           KORDA1 30
+     C                     KFLD           KSEQA1  30
+     C           KCM1      KLIST
+     C                     KFLD           KCUS    7
+     C*
+     C                     Z-ADDYARRT4    KYARA1
+     C                     MOVE CMPRT4    KCMPA1
+     C                     MOVE BRNRT4    KBRNA1
+     C                     MOVE '175'     KDCDA1
+     C                     MOVEL*BLANKS   KORDA1
+     C                     MOVELDNORT4    KORDA1
+     C                     Z-ADD2         KSEQA1
+     C           KAM1      CHAINRAM1                 51
+     C                     MOVE 'A'       STSAM1
+     C                     Z-ADDYARRT4    YARAM1
+     C                     MOVE CMPRT4    CMPAM1
+     C                     MOVE BRNRT4    BRNAM1
+     C                     MOVELCNORT4    CNOAM1
+     C                     Z-ADDIDTRT4    IDTAM1
+     C                     MOVE '175'     DCDAM1
+     C                     MOVEL*BLANKS   DNOAM1
+     C                     MOVELDNORT4    DNOAM1
+     C                     Z-ADD2         SEQAM1
+     C                     MOVE DEPRT4    DEPAM1
+     C                     MOVE 'Y'       PRTAM1
+     C                     MOVE 'U'       PRCAM1
+     C                     MOVE 'P'       CQPAM1
+     C                     MOVE 'E'       CQSAM1
+     C                     MOVE 'D'       ATPAM1
+     C                     MOVELCYTRT4    CYTAM1
+     C                     Z-ADDCYRRT4    CYRAM1
+     C                     Z-ADDCATRT4    ACYAM1
+     C                     Z-ADDCATRT4    BCYAM1
+     C                     Z-ADDAMTRT4    AMTAM1
+     C                     Z-ADDAMTRT4    BALAM1    H
+     C*
+     C** Chain Customer In BIKCM1 File For Update or Write BikAM1 File **
+     C*
+     C                     MOVE *BLANKS   KCUS
+     C                     MOVELCNOAM1    KCUS
+     C           KCM1      CHAINRCM1                 40
+     C           *IN40     IFEQ '0'                        <----+
+     C                     MOVELREGCM1    REGAM1                |
+     C                     MOVELARECM1    AREAM1                |
+     C                     MOVELSUBCM1    SUBAM1                |
+     C                     MOVELAMPCM1    AMPAM1                |
+     C                     MOVELCTPCM1    CTPAM1                |
+     C                     ENDIF                           <----+
+     C                     MOVEL*BLANKS   DTLAM1
+     C                     MOVEL*BLANKS   BILAM1
+     C                     MOVEL*BLANKS   SHPAM1
+     C                     Z-ADDIDTRT4    SDTAM1
+     C                     Z-ADD*ZEROS    CRTAM1
+     C                     Z-ADDDDTRT4    CDTAM1
+     C                     MOVELBAKRT4    BNKAM1
+     C                     MOVELNOTRT4    NTEAM1
+     C                     MOVELPINRT4    PAYAM1
+     C                     MOVELNTYRT4    NTYAM1
+     C                     Z-ADDIDTRT4    CPDAM1
+     C                     MOVE 'Y'       FLGAM1
+     C                     MOVE RDNRT4    ORDAM1
+     C                     Z-ADDDDTRT4    DDTAM1
+     C                     MOVEL*BLANKS   INVAM1
+     C                     MOVEL'1'       ITPAM1
+     C                     MOVEL'CHQ'     ABBAM1
+     C                     MOVEL*BLANKS   SERAM1
+     C  N51                UPDATRAM1
+     C   51                WRITERAM1
+     C                     END

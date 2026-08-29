@@ -1,0 +1,51 @@
+     H            Y                                                       TEST3
+     FBIKPV255UP  E           K        DISK
+     FBIKRT2  IF  E           K        DISK
+     C*
+     C           DCDPV2    IFEQ '401'
+     C           WTHPV2    ANDEQ'R'
+     C           AMTPV2    ANDEQ*ZEROS
+     C                     Z-ADD*ZEROS    RT2AMT 112
+     C           KRT2      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@   60
+     C                     KFLD           KSEQ@   40
+     C                     Z-ADDYARPV2    KYAR@
+     C                     MOVELCMPPV2    KCMP@
+     C                     MOVELBRNPV2    KBRN@
+     C                     MOVEL'171'     KDCD@
+     C                     Z-ADDDNOPV2    KDNO@
+     C                     Z-ADD*ZEROS    KSEQ@
+     C           KRT2      SETLLRRT2                 51
+     C           *IN51     IFEQ '1'                        <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           RHDRT2    TAG
+     C                     READ RRT2                     70
+     C           *IN70     IFEQ '1'                        <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           YARRT2    IFNE YARPV2                     <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           CMPRT2    IFNE CMPPV2                     <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           BRNRT2    IFNE BRNPV2                     <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           DCDRT2    IFNE '171'                      <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C           DNORT2    IFNE DNOPV2                     <--+
+     C                     GOTO EHDRT2                        |
+     C                     ENDIF                           <--+
+     C                     ADD  AMTRT2    RT2AMT
+     C                     GOTO RHDRT2
+     C           EHDRT2    TAG
+     C                     Z-ADDRT2AMT    AMTPV2
+     C                     UPDATRPV2
+     C                     END

@@ -1,0 +1,252 @@
+     H DFTNAME(APR450)
+     F*****************************************************************
+     F*       Program Name   -  APR450                                *
+     F*                         ฮๅฬฉๅยส.ฉ.ป.3
+     F*                         JARUNEE   S.
+     F*****************************************************************
+     FPV253     IP   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FWRKWTH    UF A E           K DISK
+     FAPR450PT  O    E             PRINTER OFLIND(*IN81)
+     D MON             S              2  0 DIM(12) CTDATA PERRCD(1)
+     D MON1            S             10    DIM(12) ALT(MON)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  CMP#                   1      2
+     D  BRN#                   3      4
+     D  DEP#                  17     18
+     D  SEL#                  19     19
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     IRPV2          01
+     I                                          BRNPV2        L5
+     I                                          IDTPV2        L4
+     I                                          VNOPV2        L3
+     I                                          TPIPV2        L2
+     I                                          VPCPV2        L1
+     I*CM/BN
+     C     KRT3          KLIST
+     C                   KFLD                    YARPV2            2 0
+     C                   KFLD                    CMPPV2            2
+     C                   KFLD                    BRNPV2            2
+     C                   KFLD                    DCD               3
+     C                   KFLD                    RSDPV2            6 0
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KID@              2
+     C                   KFLD                    KNO@              5
+     C     KWTH          KLIST
+     C                   KFLD                    KYARWT            2 0
+     C                   KFLD                    KMONWT            2 0
+     C                   KFLD                    KCMPWT            2
+     C                   KFLD                    KBRNWT            2
+     C                   KFLD                    KTYPWT            2
+     C                   KFLD                    KSEQWT            7 0
+     C*          KRT9      KLIST
+     C*                    KFLD           KYAR9   20
+     C*                    KFLD           KCMP9   2
+     C*                    KFLD           KBRN9   2
+     C*                    KFLD           KVNO9   5
+     C*                    KFLD           KDCD9   3
+     C*                    KFLD           KDNO9   60
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     CMP#          IFNE      *BLANKS
+     C     CMP#          ANDNE     CMPPV2
+     C                   GOTO      EXT
+     C                   END
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     BRNPV2
+     C                   GOTO      EXT
+     C                   END
+     C*          DEP#      IFNE *BLANKS
+     C*          DEP#      ANDNEDEPPV2
+     C*                    GOTO EXT
+     C*                    END
+     C*
+     C                   MOVEL     IDTPV2        YYMM              4 0
+     C                   MOVEL     YYMM          YY2               2 0
+     C                   MOVE      YYMM          MM2               2 0
+     C*
+     C     *INL5         IFEQ      '1'
+     C                   EXSR      CLRWTH
+     C                   ENDIF
+     C*
+     C     *IN60         IFEQ      '0'
+     C     *IN81         OREQ      '1'
+     C                   Z-ADD     MM2           X                 2 0
+     C     X             LOOKUP    MON                                    10
+     C   10              MOVE      MON1(X)       MONNM
+     C                   WRITE     HDT1
+     C                   SETOFF                                       81
+     C                   MOVE      '1'           *IN60
+     C                   Z-ADD     *ZEROS        CON               2 0
+     C                   ENDIF
+     C*
+     C                   EXSR      BRKL2
+     C**
+     C     EXT           TAG
+     C**
+     CLR 99              WRITE     TTL
+     C************
+     C*  BRKL2   *
+     C************
+     C     BRKL2         BEGSR
+     C                   MOVEL     *BLANKS       WKTNM            50
+     C                   MOVEL     *BLANKS       TNMVN
+     C                   MOVEL     *BLANKS       TAXNO
+     C                   Z-ADD     *ZEROS        DDTDMY
+     C                   MOVEL     *BLANKS       TYP
+     C                   Z-ADD     *ZEROS        AMT1
+     C                   Z-ADD     *ZEROS        V3P
+     C                   MOVEL     *BLANKS       AD1
+     C                   MOVEL     *BLANKS       AD2
+     C**
+     C                   ADD       1             NO                3 0
+     C                   MOVEL     TNMPV2        WKTNM
+     C                   MOVEL     TNMPV2        TNMVN
+     C                   MOVEL     TAXPV2        TAXNO
+     C                   Z-ADD     IDTPV2        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           DDTDMY
+     C*
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      *BLANKS       KNO@
+     C                   MOVE      'PT'          KID@
+     C                   MOVEL     TPIPV2        KNO@
+     C     KCDE          CHAIN     RCDE                               53
+     C  N53              MOVEL     TNMCDE        TYP
+     C*
+     C                   Z-ADD     AMTPV2        AMT1
+     C                   Z-ADD     VAMPV2        V3P
+     C                   Z-ADD     VPCPV2        PCT
+     C                   MOVEL     '1'           COND
+     C                   MOVEL     TA1PV2        AD1
+     C                   MOVEL     TA2PV2        AD2
+     C**
+     C                   WRITE     DET
+     C                   ADD       1             WNUM              7 0
+     C                   EXSR      ADDWTH
+     C**
+     C                   SETON                                        99
+     C                   ADD       4             CON
+     C                   ADD       AMT1          TAMT
+     C                   ADD       V3P           TV3P
+     C                   Z-ADD     *ZEROS        V3P
+     C                   Z-ADD     *ZEROS        AMT1
+     C     CON           IFGE      44
+     C                   SETON                                        81
+     C                   WRITE     TTL
+     C                   SETOFF                                       99
+     C                   Z-ADD     *ZEROS        CON
+     C                   Z-ADD     *ZEROS        TAMT
+     C                   Z-ADD     *ZEROS        TV3P
+     C                   END
+     C     EDSB1         ENDSR
+     C**********
+     C* CLRWTH * UPDATE BIKOM3-FILE
+     C**********
+     C     CLRWTH        BEGSR
+     C*
+     C     SEL#          IFEQ      '1'
+     C                   MOVEL     '03'          WRKTYP            2
+     C                   END
+     C     SEL#          IFEQ      '2'
+     C                   MOVEL     '53'          WRKTYP
+     C                   END
+     C     SEL#          IFEQ      '3'
+     C                   MOVEL     '01'          WRKTYP
+     C                   END
+     C     SEL#          IFEQ      '4'
+     C                   MOVEL     '02'          WRKTYP
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        KYARWT
+     C                   Z-ADD     *ZEROS        KMONWT
+     C                   MOVEL     *BLANKS       KCMPWT
+     C                   MOVEL     *BLANKS       KBRNWT
+     C                   MOVEL     *BLANKS       KTYPWT
+     C                   Z-ADD     *ZEROS        KSEQWT
+     C                   SETOFF                                       3270
+     C     KWTH          SETLL     RWTH
+     C     *IN32         DOWEQ     '0'
+     C     RD#01         TAG
+     C                   READ      RWTH                                   70
+     C   70              SETON                                        32
+     C   70              GOTO      ED#01
+     C     WTHBRN        IFEQ      BRNPV2
+     C     WTHTYP        ANDEQ     WRKTYP
+     C                   DELETE    RWTH
+     C                   ELSE
+     C                   GOTO      RD#01
+     C                   END
+     C                   END
+     C     ED#01         TAG
+     C                   ENDSR
+     C**********
+     C* ADDWTH * UPDATE BIKOM3-FILE
+     C**********
+     C     ADDWTH        BEGSR
+     C                   Z-ADD     YY2           KYARWT
+     C                   Z-ADD     MM2           KMONWT
+     C                   MOVEL     CMPPV2        KCMPWT
+     C                   MOVEL     BRNPV2        KBRNWT
+     C     SEL#          IFEQ      '1'
+     C                   MOVEL     '03'          KTYPWT
+     C                   ELSE
+     C                   MOVEL     '53'          KTYPWT
+     C                   END
+     C                   Z-ADD     WNUM          KSEQWT
+     C     KWTH          CHAIN     RWTH                               5959
+     C                   MOVE      'A'           WTHSTS
+     C                   Z-ADD     YY2           WTHYAR
+     C                   Z-ADD     MM2           WTHMON
+     C                   MOVEL     CMPPV2        WTHCMP
+     C                   MOVEL     BRNPV2        WTHBRN
+     C     SEL#          IFEQ      '1'
+     C                   MOVEL     '03'          WTHTYP
+     C                   ELSE
+     C                   MOVEL     '53'          WTHTYP
+     C                   END
+     C                   Z-ADD     WNUM          WTHSEQ
+     C                   MOVEL     WKTNM         WTHENM
+     C                   MOVEL     AD1           WTHAD1
+     C                   MOVEL     AD2           WTHAD2
+     C                   MOVEL     TAXNO         WTHTAX
+     C                   Z-ADD     DDTDMY        WTHPDT
+     C                   MOVEL     TYP           WTHPTY
+     C                   Z-ADD     PCT           WTHRAT
+     C                   Z-ADD     AMT1          WTHAMT
+     C                   Z-ADD     V3P           WTHDED
+     C                   MOVEL     COND          WTHCON
+     C   59              WRITE     RWTH
+     C  N59              UPDATE    RWTH
+     C*
+     C                   ENDSR
+     C******************************************************
+**
+01หกฮๅฅห
+02ก์หสๅศไยม�
+03ห้ยๅฅห
+04๏หีๅฬย
+05ศฯีสๅฅห
+06ห็ฟ์ยๅฬย
+07กฮกดๅฅห
+08ึ็ฉืๅฅห
+09กไยฬๅฬย
+10ผ์ะๅฅห
+11ศฯำซ็กๅฬย
+12มไยาๅฅห

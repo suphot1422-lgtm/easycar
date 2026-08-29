@@ -1,0 +1,63 @@
+     A*%%TS  SD  19961125  124207  QSECOFR     REL-V2R3M0  5738-PW1
+     A*  90/11/28  16:53:24    SUPHOT      REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/11/28  16:53:24    SUPHOT      REL-R02M00  5728-PW1
+     A          R SCRDA1
+     A*%%TS  SD  19961125  124207  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  7 15'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 15 23'Report'
+     A                                 15 30'type'
+     A            REPORT         1A  B 15 51VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 58'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 16 58'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 17 58'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 13 23'For  The Period Of'
+     A            PERIOD         2A  B 13 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                  1 74'FNR220F'
+     A                                  1 17' Listing Trial Balance From Reclas-
+     A                                      sified Master '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing Trial Balance From Recla-
+     A                                      ssified Master'
+     A                                 18 23'Select'
+     A            OPTION         1A  B 18 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 58'( 1 - Detail Report )'
+     A                                      DSPATR(HI)
+     A                                 19 58'( 2 - Summary Report )'
+     A                                      DSPATR(HI)
+     A                                 20 58'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 11 23'For  The Year'
+     A            YEAR           2A  B 11 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 22'For'
+     A                                  7 26'The'
+     A                                  7 30'Company'
+     A                                  7 38'Code'
+     A                                  9 23'Prefix'
+     A                                  9 30'Code'
+     A            PFX#           6   B  9 46DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            COMP           2   B  7 50DSPATR(CS)
+     A                                      DSPATR(UL)

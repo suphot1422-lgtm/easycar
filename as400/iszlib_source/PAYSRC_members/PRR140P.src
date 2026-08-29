@@ -1,0 +1,68 @@
+     A*  LINE PER PAGE 88, SIZE 132(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R PHDR
+     A                                      SKIPB(2)
+     A                                     1'System       - PRR140'
+     A                                    38'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    80'Page'
+     A                                    95PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    40'กๅฮฤฮไรฤฮ์ฉกใ๒ยกๅฮภๆฉๅย'
+     A                                    80'Proc.Date'
+     A                                    91DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    80'Time'
+     A                                    91TIME
+     A                                      SPACEA(1)
+     A                                    36'<--Work Days-->'
+     A                                    53'Start'
+     A                                    63'End'
+     A                                    70'Start'
+     A                                    76'End'
+     A                                    83'Update'
+     A                                    92'Update'
+     A                                      SPACEA(1)
+     A                                     1'ฮืไึ'
+     A                                    13'ฎ๋๘ู'
+     A                                    36'ซ ู ศ ศฯ ำ ึ ูๅ'
+     A                                    54'Date'
+     A                                    63'Date'
+     A                                    70'Time'
+     A                                    76'Time'
+     A                                    84'Date'
+     A                                    93'Time'
+     A                                      SPACEA(1)
+     A            UND           98A  O     1
+     A                                      SPACEA(1)
+     A          R PDET1
+     A*           TNM1@         30   O     5
+     A*                                     SPACEA(1)
+     A*           TNM2@         30   O     5
+     A*                                     SPACEA(1)
+     A            CDE@           3   O     1
+     A            TNM3@         30   O     5
+     A            WK1@           1   O    36
+     A            WK2@           1A  O    38
+     A            WK3@           1A  O    40
+     A            WK4@           1A  O    42
+     A            WK5@           1A  O    45
+     A            WK6@           1A  O    47
+     A            WK7@           1A  O    49
+     A            STD@           6S 0O    52EDTWRD('  /  /  ')
+     A            END@           6S 0O    61EDTWRD('  /  /  ')
+     A            STT@           4S 2O    70EDTCDE(2)
+     A            ENT@           4S 2O    76EDTCDE(2)
+     A            UPD@           6S 0O    82EDTWRD('  /  /  ')
+     A            UPT@           6S 0O    91EDTWRD('  :  :  ')
+     A                                      SPACEA(1)
+     A*           TNM4@         30   O     5
+     A          R PTOT
+     A                                      SPACEB(2)
+     A                                     1
+     A                                      '*** End Of Report'

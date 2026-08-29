@@ -1,0 +1,87 @@
+     H DFTNAME(ARR360)
+     FBIKAM3    IP   E           K DISK
+     FBIKCM1    IF   E           K DISK
+     FARR360PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FARR360PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D  CUSTOM                 1      8
+     D  K$CUS                  1      2
+     D  K$DOR                  3      8
+     D*
+     D  CNOAM3                 9     15
+     D  K$CUS1                 9      9
+     D  K$DOR1                10     15
+     I*
+     IRAM3          01
+     I                                          CNOAM3        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C  N59
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C*
+     C                   SETOFF                                       8182
+     C                   SETON                                        59
+     C                   END
+     C***
+     C   L1'1'           IFEQ      '1'
+     C*
+     C                   MOVEL     K$CUS1        K$CUS
+     C                   MOVE      '-'           K$CUS
+     C                   MOVEL     K$DOR1        K$DOR
+     C*
+     C                   SETOFF                                       51
+     C     CNOAM3        CHAIN     RCM1                               51
+     C   U1
+     CANN51              MOVEL     TNMCM1        CM1TNM
+     C   U2
+     CANN51              MOVEL     ENMCM1        CM1ENM
+     C                   END
+     C***
+     C     BFIAM3        ADD       MINAM3        TOTAM3
+     C     TOTAM3        SUB       MRCAM3        TOTAM3
+     C     TOTAM3        ADD       MDNAM3        TOTAM3
+     C     TOTAM3        SUB       MCNAM3        TOTAM3
+     C     TOTAM3        SUB       MCHAM3        TOTAM3
+     C     TOTAM3        ADD       PDCAM3        TOTAM3
+     C     TOTAM3        ADD       UNCAM3        TOTAM3
+     C     TOTAM3        ADD       CQRAM3        TOTAM3
+     C     TOTAM3        SUB       ACNAM3        TOTAM3
+     C     TOTAM3        SUB       ARCAM3        TOTAM3
+     C*
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C*
+     C                   MOVE      *BLANKS       CUSTOM
+     C                   MOVE      *BLANKS       CM1TNM
+     C                   MOVE      *BLANKS       CM1ENM
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1

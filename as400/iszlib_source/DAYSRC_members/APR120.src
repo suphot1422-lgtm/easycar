@@ -1,0 +1,568 @@
+     H DFTNAME(APR120)
+     F*****************************************************************
+     F*       Program Name   -  APR120                                *
+     F*       Modify  By     -  S. Chuenprasert.                      *
+     F*****************************************************************
+     FAPR120S   CF   E             WORKSTN
+     F                                     INFDS(DSPFDS)
+     F                                     SFILE(SFLCMP:RRNCMP)
+     FBIKCDE03  IF   E           K DISK
+     FBIKPV163  IF   E           K DISK
+     F*IKPV158IF  E           K        DISK
+     FBIKVM151  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FAPR120P   O    E             PRINTER OFLIND(*IN80)
+     D N@              S              1    DIM(40)
+     D C@              S              1    DIM(40)
+     D L@              S              1    DIM(40)
+     D*                 +---------+
+     D*                 ฆ  Array  ฆ
+     D*                 +---------+
+     D DCD             S              6    DIM(21)
+     D*                 +---------+
+     D*                 ฆ  Array  ฆ
+     D*                 +---------+
+     D XROW            S              2  0 DIM(3)
+     D XCOL            S              2  0 DIM(3)
+     D DSPFDS          DS
+     D  ROW                  370    371B 0
+     D** DATA STRUATURE
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS                  INZ
+     D*                                       1   60SYSDTE                ;Y/M/D
+     D*                                       1   20SYSYY
+     D*                                       3   40SYSMM
+     D*                                       5   60SYSDD
+     D*
+     D  SYSDTE                 1      4  0
+     D  SYSYY                  1      2  0
+     D  SYSMM                  3      4  0
+     D*
+     D  ACPDTE                 7     12  0
+     D  ACPDD                  7      8  0
+     D  ACPMM                  9     10  0
+     D  ACPYY                 11     12  0
+     D*
+     D  RDV#                  13     16  0
+     D  RDVMM                 13     14  0
+     D  RDVYY                 15     16  0
+     D*
+     D  CHKDTE                17     22  0
+     D  CHKYY                 17     18  0
+     D  CHKMM                 19     20  0
+     D  CHKDD                 21     22  0
+     D*
+     D  BCKDTE                25     30  0
+     D  BCKYY                 25     26  0
+     D  BCKMM                 27     28  0
+     D  BCKDD                 29     30  0
+     D*
+     D                 DS                  INZ
+     D  CHKACC                 1      7
+     D  CHKAGP                 1      1
+     D  CHKASG                 2      2
+     D  CHKATP                 3      4
+     D  CHKARN                 5      7
+     D*
+     D  RCDPV1                 8     10
+     D  DCD1                   8      8
+     D  DCD2                   9     10
+     D*
+     D                 DS                  INZ
+     D  YEAR@                  1      4  0
+     D  YEAR1@                 1      2  0
+     D  YEAR2@                 3      4  0
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KCDE03        KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C*
+     C     KPV163        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KVPR              4 0
+     C                   KFLD                    KVDN              6 0
+     C                   KFLD                    KRDV              6 0
+     C                   KFLD                    KVNO              5
+     C                   KFLD                    KRNO             15
+     C                   KFLD                    KRSQ              3 0
+     C*                 *****************
+     C*                 *   Parameter   *
+     C*                 *****************
+     C     CHKDMY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    ERR#              1
+     C     N10N4@        PLIST
+     C                   PARM                    DATAT@          256
+     C                   PARM                    SN@               3 0
+     C                   PARM                    LN1@            100
+     C                   PARM                    LN2@            100
+     C                   PARM                    LN3@            100
+     C                   PARM                    LN4@            100
+     C                   PARM                    RV@               3 0
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                   MOVE      '00'          RPGSTS            2
+     C     *IN03         DOWEQ     '0'
+     C     RPGSTS        CASEQ     '00'          RTN000
+     C     RPGSTS        CASEQ     '01'          RTN001
+     C     RPGSTS        CASEQ     '02'          RTN002
+     C     RPGSTS        CASEQ     '03'          RTN003
+     C                   ENDCS
+     C                   ENDDO
+     C                   SETON                                        LR
+     C**********
+     C* RTN000 * Display Header
+     C**********
+     C     RTN000        BEGSR
+     C                   MOVE      *BLANKS       MSG#
+     C                   MOVE      '01'          RPGSTS
+     C                   SETOFF                                       21
+     C                   WRITE     DSPHDR
+     C                   ENDSR
+     C**********
+     C* RTN001 * Accept Company Code (Scrn01)
+     C**********
+     C     RTN001        BEGSR
+     C                   SETOFF                                       616363
+     C     ACP001        TAG
+     C                   EXFMT     SCRN01
+     C                   SETOFF                                       216163
+     C                   SETOFF                                       63
+     C                   MOVE      *BLANKS       MSG#
+     C     *IN03         IFEQ      '1'
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C*
+     C     RDVMM         IFGT      12
+     C     RDVMM         ORLT      1
+     C                   SETON                                        2163
+     C                   MOVE      '0099'        MSG#
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       BRNTNM
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CMP#          WWCNO             4
+     C                   MOVE      BRN#          WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C                   SETOFF                                       51
+     C     KCDE03        CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2163
+     C                   MOVE      '0283'        MSG#
+     C                   MOVEL     *BLANKS       BRNTNM
+     C                   ELSE
+     C                   MOVEL     TNMCDE        BRNTNM
+     C                   END
+     C*
+     C     CMP#          IFEQ      *BLANKS
+     C                   EXSR      SCHCMP
+     C                   MOVEL     WRKCMP        CMP#
+     C                   MOVE      *BLANKS       MSG#
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       CMPTNM
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMP#          KCNO
+     C     KCDE03        CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVE      '0017'        MSG#
+     C                   MOVE      *BLANKS       CMPTNM
+     C                   ELSE
+     C                   MOVEL     TNMCDE        CMPTNM
+     C                   ENDIF
+     C   21              GOTO      ACP001
+     C                   Z-ADD     *ZEROS        TAT1@
+     C                   Z-ADD     *ZEROS        TVAM1@
+     C                   Z-ADD     *ZEROS        TAT2@
+     C                   Z-ADD     *ZEROS        TVAM2@
+     C*
+     C                   MOVEL     CMP#          KCMP
+     C                   MOVEL     BRN#          KBRN
+     C     KCM3          CHAIN     RCM3                               51
+     C     EXT001        TAG
+     C                   WRITE     SCRN01
+     C                   MOVE      '02'          RPGSTS
+     C                   ENDSR
+     C**********
+     C* SCHCMP * Search Company Code
+     C**********
+     C     SCHCMP        BEGSR
+     C                   EXSR      CLRCMP
+     C                   MOVEL     *BLANKS       BOF               1
+     C                   MOVEL     *BLANKS       EOF               1
+     C                   MOVEL     *BLANKS       FOUND             1
+     C                   MOVE      *BLANKS       WRKCMP            2
+     C                   MOVE      *BLANKS       KCID
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMP#          KCNO
+     C     KCDE03        SETLL     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      'N'           FOUND
+     C                   MOVEL     '0064'        MSG#
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C     CHNCMP        TAG
+     C                   READ      RCDE                                   70
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      MSGCMP
+     C                   ENDIF
+     C     CIDCDE        IFNE      'CM'
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      MSGCMP
+     C                   ENDIF
+     C*
+     C     RRN           IFEQ      *ZEROS
+     C                   MOVEL     CNOCDE        KCNO
+     C                   MOVEL     CNOCDE        WRKCMP
+     C                   EXSR      CLRCMP
+     C                   ENDIF
+     C                   MOVEL     'Y'           FOUND
+     C                   MOVE      *BLANKS       OPT#
+     C                   ADD       1             RRN
+     C                   ADD       1             RRNCMP
+     C                   MOVEL     CNOCDE        CMP@
+     C                   MOVEL     TNMCDE        TNM@
+     C                   WRITE     SFLCMP                                 88
+     C*** Check Subfile Full
+     C     RRN           IFEQ      24
+     C                   GOTO      MSGCMP
+     C                   ELSE
+     C                   GOTO      CHNCMP
+     C                   ENDIF
+     C*** Check Message
+     C     MSGCMP        TAG
+     C                   MOVEL     *BLANKS       MSG#
+     C     BOF           IFEQ      'Y'
+     C                   MOVEL     '0252'        MSG#
+     C                   GOTO      EOFCMP
+     C                   ENDIF
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0257'        MSG#
+     C                   ELSE
+     C                   MOVEL     '0142'        MSG#
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C     EOF           IFEQ      'Y'
+     C     FOUND         IFEQ      'Y'
+     C                   MOVEL     '0258'        MSG#
+     C                   GOTO      EOFCMP
+     C                   ELSE
+     C                   MOVEL     '0142'        MSG#
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C                   ENDIF
+     C     EOFCMP        TAG
+     C                   SETON                                        8182
+     C     EOF           IFNE      'Y'
+     C     RRN           ANDEQ     *ZEROS
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C     ACPCMP        TAG
+     C                   WRITE     HLPCMP
+     C                   EXFMT     CTLCMP
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      'Y'           F12
+     C                   MOVE      *BLANKS       WRKCMP
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       BOF
+     C                   MOVEL     *BLANKS       EOF
+     C                   MOVEL     *BLANKS       TOP               1
+     C                   MOVEL     *BLANKS       BOTTOM            1
+     C                   MOVEL     *BLANKS       F12               1
+     C*
+     C*** Check Function Kkey
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      *BLANKS       WRKCMP
+     C                   MOVE      *BLANKS       RPGSTS
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C     *IN27         IFEQ      '1'
+     C                   MOVE      '0'           *IN27
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     WRKCMP        KCNO
+     C     KCDE03        SETLL     RCDE                               70
+     C                   EXSR      PGRCMP
+     C                   EXSR      CLRCMP
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     WRKCMP        KCNO
+     C     KCDE03        SETLL     RCDE
+     C                   GOTO      CHNCMP
+     C                   ENDIF
+     C     *IN26         IFEQ      '1'
+     C                   MOVE      '0'           *IN26
+     C     *IN70         IFEQ      '1'
+     C                   MOVEL     'Y'           EOF
+     C                   GOTO      MSGCMP
+     C                   ELSE
+     C                   Z-ADD     *ZERO         RRN
+     C                   Z-ADD     *ZERO         RRNCMP
+     C                   GOTO      CHNCMP
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C                   Z-ADD     1             RRNCMP
+     C     RRNCMP        DOWLE     24
+     C     RRNCMP        CHAIN     SFLCMP                             5151
+     C     OPT#          IFEQ      '/'
+     C     OPT#          OREQ      '1'
+     C                   MOVE      *BLANKS       WRKCMP
+     C                   MOVEL     CMP@          WRKCMP
+     C                   GOTO      EXTCMP
+     C                   ENDIF
+     C                   ADD       1             RRNCMP
+     C                   ENDDO
+     C                   SETON                                        21
+     C                   MOVE      '0260'        MSG#
+     C                   GOTO      ACPCMP
+     C     EXTCMP        TAG
+     C                   ENDSR
+     C**********
+     C* PGRCMP * Check Pointer From Bikcde File
+     C**********
+     C     PGRCMP        BEGSR
+     C                   Z-ADD     *ZEROS        RRN
+     C     *IN70         DOWEQ     '0'
+     C                   READP     RCDE                                   70
+     C     *IN70         IFEQ      '1'
+     C                   MOVE      'Y'           BOF
+     C                   LEAVE
+     C                   ENDIF
+     C     CIDCDE        IFNE      'CM'
+     C                   SETON                                        70
+     C                   MOVEL     'Y'           BOF
+     C                   LEAVE
+     C                   ENDIF
+     C                   ADD       1             RRN
+     C                   MOVE      *BLANKS       WRKCMP
+     C                   MOVEL     CNOCDE        WRKCMP
+     C     RRN           IFEQ      24
+     C                   LEAVE
+     C                   ENDIF
+     C                   ENDDO
+     C                   ENDSR
+     C**********
+     C* CLRCMP * Clear Subfile Company
+     C**********
+     C     CLRCMP        BEGSR
+     C                   SETON                                        8283
+     C                   WRITE     CTLCMP
+     C                   SETOFF                                       8283
+     C                   Z-ADD     *ZEROS        RRN
+     C                   Z-ADD     *ZEROS        RRNCMP
+     C                   ENDSR
+     C**********
+     C* RTN002 *   Rpgsts = '02'     ศ็หศ�ฮๅฬฉๅย
+     C**********
+     C     RTN002        BEGSR
+     C                   SETOFF                                       21
+     C                   MOVE      *BLANKS       MSG#
+     C     ACP002        TAG
+     C                   MOVE      '0238'        MSG#
+     C                   EXFMT     SCRN02
+     C                   SETOFF                                       216163
+     C                   MOVE      *BLANKS       MSG#
+     C     *IN12         IFEQ      '1'
+     C                   MOVE      '01'          RPGSTS
+     C                   GOTO      EXT002
+     C                   ENDIF
+     C                   MOVE      '03'          RPGSTS
+     C     EXT002        TAG
+     C                   ENDSR
+     C**********
+     C* RTN003 *   Rpgsts = '03'     ศ็หศ�ฮๅฬฉๅย
+     C**********
+     C     RTN003        BEGSR
+     C                   CLOSE     APR120P
+     C                   OPEN      APR120P
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C                   MOVE      *BLANKS       KDEP
+     C                   Z-ADD     *ZEROS        KVPR
+     C                   MOVE      *BLANKS       KRNO
+     C                   Z-ADD     *ZEROS        KRSQ
+     C                   MOVEL     CMP#          KCMP
+     C                   MOVEL     BRN#          KBRN
+     C                   MOVEL     DEP#          KDEP
+     C*                    Z-ADDFDD#      SYSDD
+     C                   Z-ADD     RDVMM         SYSMM
+     C                   Z-ADD     RDVYY         SYSYY
+     C*                    Z-ADDSYSDTE    KVPR
+     C                   Z-ADD     *ZEROS        KVDN
+     C                   Z-ADD     *ZEROS        KRDV
+     C     KPV163        SETLL     RPV1                               51
+     C  N51              MOVE      'Y'           FIRST             1
+     C     *IN51         DOWEQ     '0'
+     C     TAG003        TAG
+     C                   CLEAR                   RPV1
+     C                   READ      RPV1                                   51
+     C   51              LEAVE
+     C     CMPPV1        COMP      CMP#                               51
+     C   51              LEAVE
+     C     BRNPV1        COMP      BRN#                               51
+     C   51              LEAVE
+     C*          DEPPV1    COMP DEP#                 51         |
+     C*  51                LEAVE                                |
+     C     SVNO          IFNE      *BLANKS
+     C     VNOPV1        COMP      SVNO                                 51
+     C   51              GOTO      TAG003
+     C                   END
+     C     EVNO          IFNE      *BLANKS
+     C     VNOPV1        COMP      EVNO                               51
+     C   51              GOTO      TAG003
+     C                   END
+     C                   MOVEL     RDVPV1        WRDV              4 0
+     C                   MOVEL     WRDV          VPRYY             2 0
+     C                   MOVE      WRDV          VPRMM             2 0
+     C*          WRDV      COMP SYSDTE               51         |
+     C*  51                LEAVE                                |
+     C     WRDV          IFNE      SYSDTE
+     C                   GOTO      TAG003
+     C                   END
+     C*          VPRYY     COMP SYSYY                53         |
+     C*  53                LEAVE                                |
+     C*          VPRMM     COMP SYSMM                53         |
+     C*  53                LEAVE                                |
+     C*          TDD#      IFNE *ZEROS                          |
+     C*          CHKDD     COMP TDD#                 51         |
+     C*  51                LEAVE                                |
+     C*                    END                                  |
+     C*          VTMPV1    COMP VTM#                 5454       |
+     C*  54                GOTO TAG003                          |
+     C     DEP#          IFNE      *BLANKS
+     C     DEP#          ANDNE     DEPPV1
+     C                   GOTO      TAG003
+     C                   END
+     C     VAT#          IFEQ      1
+     C                   Z-ADD     7             VAMT#             3 0
+     C                   Z-ADD     7             VAMT
+     C                   ELSE
+     C                   Z-ADD     10            VAMT#
+     C                   Z-ADD     10            VAMT
+     C                   END
+     C*          VPCPV1    COMP VAMT#                5454       |
+     C*  54                GOTO TAG003                          |
+     C*          DCD1      COMP '2'                      54     |
+     C* N54      DCD1      COMP '6'                      54     |
+     C* N54                GOTO TAG003                          |
+     C                   Z-ADD     RDVPV1        CHKDTE
+     C                   Z-ADD     CHKDD         ACPDD
+     C                   Z-ADD     CHKMM         ACPMM
+     C                   Z-ADD     CHKYY         ACPYY
+     C     FIRST         IFEQ      'Y'
+     C     *IN80         OREQ      '1'
+     C     *IN70         OREQ      '1'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'MM'          KCID
+     C                   MOVEL     RDV#          PV1MM             2 0
+     C                   MOVEL     PV1MM         KCNO
+     C     KCDE03        CHAIN     RCDE                               52
+     C   52              MOVE      *BLANKS       TNMCDE
+     C                   MOVEL     *BLANKS       MTH
+     C                   MOVEL     TNMCDE        MTH
+     C                   Z-ADD     25            YEAR1@
+     C                   MOVE      RDV#          PV1YY             2 0
+     C                   MOVE      PV1YY         YEAR2@
+     C                   MOVE      *ALL'-'       UND1
+     C                   MOVE      *ALL'-'       UND2
+     C                   MOVE      *ALL'-'       UND3
+     C                   MOVE      *ALL'-'       UND4
+     C                   MOVE      *ALL'-'       UND5
+     C                   MOVE      *ALL'-'       UND6
+     C                   MOVE      *ALL'-'       UND7
+     C                   MOVE      *ALL'='       UND8
+     C                   MOVE      *ALL'='       UND9
+     C                   MOVE      *ALL'='       UND10
+     C                   MOVE      *ALL'='       UND11
+     C                   MOVE      *ALL'='       UND12
+     C                   WRITE     HDR
+     C                   SETOFF                                       70
+     C                   SETOFF                                       80
+     C                   Z-ADD     *ZEROS        TAT@
+     C                   Z-ADD     *ZEROS        TVAM@
+     C                   Z-ADD     *ZEROS        TAT0@
+     C                   Z-ADD     *ZEROS        TVAM0@
+     C                   Z-ADD     12            CURLIN            2 0
+     C                   MOVE      'N'           FIRST
+     C                   ENDIF
+     C     ACPDTE        IFNE      WACP
+     C                   Z-ADD     ACPDTE        WACP              6 0
+     C                   Z-ADD     ACPDTE        RDV@
+     C                   ELSE
+     C                   MOVEL     *BLANKS       RDV@
+     C                   ENDIF
+     C                   MOVEL     TNMPV1        TNM@
+     C                   MOVE      *BLANKS       VNOVM1
+     C                   MOVEL     VNOPV1        VNOVM1
+     C                   SETOFF                                       52
+     C     VNOVM1        CHAIN     RVM1                               52
+     C  N52              MOVEL     TNMVM1        VNONME
+     C     VTEPV1        IFEQ      '1'
+     C     AT1PV1        ADD       AT2PV1        AT1@
+     C                   Z-ADD     VAMPV1        VAM1@
+     C     TAT@          ADD       AT1@          TAT@
+     C     TVAM@         ADD       VAM1@         TVAM@
+     C     TAT1@         ADD       AT1@          TAT1@
+     C     TVAM1@        ADD       VAM1@         TVAM1@
+     C                   Z-ADD     *ZEROS        AT2@
+     C                   Z-ADD     *ZEROS        VAM2@
+     C                   ENDIF
+     C     VTEPV1        IFEQ      '2'
+     C     VTEPV1        OREQ      '3'
+     C     AT1PV1        ADD       AT2PV1        AT2@
+     C                   Z-ADD     VAMPV1        VAM2@
+     C     TAT0@         ADD       AT2@          TAT0@
+     C     TVAM0@        ADD       VAM2@         TVAM0@
+     C     TAT2@         ADD       AT2@          TAT2@
+     C     TVAM2@        ADD       VAM2@         TVAM2@
+     C                   Z-ADD     *ZEROS        AT1@
+     C                   Z-ADD     *ZEROS        VAM1@
+     C                   ENDIF
+     C                   WRITE     DTL1
+     C*                                                         |
+     C     CURLIN        ADD       1             CURLIN
+     C*                                                         |
+     C     CURLIN        IFGE      58
+     C                   WRITE     TOT0
+     C                   SETON                                        70
+     C                   END
+     C                   ENDDO
+     C                   WRITE     TOT1
+     C                   WRITE     TOTLR
+     C                   CLOSE     APR120P
+     C     EXT003        TAG
+     C                   MOVE      *BLANKS       CMP#
+     C                   MOVE      *BLANKS       CMPTNM
+     C                   MOVE      *BLANKS       BRN#
+     C                   MOVE      *BLANKS       DEP#
+     C                   MOVE      *BLANKS       BRNTNM
+     C                   Z-ADD     *ZEROS        RDV#
+     C                   MOVE      '0279'        MSG#
+     C                   SETON                                        21
+     C                   MOVE      '01'          RPGSTS
+     C                   ENDSR

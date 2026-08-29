@@ -1,0 +1,10 @@
+     H                                                                    TEST83
+     FBIKOM5  UP  E           K        DISK
+     I**
+     C           BRNOM5    IFEQ '00'                       <--+
+     C           APPOM5    ANDEQ'N'                           |
+     C           APNOM5    ANDEQ010072                        |
+     C                     Z-ADD*ZEROS    APNOM5              |
+     C                     Z-ADD*ZEROS    APDOM5              |
+     C                     UPDATROM5                          |
+     C                     END                             <--+

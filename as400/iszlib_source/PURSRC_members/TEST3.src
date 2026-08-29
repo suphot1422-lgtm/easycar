@@ -1,0 +1,42 @@
+     H                                                                    TEST3
+     FIM11207 IP  E           K        DISK
+     FBIKSM398UF  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KSM3      KLIST                           ** KYM2   KRT1
+     C                     KFLD           KCMP    2
+     C                     KFLD           KSER   20
+     C                     KFLD           KITN   20
+     C                     KFLD           KCOL    4
+     C                     KFLD           KMOV    2
+     C                     KFLD           KFWH    3
+     C                     SETOF                     70
+     C                     MOVELCMPIM1    KCMP
+     C                     MOVELSERIM1    KSER
+     C                     MOVELITNIM1    KITN
+     C                     MOVEL*BLANKS   KCOL
+     C                     MOVEL*BLANKS   KMOV
+     C                     MOVEL*BLANKS   KFWH
+     C           KSM3      SETLLRSM3
+     C           RD#A1     TAG
+     C                     READ RSM3                     70
+     C           *IN70     IFEQ '1'                        <--+
+     C                     GOTO EX#A1                         |
+     C                     ENDIF                           <--+
+     C           CMPSM3    IFNE CMPIM1                     <--+
+     C                     GOTO EX#A1                         |
+     C                     ENDIF                           <--+
+     C           SERSM3    IFNE SERIM1                     <--+
+     C                     GOTO EX#A1                         |
+     C                     ENDIF                           <--+
+     C           PRDSM3    IFNE ITNIM1                     <--+
+     C                     GOTO EX#A1                         |
+     C                     ENDIF                           <--+
+     C*                    Z-ADDCT1SM3    UC1SM3
+     C*                    DIV  1.07      CT1SM3
+     C                     DIV  1.07      UC1SM3
+     C           UC1SM3    DIV  10        UC2SM3
+     C                     UPDATRSM3
+     C                     GOTO RD#A1
+     C           EX#A1     TAG

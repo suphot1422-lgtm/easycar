@@ -1,0 +1,76 @@
+     A*  92/07/08  14:48:38    SURAPONG    REL-R03M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      INDARA
+     A          R SETMENU
+     A*  92/07/08  14:48:38    SURAPONG    REL-R03M00  5728-PW1
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 34'Menu : Setmenu'
+     A                                  1 73TIME
+     A                                      DSPATR(HI)
+     A                                  2  3'__________________________________-
+     A                                      ___________________________________-
+     A                                      ________'
+     A                                  3  2'|'
+     A                                  3 80'|'
+     A                                  4  2'|'
+     A                                  4 35'System Setup'
+     A                                      DSPATR(HI)
+     A                                  4 80'|'
+     A                                  5  2'|_________________________________-
+     A                                      ___________________________________-
+     A                                      _________|'
+     A                                  6  2'|'
+     A                                  6 80'|'
+     A                                  7  2'|'
+     A                                  7 13'1. Maintain Payroll Coding Table F-
+     A                                      ile'
+     A                                  7 68'(PRS110F)'
+     A                                      DSPATR(HI)
+     A                                  7 80'|'
+     A                                  8  2'|'
+     A                                  8 13'2. Maintain Payroll Organization C-
+     A                                      hart Master File'
+     A                                  8 68'(PRS120F)'
+     A                                      DSPATR(HI)
+     A                                  8 80'|'
+     A                                  9  2'|'
+     A                                  9 13'3. Maintain Payroll Calendar Maste-
+     A                                      r File'
+     A                                  9 68'(PRS130F)'
+     A                                      DSPATR(HI)
+     A                                  9 80'|'
+     A                                 10  2'|'
+     A                                 10 13'4. Maintain Payroll Shift Master F-
+     A                                      ile'
+     A                                 10 68'(PRS140F)'
+     A                                      DSPATR(HI)
+     A                                 10 80'|'
+     A                                 11  2'|'
+     A                                 11 13'5. Maintain Payroll Shift Group Ma-
+     A                                      ster File'
+     A                                 11 68'(PRS150F)'
+     A                                      DSPATR(HI)
+     A                                 11 80'|'
+     A                                 12  2'|'
+     A                                 12 13'6. Maintain Formula For Calculate -
+     A                                      Income & Tax'
+     A                                 12 68'(PRS160F)'
+     A                                      DSPATR(HI)
+     A                                 12 80'|'
+     A                                 13  2'|'
+     A                                 13 80'|'
+     A                                 14  2'|'
+     A                                 14 12'20. System Setup Listing'
+     A                                 14 68'(Sslmenu)'
+     A                                      DSPATR(HI)
+     A                                 14 80'|'
+     A                                 15  2'|'
+     A                                 15 12'23. Return To Previous Menu'
+     A                                 15 80'|'
+     A                                 16  2'|'
+     A                                 16 80'|'
+     A                                 17  2'|_________________________________-
+     A                                      ___________________________________-
+     A                                      _________|'

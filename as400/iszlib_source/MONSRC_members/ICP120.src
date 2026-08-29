@@ -1,0 +1,112 @@
+     H DFTNAME(ICP120)
+     FBIKIM652  IP   E           K DISK
+     FBIKIM262  UF A E           K DISK
+     FBIKIM5    UF A E           K DISK
+     D**
+     D                UDS
+     D  BFDATE                 1      6
+     D  LMONTH                 7     10  0
+     D  LMM                    7      8  0
+     D  LYY                    9     10  0
+     D                 DS
+     D  BDATE                  1      6  0
+     D  BDD                    1      2  0
+     D  BMM                    3      4  0
+     D  BYY                    5      6  0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KIM5          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KCMY              4 0
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KCOL              4
+     C                   KFLD                    KSER             20
+     C                   KFLD                    KWHS              3
+     C     KIM2          KLIST
+     C                   KFLD                    CMPIM6
+     C                   KFLD                    BRNIM6            2
+     C                   KFLD                    WHSIM6
+     C*                    KFLD           ITCIM6
+     C                   KFLD                    ITNIM6
+     C                   KFLD                    COLIM6
+     C                   KFLD                    SERIM6
+     C                   KFLD                    MOVCDE            2
+     C                   MOVE      '00'          MOVCDE
+     C*
+     C     LMONTH        IFNE      MONIM6
+     C                   GOTO      END120
+     C                   END
+     C*
+     C  N02              Z-ADD     1             WSEQ              3 0
+     C  N02              MOVE      *BLANKS       IM2DNO            6 0
+     C                   SETON                                        02
+     C*
+     C     WSEQ          IFGE      999
+     C     IM2DNO        ADD       1             IM2DNO
+     C                   Z-ADD     1             WSEQ
+     C                   END
+     C*
+     C     QT3IM6        COMP      0                                      10
+     C   10QT4IM6        COMP      0                                      10
+     C   10CT3IM6        COMP      0                                      10
+     C   10CT4IM6        COMP      0                                      10
+     C*
+     C     *IN10         IFEQ      '0'
+     C*
+     C                   SETOFF                                       51
+     C     KIM2          CHAIN     RIM2                               51
+     C                   MOVE      STSIM6        STSIM2
+     C                   MOVE      CMPIM6        CMPIM2
+     C                   MOVE      '00'          BRNIM2
+     C*                    MOVE ITCIM6    ITCIM2
+     C                   MOVEL     ITNIM6        ITNIM2
+     C                   MOVEL     COLIM6        COLIM2
+     C                   MOVE      SERIM6        SERIM2
+     C                   MOVE      BFDATE        BDATE
+     C                   MOVE      BDATE         IDTIM2
+     C                   MOVE      BDD           IDTIM2
+     C                   MOVEL     BYY           IDTIM2
+     C                   MOVE      '00'          MOVIM2
+     C                   MOVE      '000'         DCDIM2
+     C                   Z-ADD     IM2DNO        DNOIM2
+     C                   Z-ADD     WSEQ          SEQIM2
+     C                   MOVE      WHSIM6        FWHIM2
+     C*                    MOVE 'B'       STKIM2
+     C                   Z-ADD     QT3IM6        QT1IM2
+     C                   Z-ADD     QT4IM6        QT2IM2
+     C                   Z-ADD     CT3IM6        CT1IM2
+     C                   Z-ADD     CT4IM6        CT2IM2
+     C*                    MOVE 'B'       SALIM2
+     C                   ADD       1             WSEQ
+     C  N51              UPDATE    RIM2
+     C   51              WRITE     RIM2
+     C*
+     C                   MOVE      CMPIM6        KCMP
+     C                   MOVEL     LMM           KCMY
+     C                   MOVE      LYY           KCMY
+     C*                    MOVE ITCIM6    KITC
+     C                   MOVEL     ITNIM6        KITN
+     C                   MOVEL     COLIM6        KCOL
+     C                   MOVEL     SERIM6        KSER
+     C                   MOVEL     WHSIM6        KWHS
+     C                   SETOFF                                       51
+     C     KIM5          CHAIN     RIM5                               51
+     C                   MOVE      STSIM6        STSIM5
+     C                   MOVEL     LMM           CMYIM5
+     C                   MOVE      LYY           CMYIM5
+     C*                    MOVE ITCIM6    ITCIM5
+     C                   MOVEL     ITNIM6        ITNIM5
+     C                   MOVEL     COLIM6        COLIM5
+     C                   MOVEL     SERIM6        SERIM5
+     C                   MOVEL     CMPIM6        CMPIM5
+     C                   MOVEL     WHSIM6        WHSIM5
+     C                   Z-ADD     QT3IM6        QT1IM5
+     C                   Z-ADD     QT4IM6        QT2IM5
+     C                   Z-ADD     CT3IM6        CT1IM5
+     C                   Z-ADD     CT4IM6        CT2IM5
+     C  N51              UPDATE    RIM5
+     C   51              WRITE     RIM5
+     C                   END
+     C     END120        TAG

@@ -1,0 +1,15 @@
+  PRC201C:  PGM       PARM(&STS &OBJNAME) /*  PRC201 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(PRC201) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRC201    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PRC201)
+            CALL      PGM(PRC200)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

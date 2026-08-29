@@ -1,0 +1,118 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR113'
+     A                                    48'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   110'Page'
+     A                                   125PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    47'Listing Daily Sales By Product'
+     A                                   110'Proc.Date'
+     A                                   121DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    48'For Month Of'
+     A            YAR#           4  0     62EDTWRD('  /  ')
+     A                                    68'-'
+     A            TYAR#          4  0     70EDTWRD('  /  ')
+     A                                   110'Time'
+     A                                   121TIME
+     A                                      SPACEA(001)
+     A                                     1'Company      -'
+     A            CMPSM3    R             16
+     A            CMPTNM        25   O    20
+     A                                    47'Branch '
+     A            BRNSM3    R             55
+     A            BRNTNM        25   O    59
+     A                                    86'Department'
+     A            DEP#           2        97
+     A            DEPTNM        28   O   101
+     A                                      SPACEA(001)
+     A                                     1'<--- Prod.Code --->'
+     A*                                   67'<- Unit Name ->      '
+     A                                    59' U.Name<-- Document ---> '
+     A                                      SPACEA(001)
+     A                                     1'                 '
+     A                                    22'Product Name'
+     A                                    44'Frame No.'
+     A                                    62'#1    No. '
+     A                                    76'Date'
+     A                                    85'Qty#1   Qty#2'
+     A                                   102'Sales Amt.'
+     A*                                  117'Cost Amt.'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(001)
+     A          R TDTL
+     A            PRD@          18   O     1
+     A            PRDTNM        18   O    20
+     A            SERSM3    R        O    39
+     A            UTQTY1         6   O    60
+     A            DNOSM3    R        O    67
+     A            SHPDTE         6  0O    74EDTWRD('  /  /  ')
+     A            QTY1           7  0O    83EDTWRD(' ,   ,   -')
+     A            QTY2           4  0O    93EDTWRD(' ,   -')
+     A            AMT           11  2O    99EDTWRD('   ,   ,   .  -')
+     A*           AMT1          11  2O   114EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R TDTL1
+     A            SERSM3    R        O    39
+     A            UTQTY1         6   O    60
+     A            DNOSM3    R        O    67
+     A            SHPDTE         6  0O    74EDTWRD('  /  /  ')
+     A            QTY1           7  0O    83EDTWRD(' ,   ,   -')
+     A            QTY2           4  0O    93EDTWRD(' ,   -')
+     A            AMT           11  2O    99EDTWRD('   ,   ,   .  -')
+     A*           AMT1          11  2O   114EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(001)
+     A          R TTOT
+     A                                    83'-----------------------------------
+     A                                      -----------'
+     A                                      SPACEA(001)
+     A                                    39'Total By Product'
+     A            SERCDE        20   O    60
+     A            GRAQT1         7  0O    83EDTWRD(' ,   ,   ')
+     A            GRAQT2         4  0O    93EDTWRD(' ,   ')
+     A            GRATOT        11  2O    99EDTWRD('   ,   ,   .  ')
+     A*           GRATO1        11  2O   114EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A                                    83'==================================-
+     A                                      ==========='
+     A                                      SPACEA(001)
+     A          R TTBN
+     A                                    83'-----------------------------------
+     A                                      -----------'
+     A                                      SPACEA(001)
+     A                                    39'Total By Branch'
+     A            BRNCDE         2   O    60
+     A            GBAQT1         7  0O    83EDTWRD(' ,   ,   ')
+     A            GBAQT2         4  0O    93EDTWRD(' ,   ')
+     A            GBATOT        11  2O    99EDTWRD('   ,   ,   .  ')
+     A*           GBATO1        11  2O   114EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A                                    83'==================================-
+     A                                      ==========='
+     A                                      SPACEA(001)
+     A          R TTCM
+     A                                    39'Total By Company'
+     A            CMPCDE         2   O    60
+     A            GCAQT1         7  0O    83EDTWRD(' ,   ,   ')
+     A            GCAQT2         4  0O    93EDTWRD(' ,   ')
+     A            GCATOT        11  2O    99EDTWRD('   ,   ,   .  ')
+     A*           GCATO1        11  2O   114EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A                                    83'==================================-
+     A                                      ==========='
+     A                                      SPACEA(001)
+     A          R TEND
+     A                                      SPACEA(002)
+     A                                     1'*** End Of Report'

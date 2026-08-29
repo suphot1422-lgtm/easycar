@@ -1,0 +1,21 @@
+     H                                                                    TEST9
+     FBIKKB351UP  E           K        DISK
+     FBIKOM561IF  E           K        DISK
+     I**
+     C           KOM5      KLIST
+     C                     KFLD           KCMP5   2
+     C                     KFLD           KSER5  20
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARKB3    IFEQ 19                         <----+
+     C           PRDKB3    ANDEQ08                              |
+     C           CMPKB3    ANDEQ'99'                            |
+     C                     MOVELCMPKB3    KCMP5                 |
+     C                     MOVELSERKB3    KSER5                 |
+     C           KOM5      CHAINROM5                 5252       |
+     C           *IN52     IFEQ '0'                        <--+ |
+     C                     MOVELDEPOM5    DEPKB3              | |
+     C                     UPDATRKB3                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

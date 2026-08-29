@@ -1,0 +1,52 @@
+     A*%%TS  SD  20060603  135733  IASACC      REL-V5R3M0  5722-WDS
+     A*  91/12/03  10:00:35    SUPHOT      REL-R03M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  91/12/03  10:00:35    SUPHOT      REL-R03M00  5728-PW1
+     A          R PAYR0601
+     A*%%TS  SD  20060603  135733  IASACC      REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  7 24'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                  1 74'PAYR06S'
+     A                                      DSPATR(HI)
+     A                                  1 22'    ฮๅฬฉๅยกๅฮซ๘ๅฬ๏ฉ็ยภ้๘๓ป๙ยๆึ๘ฉมย-
+     A                                      ๅฅๅฮ'
+     A                                      DSPATR(RI)
+     A                                 23 15'- ฮๅฬฉๅยกๅฮซ๘ๅฬ๏ฉ็ยภ้๘๓ป๙ยๆึ๘ฉมยๅฅ-
+     A                                      ๅฮ '
+     A                                  7 31'ฮืไึรฮ็ีไภ .......'
+     A            CMP            2A  B  7 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 54'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 13 31'ฤฮใซๆฤ้ ........'
+     A            YEAR           2A  B 13 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 15 31'ฤฮใซๆ๏ปู๋ย .....'
+     A            PERD           2A  B 15 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 31'ฮืไึ๐ลยก .......'
+     A            DEP            3A  B 11 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 54'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                  9 31'ฮืไึึๅฃๅ .......'
+     A            BRN            1A  B  9 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 54'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 17 31'ซๆยายฅฮไ๙ฉกๅฮซ๘ๅฬ'
+     A            PTY            1A  B 17 51DSPATR(CS)
+     A                                      DSPATR(UL)

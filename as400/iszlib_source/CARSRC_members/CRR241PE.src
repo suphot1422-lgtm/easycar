@@ -1,0 +1,119 @@
+     A*  LINE PER PAGE 88, SIZE 202(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(2)
+     A                                     1'Car Sales    - CRR241'
+     A                                    84'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    74'Listing Daily Car Sales -
+     A                                      As Request By Finance Code'
+     A                                   179'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    81'A s   D a t e'
+     A            ODTFRM         6  0     96EDTWRD('  /  /  ')
+     A                                   105'-'
+     A            ODTTO          6  0    107EDTWRD('  /  /  ')
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM5    R             13
+     A            CMPENM        30        16
+     A                                    50'Branch'
+     A            BRNOM5         2        58
+     A            BRNENM        30        61
+     A                                    95
+     A                                      'Depart'
+     A            DEP#           2A      103
+     A            DEPENM        30       106
+     A                                      SPACEA(1)
+     A                                     1'<-- Cust.Ord -->'
+     A                                    18'Cust.'
+     A                                    39'<----- Salesman ----->'
+     A                                    61'<---- Prod.Code ---->'
+     A                                   160'Price'
+     A                                   173'Discount'
+     A                                   190'Net'
+     A                                      SPACEA(1)
+     A                                     3'No.'
+     A                                    10'Date'
+     A                                    18'Code'
+     A                                    27'Name'
+     A                                    39'  Code     Name       '
+     A                                    62'Cls  Material  Col '
+     A                                    85'Product Name'
+     A                                   103'Colour'
+     A                                   118'Engine'
+     A                                   138'Chassis'
+     A                                   160'Amount'
+     A                                   174'Amount'
+     A                                   189'Amount'
+     A                                      SPACEA(1)
+     A                                     2'Fin.Code         Finance Name'
+     A                                    86'๏ฉ็ยปๅาย�'
+     A                                   102'๏ฉ็ยผ๙ย'
+     A                                   113'ฉาป'
+     A                                   120'%'
+     A                                   127'ฅ๘ๅฉาป'
+     A                                   142'ฅูหห็ึฎไ๘ย'
+     A                                   157'ฅูหยๆศๅ'
+     A                                   175'ฮๅฬะใ๏ู้ฬป'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(1)
+     A          R DTL20
+     A            FCDOM5    R              1
+     A            FCDENM        40         9
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            APDOM5    R              1EDTWRD('  /  /  ')
+     A            APNOM5    R             10
+     A            CNOOM5    R             17
+     A            CNOENM        14        25
+     A            SMNOM5    R             40
+     A            SALENM        14        47
+     A            PRDOM5    R             62
+     A            PRDENM        18        83
+     A            COLENM        10       102
+     A            STYOM5    R            113
+     A            SEROM5    R            134
+     A            UP1OM5    R            155EDTCDE(2)
+     A            PDAOM5    R            170EDTWRD('      ,   .  ')
+     A            NETOM5    R            184EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R DTL22
+     A            DWTOM5    R             83EDTCDE(2)
+     A            FINOM5        11  2     98EDTCDE(2)
+     A            NLEOM5    R            113EDTCDE(2)
+     A            RATOM5    R            117EDTCDE(2)
+     A            PMMOM5    R            123EDTCDE(2)
+     A            CM1OM5    R            138EDTCDE(2)
+     A            CM2OM5    R            153EDTCDE(2)
+     A            NT1OM5    R            168
+     A                                      SPACEA(2)
+     A          R TOT2
+     A                                   152'ฬูปฮาห'
+     A            TOTQR1         5  0    164EDTCDE(2)
+     A                                   171'ฅไย'
+     A            TOTAMT        11  2    176EDTCDE(2)
+     A                                   192'รๅภ'
+     A                                      SPACEA(2)
+     A          R TOTLR1
+     A                                   152'** ฮาห'
+     A            TOTQR2         5  0    164EDTCDE(2)
+     A                                   171'ฅไย'
+     A            TOTAT2        11  2    176EDTCDE(2)
+     A                                   192'รๅภ'
+     A                                      SPACEA(1)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,66 @@
+  APR452C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(APR452S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&YAR#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&SNO#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&ENO#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&DCD#)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&VPC#)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  BEGIN:    CHKOBJ    OBJ(APR452)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR452    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR45201)
+            CHGDTAARA  DTAARA(*LDA (1 2)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3 4)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5 6)) VALUE(&YAR#)
+            CHGVAR    VAR(&VPC#) VALUE('000')
+            CHGVAR    VAR(&DCD#) VALUE('171')
+            CHGVAR    VAR(&IN61)   VALUE('0')
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        (&YAR#   *EQ '  ')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0309')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+            /*      */
+                      OVRDBF     FILE(BIKRT110)  SHARE(*YES)
+            IF        COND(&SNO# = '      ') THEN(DO)
+            IF        COND(&ENO# = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKRT110)) OPTION(*ALL) QRYSLT('VPCRT1 +
+                          *NE ' || &VPC# || ' *AND DCDRT1 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&ENO# *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKRT110)) OPTION(*ALL) QRYSLT('NB1RT1 +
+                          *LE ' || &ENO# || ' *AND VPCRT1 *NE ' || +
+                          &VPC# || ' *AND DCDRT1 *EQ ' || '"' || +
+                          &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&SNO# *NE '      ') THEN(DO)
+            IF        COND(&ENO# *EQ '      ') THEN(DO)
+             OPNQRYF    FILE((BIKRT110)) OPTION(*ALL) QRYSLT('NB1RT1 +
+                          *GE ' || &SNO# || ' *AND VPCRT1 *NE ' || +
+                          &VPC# || ' *AND DCDRT1 *EQ ' || '"' || +
+                          &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&ENO# *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKRT110)) OPTION(*ALL) QRYSLT('NB1RT1 +
+                          *GE ' || &SNO# || ' *AND NB1RT1 *LE ' || +
+                          &ENO# || ' *AND VPCRT1 *NE ' || &VPC# || +
+                          ' *AND DCDRT1 *EQ ' || '"' || &DCD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CALL    APR452
+                      CLOF     OPNID(BIKRT110)
+                      DLTOVR   FILE(BIKRT110)
+  EXIT:     ENDPGM

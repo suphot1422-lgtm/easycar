@@ -1,0 +1,77 @@
+     H DFTNAME(PRC100)
+     F****************************************************************
+     F*       WRITTEN BY     -  SURAPONG WAT.                        *
+     F*       COMPLETED DATE -  ../../..                             *
+     F****************************************************************
+     C***********
+     C*   MAIN  *
+     C***********
+     C     *ENTRY        PLIST
+     C                   PARM                    AMOUNT           11 2
+     C                   PARM                    N500              7 0
+     C                   PARM                    N100              7 0
+     C                   PARM                    N50               7 0
+     C                   PARM                    N20               7 0
+     C                   PARM                    N10               7 0
+     C                   PARM                    C05B              7 0
+     C                   PARM                    C01B              7 0
+     C                   PARM                    C50S              7 0
+     C                   PARM                    C25S              7 0
+     C*
+     C                   Z-ADD     *ZEROS        N500
+     C     AMOUNT        DOWGE     500
+     C                   SUB       500           AMOUNT
+     C                   ADD       1             N500
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        N100
+     C     AMOUNT        DOWGE     100
+     C                   SUB       100           AMOUNT
+     C                   ADD       1             N100
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        N50
+     C     AMOUNT        DOWGE     50
+     C                   SUB       50            AMOUNT
+     C                   ADD       1             N50
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        N20
+     C     AMOUNT        DOWGE     20
+     C                   SUB       20            AMOUNT
+     C                   ADD       1             N20
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        N10
+     C     AMOUNT        DOWGE     10
+     C                   SUB       10            AMOUNT
+     C                   ADD       1             N10
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        C05B
+     C     AMOUNT        DOWGE     5
+     C                   SUB       5             AMOUNT
+     C                   ADD       1             C05B
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        C01B
+     C     AMOUNT        DOWGE     1
+     C                   SUB       1             AMOUNT
+     C                   ADD       1             C01B
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        C50S
+     C     1             DIV       2             W50S              4 2
+     C     AMOUNT        DOWGE     W50S
+     C                   SUB       W50S          AMOUNT
+     C                   ADD       1             C50S
+     C                   END
+     C*
+     C                   Z-ADD     *ZEROS        C25S
+     C     1             DIV       4             W25S              4 2
+     C     AMOUNT        DOWGE     W25S
+     C                   SUB       W25S          AMOUNT
+     C                   ADD       1             C25S
+     C                   END
+     C*
+     C                   RETURN

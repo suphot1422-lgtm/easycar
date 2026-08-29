@@ -1,0 +1,29 @@
+     H            Y                                                       TEST9
+     FGSKGMM  UP  E           K        DISK
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGMM    IFEQ 05                         <----+
+     C           CMPGMM    ANDEQ'99'                            |
+     C           PRDGMM    ANDEQ03                              |
+     C           DCDGMM    ANDEQ'416'                           |
+     C           SEQGMM    IFEQ 01                         <--+ |
+     C                     MOVE *BLANKS   GMMACC  7           | |
+     C                     END                             <--+ |
+     C           SEQGMM    IFEQ 03                         <--+ |
+     C                     MOVE ACCGMM    GMMACC  7           | |
+     C                     END                             <--+ |
+     C           SEQGMM    IFEQ 04                         <--+ |
+     C           GMMACC    COMP '050100 '                21   | |
+     C           GMMACC    COMP '050120 '                22   | |
+     C   21                MOVEL'810100 ' ACCGMM              | |
+     C   22                MOVEL'810120 ' ACCGMM              | |
+     C                     UPDATRGMM                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

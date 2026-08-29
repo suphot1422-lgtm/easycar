@@ -1,0 +1,64 @@
+     H                                                                    TEST3
+     FBIKOM3  IP  E           K        DISK
+     FBIKIT1  O   E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YAROM3    IFEQ 04                         <----+
+     C           CMPOM3    ANDEQ'01'                            |
+     C           DCDOM3    ANDEQ'501'                           |
+     C           ORDOM3    COMP 60001                10  10     |
+     C   10      ORDOM3    COMP 60097                  1010     |
+     C           *IN10     IFEQ '1'                        <--+ |
+     C                     EXSR SUBR01                        | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           SUBR01    BEGSR
+     C                     MOVELCMPOM3    CMPIT1
+     C                     MOVEL'611'     DCDIT1
+     C                     Z-ADDORDOM3    DNOIT1
+     C                     Z-ADDSEQOM3    SEQIT1
+     C                     MOVELSTSOM3    STSIT1
+     C                     MOVELPRDOM3    ITNIT1
+     C                     MOVELCOLOM3    COLIT1
+     C                     MOVELSEROM3    SERIT1
+     C                     Z-ADDODTOM3    IDTIT1
+     C                     MOVEL'11'      MOVIT1
+     C                     MOVELDS1OM3    DESIT1
+     C                     MOVELTWHOM3    FWHIT1
+     C                     MOVELTWHOM3    TWHIT1
+     C                     Z-ADDQR1OM3    QT1IT1
+     C                     Z-ADDQR2OM3    QT2IT1
+     C           QR1OM3    MULT UC1OM3    CT1IT1
+     C           QR2OM3    MULT UC2OM3    CT2IT1
+     C                     Z-ADD*ZEROS    AT1IT1
+     C                     Z-ADD*ZEROS    AT2IT1
+     C                     Z-ADDUC1OM3    UC1IT1
+     C                     Z-ADDUC2OM3    UC2IT1
+     C                     Z-ADD*ZEROS    UP1IT1
+     C                     Z-ADD*ZEROS    UP2IT1
+     C                     MOVEL*BLANKS   RORIT1
+     C                     MOVEL*BLANKS   ORDIT1
+     C                     MOVELVNOOM3    VNOIT1
+     C                     MOVELREGOM3    VREIT1
+     C                     MOVELAREOM3    VARIT1
+     C                     MOVELSUBOM3    VSBIT1
+     C                     MOVELAMPOM3    VAPIT1
+     C                     MOVELVTPOM3    VTPIT1
+     C                     MOVEL*BLANKS   VCPIT1
+     C*                    Z-ADDCRTOM3    VCTIT1
+     C                     MOVEL*BLANKS   CNOIT1
+     C                     MOVEL*BLANKS   CREIT1
+     C                     MOVEL*BLANKS   CARIT1
+     C                     MOVEL*BLANKS   CSBIT1
+     C                     MOVEL*BLANKS   CAMIT1
+     C                     MOVEL*BLANKS   CTPIT1
+     C                     MOVEL*BLANKS   CDIIT1
+     C*                    MOVEL*BLANKS   CCTIT1
+     C                     MOVEL'REC'     ABBIT1
+     C                     MOVEL*BLANKS   FURIT1
+     C                     WRITERIT1
+     C                     ENDSR

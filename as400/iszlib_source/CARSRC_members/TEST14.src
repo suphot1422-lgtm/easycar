@@ -1,0 +1,42 @@
+     H                                                                    TEST14
+     FBIKRT4  IP  E           K        DISK
+     FBIKECI  IF  E           K        DISK
+     FBIKPV256UF  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           DCDRT4    IFEQ '176'                      <----+
+     C           KPV2      KLIST                                |
+     C                     KFLD           KYAR    20            |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KBRN    2             |
+     C                     KFLD           KDCD    3             |
+     C                     KFLD           KDNO    60            |
+     C           KECI      KLIST                                |
+     C                     KFLD           KCMP@   2             |
+     C                     KFLD           KDIV@   2             |
+     C                     KFLD           KETY@   1             |
+     C                     KFLD           KEPN@   60            |
+     C                     KFLD           KCDC@   3             |
+     C*                                                         |
+     C                     Z-ADDYARRT4    KYAR                  |
+     C                     MOVELCMPRT4    KCMP                  |
+     C                     MOVELBRNRT4    KBRN                  |
+     C                     MOVEL'421'     KDCD                  |
+     C                     Z-ADDDNORT4    KDNO                  |
+     C                     SETOF                     51         |
+     C           KPV2      CHAINRPV2                 5151       |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELCMPRT4    KCMP@               | |
+     C                     MOVELBRNRT4    KDIV@               | |
+     C                     MOVELCNORT4    KETY@               | |
+     C                     MOVE CNORT4    KEPN@               | |
+     C                     MOVE '001'     KCDC@               | |
+     C                     SETOF                     52       | |
+     C           KECI      CHAINRPECI                5252     | |
+     C           *IN52     IFEQ '0'                        <+ | |
+     C                     MOVELCDNECI    TAXPV2            | | |
+     C                     UPDATRPV2                        | | |
+     C                     ENDIF                           <+ | |
+     C                     ENDIF                           <--+ |
+     C                     ENDIF                           <----+

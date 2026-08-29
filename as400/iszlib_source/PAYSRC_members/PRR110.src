@@ -1,0 +1,250 @@
+     H DFTNAME(PRR110) DATEDIT(*YMD)
+     F****************************************************************
+     F*       UPDATED BY     -  PHATTHARA W.                         *
+     F****************************************************************
+     FPRR110S   CF   E             WORKSTN
+     FPAYTAB52  IF   E           K DISK
+     FPRR110P   O    E             PRINTER OFLIND(*IN80)
+     D                SDS
+     D  PGM              *PROC
+     D  ULIB                  81     90
+     D  WSID                 244    253
+     D  USER                 254    263
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D  CURDMY                 7     12  0
+     D  CURDDD                 7      8  0
+     D  CURDMM                 9     10  0
+     D  CURDYY                11     12  0
+     D** VARIABLE FOR CURENT DATE (FORM YYYY/MM/DD)
+     D                 DS
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D  SYEAR                  9     12  0
+     D  SYY1                   9     10  0
+     D  SYY2                  11     12  0
+     D** าไย ๏ปู๋ย ฤ้
+     D  WDMY                   1      6  0
+     D  WDDD                   1      2  0
+     D  WDMM                   3      4  0
+     D  WDYY                   5      6  0
+     D** ฤ้ ๏ปู๋ย าไย
+     D  WYMD                   7     12  0
+     D  WYYY                   7      8  0
+     D  WYMM                   9     10  0
+     D  WYDD                  11     12  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  WYYMM                  1      4  0
+     D  WYY                    1      2  0
+     D  WMM                    3      4  0
+     D*
+     D  WYAR                   5      8
+     D  WYAR1                  5      6
+     D  WYAR2                  7      8
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KTAB          KLIST
+     C*                    KFLD           KFMT    1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C** PARAMETER FOR SEND **
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C     CHKDMY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    ERR#              1
+     C     N10N4@        PLIST
+     C                   PARM                    DATAT@          256
+     C                   PARM                    SN@               3 0
+     C                   PARM                    LN1@            100
+     C                   PARM                    LN2@            100
+     C                   PARM                    LN3@            100
+     C                   PARM                    LN4@            100
+     C                   PARM                    RV@               3 0
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   EXSR      GETCUR
+     C                   EXSR      BEGSTP
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       EERR
+     C     RPGSTS        DOWNE     *BLANKS
+     C                   EXSR      PRCSTP
+     C                   END
+     C                   SETON                                        LR
+     C*************************************************************
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *
+     C*************************************************************
+     C     GETCUR        BEGSR
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY ๏ฤ๗ย ศ.ำ. ๏ฎ๘ย 25XX)
+     C                   Z-ADD     *DATE         CURSYS
+     C     CURSYY        ADD       543           CURSYY
+     C** SAVE DATE CURENT = YY/MM/DD
+     C                   Z-ADD     CURSDD        CURYDD
+     C                   Z-ADD     CURSDD        CURDDD
+     C                   Z-ADD     CURSMM        CURYMM
+     C                   Z-ADD     CURSMM        CURDMM
+     C                   Z-ADD     CURSYY        SYEAR
+     C                   Z-ADD     SYY2          CURYYY
+     C                   Z-ADD     SYY2          CURDYY
+     C                   ENDSR
+     C*************************************************************
+     C* BEGSTP : GEGIN MAIN ROUTINE                               *
+     C*************************************************************
+     C     BEGSTP        BEGSR
+     C                   MOVEL     *BLANKS       DSUSER
+     C     '<'           CAT       USER:0        DSUSER
+     C     DSUSER        CAT       '>':0         DSUSER
+     C                   MOVE      '001'         RPGSTS            3
+     C                   Z-ADD     CURDMY        DDTE@
+     C                   WRITE     DSPHDR
+     C                   CLEAR                   ACPSLT
+     C                   MOVEL     *BLANKS       MSG#              4
+     C                   ENDSR
+     C*************************************************************
+     C* PRCSTP : PROCESS ROUTINE                                  *
+     C*************************************************************
+     C     PRCSTP        BEGSR
+     C     RPGSTS        CASEQ     '001'         RTN001
+     C     RPGSTS        CASEQ     '002'         RTN002
+     C                   END
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '001' PERFORM...RTN001                 *
+     C*************************************************************
+     C     RTN001        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       SLT#
+     C                   SETOFF                                       21
+     C     ACP001        TAG
+     C                   EXFMT     ACPSLT
+     C                   MOVEL     *BLANKS       MSG#
+     C                   SETOFF                                       21
+     C** CHECK FUNCTION KEY **
+     C     *IN03         IFEQ      '1'
+     C                   MOVEL     *BLANKS       RPGSTS
+     C                   GOTO      EXT001
+     C                   ENDIF
+     C** CHECK INPUT DATA **
+     C                   MOVEL     *BLANKS       MSG#
+     C                   WRITE     ACPSLT
+     C                   MOVEL     '0050'        MSG#
+     C     ACPCF1        TAG
+     C                   EXFMT     ACPCFM
+     C                   MOVEL     *BLANKS       MSG#
+     C     *IN12         IFEQ      '1'
+     C                   GOTO      ACP001
+     C                   ENDIF
+     C** RPGSTS FOR NEXT ROUTINE **
+     C                   MOVE      '002'         RPGSTS
+     C     EXT001        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*          RPG-STS = '002' PERFORM...RTN002                 *
+     C*************************************************************
+     C     RTN002        BEGSR
+     C*
+     C                   CLOSE     PRR110P
+     C                   OPEN      PRR110P
+     C                   Z-ADD     CURDMY        PDTE@
+     C                   WRITE     PHDR
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     SLT#          KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C     KTAB          SETLL     RPTAB
+     C     RD#TAB        TAG
+     C                   CLEAR                   RPTAB
+     C                   READ      RPTAB                                  70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#TAB
+     C                   ENDIF
+     C     SLT#          IFNE      *BLANKS
+     C     TABCID        IFNE      SLT#
+     C                   GOTO      EX#TAB
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C                   EXSR      CHKMSG
+     C     TABFMT        IFEQ      *BLANKS
+     C*                    EXSR CN10N4                        ฆ
+     C                   MOVEL     TABTNM        TNM3@
+     C*                    MOVELTABTNM    DATAT@              ฆ
+     C*                    CALL 'N10N4'   N10N4@              ฆ
+     C*                    MOVELLN1@      TNM1@               ฆ
+     C*                    MOVELLN2@      TNM2@               ฆ
+     C*                    MOVELLN3@      TNM3@               ฆ
+     C*                    MOVELLN4@      TNM4@               ฆ
+     C                   WRITE     PDET1
+     C                   ELSE
+     C*                    EXSR CN10N4                        ฆ
+     C                   MOVEL     TABTNM        TNM3@
+     C*                    MOVELTABTNM    DATAT@              ฆ
+     C*                    CALL 'N10N4'   N10N4@              ฆ
+     C*                    MOVELLN1@      TNM1@               ฆ
+     C*                    MOVELLN2@      TNM2@               ฆ
+     C*                    MOVELLN3@      TNM3@               ฆ
+     C*                    MOVELLN4@      TNM4@               ฆ
+     C                   WRITE     PDET2
+     C                   ENDIF
+     C     *IN80         IFEQ      '1'
+     C                   WRITE     PHDR
+     C                   SETOFF                                       80
+     C                   ENDIF
+     C                   CLEAR                   PDET1
+     C                   CLEAR                   PDET2
+     C                   GOTO      RD#TAB
+     C     EX#TAB        TAG
+     C                   WRITE     PTOT
+     C                   MOVEL     '0052'        MSG#
+     C                   MOVEL     '001'         RPGSTS
+     C                   CLOSE     PRR110P
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** CHKMSG : DISPLAY MESSAGE FROM PROCESS DATA               *
+     C*-----------------------------------------------------------*
+     C     CHKMSG        BEGSR
+     C                   MOVEL     '0051'        MSG#
+     C                   MOVEL     *BLANKS       CDE@
+     C                   MOVEL     TABCID        CDE@
+     C                   MOVEL     *BLANKS       CDENO@
+     C                   MOVEL     TABCNO        CDENO@
+     C                   Z-ADD     TABSEQ        SEQN@
+     C                   MOVEL     *BLANKS       DESC@
+     C                   MOVEL     TABTNM        DESC@
+     C                   WRITE     SNDMSG
+     C                   ENDSR
+     C*************************************************************
+     C** CN10N4 : CLEAR L10N4                                     *
+     C*-----------------------------------------------------------*
+     C*          CN10N4    BEGSR
+     C*                    MOVE *BLANKS   DATAT@
+     C*                    MOVE *BLANKS   LN1@
+     C*                    MOVE *BLANKS   LN2@
+     C*                    MOVE *BLANKS   LN3@
+     C*                    MOVE *BLANKS   LN4@
+     C*                    Z-ADD256       SN@
+     C*                    Z-ADD50        RV@
+     C*                    ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

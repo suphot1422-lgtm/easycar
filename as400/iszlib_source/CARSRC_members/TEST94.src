@@ -1,0 +1,751 @@
+     H                                                                    TEST94
+     FBIKIM29 IP  E           K        DISK
+     F*M205059IP  E           K        DISK
+     FBIKPM151IF  E           K        DISK
+     FBIKCDE03IF  E           K        DISK
+     FGSKPM301IF  E           K        DISK
+     FGSKPM401IF  E           K        DISK
+     FBIKPT173IF  E           K        DISK
+     FGSKGT1  UF  E           K        DISK                      A
+     FGSKGMM  UF  E           K        DISK                      A
+     I            DS
+     I                                        1   30SEQIM2
+     I                                        1   20SEQ1
+     I                                        3   30SEQ2
+     I            DS
+     I                                        1   60IDTIM2
+     I                                        1   20IDTYY
+     I                                        3   40IDTMM
+     I                                        5   60IDTDD
+     I            DS
+     I                                        1   7 ACCGT1
+     I                                        1   1 AGPGT1
+     I                                        2   2 ASGGT1
+     I                                        3   4 ATPGT1
+     I                                        5   7 ARNGT1
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     I            DS
+     I                                        1   7 WACC3
+     I                                        1   1 WAGP3
+     I                                        2   2 WASG3
+     I                                        3   4 WATP3
+     I                                        5   7 WARN3
+     I            DS
+     I                                        1   7 ACCPM3
+     I                                        1   1 AGPPM3
+     I                                        2   2 ASGPM3
+     I                                        3   4 ATPPM3
+     I                                        5   7 ARNPM3
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C           KRCDE     KLIST
+     C                     KFLD           KFMT    1
+     C                     KFLD           KCID    2
+     C                     KFLD           KCNO    5
+     C*
+     C           KGT1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KPER@   20
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@@  60
+     C                     KFLD           KSEQ@@  20
+     C*
+     C           KGMM      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KVNO@   5
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRNO@  15
+     C                     KFLD           KSEQ@   30
+     C*
+     C           KPM151    KLIST
+     C                     KFLD           KITN   20
+     C*
+     C           KPT1      KLIST
+     C                     KFLD           KSER   20
+     C                     KFLD           KPRD   20
+     C*
+     C           KPM3      KLIST
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KLVL@   30
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C           CMPIM2    IFEQ '99'                       <----+
+     C           DCDIM2    ANDEQ'221'                           |
+     C           SEQ2      ANDEQ*ZEROS                          |
+     C*                                                         |
+     C                     Z-ADD*ZEROS    WAMT   112            |
+     C                     Z-ADD*ZEROS    WRKVAT 112            |
+     C*                                                         |
+     C                     MOVELSERIM2    KSER                  |
+     C                     MOVELITNIM2    KPRD                  |
+     C           KPT1      CHAINRPT1                 5151       |
+     C                     MOVEL*BLANKS   WGTVNO  5             |
+     C  N51                MOVELVNOPT1    WGTVNO                |
+     C                     MOVELITNIM2    WGTPRD 20             |
+     C*                                                         |
+     C                     MOVEL*BLANKS   KITN                  |
+     C                     MOVELITNIM2    KITN                  |
+     C           KPM151    CHAINRPM1                 5858       |
+     C           *IN58     IFEQ '0'                        <--+ |
+     C                     MOVE '1'       KFMT                | |
+     C                     MOVE *BLANK    KCNO                | |
+     C                     MOVE 'IT'      KCID                | |
+     C                     MOVELITCPM1    KCNO                | |
+     C           KRCDE     CHAINRCDE                 5757     | |
+     C           *IN57     IFEQ '0'                        <-+| |
+     C           ABBCDE    ANDEQ'COG'                        || |
+     C                     MOVELITNIM2    OM1PRD 20          || |
+     C                     MOVEL*BLANKS   GT1BRN  4          || |
+     C                     MOVE FWHIM2    WKFWH#  2          || |
+     C                     MOVELWKFWH#    GT1BRN             || |
+     C                     MOVE '01'      GT1BRN             || |
+     C           CT1IM2    ADD  CT2IM2    WAMT   112         || |
+     C                     ADD  WAMT      WRKVAT             || |
+     C                     END                             <-+| |
+     C                     END                             <--+ |
+     C*                                                         |
+     C           WRKVAT    IFNE *ZEROS                     <+   |
+     C                     EXSR FSTCG1                      |   |
+     C                     EXSR FSTCG2                      |   |
+     C                     EXSR UPDGT1                      |   |
+     C                     EXSR FSTCG3                      |   |
+     C                     EXSR FSTCG4                      |   |
+     C                     EXSR UPDGT2                      |   |
+     C                     END                             <+   |
+     C*                                                         |
+     C                     END                             <----+
+     C***********
+     C** FSTCG1 : UPDATE GSKGT1 FOR FIST ROUND PROD. & ACCT CODE  *
+     C***********
+     C           FSTCG1    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK      30
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'D'       DCRGT1
+     C                     MOVELCMPIM2    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM4                                   >>>
+     C                     SETOF                     32
+     C           *IN32     DOWEQ'0'                        <-----+
+     C                     READ RPM4                     70      |
+     C  N70      TYPPM4    COMP 'SAL'                    46      |
+     C  N70 46   OM1PRD    COMP FTNPM4               46  46      |
+     C  N70 46   OM1PRD    COMP TTNPM4                 4646      |
+     C  N70 46   '1'       IFEQ '1'                        <--+  |
+     C                     MOVE AC1PM4    ACCGT1              |  |
+     C                     MOVE AC1PM4    ACCGMM              |  |
+     C                     SETON                     32       |  |
+     C                     END                             <--+  |
+     C   70                SETON                     32          |
+     C                     END                             <-----+
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     Z-ADDDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'D'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** FSTCG2 : UPDATE BIKSV1 FOR FIST ROUND PROD. & ACCT CODE
+     C***********
+     C           FSTCG2    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'C'       DCRGT1
+     C                     MOVELCMPIM2    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM4                                   >>>
+     C                     SETOF                     32
+     C           *IN32     DOWEQ'0'                        <-----+
+     C                     READ RPM4                     70      |
+     C  N70      TYPPM4    COMP 'SAL'                    46      |
+     C  N70 46   OM1PRD    COMP FTNPM4               46  46      |
+     C  N70 46   OM1PRD    COMP TTNPM4                 4646      |
+     C  N70 46   '1'       IFEQ '1'                        <--+  |
+     C                     MOVE AC2PM4    ACCGT1              |  |
+     C                     MOVE AC2PM4    ACCGMM              |  |
+     C                     SETON                     32       |  |
+     C                     END                             <--+  |
+     C   70                SETON                     32          |
+     C                     END                             <-----+
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     MOVELDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'C'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** UPDGT1 : UPDATE GSKGT1 FOR FIST ROUND PROD. & ACCT CODE
+     C***********
+     C           UPDGT1    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'C'       DCRGT1
+     C*
+     C                     EXSR SCHACT
+     C                     MOVE WACC3     ACCGT1
+     C                     MOVE WACC3     ACCGMM
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     Z-ADDDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'C'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** FSTCG3 : UPDATE GSKGT1 FOR FIST ROUND PROD. & ACCT CODE  *
+     C***********
+     C           FSTCG3    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK      30
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVEL*BLANKS   GT1BRN
+     C                     MOVE TWHIM2    WKTWH#  2
+     C                     MOVELWKTWH#    GT1BRN
+     C                     MOVE '01'      GT1BRN
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'D'       DCRGT1
+     C                     MOVELCMPIM2    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM4                                   >>>
+     C                     SETOF                     32
+     C           *IN32     DOWEQ'0'                        <-----+
+     C                     READ RPM4                     70      |
+     C  N70      TYPPM4    COMP 'PUR'                    46      |
+     C  N70 46   OM1PRD    COMP FTNPM4               46  46      |
+     C  N70 46   OM1PRD    COMP TTNPM4                 4646      |
+     C  N70 46   '1'       IFEQ '1'                        <--+  |
+     C                     MOVE AC1PM4    ACCGT1              |  |
+     C                     MOVE AC1PM4    ACCGMM              |  |
+     C                     SETON                     32       |  |
+     C                     END                             <--+  |
+     C   70                SETON                     32          |
+     C                     END                             <-----+
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     Z-ADDDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'D'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** FSTCG4 : UPDATE BIKSV1 FOR FIST ROUND PROD. & ACCT CODE
+     C***********
+     C           FSTCG4    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'C'       DCRGT1
+     C                     MOVELCMPIM2    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM4                                   >>>
+     C                     SETOF                     32
+     C           *IN32     DOWEQ'0'                        <-----+
+     C                     READ RPM4                     70      |
+     C  N70      TYPPM4    COMP 'PUR'                    46      |
+     C  N70 46   OM1PRD    COMP FTNPM4               46  46      |
+     C  N70 46   OM1PRD    COMP TTNPM4                 4646      |
+     C  N70 46   '1'       IFEQ '1'                        <--+  |
+     C                     MOVE AC2PM4    ACCGT1              |  |
+     C                     MOVE AC2PM4    ACCGMM              |  |
+     C                     SETON                     32       |  |
+     C                     END                             <--+  |
+     C   70                SETON                     32          |
+     C                     END                             <-----+
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     Z-ADDDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'C'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C***********
+     C** UPDGT2 : UPDATE GSKGT1 FOR FIST ROUND PROD. & ACCT CODE
+     C***********
+     C           UPDGT2    BEGSR
+     C*
+     C                     Z-ADDIDTYY     KYAR@
+     C                     MOVELCMPIM2    KCMP@
+     C                     MOVELBRNIM2    KBRN@
+     C                     Z-ADDIDTMM     KPER@
+     C                     MOVEL'422'     KDCD@
+     C                     Z-ADDDNOIM2    KDNO@@
+     C                     Z-ADD1         KSEQ@@
+     C                     Z-ADD1         KK
+     C                     SETOF                     30
+     C*
+     C           *IN30     DOWEQ'0'
+     C           KGT1      CHAINRGT1                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGT1    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ@@
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C*
+     C                     SETOF                     52
+     C           KGT1      CHAINRGMM                 5252
+     C                     MOVEL'A'       STSGT1
+     C                     MOVE CMPIM2    CMPGT1
+     C                     MOVE BRNIM2    BRNGT1
+     C                     Z-ADDIDTYY     YARGT1
+     C                     Z-ADDIDTMM     PRDGT1
+     C                     MOVEL'422'     DCDGT1
+     C                     Z-ADDDNOIM2    DNOGT1
+     C                     Z-ADDKK        SEQGT1
+     C                     Z-ADD*ZEROS    BATGT1
+     C                     Z-ADDIDTIM2    DDTGT1
+     C                     MOVEL*BLANKS   NARGT1
+     C                     MOVELDESIM2    NARGT1
+     C                     MOVEL*BLANKS   RVCGT1
+     C                     MOVEL'422'     RCDGT1
+     C                     MOVEL*BLANKS   RNOGT1
+     C                     MOVELDNOIM2    RNOGT1
+     C                     Z-ADDKK        RSQGT1
+     C                     Z-ADDIDTIM2    RDTGT1
+     C                     MOVE *BLANKS   PFXGT1
+     C                     MOVELGT1BRN    PFXGT1
+     C                     MOVE 'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     MOVE 'D'       DCRGT1
+     C*
+     C                     EXSR SCHACT
+     C                     MOVE WACC3     ACCGT1
+     C                     MOVE WACC3     ACCGMM
+     C*
+     C                     Z-ADDWRKVAT    AMTGT1
+     C                     Z-ADDWRKVAT    AMTGMM
+     C*
+     C                     MOVEL'A'       STSGMM
+     C                     MOVE CMPIM2    CMPGMM
+     C                     MOVE BRNIM2    BRNGMM
+     C                     Z-ADDIDTYY     YARGMM
+     C                     Z-ADDIDTMM     PRDGMM
+     C                     MOVEL'422'     DCDGMM
+     C                     Z-ADDDNOIM2    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADD*ZEROS    BATGMM
+     C                     Z-ADDIDTIM2    DDTGMM
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDESIM2    NARGMM
+     C                     MOVEL*BLANKS   RVCGMM
+     C                     MOVEL'422'     RCDGMM
+     C                     MOVEL*BLANKS   RNOGMM
+     C                     MOVELDNOIM2    RNOGMM
+     C                     Z-ADDKK        RSQGMM
+     C                     Z-ADDIDTIM2    RDTGMM
+     C                     MOVE *BLANKS   PFXGMM
+     C                     MOVELGT1BRN    PFXGMM
+     C                     MOVE 'N'       VATGMM
+     C                     MOVE 'N'       LNKGMM
+     C                     MOVE 'D'       DCRGMM
+     C   51                WRITERGT1
+     C  N51                UPDATRGT1
+     C   52                WRITERGMM
+     C  N52                UPDATRGMM
+     C*
+     C                     ENDSR
+     C**********
+     C* SCHACT * Search Account Product Code
+     C**********
+     C           SCHACT    BEGSR
+     C                     MOVE *BLANKS   WACC3
+     C                     MOVELCMPIM2    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM3
+     C*
+     C                     SETOF                     080910
+     C           *IN08     DOWEQ'0'                        <---+
+     C                     READ RPM3                     10    |
+     C  N10      WGTVNO    COMP FVNPM3               09  09    |
+     C  N10 09   WGTVNO    COMP TVNPM3                 0909    |
+     C  N10 09   WGTPRD    COMP FTNPM3               09  09    |
+     C  N10 09   WGTPRD    COMP TTNPM3                 0909    |
+     C  N10 09   '1'       IFEQ '1'                        <-+ |
+     C                     MOVE AGPPM3    WAGP3              | |
+     C                     MOVE ASGPM3    WASG3              | |
+     C                     MOVE ATPPM3    WATP3              | |
+     C                     MOVE ARNPM3    WARN3              | |
+     C                     SETON                     08      | |
+     C                     END                             <-+ |
+     C   10                SETON                     08        |
+     C                     END                             <---+
+     C                     ENDSR

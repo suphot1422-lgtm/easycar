@@ -1,0 +1,63 @@
+     H DFTNAME(PRX100)
+     F****************************************************************
+     F*       WRITTEN BY     -  SURAPONG WAT.                        *
+     F*       COMPLETED DATE -  ../../..                             *
+     F****************************************************************
+     FPRX100FM  CF   E             WORKSTN
+     C***********
+     C*   MAIN  *
+     C***********
+     C                   EXSR      BEGSTP
+     C     RPGSTS        DOWNE     '    '
+     C                   EXSR      PRCSTP
+     C                   END
+     C                   SETON                                        LR
+     C***********
+     C*  BEGSTP *     BEGIN MAIN ROUTINE
+     C***********
+     C     BEGSTP        BEGSR
+     C                   MOVE      '0010'        RPGSTS            4
+     C                   ENDSR
+     C***********
+     C*  PRCSTP *     PROCESS ROUTINE
+     C***********
+     C     PRCSTP        BEGSR
+     C     RPGSTS        CASEQ     '0010'        R0010
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  R0010  *
+     C***********
+     C     R0010         BEGSR
+     C                   EXFMT     SCRN01
+     C*
+     C     *INKC         IFEQ      '1'
+     C                   MOVE      '    '        RPGSTS
+     C                   END
+     C*
+     C     *INKC         IFEQ      '0'
+     C                   EXSR      EDIT01
+     C                   WRITE     SCRN01
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C*  EDIT01 *
+     C***********
+     C     EDIT01        BEGSR
+     C*
+     C                   Z-ADD     AMT#          WAMT             11 2
+     C                   CALL      'PRC100'
+     C                   PARM                    AMT#
+     C                   PARM                    N500$
+     C                   PARM                    N100$
+     C                   PARM                    N50$
+     C                   PARM                    N20$
+     C                   PARM                    N10$
+     C                   PARM                    C05$
+     C                   PARM                    C01$
+     C                   PARM                    C50$
+     C                   PARM                    C25$
+     C                   Z-ADD     WAMT          AMT#
+     C*
+     C                   ENDSR

@@ -1,0 +1,79 @@
+     A*%%TS  SD  20190807  233335  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R KBR11001
+     A*%%TS  SD  20190807  233335  SUPHOT      REL-V5R2M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CSRLOC(LIN        POS)
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 75'KBR110'
+     A                                      DSPATR(HI)
+     A                                  6 14'Select'
+     A                                      DSPATR(HI)
+     A                                  6 22'Company Code'
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PR)
+     A                                  8 22'Month / Year'
+     A            YAR#           4A  B  8 39
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 46'(MM/YY)'
+     A                                      DSPATR(HI)
+     A            SEL#           1A  B 10 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2' '3' '4' '5' '6' ' ')
+     A                                 16 46'( Blanks For All )'
+     A                                      DSPATR(HI)
+     A                                 11 46'( 2 - CKB )'
+     A                                      DSPATR(HI)
+     A                                 12 46'( 3 - CVIP )'
+     A                                      DSPATR(HI)
+     A                                 18 22'Report type'
+     A            REPORT         1A  B 18 42VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 46'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Edit Monthly Kick Back Bef-
+     A                                      ore Update'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                  1 20' Listing Edit Monthly Kick Back Be-
+     A                                      fore Update '
+     A                                      DSPATR(RI)
+     A                                  6 46'(Blank=All)'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A                                 10 22'Kick Back Type'
+     A                                  7 22'Branch  Code'
+     A            BRN#           2A  B  7 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 46'(Blank=All)'
+     A                                      DSPATR(HI)
+     A                                 10 46'( 1 - RKB )'
+     A                                      DSPATR(HI)
+     A                                 13 46'( 4 - Campaign )'
+     A                                      DSPATR(HI)
+     A                                 14 46'( 5 - BKB )'
+     A                                      DSPATR(HI)
+     A                                 15 46'( 6 - SC-COM )'
+     A                                      DSPATR(HI)

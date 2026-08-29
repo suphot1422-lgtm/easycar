@@ -1,0 +1,42 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    CRR110C                            */
+     /*  APPLICATION ID      -    CRR110                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+  CRR110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(CRR110S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&REP#)    TYPE(*CHAR) VALUE(' ')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('CRR110    ')
+  BEGIN:    CHKOBJ    OBJ(CRR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR11001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&FCUST#)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TCUST#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /* */
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      CRR110
+                      MONMSG    MSGID(CPF0000)
+  /* */
+  EXIT:     ENDPGM

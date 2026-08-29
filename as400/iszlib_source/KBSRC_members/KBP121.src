@@ -1,0 +1,657 @@
+     H DFTNAME(KBP121)
+     FBIKKB354  UP   E           K DISK
+     FBIKAM101  UF A E           K DISK
+     FGSKGT1    UF A E           K DISK
+     FGSKGMM    UF A E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     FPAYTAB51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     D**
+     D TXT             S             55    DIM(8) CTDATA PERRCD(1)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  YAR#                   3      8  0
+     D  BRN#                   9     10
+     D  SEL#                  11     11
+     D  PKB#                  12     15  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  ACCGT1                 1      7
+     D  AGPGT1                 1      1
+     D  ASGGT1                 2      2
+     D  ATPGT1                 3      4
+     D  ARNGT1                 5      7
+     D                 DS
+     D  ACCGMM                 1      7
+     D  AGPGMM                 1      1
+     D  ASGGMM                 2      2
+     D  ATPGMM                 3      4
+     D  ARNGMM                 5      7
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     D*
+     D                 DS
+     D*
+     D  DTE@                   1      4  0
+     D  DTE1                   1      2  0
+     D  DTE2                   3      4  0
+     D*
+     D  WDTE@                  5      8  0
+     D  WDTE1                  5      6  0
+     D  WDTE2                  7      8  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  WDMY                   1      6  0
+     D  WDDD                   1      2  0
+     D  WDMM                   3      4  0
+     D  WDYY                   5      6  0
+     D                 DS
+     D  SDATEC                 1     12
+     D  SDDDC                  1      5
+     D  SDMMC                  7      9
+     D  LINE5                 10     10
+     D  SDYYC                 11     12
+     D                 DS
+     D  TEXT#1                 1     55
+     D  KBTYP1                35     37
+     D  SDATE1                41     52
+     D                 DS
+     D  TEXT#2                 1     55
+     D  KBTYP2                35     37
+     D  SDATE2                41     52
+     D                 DS
+     D  TEXT#3                 1     50
+     D  SDATE3                19     24
+     D                 DS
+     D  TEXT#4                 1     50
+     D  SDATE4                19     24
+     D                 DS
+     D  TEXT#5                 1     50
+     D  SDATE5                20     25
+     D                 DS
+     D  TEXT#6                 1     50
+     D  SDATE6                21     26
+     D                 DS
+     D  TEXT#7                 1     50
+     D  SDATE7                21     26
+     D                 DS
+     D  TEXT#8                 1     50
+     D  SDATE8                22     27
+     D                 DS
+     D  SDATEN                 1      5
+     D  SDMMN                  1      2
+     D  LINE4                  3      3
+     D  SDYYN                  4      5
+     I**
+     IRKB3          01
+     I                                          YARKB3        L6
+     I                                          PRDKB3        L5
+     I                                          CMPKB3        L4
+     I                                          BRNKB3        L3
+     I                                          DCDKB3        L2
+     I                                          VNOKB3        L1
+     I*
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C                   KFLD                    KITN             20
+     C*
+     C     KAM1          KLIST
+     C                   KFLD                    KYARA1            2 0
+     C                   KFLD                    KCMPA1            2
+     C                   KFLD                    KBRNA1            2
+     C                   KFLD                    KDCDA1            3
+     C                   KFLD                    KORDA1           30
+     C                   KFLD                    KSEQA1            3 0
+     C*
+     C     KGT1          KLIST
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KPER@             2 0
+     C                   KFLD                    KDCD@             3
+     C                   KFLD                    KDNO@             6 0
+     C                   KFLD                    KSEQ@             2 0
+     C*
+     C     KDTE          KLIST
+     C                   KFLD                    KYY               2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSED              1
+     C*
+     C     KSTY51        KLIST
+     C                   KFLD                    KSER             20
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C     KTAB          KLIST
+     C                   KFLD                    KTABFM            1
+     C                   KFLD                    KTABID            3
+     C                   KFLD                    KTABNO            5
+     C                   KFLD                    KSEQNO            2 0
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNKB3        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C*
+     C   70              GOTO      EXTPGM
+     C*
+     C     DCDKB3        IFNE      'CAM'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     APPKB3        IFNE      'N'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     SEL#          IFNE      ' '
+     C     SEL#          IFEQ      '1'
+     C     DCDKB3        ANDNE     'RKB'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     SEL#          IFEQ      '2'
+     C     DCDKB3        ANDNE     'CKB'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     SEL#          IFEQ      '3'
+     C     DCDKB3        ANDNE     'CVP'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     SEL#          IFEQ      '4'
+     C     DCDKB3        ANDNE     'CAM'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   END
+     C*
+     C                   Z-ADD     PKB#          DTE@
+     C                   MOVEL     PRDKB3        YAR@              4 0
+     C                   MOVE      YARKB3        YAR@
+     C     DTE@          IFNE      YAR@
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     BRNKB3
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     *IN40         IFEQ      '0'
+     C                   Z-ADD     PKB#          DTE@
+     C                   EXSR      CHKNAM
+     C                   MOVE      *BLANKS       SDATEC
+     C                   MOVE      ODTKB3        KB3ODT            2 0
+     C                   SETOFF                                       3132
+     C     KB3ODT        COMP      10                                   3131
+     C  N31KB3ODT        COMP      20                                   3232
+     C   31              MOVE      '01-10'       SDDDC
+     C   32              MOVE      '11-20'       SDDDC
+     C  N31
+     CANN32              MOVE      '21-30'       SDDDC
+     C                   MOVEL     TABENM        SDMMC
+     C                   MOVE      '/'           LINE5
+     C                   MOVE      DTE2          SDYYC
+     C*                                                       |
+     C                   MOVE      *BLANKS       SDATEN
+     C                   MOVE      DTE1          SDMMN
+     C                   MOVE      '/'           LINE4
+     C                   MOVE      DTE2          SDYYN
+     C                   SETON                                        40
+     C                   ENDIF
+     C*
+     C     RDTKB3        IFGT      KB3RDT
+     C                   Z-ADD     RDTKB3        KB3RDT            6 0
+     C                   MOVE      KB3RDT        KB3ODT            2 0
+     C                   SETOFF                                       3132
+     C     KB3ODT        COMP      10                                   3131
+     C  N31KB3ODT        COMP      20                                   3232
+     C   31              MOVE      '01-10'       SDDDC
+     C   32              MOVE      '11-20'       SDDDC
+     C  N31
+     CANN32              MOVE      '21-30'       SDDDC
+     C                   END
+     C*
+     C                   MOVE      *BLANKS       LCWRK            14
+     C                   MOVE      *BLANKS       TYPWRK            6
+     C*
+     C                   MOVEL     'CAMPGN'      TYPWRK
+     C     TYPWRK        CAT       SDATEN:1      LCWRK
+     C*
+     C                   EXSR      SCHDTE
+     C                   MOVEL     VNOKB3        KB3VNO            5
+     C                   EXSR      UPDAM1
+     C                   ADD       AMTKB3        GRAV10           11 2
+     C*
+     C                   MOVEL     'Y'           APPKB3
+     C                   UPDATE    RKB3
+     C                   SETON                                        41
+     C***
+     C     EXTPGM        TAG
+     C***
+     CL1   *IN41         IFEQ      '1'
+     CL1                 EXSR      SCHDTE
+     CL1   GRAV10        IFNE      *ZEROS
+     CL1                 EXSR      UPDGT5
+     CL1                 EXSR      UPDGT6
+     CL1                 END
+     CL1                 SETOFF                                       41
+     CL1                 Z-ADD     *ZEROS        GRAV10
+     CL1                 Z-ADD     *ZEROS        KB3RDT
+     CL1                 END
+     C**********
+     C* UPDAM1 * Update BIKGT1-File
+     C**********
+     C     UPDAM1        BEGSR
+     C*
+     C                   Z-ADD     DTE4          KYARA1
+     C                   MOVE      CMPKB3        KCMPA1
+     C                   MOVE      '00'          KBRNA1
+     C*                    MOVE BRNKB3    KBRNA1
+     C                   MOVEL     '119'         KDCDA1
+     C                   MOVEL     *BLANKS       KORDA1
+     C                   MOVEL     LCWRK         KORDA1
+     C                   Z-ADD     *ZEROS        KSEQA1
+     C     KAM1          CHAIN     RAM1                               59
+     C                   Z-ADD     DTE4          YARAM1
+     C                   MOVEL     CMPKB3        CMPAM1
+     C                   MOVEL     '00'          BRNAM1
+     C*                    MOVELBRNKB3    BRNAM1
+     C                   MOVEL     '119'         DCDAM1
+     C                   MOVEL     *BLANKS       DNOAM1
+     C                   MOVEL     LCWRK         DNOAM1
+     C                   Z-ADD     *ZEROS        SEQAM1
+     C                   MOVEL     'A'           STSAM1
+     C                   MOVEL     '2300010'     CNOAM1
+     C                   Z-ADD     EDATE         IDTAM1
+     C                   MOVE      'Y'           PRTAM1
+     C                   MOVEL     '00'          DEPAM1
+     C*                    MOVELDEPKB3    DEPAM1
+     C                   MOVE      'D'           ATPAM1
+     C                   MOVEL     'BHT'         CYTAM1
+     C                   Z-ADD     1             CYRAM1
+     C                   MOVE      'U'           PRCAM1
+     C                   MOVE      'Y'           PRTAM1
+     C                   MOVEL     *BLANKS       REGAM1
+     C                   MOVEL     *BLANKS       AREAM1
+     C                   MOVEL     *BLANKS       SUBAM1
+     C                   MOVEL     *BLANKS       AMPAM1
+     C                   MOVEL     *BLANKS       CTPAM1
+     C                   MOVEL     *BLANKS       DTLAM1
+     C                   MOVEL     VNOKB3        BILAM1
+     C                   Z-ADD     30            CRTAM1
+     C                   Z-ADD     RDTKB3        SDTAM1
+     C                   Z-ADD     *ZEROS        CPDAM1
+     C                   MOVE      'N'           FLGAM1
+     C                   MOVEL     *BLANKS       ORDAM1
+     C                   MOVEL     SERKB3        SERAM1
+     C                   Z-ADD     ODTKB3        DDTAM1
+     C*
+     C     *IN59         IFEQ      '0'
+     C                   ADD       AMTKB3        ACYAM1
+     C                   ADD       AMTKB3        AMTAM1
+     C                   ADD       AMTKB3        BCYAM1
+     C                   ADD       AMTKB3        BALAM1
+     C                   ELSE
+     C                   Z-ADD     AMTKB3        ACYAM1
+     C                   Z-ADD     AMTKB3        AMTAM1
+     C                   Z-ADD     AMTKB3        BCYAM1
+     C                   Z-ADD     AMTKB3        BALAM1
+     C                   END
+     C*
+     C  N59              UPDATE    RAM1
+     C   59              WRITE     RAM1
+     C*
+     C                   ENDSR
+     C**********
+     C* UPDGT5 * Update BIKGT1-File
+     C**********
+     C     UPDGT5        BEGSR
+     C*
+     C                   EXSR      ACCCOD
+     C*
+     C                   Z-ADD     DTE4          KYAR@
+     C                   MOVEL     CMPKB3        KCMP@
+     C                   MOVEL     BRNKB3        KBRN@
+     C                   Z-ADD     DTE3          KPER@
+     C                   MOVEL     '407'         KDCD@
+     C                   EXSR      SCHRNO
+     C                   Z-ADD     FINDNO        KDNO@
+     C                   Z-ADD     1             KSEQ@
+     C                   Z-ADD     1             KK                7 0
+     C                   SETOFF                                       30
+     C     *IN30         DOWEQ     '0'
+     C     KGT1          CHAIN     RGT1                               5151
+     C     *IN51         IFEQ      '0'
+     C                   ADD       1             KK
+     C                   Z-ADD     KK            KSEQ@
+     C                   ELSE
+     C                   SETON                                        30
+     C                   END
+     C                   END
+     C                   SETOFF                                       52
+     C     KGT1          CHAIN     RGMM                               5252
+     C                   MOVEL     'A'           STSGT1
+     C                   Z-ADD     DTE4          YARGT1
+     C                   MOVE      CMPKB3        CMPGT1
+     C                   MOVE      BRNKB3        BRNGT1
+     C                   Z-ADD     DTE3          PRDGT1
+     C                   MOVEL     '407'         DCDGT1
+     C                   Z-ADD     FINDNO        DNOGT1
+     C                   Z-ADD     KK            SEQGT1
+     C                   Z-ADD     *ZEROS        BATGT1
+     C                   Z-ADD     EDATE         DDTGT1
+     C*
+     C                   MOVEL     *BLANKS       NARGT1
+     C                   MOVEL     TXT(1)        TEXT#1
+     C                   MOVEL     KB3VNO        KBTYP1
+     C                   MOVE      SDATEC        SDATE1
+     C                   MOVEL     TEXT#1        NARGT1
+     C*
+     C                   MOVEL     VNOKB3        RVCGT1
+     C                   MOVEL     '119'         RCDGT1
+     C                   MOVEL     *BLANKS       RNOGT1
+     C                   MOVEL     LCKB3         RNOGT1
+     C                   Z-ADD     KK            RSQGT1
+     C                   Z-ADD     ODTKB3        RDTGT1
+     C                   MOVE      *BLANKS       PFXGT1
+     C                   MOVEL     BRNKB3        GT1PFX            4
+     C                   MOVE      DEPKB3        GT1PFX
+     C                   MOVEL     GT1PFX        PFXGT1
+     C                   MOVEL     AC1GT1        ACCGT1
+     C                   MOVE      'D'           DCRGT1
+     C                   Z-ADD     GRAV10        AMTGT1
+     C                   MOVEL     *BLANKS       CHQGT1
+     C                   Z-ADD     *ZEROS        BNOGT1
+     C                   MOVE      'N'           VATGT1
+     C                   MOVEL     'N'           LNKGT1
+     C                   MOVEL     USERID        USRGT1
+     C                   Z-ADD     *DATE         UDTGT1
+     C                   TIME                    TIMGT1
+     C*
+     C                   MOVEL     'A'           STSGMM
+     C                   Z-ADD     DTE4          YARGMM
+     C                   MOVE      CMPKB3        CMPGMM
+     C                   MOVE      BRNKB3        BRNGMM
+     C                   Z-ADD     DTE3          PRDGMM
+     C                   MOVEL     '407'         DCDGMM
+     C                   Z-ADD     FINDNO        DNOGMM
+     C                   Z-ADD     KK            SEQGMM
+     C                   Z-ADD     *ZEROS        BATGMM
+     C                   Z-ADD     EDATE         DDTGMM
+     C*
+     C                   MOVEL     *BLANKS       NARGMM
+     C                   MOVEL     TXT(1)        TEXT#1
+     C                   MOVEL     KB3VNO        KBTYP1
+     C                   MOVE      SDATEC        SDATE1
+     C                   MOVEL     TEXT#1        NARGMM
+     C*
+     C                   MOVEL     VNOKB3        RVCGMM
+     C                   MOVEL     '119'         RCDGMM
+     C                   MOVEL     *BLANKS       RNOGMM
+     C                   MOVEL     LCKB3         RNOGMM
+     C                   Z-ADD     KK            RSQGMM
+     C                   Z-ADD     ODTKB3        RDTGMM
+     C                   MOVE      *BLANKS       PFXGMM
+     C                   MOVEL     GT1PFX        PFXGMM
+     C                   MOVEL     AC1GT1        ACCGMM
+     C                   MOVE      'D'           DCRGMM
+     C                   Z-ADD     GRAV10        AMTGMM
+     C                   MOVEL     *BLANKS       CHQGMM
+     C                   Z-ADD     *ZEROS        BNOGMM
+     C                   MOVE      'N'           VATGMM
+     C                   MOVEL     'N'           LNKGMM
+     C                   MOVEL     USERID        USRGMM
+     C                   Z-ADD     *DATE         UDTGMM
+     C                   TIME                    TIMGMM
+     C*
+     C   51              WRITE     RGT1
+     C   52              WRITE     RGMM
+     C*
+     C                   ENDSR
+     C**********
+     C* UPDGT6 * Update BIKGT1-File
+     C**********
+     C     UPDGT6        BEGSR
+     C*
+     C                   Z-ADD     DTE4          KYAR@
+     C                   MOVEL     CMPKB3        KCMP@
+     C                   MOVEL     BRNKB3        KBRN@
+     C                   Z-ADD     DTE3          KPER@
+     C                   MOVEL     '407'         KDCD@
+     C                   Z-ADD     FINDNO        KDNO@
+     C                   Z-ADD     1             KSEQ@
+     C                   Z-ADD     1             KK
+     C                   SETOFF                                       30
+     C     *IN30         DOWEQ     '0'
+     C     KGT1          CHAIN     RGT1                               5151
+     C     *IN51         IFEQ      '0'
+     C                   ADD       1             KK
+     C                   Z-ADD     KK            KSEQ@
+     C                   ELSE
+     C                   SETON                                        30
+     C                   END
+     C                   END
+     C                   SETOFF                                       52
+     C     KGT1          CHAIN     RGMM                               5252
+     C                   MOVEL     'A'           STSGT1
+     C                   Z-ADD     DTE4          YARGT1
+     C                   MOVE      CMPKB3        CMPGT1
+     C                   MOVE      BRNKB3        BRNGT1
+     C                   Z-ADD     DTE3          PRDGT1
+     C                   MOVEL     '407'         DCDGT1
+     C                   Z-ADD     FINDNO        DNOGT1
+     C                   Z-ADD     KK            SEQGT1
+     C                   Z-ADD     *ZEROS        BATGT1
+     C                   Z-ADD     EDATE         DDTGT1
+     C*
+     C                   MOVEL     *BLANKS       NARGT1
+     C                   MOVEL     TXT(1)        TEXT#1
+     C                   MOVEL     KB3VNO        KBTYP1
+     C                   MOVE      SDATEC        SDATE1
+     C                   MOVEL     TEXT#1        NARGT1
+     C*
+     C                   MOVEL     VNOKB3        RVCGT1
+     C                   MOVEL     '119'         RCDGT1
+     C                   MOVEL     *BLANKS       RNOGT1
+     C                   MOVEL     LCKB3         RNOGT1
+     C                   Z-ADD     KK            RSQGT1
+     C                   Z-ADD     ODTKB3        RDTGT1
+     C                   MOVE      *BLANKS       PFXGT1
+     C                   MOVEL     BRNKB3        GT1PFX            4
+     C                   MOVE      DEPKB3        GT1PFX
+     C                   MOVEL     GT1PFX        PFXGT1
+     C                   MOVEL     AC2GT1        ACCGT1
+     C                   MOVE      'C'           DCRGT1
+     C                   Z-ADD     GRAV10        AMTGT1
+     C                   MOVEL     *BLANKS       CHQGT1
+     C                   Z-ADD     *ZEROS        BNOGT1
+     C                   MOVE      'N'           VATGT1
+     C                   MOVEL     'N'           LNKGT1
+     C                   MOVEL     USERID        USRGT1
+     C                   Z-ADD     *DATE         UDTGT1
+     C                   TIME                    TIMGT1
+     C*
+     C                   MOVEL     'A'           STSGMM
+     C                   Z-ADD     DTE4          YARGMM
+     C                   MOVE      CMPKB3        CMPGMM
+     C                   MOVE      BRNKB3        BRNGMM
+     C                   Z-ADD     DTE3          PRDGMM
+     C                   MOVEL     '407'         DCDGMM
+     C                   Z-ADD     FINDNO        DNOGMM
+     C                   Z-ADD     KK            SEQGMM
+     C                   Z-ADD     *ZEROS        BATGMM
+     C                   Z-ADD     EDATE         DDTGMM
+     C*
+     C                   MOVEL     *BLANKS       NARGMM
+     C                   MOVEL     TXT(1)        TEXT#1
+     C                   MOVEL     KB3VNO        KBTYP1
+     C                   MOVE      SDATEC        SDATE1
+     C                   MOVEL     TEXT#1        NARGMM
+     C*
+     C                   MOVEL     VNOKB3        RVCGMM
+     C                   MOVEL     '119'         RCDGMM
+     C                   MOVEL     *BLANKS       RNOGMM
+     C                   MOVEL     LCKB3         RNOGMM
+     C                   Z-ADD     KK            RSQGMM
+     C                   Z-ADD     ODTKB3        RDTGMM
+     C                   MOVE      *BLANKS       PFXGMM
+     C                   MOVEL     GT1PFX        PFXGMM
+     C                   MOVEL     AC2GT1        ACCGMM
+     C                   MOVE      'C'           DCRGMM
+     C                   Z-ADD     GRAV10        AMTGMM
+     C                   MOVEL     *BLANKS       CHQGMM
+     C                   Z-ADD     *ZEROS        BNOGMM
+     C                   MOVE      'N'           VATGMM
+     C                   MOVEL     'N'           LNKGMM
+     C                   MOVEL     USERID        USRGMM
+     C                   Z-ADD     *DATE         UDTGMM
+     C                   TIME                    TIMGMM
+     C*
+     C   51              WRITE     RGT1
+     C   52              WRITE     RGMM
+     C*
+     C                   ENDSR
+     C**********
+     C* ACCCOD * Change Amount
+     C**********
+     C     ACCCOD        BEGSR
+     C                   MOVE      *BLANKS       AC1GT1            7
+     C                   MOVE      *BLANKS       AC2GT1            7
+     C** Chain Document Code In BIKCDE File **
+     C                   MOVE      *BLANKS       CDEVA1            6
+     C                   MOVE      *BLANKS       CDEVA2            6
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'CA'          KCID
+     C                   MOVEL     KB3VNO        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      VA1CDE        CDEVA1
+     C                   MOVE      VA2CDE        CDEVA2
+     C                   MOVEL     CDEVA1        AC1GT1
+     C                   MOVEL     CDEVA2        AC2GT1
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C**********
+     C* SCHRNO * Change Amount
+     C**********
+     C     SCHRNO        BEGSR
+     C*
+     C                   Z-ADD     *ZEROS        FINDNO            6 0
+     C                   Z-ADD     DTE4          KYAR@
+     C                   MOVEL     CMPKB3        KCMP@
+     C                   MOVEL     BRNKB3        KBRN@
+     C                   Z-ADD     DTE3          KPER@
+     C                   MOVEL     '407'         KDCD@
+     C                   Z-ADD     *ZEROS        KDNO@
+     C                   Z-ADD     *ZEROS        KSEQ@
+     C                   SETOFF                                       70
+     C     KGT1          SETLL     RGT1
+     C     RTN#11        TAG
+     C                   READ      RGT1                                   70
+     C                   UNLOCK    GSKGT1
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     YARGT1        IFNE      DTE4
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     CMPGT1        IFNE      CMPKB3
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     BRNGT1        IFNE      BRNKB3
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     PRDGT1        IFNE      DTE3
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     DCDGT1        IFNE      '407'
+     C                   GOTO      EXT#11
+     C                   ENDIF
+     C     DNOGT1        ADD       1             FINDNO
+     C                   GOTO      RTN#11
+     C     EXT#11        TAG
+     C     FINDNO        IFEQ      *ZEROS
+     C                   Z-ADD     1             WRKNO             4 0
+     C                   Z-ADD     WRKNO         FINDNO
+     C                   MOVEL     DTE3          FINDNO
+     C                   END
+     C                   ENDSR
+     C**********
+     C* SCHDTE * Change Amount
+     C**********
+     C     SCHDTE        BEGSR
+     C*
+     C                   Z-ADD     DTE4          KYY
+     C                   MOVEL     CMPKB3        KCMP
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       53
+     C     KDTE          CHAIN     RDTE                               53
+     C* N53                MOVE DTE,DTE1  EDATE   60
+     C                   Z-ADD     YAR#          WDMY
+     C                   Z-ADD     WDDD          DCDD
+     C                   Z-ADD     WDMM          DCMM
+     C                   Z-ADD     WDYY          DCYY
+     C                   Z-ADD     DCYMD         EDATE             6 0
+     C                   Z-ADD     WDMM          DTE3              2 0
+     C                   Z-ADD     WDYY          DTE4              2 0
+     C                   ENDSR
+     C*************************************************************
+     C** CHKNAM :                                                 *
+     C*-----------------------------------------------------------*
+     C     CHKNAM        BEGSR
+     C                   MOVEL     '1'           KTABFM
+     C                   MOVEL     'MTH'         KTABID
+     C                   MOVEL     *BLANKS       KTABNO
+     C                   MOVEL     DTE1          KTABNO
+     C                   Z-ADD     *ZEROS        KSEQNO
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C                   ENDSR
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+Setup A/R - Campaign Gift Voucher     (              )
+Setup A/R - Campaign Gift Voucher     (              )
+Setup A/R - RKB (        )
+Setup A/R - CKB (        )
+Setup A/R - CVIP (        )
+Credit Note - RKB (        )
+Credit Note - CKB (        )
+Credit Note - CVIP (        )

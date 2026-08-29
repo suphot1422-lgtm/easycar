@@ -21,6 +21,25 @@ from app.api.ssr_reports import router as ssr_reports_router   # ✅ SSR Reports
 from app.api.ssm111 import router as ssm111_router             # ✅ SSM111 — Document Numbers
 from app.api.ssm120 import router as ssm120_router             # ✅ SSM120 — Vendor & Customer
 from app.api.ssm130 import router as ssm130_router             # ✅ SSM130 — Product Master
+from app.api.ap import router as ap_router                     # ✅ APSRC — Accounts Payable (APQ110)
+from app.api.ar import router as ar_router                     # ✅ ARSRC — Accounts Receivable (ARQ110)
+from app.api.aut import router as aut_router                   # ✅ AUTSRC — Authorizations & Security (AUT010-060)
+from app.api.car import router as car_router                   # ✅ CARSRC — Car Sales & Quotations (CRM110-280)
+from app.api.billing import router as billing_router           # ✅ CUSSRC — Customer Orders & Billing (ARM110-250)
+from app.api.daily import router as daily_router               # ✅ DAYSRC — Daily Operations & EOD (BIL120, APR120)
+from app.api.gl import router as gl_router                     # ✅ GLSRC — General Ledger (GLM110, GLM130, GLQ110)
+from app.api.idea import router as idea_router                 # ✅ IDEASRC — Subcontractors & Service Jobs (IDM110)
+from app.api.inv import router as inv_router                   # ✅ INVSRC — Inventory Control (ICM110, ICM120, ICQ110)
+from app.api.kb import router as kb_router                     # ✅ KBSRC — Kick Back & Commission (KBM110, KBM210)
+from app.api.monthly import router as monthly_router           # ✅ MONSRC — Monthly Operations & EOM (ICM200, ICP120)
+from app.api.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
+from app.api.pmt import router as pmt_router                   # ✅ PMTSRC — Promotions & Payment (PMM110, PMM120)
+from app.api.purchasing import router as purchasing_router     # ✅ PURSRC — Purchasing & Goods Inward (PUR210, APM130)
+from app.api.rec import router as rec_router                   # ✅ RECSRC — Receipts Analysis (PAQ110, PAR110)
+from app.api.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
+from app.api.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
+from app.api.sal import router as sal_router                   # ✅ SALSRC — Sales Analysis (SAQ110, SAR110)
+from app.api.serv import router as serv_router                 # ✅ SERVSRC — Parts & Service (MRM110, MRM210)
 from app.schemas import HealthResponse
 from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
 
@@ -99,6 +118,25 @@ app.include_router(ssr_reports_router)                         # ✅ prefix buil
 app.include_router(ssm111_router)                              # ✅ prefix built-in: /api/v1/ssm111
 app.include_router(ssm120_router)                              # ✅ prefix built-in: /api/v1/ssm120
 app.include_router(ssm130_router)                              # ✅ prefix built-in: /api/v1/ssm130
+app.include_router(ap_router, prefix="/api/v1/ap", tags=["Accounts Payable (APSRC)"]) # ✅ APQ110
+app.include_router(ar_router, prefix="/api/v1/ar", tags=["Accounts Receivable (ARSRC)"]) # ✅ ARQ110
+app.include_router(aut_router, prefix="/api/v1/aut", tags=["Authorizations & Security (AUTSRC)"]) # ✅ AUT010-060
+app.include_router(car_router, prefix="/api/v1/car", tags=["Car Sales (CARSRC)"]) # ✅ CRM110-280
+app.include_router(billing_router, prefix="/api/v1/billing", tags=["Customer Orders & Billing (CUSSRC)"]) # ✅ ARM110-250
+app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations (DAYSRC)"]) # ✅ BIL120, APR120
+app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
+app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
+app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM110, ICM120, ICQ110
+app.include_router(kb_router, prefix="/api/v1/kb", tags=["Kick Back Control (KBSRC)"]) # ✅ KBM110, KBM210
+app.include_router(monthly_router, prefix="/api/v1/monthly", tags=["Monthly Operations (MONSRC)"]) # ✅ ICM200, ICP120
+app.include_router(payroll_router, prefix="/api/v1/payroll", tags=["Payroll & Compensation (PAYSRC)"]) # ✅ PRM110, PRC201
+app.include_router(pmt_router, prefix="/api/v1/pmt", tags=["Promotions & Payments (PMTSRC)"]) # ✅ PMM110, PMM120
+app.include_router(purchasing_router, prefix="/api/v1/purchasing", tags=["Purchasing & Goods Inward (PURSRC)"]) # ✅ PUR210, APM130
+app.include_router(rec_router, prefix="/api/v1/rec", tags=["Receipts Analysis (RECSRC)"]) # ✅ PAQ110, PAR110
+app.include_router(red_router, prefix="/api/v1/red", tags=["Red Plates Management (REDSRC)"]) # ✅ RPM110, RPM210
+app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
+app.include_router(sal_router, prefix="/api/v1/sal", tags=["Sales Analysis (SALSRC)"]) # ✅ SAQ110, SAR110
+app.include_router(serv_router, prefix="/api/v1/serv", tags=["Parts & Service (SERVSRC)"]) # ✅ MRM110, MRM210
 
 
 

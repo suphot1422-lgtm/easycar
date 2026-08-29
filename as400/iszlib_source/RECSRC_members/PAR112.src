@@ -1,0 +1,391 @@
+     H DFTNAME(PAR112)
+     FBIKMP355  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPAR112PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FPAR112PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  FYAR#                  3      8  0
+     D  TYAR#                  9     14  0
+     D  FPRD#                 15     34
+     D  TPRD#                 35     54
+     D  VEND#                 55     59
+     D  BRN#                  60     61
+     D  TVND#                 65     69
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   4 SIT@
+     D*                                       5   5 HIF2@
+     D*                                       6  10 MAT@
+     D*                                      11  11 HIF3@
+     D*                                      12  13 SMT@
+     D*                                      14  14 HIF4@
+     D*                                      15  19 COL@
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D**
+     D                 DS
+     D  PRDMP3                 1     20
+     D*                                       1  10 ITC##
+     D*                                       1   1 ITC#
+     D*                                       2  15 ITN#
+     D*                                       1   7 MP3PRD
+     D*
+     D  DCDMP3                21     23
+     D  DCD1                  21     22
+     D  DCD2                  23     23
+     D                 DS
+     D  YMD1                   1      6  0
+     D  YYY1                   1      2  0
+     D  YMM1                   3      4  0
+     D  YDD1                   5      6  0
+     D*
+     D  DMY1                   7     12  0
+     D  DDD1                   7      8  0
+     D  DMM1                   9     10  0
+     D  DYY1                  11     12  0
+     F*
+     I*
+     IRMP3          01
+     I                                          CMPMP3        L3
+     I                                          BRNMP3        L2
+     I                                          SERMP3        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNMP3        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C     FPRD#         IFNE      *BLANKS
+     C     PRDMP3        ANDLT     FPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TPRD#         IFNE      *BLANKS
+     C     PRDMP3        ANDGT     TPRD#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C**
+     C     VEND#         IFNE      *BLANKS
+     C     VNOMP3        ANDLT     VEND#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TVND#         IFNE      *BLANKS
+     C     VNOMP3        ANDGT     TVND#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C**
+     C*          DCD1      IFEQ '25'                       <--+
+     C*                    GOTO EXTPGM                        |
+     C*                    ENDIF                           <--+
+     C**
+     C                   MOVEL     DODMP3        YM2               4 0
+     C                   MOVE      YM2           XMM2              2 0
+     C                   MOVEL     YM2           XYY2              2 0
+     C                   MOVEL     XMM2          MY2               4 0
+     C                   MOVE      XYY2          MY2
+     C*          YAR#      IFNE MY2                        <--+
+     C*                    GOTO EXTPGM                        |
+     C*                    ENDIF                           <--+
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNMP3
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C**
+     C     *INL2         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVEL     CMPMP3        KCMP@
+     C                   MOVEL     BRNMP3        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C                   MOVE      *BLANKS       CMPHDR
+     C  N51              MOVEL     ENMCM3        CMPHDR
+     C*                                                       |
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPMP3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CMPMP3        WWCNO             4
+     C                   MOVE      BRNMP3        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C     KRCDE         CHAIN     RCDE                               5151
+     C                   MOVE      *BLANKS       BRNTNM
+     C                   MOVE      *BLANKS       BRNENM
+     C  N51
+     CAN U1              MOVEL     TNMCDE        BRNTNM
+     C  N51
+     CAN U2              MOVEL     ENMCDE        BRNENM
+     C*                                                       |
+     C                   MOVE      *ALL'='       UND
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   SETON                                        40
+     C                   ENDIF
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVE      PRDMP3        PRD@
+     C*          1         SUBSTPRDMP3:1  ITC@
+     C*                    MOVE '-'       HIF1@
+     C*          2         SUBSTPRDMP3:2  SIT@
+     C*                    MOVE '-'       HIF2@
+     C*          5         SUBSTPRDMP3:4  MAT@
+     C*                    MOVE '-'       HIF3@
+     C*          2         SUBSTPRDMP3:9  SMT@
+     C*                    MOVE '-'       HIF4@
+     C*          5         SUBSTPRDMP3:11 COL@
+     C                   MOVEL     SERMP3        SER@
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITC@      KITC
+     C                   MOVE      PRDMP3        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              RESET                   RPM1
+     C   U1              MOVEL     TN1PM1        PRDTNM
+     C   U2              MOVEL     EN1PM1        PRDENM
+     C**
+     C                   MOVE      *BLANKS       SERSTY
+     C                   MOVEL     SERMP3        SERSTY
+     C     SERSTY        CHAIN     RSTY                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      *BLANKS       TATSTY
+     C                   MOVE      *BLANKS       EATSTY
+     C                   ENDIF
+     C   U1              MOVEL     TATSTY        SERTNM           30
+     C   U2              MOVEL     EATSTY        SERENM           30
+     C**
+     C                   MOVEL     DCDMP3        MP3DCD            2
+     C     MP3DCD        IFNE      '25'
+     C     AT1MP3        ADD       AT2MP3        COST
+     C                   ELSE
+     C     AT1MP3        ADD       AT2MP3        COST
+     C                   MULT      -1            COST
+     C                   MULT      -1            QR1MP3
+     C                   MULT      -1            QR2MP3
+     C                   END
+     C                   MOVEL     PRDMP3        ITC#              1
+     C     ITC#          COMP      '0'                                    05
+     C     ITC#          COMP      '1'                                    01
+     C     ITC#          COMP      '2'                                    02
+     C     ITC#          COMP      '3'                                    03
+     C     ITC#          COMP      '4'                                    04
+     C   05              ADD       COST          TPUR0             9 2
+     C   01              ADD       COST          TPUR1             9 2
+     C   02              ADD       COST          TPUR2             9 2
+     C   03              ADD       COST          TPUR3             9 2
+     C   04              ADD       COST          TPUR4             9 2
+     C                   ADD       COST          AMTSER
+     C*** Read Color
+     C                   MOVEL     COLMP3        COL3              4
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COL3          KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              RESET                   RCDE
+     C   U1              MOVEL     TNMCDE        COLTNM
+     C   U2              MOVEL     ENMCDE        COLENM
+     C                   Z-ADD     DODMP3        YMD
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     DMY           DOD@
+     C     DODMP3        IFEQ      MP3DOD
+     C                   Z-ADD     *ZEROS        DOD@
+     C                   ELSE
+     C                   Z-ADD     DODMP3        MP3DOD            6 0
+     C                   ENDIF
+     C**
+     C                   MOVE      SERMP3        MP3SER            8
+     C                   MOVEL     SERTNM        SERT             30
+     C                   MOVEL     SERENM        SERE             30
+     C     SERMP3        IFEQ      SERM
+     C                   MOVE      *BLANKS       MP3SER
+     C                   MOVE      *BLANKS       SERT
+     C                   MOVE      *BLANKS       SERE
+     C                   ELSE
+     C                   MOVE      SERMP3        SERM              8
+     C                   ENDIF
+     C**
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL2
+     C                   MOVE      *BLANKS       PRDTNM
+     C                   MOVE      *BLANKS       PRDENM
+     C                   MOVE      *BLANKS       UT1PM1
+     C                   MOVE      *BLANKS       UT2PM1
+     C                   Z-ADD     *ZEROS        QR1MP3
+     C                   Z-ADD     *ZEROS        QR2MP3
+     C                   Z-ADD     *ZEROS        COST
+     C**
+     C     EXTPGM        TAG
+     CL1                 EXSR      PRTCLS
+     CL1   AMTSER        IFNE      *ZEROS
+     CL1 U1              WRITE     TOT12
+     CL1 U2              WRITE     TOT22
+     CL1                 END
+     CL1                 Z-ADD     *ZEROS        AMTSER
+     CL1                 Z-ADD     *ZEROS        AMTTY
+     CL1                 MOVE      *BLANKS       SER@
+     CL1                 MOVE      *BLANKS       TYPE
+     CL1                 Z-ADD     *ZEROS        TPUR0
+     CL1                 Z-ADD     *ZEROS        TPUR1
+     CL1                 Z-ADD     *ZEROS        TPUR2
+     CL1                 Z-ADD     *ZEROS        TPUR3
+     CL1                 Z-ADD     *ZEROS        TPUR4
+     C**
+     CLR 40              EXSR      TGRN
+     CLR U1
+     CAN 40              WRITE     TOT14
+     CLR U2
+     CAN 40              WRITE     TOT24
+     C****
+     C     PRTCLS        BEGSR
+     C     TPUR0         IFNE      *ZEROS
+     C                   SETON                                        6061
+     C                   MOVEL     '0'           TYPE
+     C                   Z-ADD     TPUR0         AMTTY
+     C                   ADD       TPUR0         GRN0             13 2
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   END
+     C     TPUR1         IFNE      *ZEROS
+     C   61              SETOFF                                       60
+     C  N61              SETON                                        6061
+     C                   MOVEL     '1'           TYPE
+     C                   Z-ADD     TPUR1         AMTTY
+     C                   ADD       TPUR1         GRN1             13 2
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   END
+     C     TPUR2         IFNE      *ZEROS
+     C   61              SETOFF                                       60
+     C  N61              SETON                                        6061
+     C                   MOVEL     '2'           TYPE
+     C                   Z-ADD     TPUR2         AMTTY
+     C                   ADD       TPUR2         GRN2             13 2
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   END
+     C     TPUR3         IFNE      *ZEROS
+     C   61              SETOFF                                       60
+     C  N61              SETON                                        6061
+     C                   MOVEL     '3'           TYPE
+     C                   Z-ADD     TPUR3         AMTTY
+     C                   ADD       TPUR3         GRN3             13 2
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   END
+     C     TPUR4         IFNE      *ZEROS
+     C   61              SETOFF                                       60
+     C  N61              SETON                                        6061
+     C                   MOVEL     '4'           TYPE
+     C                   Z-ADD     TPUR4         AMTTY
+     C                   ADD       TPUR4         GRN4             13 2
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   END
+     C                   SETOFF                                       6061
+     C                   ENDSR
+     C****
+     C     TGRN          BEGSR
+     C     GRN0          IFNE      *ZEROS
+     C                   SETON                                        6263
+     C                   MOVEL     '0'           TYPE1
+     C                   Z-ADD     GRN0          AMTGRN
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   END
+     C     GRN1          IFNE      *ZEROS
+     C   63              SETOFF                                       62
+     C  N63              SETON                                        6263
+     C                   MOVEL     '1'           TYPE1
+     C                   Z-ADD     GRN1          AMTGRN
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   END
+     C     GRN2          IFNE      *ZEROS
+     C   63              SETOFF                                       62
+     C  N63              SETON                                        6263
+     C                   MOVEL     '2'           TYPE1
+     C                   Z-ADD     GRN2          AMTGRN
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   END
+     C     GRN3          IFNE      *ZEROS
+     C   63              SETOFF                                       62
+     C  N63              SETON                                        6263
+     C                   MOVEL     '3'           TYPE1
+     C                   Z-ADD     GRN3          AMTGRN
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   END
+     C     GRN4          IFNE      *ZEROS
+     C   63              SETOFF                                       62
+     C  N63              SETON                                        6263
+     C                   MOVEL     '4'           TYPE1
+     C                   Z-ADD     GRN4          AMTGRN
+     C   U1              WRITE     TOT13
+     C   U2              WRITE     TOT23
+     C                   END
+     C                   SETOFF                                       6263
+     C                   ENDSR

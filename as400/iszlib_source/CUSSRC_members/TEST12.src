@@ -1,0 +1,8 @@
+     H                                                                    TEST12
+     FBIKIT1  UP  E           K        DISK
+     C*
+     C           DCDIT1    IFEQ '154'
+     C           CSPIT1    ANDEQ*BLANKS
+     C                     MOVELCNOIT1    CSPIT1
+     C                     UPDATRIT1
+     C                     END

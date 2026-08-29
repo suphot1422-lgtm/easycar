@@ -1,0 +1,308 @@
+     H DFTNAME(ICR221)
+     F*****************************************************************
+     F*       Program Name   -  ICR221                                *
+     F*       Modify  By     -  S. Chuenprasert.                      *
+     F*****************************************************************
+     FBIKIM258  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR221PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR221PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  KPROD                  1     19
+     D*                                       1   1 K$CS
+     D*                                       2   4 K$SC
+     D*                                       5  10 K$MT
+     D*                                      11  13 K$SM
+     D*                                      14  19 K$CL
+     D**
+     D  ITNIM2                21     40
+     D*                                      21  22 SCSIM2
+     D*                                      23  27 MATIM2
+     D*                                      28  29 SMTIM2
+     D*                                      30  34 CLRIM2
+     D                 DS
+     D  YYMM                   1      4  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D*
+     D  MMYY                   5      8  0
+     D  MMM                    5      6  0
+     D  MYY                    7      8  0
+     D*
+     D  MOVIM2                 9     10
+     D  MOVE1                  9      9
+     D  MOVE2                 10     10
+     I*
+     IRIM2          01
+     I                                          CMPIM2        L5
+     I                                          FWHIM2        L4
+     I                                          ITNIM2        L3
+     I                                          MOVIM2        L2
+     I                                          SERIM2        L1
+     C******=============**********************===============*****
+     C******             M A I N  P R O G R A M               *****
+     C******=============**********************===============*****
+     C******************** <---------------->
+     C**   KEY  FIELD   **  DEFINE KEY-FIELD
+     C******************** <---------------->
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPRD          KLIST
+     C*                    KFLD           ITCIM2
+     C                   KFLD                    ITNIM2
+     C*** MOVE CONSTANT FOR VARIABLE ***
+     C                   MOVEL     '1'           KFMT
+     C                   MOVE      *ZEROS        SAVQ1            10 0
+     C                   MOVE      *ZEROS        SAVQ2            11 0
+     C                   MOVE      *ZEROS        SAVF1            10 0
+     C                   MOVE      *ZEROS        SAVF2            11 0
+     C*************************************************************
+     C** CRCPRT : CIRCLE PRINT REPORT                             *
+     C*-----------------------------------------------------------*
+     C   L4
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   EXSR      CHNCMP
+     C                   MOVEL     IDTIM2        YYMM
+     C                   MOVE      YYY           MYY
+     C                   MOVE      YMM           MMM
+     C                   MOVE      *ALL'-'       UND1
+     C     *INU1         IFEQ      '1'
+     C                   WRITE     THHDR
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   WRITE     ENHDR
+     C                   ENDIF
+     C                   SETOFF                                       8182
+     C                   ENDIF
+     C*** CHECK BALANCE FORWARD ***
+     C  N55MOVIM2        IFEQ      '00'
+     C     QT1IM2        ADD       WBLQT1        WBLQT1
+     C     QT2IM2        ADD       WBLQT2        WBLQT2
+     C     CT1IM2        ADD       WBLAMT        WBLAMT
+     C     CT2IM2        ADD       WBLAMT        WBLAMT
+     C                   GOTO      END10
+     C                   ELSE
+     C                   EXSR      CHNCLR
+     C                   EXSR      SUBR10
+     C                   SETON                                        55
+     C                   ENDIF
+     C*** CHECK MOVEMENT CODE ***
+     C     *INL2         IFEQ      '1'
+     C                   EXSR      CHNMVE
+     C                   ENDIF
+     C*** CHECK SERIAL NO. ***
+     C     *INL1         IFEQ      '1'
+     C                   EXSR      CHNSER
+     C                   ENDIF
+     C*** CLEAR QUANTITY DETAIL ***
+     C                   Z-ADD     0             WQTY1
+     C                   Z-ADD     0             WQTY2
+     C                   Z-ADD     0             WDAMT
+     C*** MOVE QUANTITY DETAIL ***
+     C     QT1IM2        ADD       WQTY1         WQTY1
+     C     QT2IM2        ADD       WQTY2         WQTY2
+     C     CT1IM2        ADD       WDAMT         WDAMT
+     C     CT2IM2        ADD       WDAMT         WDAMT
+     C                   SETON                                        56
+     C*** CHECK MOVEMENT CODE ***
+     C     END10         TAG
+     C*
+     C     CVTPM1        IFEQ      *ZEROS
+     C                   Z-ADD     1             CVTPM1
+     C                   END
+     C     MOVE1         IFEQ      '1'
+     C                   SETON                                        60
+     C                   ELSE
+     C     MOVIM2        IFEQ      '00'
+     C     MOVIM2        OREQ      '02'
+     C     MOVIM2        OREQ      '04'
+     C     MOVIM2        OREQ      '31'
+     C                   SETON                                        60
+     C                   ENDIF
+     C                   ENDIF
+     C*** CHECK BALANCE LEFT ***
+     C     *IN60         IFEQ      '1'
+     C     QT1IM2        ADD       WQTY3         WQTY3
+     C     WQTY3         MULT      CVTPM1        SAVQ1
+     C     QT2IM2        ADD       WQTY4         WQTY4
+     C     SAVQ1         ADD       WQTY4         SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WQTY3
+     C                   MVR                     WQTY4
+     C     CT1IM2        ADD       WBLAMT        WBLAMT
+     C     CT2IM2        ADD       WBLAMT        WBLAMT
+     C                   ELSE
+     C     WQTY3         MULT      CVTPM1        SAVQ1
+     C     SAVQ1         ADD       WQTY4         SAVQ2
+     C*                                                       I
+     C     QT1IM2        MULT      CVTPM1        SAVF1
+     C     SAVF1         ADD       QT2IM2        SAVF2
+     C*                                                       I
+     C     SAVQ2         SUB       SAVF2         SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WQTY3
+     C                   MVR                     WQTY4
+     C*                                                       I
+     C     WBLAMT        SUB       CT1IM2        WBLAMT
+     C     WBLAMT        SUB       CT2IM2        WBLAMT
+     C                   END
+     C***
+     C     *INL1         IFEQ      '1'
+     C     *IN56         ANDEQ     '1'
+     C     WQTY1         MULT      CVTPM1        SAVQ1
+     C     SAVQ1         ADD       WQTY2         SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WQTY1
+     C                   MVR                     WQTY2
+     C                   END
+     C*
+     CL1 U1
+     CAN 56              WRITE     DTL2
+     CL1 U2
+     CAN 56              WRITE     DTL21
+     C*
+     CL3N55              EXSR      SUBR10
+     C*
+     CL3                 EXSR      MVEBL
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1
+     C*************************************************************
+     C** CHNCMP : CHAIN COMPANY & WARHOUSE NAME IN BIKCDE-FILE    *
+     C*-----------------------------------------------------------*
+     C     CHNCMP        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       TNMCOM
+     C                   MOVEL     *BLANKS       ENMCOM
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM2        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C   U1              MOVEL     TNMCDE        TNMCOM
+     C   U2              MOVEL     ENMCDE        ENMCOM
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       TNMFWH
+     C                   MOVEL     *BLANKS       ENMFWH
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'WH'          KCID
+     C                   MOVEL     FWHIM2        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C   U1              MOVEL     TNMCDE        TNMFWH
+     C   U2              MOVEL     ENMCDE        ENMFWH
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** CHNCLR : CHAIN COLOR NAME IN BIKCDE-FILE                 *
+     C*-----------------------------------------------------------*
+     C     CHNCLR        BEGSR
+     C*
+     C                   MOVE      *BLANKS       TNMCLR
+     C                   MOVE      *BLANKS       ENMCLR
+     C                   MOVEL     COLIM2        COL3              4
+     C     COL3          IFNE      *BLANKS
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COLIM2        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C   U1              MOVEL     TNMCDE        TNMCLR
+     C   U2              MOVEL     ENMCDE        ENMCLR
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** CHNPRD : CHAIN PRODUCT NAME IN BIKPM1-FILE               *
+     C*-----------------------------------------------------------*
+     C     SUBR10        BEGSR
+     C*
+     C                   MOVE      *BLANKS       KPROD
+     C                   MOVEL     ITNIM2        KPROD
+     C*                    MOVE ITCIM2    K$CS
+     C*                    MOVEL'-'       K$MT
+     C*                    MOVE MATIM2    K$MT
+     C*                    MOVEL'-'       K$CL
+     C*                    MOVE CLRIM2    K$CL
+     C*                    MOVEL'-'       K$SM
+     C*                    MOVE SMTIM2    K$SM
+     C*                    MOVEL'-'       K$SC
+     C*                    MOVE SCSIM2    K$SC
+     C*
+     C     KPRD          CHAIN     RPM1                               51
+     C     CVTPM1        IFEQ      *ZEROS
+     C                   Z-ADD     1             CVTPM1
+     C                   END
+     C     WBLQT1        MULT      CVTPM1        SAVQ1
+     C     SAVQ1         ADD       WBLQT2        SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WBLQT1
+     C                   MVR                     WBLQT2
+     C*
+     C   U1              WRITE     DTL1
+     C   U1              MOVE      *BLANKS       TN1PM1
+     C   U2              WRITE     DTL11
+     C   U2              MOVE      *BLANKS       EN1PM1
+     C*
+     C                   Z-ADD     0             WBLQT1
+     C                   Z-ADD     0             WBLQT2
+     C                   Z-ADD     0             WBFAMT
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** CHNMVE : CHAIN MOVEMENT NAME IN BIKCDE-FILE              *
+     C*-----------------------------------------------------------*
+     C     CHNMVE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'MV'          KCID
+     C                   MOVEL     MOVIM2        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      *BLANKS       TNMCDE
+     C                   MOVE      *BLANKS       ENMCDE
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** CHNSER : CHAIN SERIAL NAME IN BIKCDE-FILE                *
+     C*-----------------------------------------------------------*
+     C     CHNSER        BEGSR
+     C*
+     C     SERIM2        CHAIN     RSTY                               51
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C** MVEBL  : CHAIN PRODUCT NAME IN BIKPM1-FILE               *
+     C*-----------------------------------------------------------*
+     C     MVEBL         BEGSR
+     C*
+     C     WQTY3         MULT      CVTPM1        SAVQ1
+     C     SAVQ1         ADD       WQTY4         SAVQ2
+     C     SAVQ2         DIV       CVTPM1        WQTY3
+     C                   MVR                     WQTY4
+     C                   MOVE      *ALL'-'       UND2
+     C                   MOVE      *ALL'='       UND3
+     C     *INU1         IFEQ      '1'
+     C                   WRITE     THTOT
+     C                   END
+     C     *INU2         IFEQ      '1'
+     C                   WRITE     ENTOT
+     C                   END
+     C                   Z-ADD     *ZEROS        WQTY3
+     C                   Z-ADD     *ZEROS        WQTY4
+     C                   Z-ADD     *ZEROS        WBLAMT
+     C                   SETOFF                                       5556
+     C*
+     C                   ENDSR

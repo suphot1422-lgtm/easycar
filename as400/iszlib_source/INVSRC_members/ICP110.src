@@ -1,0 +1,337 @@
+     H DFTNAME(ICP110)
+     FBIKIM251  UP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKIS101  UF A E           K DISK
+     FBIKIS2    UF A E           K DISK
+     FBIKTR101  UF A E           K DISK
+     FBIKTR2    UF A E           K DISK
+     D**
+     D*
+     D*
+     D                 DS
+     D  ACCIM2                 1      4
+     D  CMPIM2                 1      2
+     D  DEPIM2                 3      4
+     D*
+     D  IDTIM2                 5     10  0
+     D  YY                     5      6  0
+     D  MM                     7      8  0
+     D  DD                     9     10  0
+     D*
+     D                 DS
+     D  QO1                    1    108  0
+     D                                     DIM(12)
+     D  Q01IS1                 1      9  0
+     D  Q02IS1                10     18  0
+     D  Q03IS1                19     27  0
+     D  Q04IS1                28     36  0
+     D  Q05IS1                37     45  0
+     D  Q06IS1                46     54  0
+     D  Q07IS1                55     63  0
+     D  Q08IS1                64     72  0
+     D  Q09IS1                73     81  0
+     D  Q10IS1                82     90  0
+     D  Q11IS1                91     99  0
+     D  Q12IS1               100    108  0
+     D*
+     D                 DS
+     D  QO2                    1     48  0
+     D                                     DIM(12)
+     D  Q13IS1                 1      4  0
+     D  Q14IS1                 5      8  0
+     D  Q15IS1                 9     12  0
+     D  Q16IS1                13     16  0
+     D  Q17IS1                17     20  0
+     D  Q18IS1                21     24  0
+     D  Q19IS1                25     28  0
+     D  Q20IS1                29     32  0
+     D  Q21IS1                33     36  0
+     D  Q22IS1                37     40  0
+     D  Q23IS1                41     44  0
+     D  Q24IS1                45     48  0
+     D*
+     D                 DS
+     D  COS                    1    132  2
+     D                                     DIM(12)
+     D  C01IS1                 1     11  2
+     D  C02IS1                12     22  2
+     D  C03IS1                23     33  2
+     D  C04IS1                34     44  2
+     D  C05IS1                45     55  2
+     D  C06IS1                56     66  2
+     D  C07IS1                67     77  2
+     D  C08IS1                78     88  2
+     D  C09IS1                89     99  2
+     D  C10IS1               100    110  2
+     D  C11IS1               111    121  2
+     D  C12IS1               122    132  2
+     D*
+     D                 DS
+     D  QT1                    1    108  0
+     D                                     DIM(12)
+     D  Q01TR1                 1      9  0
+     D  Q02TR1                10     18  0
+     D  Q03TR1                19     27  0
+     D  Q04TR1                28     36  0
+     D  Q05TR1                37     45  0
+     D  Q06TR1                46     54  0
+     D  Q07TR1                55     63  0
+     D  Q08TR1                64     72  0
+     D  Q09TR1                73     81  0
+     D  Q10TR1                82     90  0
+     D  Q11TR1                91     99  0
+     D  Q12TR1               100    108  0
+     D*
+     D                 DS
+     D  QT2                    1     48  0
+     D                                     DIM(12)
+     D  Q13TR1                 1      4  0
+     D  Q14TR1                 5      8  0
+     D  Q15TR1                 9     12  0
+     D  Q16TR1                13     16  0
+     D  Q17TR1                17     20  0
+     D  Q18TR1                21     24  0
+     D  Q19TR1                25     28  0
+     D  Q20TR1                29     32  0
+     D  Q21TR1                33     36  0
+     D  Q22TR1                37     40  0
+     D  Q23TR1                41     44  0
+     D  Q24TR1                45     48  0
+     D*
+     D                 DS
+     D  CTR                    1    132  2
+     D                                     DIM(12)
+     D  C01TR1                 1     11  2
+     D  C02TR1                12     22  2
+     D  C03TR1                23     33  2
+     D  C04TR1                34     44  2
+     D  C05TR1                45     55  2
+     D  C06TR1                56     66  2
+     D  C07TR1                67     77  2
+     D  C08TR1                78     88  2
+     D  C09TR1                89     99  2
+     D  C10TR1               100    110  2
+     D  C11TR1               111    121  2
+     D  C12TR1               122    132  2
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KIS1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KYAR              2 0
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KCOL              4
+     C                   KFLD                    KSER             20
+     C*
+     C     KIS2          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              3 0
+     C*
+     C     KTR1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KYAR              2 0
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KSER             20
+     C                   KFLD                    KFWH              3
+     C                   KFLD                    KTWH              3
+     C*
+     C     KTR2          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              3 0
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C*
+     C                   Z-ADD     0             QO1
+     C                   Z-ADD     0             QO2
+     C                   Z-ADD     0             COS
+     C                   Z-ADD     0             QT1
+     C                   Z-ADD     0             QT2
+     C                   Z-ADD     0             CTR
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITCIM2    KITC
+     C                   MOVEL     ITNIM2        KITN
+     C*                    MOVE *BLANKS   KK      8
+     C*                    MOVE KK        KITN
+     C                   Z-ADD     *ZEROS        CVTPM1
+     C                   SETOFF                                       51
+     C     KPM151        CHAIN     RPM1                               51
+     C***
+     C     DCDIM2        COMP      '213'                                  60
+     C   60MOVIM2        COMP      '23'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVEL     CMPIM2        KCMP
+     C                   MOVEL     BRNIM2        KBRN
+     C                   Z-ADD     YY            KYAR
+     C*                    MOVELITCIM2    KITC
+     C                   MOVEL     ITNIM2        KITN
+     C                   MOVEL     COLIM2        KCOL
+     C                   MOVEL     SERIM2        KSER
+     C                   SETOFF                                       51
+     C     KIS1          CHAIN     RIS1                               51
+     C                   MOVE      CMPIM2        CMPIS1
+     C                   MOVE      BRNIM2        BRNIS1
+     C                   Z-ADD     YY            YARIS1
+     C*                    MOVE ITCIM2    ITCIS1
+     C                   MOVE      ITNIM2        ITNIS1
+     C                   MOVE      COLIM2        COLIS1
+     C                   MOVE      SERIM2        SERIS1
+     C                   MOVE      STSIM2        STSIS1
+     C                   MOVE      MOVIM2        MOVIS1
+     C     CT1IM2        ADD       CT2IM2        COST              9 2
+     C     QO1(MM)       ADD       QT1IM2        QO1(MM)
+     C     QO2(MM)       ADD       QT2IM2        QO2(MM)
+     C     COS(MM)       ADD       COST          COS(MM)
+     C     QO2(MM)       IFGT      CVTPM1
+     C                   ADD       1             QO1(MM)
+     C                   SUB       CVTPM1        QO2(MM)
+     C                   END
+     C  N51              UPDATE    RIS1
+     C   51              WRITE     RIS1
+     C*
+     C                   MOVEL     CMPIM2        KCMP
+     C                   MOVEL     BRNIM2        KBRN
+     C                   MOVEL     DCDIM2        KDCD
+     C                   Z-ADD     DNOIM2        KDNO
+     C                   Z-ADD     SEQIM2        KSEQ
+     C                   SETOFF                                       51
+     C     KIS2          CHAIN     RIS2                               51
+     C                   MOVEL     STSIM2        STSIS2
+     C                   MOVEL     CMPIM2        CMPIS2
+     C                   MOVEL     BRNIM2        BRNIS2
+     C*                    MOVELITCIM2    ITCIS2
+     C                   MOVEL     ITNIM2        ITNIS2
+     C                   MOVEL     SERIM2        SERIS2
+     C                   Z-ADD     IDTIM2        IDTIS2
+     C                   MOVEL     MOVIM2        MOVIS2
+     C                   MOVEL     DCDIM2        DCDIS2
+     C                   Z-ADD     DNOIM2        DNOIS2
+     C                   Z-ADD     SEQIM2        SEQIS2
+     C                   MOVEL     DEPIM2        DEPIS2
+     C                   MOVEL     DESIM2        DESIS2
+     C                   MOVEL     FWHIM2        FWHIS2
+     C                   MOVEL     TWHIM2        TWHIS2
+     C                   Z-ADD     QT1IM2        QT1IS2
+     C                   Z-ADD     QT2IM2        QT2IS2
+     C                   Z-ADD     CT1IM2        CT1IS2
+     C                   Z-ADD     CT2IM2        CT2IS2
+     C                   Z-ADD     AT1IM2        AT1IS2
+     C                   Z-ADD     AT2IM2        AT2IS2
+     C                   Z-ADD     UC1IM2        UC1IS2
+     C                   Z-ADD     UC2IM2        UC2IS2
+     C                   Z-ADD     UP1IM2        UP1IS2
+     C                   Z-ADD     UP2IM2        UP2IS2
+     C                   MOVEL     RORIM2        RORIS2
+     C                   MOVEL     ORDIM2        ORDIS2
+     C                   MOVEL     VNOIM2        VNOIS2
+     C                   MOVEL     VREIM2        VREIS2
+     C                   MOVEL     VARIM2        VARIS2
+     C                   MOVEL     VSBIM2        VSBIS2
+     C                   MOVEL     VAPIM2        VAPIS2
+     C                   MOVEL     VTPIM2        VTPIS2
+     C                   MOVEL     VCPIM2        VCPIS2
+     C                   MOVEL     VCTIM2        VCTIS2
+     C                   MOVEL     CNOIM2        CNOIS2
+     C                   MOVEL     CREIM2        CREIS2
+     C                   MOVEL     CARIM2        CARIS2
+     C                   MOVEL     CSBIM2        CSBIS2
+     C                   MOVEL     CAMIM2        CAMIS2
+     C                   MOVEL     CTPIM2        CTPIS2
+     C                   MOVEL     CDIIM2        CDIIS2
+     C                   MOVEL     CSPIM2        CSPIS2
+     C                   MOVEL     CCTIM2        CCTIS2
+     C                   MOVEL     ABBIM2        ABBIS2
+     C                   MOVEL     FURIM2        FURIS2
+     C  N51              UPDATE    RIS2
+     C   51              WRITE     RIS2
+     C                   MOVE      'P'           FURIM2
+     C                   UPDATE    RIM2
+     C                   END
+     C***
+     C     DCDIM2        COMP      '221'                                  60
+     C   60MOVIM2        COMP      '01'                                   60
+     C***
+     C     *IN60         IFEQ      '1'
+     C                   MOVEL     CMPIM2        KCMP
+     C                   MOVEL     BRNIM2        KBRN
+     C                   Z-ADD     YY            KYAR
+     C*                    MOVELITCIM2    KITC
+     C                   MOVEL     ITNIM2        KITN
+     C                   MOVEL     SERIM2        KSER
+     C                   MOVEL     FWHIM2        KFWH
+     C                   MOVEL     TWHIM2        KTWH
+     C                   SETOFF                                       51
+     C     KTR1          CHAIN     RTR1                               51
+     C                   MOVE      STSIM2        STSTR1
+     C                   MOVE      CMPIM2        CMPTR1
+     C                   MOVE      BRNIM2        BRNTR1
+     C*                    MOVE ITCIM2    ITCTR1
+     C                   MOVE      ITNIM2        ITNTR1
+     C                   MOVE      SERIM2        SERTR1
+     C                   Z-ADD     YY            YARTR1
+     C                   MOVE      MOVIM2        MOVTR1
+     C                   MOVEL     FWHIM2        FWHTR1
+     C                   MOVEL     TWHIM2        TWHTR1
+     C     CT1IM2        ADD       CT2IM2        COST
+     C     QT1(MM)       ADD       QT1IM2        QT1(MM)
+     C     QT2(MM)       ADD       QT2IM2        QT2(MM)
+     C     CTR(MM)       ADD       COST          CTR(MM)
+     C     QT2(MM)       IFGT      CVTPM1
+     C                   ADD       1             QT1(MM)
+     C                   SUB       CVTPM1        QT2(MM)
+     C                   END
+     C  N51              UPDATE    RTR1
+     C   51              WRITE     RTR1
+     C*
+     C                   MOVEL     CMPIM2        KCMP
+     C                   MOVEL     BRNIM2        KBRN
+     C                   Z-ADD     YY            KYAR
+     C                   MOVEL     DCDIM2        KDCD
+     C                   Z-ADD     DNOIM2        KDNO
+     C                   Z-ADD     SEQIM2        KSEQ
+     C                   SETOFF                                       51
+     C     KTR2          CHAIN     RTR2                               51
+     C                   MOVEL     STSIM2        STSTR2
+     C                   MOVEL     CMPIM2        CMPTR2
+     C                   MOVEL     BRNIM2        BRNTR2
+     C                   Z-ADD     YY            YARTR2
+     C*                    MOVELITCIM2    ITCTR2
+     C                   MOVEL     ITNIM2        ITNTR2
+     C                   MOVEL     SERIM2        SERTR2
+     C                   Z-ADD     IDTIM2        IDTTR2
+     C                   MOVEL     MOVIM2        MOVTR2
+     C                   MOVEL     DCDIM2        DCDTR2
+     C                   Z-ADD     DNOIM2        DNOTR2
+     C                   Z-ADD     SEQIM2        SEQTR2
+     C                   MOVEL     DEPIM2        DEPTR2
+     C                   MOVEL     DESIM2        DESTR2
+     C                   MOVEL     FWHIM2        FWHTR2
+     C                   MOVEL     TWHIM2        TWHTR2
+     C                   Z-ADD     QT1IM2        QT1TR2
+     C                   Z-ADD     QT2IM2        QT2TR2
+     C                   Z-ADD     CT1IM2        CT1TR2
+     C                   Z-ADD     CT2IM2        CT2TR2
+     C                   Z-ADD     UC1IM2        UC1TR2
+     C                   Z-ADD     UC2IM2        UC2TR2
+     C                   MOVEL     ABBIM2        ABBTR2
+     C  N51              UPDATE    RTR2
+     C   51              WRITE     RTR2
+     C                   MOVE      'P'           FURIM2
+     C                   UPDATE    RIM2
+     C                   END
+     C***

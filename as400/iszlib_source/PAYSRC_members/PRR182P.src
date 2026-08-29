@@ -1,0 +1,69 @@
+     A*  LINE PER PAGE 88, SIZE 132(15), LINE PER INCH 8, EOP 80
+A                                           REF(PAYREF)
+A               R HDRO                      SKIPB(1)
+A                                          1'PAYROLL'
+A                                         14'- PRR182'
+A*                NCMP1         30A       11
+A                                        111'Page'
+A                                        129PAGNBR EDTCDE(Z)
+A                                           SPACEA(1)
+A*                NCMP2         30A       11
+A*                                          SPACEA(1)
+A                                          1'CMP.'
+A                 CMP#           2A        7
+A                 NCMP3         30A       11
+A                                         55'ฮๅฬฉๅยฃ๙ูหํะ๏ฉ็ย๏ปู้ยผๅห๐ลยก'
+A                                        111'Process Date'
+A                                        125DATE EDTCDE(Y)
+A                                           SPACEA(1)
+A*                NCMP4         30A       11
+A*                NDIV1         30A       11
+A*                                          SPACEA(1)
+A*                NDIV2         30A       11
+C*                                          SPACEA(1)
+A                                          1'ึๅฃๅ'
+A                 DIV#           1A        8
+A                 NDIV3         30A       11
+A                                        111'Time'
+A                                        125TIME
+A                                           SPACEA(1)
+A*                NDIV4         30A       11
+A*                                          SPACEA(1)
+A                                          1'<-------------------------- ศยไกฉๅ-
+A                                           ย --------------------------->'
+A                                         89'<----- ๏ฉ็ย๏ปู้ยฬ๙ูยืะไฉ ----->'
+A                                           SPACEA(1)
+A                                          5'ฮืไึ'
+A                                         29'ฎ๋๘ู - ึก์ะ'
+A                                         72'๏ฉ็ย๏ปู๋ย'
+A                                         95'๏ฉ็ย๏ปู๋ย'
+A                                        108'๏ปู๋ย/ฤ'
+A                                        125'ฅ๘ๅซ๙ๅฉ/าไย'
+A                                           SPACEA(1)
+A                 UND1         132A        1
+A                                           SPACEA(1)
+A               R ORGO
+A*                ORG1O         40A       29
+A*                                          SPACEA(1)
+A*                ORG2O         40A       29
+A*                                          SPACEA(1)
+A                                          1'๐ลยก .......'
+A                 ORGCD$        11A       16
+A                 ORG3O         40A       29
+A                                           SPACEA(1)
+A                 ORG4O         40A       29
+A               R DTL1O
+A*                TNM1O         50A       15
+A*                                          SPACEA(1)
+A*                TNM2O         50A       15
+A*                                          SPACEA(1)
+A                 MASEPN    R              4
+A                 TNM3O         50A       15
+A                 MASSPM    R             68EDTWRD('   ,   ,   .  ')
+A                 MASNSM    R             90EDTWRD('   ,   ,   .  ')
+A                 DTEMY@         4  0    109EDTWRD('  /  ')
+A                 MASWPD    R            123EDTWRD('   ,   .  ')
+A                                           SPACEA(1)
+A*                TNM4O         50A       15
+A               R TOT1O                     SPACEA(2)
+A                                          1'*** END OF REPORT'

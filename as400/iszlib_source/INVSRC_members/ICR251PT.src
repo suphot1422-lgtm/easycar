@@ -1,0 +1,112 @@
+     A*  LINE PER PAGE 88, SIZE 204(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Invent       - ICR251'
+     A                                    89'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   182'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    92'Listing Stock Age Analysis By Seri-
+     A                                      al/Lot'
+     A                                   182'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    95'As Date'
+     A            ASDTE          6  0    105EDTWRD('  /  /  ')
+     A                                   182'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM3    R             13
+     A            CMPTNM        40        16
+     A                                      SPACEA(1)
+     A                                     2'Engine'
+     A                                    30'<---- Prod.Code ---->'
+     A                                    86'Convt'
+     A                                    92'<- Unit Name ->'
+     A                                   108'Whs'
+     A                                   112'<- Receipt ->'
+     A                                   125'<-     -     ->'
+     A            PRV11@         3  0    128
+     A            PRV12@         3  0    134
+     A                                   141'<-     -     ->'
+     A            PRV21@         3  0    144
+     A            PRV22@         3  0    150
+     A                                   157'<-     -     ->'
+     A            PRV31@         3  0    160
+     A            PRV32@         3  0    166
+     A                                   173'<-     -     ->'
+     A            PRV41@         3  0    176
+     A            PRV42@         3  0    182
+     A                                   190'<--- Total --->'
+     A                                      SPACEA(1)
+     A                                     2' No.'
+     A                                    17'Article'
+     A*                                   30'Cls Mat Color Wgt Wd'
+     A                                    30'Cls    Mat.    Color'
+     A                                    59'Product Name'
+     A                                    79'Color'
+     A                                    87'Qty.'
+     A                                    95'#1'
+     A                                   102'#2'
+     A                                   117'Cde'
+     A                                   113'Date'
+     A                                   121'Lot'
+     A                                   127'Qty#1'
+     A                                   135'Qty#2'
+     A                                   143'Qty#1'
+     A                                   151'Qty#2'
+     A                                   159'Qty#1'
+     A                                   167'Qty#2'
+     A                                   175'Qty#1'
+     A                                   183'Qty#2'
+     A                                   192'Qty#1'
+     A                                   200'Qty#2'
+     A                                      SPACEA(1)
+     A            UND          205         1
+     A          R DTL11
+     A                                      SPACEB(1)
+     A            SER@          20         1
+     A            SERTNM         8        22
+     A            PRD@          19        31
+     A            PRDTNM        23        51
+     A            COLTNM        10        75
+     A            CVTPM1    R             86EDTCDE(Z)
+     A            UT1PM1    R             92
+     A            UT2PM1    R            100
+     A            WHSIM3    R            108
+     A            CDT@           6  0    112EDTWRD('  /  /  ')
+     A            LOTIM3    R            121
+     A          R DTL12
+     A                                      SPACEB(1)
+     A            PRD@          19        31
+     A            PRDTNM        23        51
+     A            COLTNM        10        75
+     A            CVTPM1    R             86EDTCDE(Z)
+     A            UT1PM1    R             92
+     A            UT2PM1    R            100
+     A            WHSIM3    R            108
+     A            CDT@           6  0    112EDTWRD('  /  /  ')
+     A            LOTIM3    R            121
+     A          R DTL13
+     A            QT11@          7  0    125EDTCDE(K)
+     A            QT21@          4  0    135EDTCDE(K)
+     A            QT12@          7  0    141EDTCDE(K)
+     A            QT22@          4  0    151EDTCDE(K)
+     A            QT13@          7  0    157EDTCDE(K)
+     A            QT23@          4  0    167EDTCDE(K)
+     A            QT14@          7  0    173EDTCDE(K)
+     A            QT24@          4  0    183EDTCDE(K)
+     A          R DTL14
+     A            QT15@          7  0    190EDTCDE(K)
+     A            QT25@          4  0    200EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND1           9       190
+     A            UND2           5       200
+     A          R TOT1
+     A                                      SPACEB(3)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,488 @@
+     H DFTNAME(APP110)
+     FBIKPT156  UP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     F*IKMP101UF  E           K        DISK                      A
+     F*IKMP401UF  E           K        DISK                      A
+     F*IKMP2  UF  E           K        DISK                      A
+     FBIKMP3    UF A E           K DISK
+     D**
+     D*                   QO1        12  7 0
+     D*                   QO2        12  4 0
+     D*                   COS        12 11 2
+     D*                   RO1        12  7 0
+     D*                   RO2        12  4 0
+     D*                   RCS        12 11 2
+     D**
+     D*                   QO3        12  7 0
+     D*                   QO4        12  4 0
+     D*                   CO1        12 11 2
+     D*                   RO3        12  7 0
+     D*                   RO4        12  4 0
+     D*                   RC1        12 11 2
+     D*
+     D                 DS
+     D  ACCPT1                 1      4
+     D  CMPPT1                 1      2
+     D  DEPPT1                 3      4
+     D*
+     D  DODPT1                21     26  0
+     D  YY                    21     22  0
+     D  MM                    23     24  0
+     D  DD                    25     26  0
+     D*
+     D  DCDPT1                28     30
+     D  DCD1                  28     29
+     D  DCD2                  30     30
+     I*
+     I*           DS
+     I*                                       1  84 QO1
+     I*                                       1   70Q01MP1
+     I*                                       8  140Q02MP1
+     I*                                      15  210Q03MP1
+     I*                                      22  280Q04MP1
+     I*                                      29  350Q05MP1
+     I*                                      36  420Q06MP1
+     I*                                      43  490Q07MP1
+     I*                                      50  560Q08MP1
+     I*                                      57  630Q09MP1
+     I*                                      64  700Q10MP1
+     I*                                      71  770Q11MP1
+     I*                                      78  840Q12MP1
+     I*           DS
+     I*                                       1  48 QO2
+     I*                                       1   40Q13MP1
+     I*                                       5   80Q14MP1
+     I*                                       9  120Q15MP1
+     I*                                      13  160Q16MP1
+     I*                                      17  200Q17MP1
+     I*                                      21  240Q18MP1
+     I*                                      25  280Q19MP1
+     I*                                      29  320Q20MP1
+     I*                                      33  360Q21MP1
+     I*                                      37  400Q22MP1
+     I*                                      41  440Q23MP1
+     I*                                      45  480Q24MP1
+     I*           DS
+     I*                                       1 132 COS
+     I*                                       1  112C01MP1
+     I*                                      12  222C02MP1
+     I*                                      23  332C03MP1
+     I*                                      34  442C04MP1
+     I*                                      45  552C05MP1
+     I*                                      56  662C06MP1
+     I*                                      67  772C07MP1
+     I*                                      78  882C08MP1
+     I*                                      89  992C09MP1
+     I*                                     100 1102C10MP1
+     I*                                     111 1212C11MP1
+     I*                                     122 1322C12MP1
+     I*           DS
+     I*                                       1  84 RO1
+     I*                                       1   70R01MP1
+     I*                                       8  140R02MP1
+     I*                                      15  210R03MP1
+     I*                                      22  280R04MP1
+     I*                                      29  350R05MP1
+     I*                                      36  420R06MP1
+     I*                                      43  490R07MP1
+     I*                                      50  560R08MP1
+     I*                                      57  630R09MP1
+     I*                                      64  700R10MP1
+     I*                                      71  770R11MP1
+     I*                                      78  840R12MP1
+     I*           DS
+     I*                                       1  48 RO2
+     I*                                       1   40R13MP1
+     I*                                       5   80R14MP1
+     I*                                       9  120R15MP1
+     I*                                      13  160R16MP1
+     I*                                      17  200R17MP1
+     I*                                      21  240R18MP1
+     I*                                      25  280R19MP1
+     I*                                      29  320R20MP1
+     I*                                      33  360R21MP1
+     I*                                      37  400R22MP1
+     I*                                      41  440R23MP1
+     I*                                      45  480R24MP1
+     I*           DS
+     I*                                       1 132 RCS
+     I*                                       1  112T01MP1
+     I*                                      12  222T02MP1
+     I*                                      23  332T03MP1
+     I*                                      34  442T04MP1
+     I*                                      45  552T05MP1
+     I*                                      56  662T06MP1
+     I*                                      67  772T07MP1
+     I*                                      78  882T08MP1
+     I*                                      89  992T09MP1
+     I*                                     100 1102T10MP1
+     I*                                     111 1212T11MP1
+     I*                                     122 1322T12MP1
+     C************
+     I*           DS
+     I*                                       1  84 QO3
+     I*                                       1   70Q01MP4
+     I*                                       8  140Q02MP4
+     I*                                      15  210Q03MP4
+     I*                                      22  280Q04MP4
+     I*                                      29  350Q05MP4
+     I*                                      36  420Q06MP4
+     I*                                      43  490Q07MP4
+     I*                                      50  560Q08MP4
+     I*                                      57  630Q09MP4
+     I*                                      64  700Q10MP4
+     I*                                      71  770Q11MP4
+     I*                                      78  840Q12MP4
+     I*           DS
+     I*                                       1  48 QO4
+     I*                                       1   40Q13MP4
+     I*                                       5   80Q14MP4
+     I*                                       9  120Q15MP4
+     I*                                      13  160Q16MP4
+     I*                                      17  200Q17MP4
+     I*                                      21  240Q18MP4
+     I*                                      25  280Q19MP4
+     I*                                      29  320Q20MP4
+     I*                                      33  360Q21MP4
+     I*                                      37  400Q22MP4
+     I*                                      41  440Q23MP4
+     I*                                      45  480Q24MP4
+     I*           DS
+     I*                                       1 132 CO1
+     I*                                       1  112C01MP4
+     I*                                      12  222C02MP4
+     I*                                      23  332C03MP4
+     I*                                      34  442C04MP4
+     I*                                      45  552C05MP4
+     I*                                      56  662C06MP4
+     I*                                      67  772C07MP4
+     I*                                      78  882C08MP4
+     I*                                      89  992C09MP4
+     I*                                     100 1102C10MP4
+     I*                                     111 1212C11MP4
+     I*                                     122 1322C12MP4
+     I*           DS
+     I*                                       1  84 RO3
+     I*                                       1   70R01MP4
+     I*                                       8  140R02MP4
+     I*                                      15  210R03MP4
+     I*                                      22  280R04MP4
+     I*                                      29  350R05MP4
+     I*                                      36  420R06MP4
+     I*                                      43  490R07MP4
+     I*                                      50  560R08MP4
+     I*                                      57  630R09MP4
+     I*                                      64  700R10MP4
+     I*                                      71  770R11MP4
+     I*                                      78  840R12MP4
+     I*           DS
+     I*                                       1  48 RO4
+     I*                                       1   40R13MP4
+     I*                                       5   80R14MP4
+     I*                                       9  120R15MP4
+     I*                                      13  160R16MP4
+     I*                                      17  200R17MP4
+     I*                                      21  240R18MP4
+     I*                                      25  280R19MP4
+     I*                                      29  320R20MP4
+     I*                                      33  360R21MP4
+     I*                                      37  400R22MP4
+     I*                                      41  440R23MP4
+     I*                                      45  480R24MP4
+     I*           DS
+     I*                                       1 132 RC1
+     I*                                       1  112T01MP4
+     I*                                      12  222T02MP4
+     I*                                      23  332T03MP4
+     I*                                      34  442T04MP4
+     I*                                      45  552T05MP4
+     I*                                      56  662T06MP4
+     I*                                      67  772T07MP4
+     I*                                      78  882T08MP4
+     I*                                      89  992T09MP4
+     I*                                     100 1102T10MP4
+     I*                                     111 1212T11MP4
+     I*                                     122 1322T12MP4
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C*          KMP1      KLIST
+     C*                    KFLD           CMPPT1
+     C*                    KFLD           BRNPT1
+     C*                    KFLD           VNOPT1
+     C*                    KFLD           PRDPT1
+     C*                    KFLD           SERPT1
+     C*                    KFLD           YARPT1
+     C*
+     C*          KMP4      KLIST
+     C*                    KFLD           CMPPT1
+     C*                    KFLD           BRNPT1
+     C*                    KFLD           FWHPT1
+     C*                    KFLD           PRDPT1
+     C*                    KFLD           SERPT1
+     C*                    KFLD           YARPT1
+     C*
+     C*          KMP2      KLIST
+     C*                    KFLD           CMPPT1
+     C*                    KFLD           BRNPT1
+     C*                    KFLD           VNOPT1
+     C*                    KFLD           PRDPT1
+     C*                    KFLD           SERPT1
+     C*                    KFLD           DODPT1
+     C*
+     C     KMP3          KLIST
+     C                   KFLD                    YARPT1
+     C                   KFLD                    CMPPT1
+     C                   KFLD                    BRNPT1
+     C                   KFLD                    DCDPT1
+     C                   KFLD                    DNOPT1
+     C                   KFLD                    SEQPT1
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C***
+     C*                    Z-ADD0         QO1
+     C*                    Z-ADD0         QO2
+     C*                    Z-ADD0         COS
+     C*                    Z-ADD0         RO1
+     C*                    Z-ADD0         RO2
+     C*                    Z-ADD0         RCS
+     C***
+     C*                    Z-ADD0         QO3
+     C*                    Z-ADD0         QO4
+     C*                    Z-ADD0         CO1
+     C*                    Z-ADD0         RO3
+     C*                    Z-ADD0         RO4
+     C*                    Z-ADD0         RC1
+     C***
+     C*                    Z-ADD0         QT1MP2
+     C*                    Z-ADD0         QT2MP2
+     C*                    Z-ADD0         CSTMP2
+     C*                    Z-ADD0         RT1MP2
+     C*                    Z-ADD0         RT2MP2
+     C*                    Z-ADD0         RCTMP2
+     C***
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITCPT1    KITC
+     C                   MOVEL     PRDPT1        KITN
+     C*                    MOVE *BLANKS   KK      8
+     C*                    MOVE KK        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       51
+     C     KPM151        CHAIN     RPM1                               51
+     C***
+     C     DCD1          COMP      '25'                                   60
+     C***
+     C*                    SETOF                     51
+     C*          KMP1      CHAINRMP1                 51
+     C*                    MOVE STSPT1    STSMP1
+     C*                    MOVE CMPPT1    CMPMP1
+     C*                    MOVE BRNPT1    BRNMP1
+     C*                    MOVE VNOPT1    VNOMP1
+     C*                    MOVE PRDPT1    ITNMP1
+     C*                    MOVE SERPT1    SERMP1
+     C*                    MOVE YARPT1    YARMP1
+     C*  51                MOVE MM        CRMMP1
+     C* N51      MM        IFGE CRMMP1
+     C*                    MOVE MM        CRMMP1
+     C*                    END
+     C**
+     C*          *IN60     IFEQ '0'
+     C***
+     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C*
+     C*          QO1,MM    ADD  QR1PT1    QO1,MM
+     C*          QO2,MM    ADD  QR2PT1    QO2,MM
+     C*          COS,MM    ADD  COST      COS,MM
+     C*
+     C*          QO2,MM    IFGT CVTPM1
+     C*                    ADD  1         QO1,MM
+     C*                    SUB  CVTPM1    QO2,MM
+     C*                    END
+     C*
+     C*                    END
+     C**
+     C*          *IN60     IFEQ '1'
+     C***
+     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C*
+     C*          RO1,MM    ADD  QR1PT1    RO1,MM
+     C*          RO2,MM    ADD  QR2PT1    RO2,MM
+     C*          RCS,MM    ADD  COST      RCS,MM
+     C*
+     C*          RO2,MM    IFGT CVTPM1
+     C*                    ADD  1         RO1,MM
+     C*                    SUB  CVTPM1    RO2,MM
+     C*                    END
+     C*
+     C*                    END
+     C**
+     C* N51                UPDATRMP1                       * OLD DATA
+     C*  51                WRITERMP1                       * NEW DATA
+     C***
+     C*                    SETOF                     51
+     C*          KMP4      CHAINRMP4                 51
+     C*                    MOVE STSPT1    STSMP4
+     C*                    MOVE CMPPT1    CMPMP4
+     C*                    MOVE BRNPT1    BRNMP4
+     C*                    MOVE FWHPT1    FWHMP4
+     C*                    MOVE ITCPT1    ITCMP4
+     C*                    MOVE PRDPT1    ITNMP4
+     C*                    MOVE SERPT1    SERMP4
+     C*                    MOVE YARPT1    YARMP4
+     C*  51                MOVE MM        CRMMP4
+     C* N51      MM        IFGE CRMMP4
+     C*                    MOVE MM        CRMMP4
+     C*                    END
+     C**
+     C*          *IN60     IFEQ '0'
+     C***
+     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C*
+     C*          QO3,MM    ADD  QR1PT1    QO3,MM
+     C*          QO4,MM    ADD  QR2PT1    QO4,MM
+     C*          CO1,MM    ADD  COST      CO1,MM
+     C*
+     C*          QO4,MM    IFGT CVTPM1
+     C*                    ADD  1         QO3,MM
+     C*                    SUB  CVTPM1    QO4,MM
+     C*                    END
+     C*
+     C*                    END
+     C**
+     C*          *IN60     IFEQ '1'
+     C***
+     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C*
+     C*          RO3,MM    ADD  QR1PT1    RO3,MM
+     C*          RO4,MM    ADD  QR2PT1    RO4,MM
+     C*          RC1,MM    ADD  COST      RC1,MM
+     C*
+     C*          RO4,MM    IFGT CVTPM1
+     C*                    ADD  1         RO3,MM
+     C*                    SUB  CVTPM1    RO4,MM
+     C*                    END
+     C*
+     C*                    END
+     C**
+     C* N51                UPDATRMP4                       * OLD DATA
+     C*  51                WRITERMP4                       * NEW DATA
+     C***
+     C*                    SETOF                     51
+     C*          KMP2      CHAINRMP2                 51
+     C*                    MOVE STSPT1    STSMP2
+     C*                    MOVE CMPPT1    CMPMP2
+     C*                    MOVE BRNPT1    BRNMP2
+     C*                    MOVE VNOPT1    VNOMP2
+     C*                    MOVE PRDPT1    ITNMP2
+     C*                    MOVE SERPT1    SERMP2
+     C*                    MOVE DODPT1    PDTMP2
+     C**
+     C*          *IN60     IFEQ '0'
+     C*          QT1MP2    ADD  QR1PT1    QT1MP2
+     C*          QT2MP2    ADD  QR2PT1    QT2MP2
+     C*          CSTMP2    ADD  AT1PT1    CSTMP2
+     C*          CSTMP2    ADD  AT2PT1    CSTMP2
+     C*
+     C*          QT2MP2    IFGT CVTPM1
+     C*                    ADD  1         QT1MP2
+     C*                    SUB  CVTPM1    QT2MP2
+     C*                    END
+     C*
+     C*                    ELSE
+     C*
+     C*          RT1MP2    ADD  QR1PT1    RT1MP2
+     C*          RT2MP2    ADD  QR2PT1    RT2MP2
+     C*          RCTMP2    ADD  AT1PT1    RCTMP2
+     C*          RCTMP2    ADD  AT2PT1    RCTMP2
+     C*
+     C*          RT2MP2    IFGT CVTPM1
+     C*                    ADD  1         RT1MP2
+     C*                    SUB  CVTPM1    RT2MP2
+     C*                    END
+     C*                    END
+     C**
+     C* N51                UPDATRMP2                       * OLD DATA
+     C*  51                WRITERMP2                       * NEW DATA
+     C***
+     C                   SETOFF                                       51
+     C     KMP3          CHAIN     RMP3                               51
+     C*
+     C                   MOVE      STSPT1        STSMP3
+     C                   Z-ADD     YARPT1        YARMP3
+     C                   MOVEL     ACCPT1        CMPMP3
+     C                   MOVE      DCDPT1        DCDMP3
+     C                   MOVE      DNOPT1        DNOMP3
+     C                   MOVE      SEQPT1        SEQMP3
+     C                   MOVE      DODPT1        DODMP3
+     C                   MOVE      BRNPT1        BRNMP3
+     C                   MOVE      ACCPT1        DEPMP3
+     C                   MOVE      RRCPT1        RRCMP3
+     C                   Z-ADD     RDRPT1        RDRMP3
+     C                   Z-ADD     RSRPT1        RSRMP3
+     C                   MOVE      RCDPT1        RCDMP3
+     C                   MOVE      RNOPT1        RNOMP3
+     C                   MOVE      RSQPT1        RSQMP3
+     C                   Z-ADD     RDVPT1        RDVMP3
+     C                   Z-ADD     RATPT1        RATMP3
+     C                   MOVE      SERPT1        SERMP3
+     C                   MOVE      VNOPT1        VNOMP3
+     C                   MOVE      REGPT1        REGMP3
+     C                   MOVE      AREPT1        AREMP3
+     C                   MOVE      SUBPT1        SUBMP3
+     C                   MOVE      AMPPT1        AMPMP3
+     C                   MOVE      VTPPT1        VTPMP3
+     C                   MOVE      AGPPT1        AGPMP3
+     C                   MOVE      ASGPT1        ASGMP3
+     C                   MOVE      ATPPT1        ATPMP3
+     C                   MOVE      ARNPT1        ARNMP3
+     C                   MOVE      ORTPT1        ORTMP3
+     C                   MOVE      CPSPT1        CPSMP3
+     C                   MOVE      SDTPT1        SDTMP3
+     C                   MOVE      CRTPT1        CRTMP3
+     C                   MOVE      TTPPT1        TTPMP3
+     C                   MOVE      RDCPT1        RDCMP3
+     C                   MOVE      RDNPT1        RDNMP3
+     C                   MOVE      LCPT1         LCMP3
+     C                   Z-ADD     RSEPT1        RSEMP3
+     C                   MOVE      RDTPT1        RDTMP3
+     C                   MOVE      DDTPT1        DDTMP3
+     C                   MOVE      SHPPT1        SHPMP3
+     C                   MOVE      SBNPT1        SBNMP3
+     C                   MOVE      PRDPT1        PRDMP3
+     C                   MOVE      COLPT1        COLMP3
+     C                   MOVE      PURPT1        PURMP3
+     C                   MOVE      STKPT1        STKMP3
+     C                   MOVE      QTPPT1        QTPMP3
+     C                   Z-ADD     QO1PT1        QT1MP3
+     C                   Z-ADD     QO2PT1        QT2MP3
+     C                   Z-ADD     QR1PT1        QR1MP3
+     C                   Z-ADD     QR2PT1        QR2MP3
+     C                   MOVE      CYTPT1        CYTMP3
+     C                   Z-ADD     CYRPT1        CYRMP3
+     C                   Z-ADD     UC1PT1        UC1MP3
+     C                   Z-ADD     UC2PT1        UC2MP3
+     C                   Z-ADD     AC1PT1        AC1MP3
+     C                   Z-ADD     AC2PT1        AC2MP3
+     C                   Z-ADD     AT1PT1        AT1MP3
+     C                   Z-ADD     AT2PT1        AT2MP3
+     C                   MOVE      MOVPT1        MOVMP3
+     C                   MOVE      FWHPT1        FWHMP3
+     C                   MOVE      TWHPT1        TWHMP3
+     C                   MOVE      NTEPT1        NTEMP3
+     C                   MOVE      VATPT1        VATMP3
+     C                   MOVE      VTEPT1        VTEMP3
+     C                   Z-ADD     VPCPT1        VPCMP3
+     C                   Z-ADD     VAMPT1        VAMMP3
+     C                   Z-ADD     VDNPT1        VDNMP3
+     C                   MOVE      PRTPT1        PRTMP3
+     C                   MOVE      CNVPT1        CVTMP3
+     C                   Z-ADD     CQTPT1        CQTMP3
+     C                   Z-ADD     LOTPT1        LOTMP3
+     C                   MOVE      ABBPT1        ABBMP3
+     C  N51              UPDATE    RMP3
+     C   51              WRITE     RMP3
+     C*
+     C                   MOVE      'P'           CNVPT1
+     C                   UPDATE    RPT1

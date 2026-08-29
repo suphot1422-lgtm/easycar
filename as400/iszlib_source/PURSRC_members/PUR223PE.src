@@ -1,0 +1,86 @@
+     A*  LINE PER PAGE 88, SIZE 213(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR11                     SKIPB(1)
+     A                                     1'Purchase     - PUR223'
+     A            CMPHDR        35A       78
+     A*                                   78'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                     1'User I.d.    -'
+     A                                      SPACEB(1)
+     A            USERID        10        16
+     A                                    66'Listing Summary Purchase Order A-
+     A                                      s Request By Engine No.'
+     A                                   180'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                     1'Work Station -'
+     A                                      SPACEB(1)
+     A            WSID          10        16
+     A                                    76'As Date Of'
+     A            ODTFRM         6  0     88EDTWRD('  /  /  ')
+     A                                    97'-'
+     A            ODTTO          6  0     99EDTWRD('  /  /  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                     1'Company'
+     A                                      SPACEB(1)
+     A            CMPOM3    R             13
+     A            CMPENM        30        16
+     A                                    55'Branch'
+     A            BRNOM3    R             63
+     A            BRNENM        30        66
+     A                                     2'Engine'
+     A                                      SPACEB(1)
+     A                                    47'<------------------------------'
+     A                                    79'Purchasing'
+     A                                    90'------------------------------>'
+     A                                   121'<------------------------------'
+     A                                   153'Receiving'
+     A                                   163'-------------------------------->'
+     A                                     4'No.'
+     A                                      SPACEB(1)
+     A                                    24'Description'
+     A                                    48'Fabric.Inner'
+     A                                    62'Fabric.Foreign'
+     A                                    80'Accessory'
+     A                                    95'Packing'
+     A                                   113'Total'
+     A                                   123'Fabric.Inner'
+     A                                   137'Fabric.Forign'
+     A                                   156'Accessory'
+     A                                   171'Packing'
+     A                                   188'Total'
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEB(1)
+     A          R DTL11                     SPACEB(1)
+     A            SERNO          8         1
+     A            SERENM        36        10
+     A            PFIAMT        11  2     47EDTCDE(2)
+     A            PFFAMT        11  2     62EDTCDE(2)
+     A            PACAMT        11  2     77EDTCDE(2)
+     A            PPKAMT        11  2     92EDTCDE(2)
+     A            PTTAMT        11  2    107EDTCDE(2)
+     A            RFIAMT        11  2    122EDTCDE(2)
+     A            RFFAMT        11  2    137EDTCDE(2)
+     A            RACAMT        11  2    152EDTCDE(2)
+     A            RPKAMT        11  2    167EDTCDE(2)
+     A            RTTAMT        11  2    182EDTCDE(2)
+     A          R TOTL11                    SPACEB(1)
+     A            TP1AMT        11  2     47EDTCDE(2)
+     A            TP2AMT        11  2     62EDTCDE(2)
+     A            TP3AMT        11  2     77EDTCDE(2)
+     A            TP4AMT        11  2     92EDTCDE(2)
+     A            TT1AMT        11  2    107EDTCDE(2)
+     A            TR1AMT        11  2    122EDTCDE(2)
+     A            TR2AMT        11  2    137EDTCDE(2)
+     A            TR3AMT        11  2    152EDTCDE(2)
+     A            TR4AMT        11  2    167EDTCDE(2)
+     A            TT2AMT        11  2    182EDTCDE(2)
+     A          R TOT11                     SPACEB(2)
+     A                                     1' '
+     A                                     1'*** End Of Report'

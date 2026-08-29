@@ -1,0 +1,722 @@
+     A*%%TS  SD  20111015  163559  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      PRINT
+     A          R SCRN01
+     A*%%TS  SD  20090207  012734  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(22)
+     A                                      CF03(03 'EXIT')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  9 19'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Company Code'
+     A            CMPCD#         2A  B  9 38
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CMPNM@        40A  O  9 41DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continute To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of JOb'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 11 25'Branch Code'
+     A            BRNCD#         2A  B 11 38
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(PC)
+     A            BRNNM@        30   O 11 41DSPATR(HI)
+     A          R MSG003
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(03)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'     /                     '
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R MSGSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(01)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN02
+     A*%%TS  SD  20111015  135018  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CSRLOC(LIN        POS)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(22)
+     A                                      CF02(02 'Search')
+     A                                      CF04(04 'Search Name')
+     A                                      CF12(12 'Return')
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Branch Code'
+     A            BRNCD#         2A  O  4 17DSPATR(HI)
+     A            BRNNA@        30A  O  4 20DSPATR(HI)
+     A                                  5  4'Document No.'
+     A            DOCNO#         6S 0O  5 20DSPATR(HI)
+     A                                  5 29'Date'
+     A            DOCDT#         6Y 0O  5 35DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  B  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('A' 'I')
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  B  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PR)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  B 10 39
+     A  42                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  9'Account Code'
+     A            ACC#           7A  B 11 34
+     A  43                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCNM@        30A  O 11 42DSPATR(HI)
+     A                                 12  9'Serial Asset'
+     A            AST#           2A  B 12 29
+     A  44                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            AST1#          4A  B 12 32
+     A  44                                  DSPATR(RI)
+     A  44                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SER#           4Y 0O 12 37EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A            SERDS@        30A  O 12 42DSPATR(HI)
+     A                                 13  9'Type Of Depreciate'
+     A            TYP#           3A  B 13 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('100' '101' '201')
+     A            TYPDS@        30A  O 13 42DSPATR(HI)
+     A                                 14  9'Vendor Code'
+     A            VNO#           5A  B 14 36DSPATR(CS)
+     A  53                                  DSPATR(RI)
+     A  54                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            VNONM@        30A  O 14 42DSPATR(HI)
+     A                                 15  9'Reveived Asset Date'
+     A            SDTE#          6Y 0B 15 33EDTWRD('  /  /  ')
+     A  46                                  DSPATR(RI)
+     A  46                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 43'End Date'
+     A            EDTE#          6Y 0O 16 53DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                 16  9'No. Of Years'
+     A            YEAR#          3Y 0B 16 38EDTCDE(4)
+     A  47                                  DSPATR(RI)
+     A  47                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17  9'Amount (Baht)'
+     A            AMT#          11Y 2B 17 27EDTCDE(2)
+     A  48                                  DSPATR(RI)
+     A  48                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 17 43'Salvage Value'
+     A            SVL#          11Y 2B 17 58EDTWRD('   ,   ,   .  ')
+     A  49                                  DSPATR(RI)
+     A  49                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18  9'Acc.Depreciation'
+     A            ACDP#         11Y 2B 18 27EDTCDE(2)
+     A  51                                  DSPATR(RI)
+     A  51                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 43'Depreciate End Date'
+     A            ACDT#          6Y 0B 18 64EDTWRD('  /  /  ')
+     A  52                                  DSPATR(RI)
+     A  52                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 19  9'Product Description'
+     A            DESC1#        50A  B 19 31
+     A  50                                  DSPATR(RI)
+     A  50                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DESC2#        50A  B 20 31DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A            CFM#           1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A                                 22 52'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 57'Search Code'
+     A          R SCRN03
+     A*%%TS  SD  20081212  143725  IASACC      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(17)
+     A                                      CF12(12 'Return')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  O 10 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  9'Account Code'
+     A            ACC#           7A  O 11 34DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCNM@        30A  O 11 42DSPATR(HI)
+     A                                 12  9'Serial Asset'
+     A            AST#           2A  O 12 29DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SER#           4S 0O 12 37DSPATR(HI)
+     A            SERDS@        30A  O 12 42DSPATR(HI)
+     A                                 13  9'Type Of Depreciate'
+     A            TYP#           3A  O 13 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TYPDS@        30A  O 13 42DSPATR(HI)
+     A                                 15  9'Calculate Start Date'
+     A            SDTE#          6Y 0O 15 33EDTCDE(Y)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 43'End Date'
+     A            EDTE#          6Y 0O 16 53DSPATR(HI)
+     A                                      EDTCDE(Y)
+     A                                 16  9'No. Of Years'
+     A            YEAR#          3Y 0O 16 38EDTCDE(4)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17  9'Amount (Baht)'
+     A            AMT#          11Y 2O 17 27EDTCDE(2)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 17 43'Salvage Value'
+     A            SVL#          11Y 2O 17 58EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 19  9'Product Description'
+     A            DESC1#        50A  O 19 31DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DESC2#        50A  O 20 31DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A            CFM#           1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 18  9'Acc.Depreciation'
+     A            ACDP#         11Y 2O 18 27EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 43'Depreciate End Date'
+     A            ACDT#          6Y 0B 18 64DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Y)
+     A            AST1#          4A  O 12 32DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14  9'Vendor Code'
+     A            VNO#           5   O 14 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            VNONM@        30   O 14 42DSPATR(HI)
+     A          R SCRN04
+     A*%%TS  SD  20090609  000304  IASACC      REL-V5R3M0  5722-WDS
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'Cancel')
+     A                                  2  2' '
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Branch Code'
+     A            BRNCD#         2A  O  4 17DSPATR(HI)
+     A            BRNNA@        30A  O  4 20DSPATR(HI)
+     A                                 10 17'Enter'
+     A                                      DSPATR(HI)
+     A                                 10 24'Document No.'
+     A            DOCNO#         6Y 0B 10 38
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue'
+     A                                 22 46'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 52'Return To Select New Option'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 10 45'( *Blanks For New )'
+     A                                      DSPATR(HI)
+     A          R SFLACC                    SFL
+     A*%%TS  SD  20000128  133901  SUPHOT      REL-V4R2M0  5769-PW1
+     A            RRNACC         3S 0H
+     A            OPT#           1A  I 14  2DSPATR(HI)
+     A            ACC@          10A  O 14  4
+     A            TNM@          25A  O 14 15
+     A            ACCH@          7A  H
+     A          R CTLACC                    SFLCTL(SFLACC)
+     A*%%TS  SD  20071020  001748  IASACC      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Document'
+     A                                  4 13'No.'
+     A            DOCNO#         6S 0O  4 20DSPATR(HI)
+     A                                  5 13'Date'
+     A            DOCDT#         6Y 0O  5 20DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  O 10 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  9'Account Code'
+     A            ACC#           7A  O 11 34DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCNM@        30A  O 11 42DSPATR(HI)
+     A                                 12  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 13  2'/'
+     A                                      DSPATR(RI)
+     A                                 13 20'   ฎ๋๘ูรไฑฎ้'
+     A                                      DSPATR(RI)
+     A                                 13 42'/'
+     A                                      DSPATR(RI)
+     A                                 13 44'  ฮืไึรไฑฎ้'
+     A                                      DSPATR(RI)
+     A                                 13 61'   ฎ๋๘ูรไฑฎ้'
+     A                                      DSPATR(RI)
+     A                                 13  4'  ฮืไึรไฑฎ้'
+     A                                      DSPATR(RI)
+     A          R SFLBRN                    SFL
+     A*%%TS  SD  20071020  001748  IASACC      REL-V5R3M0  5722-WDS
+     A            RRNBRN         3S 0H
+     A            OPT#           1A  I 12  2DSPATR(HI)
+     A            BRN@           2A  O 12  6
+     A            NAM@          30A  O 12 10
+     A          R CTLBRN                    SFLCTL(SFLBRN)
+     A*%%TS  SD  20071020  001748  IASACC      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Document'
+     A                                  4 13'No.'
+     A            DOCNO#         6S 0O  4 20DSPATR(HI)
+     A                                  5 13'Date'
+     A            DOCDT#         6Y 0O  5 20DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 11  1'Opt'
+     A                                      DSPATR(RI)
+     A                                 11  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                 11 16'   ฎ๋๘ูึๅฃๅ  '
+     A                                      DSPATR(RI)
+     A                                 11 55'   ฎ๋๘ูึๅฃๅ  '
+     A                                      DSPATR(RI)
+     A                                 11 41'Opt'
+     A                                      DSPATR(RI)
+     A                                 11 45' ฮืไึ'
+     A                                      DSPATR(RI)
+     A          R SFLDEP                    SFL
+     A            RRNDEP         3S 0H
+     A            OPT#           1A  I 13  2DSPATR(HI)
+     A            DEP@           2A  O 13  6
+     A            NAM@          30A  O 13  9
+     A          R CTLDEP                    SFLCTL(SFLDEP)
+     A*%%TS  SD  20071020  001748  IASACC      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Document'
+     A                                  4 13'No.'
+     A            DOCNO#         6S 0O  4 20DSPATR(HI)
+     A                                  5 13'Date'
+     A            DOCDT#         6Y 0O  5 20DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  O 10 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 12  1'Opt'
+     A                                      DSPATR(RI)
+     A                                 12  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                 12 16'   ฎ๋๘ู๐ลยก '
+     A                                      DSPATR(RI)
+     A                                 12 55'   ฎ๋๘ู๐ลยก  '
+     A                                      DSPATR(RI)
+     A                                 12 40'Opt'
+     A                                      DSPATR(RI)
+     A                                 12 44' ฮืไึ'
+     A                                      DSPATR(RI)
+     A          R SFLAST                    SFL
+     A            RRNAST         3S 0H
+     A            OPT#           1A  I 15  2DSPATR(HI)
+     A            AST@           4A  O 15  6
+     A            TNM@          25A  O 15 11
+     A          R CTLAST                    SFLCTL(SFLAST)
+     A*%%TS  SD  20071020  011646  IASACC      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0012)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Document'
+     A                                  4 13'No.'
+     A            DOCNO#         6S 0O  4 20DSPATR(HI)
+     A                                  5 13'Date'
+     A            DOCDT#         6Y 0O  5 20DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  O 10 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  9'Account Code'
+     A            ACC#           7A  O 11 34DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCNM@        30A  O 11 42DSPATR(HI)
+     A                                 12  9'Serial Asset'
+     A            AST#           2A  O 12 29DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            AST1#          4A  O 12 32DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 14  1'Opt'
+     A                                      DSPATR(RI)
+     A                                 14  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                 14 16'   ฤฮใ๏สภ     '
+     A                                      DSPATR(RI)
+     A                                 14 55'   ฤฮใ๏สภ     '
+     A                                      DSPATR(RI)
+     A                                 14 40'Opt'
+     A                                      DSPATR(RI)
+     A                                 14 44' ฮืไึ'
+     A                                      DSPATR(RI)
+     A          R HLPSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(3)
+     A                                      CF12(12 'Return')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A            CFM#           1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SFLVNO                    SFL
+     A*%%TS  SD  20081212  144810  IASACC      REL-V5R3M0  5722-WDS
+     A            OPT#           1A  I 17  2
+     A            RRNVNO         2Y 0H
+     A            VNO@           5A  O 17  4DSPATR(HI)
+     A            VNONAM        30A  O 17 10
+     A          R CTLVNO                    SFLCTL(SFLVNO)
+     A*%%TS  SD  20081212  144810  IASACC      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0010)
+     A                                      SFLPAG(0010)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 16' Maintain Balance Forward In Fixed-
+     A                                       Asset Master File '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLM190'
+     A                                      DSPATR(HI)
+     A                                  3  4'Company Code'
+     A            CMPCD#         2A  O  3 17DSPATR(HI)
+     A            CMPNM@        40A  O  3 20DSPATR(HI)
+     A                                  4  4'Document'
+     A                                  4 13'No.'
+     A            DOCNO#         6S 0O  4 20DSPATR(HI)
+     A                                  5 13'Date'
+     A            DOCDT#         6Y 0O  5 20DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  7 54'Record Active'
+     A            RCD#           1A  O  7 71DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 74'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  9  9'Branch Code'
+     A            BRN#           2A  O  9 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNNM@        30A  O  9 42DSPATR(HI)
+     A                                 10  9'Department Code'
+     A            DEP#           2A  O 10 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEPNM@        30A  O 10 42DSPATR(HI)
+     A                                 11  9'Account Code'
+     A            ACC#           7A  O 11 34DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCNM@        30A  O 11 42DSPATR(HI)
+     A                                 12  9'Serial Asset'
+     A            AST#           2A  O 12 29DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            AST1#          4A  O 12 32DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SER#           4Y 0O 12 37EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A            SERDS@        30A  O 12 42DSPATR(HI)
+     A                                 13  9'Type Of Depreciate'
+     A            TYP#           3A  O 13 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TYPDS@        30A  O 13 42DSPATR(HI)
+     A                                 14  9'Vendor Code'
+     A            VNO#           5   O 14 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            VNONM@        30   O 14 42DSPATR(HI)
+     A                                 15  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 16  1'Opt'
+     A                                      DSPATR(RI)
+     A                                 16  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                 16 16'   ฤฮใ๏สภ     '
+     A                                      DSPATR(RI)
+     A                                 16 55'   ฤฮใ๏สภ     '
+     A                                      DSPATR(RI)
+     A                                 16 40'Opt'
+     A                                      DSPATR(RI)
+     A                                 16 44' ฮืไึ'
+     A                                      DSPATR(RI)

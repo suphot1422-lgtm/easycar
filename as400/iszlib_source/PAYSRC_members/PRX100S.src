@@ -1,0 +1,45 @@
+     A*  92/01/22  15:14:24    SURAPONG    REL-R03M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT(UL)
+     A                                      PRINT
+     A          R SCRN01
+     A*  92/01/22  15:14:24    SURAPONG    REL-R03M00  5728-PW1
+     A                                      CF03
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  7 25'Amount'
+     A            AMT#          11Y 2B  7 37DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A                                 10 12'<--------'
+     A                                 10 37'Note'
+     A                                 10 56'-------->'
+     A                                 11 18'500'
+     A                                 11 29'100'
+     A                                 11 41'50'
+     A                                 11 52'20'
+     A                                 11 63'10'
+     A            N500$          7Y 0O 12 12DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            N100$          7Y 0O 12 23DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            N50$           7Y 0O 12 34DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            N20$           7Y 0O 12 45DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            N10$           7Y 0O 12 56DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A                                 14 18'<--------'
+     A                                 14 37'Coin'
+     A                                 14 51'-------->'
+     A                                 15 26'5'
+     A                                 15 37'1'
+     A                                 15 46'.50'
+     A                                 15 57'.25'
+     A            C05$           7Y 0O 16 18DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            C01$           7Y 0O 16 29DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            C50$           7Y 0O 16 40DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')
+     A            C25$           7Y 0O 16 51DSPATR(HI)
+     A                                      EDTWRD(' ,   ,   ')

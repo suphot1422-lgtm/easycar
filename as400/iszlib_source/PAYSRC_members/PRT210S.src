@@ -1,0 +1,79 @@
+     A*  91/02/21  08:57:02    SURAPONG    REL-R02M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R SCRN01
+     A*  91/02/21  08:57:02    SURAPONG    REL-R02M00  5728-PW1
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Online Enter/Update Payroll Atten-
+     A                                      dance '
+     A                                      DSPATR(RI)
+     A                                  1 75'PRT210'
+     A                                      DSPATR(HI)
+     A                                  7  8'Enter'
+     A                                      DSPATR(HI)
+     A                                  7 14': Employee No'
+     A                                  8 16'Organization'
+     A            FLD001         6   B  7 30DSPATR(HI)
+     A            FLD003         8   B  8 30DSPATR(HI)
+     A            FLD006        35   O  7 40DSPATR(HI)
+     A            FLD007        40   O  8 40DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15': End Of Job'
+     A                                 10 30'Month'
+     A                                 11 30'Year'
+     A            FLD008         2  0B 10 38EDTWRD('  ')
+     A                                      DSPATR(HI)
+     A            FLD009         4  0B 11 38EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A            FLD014        25   B 10 44DSPATR(HI)
+     A          R SCRCT01
+     A*  91/02/21  08:57:02    SURAPONG    REL-R02M00  5728-PW1
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Online Enter/Update Payroll Atten-
+     A                                      dance '
+     A                                      DSPATR(RI)
+     A                                  1 75'PRT210'
+     A                                      DSPATR(HI)
+     A                                  3  2'Employee No'
+     A                                  4  2'Organization'
+     A            FLD008         8   O  4 15DSPATR(HI)
+     A            FLD009         6   O  3 15DSPATR(HI)
+     A            FLD010        40   O  4 25DSPATR(HI)
+     A            FLD011        35   O  3 25DSPATR(HI)
+     A                                  5  2'Month'
+     A            FLD013         2  0O  5  9DSPATR(HI)
+     A                                  5 36'Year'
+     A            FLD014         4  0O  5 42DSPATR(HI)
+     A                                  7  2'Day'
+     A                                  9  2'12'
+     A                                 10  2'12'
+     A                                 11  2'12'
+     A                                 12  2'12'
+     A                                 13  2'12'
+     A                                 14  2'12'
+     A                                 15  2'12'
+     A                                 17 13'1'
+     A                                 18 13'2'
+     A                                 19 13'3'
+     A                                 20 13'4'
+     A            FLD015        20   O  5 13DSPATR(HI)
+     A                                 16  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A            FLD017         4  0O  9  6EDTWRD('  .  ')
+     A                                  7  7'In'
+     A            FLD018         4  0O  9 13EDTWRD('  .  ')
+     A                                  6  7'   Time   '
+     A                                      DSPATR(UL)
+     A                                  7 14'Out'

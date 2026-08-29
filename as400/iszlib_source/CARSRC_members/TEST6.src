@@ -1,0 +1,17 @@
+     H            Y                                                       TEST6
+     FGSKGMM  UP  E           K        DISK
+     I            DS
+     I                                        1  60 NARGMM
+     I                                        1  11 NAR1
+     I                                       12  60 NAR2
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGMM    IFEQ 23
+     C           DCDGMM    ANDEQ'902'
+     C                     MOVEL*BLANKS   DNO1   50
+     C                     MOVELNAR2      DNO1
+     C                     MOVEL*BLANKS   NARGMM
+     C                     MOVELDNO1      NARGMM
+     C                     UPDATRGMM
+     C                     END

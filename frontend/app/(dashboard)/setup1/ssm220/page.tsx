@@ -207,7 +207,7 @@ export default function SSM220Page() {
       po_no: t.po_no ? String(t.po_no) : "",
       chassis_no: (t.chassis_no ?? "").trim(),
       status: t.status || "A",
-      orig_amt: String(t.orig_amt ?? 0),
+      orig_amt: fmtAmt(t.orig_amt ?? 0),
       vat_flag: "N", vat_amt: "",
     })
     setFormError("")
@@ -532,6 +532,12 @@ export default function SSM220Page() {
               )}
               value={form.orig_amt}
               onChange={e => !isConfirm && setF("orig_amt", e.target.value)}
+              onBlur={() => {
+                if (form.orig_amt.trim()) {
+                  const val = parseFloat(form.orig_amt.replace(/,/g, ""))
+                  if (!isNaN(val)) setF("orig_amt", fmtAmt(val))
+                }
+              }}
               disabled={isConfirm}
               placeholder="0.00"
             />
@@ -557,7 +563,25 @@ export default function SSM220Page() {
 
             {form.vat_flag === "Y" && (
               <>
-                <Field label="VAT Amount" name="vat_amt" placeholder="0.00" />
+                <span className="text-right font-semibold font-mono text-[11px]">VAT Amount</span>
+                <Input
+                  className={cn("h-7 text-xs font-mono text-right",
+                    isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+                  )}
+                  value={form.vat_amt}
+                  onChange={e => !isConfirm && setF("vat_amt", e.target.value)}
+                  onBlur={() => {
+                    if (form.vat_amt.trim()) {
+                      const val = parseFloat(form.vat_amt.replace(/,/g, ""))
+                      if (!isNaN(val)) setF("vat_amt", fmtAmt(val))
+                    }
+                  }}
+                  disabled={isConfirm}
+                  placeholder="0.00"
+                />
+                <span className="text-[10px] text-muted-foreground font-mono text-right">
+                  {vatAmt > 0 ? fmtAmt(vatAmt) : ""}
+                </span>
               </>
             )}
 

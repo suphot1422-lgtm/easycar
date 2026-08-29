@@ -1,0 +1,16 @@
+     H                                                                    TESTX
+     FBIKKB3  IP  E           K        DISK
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARKB3    IFEQ 21                         <--+
+     C           PRDKB3    ANDEQ03                            |
+     C           CMPKB3    ANDEQ'99'                          |
+     C*          BRNKB3    ANDEQ'00'                          |
+     C           DCDKB3    ANDEQ'CAM'                         |
+     C           LCKB3     IFNE KB3LC                      <+ |
+     C                     MOVELLCKB3     KB3LC  14         | |
+     C                     ELSE                             + |
+     C           LCKB3     DSPLY                            | |
+     C                     END                             <+ |
+     C                     END                             <--+

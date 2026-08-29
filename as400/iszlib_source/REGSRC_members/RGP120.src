@@ -1,0 +1,78 @@
+     H DFTNAME(RGP120) DATEDIT(*YMD)
+     FBIKOM379  UP   E           K DISK
+     FBIKOM562  IF   E           K DISK
+     FWRKRT4    UF A E           K DISK
+     D                 DS
+     D  SEROM3                 1     20
+     D  SER@1                  1     11
+     D  SER@2                 12     17
+     D                 DS
+     D  PRDOM3                 1     20
+     D  PRD@1                  1      8
+     D  PRD@2                  9     20
+     C**********
+     C*        *  KEY FIELD
+     C**********
+     C     KRT4          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              3 0
+     C     KOM5          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KSER#            20
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C     PRD@1         IFEQ      'CM-REGIS'
+     C                   MOVEL     YAROM3        KYAR
+     C                   MOVEL     '88'          KCMP
+     C                   MOVEL     BRNOM3        KBRN
+     C                   MOVEL     DCDOM3        KDCD
+     C                   Z-ADD     ORDOM3        KDNO
+     C                   Z-ADD     SEQOM3        KSEQ
+     C     KRT4          CHAIN     RRTX                               5151
+     C                   MOVEL     STSOM3        RT4STS
+     C                   Z-ADD     YAROM3        RT4YAR
+     C                   MOVEL     '88'          RT4CMP
+     C                   MOVEL     BRNOM3        RT4BRN
+     C*                                                         |
+     C                   MOVEL     CMPOM3        KCMP#
+     C                   MOVEL     BRNOM3        KBRN#
+     C                   MOVEL     SEROM3        KSER#
+     C     KOM5          CHAIN     ROM5                               5959
+     C     *IN59         IFEQ      '0'
+     C                   MOVEL     DCDOM5        RT4RDC
+     C                   Z-ADD     ORDOM5        RT4RDN
+     C                   Z-ADD     *ZEROS        RT4RSQ
+     C                   Z-ADD     ODTOM5        RT4RDT
+     C                   MOVEL     CNOOM5        RT4CNO
+     C                   ELSE
+     C                   MOVEL     *BLANKS       RT4RDC
+     C                   Z-ADD     *ZEROS        RT4RDN
+     C                   Z-ADD     *ZEROS        RT4RSQ
+     C                   Z-ADD     *ZEROS        RT4RDT
+     C                   MOVEL     *BLANKS       RT4CNO
+     C                   END
+     C                   MOVEL     DEPOM3        RT4DEP
+     C                   Z-ADD     ODTOM3        RT4IDT
+     C                   MOVEL     DCDOM3        RT4DCD
+     C                   Z-ADD     ORDOM3        RT4DNO
+     C                   Z-ADD     SEQOM3        RT4SEQ
+     C                   MOVEL     SEROM3        RT4SER
+     C                   MOVEL     STYOM3        RT4STY
+     C                   MOVEL     SER@2         RT4SR6
+     C                   MOVEL     *BLANKS       RT4TYP
+     C     QO1OM3        MULT      UC1OM3        RT4AMT
+     C     *IN51         IFEQ      '1'
+     C                   WRITE     RRTX
+     C                   MOVEL     'X'           SUBOM3
+     C                   UPDATE    ROM3
+     C                   ELSE
+     C                   MOVEL     'X'           SUBOM3
+     C                   UPDATE    ROM3
+     C                   END
+     C                   END

@@ -1,0 +1,60 @@
+     H DFTNAME(PRCCHR)
+     F****************************************************************
+     F*       Written By     -  PHATTHARA W.                         *
+     F****************************************************************
+     D WL1             S              1    DIM(256)
+     D WL2             S              1    DIM(256)
+     C*************************************************************
+     C*            P a r a m e t e r     L i s t                  *
+     C*************************************************************
+     C     *ENTRY        PLIST
+     C                   PARM                    WRKLNM          256
+     C                   PARM                    WRKNUM            3 0
+     C                   PARM                    CHKERR            1
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   MOVEL     *BLANKS       CHKERR
+     C     WRKNUM        IFGT      256
+     C     WRKNUM        ORLT      0
+     C                   MOVE      '1'           CHKERR
+     C                   ELSE
+     C     WRKLNM        IFNE      *BLANKS
+     C                   EXSR      CHKWLL
+     C                   MOVEL     *BLANKS       WRKLNM
+     C                   MOVEA     WL2           WRKLNM
+     C                   ENDIF
+     C                   ENDIF
+     C                   SETON                                        LR
+     C*************************************************************
+     C*CHKWLL :  CHECK WORK NAME LAST                             *
+     C*-----------------------------------------------------------*
+     C     CHKWLL        BEGSR
+     C                   MOVEA     *BLANKS       WL1
+     C                   MOVEA     *BLANKS       WL2
+     C                   Z-ADD     1             M1                3 0
+     C     CHK#L1        TAG
+     C     M1            IFGT      WRKNUM
+     C                   GOTO      EXT#L1
+     C                   ENDIF
+     C                   MOVEA     WRKLNM        WL1
+     C     WL1(M1)       IFEQ      *BLANKS
+     C                   ADD       1             M1
+     C                   GOTO      CHK#L1
+     C                   ELSE
+     C                   Z-ADD     1             M2                3 0
+     C     CHK#L2        TAG
+     C     M1            IFGT      WRKNUM
+     C     M2            ORGT      WRKNUM
+     C                   GOTO      EXT#L1
+     C                   ENDIF
+     C                   MOVE      WL1(M1)       WL2(M2)
+     C                   ADD       1             M1
+     C                   ADD       1             M2
+     C                   GOTO      CHK#L2
+     C                   ENDIF
+     C     EXT#L1        TAG
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

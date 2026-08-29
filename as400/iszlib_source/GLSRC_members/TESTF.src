@@ -1,0 +1,58 @@
+     H                                                                    TESTF
+     FGSKGMM  UP  E           K        DISK
+     FBIKRT1  IF  E           K        DISK
+     FBIKRT4  IF  E           K        DISK
+     I*
+     I            DS
+     I                                        1  15 RDNRT1
+     I                                        1   2 RDNYY
+     I                                        8  13 RDNNO
+     C*
+     C           YARGMM    IFEQ 15                         <-----+
+     C           CMPGMM    ANDEQ'99'                             |
+     C           BRNGMM    ANDEQ'00'                             |
+     C           DCDGMM    ANDEQ'402'                            |
+     C           RVCGMM    ANDEQ'49994  '                        |
+     C           KRT1      KLIST                                 |
+     C                     KFLD           KYAR    20             |
+     C                     KFLD           KCMP    2              |
+     C                     KFLD           KBRN    2              |
+     C                     KFLD           KDCD    3              |
+     C                     KFLD           KDNO    60             |
+     C                     KFLD           KSEQ    30             |
+     C           KRT4      KLIST                                 |
+     C                     KFLD           KYAR@   20             |
+     C                     KFLD           KCMP@   2              |
+     C                     KFLD           KBRN@   2              |
+     C                     KFLD           KDCD@   3              |
+     C                     KFLD           KDNO@   60             |
+     C                     KFLD           KSEQ@   30             |
+     C**                                                         |
+     C                     Z-ADDYARGMM    KYAR                   |
+     C                     MOVELCMPGMM    KCMP                   |
+     C                     MOVELBRNGMM    KBRN                   |
+     C                     MOVEL'171'     KDCD                   |
+     C                     Z-ADDDNOGMM    KDNO                   |
+     C                     Z-ADD1         KSEQ                   |
+     C                     SETOF                     51          |
+     C           KRT1      CHAINRRT1                 51          |
+     C           *IN51     IFEQ '0'                        <---+ |
+     C                     MOVE RDNYY     KYAR@                | |
+     C                     MOVELCMPRT1    KCMP@                | |
+     C                     MOVELBRNRT1    KBRN@                | |
+     C                     MOVEL'171'     KDCD@                | |
+     C                     MOVE RDNNO     KDNO@                | |
+     C                     Z-ADD1         KSEQ@                | |
+     C                     SETOF                     52        | |
+     C           KRT4      CHAINRRT4                 52        | |
+     C           *IN52     IFEQ '1'                        <-+ | |
+     C                     MOVEL'01'      KBRN@              | | |
+     C                     SETOF                     52      | | |
+     C           KRT4      CHAINRRT4                 52      | | |
+     C                     END                             <-+ | |
+     C  N52                MOVE RDNRT4    WRKRDN  6            | |
+     C  N52      NARGMM    CAT  CNORT4:1  NARGMM               | |
+     C  N52      NARGMM    CAT  WRKRDN:1  NARGMM               | |
+     C  N52                UPDATRGMM                           | |
+     C                     END                             <---+ |
+     C                     END                             <-----+

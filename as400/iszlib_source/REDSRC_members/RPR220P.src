@@ -1,0 +1,90 @@
+     A*  LINE PER PAGE 88, SIZE 190(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'System       - RPR220'
+     A                                    65'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   137'Page'
+     A                                   154PAGNBR EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10A       16
+     A                                    56
+     A                                      'Listing Advance Payment Red Plate-
+     A                                       For Approved'
+     A                                   137
+     A                                      'Prod.Date'
+     A                                   150
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10A       16
+     A                                    70'As Date'
+     A            IDATE          6  0     80EDTCDE(Y)
+     A                                   137
+     A                                      'Time :'
+     A                                   150
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company Code'
+     A            CMPAM6    R             16
+     A                                      REFFLD(CMPAM1 GMKKREF)
+     A*           CMPTNM        30A       20
+     A                                    25'Branch Code'
+     A            BRNAM6         2        38
+     A            BRNTNM        30        42
+     A                                   128'Payment Voucher No. ADV-'
+     A            DNOAM6         6  0    152
+     A                                      SPACEA(001)
+     A                                     2'  <--- Adv.Rec.--->'
+     A                                    53'Cust.                         '
+     A                                    99'                      <- Tax Invo+
+     A                                      ice ->                 '
+     A                                      SPACEA(001)
+     A                                     2'Seq  No.    Date'
+     A                                    18'          Product Name        '
+     A                                    53'Order    Engine        Chassis'
+     A                                    99'Customer Name            No.    +
+     A                                      Date  Red Plate   Amount'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------------------'
+     A          R DET11
+     A                                      SPACEB(001)
+     A            SEQ@@          2  0      2
+     A            ADREC@         6  0      5
+     A            ADRDT@         6  0     12EDTWRD('  /  /  ')
+     A            PRDNM@        30A       21
+     A            CORNO@         6  0     52
+     A            ENGIN@        10A       59
+     A            CHASE@        20A       70
+     A            CUSNM@        30A       91
+     A            INVNO@         6  0    122
+     A            INVDT@         6  0    129EDTWRD('  /  /  ')
+     A            REDPL@         7A      138
+     A            REFAT@         9  2    146EDTWRD(' ,   ,   .  ')
+     A          R TOT11
+     A                                      SPACEB(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------------------'
+     A            REFAT$         9  2    146EDTWRD(' ,   ,   .  ')
+     A                                      SPACEB(001)
+     A                                     1'==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ==================='
+     A                                      SPACEB(001)
+     A          R TOT13
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

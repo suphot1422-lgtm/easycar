@@ -1,0 +1,338 @@
+     A*%%TS  SD  20021029  161737  SUPHOT      REL-V3R7M0  5716-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 20' Maintain Financial Report Name & -
+     A                                      Description '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNM110'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  19961125  121939  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF01(01 'Chang Report')
+     A                                      CF02(02 'Product Desc.')
+     A                                      CF03(03 'Exit')
+     A                                  2  2' '
+     A                                  5 21'Enter'
+     A                                      DSPATR(HI)
+     A                                  5 28'Report Code'
+     A            REP#           2Y 0B  5 47DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      EDTCDE(Z)
+     A                                  6 28'Report Line No.'
+     A            RLN#           3Y 0B  6 46EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  9  2'Layout'
+     A                                      DSPATR(UL)
+     A                                  9 24'Report Format'
+     A                                      DSPATR(UL)
+     A                                 11  4'01 ....'
+     A                                      DSPATR(HI)
+     A                                 12  4'02 ....'
+     A                                      DSPATR(HI)
+     A                                 13  4'03 ....'
+     A                                      DSPATR(HI)
+     A                                 14  4'04 ....'
+     A                                      DSPATR(HI)
+     A                                 15  4'05 ....'
+     A                                      DSPATR(HI)
+     A                                 16  4'06 ....'
+     A                                      DSPATR(HI)
+     A                                 17  4'07 ....'
+     A                                      DSPATR(HI)
+     A                                 18  4'08 ....'
+     A                                      DSPATR(HI)
+     A                                 19  4'09 ....'
+     A                                      DSPATR(HI)
+     A                                 11 12'This-Month, Last Month, Variance, -
+     A                                      %'
+     A                                 12 12'Cur-Act, Cur-Bgt, Cur-Var, %    ..-
+     A                                      .. Ytd-Act, Ytd-Bgt, Ytd-Var, %'
+     A                                 13 12'Cur-Act %, Cur-Bgt %            ..-
+     A                                      .. Ytd-Act %, Ytd-Bgt %'
+     A                                 14 12'Cur-1, Cur-2, Cur-Var %         ..-
+     A                                      .. Ytd-1, Ytd-2, Cur-Var %'
+     A                                 15 12'Cur-Bgt %, Cur-Act %, Cur-Var % ..-
+     A                                      .. Ytd-Bgt %, Ytd-Act %, Ytd-Var %'
+     A                                 16 12'% Amount-1, % Amount-2, % Amount-3-
+     A                                      , % Amount-4, % Amount-5'
+     A                                 17 12'Ytd-Act %, Ytd-Last %, Ytd-Begin %-
+     A                                      , Var-Last %, Var-Begin %'
+     A                                 18 12'Ytd-Act %, Ytd-Last %, Ytd-Bgt %, -
+     A                                      Var-Last %, Var-Bgt %'
+     A                                 19 12'Cur-Act %, Cur-Last %, Cur-Bgt %, -
+     A                                      Var-Last %, Var-Bgt %'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 46'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 46'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 51'Change Report Name'
+     A                                 23 51'Product Description'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End of Job'
+     A                                 22 17'Continue To Process'
+     A          R SCRN02
+     A*%%TS  SD  19951012  151653  QSECOFR     REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                  3  2'Report Code'
+     A            REP#           2Y 0O  3 19DSPATR(HI)
+     A                                  9  4'Layout Code'
+     A            LAY#           2A  B  9 23VALUES('01' '02' '03' '04' '05' '06-
+     A                                      ' '07' '08' '09')
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10  4'English Name'
+     A            ENM#          45A  B 10 23DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 11  4'Thai Name'
+     A            TNM#          50A  B 11 23DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 12  4'Subsidiary Statement'
+     A                                 12 41'(N,1,2,3)'
+     A                                      DSPATR(HI)
+     A            SUB#           1A  B 12 37VALUES('N' '1' '2' '3')
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 13  4'Copy From Other Report Code'
+     A            REF1#          2Y 0B 13 36EDTCDE(Z)
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continute To Process'
+     A                                 23 11'F12'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A*%%TS  SD  19951012  151653  QSECOFR     REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                  3  2'Report Code'
+     A            REP#           2Y 0O  3 19DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                  4  4'Thai Name'
+     A            TNM#          50A  O  4 19DSPATR(HI)
+     A                                  9  4'Description - 1'
+     A            DC1#          25A  B  9 26
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 16'- 2'
+     A            DC2#          25A  B 10 26
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 16'- 3'
+     A            DC3#          25A  B 11 26
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 16'- 4'
+     A            DC4#          25A  B 12 26
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 16'- 5'
+     A            DC5#          25A  B 13 26
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17  4'Record Activity'
+     A            STS#           1A  B 17 26VALUES('A' 'I')
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17 30'(A-Active, I-Inactive)'
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A          R SFL04                     SFL
+     A*%%TS  SD  19951012  151653  QSECOFR     REL-V2R2M0  5738-PW1
+     A            RRN04          3Y 0O  7  2DSPATR(HI)
+     A            RLN@           3Y 0O  7  6DSPATR(HI)
+     A            TNM@          50A  O  7 10DSPATR(HI)
+     A            ENM@          45A  H
+     A            REF@           3Y 0O  7 61EDTCDE(Z)
+     A                                      DSPATR(HI)
+     A            VAL@           1A  O  7 65DSPATR(HI)
+     A            PRN@           1A  O  7 67DSPATR(HI)
+     A            UNL@           1A  O  7 69DSPATR(HI)
+     A            AMT@           1A  O  7 71DSPATR(HI)
+     A            FM1@           1A  O  7 73DSPATR(HI)
+     A            FM2@           1A  O  7 75DSPATR(HI)
+     A            STS@           1A  O  7 77DSPATR(HI)
+     A          R CTL04                     SFLCTL(SFL04)
+     A*%%TS  SD  20021029  161737  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0120)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  3  2'Report Code'
+     A            REP#           2Y 0O  3 19DSPATR(HI)
+     A                                  4  4'Thai Name'
+     A            TNM04         50A  O  4 19DSPATR(HI)
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  5  2'Rc'
+     A                                  5  6'Rcp'
+     A                                  5 61'Ref'
+     A                                  5 71'A<Fmu>S'
+     A                                  6  1' No  No.               Thai Descri-
+     A                                      ption                     Rep T L L-
+     A                                       T 1 2 T  '
+     A                                      DSPATR(UL)
+     A                                  5 65'V'
+     A                                  5 67'P'
+     A                                  5 69'U'
+     A          R SCRN04
+     A*%%TS  SD  19951012  151653  QSECOFR     REL-V2R2M0  5738-PW1
+     A                                      CSRLOC(LIN        POS)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                      HELP(28 'Help')
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A            RRN#           3Y 0B 20  2DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            RLN#           3Y 0B 20  6DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TNM#          50A  B 20 10
+     A  61                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            REF#           3Y 0B 20 61EDTCDE(Z)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            VAL#           1A  B 20 65VALUES('0' '1')
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            PRN#           1A  B 20 67VALUES('1' '2' '3' '4' '5')
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            UNL#           1A  B 20 69VALUES('N' '1' '2')
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            AMT#           1A  B 20 71VALUES('1' '2')
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            FM1#           1A  B 20 73
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            FM2#           1A  B 20 75
+     A  68                                  DSPATR(RI)
+     A  68                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            STS#           1A  B 20 77VALUES('A' 'I')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ENM#          45A  B 21 10
+     A N69                                  DSPATR(HI)
+     A  69                                  DSPATR(RI)
+     A  69                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            LIN            3S 0H
+     A            POS            3S 0H

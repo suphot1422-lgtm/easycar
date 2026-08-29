@@ -1,0 +1,599 @@
+     H DFTNAME(PRR332) DATEDIT(*YMD)
+     FPAYITY57  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FPAYTAB    IF   E           K DISK
+     FBIKCDE01  IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FPRR332PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FPRR332PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D TXT             S             60    DIM(2) CTDATA PERRCD(1)
+     D*
+     D                UDS
+     D  STDT                   1      4  0
+     D  CMP#                   5      6
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  DCDMY                  1      6  0
+     D  DCD1                   1      2  0
+     D  DCM1                   3      4  0
+     D  DCY1                   5      6  0
+     D*
+     D                 DS
+     D  ACCGT1                 1      7
+     D  AGPGT1                 1      1
+     D  ASGGT1                 2      2
+     D  ATPGT1                 3      4
+     D  ARNGT1                 5      7
+     D                 DS
+     D  ACCGMM                 1      7
+     D  AGPGMM                 1      1
+     D  ASGGMM                 2      2
+     D  ATPGMM                 3      4
+     D  ARNGMM                 5      7
+     D                 DS
+     D  GT1ACC                 1     10
+     D  AGPGT2                 1      1
+     D  LINE                   2      2
+     D  ASGGT2                 3      3
+     D  LINE1                  4      4
+     D  ATPGT2                 5      6
+     D  LINE2                  7      7
+     D  ARNGT2                 8     10
+     D*
+     D  GT1PFX                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     D                 DS
+     D  PFXGT1                 1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  NARGT1                 1     60
+     D  SDATE1                31     38
+     I*
+     IRPITY         01
+     I                                          ITYCMP        L3
+     I                                          ITYYAR        L2
+     I                                          ITYPRD        L1
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             2
+     C                   KFLD                    KODPT             2
+     C                   KFLD                    KOSEC             2
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT1             1
+     C                   KFLD                    KCID1             2
+     C                   KFLD                    KCNO1             5
+     C     KAC1          KLIST
+     C                   KFLD                    CMPGT1            2
+     C                   KFLD                    AGPGT1
+     C                   KFLD                    ASGGT1
+     C                   KFLD                    ATPGT1
+     C                   KFLD                    ARNGT1
+     C*
+     C*
+     C     CMP#          IFNE      *BLANKS
+     C     ITYCMP        ANDNE     CMP#
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C*
+     C     ITYOOF        IFNE      'O'
+     C     ITYOOF        ANDNE     'F'
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C*
+     C                   MOVEL     ITYPRD        WSTDT             4 0
+     C                   MOVE      ITYYAR        WSTDT
+     C     WSTDT         COMP      STDT                                   10
+     C  N10              GOTO      EX#ITY
+     C**
+     C     *IN41         IFEQ      '0'
+     C                   Z-ADD     *ZEROS        TP18A0           11 2
+     C                   Z-ADD     *ZEROS        TP19A0           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A1           11 2
+     C                   Z-ADD     *ZEROS        TP19A1           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A2           11 2
+     C                   Z-ADD     *ZEROS        TP19A2           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A3           11 2
+     C                   Z-ADD     *ZEROS        TP19A3           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A4           11 2
+     C                   Z-ADD     *ZEROS        TP19A4           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A5           11 2
+     C                   Z-ADD     *ZEROS        TP19A5           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A6           11 2
+     C                   Z-ADD     *ZEROS        TP19A6           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A7           11 2
+     C                   Z-ADD     *ZEROS        TP19A7           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A8           11 2
+     C                   Z-ADD     *ZEROS        TP19A8           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TP18A9           11 2
+     C                   Z-ADD     *ZEROS        TP19A9           11 2
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        TOTTAX           11 2
+     C                   Z-ADD     *ZEROS        TOTSCL           11 2
+     C*                                                       |
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'MTH'         KCID
+     C                   MOVEL     ITYPRD        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TABTNM        NPRD3@            4
+     C                   MOVE      '/'           NPRD3@
+     C                   MOVEL     NPRD3@        NPRD@             6
+     C                   MOVE      ITYYAR        NPRD@
+     C                   MOVE      TABPCT        WDAY              2 0
+     C                   END
+     C*                                                       |
+     C                   EXSR      PRTHDR
+     C*                                                       |
+     C                   SETON                                        41
+     C                   ENDIF
+     C**
+     C     ITYDIV        COMP      'A'                                    60
+     C  N60ITYDIV        COMP      '0'                                    60
+     C     ITYDIV        COMP      '1'                                    61
+     C     ITYDIV        COMP      '2'                                    62
+     C     ITYDIV        COMP      '3'                                    63
+     C     ITYDIV        COMP      '4'                                    64
+     C     ITYDIV        COMP      '5'                                    65
+     C     ITYDIV        COMP      '6'                                    66
+     C     ITYDIV        COMP      '7'                                    67
+     C     ITYDIV        COMP      '8'                                    68
+     C     ITYDIV        COMP      '9'                                    69
+     C*
+     C   60              SUB       ITYTTT        TP18A0
+     C   61              SUB       ITYTTT        TP18A1
+     C   62              SUB       ITYTTT        TP18A2
+     C   63              SUB       ITYTTT        TP18A3
+     C   64              SUB       ITYTTT        TP18A4
+     C   65              SUB       ITYTTT        TP18A5
+     C   66              SUB       ITYTTT        TP18A6
+     C   67              SUB       ITYTTT        TP18A7
+     C   68              SUB       ITYTTT        TP18A8
+     C   69              SUB       ITYTTT        TP18A9
+     C*
+     C   60              SUB       ITYSCP        TP19A0
+     C   61              SUB       ITYSCP        TP19A1
+     C   62              SUB       ITYSCP        TP19A2
+     C   63              SUB       ITYSCP        TP19A3
+     C   64              SUB       ITYSCP        TP19A4
+     C   65              SUB       ITYSCP        TP19A5
+     C   66              SUB       ITYSCP        TP19A6
+     C   67              SUB       ITYSCP        TP19A7
+     C   68              SUB       ITYSCP        TP19A8
+     C   69              SUB       ITYSCP        TP19A9
+     C                   SETON                                        40
+     C**
+     C     EX#ITY        TAG
+     C**********************************************************+
+     CL1   *IN40         IFEQ      '1'
+     CL1                 ADD       TP18A0        TOTTAX
+     CL1                 ADD       TP18A1        TOTTAX
+     CL1                 ADD       TP18A2        TOTTAX
+     CL1                 ADD       TP18A3        TOTTAX
+     CL1                 ADD       TP18A4        TOTTAX
+     CL1                 ADD       TP18A5        TOTTAX
+     CL1                 ADD       TP18A6        TOTTAX
+     CL1                 ADD       TP18A7        TOTTAX
+     CL1                 ADD       TP18A8        TOTTAX
+     CL1                 ADD       TP18A9        TOTTAX
+     C**********************************************************+
+     CL1                 ADD       TP19A0        TOTSCL
+     CL1                 ADD       TP19A1        TOTSCL
+     CL1                 ADD       TP19A2        TOTSCL
+     CL1                 ADD       TP19A3        TOTSCL
+     CL1                 ADD       TP19A4        TOTSCL
+     CL1                 ADD       TP19A5        TOTSCL
+     CL1                 ADD       TP19A6        TOTSCL
+     CL1                 ADD       TP19A7        TOTSCL
+     CL1                 ADD       TP19A8        TOTSCL
+     CL1                 ADD       TP19A9        TOTSCL
+     C**********************************************************+
+     CL1   TOTTAX        IFNE      *ZEROS
+     CL1                 EXSR      SCHRNO
+     CL1                 Z-ADD     *ZEROS        WSEQ              2 0
+     CL1                 MOVEL     *BLANKS       WTXT             60
+     CL1                 MOVEL     *BLANKS       WPFX              4
+     CL1                 MOVEL     *BLANKS       WACCT             7
+     CL1                 MOVEL     *BLANKS       WDCR              1
+     CL1                 Z-ADD     *ZEROS        WAMT             13 2
+     CL1   TOTTAX        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0000'        WPFX
+     CL1N80              MOVEL     '535900 '     WACCT
+     CL1N80              MOVEL     'D'           WDCR
+     CL1N80              Z-SUB     TOTTAX        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A0        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0000'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A0        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A1        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0100'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A1        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A2        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0200'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A2        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A3        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0300'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A3        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A4        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0400'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A4        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A5        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0500'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A5        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A6        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0600'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A6        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A7        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0700'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A7        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A8        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0800'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A8        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP18A9        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(1)        WTXT
+     CL1N80              MOVEL     '0900'        WPFX
+     CL1N80              MOVEL     '580100 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP18A9        WAMT
+     CL1N80              SETON                                        76
+     CL1N80              EXSR      SBNAMT
+     CL1                 END
+     C*                                                         |
+     CL1   TOTSCL        IFNE      *ZEROS
+     CL1                 EXSR      SCHRNO
+     CL1                 Z-ADD     *ZEROS        WSEQ              2 0
+     CL1                 MOVEL     *BLANKS       WTXT             60
+     CL1                 MOVEL     *BLANKS       WPFX              4
+     CL1                 MOVEL     *BLANKS       WACCT             7
+     CL1                 MOVEL     *BLANKS       WDCR              1
+     CL1                 Z-ADD     *ZEROS        WAMT             13 2
+     CL1   TOTSCL        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0000'        WPFX
+     CL1N80              MOVEL     '535900 '     WACCT
+     CL1N80              MOVEL     'D'           WDCR
+     CL1N80              Z-SUB     TOTSCL        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A0        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0000'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A0        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A1        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0100'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A1        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A2        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0200'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A2        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A3        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0300'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A3        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A4        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0400'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A4        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A5        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0500'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A5        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A6        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0600'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A6        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A7        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0700'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A7        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A8        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0800'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A8        WAMT
+     CL1N80              EXSR      SBNAMT
+     CL1   TP19A9        COMP      *ZEROS                                 80
+     CL1N80              ADD       1             WSEQ
+     CL1N80              MOVEL     TXT(2)        WTXT
+     CL1N80              MOVEL     '0900'        WPFX
+     CL1N80              MOVEL     '589000 '     WACCT
+     CL1N80              MOVEL     'C'           WDCR
+     CL1N80              Z-SUB     TP19A9        WAMT
+     CL1N80              SETON                                        76
+     CL1N80              EXSR      SBNAMT
+     CL1                 END
+     CL1                 SETOFF                                       40
+     CL1                 END
+     C*
+     CLR U1
+     CAN 99              WRITE     TOTLR
+     CLR U2
+     CAN 99              WRITE     TOTLR1
+     C**********
+     C* SBNAMT * Change Amount
+     C**********
+     C     SBNAMT        BEGSR
+     C*
+     C   81
+     COR 82              EXSR      PRTHDR
+     C**
+     C     FINDNO        IFNE      WKRUN#
+     C                   Z-ADD     FINDNO        WKRUN#            6 0
+     C                   Z-ADD     FINDNO        DNOGT1
+     C     ITYYAR        SUB       43            DCY1
+     C                   Z-ADD     ITYPRD        DCM1
+     C                   Z-ADD     WDAY          DCD1
+     C                   Z-ADD     DCDMY         DDTGT1
+     C*                    Z-ADD*DATE     DCYMD               |
+     C*                    Z-ADDDCYY      DCY1                |
+     C*                    Z-ADDDCMM      DCM1                |
+     C*                    Z-ADDDCDD      DCD1                |
+     C*                    Z-ADDDCDMY     DDTGT1              |
+     C                   MOVEL     *BLANKS       GT1NAR
+     C                   MOVEL     WTXT          GT1NAR
+     C                   Z-ADD     1             SEQGT1
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        DNOGT1
+     C                   Z-ADD     *ZEROS        DDTGT1
+     C                   MOVEL     *BLANKS       GT1NAR
+     C                   ADD       1             SEQGT1
+     C                   END
+     C                   MOVE      *BLANKS       GT1BNO
+     C*
+     C                   MOVEL     WPFX          PFX04
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      WPFX          PFX05
+     C*
+     C                   MOVEL     WACCT         ACCGT1
+     C                   MOVEL     AGPGT1        AGPGT2
+     C                   MOVE      '-'           LINE
+     C                   MOVEL     ASGGT1        ASGGT2
+     C                   MOVE      '-'           LINE1
+     C                   MOVEL     ATPGT1        ATPGT2
+     C                   MOVE      '-'           LINE2
+     C                   MOVEL     ARNGT1        ARNGT2
+     C                   MOVEL     ITYCMP        CMPGT1
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C*
+     C                   MOVEL     *BLANKS       CHQGT1
+     C                   Z-ADD     *ZEROS        GT1DR
+     C                   Z-ADD     *ZEROS        GT1CR
+     C     WDCR          IFEQ      'D'
+     C                   Z-ADD     WAMT          GT1DR
+     C                   ELSE
+     C                   Z-ADD     WAMT          GT1CR
+     C                   END
+     C                   ADD       GT1DR         TOTDR
+     C                   ADD       GT1CR         TOTCR
+     C                   MOVE      FINDNO        GT1DNO
+     C*
+     C   U1              WRITE     DTL1
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C     CURLIN        IFGE      60
+     C   U1              WRITE     TOT3
+     C   U2              WRITE     TOT31
+     C                   SETON                                        70
+     C                   END
+     C*
+     C     *IN76         IFEQ      '1'
+     C     TOTDR         IFNE      *ZEROS
+     C     TOTCR         ORNE      *ZEROS
+     C   U1              WRITE     TOT2
+     C   U1              WRITE     DTL1
+     C   U1              WRITE     TOT1
+     C   U1              WRITE     TOT2
+     C* NL2 U1             WRITETOT2                          | |
+     C   U2              WRITE     TOT21
+     C   U2              WRITE     DTL11
+     C   U2              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C* NL2 U2             WRITETOT21                         | |
+     C     CURLIN        ADD       3             CURLIN
+     C     CURLIN        IFGE      60
+     C   U1              WRITE     TOT3
+     C   U2              WRITE     TOT31
+     C                   SETON                                        70
+     C                   END
+     C                   Z-ADD     *ZEROS        TOTDR
+     C                   Z-ADD     *ZEROS        TOTCR
+     C                   MOVE      *BLANKS       GT1DNO
+     C                   END
+     C                   SETOFF                                       76
+     C                   END
+     C*
+     C                   ENDSR
+     C**********
+     C* SCHRNO * Change Amount
+     C**********
+     C     SCHRNO        BEGSR
+     C*
+     C     *IN49         IFEQ      '0'
+     C                   Z-ADD     1             WRKNO             4 0
+     C                   Z-ADD     WRKNO         FINDNO            6 0
+     C                   MOVEL     ITYPRD        FINDNO
+     C                   SETON                                        49
+     C                   ELSE
+     C                   ADD       1             WRKNO
+     C                   Z-ADD     WRKNO         FINDNO
+     C                   MOVEL     ITYPRD        FINDNO
+     C                   END
+     C*
+     C                   ENDSR
+     C**********
+     C* PRTHDR * Print Header
+     C**********
+     C     PRTHDR        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVE      ITYCMP        KOCMP
+     C                   CLEAR                   RORG
+     C     KORG          CHAIN     RORG                               5151
+     C*
+     C                   MOVEL     ITYPRD        SDATE
+     C                   MOVE      ITYYAR        SDATE
+     C*
+     C                   MOVEL     '432'         DCDGT1            3
+     C                   MOVE      '1'           KFMT1
+     C                   MOVE      'DC'          KCID1
+     C                   MOVEL     DCDGT1        KCNO1
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   END
+     C*
+     C                   SETON                                        99
+     C                   SETOFF                                       8182
+     C                   Z-ADD     11            CURLIN            2 0
+     C**
+     C                   ENDSR
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+ผไ๙ฉฬูปสๅี้ืไก บ.ภ้๘ซ๘ๅฬ (สฉป.1)
+ผไ๙ฉฬูป๏ฉ็ยฤฮใกไยึไฉฅห(๒ยึ๘ายภ้๘ืไกศยไกฉๅย)

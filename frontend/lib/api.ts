@@ -725,4 +725,2194 @@ export async function deleteCompanyTax(
   )
 }
 
+// ─── Accounts Payable (APSRC / APQ110) ───────────────────────
+
+export interface ApVendorItem {
+  status: string
+  vendor_code: string
+  eng_name: string
+  thai_name: string
+  address1: string
+  address2: string
+  address3: string
+  full_address: string
+  region_code: string
+  area_code: string
+  sub_area_code: string
+  amphur_code: string
+  zip_code: string
+  vendor_type: string
+  contact_person: string
+  order_type: string
+  start_date: number | null
+  start_date_formatted: string
+}
+
+export interface ApVendorListResponse {
+  total: number
+  items: ApVendorItem[]
+  limit: number
+  offset: number
+}
+
+export interface ApVendorFixInfo {
+  status: string
+  vendor_code: string
+  eng_name: string
+  thai_name: string
+  address1: string
+  address2: string
+  address3: string
+  region_code: string
+  region_name: string
+  area_code: string
+  area_name: string
+  sub_area_code: string
+  amphur_code: string
+  zip_code: string
+  vendor_type: string
+  vendor_type_name: string
+  contact_person: string
+  order_type: string
+  order_type_desc: string
+  start_date: number | null
+  start_date_formatted: string
+}
+
+export interface ApOutstandingItem {
+  status: string
+  vendor_code: string
+  account_type: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  po_no: number | null
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  cheque_due_date: number | null
+  cheque_due_date_formatted: string
+  doc_due_date: number | null
+  doc_due_date_formatted: string
+  doc_amount: number
+  balance_amount: number
+}
+
+export interface ApOutstandingResponse {
+  vendor_code: string
+  count: number
+  total_doc_amount: number
+  total_balance_amount: number
+  items: ApOutstandingItem[]
+}
+
+export interface ApStatementItem {
+  status: string
+  vendor_code: string
+  account_type: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  po_no: number | null
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  cheque_due_date: number | null
+  cheque_due_date_formatted: string
+  doc_due_date: number | null
+  doc_due_date_formatted: string
+  dr_cr_amount: number
+  balance_amount: number
+  running_balance: number
+}
+
+export interface ApStatementResponse {
+  vendor_code: string
+  count: number
+  total_dr_cr: number
+  ending_balance: number
+  items: ApStatementItem[]
+}
+
+export interface ApPoOutstandingItem {
+  account_type: string
+  po_no: number
+  po_date: number
+  po_date_formatted: string
+  vendor_code: string
+  serial_no: string
+  product_code: string
+  po_qty1: number
+  po_qty2: number
+  balance_qty1: number
+  balance_qty2: number
+  unit_cost1: number
+}
+
+export interface ApPoOutstandingResponse {
+  vendor_code: string
+  count: number
+  items: ApPoOutstandingItem[]
+}
+
+export interface ApPoStatementItem {
+  account_type: string
+  doc_code: string
+  doc_po_no: number
+  doc_date: number
+  doc_date_formatted: string
+  serial_no: string
+  product_code: string
+  qty1: number
+  qty2: number
+  received_qty1: number
+  received_qty2: number
+  balance_qty1: number
+  balance_qty2: number
+}
+
+export interface ApPoStatementResponse {
+  vendor_code: string
+  count: number
+  items: ApPoStatementItem[]
+}
+
+export interface ApSummaryResponse {
+  vendor_code: string
+  vendor_name: string
+  balance_forward: number
+  mtd_receipt_voucher: number
+  mtd_payment: number
+  mtd_debit_note: number
+  mtd_credit_note: number
+  mtd_adjustment: number
+  post_date_cheque_bal: number
+  unclear_cheque_bal: number
+  cheque_return_bal: number
+  advance_debit_note: number
+  advance_credit_note: number
+  advance_payment_bal: number
+  ytd_po: number
+  ytd_payment: number
+  total_balance: number
+}
+
+export interface ApAgingResponse {
+  vendor_code: string
+  vendor_name: string
+  receipt_voucher: {
+    not_yet_due: number[]
+    over_due: number[]
+    total_not_yet_due: number
+    total_over_due: number
+  }
+  cheque: {
+    not_yet_due: number[]
+    over_due: number[]
+    total_not_yet_due: number
+    total_over_due: number
+  }
+  grand_total: number
+}
+
+export interface ApChequeDueItem {
+  due_date: number | null
+  due_date_formatted: string
+  process_code: string
+  status_code: string
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  account_type: string
+  vendor_code: string
+  cheque_amount: number
+}
+
+export interface ApChequeDueResponse {
+  total: number
+  total_amount: number
+  items: ApChequeDueItem[]
+  limit: number
+  offset: number
+}
+
+export async function getApVendors(search?: string, vendorType?: string, limit: number = 100, offset: number = 0): Promise<ApVendorListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (vendorType) params.set("vendor_type", vendorType)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/ap/vendors?${params.toString()}`)
+}
+
+export async function getApVendorFixInfo(vendorCode: string): Promise<ApVendorFixInfo> {
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/fix-info`)
+}
+
+export async function getApOutstanding(vendorCode: string, accountType?: string): Promise<ApOutstandingResponse> {
+  const params = accountType ? `?account_type=${encodeURIComponent(accountType)}` : ""
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/outstanding${params}`)
+}
+
+export async function getApStatement(vendorCode: string, fromDate?: number, toDate?: number): Promise<ApStatementResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  const q = params.toString() ? `?${params.toString()}` : ""
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/statement${q}`)
+}
+
+export async function getApPoOutstanding(vendorCode: string): Promise<ApPoOutstandingResponse> {
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/po-outstanding`)
+}
+
+export async function getApPoStatement(vendorCode: string): Promise<ApPoStatementResponse> {
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/po-statement`)
+}
+
+export async function getApSummary(vendorCode: string): Promise<ApSummaryResponse> {
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/summary`)
+}
+
+export async function getApAging(vendorCode: string): Promise<ApAgingResponse> {
+  return fetchAPI(`/ap/vendors/${encodeURIComponent(vendorCode)}/aging`)
+}
+
+export async function getApChequesByDue(fromDate?: number, toDate?: number, bankCode?: string, limit: number = 100, offset: number = 0): Promise<ApChequeDueResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  if (bankCode) params.set("bank_code", bankCode)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/ap/cheques-by-due?${params.toString()}`)
+}
+
+// ─── Accounts Receivable (ARSRC / ARQ110) ───────────────────
+
+export interface ArCustomerItem {
+  status: string
+  customer_code: string
+  eng_name: string
+  thai_name: string
+  address1: string
+  address2: string
+  full_address: string
+  region_code: string
+  area_code: string
+  sub_area_code: string
+  amphur_code: string
+  customer_type: string
+  detailer_code: string
+  contact_person: string
+  currency_code: string
+  order_type: string
+  start_date: number | null
+  start_date_formatted: string
+}
+
+export interface ArCustomerListResponse {
+  total: number
+  items: ArCustomerItem[]
+  limit: number
+  offset: number
+}
+
+export interface ArCustomerFixInfo {
+  status: string
+  customer_code: string
+  eng_name: string
+  thai_name: string
+  address1: string
+  address2: string
+  region_code: string
+  region_name: string
+  area_code: string
+  area_name: string
+  sub_area_code: string
+  amphur_code: string
+  customer_type: string
+  customer_type_name: string
+  detailer_code: string
+  contact_person: string
+  currency_code: string
+  order_type: string
+  order_type_desc: string
+  start_date: number | null
+  start_date_formatted: string
+}
+
+export interface ArOutstandingItem {
+  status: string
+  customer_code: string
+  account_type: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  order_no: number | null
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  cheque_due_date: number | null
+  cheque_due_date_formatted: string
+  doc_due_date: number | null
+  doc_due_date_formatted: string
+  doc_amount: number
+  balance_amount: number
+}
+
+export interface ArOutstandingResponse {
+  customer_code: string
+  count: number
+  total_doc_amount: number
+  total_balance_amount: number
+  items: ArOutstandingItem[]
+}
+
+export interface ArStatementItem {
+  status: string
+  customer_code: string
+  account_type: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  order_no: number | null
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  cheque_due_date: number | null
+  cheque_due_date_formatted: string
+  doc_due_date: number | null
+  doc_due_date_formatted: string
+  dr_cr_amount: number
+  balance_amount: number
+  running_balance: number
+}
+
+export interface ArStatementResponse {
+  customer_code: string
+  count: number
+  total_dr_cr: number
+  ending_balance: number
+  items: ArStatementItem[]
+}
+
+export interface ArCoOutstandingItem {
+  account_type: string
+  order_no: number
+  order_date: number
+  order_date_formatted: string
+  customer_code: string
+  serial_no: string
+  product_code: string
+  order_qty1: number
+  order_qty2: number
+  balance_qty1: number
+  balance_qty2: number
+  unit_price1: number
+}
+
+export interface ArCoOutstandingResponse {
+  customer_code: string
+  count: number
+  items: ArCoOutstandingItem[]
+}
+
+export interface ArCoStatementItem {
+  account_type: string
+  doc_code: string
+  doc_order_no: number
+  doc_date: number
+  doc_date_formatted: string
+  serial_no: string
+  product_code: string
+  qty1: number
+  qty2: number
+  shipped_qty1: number
+  shipped_qty2: number
+  balance_qty1: number
+  balance_qty2: number
+}
+
+export interface ArCoStatementResponse {
+  customer_code: string
+  count: number
+  items: ArCoStatementItem[]
+}
+
+export interface ArSummaryResponse {
+  customer_code: string
+  customer_name: string
+  balance_forward: number
+  mtd_sales_invoice: number
+  mtd_receipt: number
+  mtd_debit_note: number
+  mtd_credit_note: number
+  mtd_adjustment: number
+  post_date_cheque_bal: number
+  unclear_cheque_bal: number
+  cheque_return_bal: number
+  advance_debit_note: number
+  advance_credit_note: number
+  advance_payment_bal: number
+  ytd_sales_order: number
+  ytd_receipt: number
+  total_balance: number
+}
+
+export interface ArAgingResponse {
+  customer_code: string
+  customer_name: string
+  sales_invoice: {
+    not_yet_due: number[]
+    over_due: number[]
+    total_not_yet_due: number
+    total_over_due: number
+  }
+  cheque: {
+    not_yet_due: number[]
+    over_due: number[]
+    total_not_yet_due: number
+    total_over_due: number
+  }
+  grand_total: number
+}
+
+export interface ArChequeDueItem {
+  due_date: number | null
+  due_date_formatted: string
+  process_code: string
+  status_code: string
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  account_type: string
+  customer_code: string
+  cheque_amount: number
+}
+
+export interface ArChequeDueResponse {
+  total: number
+  total_amount: number
+  items: ArChequeDueItem[]
+  limit: number
+  offset: number
+}
+
+export async function getArCustomers(search?: string, customerType?: string, limit: number = 100, offset: number = 0): Promise<ArCustomerListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (customerType) params.set("customer_type", customerType)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/ar/customers?${params.toString()}`)
+}
+
+export async function getArCustomerFixInfo(customerCode: string): Promise<ArCustomerFixInfo> {
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/fix-info`)
+}
+
+export async function getArOutstanding(customerCode: string, accountType?: string): Promise<ArOutstandingResponse> {
+  const params = accountType ? `?account_type=${encodeURIComponent(accountType)}` : ""
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/outstanding${params}`)
+}
+
+export async function getArStatement(customerCode: string, fromDate?: number, toDate?: number): Promise<ArStatementResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  const q = params.toString() ? `?${params.toString()}` : ""
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/statement${q}`)
+}
+
+export async function getArCoOutstanding(customerCode: string): Promise<ArCoOutstandingResponse> {
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/co-outstanding`)
+}
+
+export async function getArCoStatement(customerCode: string): Promise<ArCoStatementResponse> {
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/co-statement`)
+}
+
+export async function getArSummary(customerCode: string): Promise<ArSummaryResponse> {
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/summary`)
+}
+
+export async function getArAging(customerCode: string): Promise<ArAgingResponse> {
+  return fetchAPI(`/ar/customers/${encodeURIComponent(customerCode)}/aging`)
+}
+
+export async function getArChequesByDue(fromDate?: number, toDate?: number, bankCode?: string, limit: number = 100, offset: number = 0): Promise<ArChequeDueResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  if (bankCode) params.set("bank_code", bankCode)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/ar/cheques-by-due?${params.toString()}`)
+}
+
+// ─── Authorizations & Security (AUTSRC / AUT010-060) ────────
+
+export interface AutUserSummary {
+  user_id: string
+  programs_count: number
+  systems_count: number
+  auth_level: string
+  max_approval_amount: number
+}
+
+export interface AutUserListResponse {
+  total: number
+  items: AutUserSummary[]
+  limit: number
+  offset: number
+}
+
+export interface AutProgramItem {
+  program_code: string
+  program_name: string
+  is_granted: boolean
+}
+
+export interface AutSystemItem {
+  system_code: string
+  system_name: string
+  programs: AutProgramItem[]
+}
+
+export interface AutUserPermissionsResponse {
+  user_id: string
+  granted_count: number
+  branches: string[]
+  systems: AutSystemItem[]
+}
+
+export interface AutUserLevelItem {
+  status: string
+  user_id: string
+  level: string
+  company_code: string
+  branch_code: string
+  department_code: string
+  expense_type: string
+  approval_amount: number
+  start_date: number | null
+}
+
+export interface AutUserLevelsResponse {
+  user_id: string
+  count: number
+  items: AutUserLevelItem[]
+}
+
+export interface AutSystemCatalogItem {
+  system_code: string
+  system_name: string
+  program_count: number
+}
+
+export interface AutSystemCatalogResponse {
+  systems: AutSystemCatalogItem[]
+}
+
+export async function getAutUsers(search?: string, limit: number = 100, offset: number = 0): Promise<AutUserListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/aut/users?${params.toString()}`)
+}
+
+export async function getAutUserPermissions(userId: string): Promise<AutUserPermissionsResponse> {
+  return fetchAPI(`/aut/users/${encodeURIComponent(userId)}/permissions`)
+}
+
+export async function saveAutUserPermissions(userId: string, programs: string[], branches?: string[]): Promise<{ message: string; programs_count: number }> {
+  return fetchAPI(`/aut/users/${encodeURIComponent(userId)}/permissions`, {
+    method: "POST",
+    body: JSON.stringify({ programs, branches }),
+  })
+}
+
+export async function getAutUserLevels(userId: string): Promise<AutUserLevelsResponse> {
+  return fetchAPI(`/aut/users/${encodeURIComponent(userId)}/levels`)
+}
+
+export async function saveAutUserLevel(userId: string, data: {
+  level: string
+  company_code: string
+  branch_code: string
+  department_code: string
+  expense_type?: string
+  approval_amount: number
+  start_date?: number
+}): Promise<{ message: string }> {
+  return fetchAPI(`/aut/users/${encodeURIComponent(userId)}/levels`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function copyAutUser(fromUser: string, toUser: string): Promise<{ message: string }> {
+  return fetchAPI(`/aut/copy-user`, {
+    method: "POST",
+    body: JSON.stringify({ from_user: fromUser, to_user: toUser }),
+  })
+}
+
+export async function getAutSystems(): Promise<AutSystemCatalogResponse> {
+  return fetchAPI(`/aut/systems`)
+}
+
+// ─── Car Sales & Vehicle Management (CARSRC / CRM110-280) ────
+
+export interface CarOrderItem {
+  status: string
+  order_no: number
+  order_date: number | null
+  order_date_formatted: string
+  company_code: string
+  branch_code: string
+  department_code: string
+  customer_code: string
+  customer_name: string
+  model_code: string
+  color_code: string
+  chassis_no: string
+  unit_price: number
+  net_amount: number
+  tax_amount: number
+  down_payment: number
+  finance_code: string
+  terms_months: number
+  interest_rate: number
+  monthly_payment: number
+  is_approved: boolean
+  approved_date: number | null
+  approved_date_formatted: string
+  salesman_code: number | null
+}
+
+export interface CarOrderListResponse {
+  total: number
+  items: CarOrderItem[]
+  limit: number
+  offset: number
+}
+
+export interface CarDepositItem {
+  status: string
+  deposit_doc_no: number
+  deposit_date: number | null
+  deposit_date_formatted: string
+  customer_code: string
+  customer_name: string
+  payment_type: string
+  bank_code: string
+  cheque_no: string
+  due_date: number | null
+  due_date_formatted: string
+  deposit_amount: number
+  narration: string
+}
+
+export interface CarDepositListResponse {
+  total: number
+  total_amount: number
+  items: CarDepositItem[]
+  limit: number
+  offset: number
+}
+
+export interface VehicleInventoryItem {
+  status: string
+  model_code: string
+  color_code: string
+  chassis_no: string
+  company_code: string
+  warehouse_code: string
+  on_hand_qty: number
+  unit_cost: number
+}
+
+export interface VehicleInventoryResponse {
+  total: number
+  items: VehicleInventoryItem[]
+  limit: number
+  offset: number
+}
+
+export interface FinanceCalcResponse {
+  car_price: number
+  down_payment: number
+  financed_amount: number
+  interest_rate_percent: number
+  terms_months: number
+  total_interest: number
+  total_payable: number
+  monthly_payment: number
+}
+
+export async function getCarOrders(search?: string, status?: string, limit: number = 100, offset: number = 0): Promise<CarOrderListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (status) params.set("status", status)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/car/orders?${params.toString()}`)
+}
+
+export async function getCarOrderDetails(orderNo: number): Promise<any> {
+  return fetchAPI(`/car/orders/${orderNo}`)
+}
+
+export async function approveCarOrder(orderNo: number, approvedBy: string, isOverride: boolean = false, notes?: string): Promise<{ message: string }> {
+  return fetchAPI(`/car/orders/${orderNo}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ approved_by: approvedBy, is_override: isOverride, notes }),
+  })
+}
+
+export async function getCarDeposits(search?: string, limit: number = 100, offset: number = 0): Promise<CarDepositListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/car/deposits?${params.toString()}`)
+}
+
+export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/car/inventory?${params.toString()}`)
+}
+
+export async function calculateFinance(carPrice: number, downPayment: number, interestRate: number, termsMonths: number): Promise<FinanceCalcResponse> {
+  return fetchAPI(`/car/finance-calculate`, {
+    method: "POST",
+    body: JSON.stringify({
+      car_price: carPrice,
+      down_payment: downPayment,
+      interest_rate: interestRate,
+      terms_months: termsMonths,
+    }),
+  })
+}
+
+// ─── Customer Billing & Sales Orders (CUSSRC / ARM110-250) ──
+
+export interface CustomerSalesOrderItem {
+  status: string
+  order_no: number
+  line_seq: number
+  order_date: number | null
+  order_date_formatted: string
+  company_code: string
+  branch_code: string
+  department_code: string
+  customer_code: string
+  customer_name: string
+  product_code: string
+  product_name: string
+  order_qty1: number
+  order_qty2: number
+  shipped_qty1: number
+  shipped_qty2: number
+  unit_price: number
+  total_amount: number
+  balance_qty1: number
+  is_approved: boolean
+}
+
+export interface CustomerSalesOrderListResponse {
+  total: number
+  total_sales_amount: number
+  items: CustomerSalesOrderItem[]
+  limit: number
+  offset: number
+}
+
+export interface CustomerDeliveryInvoiceItem {
+  status: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  doc_date: number | null
+  doc_date_formatted: string
+  ref_order_no: number | null
+  product_code: string
+  shipped_qty: number
+  unit_price: number
+  total_amount: number
+}
+
+export interface CustomerDeliveryInvoiceResponse {
+  total: number
+  total_amount: number
+  items: CustomerDeliveryInvoiceItem[]
+  limit: number
+  offset: number
+}
+
+export interface BillingStatementItem {
+  status: string
+  customer_code: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  due_date: number | null
+  due_date_formatted: string
+  invoice_amount: number
+  balance_due: number
+}
+
+export interface BillingStatementResponse {
+  count: number
+  total_balance_due: number
+  items: BillingStatementItem[]
+}
+
+export async function getCustomerSalesOrders(search?: string, limit: number = 100, offset: number = 0): Promise<CustomerSalesOrderListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/billing/orders?${params.toString()}`)
+}
+
+export async function getCustomerSalesOrderDetails(orderNo: number): Promise<any> {
+  return fetchAPI(`/billing/orders/${orderNo}`)
+}
+
+export async function approveCustomerSalesOrder(orderNo: number, approvedBy: string, notes?: string): Promise<{ message: string }> {
+  return fetchAPI(`/billing/orders/${orderNo}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ approved_by: approvedBy, notes }),
+  })
+}
+
+export async function getCustomerDeliveryInvoices(search?: string, limit: number = 100, offset: number = 0): Promise<CustomerDeliveryInvoiceResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/billing/invoices?${params.toString()}`)
+}
+
+export async function getCustomerBillingStatements(customerCode?: string, fromDate?: number, toDate?: number): Promise<BillingStatementResponse> {
+  const params = new URLSearchParams()
+  if (customerCode) params.set("customer_code", customerCode)
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  const q = params.toString() ? `?${params.toString()}` : ""
+  return fetchAPI(`/billing/statements${q}`)
+}
+
+// ─── Daily Operations & EOD Processing (DAYSRC / BIL120, APR120) ─
+
+export interface DailySummaryResponse {
+  sales_summary: {
+    total_sales: number
+    total_receipts: number
+    total_ar_transactions: number
+  }
+  ap_summary: {
+    total_ap_amount: number
+    total_ap_vouchers: number
+  }
+  car_summary: {
+    total_car_deposits: number
+    total_deposit_receipts: number
+  }
+  inventory_summary: {
+    total_stock_qty: number
+    total_stock_models: number
+  }
+}
+
+export interface DailySalesItem {
+  status: string
+  customer_code: string
+  doc_code: string
+  doc_no: string
+  doc_date: number | null
+  doc_date_formatted: string
+  due_date: number | null
+  due_date_formatted: string
+  amount: number
+  balance: number
+}
+
+export interface DailySalesResponse {
+  total: number
+  total_amount: number
+  items: DailySalesItem[]
+  limit: number
+  offset: number
+}
+
+export interface DailyPaymentItem {
+  status: string
+  vendor_code: string
+  vendor_name: string
+  doc_code: string
+  doc_no: number
+  doc_date: number | null
+  doc_date_formatted: string
+  due_date: number | null
+  due_date_formatted: string
+  voucher_amount: number
+}
+
+export interface DailyPaymentResponse {
+  total: number
+  total_amount: number
+  items: DailyPaymentItem[]
+  limit: number
+  offset: number
+}
+
+export interface DailyStockItem {
+  status: string
+  item_code: string
+  color_code: string
+  serial_no: string
+  warehouse_code: string
+  on_hand_qty: number
+  unit_cost: number
+}
+
+export interface DailyStockResponse {
+  total: number
+  items: DailyStockItem[]
+  limit: number
+  offset: number
+}
+
+export async function getDailySummary(date?: number): Promise<DailySummaryResponse> {
+  const params = date ? `?date=${date}` : ""
+  return fetchAPI(`/daily/summary${params}`)
+}
+
+export async function getDailySales(fromDate?: number, toDate?: number, limit: number = 100, offset: number = 0): Promise<DailySalesResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/daily/sales?${params.toString()}`)
+}
+
+export async function getDailyPayments(fromDate?: number, toDate?: number, limit: number = 100, offset: number = 0): Promise<DailyPaymentResponse> {
+  const params = new URLSearchParams()
+  if (fromDate) params.set("from_date", fromDate.toString())
+  if (toDate) params.set("to_date", toDate.toString())
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/daily/payments?${params.toString()}`)
+}
+
+export async function getDailyInventoryMovement(search?: string, limit: number = 100, offset: number = 0): Promise<DailyStockResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/daily/inventory-movement?${params.toString()}`)
+}
+
+export async function closeDay(userId: string, closeDate?: number): Promise<{ message: string; close_date: number; status: string }> {
+  return fetchAPI(`/daily/close-day`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId, close_date: closeDate }),
+  })
+}
+
+// ─── General Ledger (GLSRC / GLM110, GLM130, GLQ110) ─────────
+
+export interface GLAccountItem {
+  status: string
+  company_code: string
+  acc_grp: string
+  acc_subgrp: string
+  acc_type_code: string
+  acc_running: string
+  full_account_code: string
+  thai_name: string
+  eng_name: string
+  display_name: string
+  account_type: string
+  status_type: string
+}
+
+export interface GLAccountListResponse {
+  total: number
+  items: GLAccountItem[]
+  limit: number
+  offset: number
+}
+
+export interface GLJournalItem {
+  status: string
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  doc_date: number | null
+  doc_date_formatted: string
+  account_code: string
+  account_name: string
+  narration: string
+  debit_credit: string
+  amount: number
+}
+
+export interface GLJournalListResponse {
+  total: number
+  total_debit: number
+  total_credit: number
+  items: GLJournalItem[]
+  limit: number
+  offset: number
+}
+
+export interface GLTrialBalanceItem {
+  status: string
+  year: number
+  account_code: string
+  account_name: string
+  account_type: string
+  brought_forward: number
+  period_movement: number
+  balance_amount: number
+}
+
+export interface GLTrialBalanceResponse {
+  period: number
+  total: number
+  total_debit_balance: number
+  total_credit_balance: number
+  items: GLTrialBalanceItem[]
+  limit: number
+  offset: number
+}
+
+export async function getGLAccounts(search?: string, accountType?: string, limit: number = 100, offset: number = 0): Promise<GLAccountListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (accountType) params.set("account_type", accountType)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/gl/accounts?${params.toString()}`)
+}
+
+export async function getGLJournals(search?: string, docCode?: string, limit: number = 100, offset: number = 0): Promise<GLJournalListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (docCode) params.set("doc_code", docCode)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/gl/journals?${params.toString()}`)
+}
+
+export async function getGLJournalDetails(docNo: number): Promise<any> {
+  return fetchAPI(`/gl/journals/${docNo}`)
+}
+
+export async function getGLTrialBalance(period: number = 1, search?: string, limit: number = 100, offset: number = 0): Promise<GLTrialBalanceResponse> {
+  const params = new URLSearchParams()
+  params.set("period", period.toString())
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/gl/trial-balance?${params.toString()}`)
+}
+
+// ─── Ideas & Subcontractor Service Management (IDEASRC / IDM110) ─
+
+export interface SubcontractorLinkItem {
+  status: string
+  primary_vendor: string
+  primary_vendor_name: string
+  sub_vendor: string
+  sub_vendor_name: string
+  service_type: string
+  service_type_desc: string
+}
+
+export interface SubcontractorListResponse {
+  total: number
+  items: SubcontractorLinkItem[]
+  limit: number
+  offset: number
+}
+
+export interface IdeaJobsResponse {
+  status: string
+  service_dispatch_summary: Array<{
+    service_type: string
+    total_links: number
+    total_primary_vendors: number
+    total_subcontractors: number
+  }>
+}
+
+export async function getSubcontractors(search?: string, serviceType?: string, limit: number = 100, offset: number = 0): Promise<SubcontractorListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (serviceType) params.set("service_type", serviceType)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/idea/subcontractors?${params.toString()}`)
+}
+
+export async function addSubcontractor(primaryVendor: string, subVendor: string, serviceType: string = "P"): Promise<{ message: string }> {
+  return fetchAPI(`/idea/subcontractors`, {
+    method: "POST",
+    body: JSON.stringify({ primary_vendor: primaryVendor, sub_vendor: subVendor, service_type: serviceType }),
+  })
+}
+
+export async function deleteSubcontractor(primaryVendor: string, subVendor: string): Promise<{ message: string }> {
+  return fetchAPI(`/idea/subcontractors/${primaryVendor}/${subVendor}`, {
+    method: "DELETE",
+  })
+}
+
+export async function getIdeaJobs(): Promise<IdeaJobsResponse> {
+  return fetchAPI(`/idea/jobs`)
+}
+
+// ─── Inventory Control (INVSRC / ICM110, ICM120, ICQ110) ─────
+
+export interface InventoryItemMaster {
+  status: string
+  item_code: string
+  thai_name: string
+  eng_name: string
+  unit_thai: string
+  unit_eng: string
+  standard_cost: number
+  retail_price: number
+  display_name: string
+}
+
+export interface InventoryItemListResponse {
+  total: number
+  items: InventoryItemMaster[]
+  limit: number
+  offset: number
+}
+
+export interface PhysicalStockItem {
+  status: string
+  item_code: string
+  item_name: string
+  color_code: string
+  serial_no: string
+  warehouse_code: string
+  on_hand_qty: number
+  unit_cost: number
+  total_cost: number
+}
+
+export interface PhysicalStockResponse {
+  total: number
+  total_on_hand_qty: number
+  total_stock_value: number
+  items: PhysicalStockItem[]
+  limit: number
+  offset: number
+}
+
+export interface InventoryValuationSummary {
+  distinct_items: number
+  total_units: number
+  total_qty: number
+  total_value: number
+  by_warehouse: Array<{
+    warehouse_code: string
+    total_units: number
+    total_qty: number
+    total_value: number
+  }>
+}
+
+export async function getInventoryItems(search?: string, limit: number = 100, offset: number = 0): Promise<InventoryItemListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/inv/items?${params.toString()}`)
+}
+
+export async function getPhysicalStock(search?: string, warehouse?: string, limit: number = 100, offset: number = 0): Promise<PhysicalStockResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (warehouse) params.set("warehouse", warehouse)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/inv/stock?${params.toString()}`)
+}
+
+export async function getInventoryValuation(): Promise<InventoryValuationSummary> {
+  return fetchAPI(`/inv/summary`)
+}
+
+export async function transferStockUnit(itemCode: string, serialNo: string, fromWarehouse: string, toWarehouse: string): Promise<{ message: string }> {
+  return fetchAPI(`/inv/transfer`, {
+    method: "POST",
+    body: JSON.stringify({
+      item_code: itemCode,
+      serial_no: serialNo,
+      from_warehouse: fromWarehouse,
+      to_warehouse: toWarehouse,
+    }),
+  })
+}
+
+// ─── Kick Back Control (KBSRC / KBM110, KBM210, KBR110) ──────
+
+export interface KickBackItem {
+  status: string
+  company_code: string
+  branch_code: string
+  seq_no: number
+  order_date: number | null
+  order_date_formatted: string
+  payee_code: string
+  item_code: string
+  item_name: string
+  serial_no: string
+  color_code: string
+  qty: number
+  unit_rate: number
+  total_amount: number
+  is_approved: boolean
+  description: string
+}
+
+export interface KickBackListResponse {
+  total: number
+  total_amount: number
+  items: KickBackItem[]
+  limit: number
+  offset: number
+}
+
+export interface KickBackSummaryResponse {
+  total_payees: number
+  grand_total_commission: number
+  by_payee: Array<{
+    payee_code: string
+    total_records: number
+    total_units: number
+    total_commission_amount: number
+    approved_records: number
+  }>
+}
+
+export async function getKickBackRecords(search?: string, approved?: string, limit: number = 100, offset: number = 0): Promise<KickBackListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (approved) params.set("approved", approved)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/kb/records?${params.toString()}`)
+}
+
+export async function getKickBackDetails(seqNo: number): Promise<any> {
+  return fetchAPI(`/kb/records/${seqNo}`)
+}
+
+export async function approveKickBackRecord(seqNo: number, approvedBy: string, notes?: string): Promise<{ message: string }> {
+  return fetchAPI(`/kb/records/${seqNo}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ approved_by: approvedBy, notes }),
+  })
+}
+
+export async function createKickBackRecord(data: {
+  branch_code?: string
+  order_date: number
+  payee_code: string
+  item_code: string
+  serial_no?: string
+  color_code?: string
+  qty: number
+  unit_rate: number
+  description?: string
+}): Promise<{ message: string; seq_no: number; total_amount: number }> {
+  return fetchAPI(`/kb/records`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function getKickBackSummary(): Promise<KickBackSummaryResponse> {
+  return fetchAPI(`/kb/summary`)
+}
+
+// ─── Monthly Operations & EOM Closing (MONSRC / ICM200, ICP120) 
+
+export interface MonthlyAuditItem {
+  item_code: string
+  item_name: string
+  serial_no: string
+  warehouse_code: string
+  system_qty: number
+  physical_qty: number
+  variance_qty: number
+  unit_cost: number
+  total_value: number
+}
+
+export interface MonthlyAuditResponse {
+  total: number
+  total_value: number
+  items: MonthlyAuditItem[]
+  limit: number
+  offset: number
+}
+
+export interface MonthlyStatusResponse {
+  current_fiscal_year: number
+  current_period: number
+  period_status: string
+  last_closed_period: string
+  pending_batches: Array<{
+    module: string
+    status: string
+    records_to_process: number
+  }>
+}
+
+export interface MonthlyReconciliationResponse {
+  fiscal_year: number
+  period: number
+  inventory_subledger_total: number
+  gl_inventory_account_balance: number
+  variance: number
+  reconciliation_status: string
+  verified_at: string
+}
+
+export async function getMonthlyAudit(warehouse?: string, limit: number = 100, offset: number = 0): Promise<MonthlyAuditResponse> {
+  const params = new URLSearchParams()
+  if (warehouse) params.set("warehouse", warehouse)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/monthly/audit?${params.toString()}`)
+}
+
+export async function getMonthlyStatus(): Promise<MonthlyStatusResponse> {
+  return fetchAPI(`/monthly/status`)
+}
+
+export async function closeMonthlyPeriod(year: number, month: number, closedBy: string = "ADMIN"): Promise<any> {
+  return fetchAPI(`/monthly/close-month`, {
+    method: "POST",
+    body: JSON.stringify({ period_year: year, period_month: month, closed_by: closedBy }),
+  })
+}
+
+export async function getMonthlyReconciliation(): Promise<MonthlyReconciliationResponse> {
+  return fetchAPI(`/monthly/reconciliation`)
+}
+
+// ─── Payroll & Compensation (PAYSRC / PRM110, PRC201, PRR110) ─
+
+export interface EmployeeItem {
+  status: string
+  emp_no: number
+  prefix_code: string
+  first_name: string
+  last_name: string
+  full_name: string
+  company_code: string
+  department: string
+  position_code: string
+  basic_salary: number
+  bank_code: string
+  bank_account: string
+}
+
+export interface EmployeeListResponse {
+  total: number
+  total_basic_salary: number
+  items: EmployeeItem[]
+  limit: number
+  offset: number
+}
+
+export interface PayrollCalculationLine {
+  emp_no: number
+  emp_name: string
+  department: string
+  basic_salary: number
+  social_security: number
+  withholding_tax: number
+  net_payable: number
+}
+
+export interface PayrollCalculationResponse {
+  period: string
+  total_employees: number
+  total_gross_salary: number
+  total_social_security: number
+  total_withholding_tax: number
+  total_net_payable: number
+  calculated_at: string
+  lines: PayrollCalculationLine[]
+}
+
+export interface PayTableItem {
+  status: string
+  format_code: string
+  code_id: string
+  code_no: string
+  seq_no: number
+  thai_desc: string
+  eng_desc: string
+  value_1: number
+  percentage: number
+}
+
+export async function getEmployees(search?: string, department?: string, limit: number = 100, offset: number = 0): Promise<EmployeeListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (department) params.set("department", department)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/payroll/employees?${params.toString()}`)
+}
+
+export async function addEmployee(data: {
+  emp_no: number
+  prefix_code?: string
+  first_name: string
+  last_name: string
+  department?: string
+  position_code?: string
+  salary: number
+  bank_code?: string
+  bank_account?: string
+}): Promise<{ message: string; emp_no: number }> {
+  return fetchAPI(`/payroll/employees`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function getPayTables(formatType?: string): Promise<{ total: number; items: PayTableItem[] }> {
+  const params = new URLSearchParams()
+  if (formatType) params.set("format_type", formatType)
+  return fetchAPI(`/payroll/pay-tables?${params.toString()}`)
+}
+
+export async function calculatePayroll(year: number = 2026, month: number = 1): Promise<PayrollCalculationResponse> {
+  return fetchAPI(`/payroll/calculate`, {
+    method: "POST",
+    body: JSON.stringify({ period_year: year, period_month: month }),
+  })
+}
+
+export async function getPayrollSummary(): Promise<{ departments: Array<{ department: string; total_employees: number; total_department_salary: number }> }> {
+  return fetchAPI(`/payroll/summary`)
+}
+
+// ─── Promotions & Customer Payment (PMTSRC / PMM110, PMM120) ─
+
+export interface PromotionItem {
+  status: string
+  fiscal_year: number
+  period: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  promo_no: number
+  seq_no: number
+  promo_date: number | null
+  promo_date_formatted: string
+  campaign_name: string
+}
+
+export interface PromotionListResponse {
+  total: number
+  items: PromotionItem[]
+  limit: number
+  offset: number
+}
+
+export interface PaymentRequestItem {
+  status: string
+  fiscal_year: number
+  customer_no: string
+  customer_name: string
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  request_date: number | null
+  request_date_formatted: string
+  request_amount: number
+  balance_amount: number
+}
+
+export interface PaymentRequestListResponse {
+  total: number
+  total_amount: number
+  items: PaymentRequestItem[]
+  limit: number
+  offset: number
+}
+
+export interface SettledReceiptItem {
+  status: string
+  fiscal_year: number
+  customer_no: string
+  customer_name: string
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  receipt_date: number | null
+  receipt_date_formatted: string
+  receipt_amount: number
+}
+
+export interface SettledReceiptListResponse {
+  total: number
+  total_amount: number
+  items: SettledReceiptItem[]
+  limit: number
+  offset: number
+}
+
+export interface PaymentSummaryResponse {
+  total_payment_requests: number
+  total_request_amount: number
+  total_settled_receipts: number
+  total_settled_amount: number
+  active_promotions: number
+}
+
+export async function getPromotions(search?: string, limit: number = 100, offset: number = 0): Promise<PromotionListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/pmt/promotions?${params.toString()}`)
+}
+
+export async function getPaymentRequests(search?: string, customerNo?: string, limit: number = 100, offset: number = 0): Promise<PaymentRequestListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (customerNo) params.set("customer_no", customerNo)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/pmt/payment-requests?${params.toString()}`)
+}
+
+export async function processPaymentRequest(docNo: number, receiptNo?: string, processedBy: string = "CASHIER"): Promise<{ message: string }> {
+  return fetchAPI(`/pmt/payment-requests/${docNo}/process`, {
+    method: "POST",
+    body: JSON.stringify({ receipt_no: receiptNo, processed_by: processedBy }),
+  })
+}
+
+export async function getSettledReceipts(search?: string, limit: number = 100, offset: number = 0): Promise<SettledReceiptListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/pmt/receipts?${params.toString()}`)
+}
+
+export async function getPaymentSummary(): Promise<PaymentSummaryResponse> {
+  return fetchAPI(`/pmt/summary`)
+}
+
+// ─── Purchasing & Goods Inward (PURSRC / PUR210, APM130, PUR230) ─
+
+export interface PurchaseOrderItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  order_no: number
+  seq_no: number
+  order_date: number | null
+  order_date_formatted: string
+  vendor_code: string
+  vendor_name: string
+  item_code: string
+  item_name: string
+  order_qty: number
+  unit_price: number
+  total_amount: number
+}
+
+export interface PurchaseOrderListResponse {
+  total: number
+  total_spend: number
+  items: PurchaseOrderItem[]
+  limit: number
+  offset: number
+}
+
+export interface PurchaseOrderLine {
+  seq_no: number
+  item_code: string
+  item_name: string
+  order_qty: number
+  unit_price: number
+  total_amount: number
+}
+
+export interface PurchaseOrderDetailResponse {
+  order_no: number
+  order_date_formatted: string
+  vendor_code: string
+  vendor_name: string
+  status: string
+  lines: PurchaseOrderLine[]
+}
+
+export interface PurchasingSummaryResponse {
+  total_orders: number
+  total_vendors: number
+  total_spend: number
+  top_vendors: Array<{
+    vendor_code: string
+    vendor_name: string
+    total_orders: number
+    total_qty: number
+    total_spend: number
+  }>
+}
+
+export async function getPurchaseOrders(search?: string, vendorCode?: string, limit: number = 100, offset: number = 0): Promise<PurchaseOrderListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (vendorCode) params.set("vendor_code", vendorCode)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/purchasing/orders?${params.toString()}`)
+}
+
+export async function getPurchaseOrderDetails(orderNo: number): Promise<PurchaseOrderDetailResponse> {
+  return fetchAPI(`/purchasing/orders/${orderNo}`)
+}
+
+export async function createPurchaseOrder(data: {
+  vendor_code: string
+  item_code: string
+  order_date: number
+  order_qty: number
+  unit_price: number
+  branch_code?: string
+  notes?: string
+}): Promise<{ message: string; order_no: number; total_amount: number }> {
+  return fetchAPI(`/purchasing/orders`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function receivePurchaseOrder(orderNo: number, receivedQty: number = 1, warehouseCode: string = "W01"): Promise<{ message: string }> {
+  return fetchAPI(`/purchasing/orders/${orderNo}/receive`, {
+    method: "POST",
+    body: JSON.stringify({ received_qty: receivedQty, warehouse_code: warehouseCode }),
+  })
+}
+
+export async function getPurchasingSummary(): Promise<PurchasingSummaryResponse> {
+  return fetchAPI(`/purchasing/summary`)
+}
+
+// ─── Receipts & Purchase Analysis (RECSRC / PAQ110, PAR110, PAR120) ─
+
+export interface ReceiptAnalysisItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  doc_date: number | null
+  doc_date_formatted: string
+  department: string
+  ref_code: string
+  ref_no: number
+  receipt_code: string
+  receipt_no: string
+}
+
+export interface ReceiptAnalysisListResponse {
+  total: number
+  items: ReceiptAnalysisItem[]
+  limit: number
+  offset: number
+}
+
+export interface VendorPerformanceItem {
+  vendor_code: string
+  vendor_name: string
+  total_po: number
+  total_ordered_qty: number
+  total_received_qty: number
+  fulfillment_rate: number
+}
+
+export interface PriceVarianceItem {
+  order_no: number
+  item_code: string
+  item_name: string
+  vendor_code: string
+  vendor_name: string
+  order_qty: number
+  purchase_price: number
+  standard_cost: number
+  unit_variance: number
+  total_variance: number
+}
+
+export interface ReceiptsSummaryResponse {
+  total_receipt_records: number
+  total_parts_transactions: number
+  received_orders_count: number
+  total_received_units: number
+  average_fulfillment_rate: number
+}
+
+export async function getReceiptsAnalysis(search?: string, limit: number = 100, offset: number = 0): Promise<ReceiptAnalysisListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/rec/analysis?${params.toString()}`)
+}
+
+export async function getVendorPerformance(): Promise<{ vendors: VendorPerformanceItem[] }> {
+  return fetchAPI(`/rec/vendor-performance`)
+}
+
+export async function getPriceVariance(limit: number = 50): Promise<{ items: PriceVarianceItem[] }> {
+  return fetchAPI(`/rec/price-variance?limit=${limit}`)
+}
+
+export async function getReceiptsSummary(): Promise<ReceiptsSummaryResponse> {
+  return fetchAPI(`/rec/summary`)
+}
+
+// ─── Red Plates Management (REDSRC / RPM110, RPM210, RPM220) ─
+
+export interface RedPlateItem {
+  status: string
+  company_code: string
+  branch_code: string
+  department: string
+  warehouse: string
+  plate_prefix: string
+  plate_no: number
+  full_plate_number: string
+  province_code: string
+  purchase_date: number | null
+  purchase_date_formatted: string
+  deposit_amount: number
+  available_flag: string
+  is_available: boolean
+  remarks: string
+}
+
+export interface RedPlateListResponse {
+  total: number
+  total_deposit_value: number
+  items: RedPlateItem[]
+  limit: number
+  offset: number
+}
+
+export interface RedPlateTransactionItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  plate_prefix: string
+  plate_no: number
+  full_plate_number: string
+  trans_date: number | null
+  trans_date_formatted: string
+  movement_type: string
+  movement_name: string
+  customer_ref: string
+}
+
+export interface RedPlateSummaryResponse {
+  total_plates: number
+  available_plates: number
+  borrowed_plates: number
+  total_deposit_value: number
+  held_deposit_value: number
+}
+
+export async function getRedPlatesInventory(search?: string, availableOnly?: boolean, limit: number = 100, offset: number = 0): Promise<RedPlateListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (availableOnly !== undefined) params.set("available_only", availableOnly.toString())
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/red/plates?${params.toString()}`)
+}
+
+export async function registerRedPlate(data: {
+  plate_prefix: string
+  plate_no: number
+  province_code?: string
+  deposit_amount?: number
+  branch_code?: string
+}): Promise<{ message: string; plate_number: string }> {
+  return fetchAPI(`/red/plates`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function borrowRedPlate(plateId: string, data: {
+  customer_no: string
+  customer_name?: string
+  sales_rep?: string
+  deposit_amount?: number
+  borrow_date?: number
+}): Promise<{ message: string }> {
+  return fetchAPI(`/red/plates/${plateId}/borrow`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function returnRedPlate(plateId: string, data: {
+  return_date?: number
+  refund_deposit?: boolean
+  notes?: string
+}): Promise<{ message: string }> {
+  return fetchAPI(`/red/plates/${plateId}/return`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function getRedPlateTransactions(): Promise<{ total: number; items: RedPlateTransactionItem[] }> {
+  return fetchAPI(`/red/transactions`)
+}
+
+export async function getRedPlateSummary(): Promise<RedPlateSummaryResponse> {
+  return fetchAPI(`/red/summary`)
+}
+
+// ─── Vehicle Registration (REGSRC / RGM110, RGM210, RGM220) ──
+
+export interface RegistrationItem {
+  status: string
+  fiscal_year: number
+  customer_no: string
+  customer_name: string
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  doc_date: number | null
+  doc_date_formatted: string
+  plate_no: string
+  province_code: string
+  road_tax_amount: number
+  reg_fee_amount: number
+  total_fee_amount: number
+}
+
+export interface RegistrationListResponse {
+  total: number
+  total_fee_value: number
+  items: RegistrationItem[]
+  limit: number
+  offset: number
+}
+
+export interface RegistrationExpenseItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  order_no: number
+  seq_no: number
+  expense_code: string
+  expense_amount: number
+  description: string
+}
+
+export interface RegistrationSummaryResponse {
+  total_jobs: number
+  completed_jobs: number
+  pending_jobs: number
+  total_fees: number
+  total_road_tax: number
+}
+
+export async function getRegistrations(search?: string, status?: string, limit: number = 100, offset: number = 0): Promise<RegistrationListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (status) params.set("status", status)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/reg/registrations?${params.toString()}`)
+}
+
+export async function createRegistration(data: {
+  customer_no: string
+  plate_no: string
+  doc_date: number
+  road_tax_amount: number
+  compulsory_ins_amount: number
+  reg_fee_amount: number
+  province_code?: string
+  branch_code?: string
+}): Promise<{ message: string; doc_no: number; total_fee: number }> {
+  return fetchAPI(`/reg/registrations`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function completeRegistration(docNo: number): Promise<{ message: string }> {
+  return fetchAPI(`/reg/registrations/${docNo}/complete`, {
+    method: "POST",
+  })
+}
+
+export async function getRegistrationExpenses(limit: number = 50): Promise<{ total: number; items: RegistrationExpenseItem[] }> {
+  return fetchAPI(`/reg/expenses?limit=${limit}`)
+}
+
+export async function getRegistrationSummary(): Promise<RegistrationSummaryResponse> {
+  return fetchAPI(`/reg/summary`)
+}
+
+// ─── Sales Analysis (SALSRC / SAQ110, SAR110, SAR210, SAR290) ──
+
+export interface SalesAnalysisItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  order_no: number
+  seq_no: number
+  order_date: number | null
+  order_date_formatted: string
+  department: string
+  customer_no: string
+  customer_name: string
+  product_code: string
+  product_name: string
+  series_code: string
+  order_qty: number
+  unit_price: number
+  net_amount: number
+  unit_cost: number
+  gross_profit: number
+}
+
+export interface SalesAnalysisListResponse {
+  total: number
+  total_sales_value: number
+  items: SalesAnalysisItem[]
+  limit: number
+  offset: number
+}
+
+export interface SalesByProductItem {
+  product_code: string
+  product_name: string
+  series_code: string
+  total_orders: number
+  total_qty: number
+  total_sales_amount: number
+}
+
+export interface SalesByCustomerItem {
+  customer_no: string
+  customer_name: string
+  total_orders: number
+  total_units: number
+  total_spent: number
+}
+
+export interface SalesSummaryResponse {
+  total_orders: number
+  total_units_sold: number
+  total_revenue: number
+  total_cost: number
+  gross_profit: number
+  margin_percentage: number
+}
+
+export async function getSalesAnalysis(search?: string, customerNo?: string, productCode?: string, limit: number = 100, offset: number = 0): Promise<SalesAnalysisListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (customerNo) params.set("customer_no", customerNo)
+  if (productCode) params.set("product_code", productCode)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/sal/analysis?${params.toString()}`)
+}
+
+export async function getSalesByProduct(): Promise<{ total: number; products: SalesByProductItem[] }> {
+  return fetchAPI(`/sal/by-product`)
+}
+
+export async function getSalesByCustomer(): Promise<{ total: number; customers: SalesByCustomerItem[] }> {
+  return fetchAPI(`/sal/by-customer`)
+}
+
+export async function getSalesAnalyticsSummary(): Promise<SalesSummaryResponse> {
+  return fetchAPI(`/sal/summary`)
+}
+
+// ─── Parts & Service (SERVSRC / MRM110, MRM120, MRM130, MRM210) ──
+
+export interface ServiceJobItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  department: string
+  job_no: string
+  seq_no: number
+  repair_date: number | null
+  repair_date_formatted: string
+  series_code: string
+  customer_no: string
+  customer_name: string
+  plate_no: string
+  job_description: string
+  labor_amount: number
+  parts_amount: number
+  total_amount: number
+  vat_amount: number
+}
+
+export interface ServiceJobListResponse {
+  total: number
+  total_revenue_value: number
+  items: ServiceJobItem[]
+  limit: number
+  offset: number
+}
+
+export interface PartsRequisitionItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_no: number
+  seq_no: number
+  trans_date: number | null
+  trans_date_formatted: string
+  part_no: string
+  issue_qty: number
+  unit_price: number
+  total_amount: number
+}
+
+export interface ServiceSummaryResponse {
+  total_jobs: number
+  completed_jobs: number
+  in_progress_jobs: number
+  total_revenue: number
+  labor_revenue: number
+  parts_revenue: number
+  vat_revenue: number
+}
+
+export async function getServiceJobs(search?: string, status?: string, limit: number = 100, offset: number = 0): Promise<ServiceJobListResponse> {
+  const params = new URLSearchParams()
+  if (search) params.set("search", search)
+  if (status) params.set("status", status)
+  params.set("limit", limit.toString())
+  params.set("offset", offset.toString())
+  return fetchAPI(`/serv/jobs?${params.toString()}`)
+}
+
+export async function createServiceJob(data: {
+  customer_no: string
+  plate_no: string
+  series_code?: string
+  repair_date?: number
+  labor_charge?: number
+  parts_charge?: number
+  description?: string
+  branch_code?: string
+}): Promise<{ message: string; job_no: string; total_amount: number }> {
+  return fetchAPI(`/serv/jobs`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function completeServiceJob(jobNo: string): Promise<{ message: string }> {
+  return fetchAPI(`/serv/jobs/${jobNo}/complete`, {
+    method: "POST",
+  })
+}
+
+export async function getPartsRequisitions(limit: number = 50): Promise<{ total: number; items: PartsRequisitionItem[] }> {
+  return fetchAPI(`/serv/parts-requisitions?limit=${limit}`)
+}
+
+export async function getServiceSummary(): Promise<ServiceSummaryResponse> {
+  return fetchAPI(`/serv/summary`)
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

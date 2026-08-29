@@ -1,0 +1,637 @@
+     A*%%***********************************************************************
+     A*%%TS  RD  20050228  235323  KEA         REL-V5R3M0  5722-WDS
+     A*%%FI+10660100000000000000000000000000000000000000000000000000
+     A*%%FI       0000000000000000000000000000000000000000000000000
+     A*%%***********************************************************************
+     A******************************************************************
+     A* Copyright *** FINLINE COMPANY *****       1902
+     A******************************************************************
+     A*
+     A*  REPORT FILE ID      -    CSP005O
+     A*  APPLICATION ID      -    CSP005
+     A*  APPLICATION NAME    -    ๒รฃูฏ๋๙ู/๏ฎ๘ๅฏ๋๙ู/๒รึไ๘ฉซูฉ
+     A*  DATE CREATED        -    Apr 10, 1902
+     A*
+     A******************************************************************
+     A                                      REF(GMKKREF)
+     A          R XD0001
+     A*%%***********************************************************************
+     A*%%RI 00000
+     A*%%***********************************************************************
+     A                                      TEXT('RECORD - A  ')
+     A*
+     A  96                                60
+     A                                      '* Reprint *'
+     A                                    72
+     A                                      '          '
+     A                                     1
+     A                                      ' '
+     A                                      SKIPB(002)
+     A*
+     A            WKCOMP        50A       46
+     A                                      TEXT('Company Name')
+     A                                      SPACEB(001)
+     A*
+     A                                    60
+     A                                      '๒รฃูฏ๋๙ู'
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - - - - - - - - -
+     A                                      - - - - - - - - - - - -  - - - - - -
+     A                                      - - - - - - -'
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      'ึๅฃๅ'
+     A                                      SPACEB(001)
+     A            WKDSC         20A        8
+     A                                      TEXT('Branch Description')
+     A                                    31
+     A                                      '๐ลยก'
+     A            WKDEP         24A       36
+     A                                    63
+     A                                      'ศยไกฉๅยฃๅฬ :'
+     A*                                     SPACEB(01)
+     A            WRHSCD    R             +1
+     A                                      TEXT('Sales Code')
+     A                                      REFFLD(SMNOT5 GMKKREF)
+     A            WRHSDS        29        +1
+     A*
+     A                                     1
+     A                                      '๏ะฃภ้๘ฅๆฃู :'
+     A                                      SPACEB(001)
+     A            PRTORD    R             +1
+     A                                      TEXT('Print Order No.')
+     A                                      REFFLD(ORDOT5 GMKKREF)
+     A*                                     F)
+     A                                   +43
+     A                                      'าไยภ้๘'
+     A            WKS#DMY        6S       +4
+     A                                      TEXT('Print Birth Day (DD/MM/YYYY)')
+     A                                      EDTWRD('  /  /  ')
+     A*
+     A                                     1
+     A                                      'ฎ๋๘ูลํ๙ฃูฏ๋๙ู/๓ษ๐ยยฏ� :'
+     A                                      SPACEB(001)
+     A            PRTCSN        40A       +1
+     A                                      TEXT('Print Customer Name')
+     A                                    +3
+     A                                      '๏ศำ'
+     A            WSEX           6A       +1
+     A                                      TEXT('Sex Description')
+     A                                    +2
+     A                                      'ูๅฬ์'
+     A            WRKAGE         2A       +1
+     A                                      TEXT('Work Age')
+     A                                    +2
+     A                                      'ฤ้  าไย๏ปู๋ยฤ้๏ก็ป'
+     A            PRTBIR         8S       +1
+     A                                      TEXT('Print Birth Day (DD/MM/YYYY)')
+     A                                      EDTWRD('  /  /    ')
+     A*
+     A                                     1
+     A                                      '(ฎ๋๘ูฅํ๘ึหฮึ'
+     A                                      SPACEB(001)
+     A            PRTSPN        30A       +2
+     A                                      TEXT('Print Spouse')
+     A                                   105
+     A                                      ')'
+     A*
+     A                                     1
+     A                                      'ภ้๘ูฬํ๘ผๅหภใ๏ร้ฬยร๙ๅย : ๏ะฃภ้๘'
+     A                                      SPACEB(001)
+     A            PRTAD3        80A       +1
+     A                                      TEXT('Print Address 3')
+     A*
+     A                                     1
+     A                                      'ฎ๋๘ูลํ๙ฃูฏ๋๙ู/ะํกฅ๙ๅ :'
+     A                                      SPACEB(001)
+     A            PRTCS2        55A       +1
+     A                                      TEXT('Print Customer Name 2')
+     A                                    +3
+     A                                      'ูๅฬ์'
+     A            WRKAG2         2A       +1
+     A                                      TEXT('WRKAGE')
+     A                                    +1
+     A                                      'ฤ้'
+     A                                    +1
+     A                                      '๑ภฮ.'
+     A            PRTTEL        20A       +1
+     A*
+     A                                     1
+     A                                      'ภ้๘ูฬํ๘ผๅหภใ๏ร้ฬยร๙ๅย : ๏ะฃภ้๘'
+     A                                      SPACEB(001)
+     A            PRTA23        80A       +1
+     A                                      TEXT('Print Address 3 Customer 2')
+     A*
+     A                                     1
+     A                                      '- - - - - - - - -+- - - - - - - - -
+     A                                      - - - +- - -  - - - - - - - -+- - --
+     A                                       - - -+ - - - - - - - - - -+- - - --
+     A                                       - - - - - - - '
+     A                                      SPACEB(001)
+     A*
+     A                                     5
+     A                                      '๐รร          |   ืหๅฬ๏ะฃ๏ฅฮ๋๘ูฉ   -
+     A                                        |    ืหๅฬ๏ะฃ๐ฎึฏ้      |  ึ้     -
+     A                                        |    D/N๏ะฃภ้๘       |    าไยภ้๘ -
+     A                                           '
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '- - - - - - - - -+- - - - - - - - -
+     A                                      - - - +- - -  - - - - - - - -+- - --
+     A                                       - - -+ - - - - - - - - - -+- - - --
+     A                                       - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A            PRTMDN        15A        2
+     A                                      TEXT('Print Car Model')
+     A                                      SPACEB(001)
+     A                                    +1
+     A                                      '|'
+     A            PRTEIN        20A       20
+     A                                      TEXT('Print Engin No.')
+     A                                    41
+     A                                      '|'
+     A            PRTCHS        20A       43
+     A                                      TEXT('Print Chassis No.')
+     A                                    64
+     A                                      '|'
+     A            PRTCLN         8A       66
+     A                                      TEXT('Print Car Colour')
+     A                                    76
+     A                                      '|'
+     A            PTDNO         15A       80
+     A                                      TEXT('D/N NUMBER      ')
+     A                                    97
+     A                                      '|'
+     A            PTDATE         6S 0    100
+     A                                      EDTWRD('  /  /  ')
+     A                                   107
+     A                                      ' '
+     A*
+     A                                     1
+     A                                      '- - - - - - - - -+- - - - - - - - -
+     A                                      - - - +- - -  - - - - - - - -+- - --
+     A                                       - - -+ - - - - - - - - - -+- - - --
+     A                                       - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A            CSTYP          3A        6
+     A                                      TEXT('Cash Sale Type')
+     A                                      SPACEB(001)
+     A                                    +2
+     A                                      'ฃๅฬ๏ฉ็ยึป'
+     A            FNTYP          3A       +7
+     A                                      TEXT('Finance Sale Type')
+     A                                    +2
+     A                                      'ฃๅฬ๓ษ๐ยยฏ�'
+     A*
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - -+- - - - - - -
+     A                                      - - - - - - - - - - - - - - - - - --
+     A                                       - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      'ฮๅฬกๅฮึ็ยฅ๙ๅ :-                   -
+     A                                             ฮๅฅๅฮาห VAT    | ๏ฉ๋๘ูย๓ฃกๅฮ-
+     A                                      ฎๆฮใ๏ฉ็ย :-                      ฮๅ-
+     A                                      ฅๅฮาห VAT'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      'ฮฟฬยผ�๐ะใู์ฤกฮบ�'
+     A                                      SPACEB(001)
+     A            WRHLPR    R            +22
+     A                                      TEXT('Car List Price')
+     A                                      REFFLD(UP1OT5 GMKKREF)
+     A                                      EDTWRD('   ,   ,  0.  ')
+     A                                    +4
+     A                                      '| ฮๅฅๅฃๅฬ๏ฉ็ยึป'
+     A            SALAMT        13S 2    +25
+     A                                      TEXT('Sale Cash Amount')
+     A                                      EDTCDE(2)
+     A*
+     A                                     1
+     A                                      'ืไก ึ๘ายะป'
+     A                                      SPACEB(001)
+     A            WRHDAM    R            +28
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(PDAOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    +4
+     A                                      '| ๏ฉ็ยปๅาย�'
+     A            DOWAMT    R            +32
+     A                                      TEXT('Down Amount')
+     A                                      EDTCDE(2)
+     A                                      REFFLD(DWTOT5 GMKKREF)
+     A*
+     A                                     1
+     A                                      'ราก ๏ศ็๘หฤฮใกไย'
+     A                                      SPACEB(001)
+     A            WADDIN    R            +23
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(CM2OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    +4
+     A                                      '| ฬูปซไป๏ฎ๘ๅฏ๋๙ู'
+     A            FAMAMT    R            +27
+     A                                      TEXT('Finance Amount')
+     A                                      EDTCDE(2)
+     A                                      REFFLD(DWTOT5 GMKKREF)
+     A*
+     A                                     1
+     A                                      '    ๏ศ็๘ห๐ห๗ฅฬๅฉ'
+     A                                      SPACEB(001)
+     A            WADDMX    R            +22
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(CM3OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    +4
+     A                                      '| ปูก๏ร้๙ฬ'
+     A            WRHFRT    R             +2
+     A                                      TEXT('Finance Rate')
+     A                                      REFFLD(RATOT5 GMKKREF)
+     A                                      EDTWRD(' 0.  ')
+     A                                    +2
+     A                                      '%'
+     A            WRHTOI    R             +3
+     A                                      TEXT('Total of Installment')
+     A                                      REFFLD(NLEOT5 GMKKREF)
+     A                                      EDTWRD('  0')
+     A                                    +2
+     A                                      'ฉาป'
+     A*
+     A                                     1
+     A                                      '    ๏ศ็๘หฏไศปๅาย�'
+     A                                      SPACEB(001)
+     A            WADDSB    R            +21
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(CM4OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    +4
+     A                                      '| ฮๅฅๅ๏ฎ๘ๅฏ๋๙ู'
+     A            HPAMT         13S 2    +26
+     A                                      TEXT('H/P Amount')
+     A                                      EDTCDE(2)
+     A*
+     A                                     1
+     A                                      '    ๏ศ็๘ห๓ะ๏ยูฮ�'
+     A                                      SPACEB(001)
+     A            WADDLN    R            +22
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(CM5OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    57
+     A                                      '| ฉาปะใ'
+     A            WRHIAM    R             +1
+     A                                      TEXT('Installment Amt.')
+     A                                      REFFLD(PMMOT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    +1
+     A                                      'รๅภ  ฅ๘ๅฉาปฮาห'
+     A            PAYAMT        13S 2     +3
+     A                                      TEXT('Payment Amount')
+     A                                      EDTCDE(2)
+     A*
+     A                                     1
+     A                                      '    ๏ศ็๘หู๋๘ย๖'
+     A                                      SPACEB(001)
+     A            WADDAM    R            +24
+     A                                      TEXT('Discount Amt.')
+     A                                      REFFLD(CM1OT5 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                    57
+     A                                      '+- - - - - - - - - - - - - - - - --
+     A                                       - - - - - - - - - - - - - -'
+     A                                     1'ฮๅฅๅึ์ภม็'
+     A                                      SPACEB(001)
+     A            SUMNET    R            +29
+     A                                      TEXT('Summary Net Amount')
+     A                                      EDTCDE(2)
+     A                                      REFFLD(DWTOT5 GMKKREF)
+     A                                    57
+     A                                      '| ฅ๘ๅยๅฬืย๙ๅ '
+     A            DCMAT#        11S 2O   +30
+     A                                      EDTCDE(2)
+     A*
+     A                                    57
+     A                                      '| ฅ๘ๅยๅฬืย๙ๅศ็๏ำี'
+     A                                      SPACEB(001)
+     A            DSCMAT#       11S 2O   +26
+     A                                      EDTCDE(2)
+     A*
+     A                                     1
+     A                                      'ฮาหฮๅฅๅภไ๙ฉืหป'
+     A                                      SPACEB(001)
+     A            TOTNET        13S 2    +21
+     A                                      TEXT('Total Net Amount')
+     A                                      EDTCDE(2)
+     A                                    +4
+     A                                      '| ฅ๘ๅรฮ็กๅฮ:'
+     A            BRKCDE#        7A  O    +0
+     A            BRKNAM#       20A  O    +1
+     A            DTCMAT#       11S 2O   100
+     A                                      EDTCDE(2)
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - -+- - - - - - -
+     A                                      - - - - - - - - - - - -  - - - - - -
+     A                                      - - - - - - -'
+     A                                      SPACEB(001)
+     A                                     1'ภ์ยฤฮใกไยสไฬ'
+     A                                      SPACEB(001)
+     A            WCAPAT#       11  2    +26
+     A                                      EDTCDE(2)
+     A                                    57'| ** ืหๅฬ๏ืผ์ **'
+     A                                     1'๏ร้๙ฬฤฮใกไยสไฬ'
+     A                                      SPACEB(001)
+     A            WINTER#       11  2    +24
+     A                                      EDTCDE(2)
+     A                                    57'|- - - - - - -
+     A                                      -  - - - - - - - - - - - - - - - - -
+     A                                      - - - - - - - '
+     A                                     1'าไย๏ฮ็๘หผ๙ยฅ์๙หฅฮูฉ'
+     A                                      SPACEB(001)
+     A            PSDTDT    R            +23
+     A                                      TEXT('Print Birth Day (DD/MM/YYYY)')
+     A                                      EDTWRD('  /  /    ')
+     A                                      REFFLD(SDTOT5 GMKKREF)
+     A                                    57'| าไยฅๅปซใููกฮฟ'
+     A            EPDTDT    R             +2
+     A                                      EDTWRD('  /  /  ')
+     A                                      REFFLD(EPDOT5 GMKKREF)
+     A*           PRTRM1        70A       +1
+     A*                                     TEXT('Print Remark 1')
+     A                                     1'าไยฅฮรูๅฬ์ฤฮใกไย'                 -
+     A                                      SPACEB(001)
+     A            PEDTDT    R            +26
+     A                                      TEXT('Print Birth Day (DD/MM/YYYY)')
+     A                                      EDTWRD('  /  /    ')
+     A                                      REFFLD(EDTOT5 GMKKREF)
+     A                                    57'|'
+     A            PRTRM1        70A       +1
+     A                                      TEXT('Print Remark 2')
+     A                                     1'                                  -
+     A                                                            |'
+     A                                      SPACEB(001)
+     A            PRTRM2        70A       +1
+     A                                      TEXT('Print Remark 3')
+     A*
+     A                                     1
+     A                                      '                                  -
+     A                                                            |'
+     A                                      SPACEB(001)
+     A            PRTRM3        70A       +1
+     A                                      TEXT('Print Remark 4')
+     A*
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - -|'
+     A                                      SPACEB(001)
+     A            PRTRM4        70A       +1
+     A                                      TEXT('Print Remark 5')
+     A*
+     A                                     1
+     A                                      'ภใ๏ร้ฬย'
+     A                                      SPACEB(001)
+     A            REGAMT        11S 2     +5
+     A                                      TEXT('Registration Amount')
+     A                                      EDTWRD('   ,   ,  0.  ')
+     A                                    +1
+     A                                      'รๅภ ลํ๙ซ๘ๅฬ'
+     A            PAYER1        13A  O    +2
+     A                                    +3
+     A                                      '|'
+     A            PRTRM5        70A       +1
+     A                                      TEXT('Print Remark 6')
+     A*
+     A                                     1
+     A                                      'ฤฮใกไยสไฬ'
+     A                                      SPACEB(001)
+     A            INSAMT        11S 2     +3
+     A                                      TEXT('Insurance Amount')
+     A                                      EDTWRD('   ,   ,  0.  ')
+     A                                    +1
+     A                                      'รๅภ ลํ๙ซ๘ๅฬ'
+     A            PAYER2        13A  O    +2
+     A                                    +3
+     A                                      '|'
+     A                                    +1
+     A                                      'รฮ็ีไภ'
+     A            INRNAM        30A  O    +2
+     A            PRTRM6        30A       +2
+     A*                                     TEXT('Print Remark 6')
+     A*                                   +1
+     A*                                     '|'
+     A*
+     A                                     1
+     A                                      'ฅ๘ๅฉาป๐ฮก'
+     A*                                     'หไปซๆฤ๙ๅฬ๐ปฉ'
+     A                                      SPACEB(001)
+     A            REDAMT        11S 2     +3
+     A                                      TEXT('Red Tag Amount')
+     A                                      EDTWRD('   ,   ,  0.  ')
+     A*                                   +1
+     A*                                     'รๅภ ฮาห               รๅภ    |'
+     A*
+     A                                    +1
+     A                                      'รๅภ ลํ๙ซ๘ๅฬ'
+     A            PAYER3        13A  O    +2
+     A                                    +3
+     A                                      '|'
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - - - - - - - - -
+     A                                      - - - - - - - - - - - -  - - - - - -
+     A                                      - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '๏ฉ๋๘ูย๓ฃฃ๙ูผกะฉ'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '------------'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '1. รฮ็ีไภโ ึฉายึ็ภม็�ภ้๘ซใ๏ฤะ้๘ฬย๐-
+     A                                      ฤะฉฮๅฅๅปไฉกะ๘ๅา๑ปฬห็ผ๙ูฉรูกกะ๘ๅาะ๘า-
+     A                                      ฉืย๙ๅ ๒ยกฮบ้ภ้๘ห้กๅฮ๏ฤะ้๘ฬย๐ฤะฉ๏ก้๘-
+     A                                      ฬากไรูไผฮๅ'
+     A                                      SPACEB(001)
+     A*
+     A                                     4
+     A                                      '๐ะก๏ฤะ้๘ฬย๏ฉ็ยผฮๅ๐ะใ/ืฮู๋สๅี้ยๆ๏ฃ๙-
+     A                                      ๅ ๐ะใ/ืฮู๋สๅีู้๋๘ย๖ ฏ๊๘ฉห้ละ๏ก้๘ฬาฃ-
+     A                                      ๙ูฉผ๘ูฮๅฅๅฮฟฬยผ�ฃูฉรฮ็ีไภโ'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '2. รฮ็ีไภโ ึฉายึ็ภม็�ภ้๘ซใกๆืยปาไย-
+     A                                      ฮไรฮฟภ้๘๐ย๘ยูย'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '3. รฮ็ีไภโ ึฉายึ็ภม็�ภ้๘ซใฮ็ร๏ฉ็ยห-
+     A                                      ไปซๆภไยภ้ ฟ๙ๅลํ๙ซูฉรูก๏ะ็กกๅฮซูฉ'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '4. รฮ็ีไภโ ึฉายึ็ภม็�ภ้๘ซใฬก๏ะ็ก๒ร-
+     A                                      ึไ๘ฉซูฉ/๒รฃูฏ๋๙ู ศฮ๙ูหฮ็ร๏ฉ็ยหไปซๆภ-
+     A                                      ไยภ้ ฟ๙ๅลํ๙ซูฉ๓ห๘ึๅหๅฮฟฮไรฮฟสๅฬ๒ย 1-
+     A                                      5 าไย ยไร'
+     A                                      SPACEB(001)
+     A*
+     A                                     4
+     A                                      '๐ผ๘าไยภ้๘รฮ็ีไภโ กๆืยป๒ื๙หๅฮไรฮฟ ื-
+     A                                      ฮู๋าไยภ้๘รฮ็ีไภโ ๒ื๙หๅภๆึไฑฑๅ'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '5. ๒รึไ๘ฉซูฉย้๙ห็๒ฎ๘๒ร๏ึฮ๗ซฮไร๏ฉ็ย'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '6. ลํ๙ซูฉ/ลํ๙ฃูฏ๋๙ู ผกะฉ๓ห๘๏ฤะ้๘ฬย-
+     A                                      ฎ๋๘ู๏ซ๙ๅฃูฉฮฟผๅหภ้๘๐ซ๙ฉ๓า๙๒ย๒รซูฉ/๒-
+     A                                      รฃูฏ๋๙ู ืๅกล็ปฃ๙ูผกะฉ ฬ็ยฬูห๒ื๙ฮ็ร๏-
+     A                                      ฉ็ยหไปซๆ'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - - - - - - - - -
+     A                                      - - - - - - - - - - - -  - - - - - -
+     A                                      - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A                                     6
+     A                                      '๓ป๙ผฮาซึูรฮๅฅๅ๐ะใ๏ฉ็ยปๅาย�๐ะ๙า๐ะใภ-
+     A                                      ฮๅรา๘ๅ๏ห๋๘ูฎๆฮใ   |                -
+     A                                         |                  |'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '๏ฉ็ย๐ะ๙าซใผ๙ูฉ๏ฮ้ฬก๒ร๏ึฮ๗ซฮไร๏ฉ็ยื-
+     A                                      ฮู๋๒รฮไร๏ฉ็ยภ์กฅฮไ๙ฉ   |           -
+     A                                              |                  |'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      'ห็ญใยไ๙ยภๅฉรฮ็ีไภโ ซใ๓ห๘ฮไรล็ปฎูร -
+     A                                      กฮบ้ึไ๘ฉซ๘ๅฬ๏ฎ๗ฅฃ้ป    | _ _ _ _ _ -
+     A                                      _ _ _   |  _ _ _ _ _ _ _   |  _ _ _-
+     A                                       _ _ _ _ _ _ _'
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      'ฅฮ๘ูหฮใร์ฎ๋๘ู รฮ็ีไภ ฮใฬูฉู้ฏํฏ์-
+     A                                      ๏ฏะึ� ซๆกไป ๏ซ๙ๅฃูฉ      |    ศยไก-
+     A                                      ฉๅยฃๅฬ     |    ืไาืย๙ๅึๆยไกฉๅย  | -
+     A                                                      '
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      'ึ็ยฅ๙ๅ                            -
+     A                                                             |- - - - - --
+     A                                       - - - -+- - - - - - - -  -+- - - --
+     A                                       - - - - - - -'
+     A                                      SPACEB(001)
+     A*
+     A                                    58
+     A                                      '|                   |'
+     A                                      SPACEB(001)
+     A*
+     A                                     9
+     A                                      '_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ -
+     A                                      _ _            | _ _ _ _ _ _ _ _   -
+     A                                      |  _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ -
+     A                                      _ _ _ '
+     A                                      SPACEB(001)
+     A*
+     A                                    19
+     A                                      '     ลํ๙ฃูฏ๋๙ู                    -
+     A                                           |     ม์ฮกๅฮฃๅฬ     |         -
+     A                                            ลํ๙ซไปกๅฮ        '
+     A                                      SPACEB(001)
+     A*
+     A                                     1
+     A                                      '- - - - - - - - - - - - - - - - - -
+     A                                      - - - - - -  - - - - - - - - - - - -
+     A                                      - - - - - - - - - - - -  - - - - - -
+     A                                      - - - - - - -'
+     A                                      SPACEB(001)
+     A*%%***********************************************************************
+     A*%%SS
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CL 001
+     A*%%CP+999CRTPRTF
+     A*%%CP+    FILE(CSPLIB/CSP004OX)
+     A*%%CP+    DEVTYPE(*SCS)
+     A*%%CP     PAGESIZE(*N       198      *N     )
+     A*%%***********************************************************************

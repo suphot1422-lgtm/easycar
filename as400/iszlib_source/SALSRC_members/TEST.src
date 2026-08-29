@@ -1,0 +1,15 @@
+     H                                                                    TEST
+     FBIKOT3  UP  E           K        DISK
+     FBIKOM399IF  E           K        DISK
+     C           STYOT3    IFEQ *BLANKS
+     C           KOM3      KLIST
+     C                     KFLD           KSER   20
+     C                     KFLD           KVNO    5
+     C                     MOVEL*BLANKS   KSER
+     C                     MOVELSEROT3    KSER
+     C                     MOVEL'40002'   KVNO
+     C                     SETOF                     51
+     C           KOM3      CHAINROM3                 5151
+     C  N51                MOVELSTYOM3    STYOT3
+     C  N51                UPDATROT3
+     C                     END

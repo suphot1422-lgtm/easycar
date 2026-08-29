@@ -1,0 +1,100 @@
+/**** ------------------------------------------------------ ***/
+/**** GLP140 : MONTH END UPDATE B/F FOR NEXT MONTH           ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLP140C:  PGM       PARM(&STS &OBJNAME) /*  GLP140 CL   */
+            DCLF      FILE(GLP140S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&LACCT)   TYPE(*CHAR) LEN(7)
+            DCL       VAR(&ENDPRD)  TYPE(*DEC)  LEN(2)
+            DCL       VAR(&ENDACT)  TYPE(*DEC)  LEN(2)
+            DCL       VAR(&ENDPRDC) TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STRPRD)  TYPE(*DEC)  LEN(2)
+            DCL       VAR(&STRPRDC) TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PRD)     TYPE(*DEC)  LEN(2)
+            DCL       VAR(&PRDC)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&REUP)    TYPE(*CHAR) LEN(1)
+            CHGVAR    VAR(&REUP)    VALUE('N')
+            CHGVAR    VAR(&ENDPDC)  VALUE('00')
+ /*     */
+  BEGIN:    CHKOBJ    OBJ(GLP110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLP110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT2
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLP14001)
+            CHGVAR    VAR(&LACCT) VALUE('3112010')
+            CHGVAR    VAR(&STRPRDC) VALUE('00')
+ /*         CHGVAR    VAR(&ENDPRDC) VALUE('04')                  */
+            CHGVAR    VAR(&ENDPRDC) VALUE(&ENDPDC)
+            CHGVAR    VAR(&STRPRD)  VALUE(&STRPRDC)
+            CHGVAR    VAR(&ENDPRD)  VALUE(&ENDPRDC)
+            CHGVAR    VAR(&ENDACT)  VALUE(&ENDPRD-3)
+            CHGDTAARA DTAARA(*LDA (1  2))  VALUE(&STRPRDC)
+            CHGDTAARA DTAARA(*LDA (3  9))  VALUE(&LACCT)
+            CHGDTAARA DTAARA(*LDA (10 11)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (12 13)) VALUE(&COMP)
+            CHGDTAARA DTAARA(*LDA (14 15)) VALUE(&ENDPRDC)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+  /* */
+  /*         CPYF       FROMFILE(ISZDTA/GSKGMM) TOFILE(ISZDTA/GMM) +      */
+  /*                    FROMMBR(*FIRST) TOMBR(*FIRST) +                   */
+  /*                    MBROPT(*REPLACE) CRTFILE(*YES) +                  */
+  /*                    OUTFMT(*CHAR)                                     */
+  /* */
+                      OVRDBF   FILE(GSKGMM)   SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
+                      CHGVAR   VAR(&STS)      VALUE('0')
+                      CALL     (GLP141)
+                      MONMSG   MSGID(CPF0000)
+                      DLTOVR   FILE(GSKGMM  GSKDTE  GSKDTE51)
+  /* */
+                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
+                      CHGVAR   VAR(&STS)      VALUE('0')
+                      CALL     (GLP140)
+                      MONMSG   MSGID(CPF0000)
+                      DLTOVR   FILE(GSKTYY  GSKDTE51)
+  /* */
+  START: IF  (&STRPRD *GT 11)  GOTO EXIT1
+                      OVRDBF   FILE(GSKTYY52) SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
+                      OVRDBF   FILE(GSKGMM)   SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     PGM(GLP142)
+                      MONMSG   MSGID(CPF0000)
+                      DLTOVR   FILE(GSKTYY52  GSKDTE GSKGMM GSKDTE51 GSKAC1)
+  /* */
+  /*     IF  (&STRPRD *GE &ENDPRD)  GOTO EXIT1                   */
+  /*     IF  (&STRPRD *GT &ENDACT)  GOTO EXIT1                   */
+                      OVRDBF   FILE(GSKGMM55) SHARE(*YES)
+                      OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                      OVRDBF   FILE(GSKTYY)   SHARE(*YES)
+                      OVRDBF   FILE(GSKDTE51) SHARE(*YES)
+            CHGVAR    VAR(&PRD)   VALUE(&STRPRD+1)
+            CHGVAR    VAR(&PRDC)  VALUE(&PRD)
+                      CALL     PGM(GLP143)
+                      MONMSG   MSGID(CPF0000)
+                      DLTOVR   FILE(GSKGMM55 GSKAC1 GSKTYY GSKDTE51)
+ /*    */
+            CHGVAR    VAR(&STRPRD)   VALUE(&STRPRD+1)
+            CHGVAR    VAR(&STRPRDC)  VALUE(&STRPRD)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&STRPRDC)
+  /* */
+                      GOTO START
+  /* */
+  EXIT1:
+  /*    EXIT1:    DLTF      FILE(GMM)                       */
+  /* */
+  /* */               CALL    SAR999
+  /* */
+  EXIT2: ENDPGM

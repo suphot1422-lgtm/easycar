@@ -1,0 +1,102 @@
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR230'
+     A                                    86'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   179'Page'
+     A                                   195PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    82'Listing Mtd & Ytd Sales By Engine'
+     A                                   179'Proc.Date'
+     A                                   191DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    89'For Month Of'
+     A            YAR#           4  0O   102EDTWRD('  /  ')
+     A                                   179'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPSM1    R        O    16
+     A            CMPENM        40   O    20
+     A                                      SPACEA(1)
+     A*                                    2'Engine'
+     A                                    39'<-- Prod. Code --->'
+     A                                   108'Cust.'
+     A                                   116'<------ Current Month ------->'
+     A                                   147'<-------- Last Month --------->'
+     A                                   188'Cumm.Ytd.'
+     A                                      SPACEA(1)
+     A                                     4'Frame No.'
+     A                                    26'Name'
+     A                                    39'Cl Mat Color  Size'
+     A                                    65'Product Name'
+     A                                    94'Colour'
+     A                                   110'Code'
+     A                                   116'   Qty#1   Qty#2    Amount    '
+     A                                   147'  Qty#1   Qty#2     Amount     '
+     A                                   180'%'
+     A                                   190'Mount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(1)
+     A          R EDTL
+     A            SERCDE        20   O     1
+     A            SERENM        16A  O    22
+     A            PRD@          20   O    39
+     A            PRDENM        26   O    61
+     A            CLRENM        17   O    89
+     A            CUSCDE         8A  O   107
+     A            CQTY1          7  0O   116EDTWRD(' ,   ,   ')
+     A            CQTY2          4  0O   126EDTWRD(' ,   ')
+     A            CAMT          11  2O   132EDTWRD('   ,   ,   .  ')
+     A            LQTY1          7  0O   147EDTWRD(' ,   ,   ')
+     A            LQTY2          4  0O   157EDTWRD(' ,   ')
+     A            LAMT          11  2O   163EDTWRD('   ,   ,   .  ')
+     A            PCNT           5  2O   178EDTWRD('   .  ')
+     A            TAMT          11  2O   185EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R EDTL1
+     A            PRD@          20   O    39
+     A            PRDENM        26   O    61
+     A            CLRENM        17   O    89
+     A            CUSCDE         8A  O   107
+     A            CQTY1          7  0O   116EDTWRD(' ,   ,   ')
+     A            CQTY2          4  0O   126EDTWRD(' ,   ')
+     A            CAMT          11  2O   132EDTWRD('   ,   ,   .  ')
+     A            LQTY1          7  0O   147EDTWRD(' ,   ,   ')
+     A            LQTY2          4  0O   157EDTWRD(' ,   ')
+     A            LAMT          11  2O   163EDTWRD('   ,   ,   .  ')
+     A            PCNT           5  2O   178EDTWRD('   .  ')
+     A            TAMT          11  2O   185EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R ETOT
+     A                                    90'Total By Frame'
+     A            SERCDE        20   O   107
+     A            GCAMT         11  2O   132EDTWRD('   ,   ,   .  ')
+     A            GLAMT         11  2O   163EDTWRD('   ,   ,   .  ')
+     A            GPCNT          5  2O   178EDTWRD('   .  ')
+     A            GRATOT        11  2O   185EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R ETCMP
+     A                                    95'Total By Company'
+     A            CMPCDE         2   O   113
+     A            GTCAMT        11  2O   132EDTWRD('   ,   ,   .  ')
+     A            GTLAMT        11  2O   163EDTWRD('   ,   ,   .  ')
+     A            GTPCNT         5  2O   178EDTWRD('   .  ')
+     A            GTCYA         11  2O   185EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R EEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

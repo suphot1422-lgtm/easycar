@@ -1,0 +1,125 @@
+     A*  LINE PER PAGE 88, SIZE 190(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'System       - RGR220'
+     A                                    83'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   177'Page'
+     A                                   194PAGNBR EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10A       16
+     A                                    75
+     A                                      'Listing Actual Payment Registatio-
+     A                                      n For Approved'
+     A                                   177
+     A                                      'Prod.Date'
+     A                                   190
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10A       16
+     A                                    88'As Date'
+     A            IDATE          6  0     98EDTCDE(Y)
+     A                                   177
+     A                                      'Time :'
+     A                                   190
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company Code'
+     A            CMPAM7    R             16
+     A                                      REFFLD(CMPAM1 GMKKREF)
+     A*           CMPTNM        30A       20
+     A                                    25'Branch Code'
+     A            BRNAM7         2        38
+     A            BRNTNM        30        42
+     A                                    89'Register Expense'
+     A            TYPAM7         1A      107
+     A                                   109'( 1-Company Expense 2-Customer Exp-
+     A                                      ense )'
+     A                                   162'Actual Payment Voucher No.'
+     A            DNOAM7         6  0    192
+     A                                      SPACEA(001)
+     A*                                  155'Refer Advance Payment Voucher No.'
+     A*           RDNAM7         6  0    192
+     A*                                     SPACEA(001)
+     A                                     2'                        +
+     A                                      Tax-Inv.                      '
+     A                                    68'                <-Regist-><-+
+     A                                      -- Province ---><----- Receipt -----
+     A                                      ->'
+     A                                   137'C.O.       Register'
+     A                                   162' Other          Total       Margin'
+     A                                      SPACEA(001)
+     A                                     2'Seq    Product Name'
+     A                                    26'  No.    Engine        Chassis'
+     A                                    67'Customer Name        No.   Cde-
+     A                                          Name           No.       Date'
+     A                                   136'Amount       Amount'
+     A                                   162'Amount         Amount       Amount'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A          R DET01
+     A                                      SPACEB(001)
+     A                                     5'*** CLEARING ADVANCE PAYMENT ***'
+     A          R DET02
+     A                                      SPACEB(001)
+     A                                     5'*** BALANCE ADVANCE PAYMENT ***'
+     A          R DET03
+     A                                      SPACEB(001)
+     A                                    20'* No Advance Payment Data *'
+     A          R DET11
+     A                                      SPACEB(001)
+     A            SEQ@@          2  0      2
+     A            PRDNM@        12A        5
+     A            CORNO@         6  0     18
+     A            ENGIN@        10A       33
+     A            CHASE@        20A       44
+     A            CUSNM@        20A       65
+     A*           INVNO@         6  0     86
+     A*           INVDT@         6  0     93EDTWRD('  /  /  ')
+     A            REGNO@         7A       86
+     A            PROV@          2A       94
+     A            PRVNAM        15A       97
+     A            RECNO@        10A      113
+     A            RECDT@         6  0    124
+     A                                      EDTWRD('  /  /  ')
+     A            CORAT@         9  2    133EDTWRD(' ,   ,   .  ')
+     A            REFAT@         9  2    146EDTWRD(' ,   ,   .  ')
+     A            OTHAT@         9  2    159EDTWRD(' ,   ,   .  ')
+     A            TOTA@@        11  2    172EDTWRD('   ,   ,   .  ')
+     A            MGNAT@         9  2    187EDTWRD(' ,   ,   .  ')
+     A* 72                               176'***'
+     A          R TOT11
+     A                                      SPACEB(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A            CORAT$         9  2    133EDTWRD(' ,   ,   .  ')
+     A                                      SPACEB(001)
+     A            REFAT$         9  2    146EDTWRD(' ,   ,   .  ')
+     A            OTHAT$         9  2    159EDTWRD(' ,   ,   .  ')
+     A            TOTAT$        11  2    172EDTWRD('   ,   ,   .  ')
+     A            MGNAT$         9  2    187EDTWRD(' ,   ,   .  ')
+     A                                     1'==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ========================'
+     A                                      SPACEB(001)
+     A          R TOT13
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

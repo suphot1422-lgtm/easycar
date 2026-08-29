@@ -1,0 +1,83 @@
+     A*  LINE PER PAGE 88, SIZE 121(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(1)
+     A                                     1'Invent       - PAR111'
+     A            CMPHDR        35A       42
+     A*                                   42'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   104'Page'
+     A                                   118PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    42'Listing Daily Receipt By Date'
+     A                                   104'Proc.Date'
+     A                                   114DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                    41'For Date Of'
+     A            FYAR#          6  0     54EDTWRD('  /  /  ')
+     A                                    63 '-'
+     A            TYAR#          6  0     65EDTWRD('  /  /  ')
+     A                                   104'Time'
+     A                                   114TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPMP3    R             13
+     A            CMPENM        40        16
+     A                                    55'Branch Code'
+     A            BRNMP3    R             68
+     A            BRNENM        30A       72
+     A                                      SPACEA(1)
+     A                                     1'Received'
+     A                                     9'<---- Prod.Code ---->'
+     A                                    66'  Frame           Engine'
+     A*                                   61'<- Unit Name ->'
+     A                                      SPACEA(1)
+     A                                     3'Date'
+     A                                     9'Cls    Mat.    Color'
+     A                                    36'Product Name'
+     A                                    66'    No.             No. '
+     A*                                   63'#1'
+     A*                                   71'#2'
+     A*                                   81'Color'
+     A                                    98'Qty#1'
+     A                                   104'Qty#2'
+     A                                   113'Amount'
+     A                                      SPACEA(1)
+     A            UND          121         1
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            DOD@           6  0      1EDTWRD('  /  /  ')
+     A          R DTL22
+     A            PRD@          19        10
+     A            PRDENM        30        30
+     A            SERMP3    R             61
+     A                                      REFFLD(SERMP3 GMKKREF)
+     A            STYSNO        11A       82
+     A*           UE1PM1    R             61
+     A*           UE2PM1    R             69
+     A*           COLENM        16        77
+     A            QR1MP3    R             94EDTCDE(K)
+     A            QR2MP3    R            104EDTCDE(K)
+     A            AMT@           9  2    110EDTCDE(K)
+     A                                      SPACEA(1)
+     A          R TOT21
+     A                                    94
+     A                                      '----------------------------'
+     A                                      SPACEA(1)
+     A                                    80'Total By Date'
+     A            TOTDTE         6  0     95EDTWRD('  /  /  ')
+     A            TOTQTY         7  0     94EDTCDE(K)
+     A            TOTAMT        11  2    108EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND1          28        94
+     A                                      SPACEA(1)
+     A          R TOT22
+     A                                    80'Grand Total'
+     A            GRAQTY         7  0     94EDTCDE(K)
+     A            GRATOT        11  2    108EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND1          28        94
+     A                                      SPACEA(3)
+     A                                     1'*** End Of Report'

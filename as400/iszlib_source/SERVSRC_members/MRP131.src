@@ -1,0 +1,25 @@
+     H DFTNAME(MRP131)
+     FASDGREP6  UP   E           K DISK
+     D                 DS
+     D  DGRPNO                 1     15
+     D  D1RPNO                 1     13
+     D  D2RPNO                14     15
+     D                 DS
+     D  WKRPNO                 1     15
+     D  W1RPNO                 1     13
+     D  FLAG                  14     14
+     D  W2RPNO                15     15
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C     D1RPNO        IFNE      W1RPNO
+     C                   MOVEL     *BLANKS       WKRPNO
+     C                   MOVEL     DGRPNO        WKRPNO
+     C                   Z-ADD     *ZEROS        N10               1 0
+     C                   ELSE
+     C                   ADD       1             N10
+     C                   MOVE      '/'           FLAG
+     C                   MOVE      N10           W2RPNO
+     C                   MOVEL     WKRPNO        DGRPNO
+     C                   UPDATE    FDGREGG0
+     C                   END

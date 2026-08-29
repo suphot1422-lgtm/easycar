@@ -1,0 +1,94 @@
+     H DFTNAME(GLP312)
+     FGSKGMM55  IP   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKTYY    UF A E           K DISK
+     D**
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     D*
+     D                 DS
+     D  TYY                    1    156  2
+     D                                     DIM(12)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D                 DS
+     D  DDTGMM                 1      6  0
+     D  DDTYY                  1      2  0
+     D  DDTMM                  3      4  0
+     D  DDTDD                  5      6  0
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C*                    MOVE PERIOD    I       20
+     C                   MOVE      PERIOD        J                 2 0
+     C     J             ADD       1             I                 2 0
+     C*
+     C     DDTYY         IFNE      YARGMM
+     C     DDTMM         ORNE      PRDGMM
+     C     DDTGMM        DSPLY
+     C     YARGMM        DSPLY
+     C     PRDGMM        DSPLY
+     C                   END
+     C*
+     C     KTYY          KLIST
+     C                   KFLD                    YARGMM
+     C                   KFLD                    CMPGMM
+     C                   KFLD                    AGPGMM
+     C                   KFLD                    ASGGMM
+     C                   KFLD                    ATPGMM
+     C                   KFLD                    ARNGMM
+     C                   KFLD                    PFXGMM
+     C***
+     C                   SETOFF                                       51
+     C     KTYY          CHAIN     RTYY                               51
+     C**
+     C   51'1'           IFEQ      '1'
+     C     KAC1          KLIST
+     C                   KFLD                    GMMCMP            2
+     C                   KFLD                    GMMAGP            1
+     C                   KFLD                    GMMASG            1
+     C                   KFLD                    GMMATP            2
+     C                   KFLD                    GMMARN            3
+     C*
+     C                   MOVE      CMPGMM        GMMCMP
+     C                   MOVE      AGPGMM        GMMAGP
+     C                   MOVE      ASGGMM        GMMASG
+     C                   MOVE      ATPGMM        GMMATP
+     C                   MOVE      ARNGMM        GMMARN
+     C                   SETOFF                                       52
+     C     KAC1          CHAIN     RAC1                               52
+     C                   MOVE      'A'           STSTYY
+     C                   MOVE      YARGMM        YARTYY
+     C                   MOVE      CMPGMM        CMPTYY
+     C                   MOVE      AGPGMM        AGPTYY
+     C                   MOVE      ASGGMM        ASGTYY
+     C                   MOVE      ATPGMM        ATPTYY
+     C                   MOVE      ARNGMM        ARNTYY
+     C                   MOVE      PFXGMM        PFXTYY
+     C                   MOVE      ACTAC1        ACTTYY
+     C                   MOVE      STTAC1        STTTYY
+     C                   Z-ADD     0             TYY
+     C                   Z-ADD     0             BFATYY
+     C     DCRGMM        COMP      'D'                                    12
+     C   12TYY(I)        ADD       AMTGMM        TYY(I)
+     C  N12TYY(I)        SUB       AMTGMM        TYY(I)
+     C                   WRITE     RTYY
+     C                   END
+     C**
+     C  N51'1'           IFEQ      '1'
+     C     DCRGMM        COMP      'D'                                    12
+     C   12TYY(I)        ADD       AMTGMM        TYY(I)
+     C  N12TYY(I)        SUB       AMTGMM        TYY(I)
+     C                   UPDATE    RTYY
+     C                   END

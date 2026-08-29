@@ -1,0 +1,116 @@
+     A*  LINE PER PAGE 88, SIZE 195(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'System '
+     A                                    14'- Arr341'
+     A                                    86'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   175'Page'
+     A                                   192PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    71'Listing A/R Age Analysis By Cust-
+     A                                      omer'
+     A                                   107'No. & Document'
+     A                                   175'Proc.Date'
+     A                                   188DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    86'A s   D a t e'
+     A            IDMY           6S 0    102EDTWRD('  /  /  ')
+     A                                   175'Time'
+     A                                   188TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company'
+     A            CMPAM1    R             11
+     A            ENMCMP        30A       16
+     A                                    55'Branch Code'
+     A            BRNAM1    R             68
+     A            ENMBRN        30A       72
+     A          R HDG51                     SPACEB(1)
+     A*                                    2'Cust.'
+     A                                     2'<-------- Document ---------->'
+     A                                    32'<------- Refer Customer -------->'
+     A                                    74'<----------------'
+     A                                    91'------------ Cash Flow By '
+     A                                   117'Account Receivable'
+     A                                   135' ---------------'
+     A                                   151'------------->'
+     A                                   167'Total By'
+     A          R HDG61                     SPACEB(1)
+     A*                                    2' No. '
+     A*                                   15'Customer Name'
+     A                                     2'  Date   Cde   No.            '
+     A                                    35'Code'
+     A                                    49'Name'
+     A                                    65'Due Date'
+     A            OVRS1          3  0     76EDTCDE(2)
+     A                                    80'-'
+     A            OVRE1          3  0     82EDTCDE(2)
+     A            OVRS2          3  0     91EDTCDE(2)
+     A                                    95'-'
+     A            OVRE2          3  0     97EDTCDE(2)
+     A            OVRS3          3  0    107EDTCDE(2)
+     A                                   111'-'
+     A            OVRE3          3  0    113EDTCDE(2)
+     A            OVRS4          3  0    122EDTCDE(2)
+     A                                   125'-'
+     A            OVRE4          3  0    127EDTCDE(2)
+     A            OVRS5          3  0    137EDTCDE(2)
+     A                                   141'-'
+     A            OVRE5          3  0    143EDTCDE(2)
+     A                                   151'Over'
+     A            OVROVR         3  0    156EDTCDE(2)
+     A                                   167'Customer'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'---------------     '
+     A          R DTL01                     SPACEB(1)
+     A            CUSTOM         8A        2
+     A            CM1ENM        40A       12
+     A          R DTL11                     SPACEB(1)
+     A            IDTAM1    R              2EDTWRD('  /  /  ')
+     A            DCODE          3A       11
+     A            DNOAM1    R             15
+     A            RFCUST         8A       33
+     A            RFCENM        20A       42
+     A            DDATE          6  0     65EDTWRD('  /  /  ')
+     A            OVRA1         11  2     74EDTCDE(2)
+     A            OVRA2         11  2     89EDTCDE(2)
+     A            OVRA3         11  2    105EDTCDE(2)
+     A            OVRA4         11  2    120EDTCDE(2)
+     A            OVRA5         11  2    135EDTCDE(2)
+     A            OVRA6         11  2    150EDTCDE(2)
+     A          R DTL21                     SPACEB(0)
+     A*                                     SPACEA(1)
+     A            TOTCUS        10  2    165EDTCDE(2)
+     A          R TOTL11                    SPACEB(1)
+     A                                    50'Total By Branch'
+     A            OVRC1         11  2     74EDTCDE(2)
+     A            OVRC2         11  2     89EDTCDE(2)
+     A            OVRC3         11  2    105EDTCDE(2)
+     A            OVRC4         11  2    120EDTCDE(2)
+     A            OVRC5         11  2    135EDTCDE(2)
+     A            OVRC6         11  2    150EDTCDE(2)
+     A            TOTCM1        11  2    165EDTCDE(2)
+     A          R TOTL21                    SPACEB(2)
+     A                                    50'Grand Total'
+     A            OVRG1         11  2     74EDTCDE(2)
+     A            OVRG2         11  2     89EDTCDE(2)
+     A            OVRG3         11  2    105EDTCDE(2)
+     A            OVRG4         11  2    120EDTCDE(2)
+     A            OVRG5         11  2    135EDTCDE(2)
+     A            OVRG6         11  2    150EDTCDE(2)
+     A            TOTGM1        11  2    165EDTCDE(2)
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

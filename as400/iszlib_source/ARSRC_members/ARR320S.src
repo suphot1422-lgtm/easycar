@@ -1,0 +1,70 @@
+     A*%%TS  SD  20041226  111726  KEA         REL-V5R3M0  5722-WDS
+     A*  90/03/27  14:01:37    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/27  14:01:37    SUPHOT      REL-R01M02  5728-PW1
+     A          R ARR32001
+     A*%%TS  SD  20041226  111726  KEA         REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'ARR320F'
+     A                                      DSPATR(HI)
+     A                                  4 20'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 16 28'Report type'
+     A            REPORT         1A  B 16 52VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 16 55'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 17 55'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 18 55'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                  1 20' Listing PDC. & Unclear Cheque By -
+     A                                      Bank Code '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing PDC.& Unclear Cheque By -
+     A                                      Bank Code'
+     A                                  4 28'Company Code'
+     A            CMP#           2A  B  4 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 28'Post Dated Cheque By'
+     A            SELECT         1A  B 12 52DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 55'( 1 - Cheque Number )'
+     A                                      DSPATR(HI)
+     A                                 13 55'( 2 - Receipt Date )'
+     A                                      DSPATR(HI)
+     A                                 14 55'( 3 - Cheque Date )'
+     A                                      DSPATR(HI)
+     A                                  8 28'For Period Of'
+     A            FDTE#          6A  B  8 47DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  8 55'-'
+     A            TDTE#          6A  B  8 57DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                 10 28'Bank Code'
+     A            BANK#          3A  B 10 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 55'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                  6 28'Branch  Code'
+     A            BRN#           2A  B  6 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 55'( Blank For All )'
+     A                                      DSPATR(HI)

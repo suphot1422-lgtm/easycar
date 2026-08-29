@@ -1,0 +1,21 @@
+     H                                                                    TEST2
+     FBIKPMT  UP  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           STSPMT    IFEQ '3'
+     C           STSPMT    OREQ '4'
+     C           IT3PMT    IFNE *ZEROS
+     C                     MOVELSTSPMT    ST0PMT
+     C                     MOVELISDPMT    IS1PMT
+     C                     Z-ADDIVSPMT    IV2PMT
+     C*                    Z-ADDITSPMT    IT3PMT
+     C                     Z-ADDBDTPMT    BD4PMT
+     C                     Z-ADDFDTPMT    FD5PMT
+     C                     MOVELRDCPMT    RD6PMT
+     C                     Z-ADDRDNPMT    RD7PMT
+     C                     Z-ADDRDTPMT    RD8PMT
+     C                     Z-ADDRSQPMT    RS9PMT
+     C                     END
+     C                     UPDATRPMT
+     C                     END

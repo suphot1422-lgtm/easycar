@@ -1,0 +1,368 @@
+  PAR110C:  PGM       PARM(&STS &OBJNAME) /*  PAR110 CL   */
+            DCLF      FILE(PAR110S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&FYAR@)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&FYAR1@)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&FYAR2@)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&FYAR3@)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TYAR@)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&TYAR1@)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TYAR2@)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TYAR3@)  TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&FPRD#)   VALUE('                    ')
+            CHGVAR    VAR(&TPRD#)   VALUE('                    ')
+            CHGVAR    VAR(&VEND#)   VALUE('     ')
+            CHGVAR    VAR(&TVND#)   VALUE('     ')
+            CHGVAR    VAR(&WHS#)    VALUE('   ')
+            CHGVAR    VAR(&SEL#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PAR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR110   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PAR111)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR111   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PAR112)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR112   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PAR113)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR113   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PAR114)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR114   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PAR11001)
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   8))    VALUE(&FYAR#)
+            CHGDTAARA  DTAARA(*LDA (9  14))    VALUE(&TYAR#)
+            CHGDTAARA  DTAARA(*LDA (15 34))    VALUE(&FPRD#)
+            CHGDTAARA  DTAARA(*LDA (35 54))    VALUE(&TPRD#)
+            CHGDTAARA  DTAARA(*LDA (55 59))    VALUE(&VEND#)
+            CHGDTAARA  DTAARA(*LDA (60 61))    VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (62 64))    VALUE(&WHS#)
+            CHGDTAARA  DTAARA(*LDA (65 69))    VALUE(&TVND#)
+            CHGVAR     VAR(&FYAR1@)  VALUE(%SST(&FYAR# 5 2))
+            CHGVAR     VAR(&FYAR2@)  VALUE(%SST(&FYAR# 3 2))
+            CHGVAR     VAR(&FYAR3@)  VALUE(%SST(&FYAR# 1 2))
+            CHGVAR     VAR(&FYAR@)   VALUE(&FYAR1@ || &FYAR2@ || &FYAR3@)
+            CHGVAR     VAR(&TYAR1@)  VALUE(%SST(&TYAR# 5 2))
+            CHGVAR     VAR(&TYAR2@)  VALUE(%SST(&TYAR# 3 2))
+            CHGVAR     VAR(&TYAR3@)  VALUE(%SST(&TYAR# 1 2))
+            CHGVAR     VAR(&TYAR@)   VALUE(&TYAR1@ || &TYAR2@ || &TYAR3@)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE *BLANKS) THEN(DO)
+  /*  */
+            IF        COND(&SEL# = '1' *OR &SEL# = '6' ) THEN(DO)
+                      OVRDBF  FILE(BIKMP354) SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                          || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                            || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR110
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP354)
+                      DLTOVR  FILE(BIKMP354)
+                ENDDO
+  /*  */
+            IF        COND(&SEL# = '2' *OR &SEL# = '6' ) THEN(DO)
+                      OVRDBF  FILE(BIKMP353) SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP353)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP353)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                          || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP353)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP353)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                            || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR111
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP353)
+                      DLTOVR  FILE(BIKMP353)
+                ENDDO
+  /*  */
+            IF        COND(&SEL# = '3' *OR &SEL# = '6' ) THEN(DO)
+                      OVRDBF  FILE(BIKMP355) SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP355)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP355)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                          || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP355)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP355)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                            || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR112
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP355)
+                      DLTOVR  FILE(BIKMP355)
+                ENDDO
+  /*  */
+            IF        COND(&SEL# = '4' *OR &SEL# = '6' ) THEN(DO)
+                      OVRDBF  FILE(BIKMP356) SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP356)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP356)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                          || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP356)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP356)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                            || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR113
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP356)
+                      DLTOVR  FILE(BIKMP356)
+                ENDDO
+  /*  */
+            IF        COND(&SEL# = '5' *OR &SEL# = '6' ) THEN(DO)
+                      OVRDBF  FILE(BIKMP354) SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                          || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FPRD# *EQ '                    ') THEN(DO)
+            IF        COND(&TPRD# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FPRD# *NE '                    ') THEN(DO)
+            IF        COND(&TPRD# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP354)) OPTION(*ALL) QRYSLT('DODMP3 +
+                          *GE ' || &FYAR@ +
+                          || ' *AND DODMP3 *LE ' || &TYAR@ || ' *AND +
+                          CMPMP3 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP3 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND PRDMP3 *GE ' || '"' || &FPRD# || '"' +
+                            || ' *AND PRDMP3 *LE ' || '"' || &TPRD# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR114
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP354)
+                      DLTOVR  FILE(BIKMP354)
+                ENDDO
+  /*  */
+            ENDDO
+  EXIT:     ENDPGM

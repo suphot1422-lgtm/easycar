@@ -1,0 +1,43 @@
+     H DFTNAME(ICP122)
+     FBIKIM6    IP   E           K DISK
+     FBIKIM1    UF A E           K DISK
+     D**
+     D                UDS
+     D  BFDATE                 1      6
+     D  LMONTH                 7     10  0
+     D  LMM                    7      8  0
+     D  LYY                    9     10  0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     LMONTH        IFNE      MONIM6
+     C                   GOTO      END122
+     C                   END
+     C*
+     C     KIM1          KLIST
+     C*                    KFLD           ITCIM6
+     C                   KFLD                    ITNIM6
+     C                   KFLD                    COLIM6
+     C                   KFLD                    SERIM6
+     C                   KFLD                    CMPIM6
+     C                   KFLD                    WHSIM6
+     C                   SETOFF                                       51
+     C     KIM1          CHAIN     RIM1                               51
+     C                   MOVEL     STSIM6        STSIM1
+     C*                    MOVELITCIM6    ITCIM1
+     C                   MOVEL     ITNIM6        ITNIM1
+     C                   MOVEL     COLIM6        COLIM1
+     C                   MOVEL     SERIM6        SERIM1
+     C                   MOVEL     CMPIM6        CMPIM1
+     C                   MOVEL     WHSIM6        WHSIM1
+     C                   Z-ADD     QT3IM6        QT1IM1
+     C                   Z-ADD     QT4IM6        QT2IM1
+     C                   Z-ADD     CT3IM6        CT1IM1
+     C                   Z-ADD     CT4IM6        CT2IM1
+     C                   Z-ADD     CDTIM6        CDTIM1
+     C     QT3IM6        IFNE      *ZEROS
+     C     QT4IM6        ORNE      *ZEROS
+     C  N51              UPDATE    RIM1
+     C   51              WRITE     RIM1
+     C                   END
+     C     END122        TAG

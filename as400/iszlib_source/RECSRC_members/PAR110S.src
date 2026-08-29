@@ -1,0 +1,84 @@
+     A*%%TS  SD  20210220  000400  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R PAR11001
+     A*%%TS  SD  20210220  000400  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'PAR110'
+     A                                      DSPATR(HI)
+     A                                  1 24' Listing Daily Receipt By Product '
+     A                                      DSPATR(RI)
+     A                                  5 17'Select'
+     A                                      DSPATR(HI)
+     A                                  5 27'Company Code'
+     A            CMP#           2A  B  5 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 27'For Date    '
+     A            FYAR#          6A  B  7 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 47'-'
+     A            TYAR#          6A  B  7 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SEL#           1A  B  9 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 49'(1-By Product)'
+     A                                      DSPATR(HI)
+     A                                 10 49'(2-By Date)'
+     A                                      DSPATR(HI)
+     A                                 20 27'Report type'
+     A            REPORT         1A  B 20 45VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 49'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Daily Receipt By Product'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                  9 27'Listing By'
+     A                                 15 66'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 19 27'Vendor Code'
+     A            VEND#          5A  B 19 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 19 57'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  6 27'Branch  Code'
+     A            BRN#           2A  B  6 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 49'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 11 49'(3-By Frame )'
+     A                                      DSPATR(HI)
+     A                                 14 49'(6-All)'
+     A                                      DSPATR(HI)
+     A                                 12 49'(4-By Warehouse)'
+     A                                      DSPATR(HI)
+     A                                 18 27'Warehouse'
+     A            WHS#           3A  B 18 43DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 49'(Blank For All)'
+     A                                      DSPATR(HI)
+     A            FPRD#         20A  B 15 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TPRD#         20A  B 16 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 47' '
+     A                                 15 27'Product Code'
+     A                                 15 40'From'
+     A                                 16 40'To'
+     A                                  7 57'(D/M/Y)'
+     A                                      DSPATR(HI)
+     A                                 19 47'-'
+     A            TVND#          5A  B 19 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 49'(5-By Product/Payment)'
+     A                                      DSPATR(HI)

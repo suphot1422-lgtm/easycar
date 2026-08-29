@@ -1,0 +1,39 @@
+  PUR110C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PUR110S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+            CHGVAR    VAR(&TYP#)    VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(PUR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PUR110   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PUR11001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3  8))    VALUE(&ODT#)
+            CHGDTAARA  DTAARA(*LDA (9 10))    VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (11 11))   VALUE(&TYP#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      CALL      PUR110
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      CALL      PUR110
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      CALL      PUR110
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

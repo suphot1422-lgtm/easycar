@@ -1,0 +1,34 @@
+  GLR130C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR130S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(GLR130)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR13001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+            IF        COND(&SELECT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR130
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT *NE ' ') THEN(DO)
+                      OVRDBF   FILE(GSKAC152)  SHARE(*YES)
+            OPNQRYF   FILE((GSKAC152)) QRYSLT('CMPAC1 *EQ ' *CAT '"'   +
+                          *CAT &SELECT *CAT '"') KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR130
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKAC152)
+                      ENDDO
+  EXIT:     ENDPGM

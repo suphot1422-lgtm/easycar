@@ -1,0 +1,116 @@
+     H DFTNAME(GLP110)
+     FGSKTYY    UP   E           K DISK
+     FGSKDTE51  IF   E           K DISK
+     D**
+     D*
+     D                UDS
+     D  YEAR                  10     11  0
+     D  COMP                  12     13
+     D  ENDPRD                14     15  0
+     D                 DS
+     D  YMD                    1      6  0
+     D  YY                     1      2  0
+     D  MM                     3      4  0
+     D  DD                     5      6  0
+     D*
+     D                 DS
+     D  TYY                    1    156  2
+     D                                     DIM(12)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D*
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C     KDTE          KLIST
+     C                   KFLD                    KSED              1
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KYAR              2 0
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C  N99              EXSR      GETCUR
+     C                   SETON                                        99
+     C*
+     C     YARTYY        IFEQ      WYAR
+     C     CMPTYY        ANDEQ     WCMP
+     C                   Z-ADD     *ZEROS        TYY
+     C                   UPDATE    RTYY
+     C                   END
+     C**********
+     C* GETCUR * Get Current Date From System                     *
+     C**********
+     C     GETCUR        BEGSR
+     C                   Z-ADD     *ZEROS        WYAR              2 0
+     C                   MOVEL     *BLANKS       WCMP              2
+     C*
+     C                   Z-ADD     YEAR          YY
+     C                   Z-ADD     ENDPRD        MM
+     C                   Z-ADD     01            DD
+     C*
+     C                   MOVE      'E'           KSED
+     C                   MOVEL     COMP          KCMP
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   SETOFF                                       51
+     C     KDTE          SETLL     RDTE                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     RHDDTE        TAG
+     C                   READ      RDTE                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     SEDDTE        IFNE      'E'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     CMPDTE        IFNE      COMP
+     C                   GOTO      RHDDTE
+     C                   ENDIF
+     C     YMD           COMP      DTE(1)                               21
+     C  N21YMD           COMP      DTE(2)                               21
+     C  N21YMD           COMP      DTE(3)                               21
+     C  N21YMD           COMP      DTE(4)                               21
+     C  N21YMD           COMP      DTE(5)                               21
+     C  N21YMD           COMP      DTE(6)                               21
+     C  N21YMD           COMP      DTE(7)                               21
+     C  N21YMD           COMP      DTE(8)                               21
+     C  N21YMD           COMP      DTE(9)                               21
+     C  N21YMD           COMP      DTE(10)                              21
+     C  N21YMD           COMP      DTE(11)                              21
+     C  N21YMD           COMP      DTE(12)                              21
+     C*
+     C     *IN21         IFEQ      '0'
+     C                   GOTO      RHDDTE
+     C                   ENDIF
+     C*
+     C                   Z-ADD     YARDTE        WYAR
+     C                   MOVEL     CMPDTE        WCMP
+     C*
+     C     EHDDTE        TAG
+     C                   ENDSR

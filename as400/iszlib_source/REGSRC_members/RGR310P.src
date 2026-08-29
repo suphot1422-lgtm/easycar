@@ -1,0 +1,120 @@
+     A*  LINE PER PAGE 88, SIZE 190(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(2)
+     A                                     1'System       - RGR310'
+     A                                    81'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   173'Page'
+     A                                   190PAGNBR EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10A       16
+     A                                    67
+     A                                      'Listing Balance Advance Payment -
+     A                                      Registation By Pay Date'
+     A                                   173
+     A                                      'Prod.Date'
+     A                                   186
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10A       16
+     A                                    81'As Date'
+     A            FDATE          6  0     91EDTCDE(Y)
+     A                                   100'-'
+     A            TDATE          6  0    102EDTCDE(Y)
+     A                                   173
+     A                                      'Time :'
+     A                                   186
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company Code'
+     A            CMPAM6    R             16
+     A                                      REFFLD(CMPAM1 GMKKREF)
+     A*           CMPTNM        30A       20
+     A                                    25'Branch Code'
+     A            BRNAM6         2        38
+     A            BRNTNM        30        42
+     A                                    84'Register Type'
+     A                                    99': 1-Company Expense 2-Customer Exp-
+     A                                      ense '
+     A                                      SPACEA(001)
+     A                                     1'<--- Document ----> C.O.'
+     A                                    26'<- Tax Invoice ->'
+     A                                   137'Reg.  Register       Other'
+     A                                   171' Advance       C.O.'
+     A                                      SPACEA(001)
+     A                                     2' Date     No.  Sq.  No.'
+     A                                    26'   No.    Date'
+     A                                    50'Product Name              Engine'
+     A                                    90'Chassis              Customer Name'
+     A                                   137'Typ    Amount       Amount'
+     A                                   171'  Amount      Amount   '
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      --------------------'
+     A          R DET
+     A                                      SPACEB(001)
+     A            DOCDT@         6  0      1EDTWRD('  /  /  ')
+     A            DOCNO@         6  0     10EDTWRD('      ')
+     A            SEQ@@          2  0     17
+     A            CORNO@         6  0     20
+     A            INVNO@         6  0     27
+     A            INVDT@         6  0     34EDTWRD('  /  /  ')
+     A            PRDNM@        30A       43
+     A            ENGIN@        10A       74
+     A            CHASE@        20A       85
+     A            CUSNM@        30A      106
+     A            TYP@@          1A      138
+     A            REFAT@         9  2    141EDTWRD(' ,   ,   .  ')
+     A            OTHAT@         9  2    154EDTWRD(' ,   ,   .  ')
+     A            TOTA@@        11  2    167EDTWRD('   ,   ,   .  ')
+     A            CORAT@         9  2    182EDTWRD(' ,   ,   .  ')
+     A          R TOT
+     A                                      SPACEB(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      --------------------'
+     A                                    98'Total By Advance Report No. ADV-'
+     A                                      SPACEB(001)
+     A            DOCNO$         6  0    130
+     A            REFAT$         9  2    141EDTWRD(' ,   ,   .  ')
+     A            OTHAT$         9  2    154EDTWRD(' ,   ,   .  ')
+     A            TOTAT$        11  2    167EDTWRD('   ,   ,   .  ')
+     A            CORAT$         9  2    182EDTWRD(' ,   ,   .  ')
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      --------------------'
+     A                                      SPACEB(001)
+     A          R TOT1
+     A                                      SPACEB(001)
+     A                                    98'Total By Branch'
+     A                                      SPACEB(001)
+     A            REFAT#         9  2    141EDTWRD(' ,   ,   .  ')
+     A            OTHAT#         9  2    154EDTWRD(' ,   ,   .  ')
+     A            TOTAT#        11  2    167EDTWRD('   ,   ,   .  ')
+     A            CORAT#         9  2    182EDTWRD(' ,   ,   .  ')
+     A                                     1'==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ===================='
+     A                                      SPACEB(001)
+     A          R TOT2
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

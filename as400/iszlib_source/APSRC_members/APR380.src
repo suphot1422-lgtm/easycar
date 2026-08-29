@@ -1,0 +1,185 @@
+* ISZLIB/APSRC(APR380) — READ ONLY via FTP
+* Lines: 182
+
+     H DFTNAME(APR380)
+     FRT1WRK01  IP   E           K DISK
+     FBIKCDE    IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FBIKVM1    IF   E           K DISK
+     FAPR380PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FAPR380PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  FDTE                   1      6  0
+     D  TDTE                   7     12  0
+     D  CMP                   13     14
+     D  BRN                   15     16
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     D                 DS
+     D  ACCT                   1     10
+     D  RT1AGP                 1      1
+     D  LINE                   2      2
+     D  RT1ASG                 3      3
+     D  LINE1                  4      4
+     D  RT1ATP                 5      6
+     D  LINE2                  7      7
+     D  RT1ARN                 8     10
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KRT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KRSQ              3 0
+     C*
+     C     KAC1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KAGP              1
+     C                   KFLD                    KASG              1
+     C                   KFLD                    KATP              2
+     C                   KFLD                    KARN              3
+     C*
+     C     RT1CMP        COMP      CMP                                1111
+     C   11              GOTO      END10
+     C     BRN           IFNE      *BLANKS
+     C     RT1BRN        COMP      BRN                                1111
+     C   11              GOTO      END10
+     C                   END
+     C*
+     C  N12
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C     KCDE          KLIST
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     RT1CMP        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C*
+     C                   SETON                                        12
+     C                   SETOFF                                       8182
+     C                   END
+     C***
+     C     RT1AGP        IFNE      WAGP
+     C     RT1ASG        ORNE      WASG
+     C     RT1ATP        ORNE      WATP
+     C     RT1ARN        ORNE      WARN
+     C*                                                        |
+     C   58
+     CAN U1              WRITE     DTL2
+     C   58
+     CAN U2              WRITE     DTL21
+     C                   Z-ADD     *ZEROS        TOTBAK
+     C*                                                        |
+     C                   MOVE      RT1AGP        WAGP              1
+     C                   MOVE      RT1ASG        WASG              1
+     C                   MOVE      RT1ATP        WATP              2
+     C                   MOVE      RT1ARN        WARN              3
+     C*                                                        |
+     C                   MOVEL     RT1CMP        KCMP
+     C                   MOVEL     RT1AGP        KAGP
+     C                   MOVEL     RT1ASG        KASG
+     C                   MOVEL     RT1ATP        KATP
+     C                   MOVEL     RT1ARN        KARN
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C   U1              MOVEL     TNMAC1        ACCTNM
+     C   U2              MOVEL     ENMAC1        ACCENM
+     C                   MOVEL     '-'           LINE
+     C                   MOVEL     '-'           LINE1
+     C                   MOVEL     '-'           LINE2
+     C                   ELSE
+     C                   MOVE      *BLANKS       ACCT
+     C                   MOVE      *BLANKS       ACCTNM
+     C                   MOVE      *BLANKS       ACCENM
+     C                   END
+     C**
+     C                   SETOFF                                       51
+     C     RT1VNO        CHAIN     RVM1                               51
+     C   U1              MOVEL     TNMVM1        VM1TNM
+     C   U2              MOVEL     ENMVM1        VM1ENM
+     C*
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'BK'          KCID
+     C                   MOVEL     RT1BAK        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1              MOVEL     TNMCDE        BNKTNM
+     C   U2              MOVEL     ENMCDE        BNKENM
+     C*
+     C                   MOVEL     RT1IDT        WDMY              4 0
+     C                   MOVE      RT1IDT        DD
+     C                   MOVE      WDMY          MM
+     C                   MOVEL     WDMY          YY
+     C                   MOVE      DMY           RT1IDT
+     C*
+     C                   MOVEL     RT1DDT        WDMY
+     C                   MOVE      RT1DDT        DD
+     C                   MOVE      WDMY          MM
+     C                   MOVEL     WDMY          YY
+     C                   MOVE      DMY           RT1DDT
+     C*
+     C                   Z-ADD     RT1DNO        DOCNO
+     C*
+     C     TOTBAK        ADD       RT1AMT        TOTBAK
+     C     TOTCMP        ADD       RT1AMT        TOTCMP
+     C*
+     C   U1              WRITE     DTL1
+     C   U2              WRITE     DTL11
+     C                   SETON                                        58
+     C***
+     C     END10         TAG
+     C***
+     CLR 58
+     CAN U1              WRITE     DTL2
+     CLR 58
+     CAN U2              WRITE     DTL21
+     C***
+     CLR 58
+     CAN U1              WRITE     DTL3
+     CLR 58
+     CAN U2              WRITE     DTL31
+     C***
+     CLR 58
+     CAN U1              WRITE     TOTLR
+     CLR 58
+     CAN U2              WRITE     TOTLR1

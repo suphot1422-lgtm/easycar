@@ -1,0 +1,83 @@
+  IDP110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(IDP110S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&CMP##)   TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(8)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(4)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+            CHGVAR    VAR(&CMP#)    VALUE('99')
+            CHGVAR    VAR(&CMP##)   VALUE('AB')
+  BEGIN:    CHKOBJ    OBJ(IDP110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('IDP110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(IDP11001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  4))
+            CHGDTAARA DTAARA(*LDA (1 8))   VALUE(&STDT)
+            CHGDTAARA  DTAARA(*LDA (17 18)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (19 20)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (21 21)) VALUE(&SELECT)
+            CHGDTAARA  DTAARA(*LDA (22 23)) VALUE(&CMP##)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  /*  */
+            IF        ((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+                      OVRDBF   FILE(LCPSDHM1)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE(LCPSDHM1) QRYSLT('CJDEPT *EQ ' *CAT +
+                          '"' *CAT &CMP## *CAT '"') +
+                          KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     IDP110
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(LCPSDHM1)
+                DLTOVR   FILE(LCPSDHM1)
+            ENDDO
+  /*  */
+            IF        ((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+              IF        COND(&CMP# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(ASEAREL1)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE(ASEAREL1) QRYSLT('EADYCD *EQ ' *CAT +
+                          '"' *CAT &CMP## *CAT '"') +
+                          KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     IDP111
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(ASEAREL1)
+                DLTOVR   FILE(ASEAREL1)
+              ENDDO
+            ENDDO
+  /*  */
+            IF        ((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)
+              IF        COND(&CMP# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(ASDYREP1)  SHARE(*YES)
+                IF        COND(&STDT *NE '        ') THEN(DO)
+                OPNQRYF   FILE(ASDYREP1) QRYSLT('DYDYCD *EQ ' *CAT +
+                          '"' *CAT &CMP## *CAT '"') +
+                          KEYFLD(*FILE)
+                ENDDO
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     IDP112
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(ASDYREP1)
+                DLTOVR   FILE(ASDYREP1)
+              ENDDO
+            ENDDO
+  EXIT:     ENDPGM

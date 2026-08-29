@@ -1,0 +1,116 @@
+     H DFTNAME(FNR120)
+     FGSKRM251  IP   E           K DISK
+     FGSKR11    IF   E           K DISK
+     FGSKR12    IF   E           K DISK
+     FFNR120P   O    E             PRINTER OFLIND(*IN81)
+     D                UDS
+     D  USERID                 1     10
+     D  WSID                  11     20
+     D                 DS
+     D  DSACC                 11     20
+     D  DSAGP                 11     11
+     D  DSH11                 12     12
+     D  DSASG                 13     13
+     D  DSH12                 14     14
+     D  DSATP                 15     16
+     D  DSH13                 17     17
+     D  DSARN                 18     20
+     D*
+     D  DCORG                 21     28
+     D  DCCMP                 21     22
+     D  DCDIV                 23     23
+     D  DCDEP                 24     26
+     D  DCSEC                 27     28
+     D*
+     D  DSORG                 31     41
+     D  DSCMP                 31     32
+     D  DSH21                 33     33
+     D  DSDIV                 34     34
+     D  DSH22                 35     35
+     D  DSDEP                 36     38
+     D  DSH23                 39     39
+     D  DSSEC                 40     41
+     I*
+     IRRM2          01
+     I                                          REPRM2        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C  N90
+     COR L1
+     COR 81'1'           IFEQ      '1'
+     C                   MOVEL     *BLANKS       REPR11
+     C                   MOVEL     *BLANKS       ENMR11
+     C                   MOVEL     *BLANKS       TNMR11
+     C                   MOVEL     *BLANKS       LAYR11
+     C*
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     *BLANKS       KRCD
+     C                   MOVEL     REPRM2        KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C     KR11          CHAIN     RR11                               51
+     C*
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     HDG05
+     C                   WRITE     TAB01
+     C                   WRITE     HDG06
+     C                   WRITE     TAB01
+     C                   WRITE     HDG07
+     C                   WRITE     HDG08
+     C                   SETON                                        90
+     C                   SETOFF                                       81
+     C                   END
+     C***
+     C     RNORM2        IFNE      1
+     C                   Z-ADD     0             RLNRM2
+     C                   END
+     C*
+     C                   MOVEL     *BLANKS       ENMR12
+     C                   MOVEL     *BLANKS       TNMR12
+     C     RNORM2        IFEQ      1
+     C     KR12          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   MOVEL     REPRM2        KRCD
+     C                   Z-ADD     RLNRM2        KRLN
+     C     KR12          CHAIN     RR12                               51
+     C                   END
+     C*
+     C                   MOVEL     SAGRM2        DSAGP
+     C                   MOVEL     SASRM2        DSASG
+     C                   MOVEL     SATRM2        DSATP
+     C                   MOVEL     SARRM2        DSARN
+     C                   MOVEL     '-'           DSH11
+     C                   MOVEL     '-'           DSH12
+     C                   MOVEL     '-'           DSH13
+     C                   MOVEL     DSACC         FACC$
+     C                   MOVEL     EAGRM2        DSAGP
+     C                   MOVEL     EASRM2        DSASG
+     C                   MOVEL     EATRM2        DSATP
+     C                   MOVEL     EARRM2        DSARN
+     C                   MOVEL     '-'           DSH11
+     C                   MOVEL     '-'           DSH12
+     C                   MOVEL     '-'           DSH13
+     C                   MOVEL     DSACC         TACC$
+     C                   MOVEL     ORGRM2        DCORG
+     C                   MOVEL     DCCMP         DSCMP
+     C                   MOVEL     DCDIV         DSDIV
+     C                   MOVEL     DCDEP         DSDEP
+     C                   MOVEL     DCSEC         DSSEC
+     C                   MOVEL     '-'           DSH21
+     C                   MOVEL     '-'           DSH22
+     C                   MOVEL     '-'           DSH23
+     C                   MOVEL     DSORG         ORG$
+     C                   WRITE     TAB01
+     C                   WRITE     DTL01
+     C*
+     CL1                 WRITE     HDG05
+     C**
+     CLR                 WRITE     TOTLR

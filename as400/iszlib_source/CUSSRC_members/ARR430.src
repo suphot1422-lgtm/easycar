@@ -1,0 +1,364 @@
+     H DFTNAME(ARR430)
+     F*****************************************************************
+     F*       Program Name   -  ARR430                                *
+     F*                         ฮๅฬฉๅยส.ฉ.ป.3
+     F*                         JARUNEE   S.
+     F*****************************************************************
+     FBIKPV255  IP   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKRT2    IF   E           K DISK
+     FBIKST3    IF   E           K DISK
+     FBIKMAS51  IF   E           K DISK
+     FBIKCM151  IF   E           K DISK
+     FARR430PT  O    E             PRINTER OFLIND(*IN81)
+     D MON             S              2  0 DIM(12) CTDATA PERRCD(1)
+     D MON1            S             10    DIM(12) ALT(MON)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  CMP#                   1      2
+     D  BRN#                   3      4
+     D  DEP#                  17     18
+     D  SEL#                  19     19
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D                 DS
+     D  DNONO                  1     10
+     D  DNO1                   1      3
+     D  DNO2                   4      4
+     D  DNO3                   5     10
+     D                 DS
+     D  PV2DEP                 1      5
+     D  PV2BN@                 1      2
+     D  FLAG                   3      3
+     D  PV2DP@                 4      5
+     D                 DS
+     D  WPRE                   1      4
+     D  WPRE1                  1      3
+     D  WPRE2                  4      4
+     IRPV2          01
+     I                                          YARPV2        L4
+     I                                          CMPPV2        L3
+     I                                          BRNPV2        L2
+     I                                          DEPPV2        L1
+     I*
+     I*CM/BN
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KID@              2
+     C                   KFLD                    KNO@              5
+     C*
+     C     KRT2          KLIST
+     C                   KFLD                    KYY@              2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KDCD@             3
+     C                   KFLD                    KDNO@             6 0
+     C                   KFLD                    KSEQ@             4 0
+     C*
+     C     KST3          KLIST
+     C                   KFLD                    KYY#              2 0
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KDCD#             3
+     C                   KFLD                    KDNO#             6 0
+     C                   KFLD                    KSEQ#             3 0
+     C*
+     C     KCM1          KLIST
+     C                   KFLD                    KCUS              7
+     C*
+     C     KMAS          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KETY              1
+     C                   KFLD                    KEPN              6 0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     CMP#          IFNE      *BLANKS
+     C     CMP#          ANDNE     CMPPV2
+     C                   GOTO      EXT
+     C                   END
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     BRNPV2
+     C                   GOTO      EXT
+     C                   END
+     C     DEP#          IFNE      *BLANKS
+     C     DEP#          ANDNE     DEPPV2
+     C                   GOTO      EXT
+     C                   END
+     C     SEL#          IFNE      *BLANKS
+     C     SEL#          IFEQ      '1'
+     C     VPCPV2        COMP      2                                  16
+     C   16              GOTO      EXT
+     C                   END
+     C     SEL#          IFEQ      '2'
+     C     VPCPV2        COMP      2                                    1616
+     C   16              GOTO      EXT
+     C                   END
+     C                   END
+     C     BRNPV2        IFNE      PV2BRN
+     C                   MOVEL     BRNPV2        PV2BRN            2
+     C                   MOVE      '99'          WDEP              2
+     C                   SETON                                        58
+     C                   ELSE
+     C                   SETOFF                                       58
+     C                   END
+     C     *IN58         IFEQ      '1'
+     C     *IN60         OREQ      '0'
+     C     *IN81         OREQ      '1'
+     C                   MOVEL     IDTPV2        YYMM              4 0
+     C                   MOVEL     YYMM          YY2               2 0
+     C                   MOVE      YYMM          MM2               2 0
+     C                   Z-ADD     MM2           X                 2 0
+     C     X             LOOKUP    MON                                    10
+     C   10              MOVE      MON1(X)       MONNM
+     C*                                                       |
+     C                   MOVE      BRNPV2        BRNCDE
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     *BLANKS       KNO@
+     C                   MOVEL     'BN'          KID@
+     C                   MOVEL     CMPPV2        WWCNO             4
+     C                   MOVE      BRNPV2        WWCNO
+     C                   MOVEL     WWCNO         KNO@
+     C     KCDE          CHAIN     RCDE                               5959
+     C                   MOVE      *BLANKS       TNMBRN
+     C  N59              MOVEL     TNMCDE        TNMBRN
+     C*                                                       |
+     C     SEL#          COMP      '1'                                    31
+     C     SEL#          COMP      '2'                                    32
+     C     SEL#          COMP      ' '                                    33
+     C*                                                       |
+     C                   WRITE     HDT1
+     C                   SETOFF                                       81
+     C                   MOVE      '1'           *IN60
+     C                   Z-ADD     *ZEROS        CON               2 0
+     C                   ENDIF
+     C*
+     C     DEPPV2        IFNE      WDEP
+     C                   MOVE      DEPPV2        WDEP
+     C                   MOVE      BRNPV2        PV2BN@
+     C                   MOVE      '-'           FLAG
+     C                   MOVE      DEPPV2        PV2DP@
+     C                   MOVE      PV2DEP        DEPCD
+     C                   MOVEL     *BLANKS       PV2NAM
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     *BLANKS       KNO@
+     C                   MOVEL     'DP'          KID@
+     C                   MOVEL     DEPPV2        KNO@
+     C     KCDE          CHAIN     RCDE                               5959
+     C  N59              MOVEL     TNMCDE        PV2NAM
+     C                   WRITE     DTL1
+     C                   ELSE
+     C                   MOVEL     *BLANKS       PV2DEP
+     C                   END
+     C*
+     C                   EXSR      BRKL2
+     C**
+     C     EXT           TAG
+     C**
+     CL1 40              WRITE     TTL1
+     CL1                 Z-ADD     *ZEROS        TAMT
+     CL1                 Z-ADD     *ZEROS        TV3P
+     CL1                 SETOFF                                       40
+     CL2                 MOVE      WDEP          DEPCD
+     CL2 41              WRITE     TTL2
+     CL2                 Z-ADD     *ZEROS        TAMT1
+     CL2                 Z-ADD     *ZEROS        TV3P1
+     CL2                 SETOFF                                       41
+     CLR 99              WRITE     TTLR
+     C************
+     C*  BRKL2   *
+     C************
+     C     BRKL2         BEGSR
+     C                   MOVEL     *BLANKS       DNONO
+     C                   Z-ADD     *ZEROS        DNODT
+     C                   MOVEL     *BLANKS       TNMVN
+     C                   Z-ADD     *ZEROS        DDTDMY
+     C                   MOVEL     *BLANKS       TAXNO
+     C                   Z-ADD     *ZEROS        AMT1
+     C                   Z-ADD     *ZEROS        V3P
+     C                   MOVEL     *BLANKS       AD1
+     C                   MOVEL     *BLANKS       AD2
+     C                   MOVEL     *BLANKS       FLNAME
+     C**
+     C                   ADD       1             NO                3 0
+     C                   MOVE      DCDPV2        DNO1
+     C                   MOVE      '-'           DNO2
+     C                   MOVE      DNOPV2        DNO3
+     C                   Z-ADD     IDTPV2        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           DNODT
+     C                   MOVEL     TNMPV2        TNMVN
+     C                   Z-ADD     VAMPV2        V3P
+     C                   MOVEL     TA1PV2        AD1
+     C                   MOVEL     TA2PV2        AD2
+     C                   Z-ADD     TDTPV2        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           DDTDMY
+     C                   MOVEL     TAXPV2        TAXNO
+     C*
+     C     DCDPV2        COMP      '100'                              30  30
+     C   30DCDPV2        COMP      '999'                                3030
+     C   30DCDPV2        COMP      '402'                              3030
+     C*
+     C     *IN30         IFEQ      '1'
+     C*                                                           |
+     C                   MOVEL     RDTPV2        KYY@
+     C                   MOVE      CMPPV2        KCMP@
+     C                   MOVE      BRNPV2        KBRN@
+     C                   MOVEL     '171'         KDCD@
+     C                   Z-ADD     RDNPV2        KDNO@
+     C                   Z-ADD     1             KSEQ@
+     C     KRT2          CHAIN     RRT2                               5858
+     C     *IN58         IFEQ      '0'
+     C                   MOVEL     RDTRT2        KYY#
+     C                   MOVE      CMPRT2        KCMP#
+     C                   MOVE      BRNRT2        KBRN#
+     C                   MOVEL     RDCRT2        KDCD#
+     C                   MOVEL     RDNRT2        KDNO#
+     C                   Z-ADD     1             KSEQ#
+     C     KST3          CHAIN     RST3                               5959
+     C     *IN59         IFEQ      '0'
+     C     VATST3        COMP      'Y'                                    62
+     C   62AMTPV2        DIV(H)    1.07          AMT1
+     C  N62              Z-ADD     AMTPV2        AMT1
+     C     DCDST3        IFEQ      '115'
+     C                   SETON                                            63
+     C                   MOVEL     CNOST3        WCTYP             1
+     C     WCTYP         IFEQ      '1'
+     C                   MOVEL     CMPST3        KCMP
+     C                   MOVEL     BRNST3        KDIV
+     C                   MOVEL     *BLANKS       KETY
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     CNOST3        KETY
+     C                   MOVE      CNOST3        KEPN
+     C     KMAS          CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      DSPPRE
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C     PRENM@        CAT       FNMMAS:0      FLNAME
+     C     FLNAME        CAT       LNMMAS:1      FLNAME
+     C                   END
+     C                   END
+     C     WCTYP         IFEQ      '2'
+     C                   MOVEL     *BLANKS       KCUS
+     C                   MOVEL     CNOST3        KCUS
+     C     KCM1          CHAIN     RCM1                               5151
+     C  N51              MOVEL     TNMCM1        FLNAME
+     C                   END
+     C                   END
+     C     DCDST3        IFEQ      '112'
+     C                   MOVEL     SHPST3        WCTYP             1
+     C     WCTYP         IFEQ      '1'
+     C                   MOVEL     CMPST3        KCMP
+     C                   MOVEL     BRNST3        KDIV
+     C                   MOVEL     *BLANKS       KETY
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     SHPST3        KETY
+     C                   MOVE      SHPST3        KEPN
+     C     KMAS          CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      DSPPRE
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C     PRENM@        CAT       FNMMAS:0      FLNAME
+     C     FLNAME        CAT       LNMMAS:1      FLNAME
+     C                   MOVEL     FLNAME        TNMVN
+     C                   END
+     C                   END
+     C     WCTYP         IFEQ      '2'
+     C                   MOVEL     *BLANKS       KCUS
+     C                   MOVEL     SHPST3        KCUS
+     C     KCM1          CHAIN     RCM1                               5151
+     C  N51              MOVEL     TNMCM1        FLNAME
+     C  N51              MOVEL     FLNAME        TNMVN
+     C  N51              MOVEL     TA1CM1        AD1
+     C  N51              MOVEL     TA2CM1        AD2
+     C                   END
+     C                   END
+     C                   ELSE
+     C     RDCRT2        COMP      '125'                                  62
+     C   62AMTPV2        DIV(H)    1.07          AMT1
+     C  N62              Z-ADD     AMTPV2        AMT1
+     C                   END
+     C                   ELSE
+     C                   Z-ADD     AMTPV2        AMT1
+     C                   END
+     C                   ELSE
+     C                   Z-ADD     AMTPV2        AMT1
+     C                   END
+     C     DCDPV2        IFEQ      '401'
+     C     SEQPV2        ANDEQ     3
+     C                   Z-ADD     AMTPV2        AMT1
+     C                   END
+     C*
+     C                   ADD       AMT1          TAMT
+     C                   ADD       V3P           TV3P
+     C                   ADD       AMT1          TAMT1
+     C                   ADD       V3P           TV3P1
+     C                   ADD       AMT1          GAMT
+     C                   ADD       V3P           GV3P
+     C**
+     C                   WRITE     DET
+     C   63              WRITE     DET1
+     C                   SETOFF                                       63
+     C                   SETON                                        99
+     C                   SETON                                        404142
+     C**
+     C*                    ADD  4         CON
+     C*                    ADD  AMT1      TAMT
+     C*                    ADD  V3P       TV3P
+     C*                    Z-ADD*ZEROS    V3P
+     C*                    Z-ADD*ZEROS    AMT1
+     C*          CON       IFGE 44                         <----+
+     C*                    SETON                     81         |
+     C*                    WRITETTL                             |
+     C*                    SETOF                     99         |
+     C*                    Z-ADD*ZEROS    CON                   |
+     C*                    END                             <----+
+     C     EDSB1         ENDSR
+     C***********
+     C** DSPPRE *
+     C***********
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            4
+     C                   MOVEL     *BLANKS       KNO@
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PE'          KID@
+     C                   MOVEL     PREMAS        KNO@
+     C                   CLEAR                   RCDE
+     C     KCDE          CHAIN     RCDE                               5252
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     TNMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C******************************************************
+**
+01หกฮๅฅห
+02ก์หสๅศไยม�
+03ห้ยๅฅห
+04๏หีๅฬย
+05ศฯีสๅฅห
+06ห็ฟ์ยๅฬย
+07กฮกดๅฅห
+08ึ็ฉืๅฅห
+09กไยฬๅฬย
+10ผ์ะๅฅห
+11ศฯำซ็กๅฬย
+12มไยาๅฅห

@@ -1,0 +1,567 @@
+     H DFTNAME(PAR130)
+     FBIKMP156  IP   E           K DISK
+     FBIKMP153  IF   E           K DISK
+     F                                     RENAME(RMP1:RMP153)
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPAR130PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FPAR130PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     F*
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  YAR#                   3      6  0
+     D  FITC#                  7     26
+     D  TITC#                 27     46
+     D  BRN#                  47     48
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  QT1                    1     84  0
+     D                                     DIM(12)
+     D  Q01MP1                 1      7  0
+     D  Q02MP1                 8     14  0
+     D  Q03MP1                15     21  0
+     D  Q04MP1                22     28  0
+     D  Q05MP1                29     35  0
+     D  Q06MP1                36     42  0
+     D  Q07MP1                43     49  0
+     D  Q08MP1                50     56  0
+     D  Q09MP1                57     63  0
+     D  Q10MP1                64     70  0
+     D  Q11MP1                71     77  0
+     D  Q12MP1                78     84  0
+     D*
+     D                 DS
+     D  QT2                    1     48  0
+     D                                     DIM(12)
+     D  Q13MP1                 1      4  0
+     D  Q14MP1                 5      8  0
+     D  Q15MP1                 9     12  0
+     D  Q16MP1                13     16  0
+     D  Q17MP1                17     20  0
+     D  Q18MP1                21     24  0
+     D  Q19MP1                25     28  0
+     D  Q20MP1                29     32  0
+     D  Q21MP1                33     36  0
+     D  Q22MP1                37     40  0
+     D  Q23MP1                41     44  0
+     D  Q24MP1                45     48  0
+     D*
+     D                 DS
+     D  COS                    1    132  2
+     D                                     DIM(12)
+     D  C01MP1                 1     11  2
+     D  C02MP1                12     22  2
+     D  C03MP1                23     33  2
+     D  C04MP1                34     44  2
+     D  C05MP1                45     55  2
+     D  C06MP1                56     66  2
+     D  C07MP1                67     77  2
+     D  C08MP1                78     88  2
+     D  C09MP1                89     99  2
+     D  C10MP1               100    110  2
+     D  C11MP1               111    121  2
+     D  C12MP1               122    132  2
+     D*
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   4 SIT@
+     D*                                       5   5 HIF2@
+     D*                                       6  10 MAT@
+     D*                                      11  11 HIF3@
+     D*                                      12  13 SMT@
+     D*                                      14  14 HIF4@
+     D*                                      15  19 COL@
+     D*
+     D  PRD1@                 40     59
+     D*                                      40  40 PRD11@
+     D*                                      41  41 PRD12@
+     D*                                      42  50 PRD13@
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D  CHKDTE                13     16  0
+     D  CHKMM                 13     14  0
+     D  CHKYY                 15     16  0
+     D*
+     D                 DS
+     D  PRDCDE                 1     20
+     D*                                       1   1 PRDITC
+     D*                                       2  15 PRDITN
+     D*                                       2   3 PRDSIT
+     D*                                       4   8 PRDMAT
+     D*                                       9  10 PRDSMT
+     D*                                      11  15 PRDCOL
+     D*                                       2  10 PRD9
+     D*
+     D                 DS
+     D  CHKPRD                 1     20
+     I*                   RT1        12  7 0
+     I*                   RT2        12  4 0
+     I*                   RTA        12  9 2
+     I*
+     IRMP1          01
+     I                                          YARMP1        L5
+     I                                          CMPMP1        L4
+     I                                          BRNMP1        L3
+     I*                                             ITCMP1L2
+     I                                          ITNMP1        L1
+     I*                                       1   1 CHKITC
+     I*                                       2  15 CHKITN
+     I*                                       2   3 CHKSIT
+     I*                                       4   8 CHKMAT
+     I*                                       9  10 CHKSMT
+     I*                                      11  15 CHKCOL
+     I*                                       2  10 CHK9
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C*
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C*
+     C     KMP153        KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KSER             20
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNMP1        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C                   Z-ADD     YAR#          WYEAR             2 0
+     C     YARMP1        IFNE      WYEAR
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     FITC#         IFNE      *BLANKS
+     C     ITNMP1        ANDLT     FITC#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     TITC#         IFNE      *BLANKS
+     C     ITNMP1        ANDGT     TITC#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          ANDNE     BRNMP1
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     *IN40         IFEQ      '0'
+     C                   Z-ADD     YAR#          CHKDTE
+     C                   MOVEL     CMPMP1        SUMCMP
+     C     CHKYY         SUB       1             LASYY             2 0
+     C                   Z-ADD     CHKMM         CURMM             2 0
+     C     CHKMM         COMP      01                                     71
+     C   71              Z-ADD     12            LASMM             2 0
+     C   71CHKYY         SUB       1             CURYY             2 0
+     C  N71CHKMM         SUB       1             LASMM
+     C  N71              Z-ADD     CHKYY         CURYY
+     C                   MOVE      *BLANKS       CHKPRD
+     C                   CLEAR                   DTL11
+     C                   CLEAR                   TOT11
+     C                   CLEAR                   TOT12
+     C                   CLEAR                   DTL21
+     C                   CLEAR                   TOT21
+     C                   CLEAR                   TOT22
+     C                   ENDIF
+     C     *IN55         IFEQ      '0'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVEL     CMPMP1        KCMP@
+     C                   MOVEL     BRNMP1        KBRN@
+     C     KCM3          CHAIN     RCM3                               51
+     C                   MOVE      *BLANKS       CMPHDR
+     C  N51              MOVEL     ENMCM3        CMPHDR
+     C*                                                       |
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPMP1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CMPMP1        WWCNO             4
+     C                   MOVE      BRNMP1        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C     KRCDE         CHAIN     RCDE                               5151
+     C                   MOVE      *BLANKS       BRNTNM
+     C                   MOVE      *BLANKS       BRNENM
+     C  N51
+     CAN U1              MOVEL     TNMCDE        BRNTNM
+     C  N51
+     CAN U2              MOVEL     ENMCDE        BRNENM
+     C*                                                       |
+     C                   MOVE      *ALL'='       UND
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   SETON                                        55
+     C                   ENDIF
+     C*** Calulator
+     C                   SETON                                        4142
+     C                   Z-ADD     0             CMCUM            11 2
+     C                   Z-ADD     0             CMQT1             7 0
+     C                   Z-ADD     0             CMQT2             4 0
+     C                   Z-ADD     0             CMAMT             9 2
+     C*                    MOVE ITCMP1    WRKITC  1
+     C                   MOVEL     ITNMP1        WRKITN           20
+     C                   SETON                                        40
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     CHKMM
+     C                   ADD       COS(I)        CMCUM
+     C                   ADD       1             I
+     C                   ENDDO
+     C                   Z-ADD     QT1(CHKMM)    CMQT1
+     C                   Z-ADD     QT2(CHKMM)    CMQT2
+     C                   Z-ADD     COS(CHKMM)    CMAMT
+     C                   ADD       CMQT1         CCMQT1
+     C                   ADD       CMQT2         CCMQT2
+     C                   ADD       CMAMT         CCMAMT
+     C                   ADD       CMCUM         CURCUM
+     C                   ADD       CMQT1         CMTQT1
+     C                   ADD       CMQT2         CMTQT2
+     C                   ADD       CMAMT         CMTAMT
+     C                   ADD       CMCUM         CTCUM
+     C                   ADD       CMQT1         CGTQT1
+     C                   ADD       CMQT2         CGTQT2
+     C                   ADD       CMAMT         CGTAMT
+     C                   ADD       CMCUM         CGTCUM
+     C*
+     C     EXTPGM        TAG
+     CL1                 MOVE      WRKITN        PRDCDE
+     C*1                   MOVE WRKITC    PRDITC
+     C*1                   MOVELWRKITN    PRDITN
+     CL1                 EXSR      RTNPRD
+     CL1   PRDCDE        IFEQ      CHKPRD
+     C*1         PRDITC    IFEQ CHKITC                        |
+     C*1         PRD9      ANDEQCHK9                          |
+     CL1                 MOVE      *BLANKS       PRDTNM
+     CL1                 MOVE      *BLANKS       PRDENM
+     CL1                 ENDIF
+     CL1 40CCMQT1        IFNE      *ZEROS
+     CL1   CCMQT2        ORNE      *ZEROS
+     CL1                 EXSR      CALLAS
+     CL1 U1              WRITE     DTL11
+     CL1 U2              WRITE     DTL21
+     CL1                 SETON                                        42
+     CL1                 END
+     CL1                 MOVE      WRKITN        CHKPRD
+     C*1                   MOVE WRKITC    CHKITC
+     C*1                   MOVELWRKITN    CHKITN
+     CL1                 CLEAR                   DTL11
+     CL1                 CLEAR                   DTL21
+     C*
+     CL1                 EXSR      RTNUND
+     CL1                 MOVE      *ALL'='       UND15
+     CL1                 MOVE      *ALL'='       UND16
+     CL1                 Z-ADD     *ZEROS        CTPER
+     CL1   CMTAMT        ADD       CLTAMT        CTCUM
+     CL1   CMTAMT        IFNE      *ZERO
+     CL1   CMTAMT        SUB       CLTAMT        PERCEN
+     CL1   PERCEN        DIV       CMTAMT        PERCEN
+     CL1   100           MULT      PERCEN        CURPER
+     CL1   CURPER        IFEQ      100
+     CL1                 Z-ADD     *ZEROS        CURPER
+     CL1                 END
+     CL1                 Z-ADD     CURPER        CTPER
+     CL1                 END
+     CL1   CMTQT1        IFNE      *ZEROS
+     CL1   CMTQT2        ORNE      *ZEROS
+     CL1   CMTAMT        ORNE      *ZEROS
+     CL1   CLTQT1        ORNE      *ZEROS
+     CL1   CLTQT2        ORNE      *ZEROS
+     CL1   CLTAMT        ORNE      *ZEROS
+     CL1 U1
+     CAN 42              WRITE     TOT11
+     CL1 U2
+     CAN 42              WRITE     TOT21
+     CL1                 END
+     CL1                 SETOFF                                       42
+     CL1                 CLEAR                   TOT11
+     CL1                 CLEAR                   TOT21
+     C*
+     CLR                 Z-ADD     *ZEROS        CGTPER
+     CLR   CGTAMT        ADD       CGLAMT        CGTCUM
+     CLR   CGTAMT        IFNE      *ZERO
+     CLR   CGTAMT        SUB       CGLAMT        PERCEN
+     CLR   PERCEN        DIV       CGTAMT        PERCEN
+     CLR   100           MULT      PERCEN        CURPER
+     CLR   CURPER        IFEQ      100
+     CLR                 Z-ADD     *ZEROS        CURPER
+     CLR                 END
+     CLR                 Z-ADD     CURPER        CGTPER
+     CLR                 END
+     CLR U1
+     CAN 40              WRITE     TOT12
+     CLR U2
+     CAN 40              WRITE     TOT22
+     C**********
+     C* CALLAS * Calculate Date From Last Month & Year
+     C**********
+     C     CALLAS        BEGSR
+     C*** Chain BikMP153 (Last Month)
+     C                   Z-ADD     0             LMQT1             7 0
+     C                   Z-ADD     0             LMQT2             4 0
+     C                   Z-ADD     0             LMAMT            11 2
+     C                   Z-ADD     0             CURPER
+     C                   Z-ADD     0             KYAR
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C*                    MOVE *BLANKS   KITC
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVE      *BLANKS       KSER
+     C                   Z-ADD     CURYY         KYAR
+     C                   MOVEL     CMPMP1        KCMP
+     C                   MOVEL     BRNMP1        KBRN
+     C*                    MOVE WRKITC    KITC
+     C                   MOVEL     WRKITN        KITN
+     C     KMP153        SETLL     RMP153                             51
+     C     *IN51         IFEQ      '1'
+     C*                    CLEARRMP153                        |
+     C                   GOTO      ENDLMN
+     C                   ENDIF
+     C     BEGLMN        TAG
+     C                   READ      RMP153                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ENDLMN
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR
+     C                   GOTO      ENDLMN
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP
+     C                   GOTO      ENDLMN
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN
+     C                   GOTO      ENDLMN
+     C                   ENDIF
+     C*          ITCMP1    IFNE KITC                       <--+
+     C*                    GOTO ENDLMN                        |
+     C*                    END                             <--+
+     C     ITNMP1        IFNE      KITN
+     C                   GOTO      ENDLMN
+     C                   END
+     C                   Z-ADD     QT1(LASMM)    LMQT1
+     C                   Z-ADD     QT2(LASMM)    LMQT2
+     C                   Z-ADD     COS(LASMM)    LMAMT
+     C                   ADD       LMQT1         CLMQT1
+     C                   ADD       LMQT2         CLMQT2
+     C                   ADD       LMAMT         CLMAMT
+     C                   ADD       LMQT1         CLTQT1
+     C                   ADD       LMQT2         CLTQT2
+     C                   ADD       LMAMT         CLTAMT
+     C                   ADD       LMQT1         CGLQT1
+     C                   ADD       LMQT2         CGLQT2
+     C                   ADD       LMAMT         CGLAMT
+     C                   GOTO      BEGLMN
+     C     ENDLMN        TAG
+     C*** Calulator % Current Year)
+     C     CCMAMT        IFNE      *ZERO
+     C     CCMAMT        SUB       CLMAMT        PERCEN            9 2
+     C     PERCEN        DIV       CCMAMT        PERCEN
+     C     100           MULT      PERCEN        CURPER
+     C     CURPER        IFEQ      100
+     C                   Z-ADD     *ZEROS        CURPER
+     C                   END
+     C                   Z-ADD     CURPER        CTPER
+     C                   Z-ADD     CURPER        CGTPER
+     C                   ENDIF
+     C*
+     C                   Z-ADD     0             LCQT1             7 0
+     C                   Z-ADD     0             LCQT2             4 0
+     C                   Z-ADD     0             LCAMT             9 2
+     C                   Z-ADD     0             LASPER
+     C                   Z-ADD     0             LMCUM            11 2
+     C*** Chain BikMP153 (Last Year)
+     C                   Z-ADD     0             KYAR
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KBRN
+     C*                    MOVE *BLANKS   KITC
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVE      *BLANKS       KSER
+     C                   Z-ADD     LASYY         KYAR
+     C                   MOVEL     CMPMP1        KCMP
+     C                   MOVEL     BRNMP1        KBRN
+     C*                    MOVE WRKITC    KITC
+     C                   MOVEL     WRKITN        KITN
+     C                   SETOFF                                       51
+     C     KMP153        SETLL     RMP153                             51
+     C     *IN51         IFEQ      '1'
+     C*                    CLEARRMP153                        |
+     C                   GOTO      ENDLYR
+     C                   ENDIF
+     C     BEGLYR        TAG
+     C                   READ      RMP153                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ENDLYR
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR
+     C                   GOTO      ENDLYR
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP
+     C                   GOTO      ENDLYR
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN
+     C                   GOTO      ENDLYR
+     C                   ENDIF
+     C*          ITCMP1    IFNE KITC                       <--+
+     C*                    GOTO ENDLYR                        |
+     C*                    END                             <--+
+     C     ITNMP1        IFNE      KITN
+     C                   GOTO      ENDLYR
+     C                   END
+     C                   Z-ADD     QT1(CURMM)    LCQT1
+     C                   Z-ADD     QT2(CURMM)    LCQT2
+     C                   Z-ADD     COS(CURMM)    LCAMT
+     C                   ADD       LCQT1         LCMQT1
+     C                   ADD       LCQT2         LCMQT2
+     C                   ADD       LCAMT         LCMAMT
+     C                   ADD       LCQT1         LMTQT1
+     C                   ADD       LCQT2         LMTQT2
+     C                   ADD       LCAMT         LMTAMT
+     C                   ADD       LCQT1         CGTQT1
+     C                   ADD       LCQT2         CGTQT2
+     C                   ADD       LCAMT         CGTAMT
+     C                   Z-ADD     0             LASCUM
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     LASMM
+     C                   ADD       COS(I)        LASCUM
+     C                   ADD       1             I
+     C                   ENDDO
+     C                   ADD       LASCUM        LTCUM
+     C                   ADD       LASCUM        LGTCUM
+     C                   GOTO      BEGLYR
+     C     ENDLYR        TAG
+     C*** Calulator % Last Year)
+     C     CCMAMT        IFNE      *ZEROS
+     C     CCMAMT        SUB       LCMAMT        PERCEN
+     C     PERCEN        DIV       CCMAMT        PERCEN
+     C     100           MULT      PERCEN        LASPER
+     C     LASPER        IFEQ      100
+     C                   Z-ADD     *ZEROS        LASPER
+     C                   END
+     C                   Z-ADD     LASPER        LTPER
+     C*                    ADD  LASPER    LGTPER              |
+     C                   ENDIF
+     C                   ENDSR
+     C*                 +-------------------+
+     C*                 ฆ  Production Code  ฆ
+     C*                 +-------------------+
+     C     RTNPRD        BEGSR
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVE      PRDCDE        PRD@
+     C*                    MOVE PRDITC    ITC@
+     C*                    MOVE '-'       HIF1@
+     C*                    MOVELPRDMAT    MAT@
+     C*                    MOVE '-'       HIF2@
+     C*                    MOVELPRDCOL    COL@
+     C*                    MOVE '-'       HIF3@
+     C*                    MOVELPRDSMT    SMT@
+     C*                    MOVE '-'       HIF4@
+     C*                    MOVELPRDSIT    SIT@
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITC@      KITC
+     C                   MOVE      PRDCDE        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              CLEAR                   RPM1
+     C   U1              MOVEL     TN1PM1        PRDTNM
+     C   U2              MOVEL     EN1PM1        PRDENM
+     C*                    MOVELCOLMP1    COL3    4
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C*                    MOVELCOL3      KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              RESET                   RCDE
+     C                   MOVEL     *BLANKS       COLTNM
+     C                   MOVEL     *BLANKS       COLENM
+     C   U1
+     CANN51              MOVEL     TNMCDE        COLTNM
+     C   U2
+     CANN51              MOVEL     ENMCDE        COLENM
+     C                   ENDSR
+     C*                 +---------------+
+     C*                 ฆ  Clear Total  ฆ
+     C*                 +---------------+
+     C     CLRTOT        BEGSR
+     C                   Z-ADD     0             CMTQT1
+     C                   Z-ADD     0             CMTQT2
+     C                   Z-ADD     0             CMTAMT
+     C                   Z-ADD     0             CLMQT1
+     C                   Z-ADD     0             CLMQT2
+     C                   Z-ADD     0             CLMAMT
+     C                   Z-ADD     0             CTPER
+     C                   Z-ADD     0             CTCUM
+     C                   Z-ADD     0             LMTQT1
+     C                   Z-ADD     0             LMTQT2
+     C                   Z-ADD     0             LMTAMT
+     C                   Z-ADD     0             LTPER
+     C                   Z-ADD     0             LTCUM
+     C                   ENDSR
+     C*                 +---------------+
+     C*                 ฆ  Clear Total  ฆ
+     C*                 +---------------+
+     C     RTNUND        BEGSR
+     C                   MOVE      *ALL'='       UND1
+     C                   MOVE      *ALL'='       UND2
+     C                   MOVE      *ALL'='       UND3
+     C                   MOVE      *ALL'='       UND4
+     C                   MOVE      *ALL'='       UND5
+     C                   MOVE      *ALL'='       UND6
+     C                   MOVE      *ALL'='       UND7
+     C                   MOVE      *ALL'='       UND8
+     C                   MOVE      *ALL'='       UND9
+     C                   MOVE      *ALL'='       UND10
+     C                   MOVE      *ALL'='       UND11
+     C                   MOVE      *ALL'='       UND12
+     C                   MOVE      *ALL'='       UND13
+     C                   MOVE      *ALL'='       UND14
+     C                   ENDSR

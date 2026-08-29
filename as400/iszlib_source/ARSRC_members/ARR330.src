@@ -1,0 +1,490 @@
+     H DFTNAME(ARR330)
+     FBIKAM171  IP   E           K DISK
+     FBIKCDE    IF   E           K DISK
+     FBIKMAS51  IF   E           K DISK
+     FBIKCM1    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FARR330PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FARR330PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D*
+     D                UDS
+     D  IDMY                   1      6  0
+     D  ID                     1      2  0
+     D  IM                     3      4  0
+     D  IY                     5      6  0
+     D  INDY                   7      8  0
+     D  BRN#                   9     10
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  CUSTOM                 1      8
+     D  K$CUS                  1      2
+     D  K$DOR                  3      8
+     D*
+     D  CNOAM1                 9     15
+     D  K$CUS1                 9      9
+     D  K$DOR1                10     15
+     D*
+     D                 DS
+     D  WYMD                   1      6  0
+     D  WYY                    1      2  0
+     D  WMM                    3      4  0
+     D  WDD                    5      6  0
+     I*
+     IRAM1          01
+     I                                          CMPAM1        L3
+     I                                          BRNAM1        L2
+     I                                          CNOAM1        L1
+     C************
+     C*  KLIST   *
+     C************
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             2
+     C                   KFLD                    KETY              1
+     C                   KFLD                    KEPN              6 0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNAM1        COMP      BRNSBN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      EXTPGM
+     C*
+     C     BRN#          IFNE      *BLANKS
+     C     BRN#          IFNE      BRNAM1
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C                   ENDIF
+     C*
+     C     CNOAM1        IFEQ      *BLANKS
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     PRTAM1        IFEQ      'N'
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C   L2
+     CORN40
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C     KCDE          KLIST
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPAM1        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        TNMCMP
+     C   U2
+     CANN51              MOVEL     ENMCDE        ENMCMP
+     C*
+     C                   MOVEL     *BLANKS       KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'BN'          KCID
+     C                   MOVEL     CMPAM1        WWCNO             4
+     C                   MOVE      BRNAM1        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C                   MOVE      *BLANKS       TNMBRN
+     C                   MOVE      *BLANKS       ENMBRN
+     C  N51
+     CAN U1              MOVEL     TNMCDE        TNMBRN
+     C  N51
+     CAN U2              MOVEL     ENMCDE        ENMBRN
+     C*
+     C                   Z-ADD     1             NYDS1
+     C                   Z-ADD     INDY          NYDE1
+     C     NYDE1         ADD       1             NYDS2
+     C     NYDE1         ADD       INDY          NYDE2
+     C     NYDE2         ADD       1             NYDS3
+     C     NYDE2         ADD       INDY          NYDE3
+     C     NYDE3         ADD       1             NYDOVR
+     C*
+     C                   Z-ADD     1             OVRS1
+     C                   Z-ADD     INDY          OVRE1
+     C     OVRE1         ADD       1             OVRS2
+     C     OVRE1         ADD       INDY          OVRE2
+     C     OVRE2         ADD       1             OVRS3
+     C     OVRE2         ADD       INDY          OVRE3
+     C     OVRE3         ADD       1             OVROVR
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C*
+     C                   SETON                                        40
+     C                   SETOFF                                       8182
+     C*
+     C                   Z-ADD     0             TOTCM1
+     C                   Z-ADD     0             NYDC1
+     C                   Z-ADD     0             NYDC2
+     C                   Z-ADD     0             NYDC3
+     C                   Z-ADD     0             NYDC4
+     C                   Z-ADD     0             OVRC1
+     C                   Z-ADD     0             OVRC2
+     C                   Z-ADD     0             OVRC3
+     C                   Z-ADD     0             OVRC4
+     C                   Z-ADD     0             TOTCM2
+     C                   Z-ADD     0             TOTCM3
+     C                   Z-ADD     0             NYDC5
+     C                   Z-ADD     0             NYDC6
+     C                   Z-ADD     0             NYDC7
+     C                   Z-ADD     0             NYDC8
+     C                   Z-ADD     0             OVRC5
+     C                   Z-ADD     0             OVRC6
+     C                   Z-ADD     0             OVRC7
+     C                   Z-ADD     0             OVRC8
+     C                   Z-ADD     0             TOTCM4
+     C                   END
+     C***
+     C   L1'1'           IFEQ      '1'
+     C                   Z-ADD     0             TOTNYD
+     C                   Z-ADD     0             NYDA1
+     C                   Z-ADD     0             NYDA2
+     C                   Z-ADD     0             NYDA3
+     C                   Z-ADD     0             NYDA4
+     C                   Z-ADD     0             OVRA1
+     C                   Z-ADD     0             OVRA2
+     C                   Z-ADD     0             OVRA3
+     C                   Z-ADD     0             OVRA4
+     C                   Z-ADD     0             TOTOVR
+     C                   Z-ADD     0             TOTNY1
+     C                   Z-ADD     0             NYDA5
+     C                   Z-ADD     0             NYDA6
+     C                   Z-ADD     0             NYDA7
+     C                   Z-ADD     0             NYDA8
+     C                   Z-ADD     0             OVRA5
+     C                   Z-ADD     0             OVRA6
+     C                   Z-ADD     0             OVRA7
+     C                   Z-ADD     0             OVRA8
+     C                   Z-ADD     0             TOTOV1
+     C                   END
+     C***
+     C  N99'1'           IFEQ      '1'
+     C                   Z-ADD     ID            WD                2 0
+     C                   Z-ADD     IM            WM                2 0
+     C                   Z-ADD     IY            WY                2 0
+     C                   Z-ADD     33            YEAR              2 0
+     C                   Z-ADD     0             IJUL              4 0
+     C*
+     C     WY            SUB       YEAR          ROND              2 0
+     C     ROND          DOWGE     1
+     C     YEAR          ADD       ROND          WY
+     C                   Z-ADD     12            WM
+     C                   Z-ADD     31            WD
+     C                   EXSR      JULIAN
+     C     IJUL          ADD       JUL           IJUL
+     C     ROND          SUB       1             ROND
+     C                   END
+     C*
+     C                   Z-ADD     YEAR          WY
+     C                   Z-ADD     ID            WD
+     C                   Z-ADD     IM            WM
+     C                   EXSR      JULIAN
+     C     IJUL          ADD       JUL           IJUL
+     C                   SETON                                        99
+     C                   END
+     C***
+     C     DCDAM1        IFEQ      '175'
+     C                   Z-ADD     CDTAM1        WYMD
+     C                   ELSE
+     C                   Z-ADD     DDTAM1        WYMD
+     C                   END
+     C*
+     C                   Z-ADD     WDD           WD
+     C                   Z-ADD     WMM           WM
+     C                   Z-ADD     WYY           WY
+     C                   Z-ADD     33            YEAR
+     C                   Z-ADD     0             WJUL              4 0
+     C**
+     C     WY            SUB       YEAR          ROND
+     C     ROND          DOWGE     1
+     C     YEAR          ADD       ROND          WY
+     C                   Z-ADD     12            WM
+     C                   Z-ADD     31            WD
+     C                   EXSR      JULIAN
+     C     WJUL          ADD       JUL           WJUL
+     C     ROND          SUB       1             ROND
+     C                   END
+     C**
+     C                   Z-ADD     YEAR          WY
+     C                   Z-ADD     WDD           WD
+     C                   Z-ADD     WMM           WM
+     C                   EXSR      JULIAN
+     C     WJUL          ADD       JUL           WJUL
+     C**
+     C     WJUL          SUB       IJUL          WDUE              4 0
+     C**
+     C     DCDAM1        IFNE      '175'
+     C     WDUE          IFGE      0
+     C                   SETOFF                                       202122
+     C     WDUE          COMP      NYDE1                                2020
+     C  N20WDUE          COMP      NYDE2                                2121
+     C  N20
+     CANN21WDUE          COMP      NYDE3                                2222
+     C   20NYDA1         ADD       BALAM1        NYDA1
+     C   21NYDA2         ADD       BALAM1        NYDA2
+     C   22NYDA3         ADD       BALAM1        NYDA3
+     C  N20
+     CANN21
+     CANN22NYDA4         ADD       BALAM1        NYDA4
+     C                   ELSE
+     C                   SETOFF                                       202122
+     C     WDUE          MULT      -1            WDUE
+     C     WDUE          COMP      OVRE1                                2020
+     C  N20WDUE          COMP      OVRE2                                2121
+     C  N20
+     CANN21WDUE          COMP      OVRE3                                2222
+     C   20OVRA1         ADD       BALAM1        OVRA1
+     C   21OVRA2         ADD       BALAM1        OVRA2
+     C   22OVRA3         ADD       BALAM1        OVRA3
+     C  N20
+     CANN21
+     CANN22OVRA4         ADD       BALAM1        OVRA4
+     C                   END
+     C                   END
+     C**
+     C     DCDAM1        IFEQ      '175'
+     C     WDUE          IFGE      0
+     C                   SETOFF                                       202122
+     C     WDUE          COMP      NYDE1                                2020
+     C  N20WDUE          COMP      NYDE2                                2121
+     C  N20
+     CANN21WDUE          COMP      NYDE3                                2222
+     C   20NYDA5         ADD       BALAM1        NYDA5
+     C   21NYDA6         ADD       BALAM1        NYDA6
+     C   22NYDA7         ADD       BALAM1        NYDA7
+     C  N20
+     CANN21
+     CANN22NYDA8         ADD       BALAM1        NYDA8
+     C                   ELSE
+     C                   SETOFF                                       202122
+     C     WDUE          MULT      -1            WDUE
+     C     WDUE          COMP      OVRE1                                2020
+     C  N20WDUE          COMP      OVRE2                                2121
+     C  N20
+     CANN21WDUE          COMP      OVRE3                                2222
+     C   20OVRA5         ADD       BALAM1        OVRA5
+     C   21OVRA6         ADD       BALAM1        OVRA6
+     C   22OVRA7         ADD       BALAM1        OVRA7
+     C  N20
+     CANN21
+     CANN22OVRA8         ADD       BALAM1        OVRA8
+     C                   END
+     C                   END
+     C     EXTPGM        TAG
+     C***
+     CL1 40              EXSR      SUBR10
+     C*
+     CL2 40              EXSR      SUBR20
+     C*
+     CLR 40              EXSR      SUBR30
+     CLR U1
+     CAN 40              WRITE     TOTLR
+     CLR U2
+     CAN 40              WRITE     TOTLR1
+     C************
+     C* JULIAN   *        FIND JULIAN DATE
+     C************
+     C     JULIAN        BEGSR
+     C***
+     C                   Z-ADD     0             JUL               4 0
+     C*
+     C                   ADD       1             WY
+     C     WY            DIV       4             REM               2 2    51
+     C   51              Z-ADD     29            NDM(02)
+     C  N51              Z-ADD     28            NDM(02)
+     C*
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLT     WM
+     C     JUL           ADD       NDM(I)        JUL
+     C     I             ADD       1             I
+     C                   END
+     C*
+     C     JUL           ADD       WD            JUL
+     C***
+     C                   ENDSR
+     C************
+     C*  SUBR10  *       SUBROUTINE TO PRINT TOTAL TIME
+     C************
+     C     SUBR10        BEGSR
+     C*
+     C     NYDA1         ADD       NYDA2         TOTNYD
+     C     TOTNYD        ADD       NYDA3         TOTNYD
+     C     TOTNYD        ADD       NYDA4         TOTNYD
+     C     OVRA1         ADD       OVRA2         TOTOVR
+     C     TOTOVR        ADD       OVRA3         TOTOVR
+     C     TOTOVR        ADD       OVRA4         TOTOVR
+     C*
+     C     NYDA5         ADD       NYDA6         TOTNY1
+     C     TOTNY1        ADD       NYDA7         TOTNY1
+     C     TOTNY1        ADD       NYDA8         TOTNY1
+     C     OVRA5         ADD       OVRA6         TOTOV1
+     C     TOTOV1        ADD       OVRA7         TOTOV1
+     C     TOTOV1        ADD       OVRA8         TOTOV1
+     C*
+     C     TOTCM1        ADD       TOTNYD        TOTCM1
+     C     NYDC1         ADD       NYDA1         NYDC1
+     C     NYDC2         ADD       NYDA2         NYDC2
+     C     NYDC3         ADD       NYDA3         NYDC3
+     C     NYDC4         ADD       NYDA4         NYDC4
+     C     TOTCM2        ADD       TOTOVR        TOTCM2
+     C     OVRC1         ADD       OVRA1         OVRC1
+     C     OVRC2         ADD       OVRA2         OVRC2
+     C     OVRC3         ADD       OVRA3         OVRC3
+     C     OVRC4         ADD       OVRA4         OVRC4
+     C*
+     C     TOTCM3        ADD       TOTNY1        TOTCM3
+     C     NYDC5         ADD       NYDA5         NYDC5
+     C     NYDC6         ADD       NYDA6         NYDC6
+     C     NYDC7         ADD       NYDA7         NYDC7
+     C     NYDC8         ADD       NYDA8         NYDC8
+     C     TOTCM4        ADD       TOTOV1        TOTCM4
+     C     OVRC5         ADD       OVRA5         OVRC5
+     C     OVRC6         ADD       OVRA6         OVRC6
+     C     OVRC7         ADD       OVRA7         OVRC7
+     C     OVRC8         ADD       OVRA8         OVRC8
+     C*
+     C                   MOVEL     K$CUS1        K$CUS
+     C                   MOVE      '-'           K$CUS
+     C                   MOVE      K$DOR1        K$DOR
+     C*
+     C                   MOVEL     *BLANKS       CM1TNM
+     C                   MOVEL     *BLANKS       CM1ENM
+     C                   MOVEL     CNOAM1        CTP#              1
+     C     CTP#          IFEQ      '1'
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   MOVEL     CMPAM1        KCMPM
+     C                   MOVEL     BRNAM1        KDIVM
+     C                   MOVEL     *BLANKS       KETY
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     K$CUS1        KETY
+     C                   MOVE      K$DOR1        KEPN
+     C     KMAS          CHAIN     RPMAS                              5151
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      DSPPRE
+     C     PRENM@        CAT       FNMMAS:1      CM1TNM
+     C     CM1TNM        CAT       LNMMAS:1      CM1TNM
+     C                   MOVEL     CM1TNM        CM1ENM
+     C                   END
+     C                   END
+     C     CTP#          IFEQ      '2'
+     C                   SETOFF                                       51
+     C     CNOAM1        CHAIN     RCM1                               51
+     C   U1
+     CANN51              MOVEL     TNMCM1        CM1TNM
+     C   U2
+     CANN51              MOVEL     ENMCM1        CM1ENM
+     C                   END
+     C*
+     C   U1              WRITE     DTL1
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   ENDSR
+     C************
+     C*  SUBR20  *       SUBROUTINE TO PRINT TOTAL TIME
+     C************
+     C     SUBR20        BEGSR
+     C*
+     C     TOTGD1        ADD       TOTCM1        TOTGD1
+     C     NYDG1         ADD       NYDC1         NYDG1
+     C     NYDG2         ADD       NYDC2         NYDG2
+     C     NYDG3         ADD       NYDC3         NYDG3
+     C     NYDG4         ADD       NYDC4         NYDG4
+     C     TOTGD2        ADD       TOTCM2        TOTGD2
+     C     OVRG1         ADD       OVRC1         OVRG1
+     C     OVRG2         ADD       OVRC2         OVRG2
+     C     OVRG3         ADD       OVRC3         OVRG3
+     C     OVRG4         ADD       OVRC4         OVRG4
+     C*
+     C     TOTGD3        ADD       TOTCM3        TOTGD3
+     C     NYDG5         ADD       NYDC5         NYDG5
+     C     NYDG6         ADD       NYDC6         NYDG6
+     C     NYDG7         ADD       NYDC7         NYDG7
+     C     NYDG8         ADD       NYDC8         NYDG8
+     C     TOTGD4        ADD       TOTCM4        TOTGD4
+     C     OVRG5         ADD       OVRC5         OVRG5
+     C     OVRG6         ADD       OVRC6         OVRG6
+     C     OVRG7         ADD       OVRC7         OVRG7
+     C     OVRG8         ADD       OVRC8         OVRG8
+     C*
+     C   U1              WRITE     TOTL1
+     C   U1              WRITE     TOTL2
+     C   U2              WRITE     TOTL11
+     C   U2              WRITE     TOTL21
+     C                   ENDSR
+     C************
+     C*  SUBR30  *       SUBROUTINE TO PRINT TOTAL TIME
+     C************
+     C     SUBR30        BEGSR
+     C*
+     C   U1              WRITE     TOTL3
+     C   U1              WRITE     TOTL4
+     C   U2              WRITE     TOTL31
+     C   U2              WRITE     TOTL41
+     C                   ENDSR
+     C************
+     C** DSPPRE **                                                *
+     C************
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            6
+     C                   MOVEL     *BLANKS       KCNO
+     C*                    MOVE '1'       KFMT
+     C                   MOVEL     'PE'          KCID
+     C                   MOVEL     PREMAS        KCNO
+     C                   CLEAR                   RCDE
+     C     KCDE          CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C     NTVMAS        COMP      'THA'                                  95
+     C   95              MOVEL     TNMCDE        PRENM@
+     C  N95              MOVEL     ENMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C***
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

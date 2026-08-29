@@ -1,0 +1,49 @@
+     H                                                                    TEST04
+     FBIKPT1  IP  E           K        DISK
+     FBIKPV1  IF  E           K        DISK
+     F            RPV1                              KRENAMERPV101
+     F*IKYM101IF  E           K        DISK
+     F*           RYM1                              KRENAMERYM101
+     FBIKPV198UF  E           K        DISK
+     F*IKYM196UF  E           K        DISK
+     C*
+     C           KPV1      KLIST                           ** KYM2   KRT3
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KVNO    5
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO   15
+     C                     KFLD           KSEQ    30
+     C           KPV101    KLIST                           ** KYM2   KRT3
+     C                     KFLD           KYAR1   20
+     C                     KFLD           KCMP1   2
+     C                     KFLD           KBRN1   2
+     C                     KFLD           KVNO1   5
+     C                     KFLD           KDCD1   3
+     C                     KFLD           KDNO1  15
+     C                     KFLD           KSEQ1   30
+     C           YARPT1    IFEQ 05                         <----+
+     C           CMPPT1    ANDEQ'99'                            |
+     C           DCDPT1    ANDEQ'614'                           |
+     C                     Z-ADDYARPT1    KYAR1                 |
+     C                     MOVELCMPPT1    KCMP1                 |
+     C                     MOVELBRNPT1    KBRN1                 |
+     C                     MOVELVNOPT1    KVNO1                 |
+     C                     MOVELRCDPT1    KDCD1                 |
+     C                     MOVELRNOPT1    KDNO1                 |
+     C                     Z-ADD1         KSEQ1                 |
+     C                     SETOF                     51         |
+     C           KPV101    CHAINRPV101               51         |
+     C           *IN51     IFEQ '1'                        <--+ |
+     C                     Z-ADDYARPT1    KYAR                | |
+     C                     MOVELCMPPT1    KCMP                | |
+     C                     MOVELVNOPT1    KVNO                | |
+     C                     MOVELRCDPT1    KDCD                | |
+     C                     MOVELRNOPT1    KDNO                | |
+     C                     Z-ADD1         KSEQ                | |
+     C                     SETOF                     52       | |
+     C           KPV1      CHAINRPV1                 52       | |
+     C  N52                MOVELBRNPT1    BRNPV1              | |
+     C  N52                UPDATRPV1                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

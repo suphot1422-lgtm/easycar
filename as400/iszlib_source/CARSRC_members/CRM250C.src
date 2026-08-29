@@ -1,0 +1,19 @@
+  CRM250C:  PGM       PARM(&STS &OBJNAME) /*  CRM250 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(CRM250) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRM250    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(CRM250)
+  /*        CALL      PGM(CRP901)                                  */
+  /*        CALL      PGM(CRP902)                                  */
+            MONMSG    MSGID(CPF0000)
+  /* */
+  /*                  CALL    CRM999                               */
+  /* */
+  FINAL:    ENDPGM

@@ -1,0 +1,137 @@
+     H                                                                    TEST12
+     FBIKIT1  IP  E           K        DISK
+     FIM21104 UF  E           K        DISK                      A
+     F            RIM2                              KRENAMERIM211
+     FIM21204 UF  E           K        DISK                      A
+     F            RIM2                              KRENAMERIM212
+     I            DS
+     I                                        1   60DNOIT1
+     I                                        1   20DNOMM
+     I                                        3   60DNONO
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KIM2      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C           DNOMM     COMP 11                       11
+     C           DNOMM     COMP 12                       12
+     C*
+     C           *IN11     IFEQ '1'                        <----+
+     C                     MOVELCMPIT1    KCMP                  |
+     C                     MOVELBRNIT1    KBRN                  |
+     C                     MOVELDCDIT1    KDCD                  |
+     C                     Z-ADDDNOIT1    KDNO                  |
+     C                     Z-ADDSEQIT1    KSEQ                  |
+     C                     SETOF                     51         |
+     C           KIM2      CHAINRIM211               51         |
+     C           *IN51     IFEQ '1'                        <--+ |
+     C                     MOVELSTSIT1    STSIM2              | |
+     C                     MOVELCMPIT1    CMPIM2              | |
+     C                     MOVELITNIT1    ITNIM2              | |
+     C                     MOVELCOLIT1    COLIM2              | |
+     C                     MOVELSERIT1    SERIM2              | |
+     C                     Z-ADDIDTIT1    IDTIM2              | |
+     C                     MOVELMOVIT1    MOVIM2              | |
+     C                     MOVELDCDIT1    DCDIM2              | |
+     C                     Z-ADDDNOIT1    DNOIM2              | |
+     C                     Z-ADDSEQIT1    SEQIM2              | |
+     C                     MOVELDEPIT1    DEPIM2              | |
+     C                     MOVELDESIT1    DESIM2              | |
+     C                     MOVELFWHIT1    FWHIM2              | |
+     C                     MOVELTWHIT1    TWHIM2              | |
+     C                     Z-ADDQT1IT1    QT1IM2              | |
+     C                     Z-ADDQT2IT1    QT2IM2              | |
+     C                     Z-ADDCT1IT1    CT1IM2              | |
+     C                     Z-ADDCT2IT1    CT2IM2              | |
+     C                     Z-ADDAT1IT1    AT1IM2              | |
+     C                     Z-ADDAT2IT1    AT2IM2              | |
+     C                     Z-ADDUC1IT1    UC1IM2              | |
+     C                     Z-ADDUC2IT1    UC2IM2              | |
+     C                     Z-ADDUP1IT1    UP1IM2              | |
+     C                     Z-ADDUP2IT1    UP2IM2              | |
+     C                     MOVELRORIT1    RORIM2              | |
+     C                     MOVELORDIT1    ORDIM2              | |
+     C                     MOVELVNOIT1    VNOIM2              | |
+     C                     MOVELVREIT1    VREIM2              | |
+     C                     MOVELVARIT1    VARIM2              | |
+     C                     MOVELVSBIT1    VSBIM2              | |
+     C                     MOVELVAPIT1    VAPIM2              | |
+     C                     MOVELVTPIT1    VTPIM2              | |
+     C                     MOVELVCPIT1    VCPIM2              | |
+     C*                    MOVEL*BLANKS   VCTIM2              | |
+     C                     MOVELCNOIT1    CNOIM2              | |
+     C                     MOVELCREIT1    CREIM2              | |
+     C                     MOVELCARIT1    CARIM2              | |
+     C                     MOVELCSBIT1    CSBIM2              | |
+     C                     MOVELCAMIT1    CAMIM2              | |
+     C                     MOVELCTPIT1    CTPIM2              | |
+     C                     MOVELCDIIT1    CDIIM2              | |
+     C                     MOVELCSPIT1    CSPIM2              | |
+     C*                    MOVEL*BLANKS   CCTIM2              | |
+     C                     MOVELABBIT1    ABBIM2              | |
+     C                     MOVELFURIT1    FURIM2              | |
+     C                     WRITERIM211                        | |
+     C                     ENDIF                           <--+ |
+     C                     ENDIF                           <----+
+     C*
+     C           *IN12     IFEQ '1'                        <----+
+     C                     MOVELCMPIT1    KCMP                  |
+     C                     MOVELBRNIT1    KBRN                  |
+     C                     MOVELDCDIT1    KDCD                  |
+     C                     Z-ADDDNOIT1    KDNO                  |
+     C                     Z-ADDSEQIT1    KSEQ                  |
+     C                     SETOF                     51         |
+     C           KIM2      CHAINRIM212               51         |
+     C           *IN51     IFEQ '1'                        <--+ |
+     C                     MOVELSTSIT1    STSIM2              | |
+     C                     MOVELCMPIT1    CMPIM2              | |
+     C                     MOVELITNIT1    ITNIM2              | |
+     C                     MOVELCOLIT1    COLIM2              | |
+     C                     MOVELSERIT1    SERIM2              | |
+     C                     Z-ADDIDTIT1    IDTIM2              | |
+     C                     MOVELMOVIT1    MOVIM2              | |
+     C                     MOVELDCDIT1    DCDIM2              | |
+     C                     Z-ADDDNOIT1    DNOIM2              | |
+     C                     Z-ADDSEQIT1    SEQIM2              | |
+     C                     MOVELDEPIT1    DEPIM2              | |
+     C                     MOVELDESIT1    DESIM2              | |
+     C                     MOVELFWHIT1    FWHIM2              | |
+     C                     MOVELTWHIT1    TWHIM2              | |
+     C                     Z-ADDQT1IT1    QT1IM2              | |
+     C                     Z-ADDQT2IT1    QT2IM2              | |
+     C                     Z-ADDCT1IT1    CT1IM2              | |
+     C                     Z-ADDCT2IT1    CT2IM2              | |
+     C                     Z-ADDAT1IT1    AT1IM2              | |
+     C                     Z-ADDAT2IT1    AT2IM2              | |
+     C                     Z-ADDUC1IT1    UC1IM2              | |
+     C                     Z-ADDUC2IT1    UC2IM2              | |
+     C                     Z-ADDUP1IT1    UP1IM2              | |
+     C                     Z-ADDUP2IT1    UP2IM2              | |
+     C                     MOVELRORIT1    RORIM2              | |
+     C                     MOVELORDIT1    ORDIM2              | |
+     C                     MOVELVNOIT1    VNOIM2              | |
+     C                     MOVELVREIT1    VREIM2              | |
+     C                     MOVELVARIT1    VARIM2              | |
+     C                     MOVELVSBIT1    VSBIM2              | |
+     C                     MOVELVAPIT1    VAPIM2              | |
+     C                     MOVELVTPIT1    VTPIM2              | |
+     C                     MOVELVCPIT1    VCPIM2              | |
+     C*                    MOVEL*BLANKS   VCTIM2              | |
+     C                     MOVELCNOIT1    CNOIM2              | |
+     C                     MOVELCREIT1    CREIM2              | |
+     C                     MOVELCARIT1    CARIM2              | |
+     C                     MOVELCSBIT1    CSBIM2              | |
+     C                     MOVELCAMIT1    CAMIM2              | |
+     C                     MOVELCTPIT1    CTPIM2              | |
+     C                     MOVELCDIIT1    CDIIM2              | |
+     C                     MOVELCSPIT1    CSPIM2              | |
+     C*                    MOVEL*BLANKS   CCTIM2              | |
+     C                     MOVELABBIT1    ABBIM2              | |
+     C                     MOVELFURIT1    FURIM2              | |
+     C                     WRITERIM212                        | |
+     C                     ENDIF                           <--+ |
+     C                     ENDIF                           <----+

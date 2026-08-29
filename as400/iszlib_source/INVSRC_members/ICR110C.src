@@ -1,0 +1,260 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    ICR110C                            */
+     /*  APPLICATION ID      -    ICR110                             */
+     /*  APPLICATION NAME    -    LISTING DAILY STOCK ADJUSTMENT VOU.*/
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  ICR110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(ICR110S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  /*        DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')        */
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('ICR110    ')
+            CHGVAR       VAR(&CMP)    VALUE('99')
+            CHGVAR       VAR(&DCD)    VALUE('   ')
+            CHGVAR       VAR(&DNO1)   VALUE('      ')
+            CHGVAR       VAR(&DNO2)   VALUE('      ')
+  BEGIN:    CHKOBJ    OBJ(ICR110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR111) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR111    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:
+  LOOP:     SNDRCVF   RCDFMT(ICR11001)
+                      CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&CMP)
+                      CHGDTAARA DTAARA(*LDA (3 5))   VALUE(&DCD)
+                      CHGDTAARA DTAARA(*LDA (6 11))  VALUE(&DNO1)
+                      CHGDTAARA DTAARA(*LDA (12 17)) VALUE(&DNO2)
+                      CHGDTAARA DTAARA(*LDA (18 19)) VALUE(&YEAR)
+       IF        (&IN03 )  GOTO EXIT
+ /*      IF        COND(&YEAR = '06') THEN(DO)               */
+            IF        COND(&DCD = '112') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     ICR110
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&DCD = '211') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '211' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '212') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '212' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '213') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '213' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '214') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '214' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '220') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '221' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR114
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '220') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '221' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR116
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '221') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '221' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR111
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+            IF        COND(&DCD = '222') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(BIKIT251)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIT251)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '222' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR111
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(BIKIT251)
+                      DLTOVR  FILE(BIKIT251)
+                      ENDDO
+  /*      ENDDO     */
+  /*   */
+         IF        COND(&YEAR = '05') THEN(DO)
+            IF        COND(&DCD = '112') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     ICR112
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&DCD = '211') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '211' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR112
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+            IF        COND(&DCD = '212') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '212' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR112
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+            IF        COND(&DCD = '213') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '213' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR112
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+            IF        COND(&DCD = '214') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '214' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR112
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+            IF        COND(&DCD = '221') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '221' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR113
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+            IF        COND(&DCD = '222') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      OVRDBF    FILE(IT212051)  SHARE(*YES)
+                      OPNQRYF FILE((IT212051)) OPTION(*INP) +
+                      QRYSLT('CMPIT2 *EQ ' || '"' || &CMP || '"' || ' +
+                      *AND BRNIT2 *EQ ' || '"' || &BRN || '"' || ' +
+                      *AND DCDIT2 *EQ ' || '"' || '222' || '"') +
+                      KEYFLD(*FILE)
+                      CALL     ICR113
+                      MONMSG   MSGID(CPF0000)
+                      CLOF    OPNID(IT212051)
+                      DLTOVR  FILE(IT212051)
+                      ENDDO
+          ENDDO
+  EXIT:     ENDPGM

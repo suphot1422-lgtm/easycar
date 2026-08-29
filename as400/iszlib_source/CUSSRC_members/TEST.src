@@ -1,0 +1,45 @@
+     H                                                                    TEST
+     FBIKAM2  IP  E           K        DISK
+     FBIKAM1  UF  E           K        DISK
+     I            DS
+     I                                        1   60RDTAM2
+     I                                        1   20RDTYY
+     I                                        3   60RDTMD
+     I            DS
+     I                                        1  30 RDNAM2
+     I                                        1   6 RDN1
+     I                                        7   8 RDN2
+     C*
+     C           RDTYY     IFLE 15                         <------+
+     C           RDN2      IFEQ '/1'                       <----+ |
+     C           RDN2      OREQ '/5'                            | |
+     C           RDN2      OREQ '/6'                            | |
+     C           RDN2      OREQ '/7'                            | |
+     C           RDN2      OREQ '/8'                            | |
+     C           RDN2      OREQ '/9'                            | |
+     C           KAM1      KLIST                                | |
+     C                     KFLD           KYARA1  20            | |
+     C                     KFLD           KCMPA1  2             | |
+     C                     KFLD           KBRNA1  2             | |
+     C                     KFLD           KDCDA1  3             | |
+     C                     KFLD           KORDA1 30             | |
+     C                     KFLD           KSEQA1  30            | |
+     C                     MOVELRDTAM2    KYARA1                | |
+     C                     MOVE CMPAM2    KCMPA1                | |
+     C                     MOVE BRNAM2    KBRNA1                | |
+     C                     MOVEL'115'     KDCDA1                | |
+     C                     MOVEL*BLANKS   KORDA1                | |
+     C                     MOVELRDNAM2    KORDA1                | |
+     C                     Z-ADD*ZEROS    KSEQA1                | |
+     C           KAM1      CHAINRAM1                 52         | |
+     C           *IN52     IFEQ '0'                        <--+ | |
+     C*          BALAM1    ANDLT*ZEROS                        | | |
+     C                     MOVEL'P'       PRCAM1              | | |
+     C                     Z-ADDACYAM2    ACYAM1              | | |
+     C                     Z-ADDAMTAM2    AMTAM1              | | |
+     C                     Z-ADD*ZEROS    BCYAM1              | | |
+     C                     Z-ADD*ZEROS    BALAM1              | | |
+     C                     UPDATRAM1                          | | |
+     C                     END                             <--+ | |
+     C                     END                             <----+ |
+     C                     END                             <------+

@@ -1,0 +1,218 @@
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'Gas    '
+     A                                    14'- Glr513'
+     A            ENMORG        35A       84
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    74'Listing Detail Asset Depreciation +
+     A                                       Status By Type - 1 (Net)'
+     A                                   178'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    87'A s   D a t e '
+     A            FDMY#          6  0    103EDTCDE(Y)
+     A                                   178'Time'
+     A                                   191TIME
+     A          R HDG4                      SPACEB(1)
+     A                                     1'Company Code'
+     A            CMPAS1    R             16
+     A            TNMORG        40A       20
+     A                                    61'Branch Code'
+     A            BRNAS1    R             74
+     A            BRNTNM        40A       78
+     A          R HDG5                      SPACEB(1)
+     A                                     1'Asset Type'
+     A            ASBAS1    R             16
+     A            TNMCDE    R             20
+     A                                    51'Account Code'
+     A            ACCODE        10A       66
+     A            TNMAC1        40A       78
+     A          R HDG6                      SPACEB(2)
+     A                                     1'+-------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'-----------------+  '
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|  Seq.  |            | Received '
+     A                                    34'|  Serial   |'
+     A                                    87'|  Vend.'
+     A                                    97'|      Cost     |    '
+     A                                   118'| B/f Acumulate |   B/f Asset'
+     A                                   150'| Curent Period | B/L Acumulate'
+     A                                   182'|   B/L Asset   |'
+     A          R HDG8                      SPACEB(1)
+     A                                     1'|   No.  | Section    |   Date   '
+     A                                    34'|    No.    |            Narration'
+     A                                    87'|  Code'
+     A                                    97'|      Amount   | %  '
+     A                                   118'|   Depreciate  |     Value '
+     A                                   150'|   Depreciate  |  Depreciate  '
+     A                                   182'|     Value     |'
+     A          R HDG9                      SPACEB(1)
+     A                                     1'+--------+------------+----------+'
+     A                                    35'-----------+----------------'
+     A                                    63'------------------------'
+     A                                    87'+---------+---------------+----'
+     A                                   118'+---------------+---------------+'
+     A                                   151'---------------'
+     A                                   166'+---------------+---------------+'
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R DTL2                      SPACEB(0)
+     A            WSEQ           5  0      3EDTWRD('  ,   ')
+     A            WTLOC          8A       12
+     A            SDTAS1    R             25EDTWRD('  /  /  ')
+     A            AS1SER         9A       36
+     A            AS1PD1        36A       48
+     A            AS1VNO         5A       90
+     A            CSTAS1    R             98EDTCDE(2)
+     A            WPC            3  0    114EDTCDE(Z)
+     A            TADP          11  2    119EDTCDE(2)
+     A            WBFAST        11  2    135EDTCDE(2)
+     A            WTAT          11  2    151EDTCDE(2)
+     A            WBLADP        11  2    167EDTCDE(2)
+     A            WBLAST        11  2    183EDTWRD('   ,   ,   .  -')
+     A          R TOT1                      SPACEB(1)
+     A                                     1'+--------+------------+----------+'
+     A                                    35'-----------+----------------'
+     A                                    63'------------------------'
+     A                                    87'+---------+---------------+----'
+     A                                   118'+---------------+---------------+'
+     A                                   151'---------------'
+     A                                   166'+---------------+---------------+'
+     A          R TOT2                      SPACEB(1)
+     A            DEPNUM         5  0     89EDTCDE(2)
+     A            DEPCST        11  2     98EDTCDE(2)
+     A            DEPBFD        11  2    119EDTCDE(2)
+     A            DEPBFA        11  2    135EDTCDE(2)
+     A            DEPTAT        11  2    151EDTCDE(2)
+     A            DEPBLD        11  2    167EDTCDE(2)
+     A            DEPBLA        11  2    183EDTWRD('   ,   ,   .  -')
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    48'** Total By Section'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R TOT3                      SPACEB(1)
+     A                                     1'+========+============+==========+'
+     A                                    35'===========+================'
+     A                                    63'========================'
+     A                                    87'+=========+===============+===='
+     A                                   118'+===============+===============+'
+     A                                   151'==============='
+     A                                   166'+===============+===============+'
+     A          R TOTA                      SPACEB(1)
+     A            CALTYP         3A       65
+     A            TYPNUM         5  0     89EDTCDE(2)
+     A            TYPCST        11  2     98EDTCDE(2)
+     A            TYPBFD        11  2    119EDTCDE(2)
+     A            TYPBFA        11  2    135EDTCDE(2)
+     A            TYPTAT        11  2    151EDTCDE(2)
+     A            TYPBLD        11  2    167EDTCDE(2)
+     A            TYPBLA        11  2    183EDTWRD('   ,   ,   .  -')
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    48'** Total By Cal.-'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R TOTB                      SPACEB(1)
+     A                                     1'+========+============+==========+'
+     A                                    35'===========+================'
+     A                                    63'========================'
+     A                                    87'+=========+===============+===='
+     A                                   118'+===============+===============+'
+     A                                   151'==============='
+     A                                   166'+===============+===============+'
+     A          R TOT4                      SPACEB(1)
+     A            TOTNUM         5  0     89EDTCDE(2)
+     A            TOTCST        11  2     98EDTCDE(2)
+     A            TOTBFD        11  2    119EDTCDE(2)
+     A            TOTBFA        11  2    135EDTCDE(2)
+     A            TOTTAT        11  2    151EDTCDE(2)
+     A            TOTBLD        11  2    167EDTCDE(2)
+     A            TOTBLA        11  2    183EDTWRD('   ,   ,   .  -')
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    48'** Total By Asset Type'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R TOT5                      SPACEB(1)
+     A                                     1'+========+============+==========+'
+     A                                    35'===========+================'
+     A                                    63'========================'
+     A                                    87'+=========+===============+===='
+     A                                   118'+===============+===============+'
+     A                                   151'==============='
+     A                                   166'+===============+===============+'
+     A          R TOT6                      SPACEB(1)
+     A            BRNNUM         5  0     89EDTCDE(2)
+     A            BRNCST        11  2     98EDTCDE(2)
+     A            BRNBFD        11  2    119EDTCDE(2)
+     A            BRNBFA        11  2    135EDTCDE(2)
+     A            BRNTAT        11  2    151EDTCDE(2)
+     A            BRNBLD        11  2    167EDTCDE(2)
+     A            BRNBLA        11  2    183EDTWRD('   ,   ,   .  -')
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    48'** Total By Branch'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R TOT7                      SPACEB(1)
+     A                                     1'+========+============+==========+'
+     A                                    35'===========+================'
+     A                                    63'========================'
+     A                                    87'+=========+===============+===='
+     A                                   118'+===============+===============+'
+     A                                   151'==============='
+     A                                   166'+===============+===============+'
+     A          R TOT8                      SPACEB(1)
+     A            CMPNUM         5  0     89EDTCDE(2)
+     A            CMPCST        11  2     98EDTCDE(2)
+     A            CMPBFD        11  2    119EDTCDE(2)
+     A            CMPBFA        11  2    135EDTCDE(2)
+     A            CMPTAT        11  2    151EDTCDE(2)
+     A            CMPBLD        11  2    167EDTCDE(2)
+     A            CMPBLA        11  2    183EDTWRD('   ,   ,   .  -')
+     A                                     1'|        |            |          '
+     A                                    34'|           |'
+     A                                    48'** Total By Company'
+     A                                    87'|'
+     A                                    97'|               |'
+     A                                   118'|               |               |'
+     A                                   166'|               |               |'
+     A          R TOT9                      SPACEB(1)
+     A                                     1'+========+============+==========+'
+     A                                    35'===========+================'
+     A                                    63'========================'
+     A                                    87'+=========+===============+===='
+     A                                   118'+===============+===============+'
+     A                                   151'==============='
+     A                                   166'+===============+===============+'
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** END OF REPORT'

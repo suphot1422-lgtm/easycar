@@ -1,0 +1,81 @@
+     H DFTNAME(GLP120)
+     F****************************************************************
+     F*       Program Tital  -  Transfer Stock On Hand To T/B Master *
+     F*       Written By     -  S. Chanswungvong                     *
+     F****************************************************************
+     FBIKIM501  IF   E           K DISK
+     FGSKPM401  IF   E           K DISK
+     FGSKTYY    UF A E           K DISK
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C     KIM501        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KPFX              6
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KACC              7
+     C     KPM401        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KLVL              3 0
+     C                   KFLD                    KFTC              1
+     C                   KFLD                    KFTN             14
+     C                   KFLD                    KTTC              1
+     C                   KFLD                    KTTN             14
+     C                   KFLD                    KACC              7
+     C*
+     C     KPM4          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KLVL              3 0
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C                   MOVEL     CMP#          KCMP
+     C                   Z-ADD     *ZEROS        KLVL
+     C                   MOVEL     ITM1#         KFTC
+     C                   MOVEL     ITM2#         KFTN
+     C                   MOVE      *BLANKS       KTTC
+     C                   MOVE      *BLANKS       KTTN
+     C                   MOVE      *BLANKS       KACC
+     C     KIM501        SETLL     RIM501                             88
+     C     *IN88         DOWEQ     '0'
+     C                   READ      RIM501                                 88
+     C     *IN88         IFEQ      '1'
+     C                   LEAVE
+     C                   ENDIF
+     C     CMP#          IFGT      CMP#
+     C                   SETON                                        88
+     C                   LEAVE
+     C                   ENDIF
+     C                   MOVE      *BLANKS       KITC
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     FTCIM5        KITC
+     C                   MOVEL     FTNIM5        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              MOVE      *BLANKS       TNMPM1
+     C*
+     C     ACP003        TAG
+     C                   GOTO      ACP003
+     C     EXT003        TAG
+     C                   ENDSR
+     C*                 +-----------------+
+     C*                 ฆ  Update GsmIM5  ฆ
+     C*                 +-----------------+
+     C     UPDIM5        BEGSR
+     C                   MOVE      *BLANKS       CMPIM5
+     C                   Z-ADD     *ZEROS        LVLIM5
+     C                   MOVEL     CMP#          KCMP
+     C                   Z-ADD     LVL#          KLVL
+     C     KIM5          CHAIN     RIM5                               51
+     C   51              CLEAR                   RIM5
+     C                   MOVE      STS#          STSIM5
+     C                   MOVEL     CMP#          CMPIM5
+     C                   Z-ADD     LVL#          LVLIM5
+     C                   MOVEL     FIT1#         FTCIM5
+     C                   MOVEL     FIT2#         FTNIM5
+     C                   MOVEL     TIT1#         TTCIM5
+     C                   MOVEL     TIT2#         TTNIM5
+     C                   MOVEL     AC1#          ACCIM5
+     C   51              WRITE     RIM5
+     C  N51              UPDATE    RIM5
+     C                   ENDSR

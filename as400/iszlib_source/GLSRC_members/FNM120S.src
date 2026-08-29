@@ -1,0 +1,276 @@
+     A*%%TS  SD  20021029  161838  SUPHOT      REL-V3R7M0  5716-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 17' Setup Acc.Codes Under Each Financ-
+     A                                      ial Rep.Line No. '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNM120'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  19961125  122326  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                  2  2' '
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Company Code'
+     A            CMP#           2A  B  9 40DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End of Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                  9 45'(Blank For Consolidate)'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  19961125  122326  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(21)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                      CF12(12 'Cancel')
+     A                                  3  2'Company Code'
+     A            CMP#           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        40A  O  3 18DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 26'Report Code'
+     A            REP#           2A  B  9 40DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 22 42'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 48'Return To Select New Option'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End of Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A          R SFL03                     SFL
+     A            OPT#           1A  B  7  3DSPATR(HI)
+     A            RLN@           3Y 0O  7  6DSPATR(HI)
+     A            TNM@          50A  O  7 10DSPATR(HI)
+     A            REF@           2Y 0O  7 61EDTCDE(Z)
+     A                                      DSPATR(HI)
+     A            VAL@           1A  O  7 64DSPATR(HI)
+     A            PRN@           1A  O  7 66DSPATR(HI)
+     A            UNL@           1A  O  7 68DSPATR(HI)
+     A            AMT@           1A  O  7 70DSPATR(HI)
+     A            FM1@           1A  O  7 72DSPATR(HI)
+     A            FM2@           1A  O  7 74DSPATR(HI)
+     A            RRN03          3S 0H
+     A          R CTL03                     SFLCTL(SFL03)
+     A*%%TS  SD  20021029  161838  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0013)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                      CF12(12 'Cancel')
+     A                                  3  2'Company Code'
+     A            CMP#           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        40A  O  3 18DSPATR(HI)
+     A                                  4  2'Report Code'
+     A            REP#           2A  O  4 15DSPATR(HI)
+     A            REPTNM        50A  O  4 18DSPATR(HI)
+     A                                  4 70'Layout'
+     A            LAY@           2A  O  4 77DSPATR(HI)
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  5  6'Rcp.'
+     A                                  5 60'Ref V P U A<Fmu>'
+     A                                  6  2'Opt Line                  Thai Des-
+     A                                      cription                Rep T L L T-
+     A                                       1 2     '
+     A                                      DSPATR(UL)
+     A          R SCRN03
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(4)
+     A  21                                  ALARM
+     A                                 20  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A            CFM            1A  I 23  2
+     A  40                                  DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A          R SFL04                     SFL
+     A            RRN04          3Y 0O  7  2DSPATR(HI)
+     A            RNO@           3Y 0O  7  6DSPATR(HI)
+     A            ACCST@        10A  O  7 10DSPATR(HI)
+     A            ACCEN@        10A  O  7 21DSPATR(HI)
+     A            ACT@           1A  O  7 32DSPATR(HI)
+     A            TOC@           1A  O  7 43DSPATR(HI)
+     A            VAL@           1A  O  7 52DSPATR(HI)
+     A            ORG@           8A  O  7 60DSPATR(HI)
+     A            ORGTNM        10A  O  7 69DSPATR(HI)
+     A            STS@           1A  O  7 80DSPATR(HI)
+     A          R CTL04                     SFLCTL(SFL04)
+     A*%%TS  SD  20021029  161838  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0060)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2  2'Company Code'
+     A            CMP#           2A  O  2 15DSPATR(HI)
+     A            CMPTNM        40A  O  2 18DSPATR(HI)
+     A                                  3  2'Report Code'
+     A            REP#           2A  O  3 15DSPATR(HI)
+     A            REPTNM        50A  O  3 18DSPATR(HI)
+     A                                  3 70'Layout'
+     A            LAY@           2A  O  3 77DSPATR(HI)
+     A                                  4  2'Report Line'
+     A            RLN@           3Y 0O  4 14DSPATR(HI)
+     A            RLNTNM        50A  O  4 18DSPATR(HI)
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  5  2'Rec'
+     A                                  5  6'Seq'
+     A                                  5 10'<--- Account Code --->'
+     A                                  5 43'To'
+     A                                  5 50'Value'
+     A                                  5 60'<- Organizations ->'
+     A                                  5 80'S'
+     A                                  6  2'No.        Start       End   Act. -
+     A                                           Coloum    Type       Code     -
+     A                                      Name     T'
+     A                                      DSPATR(UL)
+     A          R SCRN04
+     A*%%TS  SD  19961125  122709  QSECOFR     REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(04)
+     A  21                                  ALARM
+     A                                      CF01(01 'Execute Scrn02')
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A            RRN#           3Y 0B 20  2DSPATR(HI)
+     A            RNO#           3Y 0B 20  6DSPATR(HI)
+     A            ACCST#         7A  B 20 10
+     A  61                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACCEN#         7A  B 20 21
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ACT#           1A  B 20 32VALUES('A' 'S' 'M' 'D')
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 34'(A/S/M/D)'
+     A            TOC#           1A  B 20 44VALUES('1' '2')
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 46'(1/2)'
+     A            VAL#           1A  B 20 52VALUES('C' 'Y')
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 54'(C/Y)'
+     A            ORG#           8A  B 20 60DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ORG04@        10A  O 20 69DSPATR(HI)
+     A            STS#           1A  B 20 80DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 12'F1 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Maintain Report Line'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRN05
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A            ORG04@        10A  O 20 69DSPATR(HI)
+     A            STRTNM        35A  O 21  5
+     A            ENDTNM        35A  O 21 41
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            CFM            1A  B 23  2
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A          R CLR018
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(18)
+     A                                  7  2' '

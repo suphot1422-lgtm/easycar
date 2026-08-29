@@ -1,0 +1,132 @@
+     H DFTNAME(ICR270)
+     F*****************************************************************
+     F*       Program Name   -  ICR270                                *
+     F*       Modify  By     -  S. Chuenprasert.                      *
+     F*****************************************************************
+     FBIKIM751  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR270PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR270PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  STDT                   3      8
+     D  EDDT                   9     14
+     D  FRRD                  15     24
+     D  TPRD                  25     34
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     I*
+     IRIM7          01
+     I                                          CMPIM7        L2
+     I                                          ITNIM7        L1
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C                   KFLD                    KITN             20
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     *INL2         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM7        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C*                                                       |
+     C                   MOVE      STDT          FDMY
+     C                   MOVE      EDDT          TDMY
+     C*                                                       |
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C                   SETOFF                                       8182
+     C                   MOVE      *ALL'-'       UND
+     C                   MOVE      *ALL'='       UND1
+     C                   ENDIF
+     C*
+     C                   MOVEL     *BLANKS       PRD@
+     C                   MOVEL     ITNIM7        PRD@
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNIM7        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C  N51
+     CAN U1              MOVEL     TN1PM1        PRDTNM
+     C  N51
+     CAN U2              MOVEL     EN1PM1        PRDENM
+     C*
+     C                   MOVEL     COLIM7        COL@
+     C*
+     C                   MOVEL     SERIM7        SER@
+     C     SERIM7        CHAIN     RSTY                               51
+     C  N51              MOVEL     SNOSTY        ENG@
+     C*
+     C                   Z-ADD     AMTIM7        AMT@
+     C*
+     C                   Z-ADD     GD1IM7        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           GD1DT
+     C*
+     C                   Z-ADD     W00IM7        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           W00DT
+     C*
+     C                   Z-ADD     W01IM7        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           W01DT
+     C*
+     C                   Z-ADD     SALIM7        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           SALDT
+     C*
+     C     PRD@          IFNE      CHKPRD
+     C                   MOVEL     PRD@          CHKPRD           10
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   ELSE
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ENDIF
+     C                   ADD       1             QTY@
+     C                   ADD       1             TQTY@
+     C                   SETON                                        40
+     C*
+     C     EXTPGM        TAG
+     CL1                 MOVEL     PRD@          PRD1@
+     CL1 U1              WRITE     TOT11
+     CL1 U2              WRITE     TOT21
+     CL1                 Z-ADD     *ZEROS        QTY@
+     C*
+     CLR U1              WRITE     TOT12
+     CLR U2              WRITE     TOT22

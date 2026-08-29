@@ -1,0 +1,86 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR110'
+     A                                    48'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   102'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    47'Listing Daily Sales By Frame'
+     A                                   102'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    48'For Month Of'
+     A            YAR#           4  0     62EDTWRD('  /  ')
+     A                                    68'-'
+     A            TYAR#          4  0     70EDTWRD('  /  ')
+     A                                   102'Time'
+     A                                   113TIME
+     A                                      SPACEA(001)
+     A                                     1'Company      -'
+     A            CMPSM3    R             16
+     A            CMPENM        25   O    20
+     A                                    47'Branch'
+     A            BRNSM3    R             55
+     A            BRNENM        25   O    59
+     A                                    86'Department'
+     A            DEP#           2        97
+     A            DEPENM        28   O   101
+     A                                      SPACEA(001)
+     A*                                    1'Frame'
+     A                                    28'<--- Prod.Code --->'
+     A                                    67'<- Unit Name -> Ship'
+     A                                      SPACEA(001)
+     A                                     6'Frane No.'
+     A*                                   13'Name'
+     A                                    29'Cl Mat Color Size'
+     A                                    50'Product Name'
+     A                                    70'#1     #2'
+     A                                    83'Date'
+     A                                    92'Qty#1  Qty#2'
+     A                                   109'Sales Amt.'
+     A                                      SPACEA(001)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------'
+     A                                      SPACEA(001)
+     A          R EDTL
+     A            SERSM3    R        O     1
+     A*           SERENM         6   O    22
+     A            PRD@          18   O    29
+     A            PRDENM        18   O    48
+     A            UEQTY1         6   O    68
+     A            UEQTY2         6   O    75
+     A            SHPDTE         6  0O    82EDTWRD('  /  /  ')
+     A            QTY1           7  0O    90EDTWRD(' ,   ,   ')
+     A            QTY2           4  0O   100EDTWRD(' ,   ')
+     A            AMT           11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A          R EDTL1
+     A            PRD@          18   O    29
+     A            PRDENM        18   O    48
+     A            UEQTY1         6   O    68
+     A            UEQTY2         6   O    75
+     A            SHPDTE         6  0O    82EDTWRD('  /  /  ')
+     A            QTY1           7  0O    90EDTWRD(' ,   ,   ')
+     A            QTY2           4  0O   100EDTWRD(' ,   ')
+     A            AMT           11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A          R ETOT
+     A                                    58'Total By Frame'
+     A            SERCDE         8   O    74
+     A            GRAQT1         7  0O    90EDTWRD(' ,   ,   ')
+     A            GRAQT2         4  0O   100EDTWRD(' ,   ')
+     A            GRATOT        11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(001)
+     A          R EEND
+     A                                      SPACEA(002)
+     A                                     1'*** End Of Report'

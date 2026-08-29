@@ -193,6 +193,7 @@ export default function SSM230Page() {
       if (!docAmt.trim()) return
       const amt = parseFloat(docAmt.replace(/,/g, ""))
       if (isNaN(amt) || amt <= 0) return
+      setDocAmt(fmtAmt(amt))
       setDocBalance(amt)
       setFormStep("refno")
       setSeqCounter(1)
@@ -631,9 +632,15 @@ export default function SSM230Page() {
             )}
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
+            onBlur={() => {
+              if (docAmt.trim()) {
+                const val = parseFloat(docAmt.replace(/,/g, ""))
+                if (!isNaN(val)) setDocAmt(fmtAmt(val))
+              }
+            }}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "amount"}
-            placeholder="Amount"
+            placeholder="0.00"
           />
           <div />
 
@@ -687,8 +694,14 @@ export default function SSM230Page() {
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
+                onBlur={() => {
+                  if (adjAmt.trim()) {
+                    const val = parseFloat(adjAmt.replace(/,/g, ""))
+                    if (!isNaN(val)) setAdjAmt(fmtAmt(val))
+                  }
+                }}
                 onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                placeholder="Adjust Amount"
+                placeholder="0.00"
               />
               <div />
             </>

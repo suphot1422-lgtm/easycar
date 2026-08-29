@@ -1,0 +1,20 @@
+/**** ------------------------------------------------------  ***/
+/**** FNP320 : COPY YEARLY FIN.REP WORK FILE TO HISTORY FILE  ***/
+/***           BY ... SURAPONG                                ***/
+/**** ------------------------------------------------------  ***/
+  FNP320C:  PGM       PARM(&STS &OBJNAME) /*  FNP320 CL   */
+            DCLF      FILE(FNP320S)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&A)       TYPE(*CHAR) LEN(8)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+  PROCESS:  SNDRCVF   RCDFMT(FNP32001)
+            CHGVAR    &A ('TMM' *CAT &COMP *CAT &PFX# *CAT &YEAR)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+             CPYF       FROMFILE(GASJT/GSKTMM) TOFILE(GASJT/&A) +
+                          FROMMBR(GSKTMM) TOMBR(GSKTMM) +
+                          MBROPT(*ADD) CRTFILE(*YES)
+  EXIT2: ENDPGM

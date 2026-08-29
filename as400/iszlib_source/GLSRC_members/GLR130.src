@@ -1,0 +1,149 @@
+     H DFTNAME(GLR130)
+     FGSKAC152  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FGLR130PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR130PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  AC1ASG                 1      3
+     D  AGPASG                 1      1
+     D  LINE                   2      2
+     D  ASGASG                 3      3
+     D*
+     D  AC1ATP                 4      9
+     D  AGPATP                 4      4
+     D  LINE1                  5      5
+     D  ASGATP                 6      6
+     D  LINE2                  7      7
+     D  ATPATP                 8      9
+     D*
+     D  AC1ARN                10     19
+     D  AGPARN                10     10
+     D  LINE3                 11     11
+     D  ASGARN                12     12
+     D  LINE4                 13     13
+     D  ATPARN                14     15
+     D  LINE5                 16     16
+     D  ARNARN                17     19
+     I*
+     IRAC1          01
+     I                                          CMPAC1        L5
+     I                                          AGPAC1        L4
+     I                                          ASGAC1        L3
+     I                                          ATPAC1        L2
+     I                                          ARNAC1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L5
+     COR 70
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     CMPAC1        KCMP
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   END
+     C*
+     C                   SETOFF                                       70
+     C                   SETOFF                                       8182
+     C                   Z-ADD     08            CURLIN            2 0
+     C                   END
+     C**
+     C                   SETOFF                                       111213
+     C                   SETOFF                                       141516
+     C     ARNAC1        IFNE      *BLANKS
+     C     ACTAC1        COMP      'R'                                    11
+     C     ACTAC1        COMP      'S'                                    12
+     C     ACTAC1        COMP      'C'                                    13
+     C     ACTAC1        COMP      'U'                                    14
+     C     STTAC1        COMP      'B'                                    15
+     C     STTAC1        COMP      'P'                                    16
+     C                   END
+     C*
+     C   L4
+     CAN U1              WRITE     DTL1
+     C   L4
+     CAN U2              WRITE     DTL11
+     C*
+     C   L3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       AC1ASG
+     C                   MOVE      '-'           LINE
+     C                   MOVE      AGPAC1        AGPASG
+     C                   MOVE      ASGAC1        ASGASG
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL21
+     C                   END
+     C*
+     C   L2
+     CANNL3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       AC1ATP
+     C                   MOVE      AGPAC1        AGPATP
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      ASGAC1        ASGATP
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      ATPAC1        ATPATP
+     C   U1              WRITE     DTL3
+     C   U2              WRITE     DTL31
+     C                   END
+     C*
+     C   L1
+     CANNL2
+     CANNL3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       AC1ARN
+     C                   MOVE      AGPAC1        AGPARN
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      ASGAC1        ASGARN
+     C                   MOVE      '-'           LINE4
+     C                   MOVE      ATPAC1        ATPARN
+     C                   MOVE      '-'           LINE5
+     C                   MOVE      ARNAC1        ARNARN
+     C   U1              WRITE     DTL4
+     C   U2              WRITE     DTL41
+     C                   END
+     C*
+     C   U1              WRITE     DTL5
+     C   U2              WRITE     DTL51
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      60
+     C   U1              WRITE     TOT1
+     C   U2              WRITE     TOT11
+     C                   SETON                                        70
+     C                   END
+     C**
+     CLR U1              WRITE     TOT1
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOT11
+     CLR U2              WRITE     TOTLR1

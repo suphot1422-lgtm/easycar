@@ -1,0 +1,163 @@
+  MRR220C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(MRR220S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(8)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(8)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(4)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(8)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(8)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(4)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+            CHGVAR    VAR(&CMP#)    VALUE('99')
+  BEGIN:    CHKOBJ    OBJ(MRR220)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('MRR220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(MRR22001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  4))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  4))
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA DTAARA(*LDA (1   2)) VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (3   4)) VALUE(&BRN#)
+            CHGDTAARA DTAARA(*LDA (5  12)) VALUE(&STDT)
+            CHGDTAARA DTAARA(*LDA (13 20)) VALUE(&EDDT)
+            CHGDTAARA DTAARA(*LDA (21 21)) VALUE(&SELECT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  /*  */
+            IF        ((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(LBPINAC5)  SHARE(*YES)
+                      OPNQRYF FILE((LBPINAC5)) OPTION(*ALL) QRYSLT('B1RCDT +
+                          *GE ' || &SDA# || ' *AND B1RCDT *LE ' || +
+                          &EDA# || ' *AND B1CB09 *EQ ' || '"' || +
+                          &BRN# || '"' ) +
+                          KEYFLD(*FILE)
+                      CALL      MRR220
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(LBPINAC5)
+                      DLTOVR    FILE(LBPINAC5)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(LBPINAC5) SHARE(*YES)
+                      OPNQRYF   FILE((LBPINAC5)) OPTION(*INP) QRYSLT('B1RCDT +
+                          *GE ' || &SDA# || ' *AND B1RCDT *LE ' || +
+                          &EDA#)  KEYFLD(*FILE)
+                      CALL      MRR220
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(LBPINAC5)
+                      DLTOVR    FILE(LBPINAC5)
+            GOTO      EXIT
+            ENDDO
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF   FILE(LBPINAC5)  SHARE(*YES)
+                      OPNQRYF FILE((LBPINAC5)) OPTION(*ALL) QRYSLT('B1RCDT +
+                          *GE ' || &SDA# || ' *AND B1RCDT *LE ' || +
+                          &EDA# || ' *AND B1DEPT *EQ ' || '"' || +
+                          &CMP# || '"' ) +
+                          KEYFLD(*FILE)
+                      CALL      MRR220
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(LBPINAC5)
+                      DLTOVR    FILE(LBPINAC5)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(LBPINAC5) SHARE(*YES)
+                      OPNQRYF FILE((LBPINAC5)) OPTION(*ALL) QRYSLT('B1RCDT +
+                          *GE ' || &SDA# || ' *AND B1RCDT *LE ' || +
+                          &EDA# || ' *AND B1DEPT *EQ ' || '"' || +
+                          &CMP# || '"' || +
+                          ' *AND B1CB09 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                CALL     MRR220
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(LBPINAC5)
+                DLTOVR   FILE(LBPINAC5)
+            ENDDO
+  /*  */
+            IF        ((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF   FILE(ASDGREP5)  SHARE(*YES)
+                      OPNQRYF FILE((ASDGREP5)) OPTION(*ALL) QRYSLT('DGINDT +
+                          *GE ' || &SDA# || ' *AND DGINDT *LE ' || +
+                          &EDA# || ' *AND DGC8CD *EQ ' || '"' || +
+                          &BRN# || '"' ) +
+                          KEYFLD(*FILE)
+                      CALL      MRR221
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(ASDGREP5)
+                      DLTOVR    FILE(LASDGREP)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(ASDGREP5) SHARE(*YES)
+                      OPNQRYF   FILE((ASDGREP5)) OPTION(*INP) QRYSLT('DGINDT +
+                          *GE ' || &SDA# || ' *AND DGINDT *LE ' || +
+                          &EDA#)  KEYFLD(*FILE)
+                      CALL      MRR221
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(ASDGREP5)
+                      DLTOVR    FILE(ASDGREP5)
+            GOTO      EXIT
+            ENDDO
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF   FILE(ASDGREP5)  SHARE(*YES)
+                      OPNQRYF FILE((ASDGREP5)) OPTION(*ALL) QRYSLT('DGINDT +
+                          *GE ' || &SDA# || ' *AND DGINDT *LE ' || +
+                          &EDA# || ' *AND DGDYCD *EQ ' || '"' || +
+                          &CMP# || '"' ) +
+                          KEYFLD(*FILE)
+                      CALL      MRR221
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(ASDGREP5)
+                      DLTOVR    FILE(ASDGREP5)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(ASDGREP5) SHARE(*YES)
+                      OPNQRYF FILE((ASDGREP5)) OPTION(*ALL) QRYSLT('DGINDT +
+                          *GE ' || &SDA# || ' *AND DGINDT *LE ' || +
+                          &EDA# || ' *AND DGDYCD *EQ ' || '"' || +
+                          &CMP# || '"' || +
+                          ' *AND DGC8CD *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                CALL     MRR221
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(ASDGREP5)
+                DLTOVR   FILE(ASDGREP5)
+            ENDDO
+  /*  */
+  EXIT:     ENDPGM

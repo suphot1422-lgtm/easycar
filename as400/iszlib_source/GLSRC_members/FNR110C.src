@@ -1,0 +1,30 @@
+  FNR110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNR110S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(FNR110)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNR110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL FNR110
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT *NE ' ') THEN(DO)
+                      OVRDBF   FILE(GSKR1251) SHARE(*YES)
+  OPNQRYF  FILE(GSKR1251) QRYSLT('REPR12 *EQ ' *CAT '"' *CAT &SELECT *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR110
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKR1251)
+                      ENDDO
+  EXIT:     ENDPGM

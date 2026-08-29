@@ -1,0 +1,17 @@
+  ICQ110C:  PGM       PARM(&STS &OBJNAME) /*  ICQ110 CL   */
+            DCLF      FILE(ICQ111S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            CHGVAR    VAR(&NOW#)  VALUE('Y')
+  BEGIN:    CHKOBJ    OBJ(ICQ110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICQ110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICQ110)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

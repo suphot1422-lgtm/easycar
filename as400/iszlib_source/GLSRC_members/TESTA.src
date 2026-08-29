@@ -1,0 +1,143 @@
+     H                                                                    TESTA
+     FBIKAS1  IP  E           K        DISK
+     E                    AS1        12 11 2
+     I*
+     IRAS1        01
+     I                                              CMPAS1L5
+     I                                              BRNAS1L4
+     I                                              ASBAS1L3
+     I                                              ASTAS1L2
+     I                                              SERAS1L1
+     I            DS
+     I                                        1 132 AS1
+     I                                        1  112A01AS1
+     I                                       12  222A02AS1
+     I                                       23  332A03AS1
+     I                                       34  442A04AS1
+     I                                       45  552A05AS1
+     I                                       56  662A06AS1
+     I                                       67  772A07AS1
+     I                                       78  882A08AS1
+     I                                       89  992A09AS1
+     I                                      100 1102A10AS1
+     I                                      111 1212A11AS1
+     I                                      122 1322A12AS1
+     I            DS
+     I                                        1   60ENDAS1
+     I                                        1   20EYY
+     I                                        3   40EMM
+     I                                        5   60EDD
+     C*
+     C           STSAS1    IFEQ 'A'                        <---+
+     C           EMM       COMP 01                       11    |
+     C           EMM       COMP 02                       12    |
+     C           EMM       COMP 03                       13    |
+     C           EMM       COMP 04                       14    |
+     C           EMM       COMP 05                       15    |
+     C           EMM       COMP 06                       16    |
+     C           EMM       COMP 07                       17    |
+     C           EMM       COMP 08                       18    |
+     C           EMM       COMP 09                       19    |
+     C           EMM       COMP 10                       20    |
+     C           EMM       COMP 11                       21    |
+     C           EMM       COMP 12                       22    |
+     C           *IN11     IFEQ '1'                        <-+ |
+     C           A02AS1    COMP *ZEROS               3131    | |
+     C  N31      A03AS1    COMP *ZEROS               3131    | |
+     C  N31      A04AS1    COMP *ZEROS               3131    | |
+     C  N31      A05AS1    COMP *ZEROS               3131    | |
+     C  N31      A06AS1    COMP *ZEROS               3131    | |
+     C  N31      A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN12     IFEQ '1'                        <-+ |
+     C           A03AS1    COMP *ZEROS               3131    | |
+     C  N31      A04AS1    COMP *ZEROS               3131    | |
+     C  N31      A05AS1    COMP *ZEROS               3131    | |
+     C  N31      A06AS1    COMP *ZEROS               3131    | |
+     C  N31      A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN13     IFEQ '1'                        <-+ |
+     C           A04AS1    COMP *ZEROS               3131    | |
+     C  N31      A05AS1    COMP *ZEROS               3131    | |
+     C  N31      A06AS1    COMP *ZEROS               3131    | |
+     C  N31      A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN14     IFEQ '1'                        <-+ |
+     C           A05AS1    COMP *ZEROS               3131    | |
+     C  N31      A06AS1    COMP *ZEROS               3131    | |
+     C  N31      A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN15     IFEQ '1'                        <-+ |
+     C           A06AS1    COMP *ZEROS               3131    | |
+     C  N31      A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN16     IFEQ '1'                        <-+ |
+     C           A07AS1    COMP *ZEROS               3131    | |
+     C  N31      A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN17     IFEQ '1'                        <-+ |
+     C           A08AS1    COMP *ZEROS               3131    | |
+     C  N31      A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN18     IFEQ '1'                        <-+ |
+     C           A09AS1    COMP *ZEROS               3131    | |
+     C  N31      A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN19     IFEQ '1'                        <-+ |
+     C           A10AS1    COMP *ZEROS               3131    | |
+     C  N31      A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN20     IFEQ '1'                        <-+ |
+     C           A11AS1    COMP *ZEROS               3131    | |
+     C  N31      A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C           *IN21     IFEQ '1'                        <-+ |
+     C           A12AS1    COMP *ZEROS               3131    | |
+     C   31      BARAS1    DSPLY                             | |
+     C                     END                             <-+ |
+     C                     END                             <---+

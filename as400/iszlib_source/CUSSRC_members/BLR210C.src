@@ -1,0 +1,253 @@
+  BLR210C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(BLR210S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('BLR210    ')
+            DCL       VAR(&FRMODT)  TYPE(*CHAR) LEN(4)
+            DCL       VAR(&TOODT)   TYPE(*CHAR) LEN(4)
+            DCL       VAR(&FDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SORTBY)  VALUE(' ')
+            CHGVAR    VAR(&PRTBAL)  VALUE('N')
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  BEGIN:    CHKOBJ    OBJ(BLR210)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR210   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(BLR211)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR211   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(BLR212)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR212   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(BLR21001)
+            CHGVAR    VAR(&STD#) VALUE('01')
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FRMODT 1  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FRMODT 3  2))
+            CHGVAR    VAR(&EDD#) VALUE('99')
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TOODT  1  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TOODT  3  2))
+            CHGVAR    &FDMY# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &TDMY# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   3))    VALUE(&SORTBY)
+  /*        CHGDTAARA  DTAARA(*LDA (4   4))    VALUE(&ITC#)     */
+            CHGDTAARA  DTAARA(*LDA (5   8))    VALUE(&FRMODT)
+            CHGDTAARA  DTAARA(*LDA (9  12))    VALUE(&TOODT)
+            CHGDTAARA  DTAARA(*LDA (13 13))    VALUE(&PRTBAL)
+/*          CHGDTAARA  DTAARA(*LDA (14 15))    VALUE(&YAR#)          */
+            CHGDTAARA  DTAARA(*LDA (16 17))    VALUE(&BRN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+             CHGVAR     VAR(&IN61) VALUE('0')
+             CHGVAR     VAR(&IN62) VALUE('0')
+            IF        (&FRMODT *EQ ' ')  DO
+             CHGVAR     VAR(&IN61) VALUE('1')
+             GOTO       CMDLBL(PROCESS)
+            ENDDO
+            IF        (&TOODT *EQ ' ')  DO
+             CHGVAR     VAR(&IN62) VALUE('1')
+             GOTO       CMDLBL(PROCESS)
+            ENDDO
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+ /*  */
+                      IF   COND((&SORTBY = '1') *OR (&SORTBY = ' ')) THEN(DO)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM158) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM158)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          BRNOM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM158)
+                      DLTOVR    FILE(BIKOM158)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM158) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM158)) OPTION(*ALL) +
+                          QRYSLT('(''ODTOM1 *GE '' || &FDMY# || '' +
+                          *AND ODTOM1 *LE '' || &TDMY# || '')') +
+                          KEYFLD(*FILE)
+                      CALL      BLR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM158)
+                      DLTOVR    FILE(BIKOM158)
+            GOTO      EXIT
+            ENDDO
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM158) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM158)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM158)
+                      DLTOVR    FILE(BIKOM158)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM158) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM158)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNOM1 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CALL      BLR210
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM158)
+                      DLTOVR    FILE(BIKOM158)
+                      ENDDO
+ /*  */
+                      IF   COND((&SORTBY = '2') *OR (&SORTBY = ' ')) THEN(DO)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM162) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM162)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          BRNOM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR211
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM162)
+                      DLTOVR    FILE(BIKOM162)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM162) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM162)) OPTION(*ALL) +
+                          QRYSLT('(''ODTOM1 *GE '' || &FDMY# || '' +
+                          *AND ODTOM1 *LE '' || &TDMY# || '')') +
+                          KEYFLD(*FILE)
+                      CALL      BLR211
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM162)
+                      DLTOVR    FILE(BIKOM162)
+            GOTO      EXIT
+            ENDDO
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM162) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM162)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR211
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM162)
+                      DLTOVR    FILE(BIKOM162)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM162) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM162)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNOM1 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CALL      BLR211
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM162)
+                      DLTOVR    FILE(BIKOM162)
+                      ENDDO
+ /*  */
+                      IF   COND((&SORTBY = '3') *OR (&SORTBY = ' ')) THEN(DO)
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM160) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM160)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          BRNOM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR212
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM160)
+                      DLTOVR    FILE(BIKOM160)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM160) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM160)) OPTION(*ALL) +
+                          QRYSLT('(''ODTOM1 *GE '' || &FDMY# || '' +
+                          *AND ODTOM1 *LE '' || &TDMY# || '')') +
+                          KEYFLD(*FILE)
+                      CALL      BLR212
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM160)
+                      DLTOVR    FILE(BIKOM160)
+            GOTO      EXIT
+            ENDDO
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM160) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM160)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      BLR212
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM160)
+                      DLTOVR    FILE(BIKOM160)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM160) SHARE(*YES)
+                      OPNQRYF FILE((BIKOM160)) OPTION(*ALL) QRYSLT('ODTOM1 +
+                          *GE ' || &FDMY# +
+                          || ' *AND ODTOM1 *LE ' || &TDMY# || ' *AND +
+                          CMPOM1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNOM1 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+                      CALL      BLR212
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKOM160)
+                      DLTOVR    FILE(BIKOM160)
+                      ENDDO
+  EXIT:     ENDPGM

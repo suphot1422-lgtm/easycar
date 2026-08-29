@@ -1,0 +1,84 @@
+     H            Y                                                       TEST90
+     F****************************************************************
+     F*       PROGRAM NAME   -  CRM230                               *
+     F*       WRITTEN BY     -  W. PHATTHARA                         *
+     F****************************************************************
+     FBIKOM588IP  E           K        DISK
+     FBIKSV1  UF  E           K        DISK                      A
+     C**********
+     C* MAIN   *
+     C**********
+     C           KSV1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KCNO@   7
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRNO@  15
+     C                     KFLD           KSEQ@   30
+     C*
+     C           YAROM5    IFEQ 05                         <----+
+     C           CMPOM5    ANDEQ'99'                            |
+     C           BRNOM5    ANDEQ'02'                            |
+     C           APNOM5    ANDEQ020056                          |
+     C                     Z-ADDYAROM5    KYAR@                 |
+     C                     MOVELCMPOM5    KCMP@                 |
+     C                     MOVELBRNOM5    KBRN@                 |
+     C                     MOVELCNOOM5    KCNO@                 |
+     C                     MOVEL'115'     KDCD@                 |
+     C                     MOVEL*BLANKS   KRNO@                 |
+     C                     MOVELAPNOM5    KRNO@                 |
+     C                     Z-ADD1         KSEQ@                 |
+     C           KSV1      CHAINRSV1                 5151       |
+     C                     MOVEL'A'       STSSV1                |
+     C                     Z-ADDYAROM5    YARSV1                |
+     C                     MOVELCMPOM5    CMPSV1                |
+     C                     MOVELBRNOM5    BRNSV1                |
+     C                     MOVELDEPOM5    DEPSV1                |
+     C                     MOVEL'115'     RCDSV1                |
+     C                     MOVEL*BLANKS   RNOSV1                |
+     C                     MOVELAPNOM5    RNOSV1                |
+     C                     Z-ADD1         RSQSV1                |
+     C                     Z-ADDAPDOM5    RDVSV1                |
+     C                     MOVELSEROM5    SERSV1                |
+     C                     MOVELCNOOM5    CNOSV1                |
+     C                     MOVEL*BLANKS   REGSV1                |
+     C                     MOVEL*BLANKS   ARESV1                |
+     C                     MOVEL*BLANKS   SUBSV1                |
+     C                     MOVEL*BLANKS   AMPSV1                |
+     C                     MOVEL*BLANKS   CTPSV1                |
+     C                     MOVEL*BLANKS   CPSSV1                |
+     C                     Z-ADD*ZEROS    SDTSV1                |
+     C                     Z-ADD*ZEROS    CRTSV1                |
+     C                     MOVEL'C'       TTPSV1                |
+     C                     MOVEL'102'     RDCSV1                |
+     C                     MOVELORDOM5    RDNSV1                |
+     C                     Z-ADDODTOM5    RDTSV1                |
+     C                     Z-ADD3         RSESV1                |
+     C                     Z-ADDAPDOM5    DDTSV1                |
+     C                     MOVELBRNOM5    SBNSV1                |
+     C                     MOVEL'BHT'     CYTSV1                |
+     C                     Z-ADD1         CYRSV1                |
+     C                     MOVELCNOOM5    SHPSV1                |
+     C                     Z-ADDNETOM5    AC1SV1                |
+     C                     Z-ADD*ZEROS    AC2SV1                |
+     C           NETOM5    MULT 1         AT1SV1                |
+     C                     Z-ADD*ZEROS    AT2SV1                |
+     C                     MOVEL'Y'       VATSV1                |
+     C                     MOVEL'5'       VTESV1                |
+     C                     Z-ADD*ZEROS    VPCSV1                |
+     C           VATSV1    IFEQ 'Y'                        <-+  |
+     C                     Z-ADD7         VPCSV1             |  |
+     C                     ENDIF                           <-+  |
+     C                     MOVE 'N'       VUPSV1                |
+     C                     MOVE 'N'       PRTSV1                |
+     C                     Z-ADDTAXOM5    VAMSV1                |
+     C                     MOVELPRDOM5    PRDSV1                |
+     C                     MOVEL*BLANKS   AGPSV1                |
+     C                     MOVEL*BLANKS   ASGSV1                |
+     C                     MOVEL*BLANKS   ATPSV1                |
+     C                     MOVEL*BLANKS   ARNSV1                |
+     C                     MOVELNT1OM5    TNMSV1                |
+     C   51                WRITERSV1                            |
+     C  N51                UPDATRSV1                            |
+     C                     END                             <----+

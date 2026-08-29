@@ -1,0 +1,37 @@
+  PUR120C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PUR120S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&SELECT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(PUR120)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PUR120   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PUR12001)
+            CHGDTAARA  DTAARA(*LDA (1  2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3  4))    VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5 10))    VALUE(&DOD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      CALL      PUR120
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      CALL      PUR120
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      CALL      PUR120
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

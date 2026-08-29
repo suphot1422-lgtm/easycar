@@ -1,0 +1,168 @@
+     H DFTNAME(PRR210)
+     FPRKET101  IP   E           K DISK
+     FPRKEM201  IF   E           K DISK
+     FPRKEMP01  IF   E           K DISK
+     FPRKFML01  IF   E           K DISK
+     FPRKCDE    IF   E           K DISK
+     FPRR210P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  FML                    1      3
+     I**
+     IRET1          01
+     I                                          EMPNO         L1
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C*
+     C     KDEMP         KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KDAY              2 0
+     C                   KFLD                    KFINCD            3
+     C*
+     C     KMEMP         KLIST
+     C                   KFLD                    KEMPNO            6 0
+     C*
+     C     KCDE          KLIST
+     C                   KFLD                    KCDEID            3
+     C                   KFLD                    KCDENO            5
+     C                   KFLD                    KSEQNO            2 0
+     C*
+     C     KFML          KLIST
+     C                   KFLD                    KFMLCD            3
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C*
+     C                   Z-ADD     EMPNO         KEMPNO
+     C     KMEMP         CHAIN     REMP                               5151
+     C                   MOVEL     *BLANKS       EMPNM$
+     C                   MOVEL     *BLANKS       WFMLCD            3
+     C                   Z-ADD     *ZEROS        WPAYPD            2 0
+     C  N51              MOVEL     EMPTNM        EMPNM$
+     C  N51              MOVEL     FMLCDE        WFMLCD
+     C  N51              Z-ADD     PAYPRD        WPAYPD
+     C*
+     C     WFMLCD        IFEQ      FML
+     C  N71
+     COR 81'1'           IFEQ      '1'
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     HDG05
+     C                   WRITE     HDG06
+     C                   WRITE     HDG07
+     C                   SETON                                        71
+     C                   SETOFF                                       81
+     C                   END
+     C**
+     C                   Z-ADD     EMPNO         WEMPNO            6 0
+     C                   MOVEL     FINCDE        WFINCD            3
+     C                   Z-ADD     EMPNO         EMPNO$
+     C   L1              ADD       1             WNUM              7 0
+     C   L1              Z-ADD     WNUM          NUM$
+     C  NL1              Z-ADD     *ZEROS        EMPNO$
+     C  NL1              Z-ADD     *ZEROS        NUM$
+     C                   MOVEL     FINCDE        FINCD$
+     C                   MOVEL     OPTION        OPT$
+     C                   MOVEL     'FIN'         KCDEID
+     C                   MOVEL     FINCDE        KCDENO
+     C                   Z-ADD     *ZEROS        KSEQNO
+     C     KCDE          CHAIN     RCDE                               5151
+     C                   MOVEL     *BLANKS       FINNM$
+     C  N51              MOVEL     TNMCDE        FINNM$
+     C                   Z-ADD     AMOUNT        AMT$
+     C                   ADD       AMOUNT        WGRNAT
+     C                   MOVEL     ACCFAG        FAG$
+     C                   MOVEL     TAXFAG        TAX$
+     C*
+     C  NL1              MOVEL     *BLANKS       EMPNM$
+     C*
+     C                   EXSR      RDEFML
+     C                   EXSR      CALHRS
+     C                   Z-ADD     WTOTHR        TOT$
+     C                   ADD       WTOTHR        WGRNHR
+     C*
+     C                   WRITE     DTL01
+     C                   END
+     CL1   WGRNAT        IFNE      *ZERO
+     CL1                 Z-ADD     WGRNHR        GOT$
+     CL1                 Z-ADD     WGRNAT        GAMT$
+     CL1                 WRITE     DTL02
+     CL1                 END
+     CL1                 Z-ADD     *ZEROS        WGRNHR            7 0
+     CL1                 Z-ADD     *ZEROS        WGRNAT           11 2
+     CLR                 WRITE     TOTLR
+     C*
+     C**********
+     C* RDEFML
+     C**********
+     C     RDEFML        BEGSR
+     C                   Z-ADD     *ZEROS        WPRIOD            2 0
+     C                   Z-ADD     *ZEROS        WTMEPD            2 0
+     C                   MOVEL     WFMLCD        KFMLCD
+     C                   Z-ADD     *ZEROS        KPRIOD
+     C                   Z-ADD     *ZEROS        KTMEPD
+     C     KFML          SETLL     RFML
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RFML                                   70
+     C  N70FMLCDE        COMP      WFMLCD                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C                   Z-ADD     PERIOD        WPRIOD
+     C                   Z-ADD     TMEPRD        WTMEPD
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C     WTMEPD        IFLT      WPAYPD
+     C                   ADD       1             WTMEPD
+     C                   ELSE
+     C                   Z-ADD     1             WTMEPD
+     C                   ADD       1             WPRIOD
+     C                   END
+     C*
+     C     WPAYPD        IFLT      1
+     C                   Z-ADD     *ZEROS        WTMEPD
+     C                   END
+     C*
+     C     WPRIOD        IFGT      12
+     C                   Z-ADD     *ZEROS        WPRIOD
+     C                   Z-ADD     *ZEROS        WTMEPD
+     C                   END
+     C*
+     C                   ENDSR
+     C**********
+     C* CALHRS
+     C**********
+     C     CALHRS        BEGSR
+     C                   Z-ADD     *ZEROS        WTOTHR            7 0
+     C                   Z-ADD     WEMPNO        KEMPNO
+     C                   Z-ADD     WPRIOD        KPRIOD
+     C                   Z-ADD     WTMEPD        KTMEPD
+     C                   MOVEL     *ZEROS        KDAY
+     C                   MOVEL     WFINCD        KFINCD
+     C     KDEMP         SETLL     REM2
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      REM2                                   70
+     C  N70EMPNO         COMP      WEMPNO                             70  46
+     C  N70
+     CAN 46PERIOD        COMP      WPRIOD                             70  46
+     C  N70
+     CAN 46TMEPRD        COMP      WTMEPD                             70  46
+     C  N70
+     CAN 46FINCDE        COMP      WFINCD                                 46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C                   ADD       HOUR          WTOTHR
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C                   ENDSR

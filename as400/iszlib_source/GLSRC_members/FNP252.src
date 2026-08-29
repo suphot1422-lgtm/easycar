@@ -1,0 +1,129 @@
+     H DFTNAME(FNP252)
+     F*SKFM301IP  E           K        DISK
+     FGSKFM353  IP   E           K DISK
+     F                                     RENAME(RFM3:RFM31)
+     FGSKFM302  IF   E           K DISK
+     F                                     RENAME(RFM3:RFM32)
+     FGSKFM3    UF   E           K DISK
+     I*
+     IRFM31         01
+     I                                          ORGFM3        L2
+     I                                          RCDFM3        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      ORGFM3        FM3ORG            8
+     C                   MOVE      RCDFM3        FM3RCD            2
+     C*
+     C     KFM32         KLIST
+     C                   KFLD                    ORGFM3
+     C                   KFLD                    RCDFM3
+     C                   KFLD                    FM3RLN            3 0
+     C                   Z-ADD     0             FM3RLN
+     C     KFM32         SETLL     RFM32
+     C                   END
+     C***
+     C     FM3RLN        IFLE      RLNFM3
+     C                   Z-ADD     RLNFM3        FM3RNN            3 0
+     C                   Z-ADD     CATFM3        FM3CAT           12 2
+     C                   Z-ADD     CBGFM3        FM3CBG            9 0
+     C                   Z-ADD     YATFM3        FM3YAT           12 2
+     C                   Z-ADD     YBGFM3        FM3YBG            9 0
+     C*
+     C                   Z-ADD     0             FM31CA           12 2
+     C                   Z-ADD     0             FM31CB            9 0
+     C                   Z-ADD     0             FM31YA           12 2
+     C                   Z-ADD     0             FM31YB            9 0
+     C*
+     C                   SETOFF                                       70
+     C                   READ      RFM32                                  70
+     C   70              GOTO      END10
+     C     FM3ORG        COMP      ORGFM3                                 70
+     C   70FM3RCD        COMP      RCDFM3                                 70
+     C  N70              Z-ADD     0             FM3RLN
+     C  N70              GOTO      END10
+     C*
+     C                   Z-ADD     RLNFM3        FM3RLN
+     C*
+     C                   Z-ADD     CATFM3        FM31CA
+     C                   Z-ADD     CBGFM3        FM31CB
+     C                   Z-ADD     YATFM3        FM31YA
+     C                   Z-ADD     YBGFM3        FM31YB
+     C*
+     C                   Z-ADD     FM3RNN        RLNFM3
+     C                   Z-ADD     FM3CAT        CATFM3
+     C                   Z-ADD     FM3CBG        CBGFM3
+     C                   Z-ADD     FM3YAT        YATFM3
+     C                   Z-ADD     FM3YBG        YBGFM3
+     C     END10         TAG
+     C                   END
+     C***
+     C     FM31CA        COMP      0                                      51
+     C     CATFM3        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM31CA        FM3CPC            5 2
+     C   51              Z-ADD     0             FM3CPC
+     C*
+     C     FM3CPC        IFNE      0
+     C     CATFM3        COMP      0                                    53
+     C     FM3CPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM3CPC
+     C                   END
+     C*
+     C     FM31CB        COMP      0                                      51
+     C     CBGFM3        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM31CB        FM3CBP            5 2
+     C   51              Z-ADD     0             FM3CBP
+     C*
+     C     FM3CBP        IFNE      0
+     C     CBGFM3        COMP      0                                    53
+     C     FM3CBP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM3CBP
+     C                   END
+     C*
+     C     FM31YA        COMP      0                                      51
+     C     YATFM3        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM31YA        FM3YPC            5 2
+     C   51              Z-ADD     0             FM3YPC
+     C*
+     C     FM3YPC        IFNE      0
+     C     YATFM3        COMP      0                                    53
+     C     FM3YPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM3YPC
+     C                   END
+     C*
+     C     FM31YB        COMP      0                                      51
+     C     YBGFM3        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM31YB        FM3YBP            5 2
+     C   51              Z-ADD     0             FM3YBP
+     C*
+     C     FM3YBP        IFNE      0
+     C     YBGFM3        COMP      0                                    53
+     C     FM3YBP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM3YBP
+     C                   END
+     C***
+     C     KFM3          KLIST
+     C                   KFLD                    ORGFM3
+     C                   KFLD                    RCDFM3
+     C                   KFLD                    RLNFM3
+     C                   SETOFF                                       51
+     C     KFM3          CHAIN     RFM3                               51
+     C                   Z-ADD     FM3CPC        CPCFM3
+     C                   Z-ADD     FM3CBP        CBPFM3
+     C                   Z-ADD     FM3YPC        YPCFM3
+     C                   Z-ADD     FM3YBP        YBPFM3
+     C  N51              UPDATE    RFM3
+     C*

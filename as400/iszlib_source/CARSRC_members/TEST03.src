@@ -1,0 +1,127 @@
+     H            Y                                                       TEST03
+     FGSKGT1  UP  E           K        DISK
+     FGSKVM201IF  E           K        DISK
+     FGSKPM301IF  E           K        DISK
+     FBIKPT1  IF  E           K        DISK
+     I            DS
+     I                                        1   7 ACCVM2
+     I                                        1   1 AGPVM2
+     I                                        2   2 ASGVM2
+     I                                        3   4 ATPVM2
+     I                                        5   7 ARNVM2
+     I            DS
+     I                                        1   7 ACCPM3
+     I                                        1   1 AGPPM3
+     I                                        2   2 ASGPM3
+     I                                        3   4 ATPPM3
+     I                                        5   7 ARNPM3
+     I            DS
+     I                                        1   7 ACCGT1
+     I                                        1   1 AGPGT1
+     I                                        2   2 ASGGT1
+     I                                        3   4 ATPGT1
+     I                                        5   7 ARNGT1
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     I            DS
+     I                                        1   7 WACC3
+     I                                        1   1 WAGP3
+     I                                        2   2 WASG3
+     I                                        3   4 WATP3
+     I                                        5   7 WARN3
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C           KPM3      KLIST
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KLVL@   30
+     C*
+     C           KPT1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KDNO@   60
+     C                     KFLD           KSEQ@   30
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           DCDGT1    IFEQ '404'                      <--+
+     C           DCRGT1    ANDEQ'C'                           |
+     C*          AGPGT1    ANDEQ' '                           |
+     C*          ASGGT1    ANDEQ' '                           |
+     C*          ATPGT1    ANDEQ' '                           |
+     C*          ARNGT1    ANDEQ' '                           |
+     C                     Z-ADDYARGT1    KYAR@               |
+     C                     MOVE CMPGT1    KCMP@               |
+     C                     MOVE BRNGT1    KBRN@               |
+     C                     MOVE '614'     KDCD@               |
+     C                     Z-ADDDNOGT1    KDNO@               |
+     C                     Z-ADD1         KSEQ@               |
+     C           KPT1      CHAINRPT1                 5151     |
+     C           *IN51     IFEQ '0'                           |
+     C                     MOVELPRDPT1    WGTPRD 20           |
+     C                     MOVELVNOPT1    WGTVNO  5           |
+     C           DCRGT1    COMP 'D'                      11   |
+     C           DCRGT1    COMP 'C'                      22   |
+     C   11                EXSR SCHDR                         |
+     C   22                EXSR SCHCR                         |
+     C                     MOVELWACC3     ACCGT1              |
+     C                     ELSE                               |
+     C                     MOVEL*BLANKS   WGTPRD              |
+     C                     MOVEL*BLANKS   WGTVNO              |
+     C                     MOVEL*BLANKS   ACCGT1              |
+     C                     END                                |
+     C                     UPDATRGT1                          |
+     C                     END                             <--+
+     C**********
+     C* SCHDR  * Search Account Product Code
+     C**********
+     C           SCHDR     BEGSR
+     C                     MOVELCMPGT1    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRPM3
+     C                     SETOF                     080910
+     C           *IN08     DOWEQ'0'
+     C                     READ RPM3                     10
+     C  N10      WGTVNO    COMP FVNPM3               09  09
+     C  N10 09   WGTVNO    COMP TVNPM3                 0909
+     C  N10 09   WGTPRD    COMP FTNPM3               09  09
+     C  N10 09   WGTPRD    COMP TTNPM3                 0909
+     C  N10 09   '1'       IFEQ '1'
+     C                     MOVE AGPPM3    WAGP3
+     C                     MOVE ASGPM3    WASG3
+     C                     MOVE ATPPM3    WATP3
+     C                     MOVE ARNPM3    WARN3
+     C                     SETON                     08
+     C                     END
+     C   10                SETON                     08
+     C                     END
+     C                     ENDSR
+     C**********
+     C* SCHCR  * Search Account Product Code
+     C**********
+     C           SCHCR     BEGSR
+     C                     MOVE WGTVNO    OM3VNO  5
+     C                     MOVELCMPGT1    KCMP@
+     C                     Z-ADD*ZEROS    KLVL@
+     C           KPM3      SETLLRVM2
+     C                     SETOF                     32
+     C           *IN32     DOWEQ'0'
+     C                     READ RVM2                     70
+     C  N70      OM3VNO    COMP FVDVM2               46  46
+     C  N70 46   OM3VNO    COMP TVDVM2                 4646
+     C  N70 46   '1'       IFEQ '1'
+     C                     MOVE AGPVM2    WAGP3
+     C                     MOVE ASGVM2    WASG3
+     C                     MOVE ATPVM2    WATP3
+     C                     MOVE ARNVM2    WARN3
+     C                     SETON                     32
+     C                     END
+     C   70                SETON                     32
+     C                     END
+     C                     ENDSR

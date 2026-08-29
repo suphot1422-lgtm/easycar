@@ -1,0 +1,110 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Car.Sale     - CRR280'
+     A                                    74'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   156'Page'
+     A                                   171PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    65'Listing Advance Received -
+     A                                      After Approved Sales'
+     A                                   156'Proc.Date'
+     A                                   167DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    73
+     A                                      'As Date'
+     A            FDMY           6S 0     82
+     A                                      EDTWRD('  /  /  ')
+     A                                    91
+     A                                      '-'
+     A            TDMY           6S 0     93
+     A                                      EDTWRD('  /  /  ')
+     A                                   156'Time'
+     A                                   167TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM5    R        O    10
+     A            TNMCMP        30A  O    14
+     A                                    45'Branch'
+     A            BRNOM5    R             52
+     A            TNMBRN        30A  O    56
+     A                                   141
+     A                                      'Received Type'
+     A            RT4TYP         2       155
+     A            RT4NME        17       158
+     A                                      SPACEA(1)
+     A                                     1'<-- Invoice --->'
+     A                                    17'Customer'
+     A                                    86'<- Cust.Order ->'
+     A                                   103'Sales'
+     A                                   140'<- Reference -->'
+     A                                   156'<--- Received ---->'
+     A                                      SPACEA(1)
+     A                                     1'  No.    Date  '
+     A                                    19'Code'
+     A                                    36'Name'
+     A                                    62'I.D. No.'
+     A                                    75'Telephone'
+     A                                    89 'No.'
+     A                                    96'Date'
+     A                                   103'Code'
+     A                                   116'Salesman Name'
+     A                                   141'Receipt  Date'
+     A                                   156'Type'
+     A                                   165'Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------------------------'
+     A                                      SPACEA(1)
+     A          R TDTL
+     A            CINV#          6  0O     1
+     A            INVDMY         6  0O     8EDTWRD('  /  /  ')
+     A            CNO@           7A  O    17
+     A            CNOTNM        34A  O    25
+     A            IDCOD#        14A  O    60
+     A            TELE#         11A  O    75
+     A            CORD#          6  0O    87
+     A            SALDMY         6  0O    94EDTWRD('  /  /  ')
+     A            SMN#           6  0    103
+     A            SMNTNM        30A      110
+     A            REC#           6  0O   141
+     A            RECDMY         6  0O   148EDTWRD('  /  /  ')
+     A            TYP@           2A  O   157
+     A            AMT#          11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A          R TDTL1
+     A            AMT#          11  2O   160EDTWRD('   ,   ,   .  -')
+     A                                      SPACEA(1)
+     A          R TTOTL
+     A                                   159'----------------'
+     A                                      SPACEA(001)
+     A                                   141'** Total '
+     A            TAMT#         11  2O   160EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                   159'================'
+     A                                      SPACEA(001)
+     A          R TTLBN
+     A                                   141'** Total/Branch'
+     A            TAMBN         11  2O   160EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                   159'================'
+     A                                      SPACEA(001)
+     A          R TTLCM
+     A                                   141'** Grand Total '
+     A            TAMCM         11  2O   160EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                   159'================'
+     A                                      SPACEA(001)
+     A          R TEND
+     A                                      SPACEB(002)
+     A                                     1'*** End Of Report'

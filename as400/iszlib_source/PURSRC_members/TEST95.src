@@ -1,0 +1,16 @@
+     H                                                                    TEST95
+     FGSKGT1  UP  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARGT1    IFEQ 26                         <--+
+     C           CMPGT1    ANDEQ'77'                          |
+     C           BRNGT1    ANDEQ'01'                          |
+     C           PRDGT1    ANDEQ06                            |
+     C           DCDGT1    ANDEQ'402'                         |
+     C           DNOGT1    IFGE 060012                     <+ |
+     C           DNOGT1    ANDLE060040                      | |
+     C                     MOVEL'WANNAPHA'USRGT1            | |
+     C                     UPDATRGT1                        | |
+     C                     END                             <+ |
+     C                     END                             <--+

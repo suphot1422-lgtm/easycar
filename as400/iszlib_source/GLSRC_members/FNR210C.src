@@ -1,0 +1,31 @@
+  FNR210C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNR210S)
+            DCL       VAR(&CMPCD#)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(FNR210)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNR210    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&CMPCD# = ' ') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL FNR210
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&CMPCD# *NE ' ') THEN(DO)
+                      OVRDBF   FILE(GSKRB1) SHARE(*YES)
+  OPNQRYF  FILE(GSKRB1) QRYSLT('CMPRB1 *EQ ' *CAT '"' *CAT &CMPCD# *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNR210
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKRB1)
+                      ENDDO
+  EXIT:     ENDPGM

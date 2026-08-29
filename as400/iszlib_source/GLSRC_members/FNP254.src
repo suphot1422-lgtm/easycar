@@ -1,0 +1,167 @@
+     H DFTNAME(FNP254)
+     F*SKFM501IP  E           K        DISK
+     FGSKFM553  IP   E           K DISK
+     F                                     RENAME(RFM5:RFM51)
+     FGSKFM502  IF   E           K DISK
+     F                                     RENAME(RFM5:RFM52)
+     FGSKFM5    UF   E           K DISK
+     I*
+     IRFM51         01
+     I                                          ORGFM5        L2
+     I                                          RCDFM5        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      ORGFM5        FM5ORG            8
+     C                   MOVE      RCDFM5        FM5RCD            2
+     C*
+     C     KFM52         KLIST
+     C                   KFLD                    ORGFM5
+     C                   KFLD                    RCDFM5
+     C                   KFLD                    FM5RLN            3 0
+     C                   Z-ADD     0             FM5RLN
+     C     KFM52         SETLL     RFM52
+     C                   END
+     C***
+     C     FM5RLN        IFLE      RLNFM5
+     C                   Z-ADD     RLNFM5        FM5RNN            3 0
+     C                   Z-ADD     CBGFM5        FM5CBG            9 0
+     C                   Z-ADD     CATFM5        FM5CAT           12 2
+     C                   Z-ADD     CVAFM5        FM5CVA           12 2
+     C                   Z-ADD     YBGFM5        FM5YBG            9 0
+     C                   Z-ADD     YATFM5        FM5YAT           12 2
+     C                   Z-ADD     YVAFM5        FM5YVA           12 2
+     C*
+     C                   Z-ADD     0             FM51CB            9 0
+     C                   Z-ADD     0             FM51CA           12 2
+     C                   Z-ADD     0             FM51CV           12 2
+     C                   Z-ADD     0             FM51YB            9 0
+     C                   Z-ADD     0             FM51YA           12 2
+     C                   Z-ADD     0             FM51YV           12 2
+     C*
+     C                   SETOFF                                       70
+     C                   READ      RFM52                                  70
+     C   70              GOTO      END10
+     C     FM5ORG        COMP      ORGFM5                                 70
+     C   70FM5RCD        COMP      RCDFM5                                 70
+     C  N70              Z-ADD     0             FM5RLN
+     C  N70              GOTO      END10
+     C*
+     C                   Z-ADD     RLNFM5        FM5RLN
+     C*
+     C                   Z-ADD     CBGFM5        FM51CB
+     C                   Z-ADD     CATFM5        FM51CA
+     C                   Z-ADD     CVAFM5        FM51CV
+     C                   Z-ADD     YBGFM5        FM51YB
+     C                   Z-ADD     YATFM5        FM51YA
+     C                   Z-ADD     YVAFM5        FM51YV
+     C*
+     C                   Z-ADD     FM5RNN        RLNFM5
+     C                   Z-ADD     FM5CBG        CBGFM5
+     C                   Z-ADD     FM5CAT        CATFM5
+     C                   Z-ADD     FM5CVA        CVAFM5
+     C                   Z-ADD     FM5YBG        YBGFM5
+     C                   Z-ADD     FM5YAT        YATFM5
+     C                   Z-ADD     FM5YVA        YVAFM5
+     C     END10         TAG
+     C                   END
+     C***
+     C     FM51CB        COMP      0                                      51
+     C     CBGFM5        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM51CB        FM5CBP            5 2
+     C   51              Z-ADD     0             FM5CBP
+     C*
+     C     FM5CBP        IFNE      0
+     C     CBGFM5        COMP      0                                    53
+     C     FM5CBP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5CBP
+     C                   END
+     C*
+     C     FM51CA        COMP      0                                      51
+     C     CATFM5        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM51CA        FM5CAP            5 2
+     C   51              Z-ADD     0             FM5CAP
+     C*
+     C     FM5CAP        IFNE      0
+     C     CATFM5        COMP      0                                    53
+     C     FM5CAP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5CAP
+     C                   END
+     C*
+     C     FM51CV        COMP      0                                      51
+     C     CVAFM5        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM51CV        FM5CPC            5 2
+     C   51              Z-ADD     0             FM5CPC
+     C*
+     C     FM5CPC        IFNE      0
+     C     CVAFM5        COMP      0                                    53
+     C     FM5CPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5CPC
+     C                   END
+     C***
+     C     FM51YB        COMP      0                                      51
+     C     YBGFM5        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM51YB        FM5YBP            5 2
+     C   51              Z-ADD     0             FM5YBP
+     C*
+     C     FM5YBP        IFNE      0
+     C     YBGFM5        COMP      0                                    53
+     C     FM5YBP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5YBP
+     C                   END
+     C*
+     C     FM51YA        COMP      0                                      51
+     C     YATFM5        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM51YA        FM5YAP            5 2
+     C   51              Z-ADD     0             FM5YAP
+     C*
+     C     FM5YAP        IFNE      0
+     C     YATFM5        COMP      0                                    53
+     C     FM5YAP        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5YAP
+     C                   END
+     C*
+     C     FM51YV        COMP      0                                      51
+     C     YVAFM5        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM51YV        FM5YPC            5 2
+     C   51              Z-ADD     0             FM5YPC
+     C*
+     C     FM5YPC        IFNE      0
+     C     YVAFM5        COMP      0                                    53
+     C     FM5YPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM5YPC
+     C                   END
+     C***
+     C     KFM5          KLIST
+     C                   KFLD                    ORGFM5
+     C                   KFLD                    RCDFM5
+     C                   KFLD                    RLNFM5
+     C                   SETOFF                                       51
+     C     KFM5          CHAIN     RFM5                               51
+     C                   Z-ADD     FM5CBP        CBPFM5
+     C                   Z-ADD     FM5CAP        CAPFM5
+     C                   Z-ADD     FM5CPC        CPCFM5
+     C                   Z-ADD     FM5YBP        YBPFM5
+     C                   Z-ADD     FM5YAP        YAPFM5
+     C                   Z-ADD     FM5YPC        YPCFM5
+     C  N51              UPDATE    RFM5
+     C*

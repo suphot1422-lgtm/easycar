@@ -1,0 +1,329 @@
+     H DFTNAME(ICR251)
+     FBIKIM355  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR251PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR251PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     F*
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D UND1            C                   CONST('=========')
+     D UND2            C                   CONST('=====')
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  DTE#                   3      8
+     D  PRV#                   9     11
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   4 SIT@
+     D*                                       5   5 HIF2@
+     D*                                       6  10 MAT@
+     D*                                      11  11 HIF3@
+     D*                                      12  13 SMT@
+     D*                                      14  14 HIF4@
+     D*                                      15  19 COL@
+     D*                                      15  17 COL3
+     D*
+     D  PRDCDE                20     39
+     D*                                      20  20 PRDITC
+     D*                                      21  29 PRDMAT
+     D*
+     D  CHKPRD                40     59
+     D*                                      30  30 CHKITC
+     D*                                      31  39 CHKITN
+     D*
+     D  PRD1@                 60     79
+     D*                                      40  40 PRD11@
+     D*                                      41  41 PRD12@
+     D*                                      42  50 PRD13@
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D  CHKDTE                13     18  0
+     D  CHKYY                 13     14  0
+     D  CHKMM                 15     16  0
+     D  CHKDD                 17     18  0
+     D*
+     D  CDTIM3                19     24  0
+     D  CDTYY                 19     20  0
+     D  CDTMM                 21     22  0
+     D  CDTDD                 23     24  0
+     D*
+     D  PRV@                  25     27  0
+     I*
+     IRIM3          01
+     I                                          CMPIM3        L5
+     I                                          SERIM3        L4
+     I*                                             ITCIM3L3
+     I                                          ITNIM3        L2
+     I                                          WHSIM3        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C*** Calucater
+     C     *IN40         IFEQ      '0'
+     C                   MOVE      PRV#          PRV@
+     C                   MOVE      DTE#          DMY
+     C                   Z-ADD     DMY           ASDTE
+     C                   Z-ADD     1             PRV11@
+     C     PRV@          ADD       PRV11@        PRV12@
+     C                   SUB       1             PRV12@
+     C     1             ADD       PRV12@        PRV21@
+     C     PRV21@        ADD       PRV@          PRV22@
+     C                   SUB       1             PRV22@
+     C     PRV22@        ADD       1             PRV31@
+     C     PRV@          ADD       PRV31@        PRV32@
+     C                   SUB       1             PRV32@
+     C     PRV32@        ADD       1             PRV41@
+     C     PRV@          ADD       PRV41@        PRV42@
+     C                   SUB       1             PRV42@
+     C                   Z-ADD     DDD           YDD
+     C                   Z-ADD     DMM           YMM
+     C                   Z-ADD     DYY           YYY
+     C                   SUB       1             YMM
+     C                   Z-ADD     YDD           DTEMM
+     C     YMM           DOWGT     0
+     C                   MOVEL     NDM(YMM)      MONDAY            2 0
+     C                   ADD       MONDAY        DTEMM             3 0
+     C                   SUB       1             YMM
+     C                   ENDDO
+     C                   Z-ADD     DTEMM         DTEYY             4 0
+     C                   MOVE      DTE#          DMY
+     C                   Z-ADD     DDD           YDD
+     C                   Z-ADD     DMM           YMM
+     C                   Z-ADD     DYY           YYY
+     C                   ENDIF
+     C*
+     C     *INL5         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C                   MOVE      *ALL'='       UND
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   ENDIF
+     C*
+     C     *INL4         IFEQ      '1'
+     C*          *INL3     OREQ '1'                             ฆ
+     C     *INL2         OREQ      '1'
+     C     *INL1         OREQ      '1'
+     C     YMD           IFGE      CDTIM3
+     C     *IN40         ANDEQ     '1'
+     C   U1              WRITE     DTL14
+     C   U2              WRITE     DTL24
+     C                   Z-ADD     0             QT15@
+     C                   Z-ADD     0             QT25@
+     C                   ENDIF
+     C                   ENDIF
+     C*** Serial No
+     C                   MOVEL     SERIM3        SER@             20
+     C                   MOVE      *BLANKS       SERSTY
+     C                   MOVEL     SERIM3        SERSTY
+     C     SERSTY        CHAIN     RSTY                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      *BLANKS       TATSTY
+     C                   MOVE      *BLANKS       EATSTY
+     C                   ENDIF
+     C   U1              MOVEL     TATSTY        SERTNM
+     C   U2              MOVEL     EATSTY        SERENM
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     ITNIM3        PRD@
+     C*                    MOVE ITCIM3    ITC@
+     C*                    MOVE '-'       HIF1@
+     C*          2         SUBSTITNIM3:1  SIT@
+     C*                    MOVE '-'       HIF2@
+     C*          5         SUBSTITNIM3:3  MAT@
+     C*                    MOVE '-'       HIF3@
+     C*          2         SUBSTITNIM3:8  SMT@
+     C*                    MOVE '-'       HIF4@
+     C*          5         SUBSTITNIM3:10 COL@
+     C*          3         SUBSTITNIM3:10 COL3
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITC@      KITC
+     C                   MOVEL     ITNIM3        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51
+     CAN U1              MOVE      *BLANKS       TN1PM1
+     C   51
+     CAN U2              MOVE      *BLANKS       EN1PM1
+     C   U1              MOVEL     TN1PM1        PRDTNM
+     C   U2              MOVEL     EN1PM1        PRDENM
+     C*** Color Code
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COLIM3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C   U1              MOVEL     TNMCDE        COLTNM
+     C   U2              MOVEL     ENMCDE        COLENM
+     C*
+     C                   MOVE      ITNIM3        PRDCDE
+     C*                    MOVE ITCIM3    PRDITC
+     C*          9         SUBSTITNIM3:1  PRDMAT
+     C     PRDCDE        COMP      CHKPRD                                 71
+     C   71
+     CAN U1              MOVE      *BLANKS       PRDTNM
+     C   71
+     CAN U2              MOVE      *BLANKS       PRDENM
+     C*                    MOVE ITCIM3    CHKITC
+     C*                    MOVELITNIM3    CHKITN
+     C                   MOVEL     ITNIM3        CHKPRD
+     C                   SETON                                        40
+     C                   Z-ADD     CDTIM3        CHKDTE
+     C                   Z-ADD     CHKYY         DYY
+     C                   Z-ADD     CHKMM         DMM
+     C                   Z-ADD     CHKDD         DDD
+     C                   Z-ADD     DMY           CDT@
+     C*
+     C     YMD           IFGE      CDTIM3
+     C     CDTIM3        ANDNE     0
+     C     4             DIV       CDTYY         DIVYY             3 0
+     C                   MVR                     REMYY             2 0
+     C     REMYY         COMP      0                                      42
+     C   42              Z-ADD     366           QTYYY             3 0
+     C  N42              Z-ADD     365           QTYYY             3 0
+     C                   SUB       1             CDTMM
+     C                   Z-ADD     CDTDD         QTYMM
+     C*
+     C     CDTMM         DOWGT     0
+     C                   MOVEL     NDM(CDTMM)    MONDAY            2 0
+     C                   ADD       MONDAY        QTYMM             3 0
+     C                   SUB       1             CDTMM
+     C                   ENDDO
+     C*
+     C     QTYYY         SUB       QTYMM         QTYYY
+     C                   ADD       1             QTYYY
+     C                   ADD       1             CDTYY
+     C*
+     C     CDTYY         DOWLT     YYY
+     C     4             DIV       CDTYY         DIVYY
+     C                   MVR                     REMYY             2 0
+     C     REMYY         COMP      0                                      42
+     C   42              ADD       366           QTYYY
+     C  N42              ADD       365           QTYYY
+     C                   ADD       1             CDTYY
+     C                   ENDDO
+     C*
+     C                   SETOFF                                       4243
+     C     QTYYY         ADD       DTEYY         QTYYY
+     C     QTYYY         COMP      PRV11@                             42  42
+     C   42QTYYY         COMP      PRV12@                               4343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM3        QT11@
+     C                   Z-ADD     QT2IM3        QT21@
+     C                   ADD       QT1IM3        QT15@
+     C                   ADD       QT2IM3        QT25@
+     C                   ENDIF
+     C                   SETOFF                                       4243
+     C     QTYYY         COMP      PRV21@                             42  42
+     C   42QTYYY         COMP      PRV22@                               4343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM3        QT12@
+     C                   Z-ADD     QT2IM3        QT22@
+     C                   ADD       QT1IM3        QT15@
+     C                   ADD       QT2IM3        QT25@
+     C                   ENDIF
+     C                   SETOFF                                       4243
+     C     QTYYY         COMP      PRV31@                             42  42
+     C   42QTYYY         COMP      PRV32@                               4343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM3        QT13@
+     C                   Z-ADD     QT2IM3        QT23@
+     C                   ADD       QT1IM3        QT15@
+     C                   ADD       QT2IM3        QT25@
+     C                   ENDIF
+     C*
+     C                   SETOFF                                       4243
+     C     QTYYY         COMP      PRV41@                             42  42
+     C   42QTYYY         COMP      PRV42@                             434343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM3        QT14@
+     C                   Z-ADD     QT2IM3        QT24@
+     C                   ADD       QT1IM3        QT15@
+     C                   ADD       QT2IM3        QT25@
+     C                   ENDIF
+     C     *INL4         IFEQ      '1'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   ELSE
+     C*          *INL3     IFEQ '0'                        <----+ ฆ
+     C*          *INL2     ANDEQ'0'                             ฆ ฆ
+     C     *INL2         IFEQ      '0'
+     C                   MOVE      *BLANKS       PRD@
+     C                   Z-ADD     0             CVTPM1
+     C     *INL1         IFEQ      '0'
+     C                   MOVE      *BLANKS       WHSIM3
+     C                   ENDIF
+     C     *INU1         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDTNM
+     C                   MOVE      *BLANKS       COLTNM
+     C                   MOVE      *BLANKS       UT1PM1
+     C                   MOVE      *BLANKS       UT2PM1
+     C                   ENDIF
+     C     *INU2         IFEQ      '1'
+     C                   MOVE      *BLANKS       PRDENM
+     C                   MOVE      *BLANKS       COLENM
+     C                   MOVE      *BLANKS       UE1PM1
+     C                   MOVE      *BLANKS       UE2PM1
+     C                   ENDIF
+     C                   ENDIF
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ENDIF
+     C   U1              WRITE     DTL13
+     C   U2              WRITE     DTL23
+     C                   Z-ADD     0             QT11@
+     C                   Z-ADD     0             QT21@
+     C                   Z-ADD     0             QT12@
+     C                   Z-ADD     0             QT22@
+     C                   Z-ADD     0             QT13@
+     C                   Z-ADD     0             QT23@
+     C                   Z-ADD     0             QT14@
+     C                   Z-ADD     0             QT24@
+     C                   ENDIF
+     C*
+     C     EXTPGM        TAG
+     CLR U1              WRITE     DTL14
+     CLR U2              WRITE     DTL24
+     CLR U1              WRITE     TOT1
+     CLR U2              WRITE     TOT2
+     C*============================================================
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

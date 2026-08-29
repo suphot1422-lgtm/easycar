@@ -1,0 +1,48 @@
+     H                                                                    TEST5
+     FGSKTYY51IP  E           K        DISK
+     F            RTYY                              KRENAMERTYY1
+     FGSKTYY  UF  E           K        DISK                      A
+     E**
+     E                    TYY        12 13 2
+     E**
+     I            DS
+     I                                        1 156 TYY
+     I                                        1  132A01TYY
+     I                                       14  262A02TYY
+     I                                       27  392A03TYY
+     I                                       40  522A04TYY
+     I                                       53  652A05TYY
+     I                                       66  782A06TYY
+     I                                       79  912A07TYY
+     I                                       92 1042A08TYY
+     I                                      105 1172A09TYY
+     I                                      118 1302A10TYY
+     I                                      131 1432A11TYY
+     I                                      144 1562A12TYY
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C           YARTYY    IFEQ 05
+     C           KTYY      KLIST
+     C                     KFLD           TYYYAR  20
+     C                     KFLD           TYYCMP  2
+     C                     KFLD           TYYAGP  1
+     C                     KFLD           TYYASG  1
+     C                     KFLD           TYYATP  2
+     C                     KFLD           TYYARN  3
+     C                     KFLD           TYYPFX  6
+     C           YARTYY    ADD  1         TYYYAR
+     C                     MOVELCMPTYY    TYYCMP
+     C                     MOVELAGPTYY    TYYAGP
+     C                     MOVELASGTYY    TYYASG
+     C                     MOVELATPTYY    TYYATP
+     C                     MOVELARNTYY    TYYARN
+     C                     MOVEL*BLANKS   TYYPFX
+     C                     MOVELPFXTYY    TYYPFX
+     C                     SETOF                     52
+     C           KTYY      CHAINRTYY                 52
+     C                     Z-ADDTYYYAR    YARTYY
+     C                     Z-ADD*ZEROS    BFATYY
+     C                     Z-ADD*ZEROS    TYY
+     C   52                WRITERTYY                       * NEW DATA
+     C                     END

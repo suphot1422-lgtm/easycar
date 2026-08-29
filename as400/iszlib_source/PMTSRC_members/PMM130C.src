@@ -1,0 +1,18 @@
+/**** ------------------------------------------------------ ***/
+/**** RGM110 : MAINTAIN PAYROLL CODING TABLE FILE            ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  PMM130C:  PGM       PARM(&STS &OBJNAME) /*  PMM130 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(PMM130) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PMM130    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(PMM130)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

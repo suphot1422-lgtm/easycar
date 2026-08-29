@@ -1,0 +1,26 @@
+     H            Y                                                       TEST6
+     FPAYMAS  IP  E           K        DISK
+     FPAYEFI  O   E           K        DISK                      A
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C                     MOVE 'A'       EFISTS
+     C                     Z-ADDMASEPN    EFIEPN
+     C                     MOVELMASCMP    EFICMP
+     C                     MOVELMASDIV    EFIDIV
+     C                     MOVELMASDPT    EFIDPT
+     C                     MOVELMASSEC    EFISEC
+     C                     MOVEL'SIN'     EFICDE
+     C                     Z-ADD*ZEROS    EFISEQ
+     C                     Z-ADD*ZEROS    EFIRUN
+     C                     Z-ADD*ZEROS    EFIDTE
+     C                     Z-ADD*ZEROS    EFIAMT
+     C                     Z-ADD*ZEROS    EFIPCT
+     C                     MOVEL*BLANKS   EFIOPT
+     C                     MOVEL*BLANKS   EFIAFG
+     C                     MOVEL'Y'       EFITFG
+     C                     MOVEL'E'       EFIWHP
+     C                     Z-ADD480630    EFIUPD
+     C                     Z-ADD183026    EFIUPT
+     C                     MOVEL'SUPHOT ' EFIUSR
+     C                     WRITERPEFI

@@ -1,0 +1,378 @@
+     H DFTNAME(PRT130)
+     F****************************************************************
+     F*       PROGRAM TITLE  -  ONLINE ENTER/UPDATE PAYROLL DEDUCT   *
+     F*                         DATA                                 *
+     F*       PROGRAM NAME   -  PRT130                               *
+     F*                                                              *
+     F*       FILE USED      -  PRK.TBL : PAYROLL TABLE KEY IN FIX & *
+     F*                                   VARIABLE                   *
+     F*                      -  PRT.EMP : PAYROLL EMPLOYEE TRANSAC-  *
+     F*                                   TION FILE                  *
+     F*                      -  PRT.ORG : PAYROLL ORGANIZATION CHART *
+     F*                                   MASTER FILE                *
+     F*       WRITTEN BY     -  SURAPONG WAT.                        *
+     F*       COMPLETED DATE -  ../../..                             *
+     F****************************************************************
+     FPRT130FM  CF   E             WORKSTN
+     F                                     SFILE(SCRDA01:RRL)
+     FPRTEMP    UF A E           K DISK
+     FPRKTBL    IF   E           K DISK
+     FPRMORG    IF   E           K DISK
+     D                 DS
+     D  DCVAR                  1      5
+     D  DCCD                   1      2
+     D  DCNO                   3      5
+     D*
+     D  DCORG                  1      8
+     D  DCCMP                  1      2
+     D  DCDIV                  3      3
+     D  DCDEP                  4      6
+     D  DCSEC                  7      8
+     C***********
+     C*   MAIN  *
+     C***********
+     C     KTBL          KLIST
+     C                   KFLD                    KCD               2
+     C                   KFLD                    KNO               3
+     C                   KFLD                    KRUN              2 0
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              1
+     C                   KFLD                    KDEP              3
+     C                   KFLD                    KSEC              2
+     C*
+     C     KTEMP         KLIST
+     C                   KFLD                    KEMP              6 0
+     C                   KFLD                    KORGNO            8
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KYEAR             2 0
+     C                   KFLD                    KCD               2
+     C                   KFLD                    KNO               3
+     C                   KFLD                    KRUN              2 0
+     C                   EXSR      BEGSTP
+     C     RPGSTS        DOWNE     '   '
+     C                   EXSR      PRCSTP
+     C                   END
+     C     RPGSTS        IFEQ      '   '
+     C                   SETON                                        LR
+     C                   END
+     C***********
+     C*  BEGSTP *     BEGIN MAIN ROUTINE
+     C***********
+     C     BEGSTP        BEGSR
+     C                   Z-ADD     *ZEROS        EMPNO#
+     C                   MOVEL     *BLANKS       ORGNO#
+     C                   MOVEL     *BLANKS       EMPNM$
+     C                   MOVEL     *BLANKS       ORGNM$
+     C                   Z-ADD     *ZEROS        PRDTE#
+     C                   MOVE      '001'         RPGSTS            3
+     C                   ENDSR
+     C***********
+     C*  PRCSTP *     PROCESS ROUTINE
+     C***********
+     C     PRCSTP        BEGSR
+     C     RPGSTS        IFEQ      '001'
+     C                   EXSR      R001
+     C                   END
+     C     RPGSTS        IFEQ      '002'
+     C                   EXSR      R002
+     C                   END
+     C     RPGSTS        IFEQ      '003'
+     C                   EXSR      R003
+     C                   END
+     C     RPGSTS        IFEQ      '004'
+     C                   EXSR      R004
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  R001   *     ROUTINE  001
+     C***********
+     C     R001          BEGSR
+     C                   EXFMT     SCRN01
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C     EMPNO#        COMP      *ZEROS                                 61
+     C     ORGNO#        COMP      *BLANK                                 62
+     C   61              SETON                                        21
+     C   62              SETON                                        21
+     C   KC              MOVE      '   '         RPGSTS
+     C  NKC
+     CANN21'1'           IFEQ      '1'
+     C                   EXSR      EDIT01
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  R002   *     ROUTINE  002
+     C***********
+     C     R002          BEGSR
+     C                   EXFMT     SCRN03
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       636465
+     C                   SETOFF                                       6667
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C  NKL'1'           IFEQ      '1'
+     C                   EXSR      SFLMST
+     C                   Z-ADD     *ZEROS        RECNO#
+     C                   MOVEL     *BLANKS       CODE$
+     C                   MOVEL     *BLANKS       TNAM$
+     C                   Z-ADD     *ZEROS        VALUE#
+     C                   Z-ADD     *ZEROS        PESNT#
+     C                   Z-ADD     *ZEROS        LIMIT#
+     C                   MOVEL     *BLANKS       CMPPY#
+     C                   MOVEL     *BLANKS       EMPPY#
+     C                   MOVEL     *BLANKS       TAX#
+     C                   MOVEL     *BLANKS       SIGN#
+     C                   MOVEL     'A'           STS#
+     C                   MOVE      '003'         RPGSTS
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  R003   *     ROUTINE  003
+     C***********
+     C     R003          BEGSR
+     C                   EXFMT     SCRN02
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C  NKL'1'           IFEQ      '1'
+     C                   EXSR      CHNSFL
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  R004   *     ROUTINE  004
+     C***********
+     C     R004          BEGSR
+     C                   EXFMT     SCRN03
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   MOVE      '003'         RPGSTS
+     C                   END
+     C  NKL'1'           IFEQ      '1'
+     C                   EXSR      UPDMST
+     C                   EXSR      UPDSFL
+     C                   MOVEL     *BLANKS       CODE$
+     C                   MOVEL     *BLANKS       TNAM$
+     C                   Z-ADD     *ZEROS        VALUE#
+     C                   Z-ADD     *ZEROS        PESNT#
+     C                   Z-ADD     *ZEROS        LIMIT#
+     C                   MOVEL     *BLANKS       CMPPY#
+     C                   MOVEL     *BLANKS       EMPPY#
+     C                   MOVEL     *BLANKS       TAX#
+     C                   MOVEL     *BLANKS       SIGN#
+     C                   MOVEL     'A'           STS#
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       636465
+     C                   SETOFF                                       6667
+     C                   MOVE      '003'         RPGSTS
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  EDIT01 *     SUBROUTINE  CHECK ENTRY DATA  EMPLOYEE NO & ORGANIZATION
+     C***********
+     C     EDIT01        BEGSR
+     C*
+     C*                    READ IN EMPLOYEE MASTER
+     C*
+     C                   MOVEL     ORGNO#        DCORG
+     C                   MOVEL     DCCMP         KCMP
+     C                   MOVEL     DCDIV         KDIV
+     C                   MOVEL     DCDEP         KDEP
+     C                   MOVEL     DCSEC         KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     TNMORG        ORGNM$
+     C*
+     C     PRDTE#        COMP      1                                  46  46
+     C   46PRDTE#        COMP      24                                   4646
+     C  N46              SETON                                        2163
+     C*
+     C  N21'1'           IFEQ      '1'
+     C     YEAR#         COMP      *ZERO                                  46
+     C   46              SETON                                        2164
+     C                   END
+     C*
+     C  N21'1'           IFEQ      '1'
+     C                   WRITE     SCRN01
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  SFLMST *     SUBROUTINE  SUBFILE TABLE FIX & VARIABLE
+     C***********
+     C     SFLMST        BEGSR
+     C                   SETON                                        83
+     C                   SETOFF                                       818288
+     C                   WRITE     SCRCT01
+     C                   SETOFF                                       83
+     C                   SETON                                        818288
+     C                   MOVEL     *BLANKS       KCD
+     C                   MOVEL     *BLANKS       KNO
+     C                   Z-ADD     *ZEROS        KRUN
+     C     KTBL          SETLL     RTBL
+     C                   Z-ADD     1             WCHK              7 0
+     C                   Z-ADD     *ZEROS        RRL               7 0
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RTBL                                   70
+     C  N70CODE          COMP      'PD'                                   46
+     C  N70
+     CAN 46STSTBL        COMP      'A'                                    46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C                   MOVEL     CODE          DCCD
+     C                   MOVEL     CODENO        DCNO
+     C                   MOVEL     DCVAR         CODE@
+     C                   Z-ADD     RUNNO         RUNNO@
+     C                   MOVEL     TNMTBL        TNAM@
+     C                   Z-ADD     *ZEROS        VALUE@
+     C                   Z-ADD     *ZEROS        PESNT@
+     C                   Z-ADD     *ZEROS        LIMIT@
+     C                   MOVEL     *BLANKS       CMPPY@
+     C                   MOVEL     *BLANKS       EMPPY@
+     C                   MOVEL     *BLANKS       TAX@
+     C                   MOVEL     *BLANKS       SIGN@
+     C                   MOVEL     STSTBL        STS@
+     C                   Z-ADD     EMPNO#        KEMP
+     C                   MOVEL     ORGNO#        KORGNO
+     C                   Z-ADD     PRDTE#        KPRD
+     C                   Z-ADD     YEAR#         KYEAR
+     C                   MOVEL     DCCD          KCD
+     C                   MOVEL     DCNO          KNO
+     C                   Z-ADD     RUNNO         KRUN
+     C     KTEMP         CHAIN     RTEMP                              51
+     C   51'1'           IFEQ      '1'
+     C                   Z-ADD     *ZEROS        VALUE@
+     C                   Z-ADD     *ZEROS        PESNT@
+     C                   Z-ADD     *ZEROS        LIMIT@
+     C                   MOVEL     *BLANKS       CMPPY@
+     C                   MOVEL     *BLANKS       EMPPY@
+     C                   MOVEL     *BLANKS       TAX@
+     C                   MOVEL     *BLANKS       SIGN@
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   Z-ADD     VALUE         VALUE@
+     C                   Z-ADD     PESENT        PESNT@
+     C                   Z-ADD     LIMIT         LIMIT@
+     C                   MOVEL     CMPPAY        CMPPY@
+     C                   MOVEL     EMPPAY        EMPPY@
+     C                   MOVEL     CALTAX        TAX@
+     C                   MOVEL     SIGN          SIGN@
+     C                   END
+     C                   ADD       1             RRL
+     C                   Z-ADD     RRL           RECNO@
+     C                   WRITE     SCRDA01                                70
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C     RRL           IFEQ      *ZERO
+     C                   Z-ADD     *ZEROS        WCHK
+     C                   SETOFF                                       81
+     C                   END
+     C                   Z-ADD     RRL           WREC              7 0
+     C                   Z-ADD     1             SFREC#
+     C                   WRITE     SCRCT01
+     C                   ENDSR
+     C***********
+     C*  CHNSFL *     SUBROUTINE  CHAIN SUBFILE TO PROCESS
+     C***********
+     C     CHNSFL        BEGSR
+     C     WCHK          IFNE      *ZERO
+     C     RECNO#        COMP      WREC                                 4747
+     C   47'1'           IFEQ      '1'
+     C     RECNO#        CHAIN     SCRDA01                            51
+     C   51              SETON                                        2161
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     CODE@         CODE$
+     C                   Z-ADD     RUNNO@        RUNNO$
+     C                   MOVEL     TNAM@         TNAM$
+     C     VALUE#        COMP      *ZERO                                  46
+     C   46              Z-ADD     VALUE@        VALUE#
+     C     PESNT#        COMP      *ZERO                                  46
+     C   46              Z-ADD     PESNT@        PESNT#
+     C     LIMIT#        COMP      *ZERO                                  46
+     C   46              Z-ADD     LIMIT@        LIMIT#
+     C     CMPPY#        COMP      *BLANK                                 46
+     C   46              MOVEL     CMPPY@        CMPPY#
+     C     EMPPY#        COMP      *BLANK                                 46
+     C   46              MOVEL     EMPPY@        EMPPY#
+     C     TAX#          COMP      *BLANK                                 46
+     C   46              MOVEL     TAX@          TAX#
+     C     SIGN#         COMP      *BLANK                                 46
+     C   46              MOVEL     SIGN@         SIGN#
+     C     STS#          COMP      *BLANK                                 46
+     C   46              MOVEL     STS@          STS#
+     C                   WRITE     SCRN02
+     C                   MOVE      '004'         RPGSTS
+     C                   END
+     C                   END
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  UPDMST *     SUBROUTINE  UPDATE EMPLOYEE TRANSACTION FILE
+     C***********
+     C     UPDMST        BEGSR
+     C                   Z-ADD     EMPNO#        KEMP
+     C                   MOVEL     ORGNO#        KORGNO
+     C                   Z-ADD     PRDTE#        KPRD
+     C                   Z-ADD     YEAR#         KYEAR
+     C                   MOVEL     CODE$         DCVAR
+     C                   MOVEL     DCCD          KCD
+     C                   MOVEL     DCNO          KNO
+     C                   Z-ADD     RUNNO$        KRUN
+     C     KTEMP         CHAIN     RTEMP                              51
+     C                   MOVEL     STS#          STSEMP
+     C                   Z-ADD     EMPNO#        EMPNO
+     C                   MOVEL     ORGNO#        ORGNO
+     C                   Z-ADD     PRDTE#        PERIOD
+     C                   Z-ADD     YEAR#         YEAR
+     C                   MOVEL     DCCD          CODE
+     C                   MOVEL     DCNO          CODENO
+     C                   Z-ADD     RUNNO$        RUNNO
+     C                   Z-ADD     VALUE#        VALUE
+     C                   Z-ADD     LIMIT#        LIMIT
+     C                   Z-ADD     PESNT#        PESENT
+     C                   MOVEL     CMPPY#        CMPPAY
+     C                   MOVEL     EMPPY#        EMPPAY
+     C                   MOVEL     TAX#          CALTAX
+     C                   MOVEL     SIGN#         SIGN
+     C   51              WRITE     RTEMP
+     C  N51              UPDATE    RTEMP
+     C                   ENDSR
+     C***********
+     C*  UPDSFL *     SUBROUTINE  UPDATE SUBFILE
+     C***********
+     C     UPDSFL        BEGSR
+     C     WCHK          IFNE      *ZERO
+     C     RECNO#        CHAIN     SCRDA01                            51
+     C  N51'1'           IFEQ      '1'
+     C                   Z-ADD     VALUE#        VALUE@
+     C                   Z-ADD     PESNT#        PESNT@
+     C                   Z-ADD     LIMIT#        LIMIT@
+     C                   MOVEL     CMPPY#        CMPPY@
+     C                   MOVEL     EMPPY#        EMPPY@
+     C                   MOVEL     TAX#          TAX@
+     C                   MOVEL     SIGN#         SIGN@
+     C                   Z-ADD     VALUE#        VALUE@
+     C                   MOVEL     STS#          STS@
+     C                   UPDATE    SCRDA01
+     C                   END
+     C                   Z-ADD     RECNO#        SFREC#
+     C*                    SETON                     41
+     C                   WRITE     SCRCT01
+     C                   END
+     C                   ENDSR

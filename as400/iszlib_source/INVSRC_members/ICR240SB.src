@@ -1,0 +1,65 @@
+     A*%%TS  SD  20010223  142307  JARUNEE     REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ICR24101
+     A*%%TS  SD  20010223  142307  JARUNEE     REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 74'ICR241'
+     A                                      DSPATR(HI)
+     A                                  1 24' Listing Raw Material Usage Under -
+     A                                      Serial No. '
+     A                                      DSPATR(RI)
+     A                                  7 17'Select'
+     A                                      DSPATR(HI)
+     A                                  7 27'Company Code'
+     A            CMP#           2A  B  7 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            FSER#          8A  B 15 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TSER#          8A  B 16 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 27'Report type'
+     A            REPORT         1A  B 18 44VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 55'(1- Thai)'
+     A                                      DSPATR(HI)
+     A                                 19 55'(2- English)'
+     A                                      DSPATR(HI)
+     A                                 20 55'(3- All)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Raw Material Usage Under S-
+     A                                      erial No.'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                 15 27'Serial'
+     A                                 15 34'No.'
+     A                                 15 38'From'
+     A                                 16 38'To'
+     A                                  9 27'For Month Of'
+     A            MMYY4          4A  B  9 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 55'(MM/YY)'
+     A                                      DSPATR(HI)
+     A                                 11 27'Product Class'
+     A            PRD#           1A  B 11 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 55'(3-Packing 4-Overhead)'
+     A                                      DSPATR(HI)
+     A                                 13 55'(9-Finish Goods)'
+     A                                      DSPATR(HI)
+     A                                 14 55'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 11 55'(1-Fabric  2-Accessary)'
+     A                                      DSPATR(HI)

@@ -1,0 +1,1402 @@
+  GLR410C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR410S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFBN#)   TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&FRYEAR)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YEAR)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&FRPERD)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&ACCOUNT) TYPE(*CHAR) LEN(7)
+            DCL       VAR(&AGP@)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&ASG@)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&ATP@)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&ARN@)    TYPE(*CHAR) LEN(3)
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(GLR410)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR410    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT2
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR41001)
+  /*   */
+            IF COND(&YEAR *GT '19' ) THEN(DO)
+            CHGDTAARA DTAARA(*LDA (1  7)) VALUE(&ACCOUNT)
+            CHGVAR    VAR(&AGP@) VALUE(%SST(&ACCOUNT 1  1))
+            CHGVAR    VAR(&ASG@) VALUE(%SST(&ACCOUNT 2  1))
+            CHGVAR    VAR(&ATP@) VALUE(%SST(&ACCOUNT 3  2))
+            CHGVAR    VAR(&ARN@) VALUE(%SST(&ACCOUNT 5  3))
+            CHGDTAARA DTAARA(*LDA (8  9))  VALUE(&PERIOD)
+            CHGDTAARA DTAARA(*LDA (10 11)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (12 13)) VALUE(&PFBN#)
+            CHGDTAARA DTAARA(*LDA (14 15)) VALUE(&FRPERD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                    OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)                +
+                             QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                             *AND    PRDGMM *LE ' || &PERIOD              +
+                             || ' *AND PFXGMM *EQ ' ||                    +
+                             '"' || &PFX# || '"')                         +
+                             KEYFLD(*FILE)
+                    GOTO    RUN410
+            ENDDO
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+                    GOTO    RUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *LE ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                            KEYFLD(*FILE)
+                    GOTO    RUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *LE ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                    KEYFLD(*FILE)
+                    GOTO    RUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                     +
+                             '"' || &PFX# || '"')                          +
+                    KEYFLD(*FILE)
+                ENDDO
+  RUN410:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GLR410
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GSKGMM01)
+                DLTOVR   FILE(GSKGMM01 GSKGMM02 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT1
+      ENDDO
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                  +
+                             '"' || &PFX# || '"')                       +
+                         KEYFLD(*FILE)
+                    GOTO    RUN312
+            ENDDO
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GSKGMM01)  SHARE(*YES)
+                OVRDBF FILE(GSKGMM02)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+                       OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *LE ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                           KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    RUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                      KEYFLD(*FILE)
+                ENDDO
+  RUN312:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR410
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM01)
+                    DLTOVR   FILE(GSKGMM01 GSKGMM02 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT1
+           ENDDO
+           GOTO     EXIT1
+      ENDDO
+      ENDDO
+      IF    COND(&PFX#  = '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                    OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)                +
+                             QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                             *AND    PRDGMM *LE ' || &PERIOD || ')')      +
+                             KEYFLD(*FILE)
+                    GOTO    RUN314
+            ENDDO
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                            KEYFLD(*FILE)
+                    GOTO    RUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *LE ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"')     +
+                            KEYFLD(*FILE)
+                    GOTO    RUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *LE ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"')     +
+                    KEYFLD(*FILE)
+                    GOTO    RUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                    KEYFLD(*FILE)
+                ENDDO
+  RUN314:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GLR410
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GSKGMM01)
+                DLTOVR   FILE(GSKGMM01 GSKGMM02 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT1
+      ENDDO
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GSKGMM01)  SHARE(*YES)
+                OVRDBF   FILE(GSKGMM02)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                         KEYFLD(*FILE)
+                    GOTO    RUN315
+            ENDDO
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GSKGMM01)  SHARE(*YES)
+                OVRDBF FILE(GSKGMM02)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+                       OPNQRYF  FILE((GSKGMM01)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *LE ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')     +
+                           KEYFLD(*FILE)
+                    GOTO    RUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    RUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    RUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM01)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                      KEYFLD(*FILE)
+                ENDDO
+  RUN315:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR410
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM01)
+                    DLTOVR   FILE(GSKGMM01 GSKGMM02 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT1
+           ENDDO
+           GOTO     EXIT1
+      ENDDO
+      ENDDO
+  ENDDO
+  /* */
+  EXIT1:
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                     OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *LE ' || &PERIOD    +
+                             || ' *AND PFXGMM *EQ ' ||           +
+                             '"' || &PFX# || '"')                +
+                              KEYFLD(*FILE)
+                     GOTO     RUN311
+                ENDDO
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                     OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                              KEYFLD(*FILE)
+                     GOTO     RUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     RUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     RUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                              KEYFLD(*FILE)
+                  ENDDO
+  RUN311:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR411
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM03)
+                    DLTOVR   FILE(GSKGMM03 GSKGMM04 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT2
+           ENDDO
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                    OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                             KEYFLD(*FILE)
+                     GOTO     RUN313
+                ENDDO
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+                    OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *LE ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'   +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                             KEYFLD(*FILE)
+                    GOTO     RUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      RUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      RUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                 ENDDO
+  RUN313:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GLR411
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GSKGMM03)
+                      DLTOVR  FILE(GSKGMM03 GSKGMM04 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+      IF    COND(&PFX# = '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                     OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *LE ' || &PERIOD || ')') +
+                              KEYFLD(*FILE)
+                     GOTO     RUN316
+                ENDDO
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                     OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                              KEYFLD(*FILE)
+                     GOTO     RUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     RUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     RUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+                     OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                              KEYFLD(*FILE)
+                  ENDDO
+  RUN316:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GLR411
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GSKGMM03)
+                    DLTOVR   FILE(GSKGMM03 GSKGMM04 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT2
+           ENDDO
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                    OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                             KEYFLD(*FILE)
+                     GOTO     RUN317
+                ENDDO
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GSKGMM03)  SHARE(*YES)
+                    OVRDBF   FILE(GSKGMM04)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+                    OPNQRYF  FILE((GSKGMM03)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *LE ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')  +
+                             KEYFLD(*FILE)
+                    GOTO     RUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"' )         +
+                              KEYFLD(*FILE)
+                    GOTO      RUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO      RUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GSKGMM03)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                              KEYFLD(*FILE)
+                 ENDDO
+  RUN317:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GLR411
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GSKGMM03)
+                      DLTOVR  FILE(GSKGMM03 GSKGMM04 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+  ENDDO
+  ENDDO
+  /*  */
+            IF COND(&YEAR *LE '19' ) THEN(DO)
+            CHGDTAARA DTAARA(*LDA (1  7)) VALUE(&ACCOUNT)
+            CHGVAR    VAR(&AGP@) VALUE(%SST(&ACCOUNT 1  1))
+            CHGVAR    VAR(&ASG@) VALUE(%SST(&ACCOUNT 2  1))
+            CHGVAR    VAR(&ATP@) VALUE(%SST(&ACCOUNT 3  2))
+            CHGVAR    VAR(&ARN@) VALUE(%SST(&ACCOUNT 5  3))
+            CHGDTAARA DTAARA(*LDA (8  9))  VALUE(&PERIOD)
+            CHGDTAARA DTAARA(*LDA (10 11)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (12 13)) VALUE(&PFBN#)
+            CHGDTAARA DTAARA(*LDA (14 15)) VALUE(&FRPERD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                    OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)                +
+                             QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                             *AND    PRDGMM *LE ' || &PERIOD              +
+                             || ' *AND PFXGMM *EQ ' ||                    +
+                             '"' || &PFX# || '"')                         +
+                             KEYFLD(*FILE)
+                    GOTO    XUN410
+            ENDDO
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                            KEYFLD(*FILE)
+                    GOTO    XUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *LE ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                            KEYFLD(*FILE)
+                    GOTO    XUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *LE ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                    KEYFLD(*FILE)
+                    GOTO    XUN410
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                     +
+                             '"' || &PFX# || '"')                          +
+                    KEYFLD(*FILE)
+                ENDDO
+  XUN410:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GXR410
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GMMX1901)
+                DLTOVR   FILE(GMMX1901 GMMX1902 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT3
+      ENDDO
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                  +
+                             '"' || &PFX# || '"')                       +
+                         KEYFLD(*FILE)
+                    GOTO    XUN312
+            ENDDO
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GMMX1901)  SHARE(*YES)
+                OVRDBF FILE(GMMX1902)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+                       OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *LE ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                           KEYFLD(*FILE)
+                    GOTO    XUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    XUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO    XUN312
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                      KEYFLD(*FILE)
+                ENDDO
+  XUN312:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GXR410
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GMMX1901)
+                    DLTOVR   FILE(GMMX1901 GMMX1902 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT3
+           ENDDO
+           GOTO     EXIT3
+      ENDDO
+      ENDDO
+      IF    COND(&PFX#  = '      ') THEN(DO)
+      IF    COND(&COMP = '  ') THEN(DO)
+            IF      COND(&ACCOUNT = '        ') THEN(DO)
+                    OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                    OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)                +
+                             QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                             *AND    PRDGMM *LE ' || &PERIOD || ')')      +
+                             KEYFLD(*FILE)
+                    GOTO    XUN314
+            ENDDO
+            IF      COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                IF  COND((&AGP@ *NE ' ')       +
+                    *AND (&ASG@ *NE ' ')       +
+                    *AND (&ATP@ *NE ' ')       +
+                    *AND (&ARN@ *NE ' '))      +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                   +
+                            QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                            *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                            *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                            KEYFLD(*FILE)
+                    GOTO    XUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                +
+                            QRYSLT('YARGMM *EQ ' || &YEAR || '           +
+                            *AND    PRDGMM *LE ' || &PERIOD || '  +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@ || '"' || ' +
+                            *AND    ASGGMM *EQ ' || '"' || &ASG@ || '"' || ' +
+                            *AND    ATPGMM *EQ ' || '"' || &ATP@ || '"')     +
+                            KEYFLD(*FILE)
+                    GOTO    XUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                      +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '        +
+                               *AND PRDGMM *LE ' ||        &PERIOD || '        +
+                               *AND AGPGMM *EQ ' || '"' || &AGP@   || '"' || ' +
+                               *AND ASGGMM *EQ ' || '"' || &ASG@   || '"')     +
+                    KEYFLD(*FILE)
+                    GOTO    XUN314
+                ENDDO
+                IF  COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ')  +
+                    *AND (&ARN@ *EQ ' ')) THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)                  +
+                            QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                            *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                            *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                    KEYFLD(*FILE)
+                ENDDO
+  XUN314:
+                CHGVAR   VAR(&STS) VALUE('0')
+                CALL     GXR410
+                MONMSG   MSGID(CPF0000)
+                CLOF     OPNID(GMMX1901)
+                DLTOVR   FILE(GMMX1901 GMMX1902 GSKORG GSKDTE GSKAC1)
+            ENDDO
+      GOTO  EXIT3
+      ENDDO
+      IF    COND(&COMP *NE '  ') THEN(DO)
+            IF  COND(&ACCOUNT = '       ') THEN(DO)
+                OVRDBF   FILE(GMMX1901)  SHARE(*YES)
+                OVRDBF   FILE(GMMX1902)  SHARE(*YES)
+                OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)                  +
+                         QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                         *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                         *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                         KEYFLD(*FILE)
+                    GOTO    XUN315
+            ENDDO
+           IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                OVRDBF FILE(GMMX1901)  SHARE(*YES)
+                OVRDBF FILE(GMMX1902)  SHARE(*YES)
+                OVRDBF FILE(GSKORG)    SHARE(*YES)
+                OVRDBF FILE(GSKDTE)    SHARE(*YES)
+                OVRDBF FILE(GSKAC1)    SHARE(*YES)
+                IF     COND((&AGP@ *NE ' ')  +
+                       *AND (&ASG@ *NE ' ')  +
+                       *AND (&ATP@ *NE ' ')  +
+                       *AND (&ARN@ *NE ' ')) +
+                       THEN(DO)
+                       OPNQRYF  FILE((GMMX1901)) OPTION(*ALL)     +
+                           QRYSLT('YARGMM *EQ ' ||        &YEAR    || '        +
+                           *AND    PRDGMM *LE ' ||        &PERIOD  || '        +
+                           *AND    CMPGMM *EQ ' || '"' || &COMP    || '"' || ' +
+                           *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')     +
+                           KEYFLD(*FILE)
+                    GOTO    XUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                    OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    XUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO    XUN315
+                ENDDO
+                IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1901)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                      KEYFLD(*FILE)
+                ENDDO
+  XUN315:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GXR410
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GMMX1901)
+                    DLTOVR   FILE(GMMX1901 GMMX1902 GSKORG GSKDTE GSKAC1)
+                    GOTO     EXIT3
+           ENDDO
+           GOTO     EXIT3
+      ENDDO
+      ENDDO
+  ENDDO
+  /* */
+  EXIT3:
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+      IF    COND(&PFX# *NE '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                     OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *LE ' || &PERIOD    +
+                             || ' *AND PFXGMM *EQ ' ||           +
+                             '"' || &PFX# || '"')                +
+                              KEYFLD(*FILE)
+                     GOTO     XUN311
+                ENDDO
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                     OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                              KEYFLD(*FILE)
+                     GOTO     XUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GMMX1903)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     XUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GMMX1903)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"'      +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                             KEYFLD(*FILE)
+                     GOTO     XUN311
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                       +
+                             '"' || &PFX# || '"')                            +
+                              KEYFLD(*FILE)
+                  ENDDO
+  XUN311:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GXR411
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GMMX1903)
+                    DLTOVR   FILE(GMMX1903 GMMX1904 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT2
+           ENDDO
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                    OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"'  +
+                             || ' *AND PFXGMM *EQ ' ||                      +
+                             '"' || &PFX# || '"')                           +
+                             KEYFLD(*FILE)
+                     GOTO     XUN313
+                ENDDO
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+                    OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *LE ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"'   +
+                             || ' *AND PFXGMM *EQ ' ||                        +
+                             '"' || &PFX# || '"')                             +
+                             KEYFLD(*FILE)
+                    GOTO     XUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      XUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                    GOTO      XUN313
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"'           +
+                             || ' *AND PFXGMM *EQ ' ||                         +
+                             '"' || &PFX# || '"')                              +
+                              KEYFLD(*FILE)
+                 ENDDO
+  XUN313:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GXR411
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GMMX1903)
+                      DLTOVR  FILE(GMMX1903 GMMX1904 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+      IF    COND(&PFX# = '      ') THEN(DO)
+           IF   COND(&COMP = '  ') THEN(DO)
+                IF   COND(&ACCOUNT = '       ') THEN(DO)
+                     OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                     OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)      +
+                              QRYSLT('YARGMM *EQ ' || &YEAR || ' +
+                              *AND    PRDGMM *LE ' || &PERIOD || ')') +
+                              KEYFLD(*FILE)
+                     GOTO     XUN316
+                ENDDO
+                IF   COND(&ACCOUNT *NE '       ') THEN(DO)
+                     OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                     OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                     OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                     OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                     OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                  IF COND((&AGP@ *NE ' ')       +
+                     *AND (&ASG@ *NE ' ')       +
+                     *AND (&ATP@ *NE ' ')       +
+                     *AND (&ARN@ *NE ' '))      +
+                     THEN(DO)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                   +
+                              QRYSLT('YARGMM *EQ '        || &YEAR    || '    +
+                              *AND    PRDGMM *LE '        || &PERIOD  || '    +
+                              *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"') +
+                              KEYFLD(*FILE)
+                     GOTO     XUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *NE ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GMMX1903)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"' || ' +
+                             *AND    ATPGMM *EQ ' || '"' || &ATP@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     XUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *NE ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) +
+                     THEN(DO)
+                     OPNQRYF FILE((GMMX1903)) OPTION(*ALL)                     +
+                             QRYSLT('YARGMM *EQ ' ||       &YEAR   || '        +
+                             *AND    PRDGMM *LE ' ||       &PERIOD || '        +
+                             *AND    AGPGMM *EQ ' || '"' || &AGP@  || '"' || ' +
+                             *AND    ASGGMM *EQ ' || '"' || &ASG@  || '"')     +
+                             KEYFLD(*FILE)
+                     GOTO     XUN316
+                  ENDDO
+                  IF COND((&AGP@ *NE ' ')  +
+                     *AND (&ASG@ *EQ ' ')  +
+                     *AND (&ATP@ *EQ ' ')  +
+                     *AND (&ARN@ *EQ ' ')) THEN(DO)
+                     OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                  +
+                              QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                              *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                              *AND    AGPGMM *EQ ' || '"' || &AGP@   || '"') +
+                              KEYFLD(*FILE)
+                  ENDDO
+  XUN316:
+                    CHGVAR   VAR(&STS) VALUE('0')
+                    CALL     GXR411
+                    MONMSG   MSGID(CPF0000)
+                    CLOF     OPNID(GMMX1903)
+                    DLTOVR   FILE(GMMX1903 GMMX1904 GSKORG GSKDTE GSKAC1)
+                ENDDO
+                GOTO EXIT2
+           ENDDO
+           IF   COND(&COMP *NE  '  ') THEN(DO)
+                IF  COND(&ACCOUNT = '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)   SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)   SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)   SHARE(*YES)
+                    OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                  +
+                             QRYSLT('YARGMM *EQ ' ||        &YEAR   || '    +
+                             *AND    PRDGMM *LE ' ||        &PERIOD || '    +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP   || '"') +
+                             KEYFLD(*FILE)
+                     GOTO     XUN317
+                ENDDO
+                IF  COND(&ACCOUNT *NE '       ') THEN(DO)
+                    OVRDBF   FILE(GMMX1903)  SHARE(*YES)
+                    OVRDBF   FILE(GMMX1904)  SHARE(*YES)
+                    OVRDBF   FILE(GSKORG)    SHARE(*YES)
+                    OVRDBF   FILE(GSKDTE)    SHARE(*YES)
+                    OVRDBF   FILE(GSKAC1)    SHARE(*YES)
+                 IF COND((&AGP@ *NE ' ')  +
+                    *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ')  +
+                    *AND (&ARN@ *NE ' ')) +
+                    THEN(DO)
+                    OPNQRYF  FILE((GMMX1903)) OPTION(*ALL)                    +
+                             QRYSLT('YARGMM *EQ ' ||     &YEAR    || '        +
+                             *AND    PRDGMM *LE ' ||     &PERIOD  || '        +
+                             *AND    CMPGMM *EQ ' || '"' || &COMP || '"' || ' +
+                             *AND    ACCGMM *EQ ' || '"' || &ACCOUNT || '"')  +
+                             KEYFLD(*FILE)
+                    GOTO     XUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *NE ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"' || ' *AND +
+                              ATPGMM *EQ ' || '"' || &ATP@    || '"' )         +
+                              KEYFLD(*FILE)
+                    GOTO      XUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *NE ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' || ' *AND +
+                              ASGGMM *EQ ' || '"' || &ASG@    || '"')          +
+                              KEYFLD(*FILE)
+                    GOTO      XUN317
+                 ENDDO
+                 IF  COND((&AGP@ *NE ' ') *AND (&ASG@ *EQ ' ')  +
+                    *AND (&ATP@ *EQ ' ') *AND (&ARN@ *EQ ' ')) +
+                    THEN(DO)
+                      OPNQRYF FILE((GMMX1903)) OPTION(*ALL)     +
+                      QRYSLT('YARGMM *EQ ' ||        &YEAR           || ' *AND +
+                              PRDGMM *LE ' ||        &PERIOD         || ' *AND +
+                              CMPGMM *EQ ' || '"' || &COMP    || '"' || ' *AND +
+                              AGPGMM *EQ ' || '"' || &AGP@    || '"' )         +
+                              KEYFLD(*FILE)
+                 ENDDO
+  XUN317:
+                      CHGVAR  VAR(&STS) VALUE('0')
+                      CALL    GXR411
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(GMMX1903)
+                      DLTOVR  FILE(GMMX1903 GMMX1904 GSKORG GSKDTE GSKAC1)
+               ENDDO
+           ENDDO
+  ENDDO
+  ENDDO
+  ENDDO
+  /*  */
+  EXIT2:  ENDPGM

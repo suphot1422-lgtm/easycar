@@ -1,0 +1,124 @@
+     A*  LINE PER PAGE 88, SIZE 203(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1
+     A                                      SKIPB(002)
+     A                                     1
+     A                                      'Invent       - ICR252'
+     A                                    90'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   170
+     A                                      'Page'
+     A                                   184
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10        16
+     A                                    85
+     A                                      'Listing Stock Age Analysis By Prod-
+     A                                      uct'
+     A                                   170
+     A                                      'Proc.Date'
+     A                                   180
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10        16
+     A                                    95'As Date'
+     A            DMY            6  0    104EDTWRD('  /  /  ')
+     A                                   170
+     A                                      'Time'
+     A                                   180
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company'
+     A            CMPIM1    R             13
+     A            CMPTNM        40        16
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '<------- Prod.Code ------->'
+     A                                    43'<---------- Date ---------->'
+     A                                    71'Num.'
+     A                                    75'<-------- 1 - 5 Days --------->'
+     A                                   106'<-------- 6 - 10 Days -------->'
+     A                                   137'<------- 11 - 15 Days -------->'
+     A                                   168'<------- Over 15 Days -------->'
+     A                                      SPACEA(001)
+     A                                     2
+     A                                      'Code        Name'
+     A                                    27'Color'
+     A                                    34'Engine'
+     A                                    44'Purchase  Sales    Return'
+     A                                    71'Days'
+     A                                    76'Qty  Cost Amount    Interest'
+     A                                   107'Qty  Cost Amount    Interest'
+     A                                   138'Qty  Cost Amount    Interest'
+     A                                   169'Qty  Cost Amount    Interest'
+     A                                      SPACEA(001)
+     A            UND          198         1
+     A                                      SPACEA(001)
+     A          R DTL1
+     A            PRD@           7         1
+     A            PM1TN1        18         9
+     A            IM1COL         4        28
+     A            IM1STY        10        33
+     A            IM1PUR         6  0     44EDTWRD('  /  /  ')
+     A            IM1SAL         6  0     53EDTWRD('  /  /  ')
+     A            IM1RET         6  0     62EDTWRD('  /  /  ')
+     A            NODAY          4  0     71EDTWRD('    ')
+     A            QTY1           3  0     76EDTWRD('   ')
+     A            CST1          10  2     80EDTWRD('  ,   ,   .  ')
+     A            IAT1           9  2     94EDTWRD(' ,   ,   .  ')
+     A            QTY2           3  0    107EDTWRD('   ')
+     A            CST2          10  2    111EDTWRD('  ,   ,   .  ')
+     A            IAT2           9  2    125EDTWRD(' ,   ,   .  ')
+     A            QTY3           3  0    138EDTWRD('   ')
+     A            CST3          10  2    142EDTWRD('  ,   ,   .  ')
+     A            IAT3           9  2    156EDTWRD(' ,   ,   .  ')
+     A            QTY4           3  0    169EDTWRD('   ')
+     A            CST4          10  2    173EDTWRD('  ,   ,   .  ')
+     A            IAT4           9  2    187EDTWRD(' ,   ,   .  ')
+     A                                      SPACEA(001)
+     A          R TOT1
+     A            UND          198         1
+     A                                      SPACEA(001)
+     A                                    29'Total By Model'
+     A            TQTY1          3  0     77EDTWRD('   ')
+     A            TCST1         10  2     81EDTWRD('  ,   ,   .  ')
+     A            TIAT1          9  2     95EDTWRD(' ,   ,   .  ')
+     A            TQTY2          3  0    107EDTWRD('   ')
+     A            TCST2         10  2    111EDTWRD('  ,   ,   .  ')
+     A            TIAT2          9  2    125EDTWRD(' ,   ,   .  ')
+     A            TQTY3          3  0    138EDTWRD('   ')
+     A            TCST3         10  2    142EDTWRD('  ,   ,   .  ')
+     A            TIAT3          9  2    156EDTWRD(' ,   ,   .  ')
+     A            TQTY4          3  0    169EDTWRD('   ')
+     A            TCST4         10  2    173EDTWRD('  ,   ,   .  ')
+     A            TIAT4          9  2    187EDTWRD(' ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            UND1         198         1
+     A                                      SPACEA(001)
+     A          R TOT2
+     A                                    29'Grand Total'
+     A            GQTY1          3  0     77EDTWRD('   ')
+     A            GCST1         10  2     81EDTWRD('  ,   ,   .  ')
+     A            GIAT1          9  2     95EDTWRD(' ,   ,   .  ')
+     A            GQTY2          3  0    107EDTWRD('   ')
+     A            GCST2         10  2    111EDTWRD('  ,   ,   .  ')
+     A            GIAT2          9  2    125EDTWRD(' ,   ,   .  ')
+     A            GQTY3          3  0    138EDTWRD('   ')
+     A            GCST3         10  2    142EDTWRD('  ,   ,   .  ')
+     A            GIAT3          9  2    156EDTWRD(' ,   ,   .  ')
+     A            GQTY4          3  0    169EDTWRD('   ')
+     A            GCST4         10  2    173EDTWRD('  ,   ,   .  ')
+     A            GIAT4          9  2    187EDTWRD(' ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            UND1         198         1
+     A                                      SPACEA(001)
+     A          R TOTLR
+     A                                      SPACEB(001)
+     A                                     1
+     A                                      '*** End Of Report'

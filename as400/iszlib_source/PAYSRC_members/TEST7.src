@@ -1,0 +1,21 @@
+     H            Y                                                       TEST
+     FBIKSM3  UP  E           K        DISK
+     FPAYMAS  IF  E           K        DISK
+     C           CATSM3    IFEQ *BLANKS                    <----+
+     C           KMAS      KLIST                                |
+     C                     KFLD           KCMPM   2             |
+     C                     KFLD           KDIVM   1             |
+     C                     KFLD           KEPN    60            |
+     C                     MOVEL*BLANKS   KCMPM                 |
+     C                     MOVEL*BLANKS   KDIVM                 |
+     C                     Z-ADD*ZEROS    KEPN                  |
+     C                     MOVELCMPSM3    KCMPM                 |
+     C                     MOVE BRNSM3    KDIVM                 |
+     C                     MOVE DTLSM3    KEPN                  |
+     C                     CLEARRPMAS                           |
+     C           KMAS      CHAINRPMAS                5151       |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELMASZIP    CATSM3              | |
+     C                     UPDATRSM3                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

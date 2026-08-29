@@ -1,0 +1,92 @@
+* ISZLIB/APSRC(APR360PT) — READ ONLY via FTP
+* Lines: 89
+
+     A*  LINE PER PAGE 88, SIZE 198(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'System'
+     A                                    14'- Apr360'
+     A                                    80'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    80'Listing A/P Summary Control Sheet'
+     A                                   178'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   178'Time'
+     A                                   191TIME
+     A          R HDG4                      SPACEB(1)
+     A                                    50'(+)'
+     A                                    64'(-)'
+     A                                    75'(+)'
+     A                                    89'(-)'
+     A                                   104'(-)'
+     A                                   118'(+)'
+     A                                   132'(+)'
+     A                                   146'(+)'
+     A                                   160'(-)'
+     A                                   175'(-)'
+     A          R HDG5                      SPACEB(1)
+     A                                     1'Vend.'
+     A                                    26'Acct      B/f'
+     A                                    50'Mtd.'
+     A                                    64'Mtd.'
+     A                                    75'Mtd.'
+     A                                    89'Mtd.'
+     A                                   104'Mtd.'
+     A                                   117'Total'
+     A                                   131'Total'
+     A                                   145'Total'
+     A                                   159'Total'
+     A                                   174'Total'
+     A                                   190'Total'
+     A          R HDG6                      SPACEB(1)
+     A                                     1'Code'
+     A                                    11'Vendor Name'
+     A                                    26'Type    Invoice'
+     A                                    48'Invoice'
+     A                                    62'Payment'
+     A                                    73'Debit Note'
+     A                                    86'Credit Note'
+     A                                   103'Cash Pay'
+     A                                   116'Pdc. Bal.'
+     A                                   130'Uncl.Bal.'
+     A                                   143'Chqret.Bal.'
+     A                                   158'Advcn.Bal.'
+     A                                   172'Advpay.Bal.'
+     A                                   189'Net Bal.'
+     A          R HDG7                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------------  '
+     A          R DTL1                      SPACEB(1)
+     A            TOTYM3        11  2    185EDTCDE(2)
+     A            APYYM3    R            171EDTCDE(2)
+     A            ACNYM3    R            157EDTCDE(2)
+     A            CQRYM3    R            143EDTCDE(2)
+     A            UNCYM3    R            129EDTCDE(2)
+     A            PDCYM3    R            115EDTCDE(2)
+     A            MCHYM3    R            101EDTCDE(2)
+     A            MCNYM3    R             87EDTCDE(2)
+     A            MDNYM3    R             73EDTCDE(2)
+     A            MPYYM3    R             59EDTCDE(2)
+     A            MINYM3    R             45EDTCDE(2)
+     A            BFIYM3    R             31EDTCDE(2)
+     A            ACCYM3    R             26
+     A            VM1TNM        17A        8
+     A            VENDOR         5A        1
+     A          R TOTLR                     SPACEB(3)
+     A                                     1'*** End Of Report'

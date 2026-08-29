@@ -1,0 +1,30 @@
+/**** ---------------------------------------------------------- ***/
+/**** PRR320 : BANK STATEMENT                                    ***/
+/***           BY ... SURAPONG                                   ***/
+/**** ---------------------------------------------------------- ***/
+  PRR320C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(PRR320S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&STMDT#) VALUE('      ')
+            CHGVAR    VAR(&PRIOD#) VALUE('  ')
+            CHGVAR    VAR(&FORML#) VALUE('   ')
+  BEGIN:    CHKOBJ    OBJ(PRR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRR320    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRN01)
+            CHGDTAARA DTAARA(*LDA (1 6)) VALUE(&STMDT#)
+            CHGDTAARA DTAARA(*LDA (7 8)) VALUE(&PRIOD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            OPNQRYF   FILE((PRKEMP03)) QRYSLT('FMLCDE *EQ ' *CAT '"'    +
+                           *CAT &FORML# *CAT '"') KEYFLD(*FILE)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PRR320
+            MONMSG    MSGID(CPF0000)
+            CLOF      OPNID(PRKEMP03)
+      EXIT:  ENDPGM

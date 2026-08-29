@@ -1,0 +1,31 @@
+     H                                                                    TESTB
+     FBIKKB3  IP  E           K        DISK
+     FBIKAM1  IF  E           K        DISK
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARKB3    IFEQ 21                         <--+
+     C           PRDKB3    ANDEQ03                            |
+     C           CMPKB3    ANDEQ'99'                          |
+     C*          BRNKB3    ANDEQ'00'                          |
+     C           DCDKB3    ANDEQ'CAM'                         |
+     C           KAM1      KLIST                              |
+     C                     KFLD           KYAR    20          |
+     C                     KFLD           KCMP    2           |
+     C                     KFLD           KBRN    2           |
+     C                     KFLD           KDCD    3           |
+     C                     KFLD           KORD   30           |
+     C                     KFLD           KSEQ    30          |
+     C                     Z-ADDYARKB3    KYAR                |
+     C                     MOVE CMPKB3    KCMP                |
+     C                     MOVE BRNKB3    KBRN                |
+     C                     MOVEL'119'     KDCD                |
+     C                     MOVE *BLANKS   KORD                |
+     C                     MOVELLCKB3     KORD                |
+     C                     Z-ADD*ZEROS    KSEQ                |
+     C           KAM1      CHAINRAM1                 57       |
+     C           *IN57     IFEQ '0'                        <+ |
+     C           BALAM1    ANDNEAMTKB3                      | |
+     C           LCKB3     DSPLY                            | |
+     C                     END                             <+ |
+     C                     END                             <--+

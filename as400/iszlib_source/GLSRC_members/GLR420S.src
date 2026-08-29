@@ -1,0 +1,75 @@
+     A*%%TS  SD  20260213  001413  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R GLR42001
+     A*%%TS  SD  20260213  001413  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 18' Listing General Ledger By Account-
+     A                                       Code & Prefix '
+     A                                      DSPATR(RI)
+     A                                  1 74'GLR420F'
+     A                                      DSPATR(HI)
+     A                                  6  8'Select'
+     A                                      DSPATR(HI)
+     A                                  6 16'Company Code'
+     A            COMP           2A  B  6 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 41'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                  7 16'Branch Code'
+     A            PFBN#          2A  B  7 36DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 41'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                  8 16'Prefix Code'
+     A            PFX#           6A  B  8 32DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 41'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                 10 16'From Date'
+     A                                 12 16'Account Code'
+     A            ACCOUNT        7A  B 12 31DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 41'( Blank - All )'
+     A                                      DSPATR(HI)
+     A                                 14 16'Select Option'
+     A            SELECT         1A  B 14 37VALUES(' ' '1' '2')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14 41'( 1 - G/L By Account Code & Prefix-
+     A                                       )'
+     A                                      DSPATR(HI)
+     A                                 15 41'( 2 - G/L By Account Code )'
+     A                                      DSPATR(HI)
+     A                                 16 41'( Blank - For All)'
+     A                                      DSPATR(HI)
+     A                                 17 16'Report type'
+     A            REPORT         1A  B 17 37VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17 41'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 18 41'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 19 41'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Listing General Ledger By Accoun-
+     A                                      t Code & Prefix'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A            STDT           6A  B 10 32DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 39'-'
+     A            EDDT           6A  B 10 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 16'As Year'
+     A            YEAR           2A  B  9 36

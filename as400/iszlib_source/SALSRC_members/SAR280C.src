@@ -1,0 +1,202 @@
+  SAR280C:  PGM       PARM(&STS &OBJNAME) /*  SAR280 CL   */
+            DCLF      FILE(SAR280S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&MM)      TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YY)      TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&SEL#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(SAR280)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SAR280   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SAR281)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SAR281   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SAR282)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SAR282   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SAR28001)
+            CHGDTAARA DTAARA(*LDA (1 2))  VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (3 4))  VALUE(&YAR#)
+            RTVDTAARA DTAARA(*LDA (3 2))  RTNVAR(&MM)
+            RTVDTAARA DTAARA(*LDA (5 2))  RTNVAR(&YY)
+            IF        (&IN03 *EQ &TRUE)   GOTO EXIT
+                      CHGVAR VAR(&IN21)   VALUE('0')
+                      CHGVAR VAR(&IN61)   VALUE('0')
+                      CHGVAR VAR(&LIN)    VALUE('0')
+                      CHGVAR VAR(&POS)    VALUE('0')
+                      CHGVAR VAR(&MSG#)   VALUE('    ')
+            IF        (&MM   *EQ '01')    GOTO CHKSCR
+            IF        (&MM   *EQ '02')    GOTO CHKSCR
+            IF        (&MM   *EQ '03')    GOTO CHKSCR
+            IF        (&MM   *EQ '04')    GOTO CHKSCR
+            IF        (&MM   *EQ '05')    GOTO CHKSCR
+            IF        (&MM   *EQ '06')    GOTO CHKSCR
+            IF        (&MM   *EQ '07')    GOTO CHKSCR
+            IF        (&MM   *EQ '08')    GOTO CHKSCR
+            IF        (&MM   *EQ '09')    GOTO CHKSCR
+            IF        (&MM   *EQ '10')    GOTO CHKSCR
+            IF        (&MM   *EQ '11')    GOTO CHKSCR
+            IF        (&MM   *NE '12')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0269')
+                      CHGVAR VAR(&IN21)   VALUE('1')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+  CHKSCR:
+            IF        (&YY   *LT '00')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0235')
+                      CHGVAR VAR(&IN21)   VALUE('1')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      CHGVAR VAR(&LIN)    VALUE(8)
+                      CHGVAR VAR(&POS)    VALUE(49)
+                      GOTO PROCESS
+                      ENDDO
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                IF    COND(&SEL# = '1' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW151) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW151)) OPTION(*ALL) QRYSLT('YARSW1 +
+                              *EQ ' || &YY || ' *AND CYMSW1 *EQ ' || +
+                              &MM || ' *AND CMPSW1 *EQ ' || '"' || +
+                              &CMP# || '"') KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW151) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW151)) OPTION(*ALL) QRYSLT('YARSW1 +
+                              *EQ ' || &YY || ' *AND CYMSW1 *EQ ' || +
+                              &MM || ' *AND CMPSW1 *EQ ' || '"' || +
+                              &CMP# || '"' || ' *AND BRNSW1 *EQ ' || +
+                              '"' || &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR280
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW151)
+                      DLTOVR  FILE(BIKSW151)
+                ENDDO
+                IF    COND(&SEL# = '2' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW251) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW251)) OPTION(*ALL) QRYSLT('YARSW2 +
+                              *EQ ' || &YY || ' *AND CYMSW2 *EQ ' || +
+                              &MM || ' *AND CMPSW2 *EQ ' || '"' || +
+                              &CMP# || '"') KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW251) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW251)) OPTION(*ALL) QRYSLT('YARSW2 +
+                              *EQ ' || &YY || ' *AND CYMSW2 *EQ ' || +
+                              &MM || ' *AND CMPSW2 *EQ ' || '"' || +
+                              &CMP# || '"' || ' *AND BRNSW2 *EQ ' || +
+                              '"' || &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR281
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW251)
+                      DLTOVR  FILE(BIKSW251)
+                ENDDO
+                IF    COND(&SEL# = '3' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW351) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW351)) OPTION(*ALL) QRYSLT('YARSW3 +
+                              *EQ ' || &YY || ' *AND CYMSW3 *EQ ' || +
+                              &MM || ' *AND CMPSW3 *EQ ' || '"' || +
+                              &CMP# || '"') KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW351) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW351)) OPTION(*ALL) QRYSLT('YARSW3 +
+                              *EQ ' || &YY || ' *AND CYMSW3 *EQ ' || +
+                              &MM || ' *AND CMPSW3 *EQ ' || '"' || +
+                              &CMP# || '"' || ' *AND BRNSW3 *EQ ' || +
+                              '"' || &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR282
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW351)
+                      DLTOVR  FILE(BIKSW351)
+                ENDDO
+            ENDDO
+            IF        COND(&CMP# *EQ '  ') THEN(DO)
+                IF    COND(&SEL# = '1' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW151) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW151)) OPTION(*ALL) QRYSLT('YARSW1 +
+                              *EQ ' || &YY || ' *AND CYMSW1 *EQ ' || &MM)  +
+                              KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW151) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW151)) OPTION(*ALL) QRYSLT('YARSW1 +
+                              *EQ ' || &YY || ' *AND CYMSW1 *EQ ' || +
+                              &MM || ' *AND BRNSW1 *EQ ' || '"' || +
+                              &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR280
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW151)
+                      DLTOVR  FILE(BIKSW151)
+                ENDDO
+                IF    COND(&SEL# = '2' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW251) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW251)) OPTION(*ALL) QRYSLT('YARSW2 +
+                              *EQ ' || &YY || ' *AND CYMSW2 *EQ ' || &MM)  +
+                              KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW251) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW251)) OPTION(*ALL) QRYSLT('YARSW2 +
+                              *EQ ' || &YY || ' *AND CYMSW2 *EQ ' || +
+                              &MM || ' *AND BRNSW2 *EQ ' || '"' || +
+                              &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR281
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW251)
+                      DLTOVR  FILE(BIKSW251)
+                ENDDO
+                IF    COND(&SEL# = '3' ) THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW351) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW351)) OPTION(*ALL) QRYSLT('YARSW3 +
+                              *EQ ' || &YY || ' *AND CYMSW3 *EQ ' || &MM)  +
+                              KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKSW351) SHARE(*YES)
+                      OPNQRYF FILE((BIKSW351)) OPTION(*ALL) QRYSLT('YARSW3 +
+                              *EQ ' || &YY || ' *AND CYMSW3 *EQ ' || +
+                              &MM || ' *AND BRNSW3 *EQ ' || '"' || +
+                              &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    SAR282
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKSW351)
+                      DLTOVR  FILE(BIKSW351)
+                ENDDO
+            ENDDO
+  EXIT:     ENDPGM

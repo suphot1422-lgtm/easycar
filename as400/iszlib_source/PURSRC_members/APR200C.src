@@ -1,0 +1,91 @@
+  APR200C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR200S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&FODT#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&TODT#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&FDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(APR200)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR200   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR20001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&FODT# 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FODT# 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FODT# 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&TODT# 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TODT# 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TODT# 5  2))
+            CHGVAR    &FDMY# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &TDMY# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1 2))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (3 8))   VALUE(&FODT#)
+            CHGDTAARA  DTAARA(*LDA (9 14))  VALUE(&TODT#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&SELECT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&SELECT = '3') THEN(CHGJOB SWS(11000000))
+  /*  */
+                      CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            OVRDBF    FILE(BIKRT802) TOFILE(BIKRT802)  SHARE(*YES)
+            OVRDBF    FILE(BIKVM151) TOFILE(BIKVM151)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+            OVRDBF    FILE(BIKRT3)   TOFILE(BIKRT3)    SHARE(*YES)
+            OVRDBF    FILE(GSKGMM70) TOFILE(GSKGMM70)  SHARE(*YES)
+                      OPNQRYF FILE((BIKRT802)) OPTION(*ALL) QRYSLT('IDTRT8 +
+                          *GE ' || &FDMY# +
+                          || ' *AND IDTRT8 *LE ' || &TDMY# || ' *AND +
+                          BRNRT8 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+                      CALL      APR200
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKRT802)
+                      DLTOVR    FILE(BIKRT802 BIKVM151 BIKCDE03 BIKRT3 GSKGMM70)
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+                      CALL      APR200
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKRT802) SHARE(*YES)
+                      OPNQRYF FILE((BIKRT802)) OPTION(*ALL) QRYSLT('IDTRT8 +
+                          *GE ' || &FDMY# +
+                          || ' *AND IDTRT8 *LE ' || &TDMY# || ' *AND +
+                          CMPRT8 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKRT802) SHARE(*YES)
+                      OPNQRYF FILE((BIKRT802)) OPTION(*ALL) QRYSLT('IDTRT8 +
+                          *GE ' || &FDMY# +
+                          || ' *AND IDTRT8 *LE ' || &TDMY# || ' *AND +
+                          CMPRT8 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNRT8 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      APR200
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKRT802)
+                      DLTOVR  FILE(BIKRT802)
+            ENDDO
+  /*  */
+  EXIT:     ENDPGM

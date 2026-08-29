@@ -1,0 +1,148 @@
+     H DFTNAME(FNP245)
+     FGSKFM652  IP   E           K DISK
+     F                                     RENAME(RFM6:RFM62)
+     FGSKFM601  IF   E           K DISK
+     F                                     RENAME(RFM6:RFM61)
+     FGSKFM6    UF   E           K DISK
+     FGSKRM304  IF   E           K DISK
+     D**
+     D CAM             S             12  2 DIM(8)
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C                   Z-ADD     0             CAM1             12 2
+     C                   Z-ADD     0             CAM2             12 2
+     C                   Z-ADD     0             CAM3             12 2
+     C                   Z-ADD     0             CAM4             12 2
+     C                   Z-ADD     0             CAM5             12 2
+     C*
+     C                   MOVE      ORGFM6        FM6ORG            8
+     C                   MOVE      RCDFM6        FM6RCD            2
+     C                   Z-ADD     RLNFM6        FM6RLN            3 0
+     C*
+     C     KRM3          KLIST
+     C                   KFLD                    RM3REP            2
+     C                   KFLD                    RM3RLN            3 0
+     C                   KFLD                    RM3RNO            3 0
+     C                   MOVE      RCDFM6        RM3REP
+     C                   Z-ADD     RLNFM6        RM3RLN
+     C                   Z-ADD     0             RM3RNO
+     C     KRM3          SETLL     RRM3
+     C*
+     C     LOOP          TAG
+     C                   SETOFF                                       70
+     C                   READ      RRM3                                   70
+     C   70              GOTO      END10
+     C     FM6RCD        COMP      REPRM3                                 70
+     C   70FM6RLN        COMP      RLNRM3                                 70
+     C  N70              GOTO      END10
+     C*
+     C     ACTRM3        COMP      'A'                                    51
+     C     ACTRM3        COMP      'S'                                    52
+     C     ACTRM3        COMP      'M'                                    53
+     C     ACTRM3        COMP      'D'                                    54
+     C  N51
+     CANN52
+     CANN53
+     CANN54              GOTO      LOOP
+     C*
+     C                   MOVE      TOCRM3        T                 1 0
+     C*
+     C     KFM61         KLIST
+     C                   KFLD                    FM61OR            8
+     C                   KFLD                    FM61RC            2
+     C                   KFLD                    FM61RN            3 0
+     C                   MOVE      FM6ORG        FM61OR
+     C                   MOVEL     SLNRM3        FM61RC
+     C                   MOVE      SLNRM3        FM61RN
+     C     KFM61         SETLL     RFM61
+     C*
+     C     LOOP1         TAG
+     C                   SETOFF                                       70
+     C                   READ      RFM61                                  70
+     C   70              GOTO      LOOP
+     C*
+     C     FM6ORG        COMP      ORGFM6                             7070
+     C   70              GOTO      END10
+     C*
+     C                   MOVEL     RCDFM6        FM6RCN            5
+     C                   MOVE      RLNFM6        FM6RCN
+     C     ELNRM3        COMP      *BLANKS                                60
+     C   60FM6RCN        COMP      SLNRM3                             50  40
+     C  N60FM6RCN        COMP      ELNRM3                             50  40
+     C   50              GOTO      LOOP
+     C**
+     C     CAM1          ADD       CA1FM6        CAM1
+     C     CAM2          ADD       CA2FM6        CAM2
+     C     CAM3          ADD       CA3FM6        CAM3
+     C     CAM4          ADD       CA4FM6        CAM4
+     C     CAM5          ADD       CA5FM6        CAM5
+     C  N40              GOTO      LOOP1
+     C**
+     C   51CAM(1)        ADD       CAM1          CAM(1)
+     C   52CAM(1)        SUB       CAM1          CAM(1)
+     C   53CAM(1)        MULT      CAM1          CAM(1)
+     C   54CAM1          COMP      0                                      50
+     C   54
+     CANN50CAM(1)        DIV       CAM1          CAM(1)
+     C**
+     C   51CAM(2)        ADD       CAM2          CAM(2)
+     C   52CAM(2)        SUB       CAM2          CAM(2)
+     C   53CAM(2)        MULT      CAM2          CAM(2)
+     C   54CAM2          COMP      0                                      50
+     C   54
+     CANN50CAM(2)        DIV       CAM2          CAM(2)
+     C**
+     C   51CAM(3)        ADD       CAM3          CAM(3)
+     C   52CAM(3)        SUB       CAM3          CAM(3)
+     C   53CAM(3)        MULT      CAM3          CAM(3)
+     C   54CAM3          COMP      0                                      50
+     C   54
+     CANN50CAM(3)        DIV       CAM3          CAM(3)
+     C**
+     C   51CAM(4)        ADD       CAM4          CAM(4)
+     C   52CAM(4)        SUB       CAM4          CAM(4)
+     C   53CAM(4)        MULT      CAM4          CAM(4)
+     C   54CAM4          COMP      0                                      50
+     C   54
+     CANN50CAM(4)        DIV       CAM4          CAM(4)
+     C**
+     C   51CAM(5)        ADD       CAM5          CAM(5)
+     C   52CAM(5)        SUB       CAM5          CAM(5)
+     C   53CAM(5)        MULT      CAM5          CAM(5)
+     C   54CAM5          COMP      0                                      50
+     C   54
+     CANN50CAM(5)        DIV       CAM5          CAM(5)
+     C**
+     C                   Z-ADD     0             CAM1
+     C                   Z-ADD     0             CAM2
+     C                   Z-ADD     0             CAM3
+     C                   Z-ADD     0             CAM4
+     C                   Z-ADD     0             CAM5
+     C**
+     C                   GOTO      LOOP
+     C**
+     C     END10         TAG
+     C**
+     C     KFM6          KLIST
+     C                   KFLD                    FM6OR             8
+     C                   KFLD                    FM6RC             2
+     C                   KFLD                    FM6RN             3 0
+     C                   MOVE      FM6ORG        FM6OR
+     C                   MOVE      FM6RCD        FM6RC
+     C                   Z-ADD     FM6RLN        FM6RN
+     C                   SETOFF                                       50
+     C     KFM6          CHAIN     RFM6                               50
+     C**
+     C                   Z-ADD     CAM(1)        CA1FM6
+     C                   Z-ADD     CAM(2)        CA2FM6
+     C                   Z-ADD     CAM(3)        CA3FM6
+     C                   Z-ADD     CAM(4)        CA4FM6
+     C                   Z-ADD     CAM(5)        CA5FM6
+     C*
+     C                   UPDATE    RFM6
+     C**
+     C                   Z-ADD     0             CAM

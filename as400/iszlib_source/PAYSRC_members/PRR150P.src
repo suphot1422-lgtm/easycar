@@ -1,0 +1,118 @@
+     A*  LINE PER PAGE 88, SIZE 196(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R PHDR
+     A                                     1'System       - PRR150'
+     A                                    89'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   175'Page'
+     A                                   193PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                   175'Proc.Date'
+     A                                   189DATE
+     A                                      EDTCDE(Y)
+     A                                    84'          ไ     ๘ '
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A                                    13'๘'
+     A            WSID          10   O    16
+     A                                    84'ฮๅฬฉๅยกๅฮฤฮรฤฮฉกะหฃูฉกใ๒ยกๅฮภๆฉๅย'
+     A                                   175'Time'
+     A                                   189TIME
+     A                                      SPACEA(1)
+     A                                     1' ไ '
+     A                                    13'๋'
+     A                                      SPACEA(1)
+     A                                     1'ฮืึ'
+     A                                    13'ฎู'
+     A                                    32'Shp#1'
+     A                                    43'Description'
+     A                                    65'Shp#2'
+     A                                    77'Description'
+     A                                    98'Shp#3'
+     A                                   110'Description'
+     A                                   131'Shp#4'
+     A                                   143'Description'
+     A                                   164'Shp#5'
+     A                                   177'Description'
+     A                                    84'             ์  ์'
+     A                                      SPACEA(1)
+     A                                    27'Shp#6'
+     A                                    40'Description'
+     A                                    60'Shp#7'
+     A                                    71'Description'
+     A                                    93'Shp#8'
+     A                                   104'Description'
+     A                                   126'Shp#9'
+     A                                   139'Description'
+     A                                   159'Shp#10'
+     A                                   173'Description'
+     A                                      SPACEA(1)
+     A            UND          196A  O     1
+     A          R PDET1
+     A            TNM1@         28   O     4
+     A            S01NM1        28   O    37
+     A            S02NM1        28A  O    70
+     A            S03NM1        28A  O   103
+     A            S04NM1        28A  O   136
+     A            S05NM1        28A  O   170
+     A                                      SPACEA(1)
+     A            TNM2@         28   O     4
+     A            S01NM2        28   O    37
+     A            S02NM2        28A  O    70
+     A            S03NM2        28A  O   103
+     A            S04NM2        28A  O   136
+     A            S05NM2        28A  O   170
+     A                                      SPACEA(1)
+     A            GRP@           2   O     1
+     A            TNM3@         28   O     4
+     A            SF2S01    R        O    33
+     A            S01NM3        28   O    37
+     A            SF2S02    R        O    66
+     A            S02NM3        28A  O    70
+     A            SF2S03    R        O    99
+     A            S03NM3        28A  O   103
+     A            SF2S04    R        O   132
+     A            S04NM3        28A  O   136
+     A            SF2S05    R        O   165
+     A            S05NM3        28A  O   170
+     A                                      SPACEA(1)
+     A            TNM4@         28   O     4
+     A            S01NM4        28   O    37
+     A            S02NM4        28A  O    70
+     A            S03NM4        28A  O   103
+     A            S04NM4        28A  O   136
+     A            S05NM4        28A  O   170
+     A            S06NM1        28   O    32
+     A            S07NM1        28A  O    65
+     A            S08NM1        28A  O    98
+     A            S09NM1        28A  O   131
+     A            S10NM1        28A  O   164
+     A                                      SPACEA(1)
+     A            S06NM2        28   O    32
+     A            S07NM2        28A  O    65
+     A            S08NM2        28A  O    98
+     A            S09NM2        28A  O   131
+     A            S10NM2        28A  O   164
+     A                                      SPACEA(1)
+     A            SF2S06    R    3   O    28
+     A            S06NM3        28   O    32
+     A            SF2S07    R        O    61
+     A            S07NM3        28A  O    65
+     A            SF2S08    R        O    94
+     A            S08NM3        28A  O    98
+     A            SF2S09    R        O   127
+     A            S09NM3        28A  O   131
+     A            SF2S10    R        O   160
+     A            S10NM3        28A  O   164
+     A                                      SPACEA(1)
+     A            S06NM4        28   O    32
+     A            S07NM4        28A  O    65
+     A            S08NM4        28A  O    98
+     A            S09NM4        28A  O   131
+     A            S10NM4        28A  O   164
+     A          R PTOT
+     A                                      SPACEB(002)
+     A                                     1
+     A                                      '*** End Of Report'

@@ -1,0 +1,146 @@
+     H DFTNAME(GLR151)
+     FGSKTYY52  IP   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FGLR151PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR151PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PFXTYY                 1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  TYYACC                 1     10
+     D  AGPTYY                 1      1
+     D  LINE                   2      2
+     D  ASGTYY                 3      3
+     D  LINE1                  4      4
+     D  ATPTYY                 5      6
+     D  LINE2                  7      7
+     D  ARNTYY                 8     10
+     D*
+     D  TYYPFX                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     I*
+     IRTYY          01
+     I                                          CMPTYY        L5
+     I                                          AGPTYY        L4
+     I                                          ASGTYY        L3
+     I                                          ATPTYY        L2
+     I                                          ARNTYY        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L5
+     COR 70
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*                                                        |
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPTYY        KCMP
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   END
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   END
+     C*                                                        |
+     C                   SETOFF                                       70
+     C                   SETOFF                                       8182
+     C                   Z-ADD     10            CURLIN            2 0
+     C                   END
+     C**
+     C   L5              Z-ADD     *ZEROS        TOTDR
+     C   L5              Z-ADD     *ZEROS        TOTCR
+     C**
+     C     KAC1          KLIST
+     C                   KFLD                    CMPTYY
+     C                   KFLD                    AGPTYY
+     C                   KFLD                    ASGTYY
+     C                   KFLD                    ATPTYY
+     C                   KFLD                    ARNTYY
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C*
+     C  N51STTAC1        IFEQ      'B'
+     C                   MOVE      '-'           LINE
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      '-'           LINE4
+     C*
+     C                   MOVE      PFX01         PFX04
+     C                   MOVE      PFX02         PFX05
+     C                   MOVE      PFX03         PFX06
+     C*
+     C                   Z-ADD     0             TYYDR            13 2
+     C                   Z-ADD     0             TYYCR            13 2
+     C*
+     C     BFATYY        COMP      *ZEROS                             101112
+     C   10              Z-ADD     BFATYY        TYYDR
+     C   11              Z-ADD     BFATYY        TYYCR
+     C   12              GOTO      END10
+     C*
+     C                   ADD       TYYDR         TYYDR@
+     C                   ADD       TYYCR         TYYCR@
+     C                   ADD       TYYDR         TOTDR
+     C                   ADD       TYYCR         TOTCR
+     C*
+     C                   END
+     C**
+     C     END10         TAG
+     C*
+     CL1 U1              WRITE     DTL1
+     CL1 U1              WRITE     DTL2
+     CL1 U2              WRITE     DTL11
+     CL1 U2              WRITE     DTL21
+     CL1   CURLIN        ADD       1             CURLIN
+     CL1   CURLIN        IFEQ      65
+     CL1 U1              WRITE     TOT4
+     CL1 U2              WRITE     TOT41
+     CL1                 SETON                                        70
+     CL1                 END
+     CL1                 Z-ADD     *ZEROS        TYYDR@
+     CL1                 Z-ADD     *ZEROS        TYYCR@
+     C**
+     CL5 U1              WRITE     TOT1
+     CL5 U1              WRITE     TOT2
+     CL5 U1              WRITE     TOT3
+     CL5 U1              WRITE     TOT2
+     CL5 U1              WRITE     TOT4
+     C*
+     CL5 U2              WRITE     TOT11
+     CL5 U2              WRITE     TOT21
+     CL5 U2              WRITE     TOT31
+     CL5 U2              WRITE     TOT21
+     CL5 U2              WRITE     TOT41
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1

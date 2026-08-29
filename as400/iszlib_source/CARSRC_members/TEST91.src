@@ -1,0 +1,26 @@
+     H                                                                    TEST91
+     FBIKPT197UP  E           K        DISK
+     FBIKOM301IF  E           K        DISK
+     C           YARPT1    IFEQ 24
+     C           RDCPT1    ANDNE'   '
+     C           NTEPT1    ANDEQ*BLANKS
+     C           KOM3      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KORD@   60
+     C                     KFLD           KSEQ@   30
+     C                     MOVELRDTPT1    KYAR@
+     C                     MOVELCMPPT1    KCMP@
+     C                     MOVELBRNPT1    KBRN@
+     C                     MOVELRDCPT1    KDCD@
+     C                     Z-ADDRDNPT1    KORD@
+     C                     Z-ADD1         KSEQ@
+     C           KOM3      CHAINROM3                 4545
+     C           *IN45     IFEQ '0'                        <--+
+     C                     MOVELDS1OM3    NTEPT1              |
+     C                     MOVELDS2OM3    NT1PT1              |
+     C                     UPDATRPT1                          |
+     C                     END                             <--+
+     C                     END                             <--+

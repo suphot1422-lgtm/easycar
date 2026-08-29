@@ -1,0 +1,26 @@
+  ARR350C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ARR350S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(ARR350)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR350   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ARR35001)
+            CHGDTAARA DTAARA(*LDA (1 4))   VALUE(&MMYY)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      MONMSG    MSGID(CPF0000)
+        OVRDBF     FILE(BIKAM164) TOFILE(BIKAM164) SHARE(*YES)
+        OVRDBF     FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+        CALL       ARR350
+        DLTOVR     FILE(BIKAM164 BIKCM1)
+  EXIT:     ENDPGM

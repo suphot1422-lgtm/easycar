@@ -1,0 +1,134 @@
+     A*  91/02/12  11:07:56    SURAPONG    REL-R02M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(PRKKS/PRKKREF)
+     A*                                     CHGINPDFT(CS)
+     A                                      PRINT
+     A          R SCRN01
+     A                                      CA03
+     A  21                                  ALARM
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain Payroll Calendar File '
+     A                                      DSPATR(RI)
+     A                                  1 75'PRS310'
+     A                                      DSPATR(HI)
+     A                                  6  5'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 11': าไย'
+     A            DAY#           2Y 0B  6 22
+     A                                      EDTCDE(2)
+     A N61                                  DSPATR(HI)
+     A*N61                                  DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  7 13'๏ปู๋ย'
+     A            MTH#           2Y 0B  7 22
+     A                                      EDTCDE(2)
+     A N62                                  DSPATR(HI)
+     A*N62                                  DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                  8 13'ฤ้'
+     A            YEAR#          4Y 0B  8 22
+     A                                      EDTWRD('    ')
+     A N63                                  DSPATR(HI)
+     A*N63                                  DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                  8 30'(ฤ้๏ผ๗ห)'
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# PRKKS/PRKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15': End Of Job'
+     A          R SCRN02
+     A                                      CA12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 27' Maintain Payroll Calendar File '
+     A                                      DSPATR(RI)
+     A                                  1 75'PRS310'
+     A                                      DSPATR(HI)
+     A                                  6  5'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 11': าไย'
+     A            DAY$           2Y 0O  6 22DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                  7 13'๏ปู๋ย'
+     A            MTH$           2Y 0O  7 22DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                  8 13'ฤ้'
+     A            YEAR$          4Y 0O  8 22DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A                                  8 30'(ฤ้๏ผ๗ห)'
+     A                                 10 22'ฎ๋๘ูาไย๒ยึไฤปๅื�'
+     A            DAYWK#         1A  B 10 41
+     A                                      VALUES('1' '2' '3' +
+     A                                      '4' '5' '6' '7')
+     A N61                                  DSPATR(HI)
+     A*N61                                  DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                 10 45'(1-7)'
+     A            DAYNM$        25A  O 10 52DSPATR(HI)
+     A                                 11 22'ฮืไึาไยืฬ์ปศ็๏ำี'
+     A            SPCYR#         2A  B 11 40DSPATR(HI)
+     A            SPCNM$        25A  O 11 52DSPATR(HI)
+     A                                 12 22'าไยืฬ์ปึ์ปึไฤปๅื�'
+     A            HOL#           1A  B 12 41DSPATR(HI)
+     A                                      VALUES('Y' 'N' ' ')
+     A                                 12 45'(Y/N)'
+     A                                 13 22'าไยืฬ์ปศ็๏ำี'
+     A            SPC#           1A  B 13 41DSPATR(HI)
+     A                                      VALUES('Y' 'N' ' ')
+     A                                 13 45'(Y/N)'
+     A                                 14 22'าไยภๆฉๅย'
+     A            WRK#           1A  B 14 41DSPATR(HI)
+     A                                      VALUES('Y' 'N' ' ')
+     A                                 14 45'(Y/N)'
+     A                                 16 22'ึฟๅยใ'
+     A            STS#           1A  B 16 41DSPATR(HI)
+     A                                      VALUES('A' 'I')
+     A                                 16 45'(A/I)'
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# PRKKS/PRKMSG)
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15': Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A                                      CA12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                 22 30'AA'
+     A                                      DSPATR(ND)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15': Return To Edit Input Data'

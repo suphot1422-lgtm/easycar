@@ -1,0 +1,23 @@
+     H                                                                    TEST6
+     FASEAREPYIP  E           K        DISK
+     F            FEARESY0                          KRENAMEFEARESY1
+     FASEAREPXUF  E           K        DISK                      A
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KASEA     KLIST
+     C                     KFLD           EYAR    20
+     C                     KFLD           ECMP    2
+     C                     KFLD           EBRN    2
+     C                     KFLD           EDCD    3
+     C                     KFLD           EDNO   15
+     C                     KFLD           ESEQ    30
+     C*
+     C                     Z-ADDEAYEAR    EYAR
+     C                     MOVELEADYCD    ECMP
+     C                     MOVELEAC8CD    EBRN
+     C                     MOVELEADOCD    EDCD
+     C                     MOVELEADNNO    EDNO
+     C                     Z-ADDEADSEQ    ESEQ
+     C           KASEA     CHAINFEARESY0             5151
+     C   51                WRITEFEARESY0

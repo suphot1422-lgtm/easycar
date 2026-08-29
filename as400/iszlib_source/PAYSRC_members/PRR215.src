@@ -1,0 +1,573 @@
+     H DFTNAME(PRR215)
+     FPAYMAS53  IP   E           K DISK
+     FPAYDTR60  IF   E           K DISK
+     FPAYORG    IF   E           K DISK
+     FPAYTPC    IF   E           K DISK
+     FPAYSF1    IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPRR215P   O    E             PRINTER OFLIND(*IN81)
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  CMP                    1      2
+     D  DIV                    3      3
+     D  PERD                   4      7  0
+     D  PERMM                  4      5  0
+     D  PERYY                  6      7  0
+     D  PTY                    8      8  0
+     D  SHF                    9     11
+     D  FEMP#                 12     17
+     D  TEMP#                 18     23
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D                 DS
+     D  WSNDTE                 1      8  0
+     D  WSNYY                  1      4  0
+     D  WSNYY1                 1      2  0
+     D  WSNYY2                 3      4  0
+     D  WSNMM                  5      6  0
+     D  WSNDD                  7      8  0
+     D                 DS
+     D  WPRE                   1      4
+     D  WPRE1                  1      3
+     D  WPRE2                  4      4
+     I**
+     IRPMAS         01
+     I                                          MASCMP        L4
+     I                                          MASDIV        L3
+     I                                          MASPTY        L2
+     I                                          MASEPN        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KDTR          KLIST
+     C                   KFLD                    KDCMP             2
+     C*                    KFLD           KDDIV   1
+     C*                    KFLD           KDPTY   10
+     C                   KFLD                    KDEPN             6 0
+     C                   KFLD                    KDDTE             6 0
+     C                   KFLD                    KDTME             1
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C     KTPC          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KYR               2 0
+     C                   KFLD                    KPTY              1 0
+     C                   KFLD                    KPD               2 0
+     C                   KFLD                    KTM               2 0
+     C     KSF1          KLIST
+     C                   KFLD                    KSFCDE            3
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KID@              2
+     C                   KFLD                    KNO@              5
+     C** PARAMETER FOR SEND **
+     C     SNDCON        PLIST
+     C                   PARM                    DAYDTE            8 0
+     C                   PARM                    DAYENG            3
+     C                   PARM                    DAYTHA           10
+     C                   PARM                    DAYNO             1 0
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C                   MOVE      BRNSBN        SBNBRN            1
+     C     MASDIV        COMP      SBNBRN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      TAGEND
+     C*
+     C                   MOVEL     CMP           KCMPM
+     C                   MOVEL     DIV           KDIVM
+     C                   Z-ADD     PERYY         KYR
+     C                   Z-ADD     PTY           KPTY
+     C                   Z-ADD     PERMM         KPD
+     C                   Z-ADD     1             KTM
+     C                   CLEAR                   RPTPC
+     C     KTPC          CHAIN     RPTPC                              5151
+     C  N51              Z-ADD     TPCFR1        FRDTE
+     C   51              Z-ADD     *ZEROS        FRDTE
+     C                   Z-ADD     FRDTE         YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           FRDTE
+     C  N51              Z-ADD     TPCTO1        TODTE
+     C   51              Z-ADD     *ZEROS        TODTE
+     C                   Z-ADD     TODTE         YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           TODTE
+     C*
+     C*          DTRDTE    COMP TPCFR1               21  21
+     C*  21      DTRDTE    COMP TPCTO1                 2121
+     C* N21                GOTO TAGEND
+     C*
+     C     CMP           IFNE      *BLANKS
+     C     MASCMP        ANDNE     CMP
+     C                   GOTO      TAGEND
+     C                   END
+     C     DIV           IFNE      *BLANKS
+     C     MASDIV        ANDNE     DIV
+     C                   GOTO      TAGEND
+     C                   END
+     C     PTY           IFNE      *ZEROS
+     C     MASPTY        ANDNE     PTY
+     C                   GOTO      TAGEND
+     C                   END
+     C     FEMP#         IFEQ      *BLANKS
+     C                   MOVE      000000        FEMP#1            6 0
+     C                   ELSE
+     C                   MOVE      FEMP#         FEMP#1
+     C                   END
+     C     TEMP#         IFEQ      *BLANKS
+     C                   MOVE      000000        TEMP#1            6 0
+     C                   ELSE
+     C                   MOVE      TEMP#         TEMP#1
+     C                   END
+     C     FEMP#1        IFNE      *ZEROS
+     C     MASEPN        ANDLT     FEMP#1
+     C                   GOTO      TAGEND
+     C                   END
+     C     TEMP#1        IFNE      *ZEROS
+     C     MASEPN        ANDGT     TEMP#1
+     C                   GOTO      TAGEND
+     C                   END
+     C*          MASEPN    IFGE 3000
+     C*          MASEPN    ANDLE3999
+     C*                    GOTO TAGEND
+     C*                    END
+     C     MASRSN        IFEQ      'N'
+     C                   GOTO      TAGEND
+     C                   END
+     C**********
+     C* HEADER * Prin Header Report
+     C**********
+     C                   MOVEL     *BLANKS       CMPNAM
+     C                   MOVEL     CMP           KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        CMPNAM
+     C*
+     C                   MOVEL     *BLANKS       DIVNAM
+     C                   MOVEL     CMP           KOCMP
+     C                   MOVEL     DIV           KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        DIVNAM
+     C*
+     C                   Z-ADD     MASEPN        EMPNO$
+     C                   MOVEL     *BLANKS       EMPNM$
+     C                   EXSR      DSPPRE
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C     PRENM@        CAT       MASFNM:1      EMPNM$
+     C     EMPNM$        CAT       MASLNM:1      EMPNM$
+     C*
+     C                   Z-ADD     *ZEROS        SF1STD
+     C                   Z-ADD     *ZEROS        SF1ST1
+     C                   Z-ADD     *ZEROS        SF1EN1
+     C                   Z-ADD     *ZEROS        SF1ST2
+     C                   Z-ADD     *ZEROS        SF1EN2
+     C                   Z-ADD     *ZEROS        SF1STD
+     C                   Z-ADD     *ZEROS        SF1END
+     C                   MOVEL     *BLANKS       SF1WK7
+     C                   MOVEL     *BLANKS       SF1WK1
+     C                   MOVEL     *BLANKS       SF1WK2
+     C                   MOVEL     *BLANKS       SF1WK3
+     C                   MOVEL     *BLANKS       SF1WK4
+     C                   MOVEL     *BLANKS       SF1WK5
+     C                   MOVEL     *BLANKS       SF1WK6
+     C*
+     C                   MOVE      MASCRS        SHF
+     C                   MOVE      MASCRS        KSFCDE
+     C                   CLEAR                   RPSF1
+     C     KSF1          CHAIN     RPSF1                              5151
+     C*
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     HDG05
+     C                   WRITE     HDG06
+     C                   WRITE     HDG07
+     C                   WRITE     HDG08
+     C                   WRITE     HDG09
+     C**********
+     C* DETAIL * Prin Detail Report
+     C**********
+     C     DTREPN        IFEQ      4
+     C     *IN72         DSPLY
+     C                   END
+     C                   Z-ADD     PERYY         YY                2 0
+     C                   ADD       1             YY
+     C     YY            DIV       4             REM               2 2    52
+     C   52              Z-ADD     29            NDM(02)
+     C  N52              Z-ADD     28            NDM(02)
+     C                   Z-ADD     *ZEROS        WDAY              2 0
+     C                   Z-ADD     PERMM         WMTH              2 0
+     C*
+     C     WDAY          DOWLT     NDM(WMTH)
+     C*                                                            |
+     C                   ADD       1             WDAY
+     C*                                                            |
+     C                   MOVEL     *BLANKS       KDCMP
+     C*                    MOVEL*BLANKS   KDDIV                    |
+     C*                    MOVEL*BLANKS   KDPTY                    |
+     C                   Z-ADD     *ZEROS        KDEPN
+     C                   Z-ADD     *ZEROS        KDDTE
+     C                   MOVEL     MASCMP        KDCMP
+     C*                    MOVELMASDIV    KDDIV                    |
+     C*                    Z-ADDMASPTY    KDPTY                    |
+     C                   Z-ADD     MASCDN        KDEPN
+     C*                    Z-ADDMASEPN    KDEPN                    |
+     C                   Z-ADD     PERYY         YYY
+     C                   Z-ADD     PERMM         YMM
+     C                   Z-ADD     WDAY          YDD
+     C                   Z-ADD     YMD           KDDTE
+     C                   MOVEL     '1'           KDTME
+     C     KDTR          CHAIN     RPDTR                              72
+     C     *IN72         IFEQ      '1'
+     C                   EXSR      CLRVAL
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           DATE
+     C                   MOVE      '25'          WSNYY1
+     C                   Z-ADD     DYY           WSNYY2
+     C                   Z-ADD     DMM           WSNMM
+     C                   Z-ADD     DDD           WSNDD
+     C                   Z-ADD     WSNDTE        DAYDTE
+     C                   MOVEL     *BLANKS       DAYENG
+     C                   MOVEL     *BLANKS       DAYTHA
+     C                   Z-ADD     *ZEROS        DAYNO
+     C                   CALL      'CBLDAY'      SNDCON
+     C                   MOVE      DAYENG        MON
+     C                   WRITE     DTL01
+     C                   ELSE
+     C                   EXSR      CLRVAL
+     C                   Z-ADD     DTRDTE        DATE
+     C                   Z-ADD     DATE          YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           DATE
+     C                   MOVE      '25'          WSNYY1
+     C                   Z-ADD     DYY           WSNYY2
+     C                   Z-ADD     DMM           WSNMM
+     C                   Z-ADD     DDD           WSNDD
+     C                   Z-ADD     WSNDTE        DAYDTE
+     C                   MOVEL     *BLANKS       DAYENG
+     C                   MOVEL     *BLANKS       DAYTHA
+     C                   Z-ADD     *ZEROS        DAYNO
+     C                   CALL      'CBLDAY'      SNDCON
+     C                   MOVE      DAYENG        MON
+     C                   Z-ADD     DTRTIN        IN01
+     C                   Z-ADD     DTRTOT        OUT02
+     C                   Z-ADD     DTRTOT        WOUT02            4 2
+     C*                                                        |   |
+     C     IN01          SUB       SF1ST1        WTIME             4 2
+     C     IN01          COMP      *ZEROS                                 10
+     C   10              Z-ADD     *ZEROS        WTIME
+     C     WTIME         COMP      .40                                40
+     C   40              SUB       .40           WTIME
+     C   40              MOVE      WTIME         WWNO              2 0
+     C   40WWNO          COMP      60                                 60  60
+     C   40
+     CAN 60              ADD       1             WTIME
+     C   40
+     CAN 60              SUB       .60           WTIME
+     C*                                                        |   |
+     C     WTIME         COMP      -.40                                 40
+     C   40              ADD       .40           WTIME
+     C   40              MOVE      WTIME         WWNO              2 0
+     C   40WWNO          COMP      -60                                  60
+     C   40
+     CAN 60              SUB       1             WTIME
+     C   40
+     CAN 60              ADD       .60           WTIME
+     C*                                                        |   |
+     C     WTIME         IFLE      *ZEROS
+     C                   Z-SUB     WTIME         BF001
+     C                   Z-ADD     *ZEROS        LT01
+     C                   ELSE
+     C                   Z-ADD     WTIME         LT01
+     C                   Z-ADD     *ZEROS        BF001
+     C                   END
+     C                   MOVEL     BF001         WINT1             2 0
+     C                   MOVE      BF001         WDEC1             2 0
+     C                   MOVEL     BFTT1         WINT2             2 0
+     C                   MOVE      BFTT1         WDEC2             2 0
+     C     WINT1         ADD       WINT2         WTINT             2 0
+     C     WDEC1         ADD       WDEC2         WTDEC             3 0
+     C     WTDEC         COMP      60                                 60  60
+     C   60              ADD       1             WTINT
+     C   60              SUB       60            WTDEC
+     C                   MOVE      WTDEC         WDEC2
+     C                   MOVEL     WTINT         BFTT1
+     C                   MOVE      WDEC2         BFTT1
+     C*                                                        |   |
+     C                   MOVEL     LT01          WINT1
+     C                   MOVE      LT01          WDEC1
+     C                   MOVEL     LTTT1         WINT2
+     C                   MOVE      LTTT1         WDEC2
+     C     WINT1         ADD       WINT2         WTINT
+     C     WDEC1         ADD       WDEC2         WTDEC
+     C     WTDEC         COMP      60                                 60  60
+     C   60              ADD       1             WTINT
+     C   60              SUB       60            WTDEC
+     C                   MOVE      WTDEC         WDEC2
+     C                   MOVEL     WTINT         LTTT1
+     C                   MOVE      WDEC2         LTTT1
+     C*                                                        |   |
+     C     OUT02         SUB       SF1EN2        WTIME
+     C     OUT02         COMP      *ZEROS                                 10
+     C   10              Z-ADD     *ZEROS        WTIME
+     C     WTIME         COMP      .40                                40
+     C   40              SUB       .40           WTIME
+     C   40              MOVE      WTIME         WWNO              2 0
+     C   40WWNO          COMP      60                                 60  60
+     C   40
+     CAN 60              ADD       1             WTIME
+     C   40
+     CAN 60              SUB       .60           WTIME
+     C*                                                        |   |
+     C     WTIME         COMP      -.40                                 40
+     C   40              ADD       .40           WTIME
+     C   40              MOVE      WTIME         WWNO              2 0
+     C   40WWNO          COMP      -60                                  6060
+     C   40
+     CAN 60              SUB       1             WTIME
+     C   40
+     CAN 60              ADD       .60           WTIME
+     C*                                                        |   |
+     C     WTIME         IFLE      *ZEROS
+     C                   Z-SUB     WTIME         BF02
+     C                   Z-ADD     *ZEROS        LT02
+     C                   ELSE
+     C                   Z-ADD     WTIME         LT02
+     C                   Z-ADD     *ZEROS        BF02
+     C                   END
+     C                   MOVEL     BF02          WINT1
+     C                   MOVE      BF02          WDEC1
+     C                   MOVEL     BFTT2         WINT2
+     C                   MOVE      BFTT2         WDEC2
+     C     WINT1         ADD       WINT2         WTINT
+     C     WDEC1         ADD       WDEC2         WTDEC
+     C     WTDEC         COMP      60                                 60  60
+     C   60              ADD       1             WTINT
+     C   60              SUB       60            WTDEC
+     C                   MOVE      WTDEC         WDEC2
+     C                   MOVEL     WTINT         BFTT2
+     C                   MOVE      WDEC2         BFTT2
+     C*                                                        |   |
+     C                   MOVEL     LT02          WINT1
+     C                   MOVE      LT02          WDEC1
+     C                   MOVEL     LTTT2         WINT2
+     C                   MOVE      LTTT2         WDEC2
+     C     WINT1         ADD       WINT2         WTINT
+     C     WDEC1         ADD       WDEC2         WTDEC
+     C     WTDEC         COMP      60                                 60  60
+     C   60              ADD       1             WTINT
+     C   60              SUB       60            WTDEC
+     C                   MOVE      WTDEC         WDEC2
+     C                   MOVEL     WTINT         LTTT2
+     C                   MOVE      WDEC2         LTTT2
+     C*                                                        |   |
+     C                   MOVEL     OUT02         WWNO1             2 0
+     C                   MOVE      OUT02         WWNO2             2 0
+     C                   MOVEL     SF1STD        WWNO3             2 0
+     C                   MOVE      SF1STD        WWNO4             2 0
+     C     WWNO4         IFGT      WWNO2
+     C                   ADD       60            WWNO2
+     C                   SUB       1             WWNO1
+     C                   MOVEL     WWNO1         OUT02
+     C                   MOVE      WWNO2         OUT02
+     C                   END
+     C*                                                        |   |
+     C     OUT02         SUB       SF1STD        WTIME
+     C*                                                        |   |
+     C     SF1STD        COMP      *ZEROS                                 10
+     C   10              Z-ADD     *ZEROS        WTIME
+     C     WTIME         COMP      *ZEROS                               1010
+     C   10              Z-ADD     *ZEROS        WTIME
+     C*                                                        |   |
+     C*          WWNO      COMP 60                   60        |   |
+     C*     60             ADD  1         WTIME                |   |
+     C*     60             SUB  .60       WTIME                |   |
+     C*                                                        |   |
+     C     WTIME         IFLE      *ZEROS
+     C                   Z-ADD     *ZEROS        OTW
+     C                   ELSE
+     C                   Z-ADD     WTIME         OTW
+     C                   END
+     C*          OUT02     IFGT SF1STD                         |   |
+     C*          OUT02     SUB  SF1STD    OTW                  |   |
+     C*                    END                                 |   |
+     C                   Z-ADD     *ZEROS        WDATE             1 0
+     C                   Z-ADD     *ZEROS        WSUN              1 0
+     C     MON           IFNE      'SUN'
+     C                   Z-ADD     1             WDATE
+     C                   ADD       1             WDATT
+     C                   ELSE
+     C                   Z-ADD     1             WSUN
+     C                   ADD       1             WSNTT
+     C                   END
+     C                   MOVEL     OTW           WINT1
+     C                   MOVE      OTW           WDEC1
+     C                   MOVEL     OTWTT         WINT2
+     C                   MOVE      OTWTT         WDEC2
+     C     WINT1         ADD       WINT2         WTINT
+     C     WDEC1         ADD       WDEC2         WTDEC
+     C     WTDEC         COMP      60                                 60  60
+     C   60              ADD       1             WTINT
+     C   60              SUB       60            WTDEC
+     C                   MOVE      WTDEC         WDEC2
+     C                   MOVEL     WTINT         OTWTT
+     C                   MOVE      WDEC2         OTWTT
+     C*                                                        |   |
+     C                   EXSR      SUBR01
+     C                   Z-ADD     WOUT02        OUT02
+     C*                                                        |   |
+     C                   WRITE     DTL01
+     C                   END
+     C                   END
+     C*
+     C                   WRITE     HDG07
+     C                   WRITE     TOT01
+     C                   WRITE     HDG10
+     C                   WRITE     TOT02
+     C*
+     C                   Z-ADD     *ZEROS        LTTT1
+     C                   Z-ADD     *ZEROS        BFTT1
+     C                   Z-ADD     *ZEROS        LTTT2
+     C                   Z-ADD     *ZEROS        BFTT2
+     C                   Z-ADD     *ZEROS        OTWTT
+     C                   Z-ADD     *ZEROS        OTSTT
+     C                   Z-ADD     *ZEROS        OTHTT
+     C                   Z-ADD     *ZEROS        WDATT             2 0
+     C                   Z-ADD     *ZEROS        WSNTT             2 0
+     C                   Z-ADD     *ZEROS        WHOTT             2 0
+     C                   Z-ADD     *ZEROS        ABSTT             2 0
+     C*                    Z-ADDDTREPN    EMPNO$
+     C*                    Z-ADDDTREPN    WEMPNO  60
+     C*
+     C     TAGEND        TAG
+     C*
+     C*R                   WRITEHDG07
+     C*R                   WRITETOT01
+     C*R                   WRITEHDG10
+     C*R                   WRITETOT02
+     C*R                   WRITETOTLR
+     C*************************************************************
+     C** Clrval :                                                 *
+     C*-----------------------------------------------------------*
+     C     CLRVAL        BEGSR
+     C                   MOVE      *BLANKS       MON
+     C                   Z-ADD     *ZEROS        DATE
+     C                   MOVE      *BLANKS       SHF
+     C                   Z-ADD     *ZEROS        IN01
+     C                   Z-ADD     *ZEROS        OUT01
+     C                   Z-ADD     *ZEROS        IN02
+     C                   Z-ADD     *ZEROS        OUT02
+     C                   Z-ADD     *ZEROS        WOUT02
+     C                   Z-ADD     *ZEROS        IN03
+     C                   Z-ADD     *ZEROS        OUT03
+     C                   Z-ADD     *ZEROS        BF001
+     C                   Z-ADD     *ZEROS        LT01
+     C                   Z-ADD     *ZEROS        BF02
+     C                   Z-ADD     *ZEROS        LT02
+     C                   Z-ADD     *ZEROS        OTW
+     C                   Z-ADD     *ZEROS        OTS
+     C                   Z-ADD     *ZEROS        OTH
+     C                   Z-ADD     *ZEROS        WDATE             1 0
+     C                   Z-ADD     *ZEROS        WSUN              1 0
+     C                   Z-ADD     *ZEROS        WHOLD             1 0
+     C                   Z-ADD     *ZEROS        ABSET             1 0
+     C                   MOVEL     *BLANKS       TYPE
+     C                   MOVEL     *BLANKS       DESC
+     C                   ENDSR
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            4
+     C                   MOVEL     *BLANKS       KNO@
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'PE'          KID@
+     C                   MOVEL     MASPRE        KNO@
+     C                   CLEAR                   RCDE
+     C     KCDE          CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C** Clrval :                                                 *
+     C*-----------------------------------------------------------*
+     C     SUBR01        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KDCMP
+     C*                    MOVEL*BLANKS   KDDIV
+     C*                    MOVEL*BLANKS   KDPTY
+     C                   Z-ADD     *ZEROS        KDEPN
+     C                   Z-ADD     *ZEROS        KDDTE
+     C                   MOVEL     MASCMP        KDCMP
+     C*                    MOVELMASDIV    KDDIV
+     C*                    Z-ADDMASPTY    KDPTY
+     C                   Z-ADD     MASCDN        KDEPN
+     C*                    Z-ADDMASEPN    KDEPN
+     C                   Z-ADD     PERYY         YYY
+     C                   Z-ADD     PERMM         YMM
+     C                   Z-ADD     WDAY          YDD
+     C                   Z-ADD     YMD           KDDTE
+     C                   MOVEL     '2'           KDTME
+     C     KDTR          CHAIN     RPDTR                              72
+     C     *IN72         IFEQ      '0'
+     C                   Z-ADD     DTRTIN        IN02
+     C                   Z-ADD     DTRTOT        OUT01
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        IN02
+     C                   Z-ADD     *ZEROS        OUT01
+     C                   END
+     C*
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

@@ -1,0 +1,44 @@
+     H DFTNAME(GETAUT)
+     F****************************************************************
+     F*       Program Name   -  GETAUT                               *
+     F*       Written By     -  S. Chuenprasert                      *
+     F****************************************************************
+     FBIKSEC04  IF   E           K DISK
+     D                 DS                  INZ
+     D  OBJ@                   1     10
+     D  OBJ1@                  1      1
+     D  OBJ2@                  2      2
+     D  OBJ3@                  3      3
+     D  OBJ4@                  4      4
+     D  OBJ5@                  5      5
+     D  OBJ6@                  6      6
+     D  OBJ7@                  7      7
+     D  OBJ8@                  8      8
+     D  OBJ9@                  9      9
+     D  OBJ10@                10     10
+     C     KRSEC         KLIST
+     C                   KFLD                    KUSR             10
+     C                   KFLD                    KPGM             10
+     C*                 +-----------------------+
+     C*                 ฆ    P A R A M E T E R  ฆ
+     C*                 +-----------------------+
+     C     *ENTRY        PLIST
+     C                   PARM                    PUSR@            10
+     C                   PARM                    POBJ@            10
+     C                   PARM      COD@          PCOD@             1
+     C                   MOVE      *BLANKS       KUSR
+     C                   MOVE      *BLANKS       KPGM
+     C                   MOVE      *BLANKS       OBJ@
+     C                   MOVEL     PUSR@         KUSR
+     C                   MOVEL     POBJ@         OBJ@
+     C     RRSEC         TAG
+     C                   MOVEL     POBJ@         KPGM
+     C     KRSEC         CHAIN     RSEC                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      '1'           COD@              1
+     C                   MOVE      '1'           PCOD@             1
+     C                   ELSE
+     C                   MOVE      '0'           COD@              1
+     C                   MOVE      '0'           PCOD@             1
+     C                   ENDIF
+     C                   SETON                                        LR

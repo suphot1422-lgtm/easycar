@@ -1,0 +1,88 @@
+  PAR130C:  PGM       PARM(&STS &OBJNAME) /*  PAR130 CL   */
+            DCLF      FILE(PAR130S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&YAR@)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&MON@)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PAR130)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAR130   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PAR13001)
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   6))    VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (7  26))    VALUE(&FITC#)
+            CHGDTAARA  DTAARA(*LDA (27 46))    VALUE(&TITC#)
+            CHGDTAARA  DTAARA(*LDA (47 48))    VALUE(&BRN#)
+            CHGVAR     VAR(&MON@)  VALUE(%SST(&YAR# 1 2))
+            CHGVAR     VAR(&YAR@)  VALUE(%SST(&YAR# 3 2))
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKMP156)  SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+            IF        COND(&FITC# *EQ '                    ') THEN(DO)
+            IF        COND(&TITC# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP156)) OPTION(*ALL) QRYSLT('YARMP1 +
+                          *EQ ' || &YAR@  +
+                          || ' *AND CRMMP1 *EQ ' || &MON@ || ' *AND +
+                          CMPMP1 *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FITC# *NE '                    ') THEN(DO)
+            IF        COND(&TITC# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP156)) OPTION(*ALL) QRYSLT('YARMP1 +
+                          *EQ ' || &YAR@  +
+                          || ' *AND CRMMP1 *EQ ' || &MON@  || ' *AND +
+                          CMPMP1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND ITNMP1 *GE ' || '"' || &FITC# || '"' +
+                          || ' *AND ITNMP1 *LE ' || '"' || &TITC# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            IF        COND(&FITC# *EQ '                    ') THEN(DO)
+            IF        COND(&TITC# *EQ '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP156)) OPTION(*ALL) QRYSLT('YARMP1 +
+                          *EQ ' || &YAR@  +
+                          || ' *AND CRMMP1 *EQ ' || &MON@  || ' *AND +
+                          CMPMP1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP1 *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&FITC# *NE '                    ') THEN(DO)
+            IF        COND(&TITC# *NE '                    ') THEN(DO)
+                      OPNQRYF FILE((BIKMP156)) OPTION(*ALL) QRYSLT('YARMP1 +
+                          *EQ ' || &YAR@  +
+                          || ' *AND CRMMP1 *EQ ' || &MON@  || ' *AND +
+                          CMPMP1 *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNMP1 *EQ ' || '"' || &BRN# || '"' ||+
+                          ' *AND ITNMP1 *GE ' || '"' || &FITC# || '"' +
+                            || ' *AND ITNMP1 *LE ' || '"' || &TITC# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            ENDDO
+            ENDDO
+                      CALL    PAR130
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKMP156)
+                      DLTOVR  FILE(BIKMP156)
+  EXIT:     ENDPGM

@@ -1,0 +1,78 @@
+     A*  90/09/28  09:59:07    SUPHOT      REL-R02M00  5728-PW1
+0000 A*0IGC 0DS4                            890421
+0000 A*                                     DSPSIZ(*DS3 *DS4)
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT
+     A                                      USRDSPMGT
+     A                                      INDARA
+     A                                      PRINT
+     A          R REPINQ
+     A*  90/09/28  09:59:07    SUPHOT      REL-R02M00  5728-PW1
+     A                                      LOCK
+     A                                      SLNO(01)
+     A                                      CLRL(*ALL)
+     A                                      ALWROL
+     A                                      CF03
+     A                                      HLPRTN
+     A                                      HOME
+     A                                      HELP
+     A            WSID           2A  O  1 78
+     A            MNUID         10A  O  1  2
+     A                                  1 20'              MENU: REPINQ        -
+     A                                            '
+     A                                      DSPATR(HI)
+     A                                 19  2'Selection or command              -
+     A                                               '
+     A                                  2  1'**********************************-
+     A                                      ***********************************-
+     A                                      ************'
+     A                                  3 25'G/L - Reports & Inquiry Applicatio-
+     A                                      n'
+     A                                      DSPATR(HI)
+     A                                  3 80'**********************************-
+     A                                      ***********************************-
+     A                                      *************'
+     A                                  5  7'1. Listing Monthly G/L By Account -
+     A                                      Code & Prefix'
+     A                                  5 66'glr310r'
+     A                                      DSPATR(HI)
+     A                                  5 80'**'
+     A                                  6  7'2. Listing Monthly G/L By Document-
+     A                                       Code & No.'
+     A                                  6 66'glr320r'
+     A                                      DSPATR(HI)
+     A                                  6 80'**'
+     A                                  7 80'**'
+     A                                  8  7'3. Update Monthly G/L Balance To T-
+     A                                      rial Balance Master'
+     A                                  8 66'glp310p'
+     A                                      DSPATR(HI)
+     A                                  8 80'**'
+     A                                  9 80'**'
+     A                                 10  7'4. Listing Trail Balance By Prefix-
+     A                                       & Account Code'
+     A                                 10 66'glr330r'
+     A                                      DSPATR(HI)
+     A                                 10 80'**'
+     A                                 11  7'5. Listing Trail Balance By Compan-
+     A                                      y & Account Code'
+     A                                 11 66'glr340r'
+     A                                      DSPATR(HI)
+     A                                 11 80'**'
+     A                                 12  7'6. Listing Trail Balance By Compan-
+     A                                      y (prefix Group)'
+     A                                 12 66'glr350r'
+     A                                      DSPATR(HI)
+     A                                 12 80'**'
+     A                                 13 80'**'
+     A                                 14  7'7. Inquiry Monthly G/L Information'
+     A                                 14 66'glq110f'
+     A                                      DSPATR(HI)
+     A                                 14 80'**'
+     A                                 15 80'**'
+     A                                 16 80'**'
+     A                                 17 51'23. Return To G/L Menu'
+     A                                      DSPATR(HI)
+     A                                 17 80'**********************************-
+     A                                      ***********************************-
+     A                                      ************'

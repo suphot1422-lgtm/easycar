@@ -1,0 +1,20 @@
+/**** ------------------------------------------------------  ***/
+/**** FNP310 : COPY MONTHLY FIN.REP WORK FILE TO HISTORY FILE ***/
+/***           BY ... SURAPONG                                ***/
+/**** ------------------------------------------------------  ***/
+  FNP310C:  PGM       PARM(&STS &OBJNAME) /*  FNP310 CL   */
+            DCLF      FILE(FNP310S)
+            DCL       VAR(&COMP)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&PFX#)    TYPE(*CHAR) LEN(1)
+            DCL       VAR(&PERIOD)  TYPE(*CHAR) LEN(4)
+            DCL       VAR(&A)       TYPE(*CHAR) LEN(10)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+  PROCESS:  SNDRCVF   RCDFMT(FNP31001)
+            CHGVAR    &A ('TMM' *CAT &COMP *CAT &PFX# *CAT &PERIOD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT2
+             CPYF       FROMFILE(GASJT/GSKTMM) TOFILE(GASJT/&A) +
+                          FROMMBR(GSKTMM) TOMBR(GSKTMM) +
+                          MBROPT(*ADD) CRTFILE(*YES)
+  EXIT2: ENDPGM

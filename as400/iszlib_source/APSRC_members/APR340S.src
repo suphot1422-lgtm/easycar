@@ -1,0 +1,62 @@
+* ISZLIB/APSRC(APR340S) — READ ONLY via FTP
+* Lines: 59
+
+     A*%%TS  SD  20041221  230851  KEA         REL-V5R3M0  5722-WDS
+     A*  90/03/29  13:35:36    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/29  13:35:36    SUPHOT      REL-R01M02  5728-PW1
+     A          R APR34001
+     A*%%TS  SD  20041221  230851  KEA         REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'APR340F'
+     A                                      DSPATR(HI)
+     A                                  5 17'Select'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 13 25'Report'
+     A                                 13 32'type'
+     A            REPORT         1A  B 13 49VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 54'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 14 54'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 15 54'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A            IDMY           6A  B  9 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  9 25'As Date'
+     A                                  1 17' Listing A/P Age Analysis By Vendo-
+     A                                      r No. & Document '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing A/P Age Analysis By Vend-
+     A                                      or No. & Document'
+     A                                 11 25'Period For Aging'
+     A            INDY           2A  B 11 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      CHECK(RZ)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                  5 25'Company Code'
+     A                                  7 25'Branch  Code'
+     A            BRN#           2A  B  7 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      CHECK(RZ)
+     A            CMP#           2A  B  5 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 54'( Blank For All)'
+     A                                      DSPATR(HI)

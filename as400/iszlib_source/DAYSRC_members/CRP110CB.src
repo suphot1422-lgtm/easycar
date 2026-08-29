@@ -1,0 +1,33 @@
+  CRP110C:  PGM       PARM(&STS &OBJNAME) /*  CRP110 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLM210) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM210    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+             CHKOBJ   OBJ(BIKTRI) OBJTYPE(*FILE)
+             MONMSG   MSGID(CPF9801) +
+                      EXEC(DO)
+                      GOTO      PCTA
+                      ENDDO
+ /*         DLTF    FILE(BIKTRI)                                */
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+ PCTA:       STRPCO     PCTA(*NO)
+ /*          STRPCCMD   PCCMD('C:\DELV\RFROMPCB /S +             */
+ /*                       C:\DELV\DELIVERY.DTT')                 */
+ /*          STRPCCMD   PCCMD('C:\PROGRAM FILES\IBM\CLIENT +     */
+ /*                       ACCESS\RFROMPCB.EXE /S C:\DELV\DELIVERY.DTT') */
+             CPYF       FROMFILE(BIKTRI) TOFILE(BIKTRI1) +
+                          FROMMBR(BIKTRI1) TOMBR(BIKTRI1) +
+                          MBROPT(*REPLACE) FMTOPT(*NOCHK)
+            CPYF      FROMFILE(BIKTRI1) TOFILE(BIKPET) FROMMBR(BIKTRI1) +
+                      TOMBR(BIKTRI1) MBROPT(*REPLACE)
+            CALL      CRP110
+            CALL      CRP111
+            CALL      CRP112
+            MONMSG    MSGID(CPF0000)
+       FINAL:  ENDPGM

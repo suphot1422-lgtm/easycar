@@ -1,0 +1,17 @@
+* ISZLIB/APSRC(APQ110C) — READ ONLY via FTP
+* Lines: 14
+
+  APQ110C:  PGM       PARM(&STS &OBJNAME) /*  APQ110 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(APQ110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APQ110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APQ110)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

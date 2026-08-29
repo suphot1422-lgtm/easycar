@@ -1,0 +1,24 @@
+     H                                                                    TESTA
+     FBIKOM5  UP  E           K        DISK
+     E                    TXT     1   2 30               * TEXT
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YAROM5    IFLT 20
+     C           CMPOM5    ANDEQ'99'
+     C           DCDOM5    ANDEQ'102'
+     C           APPOM5    ANDEQ'Y'
+     C           NT1OM5    ANDNE*BLANKS
+     C                     MOVEL*BLANKS   NT1OM5
+     C                     MOVEL*BLANKS   NT2OM5
+     C                     MOVEL*BLANKS   NT3OM5
+     C                     MOVEL*BLANKS   NT4OM5
+     C                     MOVEL*BLANKS   NT5OM5
+     C                     MOVEL*BLANKS   NT6OM5
+     C                     MOVELTXT,1     NT1OM5
+     C                     MOVELTXT,2     NT2OM5
+     C                     UPDATROM5
+     C                     END
+** TXT    (ARRAY NO.OF TEXT)
+๐ฟหภใ๏ร้ฬย ฤฮใกไยสไฬฎไ๙ย 1
+ู์ฤกฮบ�ผก๐ผ๘ฉหํะฅ๘ๅ

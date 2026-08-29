@@ -1,0 +1,18 @@
+     H                                                                    TEST4
+     FBIKAM199UP  E           K        DISK
+     I            DS
+     I                                        1  30 DNOAM1
+     I                                        1   1 DNO1
+     I                                        2  30 DNO2
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           DCDAM1    IFEQ '125'                      <----+
+     C           DNO1      IFEQ 'P'                        <--+ |
+     C                     MOVEL'02'      DEPAM1              | |
+     C                     END                             <--+ |
+     C           DNO1      IFEQ 'S'                        <--+ |
+     C                     MOVEL'03'      DEPAM1              | |
+     C                     END                             <--+ |
+     C                     UPDATRAM1                            |
+     C                     END                             <----+

@@ -1,0 +1,45 @@
+     A                                      REF(PAYREF)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'PAYROLL'
+     A                                    14'- PRS210R'
+     A                                    47'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    98'PAGE'
+     A                                   115PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    40'LISTING CODING TABLE FIX +
+     A                                       & VARIABLE RUN BOOK'
+     A                                    98'PROC.DATE'
+     A                                   111DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    98'TIME'
+     A                                   111TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'CODE ID. CODE NO.'
+     A                                    23'CODING ENGLISH NAME'
+     A                                    53'CODING THAI NAME'
+     A                                    83'VALUE    '
+     A          R HDG5                      SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'-------------------'
+     A          R DTL1                      SPACEB(2)
+     A            CODE      R              2
+     A            CODENO    R             12
+     A            ENMTBL    R             21
+     A            TNMTBL    R             48
+     A            ABBTBL    R             83
+     A          R DTL2                      SPACEB(1)
+     A            CODENO    R             12
+     A            ENMTBL    R             21
+     A            TNMTBL    R             48
+     A            ABBTBL    R             83
+     A          R TOT1                      SPACEB(2)
+     A                                     1'*** END OF REPORT'

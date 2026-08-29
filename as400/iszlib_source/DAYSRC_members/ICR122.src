@@ -1,0 +1,234 @@
+     H DFTNAME(ICR122)
+     FBIKIM352  IP   E           K DISK
+     FBIKIM152  IF   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR122PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR122PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D                UDS
+     D  CMP#                   1      2
+     D  IDT#                   3      8
+     D  IDTDD                  3      4
+     D  IDTMM                  5      6
+     D  IDTYY                  7      8
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   8 MAT@
+     D*                                       9   9 HIF2@
+     D*                                      10  12 COL@
+     D*                                      13  13 HIF3@
+     D*                                      14  16 WGT@
+     D*                                      17  17 HIF4@
+     D*                                      18  19 WD@
+     D*
+     D  PRDCDE                20     39
+     D*
+     D  CHKPRD                40     59
+     D*                                      27  27 CHKITC
+     D*                                      28  33 CHKMAT
+     D*
+     D  PRDIM3                60     79
+     D*                                      34  34 PRDITC
+     D*                                      35  48 PRDITN
+     D  PRDSER                80     99
+     D  PRDWHS               100    102
+     I**
+     IRIM3          01
+     I                                          CMPIM3        L5
+     I*                                             ITCIM3L4
+     I                                          ITNIM3        L3
+     I                                          SERIM3        L2
+     I                                          WHSIM3        L1
+     I*
+     C*       +-------------+
+     C*       ฆ    Klist    ฆ
+     C*       +-------------+
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C     KIM152        KLIST
+     C                   KFLD                    KCMP              2
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KCOL              4
+     C                   KFLD                    KSER             20
+     C                   KFLD                    KWHS              3
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     CMP#          COMP      CMPIM3                                 71
+     C     CMP#          IFGT      CMPIM3
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C*
+     C     *IN71         IFEQ      '1'
+     C     *INL5         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C     *INU1         IFEQ      '1'
+     C                   MOVEL     TNMCDE        CMPTNM
+     C                   WRITE     HDR1
+     C                   SETOFF                                       81
+     C                   ENDIF
+     C*                                                         ฆ
+     C     *INU2         IFEQ      '1'
+     C                   MOVEL     ENMCDE        CMPENM
+     C                   WRITE     HDR2
+     C                   SETOFF                                       82
+     C                   ENDIF
+     C                   SETON                                        7040
+     C                   ENDIF
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     ITNIM3        PRD@
+     C*                    MOVE ITCIM3    ITC@
+     C*                    MOVE '-'       HIF1@
+     C*          6         SUBSTITNIM3:1  MAT@
+     C*                    MOVE '-'       HIF2@
+     C*          3         SUBSTITNIM3:7  COL@
+     C*                    MOVE '-'       HIF3@
+     C*          3         SUBSTITNIM3:10 WGT@
+     C*                    MOVE '-'       HIF4@
+     C*          2         SUBSTITNIM3:13 WD@
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C*                    MOVE ITCIM3    KITC
+     C                   MOVEL     ITNIM3        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              CLEAR                   RPM1
+     C   U1              MOVEL     TN1PM1        TN1PM1
+     C   U2              MOVEL     EN1PM1        EN1PM1
+     C*** Color Code
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COLIM3        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        COLTNM
+     C   U2              MOVEL     ENMCDE        COLENM
+     C                   MOVEL     WHSIM3        WHS@
+     C                   MOVEL     SERIM3        SER@
+     C*
+     C                   MOVE      *BLANKS       FLAG
+     C                   MOVE      *BLANKS       KCMP
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVE      *BLANKS       KSER
+     C                   MOVE      *BLANKS       KWHS
+     C                   MOVE      CMPIM3        KCMP
+     C*                    MOVE ITCIM3    KITC
+     C                   MOVEL     ITNIM3        KITN
+     C                   MOVEL     COLIM3        KCOL
+     C                   MOVEL     SERIM3        KSER
+     C                   MOVEL     WHSIM3        KWHS
+     C*
+     C                   SETOFF                                       60
+     C     KIM152        CHAIN     RIM1                               51
+     C   51              CLEAR                   RIM1
+     C*
+     C     TQ2IM3        IFGT      *ZERO
+     C     CVTPM1        ANDNE     *ZERO
+     C     TQ1IM3        MULT      CVTPM1        AMT@             11 0
+     C                   ADD       TQ2IM3        AMT@             11 0
+     C     AMT@          DIV       CVTPM1        TQ1IM3
+     C                   MVR                     TQ2IM3
+     C                   ENDIF
+     C*
+     C     QT2IM1        IFGT      *ZERO
+     C     CVTPM1        ANDNE     *ZERO
+     C     QT1IM1        MULT      CVTPM1        AMT@
+     C                   ADD       QT2IM1        AMT@
+     C     AMT@          DIV       CVTPM1        QT1IM1
+     C                   MVR                     QT2IM1
+     C                   ENDIF
+     C*
+     C     CT1IM1        ADD       CT2IM1        TCTIM1            9 2
+     C     TC1IM3        ADD       TC2IM3        TCTIM3            9 2
+     C*
+     C     QT1IM1        COMP      TQ1IM3                             6060
+     C  N60QT2IM1        COMP      TQ2IM3                             6060
+     C  N60TCTIM1        COMP      TCTIM3                             6060
+     C   60              MOVE      '***'         FLAG
+     C*
+     C     *IN60         IFEQ      '1'
+     C                   MOVEL     ITNIM3        CHKPRD
+     C*                    MOVE ITCIM3    CHKITC                        ฆ
+     C*          4         SUBSTITNIM3:1  CHKMAT                        ฆ
+     C*          *INL4     IFEQ '1'                        <----------+ ฆ
+     C*  U1                WRITEDTL11                                 ฆ ฆ
+     C*  U2                WRITEDTL21                                 ฆ ฆ
+     C*                    MOVELCHKPRD    PRDCDE                      ฆ ฆ
+     C*                    SETON                     41               ฆ ฆ
+     C*  U1                WRITEDTL12                                 ฆ ฆ
+     C*  U2                WRITEDTL22                                 ฆ ฆ
+     C*                    ELSE                            ***********ฆ ฆ
+     C     *INL3         IFEQ      '1'
+     C     PRDCDE        IFEQ      CHKPRD
+     C*  U1                MOVE *BLANKS   TN1PM1              ฆ     ฆ ฆ ฆ
+     C*  U2                MOVE *BLANKS   EN1PM1              ฆ     ฆ ฆ ฆ
+     C                   ELSE
+     C                   MOVEL     CHKPRD        PRDCDE
+     C                   ENDIF
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   SETON                                        41
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ELSE
+     C     *INL2         IFEQ      '1'
+     C     *IN41         IFEQ      '0'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   SETON                                        41
+     C                   ENDIF
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ELSE
+     C     *INL1         IFEQ      '1'
+     C     *IN41         IFEQ      '0'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   SETON                                        41
+     C                   ENDIF
+     C     SERIM3        IFEQ      CHKSER
+     C                   MOVE      *BLANKS       SER@
+     C                   ELSE
+     C                   MOVEL     SERIM3        CHKSER           20
+     C                   ENDIF
+     C   U1              WRITE     DTL12
+     C   U2              WRITE     DTL22
+     C                   ENDIF
+     C                   ENDIF
+     C                   ENDIF
+     C*                    ENDIF                           -----------+ ฆ
+     C                   ENDIF
+     C******
+     C                   Z-ADD     0             TQ1IM3            7 0
+     C                   Z-ADD     0             TQ2IM3            4 0
+     C                   Z-ADD     0             TC1IM3            9 2
+     C                   Z-ADD     0             TC2IM3            9 2
+     C                   Z-ADD     0             TCTIM3            9 2
+     C                   Z-ADD     0             TCTIM1            9 2
+     C                   ENDIF
+     C     EXTPGM        TAG
+     CLR U1              WRITE     TOT1
+     CLR U2              WRITE     TOT2

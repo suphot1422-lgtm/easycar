@@ -1,0 +1,143 @@
+  CRR330C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(CRR330S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&ENG#)    TYPE(*CHAR) LEN(20)
+            DCL       VAR(&FRMIDT) TYPE(*CHAR) LEN(6)
+            DCL       VAR(&TOIDT)  TYPE(*CHAR) LEN(6)
+            DCL       VAR(&FDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&TDMY#)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&SELECT)  VALUE('1')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(CRR330)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR330   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR33001)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&FRMIDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&FRMIDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&FRMIDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&TOIDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&TOIDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&TOIDT 5  2))
+            CHGVAR    &FDMY# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &TDMY# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&FRMIDT)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TOIDT)
+            CHGDTAARA  DTAARA(*LDA (17 36))   VALUE(&ENG#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  /*  */
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            OVRDBF    FILE(BIKCPN01) TOFILE(BIKCPN01)  SHARE(*YES)
+            OVRDBF    FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+            OVRDBF    FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+             OPNQRYF    FILE((BIKCPN01)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# || ' *AND DATCPN *LE ' || +
+                          &TDMY# || ' *AND BRNCPN *EQ ' || '"' || +
+                          &BRN# || '"') KEYFLD(*FILE)
+                      CALL      CRR330
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKCPN01)
+                      DLTOVR    FILE(BIKCPN01 BIKCM152 BIKCDE03 BIKMAS51)
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+                      CALL      CRR330
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKCPN01) SHARE(*YES)
+                      OPNQRYF FILE((BIKCPN01)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# +
+                          || ' *AND DATCPN *LE ' || &TDMY# || ' *AND +
+                          CMPCPN *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKCPN01) SHARE(*YES)
+                      OPNQRYF FILE((BIKCPN01)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# +
+                          || ' *AND DATCPN *LE ' || &TDMY# || ' *AND +
+                          CMPCPN *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNCPN *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      CRR330
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKCPN01)
+                      DLTOVR  FILE(BIKCPN01)
+            ENDDO
+            ENDDO
+  /*  */
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+            OVRDBF    FILE(BIKCPN02) TOFILE(BIKCPN02)  SHARE(*YES)
+            OVRDBF    FILE(BIKCM152) TOFILE(BIKCM152)  SHARE(*YES)
+            OVRDBF    FILE(BIKMAS51) TOFILE(BIKMAS51)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE03) TOFILE(BIKCDE03)  SHARE(*YES)
+             OPNQRYF    FILE((BIKCPN02)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# || ' *AND DATCPN *LE ' || +
+                          &TDMY# || ' *AND BRNCPN *EQ ' || '"' || +
+                          &BRN# || '"') KEYFLD(*FILE)
+                      CALL      CRR331
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKCPN02)
+                      DLTOVR    FILE(BIKCPN02 BIKCM152 BIKCDE03 BIKMAS51)
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+                      CALL      CRR331
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKCPN02) SHARE(*YES)
+                      OPNQRYF FILE((BIKCPN02)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# +
+                          || ' *AND DATCPN *LE ' || &TDMY# || ' *AND +
+                          CMPCPN *EQ ' || '"' || &CMP# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKCPN02) SHARE(*YES)
+                      OPNQRYF FILE((BIKCPN02)) OPTION(*ALL) QRYSLT('DATCPN +
+                          *GE ' || &FDMY# +
+                          || ' *AND DATCPN *LE ' || &TDMY# || ' *AND +
+                          CMPCPN *EQ ' || '"' || &CMP# || '"' || +
+                          ' *AND BRNCPN *EQ ' || '"' || &BRN# || +
+                          '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      CRR331
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKCPN02)
+                      DLTOVR  FILE(BIKCPN02)
+            ENDDO
+            ENDDO
+  /*  */
+  EXIT:     ENDPGM

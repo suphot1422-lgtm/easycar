@@ -1,0 +1,112 @@
+     A*  LINE PER PAGE 66, SIZE 132(10), LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR271'
+     A                                    87'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    82'Listing Monthly Other Income By -
+     A                                      Model'
+     A                                   180'Proc.Date'
+     A                                   191DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    91'For Month Of'
+     A            YAR#           4  0O   105EDTWRD('  /  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPSM3    R        O    11
+     A            CMPTNM        30A  O    15
+     A                                    55'Branch Code'
+     A            BRNSM3         2        68
+     A            BRNTNM        30A       72
+     A                                      SPACEA(1)
+     A                                    41'<-- Contract --->'
+     A                                    78'Total    '
+     A                                    89'<------------------------- KICKBAC-
+     A                                      K & CAMPAIGN -----------------------
+     A                                      -------><--------- COMMISSION ------
+     A                                      ----->'
+     A                                      SPACEA(1)
+     A                                     4'Model        Chasis No.'
+     A                                    34'Engine    No.    Date     Salesman'
+     A                                    76'Income Amt.'
+     A                                    90'Com.Sale   RKB Amt.  CVIP Amt.-
+     A                                         CKB Amt.  Cash Amt.   BKB Amt.-
+     A                                           Total    Fin.Amt.   Insur.Amt.-
+     A                                         Total'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(1)
+     A          R TDTL
+     A            PRDCDE        10A  O     1
+     A            SERCDE        20A  O    12
+     A            ENGCDE         8A  O    33
+     A            DOCNO          6  0O    42
+     A            IDATE          6  0O    49EDTWRD('  /  /  ')
+     A            SALNAM        16A  O    58
+     A            TOTCHS        11  2O    75EDTWRD('   ,   ,   .  ')
+     A            COMAMT         8  2O    90EDTWRD('   ,   .  ')
+     A            RKBAMT         8  2O   101EDTWRD('   ,   .  ')
+     A            CVPAMT         8  2O   112EDTWRD('   ,   .  ')
+     A            CKBAMT         8  2O   123EDTWRD('   ,   .  ')
+     A            CAMAMT         8  2O   134EDTWRD('   ,   .  ')
+     A            BKBAMT         8  2O   145EDTWRD('   ,   .  ')
+     A            TAMT1          8  2O   156EDTWRD('   ,   .  ')
+     A            FINAMT         8  2O   167EDTWRD('   ,   .  ')
+     A            INSAMT         8  2O   178EDTWRD('   ,   .  ')
+     A            TAMT2          8  2O   189EDTWRD('   ,   .  ')
+     A                                      SPACEA(1)
+     A          R TTMDL
+     A                                    49'Total By Model'
+     A            MDLNAM        10A  O    64
+     A            TOTCS1        11  2O    75EDTWRD('   ,   ,   .  ')
+     A            COMAT1         8  2O    90EDTWRD('   ,   .  ')
+     A            RKBAT1         8  2O   101EDTWRD('   ,   .  ')
+     A            CVPAT1         8  2O   112EDTWRD('   ,   .  ')
+     A            CKBAT1         8  2O   123EDTWRD('   ,   .  ')
+     A            CAMAT1         8  2O   134EDTWRD('   ,   .  ')
+     A            BKBAT1         8  2O   145EDTWRD('   ,   .  ')
+     A            TAMT11         8  2O   156EDTWRD('   ,   .  ')
+     A            FINAT1         8  2O   167EDTWRD('   ,   .  ')
+     A            INSAT1         8  2O   178EDTWRD('   ,   .  ')
+     A            TAMT21         8  2O   189EDTWRD('   ,   .  ')
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------'
+     A                                      SPACEA(1)
+     A          R TTCMP
+     A                                    51'Total By Company'
+     A            TOTCS2        11  2O    75EDTWRD('   ,   ,   .  ')
+     A            COMAT2         8  2O    90EDTWRD('   ,   .  ')
+     A            RKBAT2         8  2O   101EDTWRD('   ,   .  ')
+     A            CVPAT2         8  2O   112EDTWRD('   ,   .  ')
+     A            CKBAT2         8  2O   123EDTWRD('   ,   .  ')
+     A            CAMAT2         8  2O   134EDTWRD('   ,   .  ')
+     A            BKBAT2         8  2O   145EDTWRD('   ,   .  ')
+     A            TAMT12         8  2O   156EDTWRD('   ,   .  ')
+     A            FINAT2         8  2O   167EDTWRD('   ,   .  ')
+     A            INSAT2         8  2O   178EDTWRD('   ,   .  ')
+     A            TAMT22         8  2O   189EDTWRD('   ,   .  ')
+     A                                      SPACEA(1)
+     A          R TEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

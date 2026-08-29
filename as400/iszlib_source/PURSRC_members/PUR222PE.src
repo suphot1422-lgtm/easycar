@@ -1,0 +1,134 @@
+     A*  LINE PER PAGE 88, SIZE 213(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR2                      SKIPB(1)
+     A                                     1'Purchase     - PUR222'
+     A            CMPHDR        35A       78
+     A*                                   78'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   180'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                     1'User I.d.    -'
+     A                                      SPACEB(1)
+     A            USERID        10        16
+     A                                    63'Listing Purchase Order Statement A-
+     A                                      s Request By Engine No.'
+     A                                   180'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                     1'Work Station -'
+     A                                      SPACEB(1)
+     A            WSID          10        16
+     A                                    75'As Date Of'
+     A            ODTFRM         6  0     88EDTWRD('  /  /  ')
+     A                                    97'-'
+     A            ODTTO          6  0     99EDTWRD('  /  /  ')
+     A                                   180'Time'
+     A                                   191TIME
+     A                                     1'Company'
+     A                                      SPACEB(1)
+     A            CMPOM3    R             13
+     A            CMPENM        30        16
+     A                                    55'Branch'
+     A            BRNOM3    R             63
+     A            BRNENM        30        66
+     A                                     2'Contract'
+     A                                      SPACEB(1)
+     A                                    25'<-- Purchase -->'
+     A                                    43'Vend.'
+     A*                                   47'Acct'
+     A*                                   49'Ship'
+     A                                    49'To'
+     A                                    52'<-- Prod.Code -->'
+     A                                    87'<----- Refer ----->'
+     A                                   107'<------ Purchase Order ------>'
+     A                                   138'<--------- Movement ---------->'
+     A                                   169'<---------- Balance --------->'
+     A                                     3'  No.'
+     A                                      SPACEB(1)
+     A                                    12'Description'
+     A                                    29'No.'
+     A                                    36'Date'
+     A                                    43'Code'
+     A*                                   47'Type'
+     A*                                   49'Date'
+     A                                    49'Wh'
+     A*                                   51'Cls Mat Color Wgt Wd'
+     A                                    52'Cls  Mat    Color'
+     A                                    75'Name'
+     A                                    87'Cde'
+     A                                    93'No.'
+     A                                   100'Date'
+     A                                   111'Qty#1'
+     A                                   117'Qty#2'
+     A                                   128'Amount'
+     A                                   142'Qty#1'
+     A                                   148'Qty#2'
+     A                                   159'Amount'
+     A                                   173'Qty#1'
+     A                                   179'Qty#2'
+     A                                   191'Amount'
+     A*                                     SPACEB(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------'
+     A                                      SPACEB(1)
+     A          R DTL21                     SPACEB(1)
+     A            SEROM3    R              1
+     A            SERENM        14        12
+     A            ORDOM3    R             27
+     A            ODT@           6  0     34EDTWRD('  /  /  ')
+     A            VNO@           5        43
+     A*           ACC@           5        47
+     A*           SDT@           6  0     47EDTWRD('  /  /  ')
+     A            TWHOM3    R             49
+     A            PRD@          17        53
+     A            PRDENM        15        71
+     A            QO1OM3    R            107EDTCDE(2)
+     A            QO2OM3    R            117EDTCDE(2)
+     A            ORDAMT        11  2    123EDTCDE(2)
+     A            QO1@           7  0    169EDTCDE(2)
+     A            QO2@           4  0    179EDTCDE(2)
+     A            BALAMT        11  2    185EDTCDE(2)
+     A*                                     SPACEB(1)
+     A          R DTL22                     SPACEB(1)
+     A            ORD@           6        27
+     A            ODT@           6  0     34EDTWRD('  /  /  ')
+     A            VNO@           5        41
+     A*           ACC@           5        47
+     A*           SDT@           6  0     47EDTWRD('  /  /  ')
+     A            TWH@           3        49
+     A            PRD@          17        53
+     A            PRDENM        15        71
+     A            QO1OM3    R            107EDTCDE(2)
+     A            QO2OM3    R            117EDTCDE(2)
+     A            ORDAMT        11  2    123EDTCDE(2)
+     A            QO1@           7  0    169EDTCDE(2)
+     A            QO2@           4  0    179EDTCDE(2)
+     A            BALAMT        11  2    185EDTCDE(2)
+     A*                                     SPACEB(1)
+     A          R DTL23                     SPACEB(1)
+     A            RDC@           3        87
+     A            RDN@           6        91
+     A            RDT@           6  0     98EDTWRD('  /  /  ')
+     A            QR1@           7  0    138EDTCDE(2)
+     A            QR2@           4  0    148EDTCDE(2)
+     A            MOVAMT        11  2    154EDTCDE(2)
+     A          R DTL24
+     A            BAL1@          7  0    169EDTCDE(K)
+     A            BAL2@          4  0    179EDTCDE(K)
+     A            BALAT@        11  2    185EDTCDE(K)
+     A          R TOTPR2                    SPACEB(1)
+     A  60                               160'Total Purchase Type'
+     A                                   180'-'
+     A            TYPE1          1       182
+     A            TPAMT         11  2    185EDTCDE(2)
+     A          R TOTRC2                    SPACEB(1)
+     A  60                               161'Total Receipt Type'
+     A                                   180'-'
+     A            TYPE2          1       182
+     A            TRAMT         11  2    185EDTCDE(2)
+     A          R TOT2                      SPACEB(2)
+     A                                     1' '
+     A                                     1'*** End Of Report'

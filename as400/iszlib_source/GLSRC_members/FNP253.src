@@ -1,0 +1,52 @@
+     H DFTNAME(FNP253)
+     FGSKFM453  IP   E           K DISK
+     F                                     RENAME(RFM4:RFM41)
+     FGSKFM4    UF   E           K DISK
+     E**
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KFM4          KLIST
+     C                   KFLD                    FM4ORG            8
+     C                   KFLD                    FM4RCD            2
+     C                   KFLD                    FM4RLN            3 0
+     C                   MOVE      ORGFM4        FM4ORG
+     C                   MOVE      RCDFM4        FM4RCD
+     C                   Z-ADD     RLNFM4        FM4RLN
+     C                   SETOFF                                       99
+     C     KFM4          CHAIN     RFM4                               9999
+     C     LATFM4        COMP      0                                      51
+     C     CATFM4        SUB       LATFM4        CVAFM4
+     C     CVAFM4        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    LATFM4        CPCFM4
+     C   51              Z-ADD     0             CPCFM4
+     C     CPCFM4        COMP      0                                    52
+     C   52              Z-SUB     CPCFM4        CPCFM4
+     C*
+     C     CPCFM4        IFNE      0
+     C     CVAFM4        COMP      0                                    53
+     C     CPCFM4        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            CPCFM4
+     C                   END
+     C*
+     C     LYAFM4        COMP      0                                      51
+     C     YATFM4        SUB       LYAFM4        YVAFM4
+     C     YVAFM4        MULT      100           VAR
+     C  N51VAR           DIV(H)    LYAFM4        YPCFM4
+     C   51              Z-ADD     0             YPCFM4
+     C     YPCFM4        COMP      0                                    52
+     C   52              Z-SUB     YPCFM4        YPCFM4
+     C*
+     C     YPCFM4        IFNE      0
+     C     YVAFM4        COMP      0                                    53
+     C     YPCFM4        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            YPCFM4
+     C                   END
+     C*
+     C  N99              UPDATE    RFM4

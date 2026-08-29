@@ -1,0 +1,97 @@
+     H DFTNAME(FNR210)
+     FGSKRB1    IP   E           K DISK
+     FGSKR11    IF   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FFNR210P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PREFX$                 1      8
+     D  PFX01                  1      2
+     D  LINE1                  3      3
+     D  PFX02                  4      5
+     D  LINE2                  6      6
+     D  PFX03                  7      8
+     D*
+     D  PFXRB1                10     15
+     D  PFX1                  10     11
+     D  PFX2                  12     13
+     D  PFX3                  14     15
+     I*
+     IRRB1          01
+     I                                          CMPRB1        L2
+     I                                          PFXRB1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L2
+     CORN70
+     COR 81'1'           IFEQ      '1'
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPRB1        KCMP
+     C                   MOVE      *BLANKS       KDIV
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     TAB01
+     C                   WRITE     HDG05
+     C                   WRITE     TAB01
+     C                   WRITE     HDG06
+     C                   WRITE     HDG07
+     C*
+     C                   SETOFF                                       81
+     C                   SETON                                        70
+     C                   Z-ADD     08            CURLIN            2 0
+     C                   END
+     C***
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      PFX1          PFX01
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      PFX2          PFX02
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      PFX3          PFX03
+     C*
+     C                   MOVE      CMPRB1        KCMP
+     C                   MOVE      PFX1          KDIV
+     C                   MOVE      PFX2          KDEP
+     C                   MOVE      PFX3          KSEC
+     C     KORG          CHAIN     RORG                               51
+     C                   END
+     C***
+     C                   MOVEL     *BLANKS       ENMR11
+     C                   MOVEL     *BLANKS       TNMR11
+     C*
+     C     KR11          KLIST
+     C                   KFLD                    KREP              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVE      REPRB1        KREP
+     C                   Z-ADD     *ZEROS        KRLN
+     C     KR11          CHAIN     RR11                               51
+     C*
+     C                   WRITE     TAB01
+     C                   WRITE     DTL01
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      75
+     C                   WRITE     TAB01
+     C                   WRITE     HDG04
+     C                   SETOFF                                       70
+     C                   END
+     C*
+     C                   MOVE      *BLANKS       PREFX$
+     C                   MOVE      *BLANKS       TNMORG
+     C*
+     CLR                 WRITE     TAB01
+     CLR                 WRITE     HDG04
+     CLR                 WRITE     TOTLR

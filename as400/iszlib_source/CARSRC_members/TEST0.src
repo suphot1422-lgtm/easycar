@@ -1,0 +1,18 @@
+     H                                                                    TEST
+     FBIKPM1  IP  E           K        DISK
+     E*
+     E                    TXT     1   2 20               * TEXT
+     I*
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           ITNPM1    COMP 'CP101029'               01
+     C           ITNPM1    COMP 'CP101001'               01
+     C           ITNPM1    COMP 'CP101001'               01
+     C   01                MOVELTXT,1     ITNPM1
+     C   02                MOVELTXT,2     ITNPM1
+     C  N52                UPDATRPV1
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+DAC0000110
+DAC00000004AC

@@ -1,0 +1,25 @@
+     H                                                                    TEST1
+     FASDGREP9UP  E           K        DISK
+     I            DS
+     I                                        1  15 DGRPNO
+     I                                        1  13 D1RPNO
+     I                                       14  15 D2RPNO
+     I            DS
+     I                                        1  15 WKRPNO
+     I                                        1  13 W1RPNO
+     I                                       14  14 FLAG
+     I                                       15  15 W2RPNO
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           D1RPNO    IFNE W1RPNO                     <--+
+     C                     MOVEL*BLANKS   WKRPNO              |
+     C                     MOVELDGRPNO    WKRPNO              |
+     C                     Z-ADD*ZEROS    N10     10          |
+     C                     ELSE                              *+
+     C                     ADD  1         N10                 |
+     C                     MOVE '/'       FLAG                |
+     C                     MOVE N10       W2RPNO              |
+     C                     MOVELWKRPNO    DGRPNO              |
+     C                     UPDATFDGREGG0                      |
+     C                     END                             <--+

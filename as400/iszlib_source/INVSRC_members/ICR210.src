@@ -1,0 +1,146 @@
+     H DFTNAME(ICR210)
+     F*****************************************************************
+     F*       Program Name   -  ICR210                                *
+     F*       Modify  By     -  S. Chuenprasert.                      *
+     F*****************************************************************
+     FBIKIM156  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR210PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR210PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D*             '=============='      C         UND
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  ITC#                  22     41
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     I*
+     IRIM1          01
+     I                                          CMPIM1        L5
+     I                                          ITNIM1        L3
+     I                                          SERIM1        L2
+     I                                          WHSIM1        L1
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C                   KFLD                    KITN             20
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     *INL5         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN40         OREQ      '0'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       81
+     C                   ENDIF
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     ITNIM1        PRD@
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNIM1        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C   51              MOVE      *BLANKS       TN1PM1
+     C   51              MOVE      *BLANKS       EN1PM1
+     C   51              Z-ADD     *ZEROS        CVTPM1
+     C*** Color Code
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COLIM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51
+     CAN U1              MOVE      *BLANKS       TNMCDE
+     C   51
+     CAN U2              MOVE      *BLANKS       ENMCDE
+     C   U1              MOVEL     TNMCDE        COLTNM
+     C   U2              MOVEL     ENMCDE        COLENM
+     C                   MOVE      *BLANKS       SERSTY
+     C                   MOVEL     SERIM1        SERSTY
+     C     SERSTY        CHAIN     RSTY                               51
+     C   51
+     CAN U1              MOVE      *BLANKS       TATSTY
+     C   51
+     CAN U2              MOVE      *BLANKS       EATSTY
+     C   U1              MOVEL     SNOSTY        SERTNM
+     C   U2              MOVEL     SNOSTY        SERENM
+     C*
+     C                   Z-ADD     CDTIM1        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           CDTIM1
+     C     CVTPM1        IFNE      *ZEROS
+     C     QT2IM1        DIV       CVTPM1        QT1@              7 0
+     C                   MVR                     QT2IM1
+     C                   ADD       QT1@          QT1IM1
+     C                   END
+     C     CT1IM1        ADD       CT2IM1        AMT@
+     C     *INL3         IFEQ      '1'
+     C     *IN40         IFEQ      '1'
+     C   U1              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C                   Z-ADD     *ZEROS        NETQTY
+     C                   Z-ADD     *ZEROS        NETAMT
+     C                   ENDIF
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   ELSE
+     C     *INL2         IFEQ      '1'
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C*  U1                WRITEDTL12                         |   |
+     C*  U2                WRITEDTL22                         |   |
+     C                   ELSE
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C*                    MOVE *BLANKS   SERIM1              |   |
+     C*  U1                WRITEDTL12                         |   |
+     C*  U2                WRITEDTL22                         |   |
+     C                   ENDIF
+     C                   ENDIF
+     C                   ADD       QT1IM1        NETQTY
+     C                   ADD       QT1IM1        GRAQTY
+     C                   ADD       AMT@          NETAMT
+     C                   ADD       AMT@          GRAAMT
+     C                   SETON                                        40
+     C*
+     C     EXTPGM        TAG
+     C*R                   MOVE CHKITC    PRD11@
+     C*R                   MOVE '-'       PRD12@
+     C*R                   MOVELCHKMAT    PRD13@
+     CLR U1              WRITE     TOT11
+     CLR U2              WRITE     TOT21
+     CLR U1              WRITE     TOT12
+     CLR U2              WRITE     TOT22

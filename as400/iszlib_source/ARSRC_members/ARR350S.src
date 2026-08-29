@@ -1,0 +1,79 @@
+     A*%%TS  SD  20240929  113245  SUPHOT      REL-V5R2M0  5722-WDS
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/03/30  10:51:23    SUPHOT      REL-R01M02  5728-PW1
+     A          R ARR35001
+     A*%%TS  SD  20240929  113245  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'ARR350F'
+     A                                      DSPATR(HI)
+     A                                  3 16'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A                                 20 24'Report type'
+     A            REPORT         1A  B 20 50VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 54'( 1 - Thai : 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 21 54'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                  1 24' Listing A/R Statement By Customer-
+     A                                       '
+     A                                      DSPATR(RI)
+     A                                 23 15'- Listing A/R Statement By Custome-
+     A                                      r'
+     A                                  6 24'For Period Of'
+     A            FVEND          7A  B  8 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TVEND          7A  B  8 54DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 52'-'
+     A                                  3 24'Company Code'
+     A                                  4 24'Branch  Code'
+     A            CMP#           2A  B  3 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRN#           2A  B  4 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A                                  4 55'( Blank For All)'
+     A                                      DSPATR(HI)
+     A            FDMY           6A  B  6 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 52'-'
+     A            TDMY           6A  B  6 55DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TYPE#          1A  B 10 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 24'Customer Code'
+     A                                 10 24'A/R Type'
+     A                                 10 54'( 1 - Car  / 2 - Other )'
+     A                                      DSPATR(HI)
+     A                                 11 54'( 3 - RKB  / 4 - CKB   )'
+     A                                      DSPATR(HI)
+     A                                 12 54'( 5 - CVIP / 6 - Campaign )'
+     A                                      DSPATR(HI)
+     A                                 13 54'( 7 - BKB  / 8 - Service )'
+     A                                      DSPATR(HI)
+     A                                 15 54'( Blanks - All )'
+     A                                      DSPATR(HI)
+     A                                 17 24'Print Line'
+     A            LINE#          1A  B 17 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 17 54'( 1 - Multiple Line )'
+     A                                      DSPATR(HI)
+     A                                 18 54'( 2 - 1 Line )'
+     A                                      DSPATR(HI)
+     A                                 14 54'( 9 - ฅ๘ๅสๅี้ืไก บ.ภ้๘ซ๘ๅฬ)'
+     A                                      DSPATR(HI)

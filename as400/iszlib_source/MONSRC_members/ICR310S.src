@@ -1,0 +1,52 @@
+     A*%%TS  SD  20050808  145344  SUPHOT      REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ICR31001
+     A*%%TS  SD  20050808  145344  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'ICR310F'
+     A                                      DSPATR(HI)
+     A                                  1 19' Listing Stock Taking Physical Cou-
+     A                                      nt Sheet '
+     A                                      DSPATR(RI)
+     A                                  6 18'Select'
+     A                                      DSPATR(HI)
+     A                                  8 26'As Month'
+     A                                  8 47'(MM/YY)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Listing Stock Taking Physical Co-
+     A                                      unt Sheet  '
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A            DATE#          4A  B  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 26'Company'
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 26'Product Class'
+     A            PRD#           1A  B 10 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 26'Warehouse'
+     A            WHS#           3A  B 12 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 47'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 12 47'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                 14 26'Report Type'
+     A            SELECT         1   B 14 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2')
+     A                                 14 47'( 1 - Inventory )'
+     A                                      DSPATR(HI)
+     A                                 15 47'( 2 - Fixed Asset )'
+     A                                      DSPATR(HI)

@@ -1,0 +1,50 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    RPM230C                            */
+     /*  APPLICATION ID      -    RPM230                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  RPM230C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(RPM239S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('RPM230    ')
+  BEGIN:    CHKOBJ    OBJ(RPM230) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RPM230    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(RPM232) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RPM232    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+ PROCESS:    CHGVAR     VAR(&SELECT) VALUE(19)
+  LOOP:     SNDRCVF   RCDFMT(RPM23901)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT *LE 18 ) +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     RPM232
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT *GE 19 ) +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     RPM230
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

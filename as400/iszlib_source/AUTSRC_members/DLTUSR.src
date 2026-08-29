@@ -1,0 +1,28 @@
+  DLTUSR:   PGM       PARM(&STS &USRNAME)   /* DELETE USER PROFILE  CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &USRNAME  *CHAR     LEN(10)
+  BEGIN:
+             DLTUSRPRF  USRPRF(&USRNAME) OWNOBJOPT(*CHGOWN GARMENT)
+            MONMSG    MSGID(CPF22BF CPF22B3 CPF22C1 CPF2215 CPF2265 CPF2204) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2213) EXEC(DO)
+                      CHGVAR    VAR(&STS) VALUE('2')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2217 CPF2229) EXEC(DO)
+                      CHGVAR    VAR(&STS) VALUE('3')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2225) EXEC(DO)
+                      CHGVAR    VAR(&STS) VALUE('4')
+                      GOTO      FINAL
+                      ENDDO
+            MONMSG    MSGID(CPF2227) EXEC(DO)
+                      CHGVAR    VAR(&STS) VALUE('5')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+  FINAL:    ENDPGM

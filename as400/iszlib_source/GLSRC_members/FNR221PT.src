@@ -1,0 +1,94 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG1                      SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- FNR221'
+     A            ENMORG    R             76
+     A                                   172'PAGE'
+     A                                   189PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    71'LISTING TRIAL BALANCE FROM +
+     A                                       RECLASSIFIED MASTER'
+     A                                   172'PROC.DATE'
+     A                                   185DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    75'FOR THE PERIOD OF'
+     A            SDATE          6S 0     94EDTWRD('  /  /  ')
+     A                                   103'-'
+     A            EDATE          6S 0    105EDTWRD('  /  /  ')
+     A                                   172'TIME'
+     A                                   185TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------------'
+     A                                   181'------------        '
+     A          R HDG5                      SPACEB(1)
+     A                                     1'|                             '
+     A                                    31'                         |    '
+     A                                    61'        |___________________C_'
+     A                                    91'U_R_R_E_N_T___M_O_N_T_H_______'
+     A                                   121'_________|____________________'
+     A                                   151'Y_E_A_R___T_O___D_A_T_E_______'
+     A                                   181'___________|                  '
+     A          R HDG6                      SPACEB(1)
+     A                                     1'|  ACCOUNT                    '
+     A                                    31'                         |   P'
+     A                                    61'REFIX   |_____________A_C_T_U_'
+     A                                    91'A_L__________|    BUDGET    | '
+     A                                   121'    %    |____________A_C_T_U_'
+     A                                   151'A_L___________|    BUDGET     '
+     A                                   181'|     %    |                  '
+     A          R HDG7                      SPACEB(1)
+     A                                     1'|   CODE             ACCOUNT D'
+     A                                    31'ESCRIPTION               |    '
+     A                                    61'CODE    |        DEBIT        '
+     A                                    91'  CREDIT     |    AMOUNT    | '
+     A                                   121'VARIANCE |       DEBIT        '
+     A                                   151'  CREDIT      |    AMOUNT     '
+     A                                   181'| VARIENCE |                  '
+     A          R HDG8                      SPACEB(1)
+     A                                     1'|-----------------------------'
+     A                                    31'-------------------------|----'
+     A                                    61'--------|---------------------'
+     A                                    91'-------------|--------------|-'
+     A                                   121'---------|--------------------'
+     A                                   151'--------------|---------------'
+     A                                   181'|----------|                  '
+     A          R DTL1                      SPACEB(1)
+     A                                     1'|                             '
+     A                                    31'                         |    '
+     A                                    61'        |                     '
+     A                                    91'             |              | '
+     A                                   121'         |                    '
+     A                                   151'              |               '
+     A                                   181'|          |                  '
+     A          R DTL2                      SPACEB(0)
+     A            ACCCD$        10A        3
+     A            TNMAC1    R             14
+     A            CURDB$        11  2     72EDTCDE(K)
+     A            CURCR$        11  2     88EDTCDE(K)
+     A            CURBG$         9  0    107EDTCDE(K)
+     A            CURVR$         5  2    122EDTCDE(K)
+     A            YTDDB$        11  2    133EDTCDE(K)
+     A            YTDCR$        11  2    149EDTCDE(K)
+     A            YTDBG$         9  0    167EDTCDE(K)
+     A            YTDVR$         5  2    184EDTCDE(K)
+     A          R TOT2                      SPACEB(0)
+     A                                    14'TOTAL BY COMPANY'
+     A            CURDB$        11  2     72EDTCDE(K)
+     A            CURCR$        11  2     88EDTCDE(K)
+     A            YTDDB$        11  2    133EDTCDE(K)
+     A            YTDCR$        11  2    149EDTCDE(K)
+     A          R TOTLR                     SPACEB(1)
+     A                                     1'*** END OF REPORT'

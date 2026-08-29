@@ -1,0 +1,178 @@
+     H DFTNAME(GLR211)
+     FGSKGT152  IP   E           K DISK
+     FGSKORG    IF   E           K DISK
+     FBIKCDE01  IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGLR211PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR211PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PFXGT1                 1      6
+     D  PFX01                  1      2
+     D  PFX02                  3      4
+     D  PFX03                  5      6
+     D                 DS
+     D  GT1ACC                 1     10
+     D  AGPGT1                 1      1
+     D  LINE                   2      2
+     D  ASGGT1                 3      3
+     D  LINE1                  4      4
+     D  ATPGT1                 5      6
+     D  LINE2                  7      7
+     D  ARNGT1                 8     10
+     D*
+     D  GT1PFX                11     18
+     D  PFX04                 11     12
+     D  LINE3                 13     13
+     D  PFX05                 14     15
+     D  LINE4                 16     16
+     D  PFX06                 17     18
+     I*
+     IRGT1          01
+     I                                          CMPGT1        L3
+     I                                          DCDGT1        L2
+     I                                          DNOGT1        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L2
+     COR 70
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPGT1        KCMP
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'DC'          KCID
+     C                   MOVEL     DCDGT1        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   END
+     C*
+     C                   SETOFF                                       70
+     C                   SETOFF                                       8182
+     C                   Z-ADD     11            CURLIN            2 0
+     C                   END
+     C**
+     C   L1'1'           IFEQ      '1'
+     C                   Z-ADD     0             TOTDR
+     C                   Z-ADD     0             TOTCR
+     C                   MOVEL     DDTGT1        WYY               2 0
+     C                   MOVE      DDTGT1        WDD               2 0
+     C                   MOVE      WYY           DDTGT1
+     C                   MOVEL     WDD           DDTGT1
+     C                   MOVE      BNOGT1        GT1BNO            6
+     C                   MOVE      DNOGT1        GT1DNO
+     C                   END
+     C**
+     C  NL1'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       DNOGT1
+     C                   Z-ADD     0             DDTGT1
+     C                   Z-ADD     0             BNOGT1
+     C                   MOVE      *BLANKS       GT1BNO
+     C                   MOVE      *BLANKS       NARGT1
+     C                   MOVE      *BLANKS       GT1NAR
+     C                   END
+     C**
+     C                   MOVE      '-'           LINE
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      '-'           LINE4
+     C*
+     C                   MOVE      PFX01         PFX04
+     C                   MOVE      PFX02         PFX05
+     C                   MOVE      PFX03         PFX06
+     C*
+     C     KAC1          KLIST
+     C                   KFLD                    CMPGT1
+     C                   KFLD                    AGPGT1
+     C                   KFLD                    ASGGT1
+     C                   KFLD                    ATPGT1
+     C                   KFLD                    ARNGT1
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C*
+     C                   Z-ADD     0             GT1DR            11 2
+     C                   Z-ADD     0             GT1CR            11 2
+     C                   MOVEL     NARGT1        GT1NAR           40
+     C*
+     C     DCRGT1        COMP      'D'                                    10
+     C   10              Z-ADD     AMTGT1        GT1DR
+     C  N10              Z-ADD     AMTGT1        GT1CR
+     C*
+     C     TOTDR         ADD       GT1DR         TOTDR
+     C     TOTCR         ADD       GT1CR         TOTCR
+     C*                    MULT -1        TOTCR
+     C     TOTDR         IFNE      TOTCR
+     C                   MOVEL     '**'          FLAG
+     C                   ELSE
+     C                   MOVEL     '  '          FLAG
+     C                   END
+     C*
+     C*  U1                WRITEDTL1
+     C*  U1                WRITEDTL2
+     C*  U2                WRITEDTL11
+     C*  U2                WRITEDTL21
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      75
+     C   U1              WRITE     TOT3
+     C   U2              WRITE     TOT31
+     C                   SETON                                        70
+     C                   END
+     C**
+     C*1 U1                WRITEDTL1
+     CL1 U1              WRITE     TOT1
+     CL1NL2
+     CAN U1              WRITE     TOT2
+     C*
+     C*1 U2                WRITEDTL11
+     CL1 U2              WRITE     TOT11
+     CL1NL2
+     CAN U2              WRITE     TOT21
+     C*
+     C*2 U1                WRITETOT3
+     C*2 U2                WRITETOT31
+     C*
+     CL1                 MOVE      *BLANKS       GT1DNO
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1

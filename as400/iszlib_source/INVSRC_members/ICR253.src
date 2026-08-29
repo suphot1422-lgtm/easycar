@@ -1,0 +1,313 @@
+     H DFTNAME(ICR252)
+     FBIKIM152  IP   E           K DISK
+     FBIKPM151  IF   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR252PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FICR252PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     F*
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D*
+     D                UDS
+     D  CMP#                   1      2
+     D  DTE#                   3      8
+     D  PRV#                   9     11
+     D  WHS#                  12     14
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PRD@                   1     19
+     D*                                       1   1 ITC@
+     D*                                       2   2 HIF1@
+     D*                                       3   4 SIT@
+     D*                                       5   5 HIF2@
+     D*                                       6  10 MAT@
+     D*                                      11  11 HIF3@
+     D*                                      12  13 SMT@
+     D*                                      14  14 HIF4@
+     D*                                      15  19 COL@
+     D*                                      15  17 COL3
+     D*
+     D  PRDCDE                20     39
+     D*                                      20  20 PRDITC
+     D*                                      21  29 PRDMAT
+     D*
+     D  CHKPRD                40     59
+     D*                                      30  30 CHKITC
+     D*                                      31  39 CHKITN
+     D*
+     D  PRD1@                 60     79
+     D*                                      40  40 PRD11@
+     D*                                      41  41 PRD12@
+     D*                                      42  50 PRD13@
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DDD                    7      8  0
+     D  DMM                    9     10  0
+     D  DYY                   11     12  0
+     D*
+     D  CHKDTE                13     18  0
+     D  CHKYY                 13     14  0
+     D  CHKMM                 15     16  0
+     D  CHKDD                 17     18  0
+     D*
+     D  CDTIM1                19     24  0
+     D  CDTYY                 19     20  0
+     D  CDTMM                 21     22  0
+     D  CDTDD                 23     24  0
+     D*
+     D  PRV@                  25     27  0
+     D*
+     D  DMY1                  28     33  0
+     D  DD1                   28     29  0
+     D  DM1                   30     31  0
+     D  DY1                   32     33  0
+     I*
+     IRIM1          01
+     I                                          CMPIM1        L5
+     I                                          ITNIM1        L4
+     I*                                             ITCIM1L3
+     I                                          SERIM1        L2
+     I                                          WHSIM1        L1
+     I*
+     C     KRCDE         KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KPM151        KLIST
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     WHS#          IFNE      *BLANKS
+     C     WHSIM1        ANDNE     WHS#
+     C                   GOTO      EXTPGM
+     C                   ENDIF
+     C     *IN41         IFEQ      '0'
+     C                   MOVE      PRV#          PRV@
+     C                   MOVE      DTE#          DMY
+     C                   Z-ADD     *ZEROS        PRV11@
+     C*                    Z-ADDPRV@      PRV11@              |
+     C     PRV11@        ADD       PRV@          PRV12@
+     C     PRV12@        ADD       1             PRV21@
+     C                   Z-ADD     999           PRV22@
+     C*                                                       |
+     C                   Z-ADD     DDD           YDD
+     C                   Z-ADD     DMM           YMM
+     C                   Z-ADD     DYY           YYY
+     C                   Z-ADD     *ZEROS        YEAR              2 0
+     C                   Z-ADD     *ZEROS        IJUL              4 0
+     C                   Z-ADD     *ZEROS        WBASE             2 0
+     C     YYY           SUB       YEAR          ROND              2 0
+     C*                                                       |
+     C     ROND          DOWGE     1
+     C     YEAR          ADD       WBASE         YYY
+     C                   Z-ADD     12            YMM
+     C                   Z-ADD     31            YDD
+     C                   EXSR      JULIAN
+     C     IJUL          ADD       JUL           IJUL
+     C     WBASE         ADD       1             WBASE
+     C     ROND          SUB       1             ROND
+     C                   END
+     C*                                                       |
+     C                   Z-ADD     DDD           YDD
+     C                   Z-ADD     DMM           YMM
+     C                   Z-ADD     DYY           YYY
+     C                   EXSR      JULIAN
+     C     IJUL          ADD       JUL           IJUL
+     C                   ENDIF
+     C     *INL5         IFEQ      '1'
+     C     *IN81         OREQ      '1'
+     C     *IN82         OREQ      '1'
+     C     *IN41         OREQ      '0'
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPIM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              MOVE      *BLANKS       TNMCDE
+     C   U1              MOVEL     TNMCDE        CMPTNM
+     C   U2              MOVEL     ENMCDE        CMPENM
+     C                   MOVE      *ALL'-'       UND
+     C                   MOVE      *ALL'='       UND1
+     C   U1              WRITE     HDR1
+     C   U2              WRITE     HDR2
+     C   U1              SETOFF                                       81
+     C   U2              SETOFF                                       82
+     C                   SETON                                        41
+     C                   ENDIF
+     C*** Serial No
+     C*          *INL4     IFEQ '1'                        <--+
+     C                   MOVEL     SERIM1        SER@             20
+     C                   MOVE      *BLANKS       SERSTY
+     C                   MOVEL     SERIM1        SERSTY
+     C     SERSTY        CHAIN     RSTY                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      *BLANKS       SNOSTY
+     C                   ENDIF
+     C                   MOVEL     SNOSTY        IM1STY
+     C*                    ELSE                             *-+
+     C*                    MOVE *BLANKS   SER@                |
+     C*                    MOVE *BLANKS   IM1STY              |
+     C*                    ENDIF                           <--+
+     C*** Production Code
+     C                   MOVE      *BLANKS       PRD@
+     C                   MOVEL     ITNIM1        PRD@
+     C*
+     C                   Z-ADD     CDTDD         DD1
+     C                   Z-ADD     CDTMM         DM1
+     C                   Z-ADD     CDTYY         DY1
+     C                   Z-ADD     DMY1          IM1CDT
+     C*** Production Name
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNIM1        KITN
+     C     KPM151        CHAIN     RPM1                               51
+     C                   MOVEL     *BLANKS       PM1TN1
+     C                   MOVEL     *BLANKS       PM1EN1
+     C                   MOVEL     *BLANKS       PM1UT1
+     C                   MOVEL     *BLANKS       PM1UT2
+     C                   MOVEL     *BLANKS       PM1UE1
+     C                   MOVEL     *BLANKS       PM1UE2
+     C  N51
+     CAN U1              MOVEL     TN1PM1        PM1TN1
+     C  N51
+     CAN U2              MOVEL     EN1PM1        PM1EN1
+     C  N51
+     CAN U1              MOVEL     UT1PM1        PM1UT1
+     C  N51
+     CAN U1              MOVEL     UT2PM1        PM1UT2
+     C  N51
+     CAN U2              MOVEL     UE1PM1        PM1UE1
+     C  N51
+     CAN U2              MOVEL     UE2PM1        PM1UE2
+     C*** Color Code
+     C                   MOVEL     COLIM1        IM1COL
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'IC'          KCID
+     C                   MOVEL     COLIM1        KCNO
+     C     KRCDE         CHAIN     RCDE                               51
+     C   51              CLEAR                   RCDE
+     C*  U1                MOVELTNMCDE    COLTNM
+     C*  U2                MOVELENMCDE    COLENM
+     C*
+     C                   MOVEL     ITNIM1        PRDCDE
+     C*                    MOVE ITCIM1    PRDITC
+     C*          9         SUBSTITNIM1:1  PRDMAT
+     C     PRDCDE        COMP      CHKPRD                                 71
+     C   71
+     CAN U1              MOVE      *BLANKS       TN1PM1
+     C   71
+     CAN U2              MOVE      *BLANKS       EN1PM1
+     C                   MOVEL     ITNIM1        CHKPRD
+     C*                    MOVE ITCIM1    CHKITC
+     C*                    MOVELITNIM1    CHKITN
+     C                   MOVEL     WHSIM1        CHKWHS            3
+     C                   SETON                                        40
+     C*
+     C                   Z-ADD     DDD           YDD
+     C                   Z-ADD     DMM           YMM
+     C                   Z-ADD     DYY           YYY
+     C     YMD           IFGE      CDTIM1
+     C*          CDTIM1    ANDNE*ZEROS                          |
+     C                   Z-ADD     CDTDD         YDD
+     C                   Z-ADD     CDTMM         YMM
+     C                   Z-ADD     CDTYY         YYY
+     C                   Z-ADD     *ZEROS        YEAR
+     C                   Z-ADD     *ZEROS        WJUL              4 0
+     C                   Z-ADD     *ZEROS        WBASE
+     C     YYY           SUB       YEAR          ROND
+     C*                                                         |
+     C     ROND          DOWGE     1
+     C     YEAR          ADD       WBASE         YYY
+     C                   Z-ADD     12            YMM
+     C                   Z-ADD     31            YDD
+     C                   EXSR      JULIAN
+     C     WJUL          ADD       JUL           WJUL
+     C     WBASE         ADD       1             WBASE
+     C     ROND          SUB       1             ROND
+     C                   END
+     C*                                                         |
+     C                   Z-ADD     CDTDD         YDD
+     C                   Z-ADD     CDTMM         YMM
+     C                   Z-ADD     CDTYY         YYY
+     C                   EXSR      JULIAN
+     C     WJUL          ADD       JUL           WJUL
+     C*                                                         |
+     C     IJUL          SUB       WJUL          DIFF              3 0
+     C                   SETOFF                                       4243
+     C     DIFF          COMP      PRV11@                             42  42
+     C   42DIFF          COMP      PRV12@                               4343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM1        QT11@
+     C                   Z-ADD     QT2IM1        QT21@
+     C     CT1IM1        ADD       CT2IM1        CST1@
+     C                   ADD       QT1IM1        TQT11
+     C                   ADD       QT2IM1        TQT21
+     C                   ADD       CT1IM1        TCST1
+     C                   ADD       CT2IM1        TCST1
+     C                   ENDIF
+     C                   SETOFF                                       4243
+     C     DIFF          COMP      PRV21@                             42  42
+     C   42DIFF          COMP      PRV22@                               4343
+     C     *IN43         IFEQ      '1'
+     C                   Z-ADD     QT1IM1        QT12@
+     C                   Z-ADD     QT2IM1        QT22@
+     C     CT1IM1        ADD       CT2IM1        CST2@
+     C                   ADD       QT1IM1        TQT12
+     C                   ADD       QT2IM1        TQT22
+     C                   ADD       CT1IM1        TCST2
+     C                   ADD       CT2IM1        TCST2
+     C                   ENDIF
+     C     CST1@         IFNE      *ZEROS
+     C     CST2@         ORNE      *ZEROS
+     C   U1              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   END
+     C                   Z-ADD     *ZEROS        QT11@
+     C                   Z-ADD     *ZEROS        QT21@
+     C                   Z-ADD     *ZEROS        CST1@
+     C                   Z-ADD     *ZEROS        QT12@
+     C                   Z-ADD     *ZEROS        QT22@
+     C                   Z-ADD     *ZEROS        CST2@
+     C                   ENDIF
+     C     EXTPGM        TAG
+     CLR   TCST1         IFNE      *ZEROS
+     CLR   TCST2         ORNE      *ZEROS
+     CLR U1              WRITE     TOT11
+     CLR U2              WRITE     TOT21
+     CLR U1              WRITE     TOT1
+     CLR U2              WRITE     TOT2
+     CLR                 ENDIF
+     C************
+     C* JULIAN   *        FIND JULIAN DATE
+     C************
+     C     JULIAN        BEGSR
+     C***
+     C                   Z-ADD     0             JUL               4 0
+     C     YYY           DIV       4             REM               2 2    51
+     C   51              Z-ADD     29            NDM(02)
+     C  N51              Z-ADD     28            NDM(02)
+     C*
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLT     YMM
+     C     JUL           ADD       NDM(I)        JUL
+     C     I             ADD       1             I
+     C                   END
+     C*
+     C     JUL           ADD       YDD           JUL
+     C***
+     C                   ENDSR
+     C*============================================================
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

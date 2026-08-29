@@ -1,0 +1,8 @@
+     H                                                                    TEST80
+     FGSKRM3  UP  E           K        DISK                      A
+     C*
+     C           REPRM3    IFEQ '31'                       <--+
+     C                     MOVEL'36'      REPRM3              |
+     C                     MOVEL'09'      LAYRM3              |
+     C                     WRITERRM3                          |
+     C                     END                             <--+

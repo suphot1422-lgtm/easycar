@@ -1,0 +1,82 @@
+     H                                                                    TEST3
+     FGSKGMM  UP  E           K        DISK
+     FBIKRM2  IF  E           K        DISK
+     FBIKMAS51IF  E           K        DISK
+     FBIKCM152IF  E           K        DISK
+     I            DS
+     I                                        1  60 TXT#
+     I                                        1   7 TXT1
+     I                                        8   8 FLAG1
+     I                                        9  15 TXT2
+     I                                       16  16 FLAG2
+     I                                       17  60 TXT3
+     I            DS
+     I                                        1   7 REGNO
+     I                                        1   2 REG#1
+     I                                        3   3 FLG#1
+     I                                        4   7 RGN#1
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARGMM    IFEQ 16                         <-------+
+     C           CMPGMM    ANDEQ'99'                               |
+     C           DCDGMM    ANDEQ'424'                              |
+     C           KRM2      KLIST                                   |
+     C                     KFLD           KYAR    20               |
+     C                     KFLD           KCMP    2                |
+     C                     KFLD           KBRN    2                |
+     C                     KFLD           KDCD    3                |
+     C                     KFLD           KDNO    60               |
+     C                     KFLD           KSEQ    30               |
+     C           KMAS      KLIST                                   |
+     C                     KFLD           KCMP@   2                |
+     C                     KFLD           KDIV@   2                |
+     C                     KFLD           KETY@   1                |
+     C                     KFLD           KEPN@   60               |
+     C           KCM1      KLIST                                   |
+     C                     KFLD           KCUS    7                |
+     C*                                                            |
+     C                     MOVEL*BLANKS   VDNM1$ 45                |
+     C                     Z-ADDYARGMM    KYAR                     |
+     C                     MOVELCMPGMM    KCMP                     |
+     C                     MOVELBRNGMM    KBRN                     |
+     C                     MOVELDCDGMM    KDCD                     |
+     C                     Z-ADDDNOGMM    KDNO                     |
+     C                     Z-ADD1         KSEQ                     |
+     C                     SETOF                     51            |
+     C           KRM2      CHAINRRM2                 51            |
+     C           *IN51     IFEQ '0'                        <-----+ |
+     C                     MOVELCNORM2    CTYP#   1              | |
+     C           CTYP#     IFEQ '1'                        <---+ | |
+     C                     MOVELCMPRM2    KCMP@                | | |
+     C                     MOVELBRNRM2    KDIV@                | | |
+     C                     MOVEL*BLANKS   KETY@                | | |
+     C                     Z-ADD*ZEROS    KEPN@                | | |
+     C                     MOVELCNORM2    KETY@                | | |
+     C                     MOVE CNORM2    KEPN@                | | |
+     C                     SETOF                     52        | | |
+     C           KMAS      CHAINRPMAS                52        | | |
+     C  N52      FNMMAS    CAT  LNMMAS:1  VDNM1$               | | |
+     C                     ENDIF                           <---+ | |
+     C           CTYP#     IFEQ '2'                        <---+ | |
+     C                     MOVEL*BLANKS   KCUS                 | | |
+     C                     MOVELCNORM2    KCUS                 | | |
+     C                     SETOF                     52        | | |
+     C           KCM1      CHAINRCM1                 52        | | |
+     C  N52                MOVELTNMCM1    VDNM1$               | | |
+     C                     ENDIF                           <---+ | |
+     C                     MOVEL*BLANKS   TXT#                   | |
+     C                     MOVEL*BLANKS   REGNO                  | |
+     C                     MOVELREGRM2    REG#1                  | |
+     C                     MOVEL'-'       FLG#1                  | |
+     C                     MOVELRGNRM2    RGN#1                  | |
+     C                     MOVELREGNO     TXT1                   | |
+     C                     MOVELCNORM2    TXT2                   | |
+     C                     MOVELVDNM1$    TXT3                   | |
+     C                     MOVE ','       FLAG1                  | |
+     C                     MOVE ','       FLAG2                  | |
+     C                     MOVELTXT#      NARGMM                 | |
+     C                     UPDATRGMM                             | |
+     C                     ENDIF                           <-----+ |
+     C                     ENDIF                           <-------+

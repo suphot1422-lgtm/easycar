@@ -1,0 +1,34 @@
+  GLR180C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR180S)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(1)
+  BEGIN:    CHKOBJ    OBJ(GLR180)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR180    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR18001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&SELECT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&SELECT = '3') THEN(CHGJOB SWS(11000000))
+            IF        COND(&CMP# = ' ')  THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL GLR180
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&CMP# *NE ' ') THEN(DO)
+                      OVRDBF   FILE(GSKPM302) SHARE(*YES)
+  OPNQRYF  FILE(GSKPM302) QRYSLT('CMPPM3 *EQ ' *CAT '"' *CAT &CMP# *CAT '"') +
+           KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR180
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKPM302)
+                      ENDDO
+  EXIT:     ENDPGM

@@ -1,0 +1,142 @@
+     H DFTNAME(GLR160)
+     FGSKCM202  IP   E           K DISK
+     FGSKAC152  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FGLR160PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR160PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D  PGM              *PROC
+     D                 DS
+     D  FVNO@                  1      8
+     D  FVNO1                  1      1
+     D  FLAG1                  2      2
+     D  FVNO2                  3      8
+     D*
+     D  TVNO@                  9     16
+     D  TVNO1                  9      9
+     D  FLAG2                 10     10
+     D  TVNO2                 11     16
+     D*
+     D                 DS
+     D  FACCD                  1     10
+     D  AGPGT1                 1      1
+     D  LINE1                  2      2
+     D  ASGGT1                 3      3
+     D  LINE2                  4      4
+     D  ATPGT1                 5      6
+     D  LINE3                  7      7
+     D  ARNGT1                 8     10
+     D                 DS
+     D  TACCD                  1     10
+     D  AGPGT2                 1      1
+     D  LINE4                  2      2
+     D  ASGGT2                 3      3
+     D  LINE5                  4      4
+     D  ATPGT2                 5      6
+     D  LINE6                  7      7
+     D  ARNGT2                 8     10
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KAC1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KAGP              1
+     C                   KFLD                    KASG              1
+     C                   KFLD                    KATP              2
+     C                   KFLD                    KARN              3
+     C     CHKGET        IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKGET            1
+     C     CHKERR        PLIST
+     C                   PARM                    EERR              1
+     C                   PARM                    PGM              10
+     C                   CALL      'GETPGM'      CHKERR
+     C     EERR          IFEQ      '1'
+     C                   MOVEL     *BLANKS       EERR
+     C                   SETON                                        LR
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C*                 +------------------+
+     C*                 ฆ   PRINT  HEADER  ฆ
+     C*                 +------------------+
+     C  N70
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C                   MOVE      '1'           KFMT
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPCM2        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1              WRITE     HDR
+     C   U2              WRITE     HDR1
+     C                   SETON                                        70
+     C                   SETOFF                                       8182
+     C                   END
+     C**
+     C                   MOVE      *BLANKS       FVNO@
+     C     6             SUBST     FCNCM2:2      FVNO2
+     C     1             SUBST     FCNCM2:1      FVNO1
+     C                   MOVE      '-'           FLAG1
+     C*
+     C                   MOVE      *BLANKS       TVNO@
+     C     6             SUBST     TCNCM2:2      TVNO2
+     C     1             SUBST     TCNCM2:1      TVNO1
+     C                   MOVE      '-'           FLAG2
+     C*
+     C                   MOVE      *BLANKS       FACCD
+     C     1             SUBST     ACCCM2:1      AGPGT1
+     C     1             SUBST     ACCCM2:2      ASGGT1
+     C     2             SUBST     ACCCM2:3      ATPGT1
+     C     3             SUBST     ACCCM2:5      ARNGT1
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      '-'           LINE3
+     C*
+     C                   MOVE      *BLANKS       TACCD
+     C     1             SUBST     AADCM2:1      AGPGT2
+     C     1             SUBST     AADCM2:2      ASGGT2
+     C     2             SUBST     AADCM2:3      ATPGT2
+     C     3             SUBST     AADCM2:5      ARNGT2
+     C                   MOVE      '-'           LINE4
+     C                   MOVE      '-'           LINE5
+     C                   MOVE      '-'           LINE6
+     C*
+     C                   MOVEL     CMPCM2        KCMP
+     C                   MOVEL     AGPGT1        KAGP
+     C                   MOVEL     ASGGT1        KASG
+     C                   MOVEL     ATPGT1        KATP
+     C                   MOVEL     ARNGT1        KARN
+     C                   MOVE      *BLANKS       FACTNM
+     C                   MOVE      *BLANKS       FACENM
+     C     KAC1          CHAIN     RAC1                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMAC1        FACTNM
+     C                   MOVEL     ENMAC1        FACENM
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPCM2        KCMP
+     C                   MOVEL     AGPGT2        KAGP
+     C                   MOVEL     ASGGT2        KASG
+     C                   MOVEL     ATPGT2        KATP
+     C                   MOVEL     ARNGT2        KARN
+     C                   MOVE      *BLANKS       TACTNM
+     C                   MOVE      *BLANKS       TACENM
+     C     KAC1          CHAIN     RAC1                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMAC1        TACTNM
+     C                   MOVEL     ENMAC1        TACENM
+     C                   ENDIF
+     C   U1              WRITE     DET
+     C   U2              WRITE     DET1
+     CLR U1              WRITE     TOT
+     CLR U2              WRITE     TOT
+     C     EXIT          TAG

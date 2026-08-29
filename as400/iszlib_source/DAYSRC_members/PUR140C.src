@@ -1,0 +1,88 @@
+  PUR140C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PUR140S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SORTBY)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PUR140)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PUR140   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PUR141)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PUR141   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(PUR142)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PUR142   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PUR14001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&DOD#)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&TDD#)
+            CHGDTAARA  DTAARA(*LDA (17 21))   VALUE(&SVNO)
+            CHGDTAARA  DTAARA(*LDA (22 26))   VALUE(&EVNO)
+            CHGDTAARA  DTAARA(*LDA (27 29))   VALUE(&FWH#)
+            CHGDTAARA  DTAARA(*LDA (30 32))   VALUE(&TWH#)
+            CHGDTAARA  DTAARA(*LDA (33 35))   VALUE(&DCDE#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      PUR140
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      PUR141
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      PUR142
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      PUR140
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      PUR141
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      PUR142
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      PUR140
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      PUR141
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      PUR142
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+  EXIT:     ENDPGM

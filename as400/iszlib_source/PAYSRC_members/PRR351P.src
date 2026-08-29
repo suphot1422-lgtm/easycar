@@ -1,0 +1,63 @@
+A                                           REF(PAYREF)
+A               R HDG01                     SKIPB(2)
+A                                          1'PAYROLL'
+A                                         15'- PRR351'
+A                                        111'PAGE'
+A                                        129PAGNBR EDTCDE(Z)
+A               R HDG02                     SPACEB(1)
+A                                          1'USER I.D.'
+A                                         15'-'
+A                 USERID        10A       17
+A                                         58'EMPLOYEE TRANSACTION LIST'
+A                                        111'PROCESS DATE'
+A                                        125DATE EDTCDE(Y)
+A               R HDG03                     SPACEB(2)
+A                                          1'WORK STATION  -'
+A                 WSID          10A       17
+A                                        119'TIME'
+A                                        125TIME
+A               R HDG04                     SPACEB(1)
+A                                          2'EMPLOYEE'
+A                                         47'FINANCAIL'
+A                                         58'DOCUMENT'
+A                                         67'DOCUMENT'
+A                                         76'DOCUMENT'
+A                                         88'PERIOD'
+A                                         97'TIME PER'
+A                                        124'CALCULATE'
+A               R HDG05                     SPACEB(1)
+A                                          4'NO.'
+A                                         12'ORGAINZATION'
+A                                         30'NAME'
+A                                         49'CODE'
+A                                         61'CODE'
+A                                         69'NO.'
+A                                         78'DATE'
+A                                         88'TIME'
+A                                         98'PERIOD'
+A                                        106'AMOUNT'
+A                                        116'OPTION'
+A                                        125'EMPLOYEE'
+A               R HDG06                     SPACEB(1)
+A                                          1'--------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'------------'
+A               R DTL01                     SPACEB(1)
+A                 EMPNO$         6  0      3
+A                 ORGIO$         8A       12
+A                 ORGNM$        25A       22
+A                 FINCD$         3A       49
+A                 DOCCD$         3        61
+A                 DOCNO$         6  0     69
+A                 DOCDT$         6  0     77EDTWRD('  /  /  ')
+A                 PERIO$         2  0     89
+A                 TMEPR$         2  0     97
+A                 AMOUT$        11  2    100EDTWRD('   ,   ,   .  ')
+A                 OPTIO$         1A      118
+A                 CALEM$         2       127
+A               R TOTLR                     SPACEB(2)
+A                                          1'*** END OF REPORT'

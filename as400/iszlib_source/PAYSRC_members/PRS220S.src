@@ -1,0 +1,135 @@
+     A*  91/02/20  15:45:47    SURAPONG    REL-R02M00  5728-PW1
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R SCRN01
+     A*  91/02/20  15:45:47    SURAPONG    REL-R02M00  5728-PW1
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 75'PRS220'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15':'
+     A                                 24 17'End'
+     A                                 24 21'Of'
+     A                                 24 24'Job'
+     A                                  5  9'Item'
+     A                                  8 10'1'
+     A                                  9 10'2'
+     A                                 10 10'3'
+     A                                 11 10'4'
+     A                                 12 10'5'
+     A                                 13 10'6'
+     A                                 14 10'7'
+     A                                 15 10'8'
+     A                                 16 10'9'
+     A                                 17 10'10'
+     A            FLD001         9Y 0B  8 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD002         9Y 0B  9 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD003         9Y 0B 10 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD004         9Y 0B 11 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD005         9Y 0B 12 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD006         9Y 0B 13 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD007         9Y 0B 14 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD008         9Y 0B 15 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD009         9Y 0B 16 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD010         9Y 0B 17 19EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD011         9Y 0B  8 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD012         9Y 0B  9 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD013         9Y 0B 10 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD014         9Y 0B 11 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD015         9Y 0B 12 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD016         9Y 0B 13 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD017         9Y 0B 14 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD018         9Y 0B 15 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD019         9Y 0B 16 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD020         9Y 0B 17 35EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A                                  5 23'From'
+     A                                  5 39'To'
+     A            FLD021         3Y 0B  8 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD022         3Y 0B  9 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD023         3Y 0B 10 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD024         3Y 0B 11 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD025         3Y 0B 12 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD026         3Y 0B 13 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD027         3Y 0B 14 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD028         3Y 0B 15 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD029         3Y 0B 16 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A            FLD030         3Y 0B 17 67EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A                                  5 68'%'
+     A                                  5 52'Variance'
+     A                                  4 19'           Rang            '
+     A                                      DSPATR(UL)
+     A            FLD041         9Y 0O  8 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD042         9Y 0O  9 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD043         9Y 0O 10 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD044         9Y 0O 11 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD045         9Y 0O 12 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD046         9Y 0O 13 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD047         9Y 0O 14 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD048         9Y 0O 15 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD049         9Y 0O 16 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A            FLD050         9Y 0O 17 51EDTWRD('   ,   ,   ')
+     A                                      DSPATR(HI)
+     A                                 20 20'Calculate Tax Use Table...'
+     A            FLD051         1A  B 20 49DSPATR(HI)
+     A                                 20 53'(Y/N)'
+     A                                  1 24' Maintain Payroll Table Calculate -
+     A                                      Tax '
+     A                                      DSPATR(RI)
+     A          R SCRN02
+     A*  91/02/20  14:03:33    SURAPONG    REL-R02M00  5728-PW1
+     A                                 23  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15': Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15': Return To Edit Input Data'

@@ -1,0 +1,90 @@
+     A*  LINE PER PAGE 44, SIZE 84(16.7), LINE PER INCH 8, EOP 40
+     A                                      REF(PAYREF)
+     A          R HDR
+     A                                      SKIPB(3)
+     A            PDTE@1         6  0O   105EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A            PDTE@          6  0O     7EDTWRD('  /  /  ')
+     A                                    84PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A            EPNCD1         7   O   105
+     A            DEPCDE        13   O   121
+     A                                      SPACEA(1)
+     A                                    24'  '
+     A                                      SPACEA(1)
+     A            EPNCDE         7   O     1
+     A*           DEPCDE        11   O    10
+     A            DEP3@         33   O    36
+     A            NPRD3@        13   O    75
+     A            TNM3@1        28   O   109
+     A                                      SPACEA(2)
+     A            TNM3@         28   O    15
+     A            CARD@         15   O    73
+     A                                      SPACEA(2)
+     A          R DTL1
+     A*                                    3'ฮๅฬ๓ป๙'
+     A                                     3'      '
+     A                                      SPACEA(2)
+     A*                                    5'๏ฉ็ย๏ปู๋ย'
+     A            TP01          11  2O    26EDTWRD('   ,   ,   .  ')
+     A*                                   46'สๅี้ บ.ภ้๘ซ๘ๅฬ'
+     A            TTAX          11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL2
+     A*                                    5'ฅ๘ๅผๆ๐ืย๘ฉ'
+     A            TP03          11  2O    26EDTWRD('   ,   ,   .  ')
+     A*                                   46'ฤฮใกไยึไฉฅห'
+     A            TSCL          11  2O    72EDTWRD('   ,   ,   .  ')
+     A            DEP3@1        33   O   103
+     A                                      SPACEA(1)
+     A          R DTL3
+     A*                                    5'ฅ๘ๅา็ฎๅฎ้ศ'
+     A            TP06          11  2O    26EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL4
+     A*                                    5'ฅ๘ๅึาไึป็กๅฮ'
+     A            TP0409        11  2O    26EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL5
+     A*                                    5'ฅ๘ๅผูร๐ภยกๅฮฃๅฬ'
+     A            TP12          11  2O    26EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A          R DTL6
+     A*                                    5'๏ฉ็ยฮๅฉาไะ'
+     A            TP1317        11  2O    26EDTWRD('   ,   ,   .  ')
+     A*                                   46'ู๋๘ย๖'
+     A            TOTH          11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL7
+     A*                                    5'ฅ๘ๅะ๘าฉ๏าะๅ'
+     A            TP11          11  2O    26EDTWRD('   ,   ,   .  ')
+     A*                                   46'ู๋๘ย๖'
+     A            TOTH1         11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL8
+     A*                                    5'๑รยไึ'
+     A            TP10          11  2O    26EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R DTL9
+     A                                     5'           '
+     A*                                    5'ฮๅฬ๓ป๙ู๋๘ย๖'
+     A            TP0809        11  2O    26EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A          R TREV
+     A*                                    8'ฮาหฮๅฬ๓ป๙'
+     A            REVAMT        11  2O    26EDTWRD('   ,   ,   .  ')
+     A            DEDAMT        11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A          R TNET1
+     A            TNM#3         65         6
+     A            NETAMT        11  2O    26EDTWRD('   ,   ,   .  ')
+     A            TTNET         11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A          R TSUM1
+     A            TTSAL         11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            TTTAX         11  2O    72EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            TTSOC         11  2O    72EDTWRD('   ,   ,   .  ')
+     A            TTNET1        11  2O   103EDTWRD('   ,   ,   .  ')

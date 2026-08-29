@@ -1,0 +1,455 @@
+     A                                      REF(GMKKREF)
+     A          R HEAD1
+     A                                     1
+     A                                      '          '
+     A                                      SKIPB(008)
+     A                                    50
+     A                                      'CUSTOMER ORDER'
+     A                                    96
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEB(001)
+     A                                   106
+     A                                      TIME
+     A                                     2
+     A                                      '+----------------------------------
+     A                                      ------------+--------------+--------
+     A                                      ------------------------------------
+     A                                      ---------+'
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A            SV#N3     R              4
+     A                                      REFFLD(TNMCM1 GMKKREF)
+     A                                    48
+     A                                      '|'
+     A                                    49
+     A                                      'Shipment Date '
+     A                                    63
+     A                                      '|'
+     A                                    67
+     A                                      ' No.  '
+     A            TYP1$          4A       77
+     A            TYPE$          2A       81
+     A            SPO#1     R             83
+     A                                      REFFLD(ORDOT1 GMKKREF)
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A            SAD#3     R              4
+     A                                      REFFLD(TNMCM1 GMKKREF)
+     A                                    48
+     A                                      '|'
+     A            SSP#D     R             52
+     A                                      REFFLD(ETDOT1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A                                    63
+     A                                      '|'
+     A                                    67
+     A                                      'Date  '
+     A            S#DMY     R             77
+     A                                      REFFLD(ODTOT1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A            SAD#4     R              4
+     A                                      REFFLD(TNMCM1 GMKKREF)
+     A                                    48
+     A                                      '+--------------+-------------------
+     A                                      ----------------------+----------+'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                   +45
+     A                                      '|'
+     A                                    +1
+     A                                      ' Cust. Code '
+     A                                    63
+     A                                      '|'
+     A                                   +13
+     A                                      '   Ship To   '
+     A                                   +14
+     A                                      '|'
+     A                                    +0
+     A                                      'Warehouse '
+     A                                    +0
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                   +45
+     A                                      '|'
+     A                                    +2
+     A                                      '           '
+     A                                    +1
+     A                                      '|'
+     A                                   +16
+     A                                      '       '
+     A                                   +17
+     A                                      '|'
+     A                                    +0
+     A                                      '         '
+     A                                    +1
+     A                                      '|'
+     A          R HEAD2
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                   +45
+     A                                      '|'
+     A            SVN#1          8A       52
+     A                                    63
+     A                                      '|'
+     A            SP#N3     R             64
+     A                                      REFFLD(TNMCDE GMKKREF)
+     A                                   104
+     A                                      '|'
+     A            SWH#1     R            105
+     A                                      REFFLD(WHSOT1 GMKKREF)
+     A            SACCT          7A      108
+     A                                    +0
+     A                                      '|'
+     A                                     2
+     A                                      '+---+---------------+--------------
+     A                                      ------------+--------------+--------
+     A                                      -----+---------------------------+--
+     A                                      ---------+'
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                    +3
+     A                                      '|'
+     A                                    22
+     A                                      '|'
+     A                                    63
+     A                                      '|'
+     A                                    76
+     A                                      '|'
+     A                                    85
+     A                                      '  (Baht)  '
+     A                                   104
+     A                                      '|'
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                    +3
+     A                                      '|'
+     A                                    10
+     A                                      'Item Code '
+     A                                    22
+     A                                      '|'
+     A                                    35
+     A                                      'Description Narrarion    '
+     A                                    +3
+     A                                      '|'
+     A                                    +1
+     A                                      ' Quantity '
+     A                                    76
+     A                                      '+-------------+-------------+'
+     A                                    +1
+     A                                      '   Note '
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                    +0
+     A                                      'No.'
+     A                                    +0
+     A                                      '|'
+     A                                    +3
+     A                                      '         '
+     A                                    22
+     A                                      '|'
+     A                                    35
+     A                                      '                       '
+     A                                    +5
+     A                                      '|'
+     A                                    +2
+     A                                      '        '
+     A                                    +2
+     A                                      '|'
+     A                                    +0
+     A                                      ' Unit Cost  '
+     A                                    90
+     A                                      '|'
+     A                                    +2
+     A                                      ' Amount  '
+     A                                   104
+     A                                      '|'
+     A                                    +3
+     A                                      '    '
+     A                                    +3
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A                                   +40
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                    +0
+     A                                      '         '
+     A                                    +4
+     A                                      '|'
+     A                                    +3
+     A                                      '      '
+     A                                    +4
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A                                     2
+     A                                      '+---+---------------+--------------
+     A                                      ---------------------------+--------
+     A                                      -----+-------------+-------------+--
+     A                                      ---------+'
+     A                                      SPACEB(001)
+     A          R DSER#
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +2
+     A                                      'Fr'
+     A                                     7
+     A                                      'ame No.'
+     A            STYCD         20A       15
+     A            SERCD         20A       36
+     A                                    63
+     A                                      '|'
+     A                                    76
+     A                                      '|'
+     A                                    90
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A          R DET#3
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A            SSQ#1          2  0      4
+     A                                      EDTCDE(Z)
+     A                                     6
+     A                                      '|'
+     A            SPD#1     R              7
+     A                                      REFFLD(PRDOT1 GMKKREF)
+     A                                    22
+     A                                      '|'
+     A            SPD#N3        40A       23
+     A* 95        CLR3$         10A       53
+     A                                    63
+     A                                      '|'
+     A            SQ1#           5  0     64
+     A                                      EDTCDE(2)
+     A            SU13#          5        71
+     A                                    76
+     A                                      '|'
+     A            SUC#1         10  2     77
+     A                                      EDTCDE(2)
+     A                                    90
+     A                                      '|'
+     A            SAMT#         10  2     91
+     A                                      EDTCDE(2)
+     A                                   104
+     A                                      '|'
+     A            NTE#3         10       105
+     A                                   115
+     A                                      '|'
+     A          R DET32
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A            SPD#N5        40A  O    +0
+     A                                    +0
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A          R DET#43
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A                                   +40
+     A                                      '|'
+     A            SQ2#           4  0     65
+     A                                      EDTCDE(2)
+     A            SU23#          5        71
+     A                                    76
+     A                                      '|'
+     A            SUC#2          9  3     79
+     A                                      EDTCDE(2)
+     A                                    90
+     A                                      '|'
+     A                                   104
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A          R DET#31
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A            NTE#          25A       23
+     A                                   +15
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A          R DET#7
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A            SNO#3         30A  O    +0
+     A                                   +10
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A          R TOT0
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A                                    +0
+     A                                      ' Before V.A.T. '
+     A                                   +25
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A            AMTBFO         9  2O    +1
+     A                                      EDTCDE(2)
+     A                                    +0
+     A                                      '|'
+     A                                   +10
+     A                                      '|'
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    +3
+     A                                      '|'
+     A                                   +15
+     A                                      '|'
+     A                                    +0
+     A                                      ' V.A.T.        '
+     A            VPC            2  0O    +2
+     A                                      EDTCDE(Z)
+     A                                    +1
+     A                                      '%'
+     A                                   +19
+     A                                      '|'
+     A                                   +12
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A            AMTVAT         9  2O    +1
+     A                                      EDTCDE(2)
+     A                                    +0
+     A                                      '|'
+     A          R TOT2
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '+---+---------------+--------------
+     A                                      ---------------------------+--------
+     A                                      -----+-------------+-------------+--
+     A                                      ---------+'
+     A          R TOT1
+     A                                      SPACEB(001)
+     A                                     2
+     A                                      '|'
+     A                                    76
+     A                                      '|'
+     A                                    80
+     A                                      'Total  '
+     A                                    90
+     A                                      '|'
+     A            TAMT#         10  2     91
+     A                                      EDTCDE(2)
+     A                                    +0
+     A                                      '|'
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '|'
+     A                                      SPACEB(001)
+     A            TNM#3         65         3
+     A                                    76
+     A                                      '|'
+     A                                    80
+     A                                      '     '
+     A                                    90
+     A                                      '|'
+     A                                   +13
+     A                                      '|'
+     A                                   115
+     A                                      '|'
+     A                                     2
+     A                                      '+----------------------------------
+     A                                      ------------------------------------
+     A                                      -----+-------------+-------------+--
+     A                                      ---------+'
+     A                                      SPACEB(001)
+     A          R TOT6
+     A                                      SPACEB(001)
+     A                                     5
+     A                                      '______________________________'
+     A                                      SPACEB(005)
+     A                                    40
+     A                                      '______________________________'
+     A                                    80
+     A                                      '______________________________'
+     A                                    15
+     A                                      'Prepare By'
+     A                                      SPACEB(002)
+     A                                    50
+     A                                      'Approve By'
+     A                                    90
+     A                                      'Receive By'

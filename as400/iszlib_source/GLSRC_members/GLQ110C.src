@@ -1,0 +1,27 @@
+/**** ------------------------------------------------------ ***/
+/**** GLQ110 : INQUIRY MONTHLY G/L INFORMATION               ***/
+/***           BY ... SURAPONG                               ***/
+/**** ------------------------------------------------------ ***/
+  GLQ110C:  PGM       PARM(&STS &OBJNAME) /*  GLQ110 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLQ110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLQ110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG)    TOFILE(GSKORG)     SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)    TOFILE(GSKAC1)     SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)    TOFILE(BIKCDE)     SHARE(*YES)
+            OVRDBF    FILE(GSKGMM53)  TOFILE(GSKGMM53)   SHARE(*YES)
+            OVRDBF    FILE(GSKGMM54)  TOFILE(GSKGMM54)   SHARE(*YES)
+            OVRDBF    FILE(GSKTYY51)  TOFILE(GSKTYY51)   SHARE(*YES)
+            OVRDBF    FILE(GSKTYY52)  TOFILE(GSKTYY52)   SHARE(*YES)
+            CALL      GLQ110
+            DLTOVR    FILE(GSKORG GSKAC1 BIKCDE GSKGMM53)
+            DLTOVR    FILE(GSKGMM54 GSKTYY51 GSKTYY52)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

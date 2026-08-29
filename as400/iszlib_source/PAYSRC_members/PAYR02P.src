@@ -1,0 +1,103 @@
+     A*  LINE PER PAGE 88, SIZE 132(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R HDR
+     A                                      SKIPB(2)
+     A                                     1'Program      - PAYR02'
+     A                                    98'PAGE       :'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USER          10   O    16
+     A                                    55'ึฮ์ฤฮๅฬฉๅยฤฮใซๆฤ้'
+     A            YAR@           4   O    73
+     A                                    98'Proc.Date  :'
+     A            PDTE@          6  0O   113EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A*                                   57' ์             '
+     A*           NCMP1@        30   O    16
+     A*           NDIV1@        30   O    66
+     A*                                     SPACEA(1)
+     A*           NCMP2@        30   O    16
+     A*           NDIV2@        30   O    66
+     A*                                     SPACEA(1)
+     A                                     1'CMP. .........'
+     A            NCMP3@        30   O    16
+     A                                    50'ึๅฃๅ .........'
+     A            NDIV3@        30   O    66
+     A                                    98'Time       :'
+     A                                   113TIME
+     A                                      SPACEA(1)
+     A*           NCMP4@        30   O    16
+     A*           NDIV4@        30   O    66
+     A*                                   20'๘       '
+     A*                                     SPACEA(1)
+     A*                                    1' ไ  ไ    '
+     A*                                   20'๋       '
+     A*                                   61'    ๙'
+     A*                                   80'  ้'
+     A*                                   98'   ไ ไ   '
+     A*                                  122'    ๙  ็'
+     A*                                     SPACEA(1)
+     A                                     1'ฮืไึศยไกฉๅย'
+     A                                    20'ฎ๋๘ู - ึก์ะ'
+     A                                    61'ฮๅฬ๓ป๙'
+     A                                    80'สๅี้'
+     A                                    90'ฤฮใกไยึไฉฅห'
+     A                                   105'ฮๅฬ๓ป๙ึ์ภม็'
+     A                                      SPACEA(1)
+     A            UND          120   O     1
+     A                                      SPACEA(1)
+     A          R DTL
+     A*           TNM1@         40   O    13
+     A*                                     SPACEA(1)
+     A*           TNM2@         40   O    13
+     A*                                     SPACEA(1)
+     A            DTYEPN    R        O     2
+     A            TNM3@         40   O    13
+     A            DTYTIY    R        O    55EDTCDE(2)
+     A            DTYTTY    R        O    74EDTCDE(2)
+     A            DTYSOC    R        O    90EDTCDE(2)
+     A            AMT           15  2O   101EDTCDE(2)
+     A                                      SPACEA(1)
+     A*           TNM4@         40   O    13
+     A          R PRTORG
+     A*                                    1'    ๘             '
+     A*           NORG1@        40   O    20
+     A*                                     SPACEA(1)
+     A*                                    1'    ้ไ ไ          '
+     A*           NORG2@        40   O    20
+     A*                                     SPACEA(1)
+     A                                     1'๐ลยกภ้๘ึไฉกไป ....'
+     A            NORG3@        40   O    20
+     A                                      SPACEA(1)
+     A*           NORG4@        40   O    20
+     A          R END
+     A                                      SPACEB(1)
+     A                                     1
+     A                                      '==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ================'
+     A                                      SPACEA(001)
+     A                                    11
+     A                                      'ฮาหภไ๙ฉึ็๙ย'
+     A                                      SPACEB(001)
+     A            ADREC          3  0     27
+     A                                      EDTCDE(2)
+     A                                    34
+     A                                      'ฅย    '
+     A            TTLTIY        13  2O    55EDTCDE(2)
+     A            TTLTTY        11  2O    74EDTCDE(2)
+     A            TTLSOC         8  2O    90EDTCDE(2)
+     A            TAMT          15  2O   101EDTCDE(2)
+     A                                    34
+     A                                      'ฅย    '
+     A                                     1
+     A                                      '==================================-
+     A                                      ===================================-
+     A                                      ===================================-
+     A                                      ================'
+     A                                      SPACEB(001)
+     A                                     1'*** End Of Report'
+     A                                      SPACEB(001)

@@ -1,0 +1,50 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*  PROGRAM ID          -    CRM110C                            */
+     /*  APPLICATION ID      -    CRM110                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /****************************************************************/
+  CRM110C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(CRM111S)
+            DCL       VAR(&STS)  TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&IN03) TYPE(*LGL) VALUE('0')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('CRM110    ')
+  BEGIN:    CHKOBJ    OBJ(CRM110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRM110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(SSM120) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSM120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  CHGVAR    VAR(&SELECT) VALUE('1')
+  LOOP:     SNDRCVF   RCDFMT(CRM11101)
+            IF        (&IN03 )  GOTO EXIT
+            IF        COND(&SELECT = '1') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     CRM110
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+            IF        COND(&SELECT = '2') +
+                      THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     SSM120
+                      MONMSG   MSGID(CPF0000)
+                      ENDDO
+  EXIT:     ENDPGM

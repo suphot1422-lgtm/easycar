@@ -1,0 +1,60 @@
+     A*  LINE PER PAGE 66, SIZE 132(10), LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR282'
+     A                                    34'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    72'Page'
+     A                                    87PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    32'Listing Top Ranking By Engine'
+     A                                    72'Proc.Date'
+     A                                    83DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    36'For Month Of'
+     A            YAR#           4  0O    51EDTWRD('  /  ')
+     A                                    72'Time'
+     A                                    83TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPSW3    R        O    16
+     A            CMPTNM        40   O    20
+     A                                      SPACEA(1)
+     A                                    53'<----- C u r r e n t   Y e a r ----
+     A                                      --->'
+     A                                      SPACEA(1)
+     A*                                    2'Engine'
+     A                                    53'Run    Current Month       Cumm.Yt-
+     A                                      d'
+     A                                      SPACEA(1)
+     A                                     6'Frame No.'
+     A                                    30'Engine No.'
+     A                                    53'No.      Sales Amt.       Sales Am-
+     A                                      t.'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------------------'
+     A                                      SPACEA(1)
+     A          R TDTL
+     A            SERCDE        20A  O     1
+     A            SERTNM        28A  O    +2
+     A            CRUN           4  0O    +2EDTWRD('    ')
+     A            CAMT          11  2O    +3EDTWRD('   ,   ,   .  ')
+     A            CTAMT         11  2O    +3EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R TTCMP
+     A                                    31'Total By Company'
+     A            CMPCDE         2   O    49
+     A            GCAMT         11  2O    60EDTWRD('   ,   ,   .  ')
+     A            GCTAMT        11  2O    +3EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R TEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

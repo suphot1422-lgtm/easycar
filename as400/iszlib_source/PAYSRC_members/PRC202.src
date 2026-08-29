@@ -1,0 +1,316 @@
+     H DFTNAME(PRC202)
+     FPAYCRD    IP   E           K DISK
+     FPAYMAS59  IF   E           K DISK
+     FPAYSF1    IF   E           K DISK
+     FPAYHLD52  IF   E           K DISK
+     FPAYDTR54  UF A E           K DISK
+     D*
+     D                SDS
+     D  PGM              *PROC
+     D  ULIB                  81     90
+     D  WSID                 244    253
+     D  USER                 254    263
+     D** Variable For Current Date (Format YYYY/MM/DD)
+     D                 DS
+     D  F1                     1     23
+     D  EMPNO                  1      6
+     D  TRNTYP                 8      8
+     D  CURDTE                10     15  0
+     D  CURYY                 10     11  0
+     D  CURMM                 12     13  0
+     D  CURTIM                17     20  0
+     D  MCHENO                22     23
+     D** VARIABLE FOR CURENT DATE (FORM YYYY/MM/DD)
+     D                 DS
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D  SYEAR                  9     12  0
+     D  SYY1                   9     10  0
+     D  SYY2                  11     12  0
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS                  INZ
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D  CURDMY                 7     12  0
+     D  CURDDD                 7      8  0
+     D  CURDMM                 9     10  0
+     D  CURDYY                11     12  0
+     D** VARIABLE FOR CHECK NAME DAY IN WEEK
+     D                 DS                  INZ
+     D  WSNDTE                 1      8  0
+     D  WSNYY                  1      4  0
+     D  WSNYY1                 1      2  0
+     D  WSNYY2                 3      4  0
+     D  WSNMM                  5      6  0
+     D  WSNDD                  7      8  0
+     D** ฤ้ ๏ปู๋ย าไย
+     D  WSPDTE                 9     14  0
+     D  WSPYY                  9     10  0
+     D  WSPMM                 11     12  0
+     D  WSPDD                 13     14  0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KDTR          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              1
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KEPN              6 0
+     C                   KFLD                    KDTE              6 0
+     C                   KFLD                    KTME              1
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C*                    KFLD           KDIVM   1
+     C                   KFLD                    KEPN              6 0
+     C     KSF1          KLIST
+     C                   KFLD                    KSFT              3
+     C     KHLD          KLIST
+     C                   KFLD                    KCMPH             2
+     C                   KFLD                    KDIVH             1
+     C                   KFLD                    KHDTE             6 0
+     C     SNDCON        PLIST
+     C                   PARM                    DAYDTE            8 0
+     C                   PARM                    DAYENG            3
+     C                   PARM                    DAYTHA           10
+     C                   PARM                    DAYNO             1 0
+     C*
+     C  N45              EXSR      GETCUR
+     C                   SETON                                        45
+     C*
+     C     EMPNO         IFNE      *BLANKS
+     C*
+     C     MCHENO        COMP      '99'                                   99
+     C*
+     C                   MOVEL     *BLANKS       KCMPM
+     C*                    MOVEL*BLANKS   KDIVM
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     '99'          KCMPM
+     C*  99                MOVE 'A'       KDIVM
+     C* N99                MOVE MCHENO    KDIVM
+     C                   MOVEL     EMPNO         KEPN
+     C                   CLEAR                   RPMAS
+     C     KMAS          CHAIN     RPMAS                              5050
+     C*
+     C                   MOVEL     '99'          KCMP
+     C                   MOVEL     MASDIV        KDIV
+     C*  99                MOVE 'A'       KDIV
+     C* N99                MOVE MCHENO    KDIV
+     C     CURYY         ADD       43            CURYY
+     C                   Z-ADD     CURYY         KYAR
+     C                   Z-ADD     CURMM         KPRD
+     C                   MOVEL     EMPNO         KEPN
+     C                   Z-ADD     CURDTE        KDTE
+     C     TRNTYP        IFEQ      '1'
+     C     TRNTYP        OREQ      '4'
+     C                   MOVEL     '1'           KTME
+     C                   ELSE
+     C                   MOVEL     '2'           KTME
+     C                   END
+     C     KDTR          CHAIN     RPDTR                              5151
+     C*
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     '99'          DTRCMP
+     C                   MOVEL     MASDIV        DTRDIV
+     C*  99                MOVE 'A'       DTRDIV                  |
+     C* N99                MOVE MCHENO    DTRDIV                  |
+     C                   Z-ADD     CURYY         DTRYAR
+     C                   Z-ADD     CURMM         DTRPRD
+     C                   MOVEL     EMPNO         DTREPN
+     C                   Z-ADD     CURDTE        DTRDTE
+     C     TRNTYP        IFEQ      '1'
+     C     TRNTYP        OREQ      '4'
+     C                   MOVEL     '1'           DTRTME
+     C                   ELSE
+     C                   MOVEL     '2'           DTRTME
+     C                   END
+     C                   Z-ADD     MASPTY        DTRPTY
+     C                   MOVE      MASDPT        DTRDPT
+     C                   MOVE      MASSEC        DTRSEC
+     C                   Z-ADD     *ZEROS        DTRTIN
+     C                   Z-ADD     *ZEROS        DTRTOT
+     C     TRNTYP        COMP      '1'                                    41
+     C     TRNTYP        COMP      '2'                                    42
+     C     TRNTYP        COMP      '3'                                    43
+     C     TRNTYP        COMP      '4'                                    44
+     C   41              MOVEL     CURTIM        DTRTIN
+     C   42              MOVEL     CURTIM        DTRTOT
+     C   43              MOVEL     CURTIM        DTRTIN
+     C   44              MOVEL     CURTIM        DTRTOT
+     C*          TRNTYP    IFEQ '1'                               |
+     C*                    MOVELCURTIM    DTRTIN                  |
+     C*                    ELSE                                   |
+     C*                    MOVELCURTIM    DTRTOT                  |
+     C*                    END                                    |
+     C                   EXSR      CHKHOL
+     C     CHKSTP        IFNE      'Y'
+     C                   EXSR      CHKDIW
+     C                   EXSR      CHKDWO
+     C                   END
+     C     CHKSTP        IFNE      'Y'
+     C                   MOVEL     'Y'           DTRCFG
+     C                   ELSE
+     C                   MOVEL     'N'           DTRCFG
+     C                   END
+     C                   MOVEL     *BLANKS       DTRMFG
+     C                   Z-ADD     CURYMD        DTRUPD
+     C                   TIME                    DTRUPT
+     C                   MOVEL     USER          DTRUSR
+     C                   WRITE     RPDTR
+     C                   END
+     C*
+     C     *IN51         IFEQ      '0'
+     C     TRNTYP        COMP      '1'                                    41
+     C     TRNTYP        COMP      '2'                                    42
+     C     TRNTYP        COMP      '3'                                    43
+     C     TRNTYP        COMP      '4'                                    44
+     C   41              MOVEL     CURTIM        DTRTIN
+     C   42              MOVEL     CURTIM        DTRTOT
+     C   43              MOVEL     CURTIM        DTRTIN
+     C   44              MOVEL     CURTIM        DTRTOT
+     C*          TRNTYP    IFEQ '1'                               |
+     C*                    MOVELCURTIM    DTRTIN                  |
+     C*                    ELSE                                   |
+     C*                    MOVELCURTIM    DTRTOT                  |
+     C*                    END                                    |
+     C                   Z-ADD     CURYMD        DTRUPD
+     C                   TIME                    DTRUPT
+     C                   MOVEL     USER          DTRUSR
+     C                   UPDATE    RPDTR
+     C                   END
+     C                   END
+     C*************************************************************
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *
+     C*************************************************************
+     C     GETCUR        BEGSR
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY ๏ฤ๗ย ศ.ำ. ๏ฎ๘ย 25XX)
+     C                   Z-ADD     *DATE         CURSYS
+     C     CURSYY        ADD       543           CURSYY
+     C** SAVE DATE CURENT = YY/MM/DD
+     C                   Z-ADD     CURSDD        CURYDD
+     C                   Z-ADD     CURSDD        CURDDD
+     C                   Z-ADD     CURSMM        CURYMM
+     C                   Z-ADD     CURSMM        CURDMM
+     C                   Z-ADD     CURSYY        SYEAR
+     C                   Z-ADD     SYY2          CURYYY
+     C                   Z-ADD     SYY2          CURDYY
+     C                   ENDSR
+     C*************************************************************
+     C** CHKDWO : CHECK DAY WORK OFF(าไยืฬ์ปภๆฉๅย)                *
+     C*-----------------------------------------------------------*
+     C     CHKHOL        BEGSR
+     C                   MOVEL     *BLANKS       CHKSTP            1
+     C** CHECK าไยืฬ์ปฤฮใซๆฤ้
+     C                   MOVEL     *BLANKS       KCMPH
+     C                   MOVEL     '99'          KCMPH
+     C                   MOVEL     *BLANKS       KDIVH
+     C                   MOVEL     MASDIV        KDIVH
+     C*  99                MOVE 'A'       KDIVH
+     C* N99                MOVE MCHENO    KDIVH
+     C                   Z-ADD     *ZEROS        KHDTE
+     C                   Z-ADD     CURDTE        KHDTE
+     C     KHLD          CHAIN     RPHLD                              5353
+     C     *IN53         IFEQ      '0'
+     C                   MOVE      'Y'           CHKSTP
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C** CHKDIW : CHECK DAY WORK IN WEEK                          *
+     C*-----------------------------------------------------------*
+     C     CHKDIW        BEGSR
+     C                   MOVE      *BLANKS       WSUN              1
+     C                   MOVE      *BLANKS       WMON              1
+     C                   MOVE      *BLANKS       WTUE              1
+     C                   MOVE      *BLANKS       WWED              1
+     C                   MOVE      *BLANKS       WTHU              1
+     C                   MOVE      *BLANKS       WFRI              1
+     C                   MOVE      *BLANKS       WSAT              1
+     C                   MOVE      MASCRS        KSFT
+     C                   CLEAR                   RPSF1
+     C     KSF1          CHAIN     RPSF1                              5353
+     C     *IN53         IFEQ      '1'
+     C                   MOVE      *BLANKS       WSUN
+     C                   MOVE      'W'           WMON
+     C                   MOVE      'W'           WTUE
+     C                   MOVE      'W'           WWED
+     C                   MOVE      'W'           WTHU
+     C                   MOVE      'W'           WFRI
+     C                   MOVE      'W'           WSAT
+     C                   ELSE
+     C                   MOVE      SF1WK1        WMON
+     C                   MOVE      SF1WK2        WTUE
+     C                   MOVE      SF1WK3        WWED
+     C                   MOVE      SF1WK4        WTHU
+     C                   MOVE      SF1WK5        WFRI
+     C                   MOVE      SF1WK6        WSAT
+     C                   MOVE      SF1WK7        WSUN
+     C                   ENDIF
+     C                   ENDSR
+     C*************************************************************
+     C** CHKDWO : CHECK DAY WORK OFF(าไยืฬ์ปภๆฉๅย)                *
+     C*-----------------------------------------------------------*
+     C     CHKDWO        BEGSR
+     C*
+     C** CHECK าไยฤฮใซๆึไฤปๅี�(าไยูๅภ็ผฬ�)
+     C*
+     C                   Z-ADD     *ZEROS        WSNYY
+     C                   Z-ADD     *ZEROS        WSPDTE
+     C                   Z-ADD     CURDTE        WSPDTE
+     C                   Z-ADD     SYY1          WSNYY1
+     C                   Z-ADD     WSPYY         WSNYY2
+     C                   Z-ADD     WSPMM         WSNMM
+     C                   Z-ADD     WSPDD         WSNDD
+     C                   Z-ADD     WSNDTE        DAYDTE
+     C                   MOVEL     *BLANKS       DAYENG
+     C                   MOVEL     *BLANKS       DAYTHA
+     C                   Z-ADD     *ZEROS        DAYNO
+     C                   CALL      'CBLDAY'      SNDCON
+     C     DAYNO         IFEQ      1
+     C     WSUN          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      2
+     C     WMON          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      3
+     C     WTUE          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      4
+     C     WWED          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      5
+     C     WTHU          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      6
+     C     WFRI          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     DAYNO         IFEQ      7
+     C     WSAT          IFEQ      *BLANKS
+     C                   MOVE      'Y'           CHKSTP
+     C                   GOTO      EX#DWO
+     C                   ENDIF
+     C                   ENDIF
+     C     EX#DWO        TAG
+     C                   ENDSR

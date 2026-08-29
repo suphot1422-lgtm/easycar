@@ -1,0 +1,65 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG01                     SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- FNR210'
+     A            ENMORG    R     A       71
+     A                                   154'PAGE'
+     A                                   171PAGNBR EDTCDE(Z)
+     A          R HDG02                     SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    69'LISTING FINANCIAL REPORT AS NEEDED'
+     A                                   154'PROC.DATE'
+     A                                   167DATE EDTCDE(Y)
+     A          R HDG03                     SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                   154'TIME'
+     A                                   167TIME
+     A          R HDG04                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'--------------'
+     A          R HDG05                     SPACEB(0)
+     A                                     5'PREFIX'
+     A                                    58'REPORT'
+     A                                   170'RP.'
+     A          R HDG06                     SPACEB(0)
+     A                                     6'CODE'
+     A                                    24'PREFIX THAI CODE'
+     A                                    59'CODE'
+     A                                    75'FINANCIAL REPORT THAI NAME'
+     A                                   125'FINANCIAL REPORT ENGLISH NAME'
+     A                                   169'NEED'
+     A          R HDG07                     SPACEB(1)
+     A                                     1'|-------------------'
+     A                                    21'--------------------'
+     A                                    41'---------------|----'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'----------------|---'
+     A                                   121'--------------------'
+     A                                   141'--------------------'
+     A                                   161'------|------|'
+     A          R TAB01                     SPACEB(1)
+     A                                     1'|'
+     A                                    56'|'
+     A                                   117'|'
+     A                                   167'|'
+     A                                   174'|'
+     A          R DTL01                     SPACEB(0)
+     A            PREFX$         8A        4
+     A            TNMORG    R             14
+     A            REPRB1    R             60
+     A            TNMR11    R             65
+     A            ENMR11    R            121
+     A            RNDRB1    R            171
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** END OF REPORT'

@@ -1,0 +1,453 @@
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R ACPDTE
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      CF03(03 'EXIT')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 19' Inquiry Monthly General Ledger In-
+     A                                      formation '
+     A                                      DSPATR(RI)
+     A                                  1 75'GLQ110'
+     A                                      DSPATR(HI)
+     A                                  9 20'Enter  :'
+     A                                      DSPATR(HI)
+     A                                  9 30'Year'
+     A            DTEYY          2Y 0B  9 43
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A                                 10 30'Period'
+     A            INQPR#         2Y 0B 10 43
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTCDE(Z)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continute To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN02
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  2  2' '
+     A                                  3  2'Year............'
+     A            DTEDSP         4Y 0O  3 20DSPATR(HI)
+     A                                  3 54'Period.................'
+     A            INQPR#         2Y 0O  3 79DSPATR(HI)
+     A                                  9 16'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 23'Company Code'
+     A            CMPCD#         2A  B  9 37
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CMPNM$        40   O  9 41DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continute To Process'
+     A                                 23 40'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 46'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A                                 11 23'Branch'
+     A                                 11 30'Code'
+     A            BRNCD#         2   B 11 37
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(PC)
+     A            BRNNM$        40   O 11 41DSPATR(HI)
+     A          R SCRN04
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(05)
+     A                                      CF01(01 'ACCT. DSC.')
+     A                                      CF02(02 'G/L - DOC')
+     A                                      CF03(03 'G/L - ACCT.')
+     A                                      CF04(04 'T/B - PREF.')
+     A                                      CF05(05 'T/B - CMP.')
+     A                                      CF06(06 'REFRESH')
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                 21  5'Acct Descript.'
+     A                                 22  5'G/L By Doc.Code'
+     A                                 23  5'G/L By Account'
+     A                                 21 25'T/B By Prefix'
+     A                                 22 25'T/B By Company'
+     A                                 23 25'Refresh      '
+     A                                 22 40'ฆPrefix Code'
+     A                                      DSPATR(HI)
+     A            ACCCD#         7A  B 23 53
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            PFXCD#         6A  B 22 54
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 61'ฆDoc.Code'
+     A                                      DSPATR(HI)
+     A            DOCCD#         3A  B 21 78
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOCNO#         6A  B 22 75
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOCDT#         6Y 0B 23 73EDTWRD('  /  /  ')
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21  2'F1'
+     A                                      DSPATR(HI)
+     A                                 22  2'F2'
+     A                                      DSPATR(HI)
+     A                                 23  2'F3'
+     A                                      DSPATR(HI)
+     A                                 22 61'ฆ    No.'
+     A                                      DSPATR(HI)
+     A                                 23 61'ฆ    Date'
+     A                                      DSPATR(HI)
+     A                                 23 40'ฆAcct.Code'
+     A                                      DSPATR(HI)
+     A                                 21 47'Return Select'
+     A                                 20  2'__________________________________-
+     A                                      ___________________________________-
+     A                                      _________'
+     A                                 21 21'|F4'
+     A                                      DSPATR(HI)
+     A                                 22 21'|F5'
+     A                                      DSPATR(HI)
+     A                                 23 21'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 40'ฆF12 -'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN05
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(05)
+     A                                      CF01(01 'ACCT. DSC.')
+     A                                      CF02(02 'G/L - DOC')
+     A                                      CF03(03 'G/L - ACCT.')
+     A                                      CF04(04 'T/B - PREF.')
+     A                                      CF05(05 'T/B - CMP.')
+     A                                      CF06(06 'REFRESH')
+     A                                      CF12(12 'RETURN')
+     A                                 21  5'Acct Descript.'
+     A                                 22  5'G/L By Doc.Code'
+     A                                 23  5'G/L By Account'
+     A                                 21 25'T/B By Prefix'
+     A                                 22 25'T/B By Company'
+     A                                 23 25'Refresh      '
+     A                                 22 40'ฆPrefix Code'
+     A                                      DSPATR(HI)
+     A            ACCCD#         7A  B 23 53
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            PFXCD#         6A  B 22 54
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 61'ฆDoc.Code'
+     A                                      DSPATR(HI)
+     A            DOCCD#         3A  B 21 78
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOCNO#         6A  B 22 75
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOCDT#         6Y 0B 23 73EDTWRD('  /  /  ')
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21  2'F1'
+     A                                      DSPATR(HI)
+     A                                 22  2'F2'
+     A                                      DSPATR(HI)
+     A                                 23  2'F3'
+     A                                      DSPATR(HI)
+     A                                 22 61'ฆ    No.'
+     A                                      DSPATR(HI)
+     A                                 23 61'ฆ    Date'
+     A                                      DSPATR(HI)
+     A                                 23 40'ฆAcct.Code'
+     A                                      DSPATR(HI)
+     A                                 21 47'Return Select'
+     A                                 20  2'__________________________________-
+     A                                      ___________________________________-
+     A                                      _________'
+     A                                 21 21'|F4'
+     A                                      DSPATR(HI)
+     A                                 22 21'|F5'
+     A                                      DSPATR(HI)
+     A                                 23 21'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 40'ฆF12 -'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA1                    SFL
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A            ACCCD$        10A  O  7  2DSPATR(HI)
+     A            ACCEN$        29A  O  7 13DSPATR(HI)
+     A            ACCTN$        28A  O  7 44DSPATR(HI)
+     A            ACTCD$         1A  O  7 74DSPATR(HI)
+     A            STTCD$         1A  O  7 77DSPATR(HI)
+     A            STS$           1A  O  7 80DSPATR(HI)
+     A          R SCRCL1                    SFLCTL(SCRDA1)
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Year............'
+     A            DTEDSP         4Y 0O  2 20DSPATR(HI)
+     A                                  2 54'Period.................'
+     A            INQPR#         2Y 0O  2 79DSPATR(HI)
+     A                                  3  2'Company Code....'
+     A            CMPCD#         2A  O  3 22DSPATR(HI)
+     A            CMPNM$        40A  O  3 26DSPATR(HI)
+     A                                  5 52'F1 - Account Code Description'
+     A                                      DSPATR(HI)
+     A                                  5  2'Account'
+     A                                  6  2'  Code         Account English Nam-
+     A                                      e           Account Thai Name      -
+     A                                        AC ST RC'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  4  2'Branch Code.....'
+     A            BRNCD#         2   O  4 22DSPATR(HI)
+     A            BRNNM$        40   O  4 26DSPATR(HI)
+     A          R SCRDA2                    SFL
+     A            DOCNO$         6A  O  7  2DSPATR(HI)
+     A            DOCDT$         6Y 0O  7 10DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            PFXCD$         8A  O  7 19DSPATR(HI)
+     A            ACCCD$        10A  O  7 28DSPATR(HI)
+     A            ACCNM$        17A  O  7 39DSPATR(HI)
+     A            DEBAT$        10Y 2O  7 57DSPATR(HI)
+     A                                      EDTWRD('        .  ')
+     A            CREAT$        10Y 2O  7 70DSPATR(HI)
+     A                                      EDTWRD('        .  ')
+     A          R SCRCL2                    SFLCTL(SCRDA2)
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Year............'
+     A            DTEDSP         4Y 0O  2 20DSPATR(HI)
+     A                                  2 54'Period.................'
+     A            INQPR#         2Y 0O  2 79DSPATR(HI)
+     A                                  3  2'Company Code....'
+     A            CMPCD#         2A  O  3 22DSPATR(HI)
+     A            CMPNM$        40A  O  3 25DSPATR(HI)
+     A                                  4  2'Document Code...'
+     A            DOCCD$         3A  O  4 21DSPATR(HI)
+     A            DOCNM$        30A  O  4 25DSPATR(HI)
+     A                                  4 56'F2 - G/L By Document Code'
+     A                                      DSPATR(HI)
+     A                                  5  2'<-- Document -->  Prefix   Account-
+     A                                                           <------- Amoun-
+     A                                      t ------->'
+     A                                  6  2'   No.    Date     Code     Code  -
+     A                                           Description        Debit      -
+     A                                      Credit    '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  3 66'Branch Code'
+     A            BRNCD#         2   O  3 79DSPATR(HI)
+     A          R SCRDA3                    SFL
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A            DOCDT$         6Y 0O  7  2DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            DOCCD$         3A  O  7 11DSPATR(HI)
+     A            DOCNO$         6A  O  7 16DSPATR(HI)
+     A            PFXCD$         8A  O  7 23DSPATR(HI)
+     A            PFXN2$        24A  O  7 32DSPATR(HI)
+     A            DEBAT$        10Y 2O  7 57DSPATR(HI)
+     A                                      EDTWRD('        .  ')
+     A            CREAT$        10Y 2O  7 70DSPATR(HI)
+     A                                      EDTWRD('        .  ')
+     A          R SCRCL3                    SFLCTL(SCRDA3)
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Year.............'
+     A            DTEDSP         4Y 0O  2 21DSPATR(HI)
+     A                                  2 54'Period.................'
+     A            INQPR#         2Y 0O  2 79DSPATR(HI)
+     A                                  3  2'Company Code.....'
+     A            CMPCD#         2A  O  3 23DSPATR(HI)
+     A            CMPNM$        40A  O  3 26DSPATR(HI)
+     A                                  4  2'Account Code'
+     A            ACCCD$        10A  O  4 15DSPATR(HI)
+     A            ACCD1$        30A  O  4 26DSPATR(HI)
+     A                                  4 57'F3 - G/L By Account Code'
+     A                                      DSPATR(HI)
+     A                                  5  2'<---- Document -----> Prefix      -
+     A                                                           <------ Amount-
+     A                                       -------->'
+     A                                  6  2'  Date   Cde    No.    Code       -
+     A                                       Narration             Debit       -
+     A                                       Credit   '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  3 67'Branch Code'
+     A            BRNCD#         2   O  3 79DSPATR(HI)
+     A          R SCRDA4                    SFL
+     A*%%TS  SD  20020726  174122  JURAIRAT    REL-V3R7M0  5716-PW1
+     A            CURAT$        12Y 2O  7  2DSPATR(HI)
+     A                                      EDTWRD('    ,   ,   .  ')
+     A            ACCCD$        10A  O  7 18DSPATR(HI)
+     A            ACCD2$        32A  O  7 29DSPATR(HI)
+     A            ACTCD$         1A  O  7 62DSPATR(HI)
+     A            STS$           1A  O  7 64DSPATR(HI)
+     A            YTDAT$        12Y 2O  7 66DSPATR(HI)
+     A                                      EDTWRD('    ,   ,   .  ')
+     A          R SCRCL4                    SFLCTL(SCRDA4)
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Year............'
+     A            DTEDSP         4Y 0O  2 20DSPATR(HI)
+     A                                  2 54'Period.................'
+     A            INQPR#         2Y 0O  2 79DSPATR(HI)
+     A                                  3  2'Company Code....'
+     A            CMPCD#         2A  O  3 22DSPATR(HI)
+     A            CMPNM$        40A  O  3 25DSPATR(HI)
+     A                                  4  2'Prefix Code..'
+     A            PFXCD$         8A  O  4 16DSPATR(HI)
+     A            PFXNM$        27A  O  4 25DSPATR(HI)
+     A                                  4 53'F4 - Trial Balance By Prefix'
+     A                                      DSPATR(HI)
+     A                                  5  2'Current Month    Account          -
+     A                                                                A S   Yea-
+     A                                      r To Date'
+     A                                  6  2'   Amount         Code         Acc-
+     A                                      ount Description          C C      -
+     A                                      Amount    '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  3 66'Branch Code'
+     A            BRNCD#         2   O  3 79DSPATR(HI)
+     A          R SCRDA5                    SFL
+     A*%%TS  SD  20020726  174122  JURAIRAT    REL-V3R7M0  5716-PW1
+     A            CURAT$        12Y 2O  7  2DSPATR(HI)
+     A                                      EDTWRD('    ,   ,   .  ')
+     A            ACCCD$        10A  O  7 18DSPATR(HI)
+     A            PFXCD$         8A  O  7 29DSPATR(HI)
+     A            ACCD3$        27A  O  7 38DSPATR(HI)
+     A            YTDAT$        12Y 2O  7 66DSPATR(HI)
+     A                                      EDTWRD('    ,   ,   .  ')
+     A          R SCRCL5                    SFLCTL(SCRDA5)
+     A*%%TS  SD  20041204  153722  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Year............'
+     A            DTEDSP         4Y 0O  2 20DSPATR(HI)
+     A                                  2 54'Period.................'
+     A            INQPR#         2Y 0O  2 79DSPATR(HI)
+     A                                  3  2'Company Code....'
+     A            CMPCD#         2A  O  3 22DSPATR(HI)
+     A            CMPNM$        40A  O  3 26DSPATR(HI)
+     A                                  4 52'F5 - Trial Balance By Company'
+     A                                      DSPATR(HI)
+     A                                  5  2'Current Month    Account    Prefix-
+     A                                                                      Yea-
+     A                                      r To Date'
+     A                                  6  2'   Amount         Code       Code -
+     A                                           Account Description           -
+     A                                      Amount    '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  3 67'Branch Code'
+     A            BRNCD#         2   O  3 79DSPATR(HI)
+     A          R CL0719
+     A                                      CLRL(13)
+     A                                      OVERLAY
+     A            BEGCLR        79A  O  7  2DSPATR(HI)
+     A            ENDCLR        79A  O 19  2DSPATR(HI)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(1)
+     A            SPRC@         75A  O 24  2DSPATR(BL)
+     A                                      DSPATR(HI)

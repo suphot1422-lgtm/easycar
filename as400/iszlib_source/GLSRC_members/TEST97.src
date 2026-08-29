@@ -1,0 +1,20 @@
+     H                                                                    TEST97
+     FGSKTYY  UP  E           K        DISK
+     C           YARTYY    IFEQ 25
+     C           CMPTYY    ANDEQ'99'
+     C                     Z-ADD*ZEROS    A01TYY
+     C                     Z-ADD*ZEROS    A02TYY
+     C                     Z-ADD*ZEROS    A03TYY
+     C                     Z-ADD*ZEROS    A04TYY
+     C                     Z-ADD*ZEROS    A05TYY
+     C                     Z-ADD*ZEROS    A06TYY
+     C                     Z-ADD*ZEROS    A07TYY
+     C                     Z-ADD*ZEROS    A08TYY
+     C                     Z-ADD*ZEROS    A09TYY
+     C                     Z-ADD*ZEROS    A10TYY
+     C                     Z-ADD*ZEROS    A11TYY
+     C                     Z-ADD*ZEROS    A12TYY
+     C                     Z-ADD*ZEROS    BFATYY
+     C                     MOVEL*BLANKS   GRPTYY
+     C                     UPDATRTYY
+     C                     END

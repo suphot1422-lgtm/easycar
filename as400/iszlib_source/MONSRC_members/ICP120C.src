@@ -1,0 +1,45 @@
+  ICP120C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ICP120S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&A)       TYPE(*CHAR) LEN(7)
+            DCL       VAR(&B)       TYPE(*CHAR) LEN(7)
+            DCL       VAR(&C)       TYPE(*CHAR) LEN(7)
+  BEGIN:    CHKOBJ    OBJ(ICP120)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICP120   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICP12001)
+            CHGDTAARA DTAARA(*LDA (1 6)) VALUE(&BFDATE)
+            CHGDTAARA DTAARA(*LDA (7 10)) VALUE(&LMONTH)
+            CHGVAR    &A ('IM2' *CAT &LMONTH)
+            CHGVAR    &B ('IM4' *CAT &LMONTH)
+            CHGVAR    &C ('IM1' *CAT &LMONTH)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+/*   */
+               CHKOBJ     OBJ(BIKIM2) OBJTYPE(*FILE)
+               MONMSG     MSGID(CPF9801)    EXEC(GOTO EXIT)
+               CPYF       FROMFILE(TGLDTA/BIKIM2) TOFILE(TGLDTA/&A) +
+                          FROMMBR(BIKIM2) TOMBR(&A) MBROPT(*ADD) +
+                          CRTFILE(*YES)
+               CLRPFM     FILE(TGLDTA/BIKIM2)
+               CALL       PGM(ICP120)
+/*   */
+               CPYF       FROMFILE(TGLDTA/BIKIM1) TOFILE(TGLDTA/&C) +
+                          FROMMBR(BIKIM1) TOMBR(&C) MBROPT(*ADD) +
+                          CRTFILE(*YES)
+               CLRPFM     FILE(TGLDTA/BIKIM1)
+               CALL       PGM(ICP122)
+/*   */
+               CHKOBJ     OBJ(BIKIM4) OBJTYPE(*FILE)
+               MONMSG     MSGID(CPF9801)    EXEC(GOTO EXIT)
+               CPYF       FROMFILE(TGLDTA/BIKIM4) TOFILE(TGLDTA/&B) +
+                          FROMMBR(BIKIM4) TOMBR(&B) MBROPT(*ADD) +
+                          CRTFILE(*YES)
+               CLRPFM     FILE(TGLDTA/BIKIM4)
+               CALL       PGM(ICP121)
+        EXIT:  ENDPGM

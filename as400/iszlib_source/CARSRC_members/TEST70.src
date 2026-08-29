@@ -1,0 +1,62 @@
+     H                                                                    TEST70
+     FBIKPV2  UP  E           K        DISK
+     FBIKRT4  IF  E           K        DISK
+     FBIKOM5  IF  E           K        DISK
+     FBIKAM3  IF  E           K        DISK
+     C           YARPV2    IFEQ 23                         <------+
+     C           DCDPV2    ANDEQ'421'                             |
+     C           TAXPV2    ANDEQ*BLANKS                           |
+     C           KRT4      KLIST                                  |
+     C                     KFLD           KYAR    20              |
+     C                     KFLD           KCMP    2               |
+     C                     KFLD           KBRN    2               |
+     C                     KFLD           KDCD    3               |
+     C                     KFLD           KDNO    60              |
+     C                     KFLD           KSEQ    30              |
+     C           KOM5      KLIST                                  |
+     C                     KFLD           KYY@    20              |
+     C                     KFLD           KCMP@   2               |
+     C                     KFLD           KBRN@   2               |
+     C                     KFLD           KDCD@   3               |
+     C                     KFLD           KORD@   60              |
+     C                     KFLD           KSEQ@   30              |
+     C           KAM3      KLIST                                  |
+     C                     KFLD           KCUS@   7               |
+     C                     KFLD           KACC@   4               |
+     C*                                                           |
+     C                     Z-ADDYARPV2    KYAR                    |
+     C                     MOVELCMPPV2    KCMP                    |
+     C                     MOVELBRNPV2    KBRN                    |
+     C                     MOVEL'171'     KDCD                    |
+     C                     Z-ADDDNOPV2    KDNO                    |
+     C                     Z-ADD1         KSEQ                    |
+     C                     SETOF                     51           |
+     C           KRT4      CHAINRRT4                 51           |
+     C           *IN51     IFEQ '0'                        <----+ |
+     C                     MOVELRDTRT4    KYY@                  | |
+     C                     MOVELCMPRT4    KCMP@                 | |
+     C                     MOVELBRNRT4    KBRN@                 | |
+     C                     MOVELRDCRT4    KDCD@                 | |
+     C                     MOVELRDNRT4    KORD@                 | |
+     C                     Z-ADD*ZEROS    KSEQ@                 | |
+     C                     SETOF                     52         | |
+     C           KOM5      CHAINROM5                 52         | |
+     C           *IN52     IFEQ '0'                        <--+ | |
+     C                     MOVEL*BLANKS   TAXID  13           | | |
+     C                     MOVE *BLANKS   PV2TAX 15           | | |
+     C                     MOVEL*BLANKS   KCUS@               | | |
+     C                     MOVEL*BLANKS   KACC@               | | |
+     C                     MOVELFCDOM5    KCUS@               | | |
+     C                     MOVEL'0000'    KACC@               | | |
+     C                     SETOF                     56       | | |
+     C           KAM3      CHAINRAM3                 5656     | | |
+     C           *IN56     IFEQ '0'                        <+ | | |
+     C                     MOVELDTLAM3    TAXID             | | | |
+     C                     MOVE CRLAM3    TAXID             | | | |
+     C                     MOVELTAXID     PV2TAX            | | | |
+     C                     MOVELPV2TAX    TAXPV2            | | | |
+     C                     UPDATRPV2                        | | | |
+     C                     ENDIF                           <+ | | |
+     C                     END                             <--+ | |
+     C                     END                             <----+ |
+     C                     END                             <------+

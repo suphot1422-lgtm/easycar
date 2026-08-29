@@ -1,0 +1,240 @@
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(1)
+     A            CMP1          40        46
+     A                                      SPACEA(1)
+     A            CMP2          40        46
+     A                                      SPACEA(1)
+     A            CMP3          40        46
+     A                                      SPACEA(1)
+     A            CMP4          40        46
+     A            DCDNM1        40        46
+     A                                      SPACEA(1)
+     A            DCDNM2        40        46
+     A                                      SPACEA(1)
+     A            DCDNM3        40        46
+     A                                      SPACEA(1)
+     A            DCDNM4        40        46
+     A            CNONM1        40        20
+     A                                   100'   ๘'
+     A                                      SPACEA(1)
+     A                                     1'    ๙'
+     A                                   100'   ้'
+     A            CNONM2        40        20
+     A                                      SPACEA(1)
+     A                                     1'ฃๅฬ๒ื'
+     A            CNO@           5        14
+     A            CNONM3        40        20
+     A                                   100'๏ะฃภ'
+     A            DNO@           6       108
+     A                                      SPACEA(1)
+     A            CNONM4        40        20
+     A                                   100'  ๘'
+     A            NAR1          50        20
+     A                                      SPACEA(1)
+     A                                     1'      ้'
+     A                                   100'ไ ้'
+     A            NAR2          50        20
+     A                                      SPACEA(1)
+     A                                     1'ฮๅฬะใ๏ูฬป'
+     A                                   100'ายภ'
+     A            NAR3          50        20
+     A            DDT@           6  0    106EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A            NAR4          50        20
+     A                                     1'   ๘'
+     A                                    61'  ๘'
+     A                                      SPACEA(1)
+     A                                     1'   ้  ๘         ไ   ้     ๗ ไ  ็'
+     A                                    61'ไ ้'
+     A                                      SPACEA(1)
+     A                                     1'๏ะฃภ๒รึฉฃูฉ/๒รกๆกรสๅี/๒ร๏ึฮซฮร๏ฉย'
+     A            RNO@          15        35
+     A                                    61'ายภ'
+     A            RDV@           6  0     66EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A            TNM1          40        35
+     A                                      SPACEA(1)
+     A                                     1'          ๙'
+     A            TNM2          40        35
+     A                                      SPACEA(1)
+     A                                     1'ฤฮใ๏สภฮๅฬ๓ป'
+     A            PRD3          16        13
+     A            TNM3          40        35
+     A                                      SPACEA(1)
+     A            TNM4          40        35
+     A                                     1'   ๘  ๘ ๙'
+     A                                      SPACEA(1)
+     A                                     1'   ้  ไ ็ ๙'
+     A                                      SPACEA(1)
+     A                                     1'๏ะฃภ๒รึฉึยฅๅ'
+     A            RDN1OM         6  0     26EDTCDE(M)
+     A            RDN2OM         6  0     33EDTCDE(M)
+     A            RDN3OM         6  0     40EDTCDE(M)
+     A            RDN4OM         6  0     47EDTCDE(M)
+     A            RDN5OM         6  0     54EDTCDE(M)
+     A                                      SPACEA(1)
+     A                                     1'   ๘'
+     A                                    61'   ๘'
+     A                                      SPACEA(1)
+     A                                     1'   ้  ๘ ็ ๙'
+     A                                    61'   ้  ไ  ็ '
+     A                                      SPACEA(1)
+     A                                     1'๏ะฃภ๒รึฉึยฅๅ'
+     A            DNO1OM         6  0     26EDTCDE(M)
+     A            DNO2OM         6  0     33EDTCDE(M)
+     A            DNO3OM         6  0     40EDTCDE(M)
+     A            DNO4OM         6  0     47EDTCDE(M)
+     A            DNO5OM         6  0     54EDTCDE(M)
+     A                                    61'๏ะฃภ๒รฮร๏ฉย'
+     A            DNO6OM         6  0     75EDTCDE(M)
+     A                                      SPACEA(1)
+     A            SERNM1        40        35
+     A                                      SPACEA(1)
+     A                                     1'   �'
+     A            SERNM2        40        35
+     A                                      SPACEA(1)
+     A                                     1'ึ๓ผะ'
+     A            SER@           8        26
+     A            SERNM3        40        35
+     A                                      SPACEA(1)
+     A            SERNM4        40        35
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A            UND1          85         2
+     A                                    45'+'
+     A                                    87'+'
+     A            UND2          16        88
+     A                                   104'+'
+     A            UND3          17       105
+     A                                   121'+'
+     A                                   122'---'
+     A                                   125'+'
+     A                                    94'  ็'
+     A                                   110'   ็'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    45'|'
+     A                                    64' ๘'
+     A                                    87'|'
+     A                                    94'๏ปรผ'
+     A                                   104'|'
+     A                                   110'๏ฅฮปผ'
+     A                                   121'|'
+     A                                   123'L'
+     A                                   125'|'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    20'ฮๅฬกๅฮ'
+     A                                    45'|'
+     A                                    64'ืยาฬฉๅย'
+     A                                    87'+'
+     A            UND4          17        88
+     A                                    92'      ็'
+     A                                   104'+'
+     A            UND5          17       105
+     A                                   108'      ็'
+     A                                   121'+'
+     A                                   123'N'
+     A                                   125'+'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    45'|'
+     A                                    87'|'
+     A                                    92'ซๆยาย๏ฉย'
+     A                                   104'|'
+     A                                   108'ซๆยาย๏ฉย'
+     A                                   121'|'
+     A                                   123'K'
+     A                                   125'|'
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A            UND6          43         2
+     A                                    45'+'
+     A            UND7          41        46
+     A                                    87'+'
+     A            UND8          16        88
+     A                                   104'+'
+     A            UND9          16       105
+     A                                   121'+'
+     A                                   122'---'
+     A                                   125'+'
+     A          R DTL11
+     A            ACCNM1        30        14
+     A            ORGNM1        30        56
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A            ACCNM2        30        14
+     A                                    45'|'
+     A            ORGNM2        30        56
+     A                                    87'|'
+     A                                   104'|'
+     A                                   121'|'
+     A                                   125'|'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A            ACC@          10         3
+     A            ACCNM3        30        14
+     A                                    45'|'
+     A            PFX@           5        47
+     A            ORGNM3        30        56
+     A                                    87'|'
+     A            DR@           11  2     89EDTCDE(2)
+     A                                   104'|'
+     A            CR@           11  2    106EDTCDE(2)
+     A                                   121'|'
+     A            LINK@          1       123
+     A                                   125'|'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A            ACCNM4        30        14
+     A                                    45'|'
+     A            ORGNM4        30        56
+     A                                    87'|'
+     A                                   104'|'
+     A                                   121'|'
+     A                                   125'|'
+     A          R DTL21
+     A                                     1'+'
+     A            UND6          43         2
+     A                                    45'+'
+     A            UND7          41        46
+     A                                    87'+'
+     A            UND8          16        88
+     A                                   104'+'
+     A            UND9          16       105
+     A                                   121'+'
+     A                                   122'---'
+     A                                   125'+'
+     A                                      SPACEA(1)
+     A                                    87'|'
+     A                                   104'|'
+     A                                   121'|'
+     A                                      SPACEA(1)
+     A                                    87'|'
+     A            TDR@          11  2     89EDTCDE(2)
+     A                                   104'|'
+     A            TCR@          11  2    106EDTCDE(2)
+     A                                   121'|'
+     A                                      SPACEA(1)
+     A                                    87'+'
+     A            UND10         16        88
+     A                                   104'+'
+     A            UND11         16       105
+     A                                   121'+'
+     A                                      SPACEA(3)
+     A                                     1'๙  ไ็'
+     A                                    40'๙ไ ๊'
+     A                                    81'๙'
+     A                                      SPACEA(1)
+     A                                     1'ลูยหผ'
+     A                                     7'______________________________'
+     A                                    40'ลรยภก'
+     A                                    46'______________________________'
+     A                                    81'ลผฮาซึูร'
+     A                                    90'______________________________'
+     A                                      SPACEA(1)
+     A                                     1'ํ'
+     A                                    40'ํ'
+     A                                    81'ํ'
+     A          R TOT11                     SPACEB(3)
+     A                                     1'*** End Of Report'

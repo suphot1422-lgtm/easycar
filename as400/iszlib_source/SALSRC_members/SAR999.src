@@ -1,0 +1,18 @@
+     H DFTNAME(SAR999)
+     FBIKSTY    UP   E           K DISK
+     FBIKOM372  IF   E           K DISK
+     C*
+     C     KOM3          KLIST
+     C                   KFLD                    KSER@            20
+     C                   KFLD                    KVNO@             5
+     C*
+     C     SNOSTY        IFEQ      *BLANKS
+     C                   MOVEL     SERSTY        KSER@
+     C                   MOVEL     '40002'       KVNO@
+     C                   SETOFF                                       40
+     C     KOM3          CHAIN     ROM3                               40
+     C     *IN40         IFEQ      '0'
+     C                   MOVEL     STYOM3        SNOSTY
+     C                   UPDATE    RSTY
+     C                   END
+     C                   END

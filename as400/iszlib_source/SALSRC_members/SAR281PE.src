@@ -1,0 +1,68 @@
+     A*  LINE PER PAGE 66, SIZE 132(10), LINE PER INCH 6, EOP 60
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR281'
+     A                                    49'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   101'Page'
+     A                                   116PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    46'Listing Top Ranking By Detailer'
+     A                                   101'Proc.Date'
+     A                                   112DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    51'For Month Of'
+     A            YAR#           4  0O    65EDTWRD('  /  ')
+     A                                   101'Time'
+     A                                   112TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPSW2    R        O    16
+     A            CMPENM        40   O    20
+     A                                      SPACEA(1)
+     A                                    48'<---- C u r r e n t   Y e a r -----
+     A                                      >'
+     A                                    85'<------- L a s t  Y e a r ---------
+     A                                      >'
+     A                                      SPACEA(1)
+     A                                     1'Detail'
+     A                                    48'Run   Current Month    Cumm.Ytd.'
+     A                                    85'Run   Current Month    Cumm.Ytd.'
+     A                                      SPACEA(1)
+     A                                     1'Code'
+     A                                    16'Detailer Name'
+     A                                    48'No.    Sales Amt.      Sales Amt.'
+     A                                    85'No.    Sales Amt.      Sales Amt.'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ---------------'
+     A                                      SPACEA(1)
+     A          R EDTL
+     A            DTLCDE         4   O     1
+     A            DTLENM        40A  O    +1
+     A            CRUN           4  0O    +1EDTWRD('    ')
+     A            CAMT          11  2O    +2EDTWRD('   ,   ,   .  ')
+     A            CTAMT         11  2O    +2EDTWRD('   ,   ,   .  ')
+     A            LRUN           4  0O    +1EDTWRD('    ')
+     A            LAMT          11  2O    +2EDTWRD('   ,   ,   .  ')
+     A            LTAMT         11  2O    +2EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R ETCMP
+     A                                    26'Total By Company'
+     A            CMPCDE         2   O    44
+     A            GCAMT         11  2O    53EDTWRD('   ,   ,   .  ')
+     A            GCTAMT        11  2O    +2EDTWRD('   ,   ,   .  ')
+     A            GLAMT         11  2O    90EDTWRD('   ,   ,   .  ')
+     A            GLTAMT        11  2O    +2EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R EEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,77 @@
+     H DFTNAME(FNR130)
+     FGSKRM351  IP   E           K DISK
+     FGSKR11    IF   E           K DISK
+     FGSKR12    IF   E           K DISK
+     FFNR130P   O    E             PRINTER OFLIND(*IN81)
+     D                UDS
+     D  USERID                 1     10
+     D  WSID                  11     20
+     D                 DS
+     D  DCLIN                  1      5
+     D  DCLIN1                 1      2
+     D  DCLIN2                 3      5
+     D*
+     D  DSLIN                 11     16
+     D  DSLIN1                11     12
+     D  DSH1                  13     13
+     D  DSLIN2                14     16
+     I*
+     IRRM3          01
+     I                                          REPRM3        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C  N90
+     COR L1
+     COR 81'1'           IFEQ      '1'
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   MOVEL     REPRM3        KRCD
+     C     KR11          CHAIN     RR11                               51
+     C   51              MOVEL     *BLANKS       REPR11
+     C   51              MOVEL     *BLANKS       ENMR11
+     C   51              MOVEL     *BLANKS       TNMR11
+     C   51              MOVEL     *BLANKS       LAYR11
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     HDG05
+     C                   WRITE     TAB01
+     C                   WRITE     HDG06
+     C                   WRITE     TAB01
+     C                   WRITE     HDG07
+     C                   WRITE     HDG08
+     C                   SETON                                        90
+     C                   SETOFF                                       81
+     C                   END
+     C*
+     C     KR12          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   MOVEL     REPRM3        KRCD
+     C                   Z-ADD     RLNRM3        KRLN
+     C     KR12          CHAIN     RR12                               51
+     C   51              MOVEL     *BLANKS       ENMR12
+     C   51              MOVEL     *BLANKS       TNMR12
+     C                   MOVEL     SLNRM3        DCLIN
+     C                   MOVEL     DCLIN1        DSLIN1
+     C                   MOVEL     DCLIN2        DSLIN2
+     C                   MOVEL     '-'           DSH1
+     C                   MOVEL     DSLIN         FLINE$
+     C                   MOVEL     ELNRM3        DCLIN
+     C                   MOVEL     DCLIN1        DSLIN1
+     C                   MOVEL     DCLIN2        DSLIN2
+     C                   MOVEL     '-'           DSH1
+     C                   MOVEL     DSLIN         TLINE$
+     C                   WRITE     TAB01
+     C                   WRITE     DTL01
+     C*
+     CL1                 WRITE     HDG05
+     C**
+     CLR                 WRITE     TOTLR

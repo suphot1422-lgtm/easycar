@@ -1,0 +1,144 @@
+  AUT040: PGM
+            DCLF      FILE(AUT040S) RCDFMT(*ALL)
+            DCL       &PSWRD    *CHAR     LEN(10)
+            DCL       &TEXT     *CHAR     LEN(50)
+            DCL       &TRUE     *LGL      VALUE('1')
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('AUT010    ')
+            /*        PROGRAM NAME        */
+  BEGIN:
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      FINAL
+                      ENDDO
+            CHKOBJ    OBJ(AUT040S) OBJTYPE(*FILE)
+            MONMSG    MSGID(CPF9801) EXEC(GOTO FINAL)
+            CHGVAR    VAR(&ERR#)    VALUE(' ')
+            CHGVAR    VAR(&IN21)    VALUE('0')
+            CHGVAR    VAR(&IN61)    VALUE('0')
+            CHGVAR    VAR(&IN62)    VALUE('0')
+ START:
+            CHGVAR    VAR(&TEXTDES) VALUE(' ')
+            CHGVAR    VAR(&USERID)  VALUE(' ')
+            CHGVAR    VAR(&PASSWRD) VALUE(' ')
+   ACCEPT:  SNDRCVF   RCDFMT(ACPUSR) WAIT(*YES)
+            CHGVAR    VAR(&ERR#)    VALUE(' ')
+            CHGVAR    VAR(&IN21)    VALUE('0')
+            CHGVAR    VAR(&IN61)    VALUE('0')
+            CHGVAR    VAR(&IN62)    VALUE('0')
+  /*-------------------------------------*/
+  /*        CHECK INDICATORS             */
+  /*-------------------------------------*/
+            IF        (&IN01 *EQ &TRUE) +
+                      THEN(DO)
+                      CHGVAR    VAR(&ERR#) +
+                                VALUE('กฮ์บๅฤ๙ูย USER-ID ๐ะใ PASSWORD')
+                      GOTO      ACCEPT
+                      ENDDO
+            IF        (&IN03 *EQ &TRUE) +
+                      THEN(DO)
+                      GOTO      FINAL
+                      ENDDO
+  /*-------------------------------------*/
+            IF        (&USERID *EQ '          ') +
+                      THEN(DO)
+                      CHGVAR    VAR(&ERR#) +
+                                VALUE('** กฮ์บๅฤ๙ูย USER-ID **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            CHGVAR    VAR(&PSWRD)     VALUE(&PASSWRD)
+            IF        (&PSWRD *EQ '          ') +
+                      THEN(DO)
+                      CHGVAR    VAR(&ERR#) +
+                                VALUE('** กฮ์บๅฤ๙ูย PASSWORD **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN62)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+  /*-------------------------------------*/
+            RTVUSRPRF USRPRF(&USERID) TEXT(&TEXT)
+            MONMSG    MSGID(CPF2203 CPF2204 CPF0001) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** ๓ห๘ศร USER-ID ย้๙๒ยฮใรร **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            MONMSG    MSGID(CPF2213) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** ๓ห๘ึๅหๅฮฟ Allocate USER-PROFILE ๓ป๙ **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            MONMSG    MSGID(CPF2217) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** ๓ห๘ห้ Authorized ๒ยกๅฮ๏ฮ้ฬก USER-PROFILE **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            MONMSG    MSGID(CPF2225) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** ๓ห๘ึๅหๅฮฟ Allocate Internal System Object **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            MONMSG    MSGID(CPF8134) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** USER-PROFILE Damaged **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            CHGVAR    VAR(&TEXTDES)   VALUE(&TEXT)
+            SNDF      RCDFMT(ACPUSR)
+  /*-------------------------------------*/
+  /*        CONFIRM FOR ACCEPT           */
+  /*-------------------------------------*/
+            CHGVAR    VAR(&ERR#) +
+                      VALUE('ฬ๋ยฬไยกๅฮ๐ก๙๓ฃฃ๙ูหํะ (๑ฤฮปกป..ENTER)')
+  CNFRTN: +
+            SNDRCVF   RCDFMT(ACPCFM) WAIT(*YES)
+            IF        (&IN01 *EQ &TRUE) +
+                      THEN(DO)
+                      CHGVAR    VAR(&ERR#) +
+                                VALUE('ฬ๋ยฬไยกๅฮ๐ก๙๓ฃฃ๙ูหํะ')
+                      GOTO      CNFRTN
+                      ENDDO
+            IF        (&IN03 *EQ &TRUE) +
+                      THEN(DO)
+                      GOTO      FINAL
+                      ENDDO
+            IF        (&IN12 *EQ &TRUE) +
+                      THEN(DO)
+                      GOTO      ACCEPT
+                      ENDDO
+            CHGUSRPRF USRPRF(&USERID) PASSWORD(&PSWRD)
+            MONMSG    MSGID(CPF2204) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** ๓ห๘ศร USER-ID ย้๙๒ยฮใรร **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            MONMSG    MSGID(CPD0133) EXEC(DO)
+                      CHGVAR    VAR(&ERR#) +
+                        VALUE('** Error Found (Parameter) **')
+                      CHGVAR    VAR(&IN21)    VALUE('1')
+                      CHGVAR    VAR(&IN61)    VALUE('1')
+                      GOTO      ACCEPT
+                      ENDDO
+            CHGVAR    VAR(&ERR#) VALUE('** ๏ฤะ้๘ฬยฮืไึล๘ๅย๏ฮ้ฬรฮ๙ูฬ **')
+            CHGVAR    VAR(&IN21)    VALUE('0')
+            CHGVAR    VAR(&IN61)    VALUE('0')
+            CHGVAR    VAR(&IN62)    VALUE('0')
+            CHGVAR    VAR(&TEXTDES) VALUE(' ')
+            CHGVAR    VAR(&USERID)  VALUE(' ')
+            CHGVAR    VAR(&PASSWRD) VALUE(' ')
+            GOTO      START
+  FINAL:    ENDPGM                /* END OF CL-PROGRAM  */

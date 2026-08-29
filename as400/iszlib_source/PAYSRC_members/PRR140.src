@@ -1,0 +1,134 @@
+     H DFTNAME(PRR140)
+     FPAYSF1    IP   E           K DISK
+     FPAYTAB51  IF   E           K DISK
+     FPRR140P   O    E             PRINTER OFLIND(*IN80)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS                  INZ
+     D  ACPDTE                 1      6  0
+     D  ACPDD                  1      2  0
+     D  ACPMM                  3      4  0
+     D  ACPYY                  5      6  0
+     D*
+     D  SYSDTE                 7     12  0
+     D  SYSYY                  7      8  0
+     D  SYSMM                  9     10  0
+     D  SYSDD                 11     12  0
+     IRPSF1         01
+     I                                          SF1CDE        L1
+     C*
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     N10N4@        PLIST
+     C                   PARM                    DATAT@
+     C                   PARM                    SN@
+     C                   PARM                    LN1@
+     C                   PARM                    LN2@
+     C                   PARM                    LN3@
+     C                   PARM                    LN4@
+     C                   PARM                    RV@
+     C     *IN70         IFEQ      '0'
+     C     *IN80         OREQ      '1'
+     C                   MOVE      *ALL'-'       UND
+     C                   WRITE     PHDR
+     C                   SETON                                        70
+     C                   SETOFF                                       80
+     C                   END
+     C                   CLEAR                   PDET1
+     C                   MOVEL     SF1CDE        CDE@
+     C                   EXSR      RTNCDE
+     C     SF1WK1        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK1@
+     C                   ELSE
+     C                   MOVEL     SF1WK1        WK1@
+     C                   ENDIF
+     C     SF1WK2        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK2@
+     C                   ELSE
+     C                   MOVEL     SF1WK2        WK2@
+     C                   ENDIF
+     C     SF1WK3        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK3@
+     C                   ELSE
+     C                   MOVEL     SF1WK3        WK3@
+     C                   ENDIF
+     C     SF1WK4        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK4@
+     C                   ELSE
+     C                   MOVEL     SF1WK4        WK4@
+     C                   ENDIF
+     C     SF1WK5        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK5@
+     C                   ELSE
+     C                   MOVEL     SF1WK5        WK5@
+     C                   ENDIF
+     C     SF1WK6        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK6@
+     C                   ELSE
+     C                   MOVEL     SF1WK6        WK6@
+     C                   ENDIF
+     C     SF1WK7        IFEQ      *BLANKS
+     C                   MOVE      '-'           WK7@
+     C                   ELSE
+     C                   MOVEL     SF1WK7        WK7@
+     C                   ENDIF
+     C                   Z-ADD     SF1STD        SYSDTE
+     C                   Z-ADD     SYSDD         ACPDD
+     C                   Z-ADD     SYSMM         ACPMM
+     C                   Z-ADD     SYSYY         ACPYY
+     C                   Z-ADD     ACPDTE        STD@
+     C                   Z-ADD     SF1END        SYSDTE
+     C                   Z-ADD     SYSDD         ACPDD
+     C                   Z-ADD     SYSMM         ACPMM
+     C                   Z-ADD     SYSYY         ACPYY
+     C                   Z-ADD     ACPDTE        END@
+     C                   Z-ADD     *ZEROS        STT@
+     C                   Z-ADD     *ZEROS        ENT@
+     C                   Z-ADD     SF1ST1        STT@
+     C                   Z-ADD     SF1EN2        ENT@
+     C                   Z-ADD     SF1UPD        SYSDTE
+     C                   Z-ADD     SYSDD         ACPDD
+     C                   Z-ADD     SYSMM         ACPMM
+     C                   Z-ADD     SYSYY         ACPYY
+     C                   Z-ADD     ACPDTE        UPD@
+     C                   Z-ADD     SF1UPT        UPT@
+     C                   WRITE     PDET1
+     CLR                 WRITE     PTOT
+     C*                 +-------------------------+
+     C*                 ฆ   C L E A T  L 1 0 N 4  ฆ
+     C*                 +-------------------------+
+     C     CN10N4        BEGSR
+     C                   MOVE      *BLANKS       DATAT@          256
+     C                   MOVE      *BLANKS       LN1@            100
+     C                   MOVE      *BLANKS       LN2@            100
+     C                   MOVE      *BLANKS       LN3@            100
+     C                   MOVE      *BLANKS       LN4@            100
+     C                   Z-ADD     256           SN@               3 0
+     C                   Z-ADD     50            RV@               3 0
+     C                   ENDSR
+     C*                 +----------------+
+     C*                 ฆ   Sub Address  ฆ
+     C*                 +----------------+
+     C     RTNCDE        BEGSR
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'SHF'         KCID
+     C                   MOVEL     SF1CDE        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C     KTAB          CHAIN     RPTAB                              51
+     C   51              MOVE      *BLANKS       TABTNM
+     C*                    EXSR CN10N4
+     C                   MOVEL     TABTNM        TNM3@
+     C*                    MOVELTABTNM    DATAT@
+     C*                    CALL 'N10N4'   N10N4@
+     C*                    MOVELLN1@      TNM1@
+     C*                    MOVELLN2@      TNM2@
+     C*                    MOVELLN3@      TNM3@
+     C*                    MOVELLN4@      TNM4@
+     C                   ENDSR

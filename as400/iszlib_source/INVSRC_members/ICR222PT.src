@@ -1,0 +1,82 @@
+     A*  LINE PER PAGE 88, SIZE 168(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THHDR                     SKIPB(2)
+     A                                     1'Invent'
+     A                                    14'- Icr222'
+     A                                    67'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   148'Page'
+     A                                   165PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    56'Listing Month To Date Stock Moveme+
+     A                                      nt Summary By Frame No.'
+     A                                   148'Proc.Date'
+     A                                   161DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    72'For The Month Of'
+     A            MMYY           4S 0     90EDTWRD('  /  ')
+     A                                   148'Time'
+     A                                   161TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM2    R             11
+     A            TNMCDE    R             16SPACEA(1)
+     A                                     1'<---- Prod.Code ----->'
+     A                                    75'Cnvt<- Unit Name ->'
+     A                                    94'<----------- Movement'
+     A                                   117'------------>'
+     A                                   131'Whs'
+     A                                      SPACEA(1)
+     A*                                    2'Cls Mat Color  Size '
+     A                                     2'Cls   Mat.    Color '
+     A                                    33'Product Name'
+     A                                    66'Color    Qty.'
+     A                                    81'#1      #2'
+     A                                    96'Cde      Description'
+     A                                   131'Cde'
+     A                                   139'Qty#1     Qty#2'
+     A                                   159'Cost Amt.'
+     A                                      SPACEA(1)
+     A            UND1         168A        1SPACEA(1)
+     A*         R DTL9
+     A*                                    1'Frame No.'
+     A*           SERIM2    R             13
+     A*           TATSTY    R             24SPACEA(1)
+     A          R THSERL
+     A                                     1'Frame No.'
+     A            SERIM2    R             13
+     A            TATSTY    R             24SPACEA(1)
+     A          R DTL1
+     A            KPROD         19         2
+     A            TN1PM1    R             23
+     A            TNMCLR        10A       64
+     A            CVTPM1    R             75EDTCDE(Z)
+     A            UT1PM1    R             80
+     A            UT2PM1    R             88
+     A                                    99'Balance Forward'
+     A            WBLQT1         7  0    136EDTCDE(2)
+     A            WBLQT2         7  0    146EDTCDE(2)
+     A            WBFAMT         9  2    156EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R DTL2
+     A            MOVIM2    R             96
+     A            TNMCDE    R             99
+     A            FWHIM2    R            131
+     A            WQTY1          7  0    136EDTCDE(2)
+     A            WQTY2          7  0    146EDTCDE(2)
+     A            WDAMT          9  2    156EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R THTOT
+     A            UND2          33A      136SPACEA(1)
+     A                                    99'Balance Left'
+     A            WQTY3          7  0    136EDTCDE(2)
+     A            WQTY4          7  0    146EDTCDE(2)
+     A            WBLAMT         9  2    156EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND3          33A      136SPACEA(1)
+     A          R TOTLR                     SPACEB(3)
+     A                                     1'*** End Of Report'

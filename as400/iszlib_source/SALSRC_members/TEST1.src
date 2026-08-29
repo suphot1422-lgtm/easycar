@@ -1,0 +1,20 @@
+     H                                                                    TEST1
+     FBIKSM358UP  E           K        DISK
+     FPAYMAS99IF  E           K        DISK
+     F*IKMAS98IF  E           K        DISK
+     I            DS
+     I                                        1   5 CATSM3
+     I                                        1   1 CAT01
+     I                                        2   5 CAT02
+     C           CAT01     IFEQ 'S'
+     C           KMAS      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KSMN    60
+     C                     MOVEL'99'      KCMP
+     C                     MOVEL*BLANKS   KSMN
+     C                     MOVE DTLSM3    KSMN
+     C                     SETOF                     51
+     C           KMAS      CHAINRPMAS                5151
+     C  N51                MOVELMASZIP    CATSM3
+     C  N51                UPDATRSM3
+     C                     END

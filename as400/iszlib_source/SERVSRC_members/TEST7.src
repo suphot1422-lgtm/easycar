@@ -1,0 +1,23 @@
+     H                                                                    TEST7
+     FLCPSDHMEIP  E           K        DISK
+     F            LCRSDH10                          KRENAMELCRSDH11
+     FLCPSDHMDUF  E           K        DISK                      A
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KLCPS     KLIST
+     C                     KFLD           CYAR    20
+     C                     KFLD           CCMP    2
+     C                     KFLD           CBRN    2
+     C                     KFLD           CDCD    3
+     C                     KFLD           CDNO   15
+     C                     KFLD           CSEQ    30
+     C*
+     C                     Z-ADDCDYEAR    CYAR
+     C                     MOVELCDDEPT    CCMP
+     C                     MOVELCDBRCD    CBRN
+     C                     MOVELCDDOCD    CDCD
+     C                     MOVELCDDNNO    CDNO
+     C                     Z-ADDCDDSEQ    CSEQ
+     C           KLCPS     CHAINLCRSDH10             5151
+     C   51                WRITELCRSDH10

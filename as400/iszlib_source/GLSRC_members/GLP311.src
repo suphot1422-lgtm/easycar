@@ -1,0 +1,106 @@
+     H DFTNAME(GLP311)
+     FGSKTYY51  IP   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKTYY    UF A E           K DISK
+     F                                     RENAME(RTYY:RTYY1)
+     D**
+     D TDR             S             11  2 DIM(12)
+     D TCR             S             11  2 DIM(12)
+     D DIF             S             11  2 DIM(12)
+     D                UDS
+     D*
+     D  LACCT                  3      9
+     D  LAGP                   3      3
+     D  LASG                   4      4
+     D  LATP                   5      6
+     D  LARN                   7      9
+     D*
+     D                 DS
+     D  TYY                    1    156  2
+     D                                     DIM(12)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     I**
+     IRTYY          01
+     I                                          YARTYY        L3
+     I                                          CMPTYY        L2
+     I                                          PFXTYY        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1              Z-ADD     0             TDR
+     C   L1              Z-ADD     0             TCR
+     C   L1              Z-ADD     0             DIF
+     C***
+     C     KTYY          KLIST
+     C                   KFLD                    TYYYAR            2 0
+     C                   KFLD                    TYYCMP            2
+     C                   KFLD                    TYYAGP            1
+     C                   KFLD                    TYYASG            1
+     C                   KFLD                    TYYATP            2
+     C                   KFLD                    TYYARN            3
+     C                   KFLD                    TYYPFX            6
+     C     KAC1          KLIST
+     C                   KFLD                    CMPTYY
+     C                   KFLD                    AGPTYY
+     C                   KFLD                    ASGTYY
+     C                   KFLD                    ATPTYY
+     C                   KFLD                    ARNTYY
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C*
+     C  N51STTAC1        IFEQ      'B'
+     C*
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     12
+     C     TYY(I)        COMP      0                                  80  80
+     C   80TYY(I)        ADD       TDR(I)        TDR(I)
+     C  N80TYY(I)        ADD       TCR(I)        TCR(I)
+     C                   ADD       1             I
+     C                   END
+     C*
+     C                   END
+     C***
+     CL1                 Z-ADD     1             I
+     CL1   I             DOWLE     12
+     CL1   TDR(I)        ADD       TCR(I)        DIF(I)
+     CL1                 ADD       1             I
+     CL1                 END
+     C*
+     CL1                 Z-ADD     YARTYY        TYYYAR
+     CL1                 MOVE      CMPTYY        TYYCMP
+     CL1                 MOVE      LAGP          TYYAGP
+     CL1                 MOVE      LASG          TYYASG
+     CL1                 MOVE      LATP          TYYATP
+     CL1                 MOVE      LARN          TYYARN
+     CL1                 MOVE      PFXTYY        TYYPFX
+     C*
+     CL1                 SETOFF                                       52
+     CL1   KTYY          CHAIN     RTYY1                              52
+     CL1                 MOVE      'A'           STSTYY
+     CL1                 MOVE      LAGP          AGPTYY
+     CL1                 MOVE      LASG          ASGTYY
+     CL1                 MOVE      LATP          ATPTYY
+     CL1                 MOVE      LARN          ARNTYY
+     CL1                 MOVE      'R'           ACTTYY
+     CL1                 MOVE      'B'           STTTYY
+     CL1                 Z-ADD     0             TYY
+     CL1 52              Z-ADD     0             BFATYY
+     CL1                 Z-ADD     1             I
+     CL1   I             DOWLE     12
+     CL1   DIF(I)        COMP      *ZEROS                                 40
+     CL1N40BFATYY        SUB       DIF(I)        TYY(I)
+     CL1                 ADD       1             I
+     CL1                 END
+     CL1 52              WRITE     RTYY1
+     CL1N52              UPDATE    RTYY1

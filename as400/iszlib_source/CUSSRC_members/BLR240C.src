@@ -1,0 +1,121 @@
+  BLR240C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(BLR240S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('BLR242    ')
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&SORTBY)  VALUE(' ')
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  BEGIN:    CHKOBJ    OBJ(BLR242)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR242   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(BLR242)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR242   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(BLR242)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BLR242   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(BLR24001)
+            CHGDTAARA  DTAARA(*LDA (1   2))    VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   3))    VALUE(&SORTBY)
+  /*        CHGDTAARA  DTAARA(*LDA (4   4))    VALUE(&ITC#)     */
+            CHGDTAARA  DTAARA(*LDA (5   8))    VALUE(&FRMODT)
+            CHGDTAARA  DTAARA(*LDA (9  12))    VALUE(&TOODT)
+            CHGDTAARA  DTAARA(*LDA (13 14))    VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (15 16))    VALUE(&BRN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+             CHGVAR     VAR(&IN61) VALUE('0')
+             CHGVAR     VAR(&IN62) VALUE('0')
+            IF        (&FRMODT *EQ ' ')  DO
+             CHGVAR     VAR(&IN61) VALUE('1')
+             GOTO       CMDLBL(PROCESS)
+            ENDDO
+            IF        (&TOODT *EQ ' ')  DO
+             CHGVAR     VAR(&IN62) VALUE('1')
+             GOTO       CMDLBL(PROCESS)
+            ENDDO
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(10000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      BLR240
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      BLR241
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = ' ') THEN(DO)
+                      CALL      BLR240
+                      CALL      BLR241
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(01000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      BLR240
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      BLR241
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = ' ') THEN(DO)
+                      CALL      BLR240
+                      CALL      BLR241
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CHGJOB SWS(11000000)
+                      IF   COND(&SORTBY = '1') THEN(DO)
+                      CALL      BLR240
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '2') THEN(DO)
+                      CALL      BLR241
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = '3') THEN(DO)
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      IF   COND(&SORTBY = ' ') THEN(DO)
+                      CALL      BLR240
+                      CALL      BLR241
+                      CALL      BLR242
+                      MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+  EXIT:     ENDPGM

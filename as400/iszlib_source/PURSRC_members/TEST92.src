@@ -1,0 +1,33 @@
+     H                                                                    TEST92
+     FGSKGMM  UP  E           K        DISK
+     I            DS
+     I                                        1  60 NARGMM
+     I                                        1   4 GNAR11
+     I                                        5  15 GNAR12
+     I                                       16  30 GNAR2
+     I                                       31  40 GNAR3
+     I                                       41  50 GTEST
+     I            DS
+     I                                        1  60 WNAR
+     I                                        1   4 WNAR11
+     I                                        5  20 WNAR12
+     I                                       21  35 WNAR2
+     I                                       36  50 WNAR3
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARGMM    IFEQ 15                         <----+
+     C           CMPGMM    ANDEQ'99'                            |
+     C*          BRNGMM    ANDEQ'00'                            |
+     C           DCDGMM    ANDEQ'404'                           |
+     C           GTEST     ANDEQ*BLANKS                         |
+     C                     MOVEL*BLANKS   WNAR                  |
+     C                     MOVELGNAR11    WNAR11                |
+     C                     MOVEL*BLANKS   WNAR12                |
+     C                     MOVELRNOGMM    WNAR12                |
+     C                     MOVE ','       WNAR12                |
+     C                     MOVELGNAR2     WNAR2                 |
+     C                     MOVELGNAR3     WNAR3                 |
+     C                     MOVELWNAR      NARGMM                |
+     C                     UPDATRGMM                            |
+     C                     END                             <----+

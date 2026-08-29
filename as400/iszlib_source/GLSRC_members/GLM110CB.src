@@ -1,0 +1,20 @@
+/**** ------------------------------------------------------ ***/
+/**** GLM110 : MAINTAIN CODING TABLE FILE                    ***/
+/***           BY ... MONTRI AT.                             ***/
+/**** ------------------------------------------------------ ***/
+  GLM110C:  PGM       PARM(&STS &OBJNAME) /*  GLM110 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLM110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKCDE)  TOFILE(GSKCDE)  SHARE(*YES)
+            CALL      GLM110
+            DLTOVR    FILE(GSKCDE)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

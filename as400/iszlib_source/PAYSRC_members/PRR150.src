@@ -1,0 +1,154 @@
+     H DFTNAME(PRR150)
+     FPAYSF2    IP   E           K DISK
+     FPAYTAB51  IF   E           K DISK
+     FPRR150P   O    E             PRINTER OFLIND(*IN80)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     IRPSF2         01
+     I                                          SF2GRP        L1
+     C*
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C*
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     N10N4@        PLIST
+     C                   PARM                    DATAT@
+     C                   PARM                    SN@
+     C                   PARM                    LN1@
+     C                   PARM                    LN2@
+     C                   PARM                    LN3@
+     C                   PARM                    LN4@
+     C                   PARM                    RV@
+     C     *IN70         IFEQ      '0'
+     C     *IN80         OREQ      '1'
+     C                   MOVE      *ALL'-'       UND
+     C                   WRITE     PHDR
+     C                   SETON                                        70
+     C                   SETOFF                                       80
+     C                   END
+     C                   MOVEL     SF2GRP        GRP@
+     C                   EXSR      RTNCDE
+     C* S01
+     C                   MOVE      *BLANKS       CDE@              3
+     C                   MOVEL     SF2S01        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S01NM1
+     C                   MOVEL     LN2@          S01NM2
+     C                   MOVEL     LN3@          S01NM3
+     C                   MOVEL     LN4@          S01NM4
+     C* S02
+     C                   MOVEL     SF2S02        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S02NM1
+     C                   MOVEL     LN2@          S02NM2
+     C                   MOVEL     LN3@          S02NM3
+     C                   MOVEL     LN4@          S02NM4
+     C* S03
+     C                   MOVEL     SF2S03        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S03NM1
+     C                   MOVEL     LN2@          S03NM2
+     C                   MOVEL     LN3@          S03NM3
+     C                   MOVEL     LN4@          S03NM4
+     C* S04
+     C                   MOVEL     SF2S04        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S04NM1
+     C                   MOVEL     LN2@          S04NM2
+     C                   MOVEL     LN3@          S04NM3
+     C                   MOVEL     LN4@          S04NM4
+     C* S05
+     C                   MOVEL     SF2S05        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S05NM1
+     C                   MOVEL     LN2@          S05NM2
+     C                   MOVEL     LN3@          S05NM3
+     C                   MOVEL     LN4@          S05NM4
+     C* S06
+     C                   MOVEL     SF2S06        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S06NM1
+     C                   MOVEL     LN2@          S06NM2
+     C                   MOVEL     LN3@          S06NM3
+     C                   MOVEL     LN4@          S06NM4
+     C* S07
+     C                   MOVEL     SF2S07        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S07NM1
+     C                   MOVEL     LN2@          S07NM2
+     C                   MOVEL     LN3@          S07NM3
+     C                   MOVEL     LN4@          S07NM4
+     C* S08
+     C                   MOVEL     SF2S08        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S08NM1
+     C                   MOVEL     LN2@          S08NM2
+     C                   MOVEL     LN3@          S08NM3
+     C                   MOVEL     LN4@          S08NM4
+     C* S09
+     C                   MOVEL     SF2S09        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S09NM1
+     C                   MOVEL     LN2@          S09NM2
+     C                   MOVEL     LN3@          S09NM3
+     C                   MOVEL     LN4@          S09NM4
+     C* S10
+     C                   MOVEL     SF2S10        CDE@
+     C                   EXSR      RTNDES
+     C                   MOVEL     LN1@          S10NM1
+     C                   MOVEL     LN2@          S10NM2
+     C                   MOVEL     LN3@          S10NM3
+     C                   MOVEL     LN4@          S10NM4
+     C                   WRITE     PDET1
+     C                   CLEAR                   PDET1
+     CLR                 WRITE     PTOT
+     C*                 +-------------------------+
+     C*                 ฆ   C L E A T  L 1 0 N 4  ฆ
+     C*                 +-------------------------+
+     C     CN10N4        BEGSR
+     C                   MOVE      *BLANKS       DATAT@          256
+     C                   MOVE      *BLANKS       LN1@            100
+     C                   MOVE      *BLANKS       LN2@            100
+     C                   MOVE      *BLANKS       LN3@            100
+     C                   MOVE      *BLANKS       LN4@            100
+     C                   Z-ADD     256           SN@               3 0
+     C                   Z-ADD     50            RV@               3 0
+     C                   ENDSR
+     C*                 +----------------+
+     C*                 ฆ   Sub Address  ฆ
+     C*                 +----------------+
+     C     RTNCDE        BEGSR
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'SGP'         KCID
+     C                   MOVEL     SF2GRP        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C     KTAB          CHAIN     RPTAB                              51
+     C   51              MOVE      *BLANKS       TABTNM
+     C                   EXSR      CN10N4
+     C                   MOVEL     TABTNM        DATAT@
+     C                   CALL      'N10N4'       N10N4@
+     C                   MOVEL     LN1@          TNM1@
+     C                   MOVEL     LN2@          TNM2@
+     C                   MOVEL     LN3@          TNM3@
+     C                   MOVEL     LN4@          TNM4@
+     C                   ENDSR
+     C*                 +----------------+
+     C*                 ฆ   Sub Address  ฆ
+     C*                 +----------------+
+     C     RTNDES        BEGSR
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'SHF'         KCID
+     C                   MOVEL     CDE@          KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C     KTAB          CHAIN     RPTAB                              51
+     C   51              MOVE      *BLANKS       TABTNM
+     C                   EXSR      CN10N4
+     C                   MOVEL     TABTNM        DATAT@
+     C                   CALL      'N10N4'       N10N4@
+     C                   ENDSR

@@ -1,0 +1,211 @@
+     A*%%TS  SD  20230210  164113  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R DSPHDR
+     A*%%TS  SD  20190423  003725  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 32'   ฮๅฬฉๅยสๅี้ฃๅฬ'
+     A                                      DSPATR(RI)
+     A                                  1 74'ARR420'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  20230210  164113  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                      CF02(02 'Search')
+     A                                  2  2' '
+     A                                  4 19'Enter :'
+     A                                      DSPATR(HI)
+     A                                  4 27'Company Code'
+     A            CMP#           2A  B  4 44DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CMPTNM        30A  O  4 47DSPATR(HI)
+     A                                  5 27'Branch Code'
+     A            BRN#           2A  B  5 44
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNTNM        30A  O  5 47DSPATR(HI)
+     A                                  6 27'Cust.Code'
+     A            SVNO           7A  B  6 39DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 47'-'
+     A                                      DSPATR(HI)
+     A            EVNO           7A  B  6 49DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 27'For Month Of'
+     A            RDV#           4Y 0B  7 41EDTWRD('  /  ')
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  7 49'(MM/YY)'
+     A                                      DSPATR(HI)
+     A                                  8 27'Income Type'
+     A            TYP#           1A  B  8 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES(' ' '1' '2' '3' '4' '5' '6' -
+     A                                      '9')
+     A                                  8 49'(1 - Car Sales)'
+     A                                      DSPATR(HI)
+     A                                  9 49'(2 - Commission)'
+     A                                      DSPATR(HI)
+     A                                 15 49'(Blanks For All)'
+     A                                      DSPATR(HI)
+     A                                 16 27'% V.A.T.'
+     A                                 16 49'(1 - 0%)'
+     A                                      DSPATR(HI)
+     A            VAT#           1Y 0B 16 45EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES(1 2)
+     A                                 17 49'(2 - 7%)'
+     A                                      DSPATR(HI)
+     A                                 18 49'(3 - 10%)'
+     A                                      DSPATR(HI)
+     A                                 19 27'Period'
+     A            VTM#           1N 0B 19 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES(0 1 2 3 4 5 6 7 8 9)
+     A                                 19 49'(0-ฤกผ็)'
+     A                                      DSPATR(HI)
+     A                                 20 49'(1-9 ซๆยายกๅฮฬ๙ูย)'
+     A                                      DSPATR(HI)
+     A                                 20 27'Department Code'
+     A                                      DSPATR(ND)
+     A            DEP#           2A  B 20 44DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 21 27'From Date'
+     A                                      DSPATR(ND)
+     A            FDD#           2Y 0B 21 39EDTCDE(2)
+     A                                      DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 21 42'-'
+     A                                      DSPATR(ND)
+     A            TDD#           2Y 0B 21 44EDTCDE(2)
+     A                                      DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 21 49'(Blanks For All)'
+     A                                      DSPATR(ND)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'To'
+     A                                 22 29'Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End'
+     A                                 23 21'Of'
+     A                                 23 24'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                 10 49'(3 - Commission TAS)'
+     A                                      DSPATR(HI)
+     A                                 14 49'(9 - Other)'
+     A                                      DSPATR(HI)
+     A                                 11 49'(4 - Red Plate)'
+     A                                      DSPATR(HI)
+     A                                 12 49'(5 - Accessories)'
+     A                                      DSPATR(HI)
+     A                                 13 49'(6 - ๏ฉ็ยซูฉ/ะปืย้๙)'
+     A                                      DSPATR(HI)
+     A          R SFLCMP                    SFL
+     A            RRNCMP         3S 0H
+     A            OPT#           1A  I  9  2DSPATR(HI)
+     A            CMP@           2A  O  9  6
+     A            TNM@          30A  O  9  9
+     A          R CTLCMP                    SFLCTL(SFLCMP)
+     A  *DS3                                SFLLIN(0002)
+     A                                      SFLSIZ(0024)
+     A                                      SFLPAG(0024)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  6 21'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 29'Company Code'
+     A            CMP#           2A  O  6 44DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            CMPTNM        30A  O  6 48DSPATR(HI)
+     A                                  7  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  8  1'Opt'
+     A                                      DSPATR(RI)
+     A                                  8  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                  8 17'    ฎ๋๘ูรฮ็ีไภ'
+     A                                      DSPATR(RI)
+     A                                  8 57'    ฎ๋๘ูรฮ็ีไภ'
+     A                                      DSPATR(RI)
+     A                                  8 40'Opt'
+     A                                      DSPATR(RI)
+     A                                  8 44' ฮืไึ'
+     A                                      DSPATR(RI)
+     A          R HLPCMP
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(5)
+     A                                      CF12(12 'CANCEL')
+     A  21                                  ALARM
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'ฬ๋ยฬไยกๅฮศ็หศ�ฃ๙ูหํะ'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Inputs'
+     A            CFM            1A  I 23  2
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)

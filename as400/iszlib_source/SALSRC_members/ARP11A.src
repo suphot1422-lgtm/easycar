@@ -1,0 +1,7 @@
+     H DFTNAME(ARP11A)
+     FBIKST3    UP   E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C                   MOVEL     *BLANKS       CNVST3
+     C                   UPDATE    RST3

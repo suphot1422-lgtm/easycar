@@ -1,0 +1,191 @@
+     H DFTNAME(GLP143)
+     FBIKNB1    IP   E           K DISK
+     FGSKGMM82  IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKTYY    UF A E           K DISK
+     FGSKDTE    IF   E           K DISK
+     D**
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     D  YEAR                  10     11  0
+     D  COMP                  12     13
+     D  ENDPRD                14     15  0
+     D*
+     D                 DS
+     D  TYY                    1    156  2
+     D                                     DIM(12)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     D                 DS
+     D  YMD                    1      6  0
+     D  YY                     1      2  0
+     D  MM                     3      4  0
+     D  DD                     5      6  0
+     D*
+     D  DDTGMM                 7     12  0
+     D  DDTY                   7      8  0
+     D  DDTM                   9     10  0
+     D  DDTD                  11     12  0
+     D                 DS
+     D  ACCGMM                 1      7
+     D  AGPGMM                 1      1
+     D  ASGGMM                 2      2
+     D  ATPGMM                 3      4
+     D  ARNGMM                 5      7
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     DCDNB1        IFNE      'GPN'
+     C                   GOTO      EHDGMM
+     C                   END
+     C*
+     C     KDTE51        KLIST
+     C                   KFLD                    KSED              1
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KYAR              2 0
+     C     *IN99         IFEQ      '0'
+     C                   MOVE      PERIOD        J                 2 0
+     C     J             ADD       1             I                 2 0
+     C     KDTE          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSED              1
+     C                   Z-ADD     YEAR          KYAR
+     C                   MOVEL     COMP          KCMP
+     C                   MOVE      'S'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              MOVE      DTE(I)        SDATE             6 0
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              MOVE      DTE(I)        EDATE             6 0
+     C                   SETON                                        99
+     C                   END
+     C*
+     C     KGMM82        KLIST
+     C                   KFLD                    KDDT              6 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C                   Z-ADD     SDATE         KDDT
+     C                   MOVEL     COMP          KCMP
+     C                   MOVEL     *BLANKS       KBRN
+     C                   MOVEL     *BLANKS       KDCD
+     C                   Z-ADD     *ZEROS        KDNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   SETOFF                                       51
+     C     KGMM82        SETLL     RGMM                               51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     RHDGMM        TAG
+     C                   READ      RGMM                                   70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     DDTGMM        IFLT      SDATE
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     DDTGMM        IFGT      EDATE
+     C                   GOTO      EHDGMM
+     C                   ENDIF
+     C     CMPGMM        IFNE      COMP
+     C                   GOTO      RHDGMM
+     C                   ENDIF
+     C                   MOVEL     DDTGMM        WYEAR             2 0
+     C     WYEAR         IFNE      YARGMM
+     C                   GOTO      RHDGMM
+     C                   ENDIF
+     C     DDTM          IFNE      PRDGMM
+     C                   GOTO      RHDGMM
+     C                   ENDIF
+     C*          DDTGMM    IFGE 070900
+     C*          DDTGMM    ANDLE070999
+     C*          ACCGMM    IFEQ '850001 '
+     C*          DDTGMM    DSPLY
+     C*          DCDGMM    DSPLY
+     C*          DNOGMM    DSPLY
+     C*                    END
+     C*                    END
+     C*
+     C     KTYY          KLIST
+     C                   KFLD                    YEAR
+     C                   KFLD                    COMP
+     C                   KFLD                    AGPGMM
+     C                   KFLD                    ASGGMM
+     C                   KFLD                    ATPGMM
+     C                   KFLD                    ARNGMM
+     C                   KFLD                    PFXGMM
+     C                   SETOFF                                       59
+     C     KTYY          CHAIN     RTYY                               59
+     C     *IN59         IFEQ      '1'
+     C     KAC1          KLIST
+     C                   KFLD                    GMMCMP            2
+     C                   KFLD                    GMMAGP            1
+     C                   KFLD                    GMMASG            1
+     C                   KFLD                    GMMATP            2
+     C                   KFLD                    GMMARN            3
+     C*                                                       |
+     C                   MOVE      CMPGMM        GMMCMP
+     C                   MOVE      AGPGMM        GMMAGP
+     C                   MOVE      ASGGMM        GMMASG
+     C                   MOVE      ATPGMM        GMMATP
+     C                   MOVE      ARNGMM        GMMARN
+     C                   SETOFF                                       52
+     C     KAC1          CHAIN     RAC1                               52
+     C                   MOVE      'A'           STSTYY
+     C                   MOVEL     YEAR          YARTYY
+     C                   MOVEL     COMP          CMPTYY
+     C                   MOVE      AGPGMM        AGPTYY
+     C                   MOVE      ASGGMM        ASGTYY
+     C                   MOVE      ATPGMM        ATPTYY
+     C                   MOVE      ARNGMM        ARNTYY
+     C                   MOVE      PFXGMM        PFXTYY
+     C                   MOVE      ACTAC1        ACTTYY
+     C                   MOVE      STTAC1        STTTYY
+     C                   Z-ADD     0             TYY
+     C                   Z-ADD     0             BFATYY
+     C     DCRGMM        COMP      'D'                                    12
+     C   12TYY(I)        ADD       AMTGMM        TYY(I)
+     C  N12TYY(I)        SUB       AMTGMM        TYY(I)
+     C                   WRITE     RTYY
+     C                   END
+     C     *IN59         IFEQ      '0'
+     C     DCRGMM        COMP      'D'                                    12
+     C   12TYY(I)        ADD       AMTGMM        TYY(I)
+     C  N12TYY(I)        SUB       AMTGMM        TYY(I)
+     C                   UPDATE    RTYY
+     C                   END
+     C*
+     C                   GOTO      RHDGMM
+     C*
+     C     EHDGMM        TAG

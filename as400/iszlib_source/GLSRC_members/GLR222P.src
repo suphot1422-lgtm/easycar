@@ -1,0 +1,65 @@
+     A*%%***********************************************************************
+     A*%%TS  RD  20060829  160616  IASACC      REL-V5R3M0  5722-WDS
+     A*%%FI+10660100000000000000000000000000000000000000000000000000
+     A*%%FI       0000000000000000000000000000000000000000000000000
+     A*%%***********************************************************************
+     A*  LINE PER PAGE 44, SIZE 84(16.7), LINE PER INCH 8, EOP 40
+     A                                      REF(PAYREF)
+     A          R HDR
+     A*%%***********************************************************************
+     A*%%RI 00000
+     A*%%FS 001
+     A*%%***********************************************************************
+     A                                      SKIPB(3)
+     A  61                                60'(สฉป3)'
+     A  62                                60'(สฉป53)'
+     A  64                                60'(สฉป1)'
+     A*           BRN#           2   O    67
+     A*                                   69 '/'
+     A            YAR#           2  0O    67
+     A                                    69 '-'
+     A  63                                76 '/1'
+     A            SQNO           6  0O    70
+     A                                      SPACEA(3)
+     A***         NCMP3@        35A  O     8
+     A            NACT#         15A  O    61
+     A                                      SPACEA(3)
+     A            CAD3@        100A  O     3
+     A                                      SPACEA(2)
+     A            TNM3@         50A  O     3
+     A                                      SKIPB(20)
+     A            CDNECI        13A  O    60
+     A                                      SPACEA(3)
+     A            NAD3@        100A  O     3
+     A                                      SPACEA(1)
+     A*           NAD4@        100A  O     3
+     A            NAD4@         50A  O    38
+     A                                      SPACEA(1)
+     A  64                                20'X'
+     A  61                                65'X'
+     A                                    68' '
+     A                                      SPACEA(1)
+     A  62                                52'X'
+     A                                    68' '
+     A                                      SPACEA(0)
+     A            TPINM@        30A       12
+     A                                      SKIPB(46)
+     A            TDAT@          6  0O    41EDTWRD('  /  /  ')
+     A            SALAMT        10  2O    49EDTWRD('  ,   ,   .  ')
+     A            SALTAL         9  2O    62EDTWRD(' ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            CUSNM@        50A       12
+     A                                      SPACEA(2)
+     A            NETAMT        10  2O    49EDTWRD('  ,   ,   .  ')
+     A                                      SKIPB(49)
+     A            TTNET         11  2O    60EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(2)
+     A            TNM#3         65A       24
+     A                                      SPACEA(3)
+     A            TTNET1        11  2O    21EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(3)
+     A                                     1'X'
+     A                                      SPACEB(1)
+     A                                      SPACEA(3)
+     A            TDAT@@         6  0O    30EDTWRD('  /  /  ')
+     A                                      SPACEB(1)

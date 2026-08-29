@@ -1,0 +1,97 @@
+     H                                                                    TEST4
+     FBIKOM3  IP  E           K        DISK
+     FBIKPT1  O   E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YAROM3    IFEQ 04                         <----+
+     C           CMPOM3    ANDEQ'01'                            |
+     C           DCDOM3    ANDEQ'501'                           |
+     C           ORDOM3    COMP 10001                10  10     |
+     C   10      ORDOM3    COMP 50193                  1010     |
+     C           *IN10     IFEQ '1'                        <--+ |
+     C                     EXSR SUBR01                        | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           SUBR01    BEGSR
+     C                     Z-ADDYAROM3    YARPT1
+     C                     MOVELCMPOM3    CMPPT1
+     C                     MOVEL'611'     DCDPT1
+     C                     Z-ADDORDOM3    DNOPT1
+     C                     Z-ADDSEQOM3    SEQPT1
+     C                     MOVELSTSOM3    STSPT1
+     C                     Z-ADDODTOM3    DODPT1
+     C                     MOVELBRNOM3    BRNPT1
+     C                     MOVELDEPOM3    DEPPT1
+     C                     MOVEL*BLANKS   RRCPT1
+     C                     MOVEL*BLANKS   RDRPT1
+     C                     Z-ADD*ZEROS    RSRPT1
+     C                     MOVEL'602'     RCDPT1
+     C                     MOVELLCOM3     RNOPT1
+     C                     Z-ADD*ZEROS    RSQPT1
+     C                     Z-ADDRDTOM3    RDVPT1
+     C*                    Z-ADDRDTOM3    RATPT1
+     C                     MOVELSEROM3    SERPT1
+     C                     MOVELVNOOM3    VNOPT1
+     C                     MOVELREGOM3    REGPT1
+     C                     MOVELAREOM3    AREPT1
+     C                     MOVELSUBOM3    SUBPT1
+     C                     MOVELAMPOM3    AMPPT1
+     C                     MOVELVTPOM3    VTPPT1
+     C                     MOVEL*BLANKS   AGPPT1
+     C                     MOVEL*BLANKS   ASGPT1
+     C                     MOVEL*BLANKS   ATPPT1
+     C                     MOVEL*BLANKS   ARNPT1
+     C                     MOVEL'P'       ORTPT1
+     C                     MOVELCPSOM3    CPSPT1
+     C                     Z-ADDSDTOM3    SDTPT1
+     C                     Z-ADDCRTOM3    CRTPT1
+     C                     MOVEL'C'       TTPPT1
+     C                     MOVEL*BLANKS   RDCPT1
+     C                     MOVEL*BLANKS   RDNPT1
+     C                     MOVEL*BLANKS   LCPT1
+     C                     Z-ADD*ZEROS    RSEPT1
+     C                     Z-ADD*ZEROS    RDTPT1
+     C*                    Z-ADDDDTOM3    DDTPT1
+     C                     MOVEL'01'      SHPPT1
+     C                     MOVEL*BLANKS   SBNPT1
+     C                     MOVELPRDOM3    PRDPT1
+     C                     MOVELCOLOM3    COLPT1
+     C                     MOVEL'B'       PURPT1
+     C                     MOVEL*BLANKS   STKPT1
+     C                     MOVEL'Y'       QTPPT1
+     C                     MOVEL'N'       PUPPT1
+     C                     Z-ADDQR1OM3    QO1PT1
+     C                     Z-ADDQR2OM3    QO2PT1
+     C                     Z-ADDQR1OM3    QR1PT1
+     C                     Z-ADDQR2OM3    QR2PT1
+     C                     MOVEL'BHT'     CYTPT1
+     C                     Z-ADD1         CYRPT1
+     C                     Z-ADDUC1OM3    UC1PT1
+     C                     Z-ADDUC2OM3    UC2PT1
+     C           QR1OM3    MULT UC1OM3    AC1PT1
+     C           QR2OM3    MULT UC2OM3    AC2PT1
+     C           QR1OM3    MULT UC1OM3    AT1PT1
+     C           QR2OM3    MULT UC2OM3    AT2PT1
+     C                     MOVEL'11'      MOVPT1
+     C                     MOVELTWHOM3    FWHPT1
+     C                     MOVELTWHOM3    TWHPT1
+     C                     MOVELDS1OM3    NTEPT1
+     C                     MOVELDS1OM3    NT1PT1
+     C                     MOVEL'Y'       VATPT1
+     C                     MOVEL'1'       VTEPT1
+     C                     Z-ADD7         VPCPT1
+     C           AT1PT1    MULT 7         VAMPT1
+     C           VAMPT1    DIV  100       VAMPT1
+     C                     MOVEL*BLANKS   VDNPT1
+     C                     MOVEL'Y'       PRTPT1
+     C                     MOVEL' '       CNVPT1
+     C                     Z-ADD*ZEROS    CQTPT1
+     C                     Z-ADD*ZEROS    LOTPT1
+     C                     MOVEL'REC'     ABBPT1
+     C                     MOVEL'SUPHOT'  USRPT1
+     C                     WRITERPT1
+     C                     ENDSR

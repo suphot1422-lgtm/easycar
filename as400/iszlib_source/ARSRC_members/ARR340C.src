@@ -1,0 +1,52 @@
+  ARR340C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ARR340S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&WRT#)    VALUE('N')
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+  BEGIN:    CHKOBJ    OBJ(ARR340)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARR340   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ARR34001)
+            CHGDTAARA DTAARA(*LDA (1  6))   VALUE(&IDMY)
+            CHGDTAARA DTAARA(*LDA (7  8))   VALUE(&INDY)
+            CHGDTAARA DTAARA(*LDA (9 10))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (11 17)) VALUE(&FCUST#)
+            CHGDTAARA  DTAARA(*LDA (18 24)) VALUE(&TCUST#)
+            CHGDTAARA  DTAARA(*LDA (25 25)) VALUE(&TRAN#)
+            CHGDTAARA  DTAARA(*LDA (26 31)) VALUE(&FDTE#)
+            CHGDTAARA  DTAARA(*LDA (32 37)) VALUE(&TDTE#)
+            CHGDTAARA  DTAARA(*LDA (38 38)) VALUE(&WRT#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      MONMSG    MSGID(CPF0000)
+            OVRDBF    FILE(BIKAM172) TOFILE(BIKAM172) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKAM172)) OPTION(*INP) QRYSLT('CMPAM1 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKAM172)) OPTION(*ALL) QRYSLT('CMPAM1 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            IF        COND(&WRT# *EQ 'Y') THEN(DO)
+            CLRPFM    (WRKAGE)
+            ENDDO
+            CALL      ARR341
+  CLOSE:    CLOF      OPNID(BIKAM172)
+            DLTOVR    FILE(BIKAM172 BIKCM1 BIKCDE)
+  EXIT:     ENDPGM

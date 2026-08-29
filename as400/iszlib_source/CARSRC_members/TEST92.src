@@ -1,0 +1,69 @@
+     H            Y                                                       TEST92
+     FGSKTMM  IP  E           K        DISK
+     FGSKTYY  UF  E           K        DISK                      A
+     I            DS
+     I                                        1   7 ACCGMM
+     I                                        1   1 AGPGMM
+     I                                        2   2 ASGGMM
+     I                                        3   4 ATPGMM
+     I                                        5   7 ARNGMM
+     I            DS
+     I                                        1   6 TYYPFX
+     I                                        1   2 PFX1
+     I                                        3   4 PFX2
+     I                                        5   6 PFX3
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KTYY      KLIST
+     C                     KFLD           YARTYY
+     C                     KFLD           CMPTYY
+     C                     KFLD           AGPTYY
+     C                     KFLD           ASGTYY
+     C                     KFLD           ATPTYY
+     C                     KFLD           ARNTYY
+     C                     KFLD           PFXTYY
+     C***
+     C           YARTMM    IFEQ 05                         <--------+
+     C           CMPTMM    ANDEQ'99'                                |
+     C           AGPTMM    ANDNE*BLANKS                             |
+     C                     MOVEL'99'      PFX1                      |
+     C                     MOVEL'01'      PFX2                      |
+     C                     MOVEL*BLANKS   PFX3                      |
+     C                     Z-ADDYARTMM    YARTYY                    |
+     C                     MOVELCMPTMM    CMPTYY                    |
+     C                     MOVELAGPTMM    AGPTYY                    |
+     C                     MOVELASGTMM    ASGTYY                    |
+     C                     MOVELATPTMM    ATPTYY                    |
+     C                     MOVELARNTMM    ARNTYY                    |
+     C                     MOVELTYYPFX    PFXTYY                    |
+     C                     SETOF                     51             |
+     C           KTYY      CHAINRTYY                 51             |
+     C           *IN51     IFEQ '1'                        <---+    |
+     C                     Z-ADDYARTMM    YARTYY               |    |
+     C                     MOVELCMPTMM    CMPTYY               |    |
+     C                     MOVELAGPTMM    AGPTYY               |    |
+     C                     MOVELASGTMM    ASGTYY               |    |
+     C                     MOVELATPTMM    ATPTYY               |    |
+     C                     MOVELARNTMM    ARNTYY               |    |
+     C                     MOVELTYYPFX    PFXTYY               |    |
+     C                     MOVELSTSTMM    STSTYY               |    |
+     C                     MOVELACTTMM    ACTTYY               |    |
+     C                     MOVELSTSTMM    STTTYY               |    |
+     C                     Z-ADD*ZEROS    A01TYY               |    |
+     C                     Z-ADD*ZEROS    A02TYY               |    |
+     C                     Z-ADD*ZEROS    A03TYY               |    |
+     C                     Z-ADD*ZEROS    A04TYY               |    |
+     C                     Z-ADD*ZEROS    A05TYY               |    |
+     C                     Z-ADD*ZEROS    A06TYY               |    |
+     C                     Z-ADD*ZEROS    A07TYY               |    |
+     C                     Z-ADD*ZEROS    A08TYY               |    |
+     C                     Z-ADD*ZEROS    A09TYY               |    |
+     C                     Z-ADD*ZEROS    A10TYY               |    |
+     C                     Z-ADD*ZEROS    A11TYY               |    |
+     C                     Z-ADD*ZEROS    A12TYY               |    |
+     C                     Z-ADD*ZEROS    BFATYY               |    |
+     C                     MOVEL*BLANKS   GRPTYY               |    |
+     C                     WRITERTYY                           |    |
+     C                     END                             <---+    |
+     C                     END                             <--------+

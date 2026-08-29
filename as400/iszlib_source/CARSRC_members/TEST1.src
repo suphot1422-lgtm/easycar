@@ -1,0 +1,47 @@
+     H                                                                    TEST1
+     FBIKIM2  IP  E           K        DISK
+     FIM20105 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM201
+     FIM20205 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM202
+     FIM20305 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM203
+     FIM20405 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM204
+     FIM20505 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM205
+     FIM20605 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM206
+     FIM20705 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM207
+     FIM20805 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM208
+     FIM20905 O   E           K        DISK                      A
+     F            RIM2                              KRENAMERIM209
+     I*
+     I            DS
+     I                                        1   60IDTIM2
+     I                                        1   20IDTYY
+     I                                        3   40IDTMM
+     I                                        5   60IDTDD
+     C*
+     C           IDTYY     IFEQ 05
+     C           IDTMM     COMP 01                       11
+     C           IDTMM     COMP 02                       12
+     C           IDTMM     COMP 03                       13
+     C           IDTMM     COMP 04                       14
+     C           IDTMM     COMP 05                       15
+     C           IDTMM     COMP 06                       16
+     C           IDTMM     COMP 07                       17
+     C           IDTMM     COMP 08                       18
+     C           IDTMM     COMP 09                       19
+     C   11                WRITERIM201
+     C   12                WRITERIM202
+     C   13                WRITERIM203
+     C   14                WRITERIM204
+     C   15                WRITERIM205
+     C   16                WRITERIM206
+     C   17                WRITERIM207
+     C   18                WRITERIM208
+     C   19                WRITERIM209
+     C                     END

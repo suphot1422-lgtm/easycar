@@ -1,0 +1,422 @@
+     A*%%TS  SD  20020128  193231  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  20020118  180848  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 20' Online Select Payment Contract By-
+     A                                       Invoice '
+     A                                      DSPATR(RI)
+     A                                  1 73'APM290'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  20020128  193151  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CSRLOC(LIN        POS)
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      CF03(03 'Exit')
+     A                                      CF02(02 'Search Cmp')
+     A                                  2  2' '
+     A                                  6 21'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 29'Company Code'
+     A            CMP#           2A  B  6 44DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CMPTNM        30A  O  6 48DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'To'
+     A                                 22 29'Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End'
+     A                                 23 21'Of'
+     A                                 23 24'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A            VNO#           4A  B  7 42
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A            VNOTNM        30A  O  7 48DSPATR(HI)
+     A                                  7 29'Vendor Code'
+     A                                 22 40'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 45'Company Code'
+     A                                 23 40'F4 -'
+     A                                      DSPATR(HI)
+     A                                 23 45'Vendor Code'
+     A            DEP#           2A  B  9 44DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  9 29'Department'
+     A            DEPNM         30A  O  9 48DSPATR(HI)
+     A                                  8 29'Branch'
+     A            BRN#           2A  B  8 44DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            BRNNM         30A  O  8 48DSPATR(HI)
+     A          R SFLCMP                    SFL
+     A            RRNCMP         3S 0H
+     A            OPT#           1A  I  9  2DSPATR(HI)
+     A            CMP@           2A  O  9  6
+     A            TNM@          30A  O  9  9
+     A          R CTLCMP                    SFLCTL(SFLCMP)
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0024)
+     A                                      SFLPAG(0024)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A            RRN1           3S 0H      SFLRCDNBR
+     A                                  6 21'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 29'Company Code'
+     A            CMP#           2A  O  6 44DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CMPTNM        30A  O  6 48DSPATR(HI)
+     A                                  7  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  8  1'Opt'
+     A                                      DSPATR(RI)
+     A                                  8  5' ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                  8 17'    ฎ๋๘ูรฮ็ีไภ'
+     A                                      DSPATR(RI)
+     A                                  8 57'    ฎ๋๘ูรฮ็ีไภ'
+     A                                      DSPATR(RI)
+     A                                  8 41'Opt'
+     A                                      DSPATR(RI)
+     A                                  8 45' ฮืไึ'
+     A                                      DSPATR(RI)
+     A          R SFLVNO                    SFL
+     A*%%TS  SD  20010609  110459  JARUNEE     REL-V4R4M0  5769-PW1
+     A            RRNVNO         3Y 0H
+     A            OPT#           1A  I 10  2DSPATR(HI)
+     A            VNO@           4A  O 10  5
+     A            VNM@          30A  O 10 10
+     A          R CTLVNO                    SFLCTL(SFLVNO)
+     A*%%TS  SD  20020128  193231  SUPHOT      REL-V4R4M0  5769-PW1
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0022)
+     A                                      SFLPAG(0022)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  6 21'Enter :'
+     A                                      DSPATR(HI)
+     A                                  6 29'Company Code'
+     A            CMP#           2A  O  6 44DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            CMPTNM        30A  O  6 48DSPATR(HI)
+     A                                  7 21'Enter :'
+     A                                      DSPATR(HI)
+     A                                  7 29'Vendor Code'
+     A            VNO#           4A  O  7 42DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            VNOTNM        30A  O  7 49DSPATR(HI)
+     A                                  8  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  9  1'Opt'
+     A                                      DSPATR(RI)
+     A                                  9  5'Code'
+     A                                      DSPATR(RI)
+     A                                  9 17'Vendor Name'
+     A                                      DSPATR(RI)
+     A                                  9 57'Vendor Name'
+     A                                      DSPATR(RI)
+     A                                  9 41'Opt'
+     A                                      DSPATR(RI)
+     A                                  9 45'Code'
+     A                                      DSPATR(RI)
+     A          R HLPCMP
+     A*%%TS  SD  19990326  113840  SUPHOT      REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SFL03                     SFL
+     A*%%TS  SD  20011221  145506  JARUNEE     REL-V4R4M0  5769-PW1
+     A            RRN03          4S 0H
+     A            OPT#           1A  B  6  2DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            YM1DNO        15A  O  6  4DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            IDTDMY         6Y 0O  6 20EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            DDTDMY         6Y 0O  6 29EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            YM1AMT        11Y 2O  6 38DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            YM1BAL        11Y 2O  6 53DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            YM1CYT         3A  O  6 68DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            BAL@          11Y 2H
+     A            YM1YAR         2  0H
+     A            YM1CMP         2   H
+     A            YM1VNO         4A  H
+     A          R CTL03                     SFLCTL(SFL03)
+     A*%%TS  SD  20020118  181748  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(0120)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Exit')
+     A            RRN            3S 0H      SFLRCDNBR
+     A                                  3  2'Company'
+     A                                  3 10'Code'
+     A            CMP#           2A  O  3 15DSPATR(HI)
+     A            CMPTNM        30A  O  3 21DSPATR(HI)
+     A                                  5  2'SL  Invoice No.     Date   Due Dat-
+     A                                      e      Amount        Balance    Cur-
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A                                  4  2'Vendor Code'
+     A            VNO#           4A  O  4 15DSPATR(HI)
+     A            VNOTNM        30A  O  4 21DSPATR(HI)
+     A          R HLP03
+     A*%%TS  SD  19990326  113840  SUPHOT      REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRN03
+     A*%%TS  SD  20011225  103923  JARUNEE     REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                      CF12(12 'CANCEL')
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            TAMT          11Y 2B 20 37EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 17'Amount you select'
+     A          R SCRN04
+     A*%%TS  SD  20011225  103923  JARUNEE     REL-V4R4M0  5769-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                      CF12(12 'CANCEL')
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            TAMT          11Y 2B 20 37EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22 17'Accept And Continue To Process'
+     A                                      DSPATR(RI)
+     A                                 20 17'Amount you select'
+     A          R MSGSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(3)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R HLPSFL
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*NO)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'PgDn -'
+     A                                      DSPATR(HI)
+     A                                 22 17'ฮๅฬกๅฮืย๙ๅฟไป๓ฤ'
+     A                                 22 40'PgUp -'
+     A                                      DSPATR(HI)
+     A                                 22 47'ฮๅฬกๅฮก๘ูยืย๙ๅย้๙'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ฬก๏ะ็กกๅฮฮไรฃ๙ูหํะ'
+     A          R HLP04
+     A*%%TS  SD  19990326  113840  SUPHOT      REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(06)
+     A  21                                  ALARM
+     A                                 18  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A            TAMT          11Y 2O 20 37EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 17'Amount you select'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SFL04                     SFL
+     A*%%TS  SD  20011221  145506  JARUNEE     REL-V4R4M0  5769-PW1
+     A            RRN04          4S 0H
+     A            OPT#           1A  B  6  2DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            SERPT1        10   O  6  4DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            PRDPT1        15   O  6 15DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            DESC          20   O  6 31DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A            QR1PT1         7Y 0O  6 52DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A                                      EDTWRD('    ,   ')
+     A            QR2PT1         4Y 0O  6 61DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A                                      EDTCDE(2)
+     A            AMT           10Y 2O  6 67DSPATR(HI)
+     A  61                                  DSPATR(BL)
+     A                                      EDTWRD('  ,   ,   .  ')
+     A            SEQ@           3Y 0H
+     A          R CTL04                     SFLCTL(SFL04)
+     A*%%TS  SD  20020118  181748  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(0120)
+     A                                      SFLPAG(0012)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Exit')
+     A            RRN2           3S 0H      SFLRCDNBR
+     A                                  5  2'SL Contract   Product Code     Pro-
+     A                                      duct Name          Qty1# Qty2#     -
+     A                                      Amount   '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A            VNO#           4A  O  3 15DSPATR(HI)
+     A            VNOTNM        30A  O  3 21DSPATR(HI)
+     A                                  3  3'Vendor Code'
+     A                                  4  3'Invoice No.'
+     A            DNOYM1        15A  O  4 15DSPATR(HI)

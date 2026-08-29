@@ -1,0 +1,82 @@
+     A*%%TS  SD  20090716  021233  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R PAR17001
+     A*%%TS  SD  20090716  021233  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'PAR170'
+     A                                      DSPATR(HI)
+     A                                  1 16' Listing Top Ranking By Vendor Or -
+     A                                      Product Or Engine '
+     A                                      DSPATR(RI)
+     A                                  3 17'Select'
+     A                                      DSPATR(HI)
+     A                                  3 26'Company Code'
+     A            CMP#           2A  B  3 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 26'For Month Of'
+     A            YAR#           4A  B  5 44
+     A N61                                  DSPATR(HI)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  5 51'(MM/YY)'
+     A                                      DSPATR(HI)
+     A                                  6 18'Listing Top Ranking By'
+     A            SEL#           1A  B  6 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 51'(1- Vendor 2- Product)'
+     A                                      DSPATR(HI)
+     A                                  7 51'(3- Engine Blank- All)'
+     A                                      DSPATR(HI)
+     A                                  8 23'1. By Vendor Code'
+     A                                      DSPATR(HI)
+     A                                  9 29'- From Code'
+     A            FVNO#          5A  B  9 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 29'- To Code'
+     A            TVNO#          5A  B 10 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 11 23'2. By Item Code '
+     A                                      DSPATR(HI)
+     A                                 12 29'- From Item'
+     A                                 13 29'- To Item'
+     A                                 14 23'3. By Frame No.'
+     A                                      DSPATR(HI)
+     A                                 15 29'- From Frame'
+     A                                 16 29'- To Frame'
+     A                                 18 26'Report type'
+     A            REPORT         1A  B 18 44VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 50'(1- Thai)'
+     A                                      DSPATR(HI)
+     A                                 19 50'(2- English)'
+     A                                      DSPATR(HI)
+     A                                 20 50'(3- All)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Top Rank By Vendor Or Prod-
+     A                                      uct Or Engine'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            BRN#           2A  B  4 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 51'(Blank For All)'
+     A                                      DSPATR(HI)
+     A                                  4 26'Branch  Code'
+     A            FITC#         20A  B 12 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TITC#         20A  B 13 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            FSER#         20A  B 15 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TSER#         20A  B 16 44DSPATR(CS)
+     A                                      DSPATR(UL)

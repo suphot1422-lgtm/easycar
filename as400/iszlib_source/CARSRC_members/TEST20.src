@@ -1,0 +1,26 @@
+     H                                                                    TEST20
+     FBIKOT3  UP  E           K        DISK
+     FBIKOM5  IF  E           K        DISK
+     C           YAROT3    IFEQ 10
+     C           DCDOT3    ANDEQ'502'
+     C           SEROT3    ANDEQ*BLANKS
+     C           KOM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KORD    60
+     C                     KFLD           KSEQ    30
+     C                     MOVELRDTOT3    KYAR
+     C                     MOVELCMPOT3    KCMP
+     C                     MOVELBRNOT3    KBRN
+     C                     MOVEL'102'     KDCD
+     C                     Z-ADDINVOT3    KORD
+     C                     Z-ADD*ZEROS    KSEQ
+     C           KOM5      CHAINROM5                 51
+     C           *IN51     IFEQ '0'                        <---+
+     C                     MOVELSEROM5    SEROT3               |
+     C                     MOVELSTYOM5    STYOT3               |
+     C                     UPDATROT3                           |
+     C                     END                             <---+
+     C                     END

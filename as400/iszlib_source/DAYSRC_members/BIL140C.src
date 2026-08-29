@@ -1,0 +1,56 @@
+  BIL140C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(BIL140S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&SELECT)  VALUE(' ')
+            CHGVAR    VAR(&BAL#)    VALUE('2')
+  BEGIN:    CHKOBJ    OBJ(BIL140)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('BIL140   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(BIL14001)
+            CHGDTAARA  DTAARA(*LDA (1   6)) VALUE(&FDMY#)
+            CHGDTAARA  DTAARA(*LDA (7  12)) VALUE(&TDMY#)
+            CHGDTAARA  DTAARA(*LDA (13 13)) VALUE(&BAL#)
+            CHGDTAARA  DTAARA(*LDA (14 20)) VALUE(&FCUST#)
+            CHGDTAARA  DTAARA(*LDA (21 27)) VALUE(&TCUST#)
+            CHGDTAARA  DTAARA(*LDA (28 29)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (30 31)) VALUE(&DEP#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM162) TOFILE(BIKAM162)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            CALL      BIL140
+            DLTOVR    FILE(BIKAM162 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM162) TOFILE(BIKAM162)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            CALL      BIL141
+            DLTOVR    FILE(BIKAM162 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)
+                      CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(BIKAM178) TOFILE(BIKAM178)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            CALL      BIL142
+            DLTOVR    FILE(BIKAM178 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+  ENDDO
+  EXIT:     ENDPGM

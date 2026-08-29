@@ -1,0 +1,371 @@
+     A*%%TS  SD  19960823  170447  QSECOFR     REL-V3R6M0  5716-PW1
+     A*  90/10/18  09:32:02    SURAPONG    REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A*  90/10/18  09:32:02    SURAPONG    REL-R02M00  5728-PW1
+     A          R SCRN01
+     A*%%TS  SD  19960823  170447  QSECOFR     REL-V3R6M0  5716-PW1
+     A                                      CF03
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Reclassify Account Value At Month-
+     A                                       End '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM220'
+     A                                      DSPATR(HI)
+     A                                  4 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  4 25'Company'
+     A            CMPCD#         2A  B  4 35DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CMPNM$        40A  O  4 40DSPATR(HI)
+     A                                  6 25'Period'
+     A            YEAR#          2Y 0B  5 35EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            PRDCD#         2Y 0B  6 35EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ERROR         75A  O  7  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                  8  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                  8  9'F3'
+     A                                      DSPATR(HI)
+     A                                  8 12'- End Of Job'
+     A                                 10  3'Remark For How To Reclassify'
+     A                                 12 10'1.'
+     A                                      DSPATR(HI)
+     A                                 12 13'Statement Type Of Each Account Cod-
+     A                                      e'
+     A                                 13 13'1.1'
+     A                                      DSPATR(HI)
+     A                                 13 53'                                  -
+     A                                           '
+     A                                 14 13'1.2'
+     A                                      DSPATR(HI)
+     A                                 16 10'2.'
+     A                                      DSPATR(HI)
+     A                                 17 13'2.1'
+     A                                      DSPATR(HI)
+     A                                 18 13'2.2'
+     A                                      DSPATR(HI)
+     A                                 20 10'3.'
+     A                                      DSPATR(HI)
+     A                                 21 13'3.1'
+     A                                      DSPATR(HI)
+     A                                 22 13'3.2'
+     A                                      DSPATR(HI)
+     A                                 16 13'Action Type Of Each Account Code'
+     A                                 20 13'To Reclassify'
+     A                                 13 17'B = Account In Balance Sheet Only'
+     A                                 14 17'P = Account In Profit & Loss Only'
+     A                                 17 17'R = Real Account'
+     A                                 18 17'S = Psedo Account'
+     A                                 21 17'Account To Be Dr/Cr Must Be The Sa-
+     A                                      me Type At 1 & 2'
+     A                                 22 17'Reclassified Values Must Be Ytd Va-
+     A                                      lues'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                  5 25'Year'
+     A          R SCRN02
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF01
+     A                                      CF02
+     A                                      CF03
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Reclassify Account Value At Month-
+     A                                       End '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM220'
+     A                                      DSPATR(HI)
+     A                                  4  3'Company'
+     A                                 13 53'                                  -
+     A                                           '
+     A            CMPCD$         2A  O  4 13DSPATR(HI)
+     A            CMPNM$        40A  O  4 19DSPATR(HI)
+     A                                  6  8'(Dr-Debit, Cr-Credit)'
+     A            DRCR1#         2A  B  6  3
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  7  9'Account Code'
+     A            ACCD1#         7A  B  7 30
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ACNM1$        40A  O  7 39DSPATR(HI)
+     A                                  8  9'Amount (2D)'
+     A            AMT1#         11Y 2B  8 23EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                  9  9'Division'
+     A            DIV1#          1A  B  9 36
+     A                                      DSPATR(UL)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DIVN1$        40A  O  9 39DSPATR(HI)
+     A                                 10  9'Department'
+     A            DEP1#          3A  B 10 34
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DEPN1$        40A  O 10 39DSPATR(HI)
+     A                                 11  9'Section'
+     A            SEC1#          2A  B 11 35
+     A                                      DSPATR(UL)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SECN1$        40A  O 11 39DSPATR(HI)
+     A            ERROR         75A  O 19  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 20  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 20  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 20 15'- Not Distribute Value'
+     A                                 21 12'F1'
+     A                                      DSPATR(HI)
+     A                                 21 15'- Distibute By Percentage'
+     A                                 22 12'F2'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Distibute By Account'
+     A            DISAC#         7A  B 22 41DSPATR(HI)
+     A N67                                  DSPATR(UL)
+     A  67                                  DSPATR(RI)
+     A  67                                  DSPATR(PC)
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15'- Return To Select New Option'
+     A          R SCRN03
+     A*%%TS  SD  19940407  184851  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF12
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Reclassify Account Value At Month-
+     A                                       End '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM220'
+     A                                      DSPATR(HI)
+     A                                  4  3'Company'
+     A            CMPCD$         2A  O  4 13DSPATR(HI)
+     A            CMPNM$        40A  O  4 19DSPATR(HI)
+     A                                  6  8'(Dr-Debit, Cr-Credit)'
+     A            DRCR1$         2A  O  6  3DSPATR(HI)
+     A                                  7  9'Account Code'
+     A            ACCD1$         7A  O  7 30DSPATR(HI)
+     A            ACNM1$        40A  O  7 39DSPATR(HI)
+     A                                  8  9'Amount (2D)'
+     A            AMT1$         11Y 2O  8 23DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                  9  9'Division'
+     A            DIV1$          1A  O  9 36DSPATR(HI)
+     A            DIVN1$        40A  O  9 39DSPATR(HI)
+     A                                 10  9'Department'
+     A            DEP1$          3A  O 10 34DSPATR(HI)
+     A            DEPN1$        40A  O 10 39DSPATR(HI)
+     A                                 11  9'Section'
+     A            SEC1$          2A  O 11 35DSPATR(HI)
+     A            SECN1$        40A  O 11 39DSPATR(HI)
+     A            DRCR2$         2A  O 13  3DSPATR(HI)
+     A                                 13  8'(Dr-Debit, Cr-Credit)'
+     A                                 13 39'Amount Left'
+     A            AMTLF$        11Y 2O 13 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 14  9'Account Code'
+     A            ACCD2#         7A  B 14 30
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            ACNM2$        40A  O 14 39DSPATR(HI)
+     A                                 15  9'Amount (2D)'
+     A            AMT2#         11Y 2B 15 23EDTCDE(2)
+     A                                      DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 16  9'Division'
+     A            DIV2#          1A  B 16 36
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DIVN2$        40A  O 16 39DSPATR(HI)
+     A                                 17  9'Department'
+     A            DEP2#          3A  B 17 34
+     A                                      DSPATR(UL)
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            DEPN2$        40A  O 17 39DSPATR(HI)
+     A                                 18  9'Section'
+     A            SEC2#          2A  B 18 35
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SECN2$        40A  O 18 39DSPATR(HI)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Edit Input Data'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15'- Return To Select New Option'
+     A          R SCRN04
+     A                                      CF12
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      PROTECT
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Reclassify Account Value At Month-
+     A                                       End '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM220'
+     A                                      DSPATR(HI)
+     A                                  4  3'Company'
+     A            CMPCD$         2A  O  4 13DSPATR(HI)
+     A            CMPNM$        40A  O  4 19DSPATR(HI)
+     A            DRCR1$         2A  O  6  3DSPATR(HI)
+     A                                  6  8'(Dr-Debit, Cr-Credit)'
+     A                                  7  9'Account Code'
+     A            ACCD1$         7A  O  7 30DSPATR(HI)
+     A            ACNM1$        40A  O  7 39DSPATR(HI)
+     A                                  8  9'Amount (2D)'
+     A            AMT1$         11Y 2O  8 23DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                  9  9'Division'
+     A            DIV1$          1A  O  9 36DSPATR(HI)
+     A            DIVN1$        40A  O  9 39DSPATR(HI)
+     A                                 10  9'Department'
+     A            DEP1$          3A  O 10 34DSPATR(HI)
+     A            DEPN1$        40A  O 10 39DSPATR(HI)
+     A                                 11  9'Section'
+     A            SEC1$          2A  O 11 35DSPATR(HI)
+     A            SECN1$        40A  O 11 39DSPATR(HI)
+     A*
+     A            DRCR2$         2A  O 13  3DSPATR(HI)
+     A                                 13  8'(Dr-Debit, Cr-Credit)'
+     A                                 13 39'Amount Left'
+     A            AMTLF$        11Y 2O 13 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 14  9'Account Code'
+     A            ACCD2$         7A  O 14 30DSPATR(HI)
+     A            ACNM2$        40A  O 14 39DSPATR(HI)
+     A                                 15  9'Amount (2D)'
+     A            AMT2$         11Y 2O 15 23DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 16  9'Division'
+     A            DIV2$          1A  O 16 36DSPATR(HI)
+     A            DIVN2$        40A  O 16 39DSPATR(HI)
+     A                                 17  9'Department'
+     A            DEP2$          3A  O 17 34DSPATR(HI)
+     A            DEPN2$        40A  O 17 39DSPATR(HI)
+     A                                 18  9'Section'
+     A            SEC2$          2A  O 18 35DSPATR(HI)
+     A            SECN2$        40A  O 18 39DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Accept & Continute To Process'
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15'- Return To Edit Input Data'
+     A          R SCRN05
+     A                                      CF12
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      PROTECT
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 24' Reclassify Account Value At Month-
+     A                                       End '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM220'
+     A                                      DSPATR(HI)
+     A                                  4  3'Company'
+     A            CMPCD$         2A  O  4 13DSPATR(HI)
+     A            CMPNM$        40A  O  4 19DSPATR(HI)
+     A            DRCR1$         2A  O  6  3DSPATR(HI)
+     A                                  6  8'(Dr-Debit, Cr-Credit)'
+     A                                  7  9'Account Code'
+     A            ACCD1$         7A  O  7 30DSPATR(HI)
+     A            ACNM1$        40A  O  7 39DSPATR(HI)
+     A                                  8  9'Amount (2D)'
+     A            AMT1$         11Y 2O  8 23DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                  9  9'Division'
+     A            DIV1$          1A  O  9 36DSPATR(HI)
+     A            DIVN1$        40A  O  9 39DSPATR(HI)
+     A                                 10  9'Department'
+     A            DEP1$          3A  O 10 34DSPATR(HI)
+     A            DEPN1$        40A  O 10 39DSPATR(HI)
+     A                                 11  9'Section'
+     A            SEC1$          2A  O 11 35DSPATR(HI)
+     A            SECN1$        40A  O 11 39DSPATR(HI)
+     A*
+     A            DRCR2$         2A  O 13  3DSPATR(HI)
+     A                                 13  8'(Dr-Debit, Cr-Credit)'
+     A                                 13 39'Amount Left'
+     A            AMTLF$        11Y 2O 13 54DSPATR(HI)
+     A                                      EDTCDE(2)
+     A                                 14  9'Account Code'
+     A            ACCD2$         7A  O 14 30DSPATR(HI)
+     A            ACNM2$        40A  O 14 39DSPATR(HI)
+     A            ERROR         75A  O 22  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 24 11'F12'
+     A                                      DSPATR(HI)
+     A                                 24 15'- Return To Edit Input Data'
+     A                                 23 15'- Accept & Continute To Process'

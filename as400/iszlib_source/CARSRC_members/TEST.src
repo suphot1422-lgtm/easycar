@@ -1,0 +1,54 @@
+     H                                                                    TEST
+     FBIKOT5  UP  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YAROT5    IFEQ 22
+     C           CMPOT5    ANDEQ'99'
+     C           BRNOT5    ANDEQ'01'
+     C           DCDOT5    ANDEQ'102'
+     C           ORDOT5    ANDEQ070131
+     C           SEQOT5    ANDEQ17
+     C                     MOVEL*BLANKS   STSOT5
+     C                     MOVEL*BLANKS   DEPOT5
+     C                     MOVEL*BLANKS   CNOOT5
+     C                     MOVEL*BLANKS   ETYOT5
+     C                     MOVEL*BLANKS   BRKOT5
+     C                     MOVEL*BLANKS   GN1OT5
+     C                     MOVEL*BLANKS   GN2OT5
+     C                     MOVEL*BLANKS   SEROT5
+     C                     MOVEL*BLANKS   STYOT5
+     C                     MOVEL*BLANKS   CYTOT5
+     C                     MOVEL*BLANKS   WHSOT5
+     C                     MOVEL*BLANKS   RDYOT5
+     C                     MOVEL*BLANKS   PRCOT5
+     C                     MOVEL*BLANKS   PTYOT5
+     C                     MOVEL*BLANKS   PRDOT5
+     C                     MOVEL*BLANKS   COLOT5
+     C                     MOVEL*BLANKS   STPOT5
+     C                     MOVEL*BLANKS   FCDOT5
+     C                     MOVEL*BLANKS   APPOT5
+     C                     MOVEL*BLANKS   REJOT5
+     C                     MOVEL*BLANKS   NT1OT5
+     C                     MOVEL*BLANKS   NT2OT5
+     C                     MOVEL*BLANKS   NT3OT5
+     C                     MOVEL*BLANKS   NT4OT5
+     C                     MOVEL*BLANKS   NT5OT5
+     C                     MOVEL*BLANKS   NT6OT5
+     C                     MOVEL*BLANKS   ICDOT5
+     C                     MOVEL*BLANKS   CN1OT5
+     C                     MOVEL*BLANKS   ISDOT5
+     C                     MOVEL*BLANKS   DNOOT5
+     C                     MOVEL*BLANKS   PSROT5
+     C                     MOVEL*BLANKS   PAYOT5
+     C                     MOVEL*BLANKS   FGDOT5
+     C                     MOVEL*BLANKS   FRDOT5
+     C                     MOVEL*BLANKS   FSROT5
+     C                     MOVEL*BLANKS   FWHOT5
+     C                     MOVEL*BLANKS   FPDOT5
+     C                     MOVEL*BLANKS   FCLOT5
+     C                     MOVEL*BLANKS   PRTOT5
+     C                     MOVEL*BLANKS   ABBOT5
+     C                     MOVEL*BLANKS   USROT5
+     C                     UPDATROT5
+     C                     END

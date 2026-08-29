@@ -1,0 +1,9 @@
+     H                                                                    TEST93
+     FBIKOT3  UP  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           VNOOT3    IFEQ '74194'                    <---+
+     C                     MOVEL'Y'       RECOT3               |
+     C                     UPDATROT3                           |
+     C                     END                             <---+

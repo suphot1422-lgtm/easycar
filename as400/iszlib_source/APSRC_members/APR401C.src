@@ -1,0 +1,108 @@
+* ISZLIB/APSRC(APR401C) — READ ONLY via FTP
+* Lines: 105
+
+  APR400C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR400S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('3')
+            CHGVAR    VAR(&SEL#)    VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(APR400)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR400   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CLRPFM    *LIBL/YM1WRK
+  PROCESS:  SNDRCVF   RCDFMT(APR40001)
+            CHGDTAARA  DTAARA(*LDA (1 6))   VALUE(&FDMY)
+            CHGDTAARA  DTAARA(*LDA (7 12))  VALUE(&TDMY)
+            CHGDTAARA  DTAARA(*LDA (13 16))   VALUE(&FVEND)
+            CHGDTAARA  DTAARA(*LDA (17 20))  VALUE(&TVEND)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+/*   */
+            IF        COND(&SEL# *EQ '1') THEN(DO)
+/*   */
+            OVRDBF    FILE(BIKYM170) TOFILE(BIKYM170)  SHARE(*YES)
+            OVRDBF    FILE(YM1WRK52) TOFILE(YM1WRK52)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKVM1)   TOFILE(BIKVM1)    SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKYM170)) OPTION(*INP) QRYSLT('CMPYM1 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKYM170)) OPTION(*ALL) QRYSLT('CMPYM1 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNYM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      APR401
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((YM1WRK52)) OPTION(*INP) QRYSLT('YM1CMP +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((YM1WRK52)) OPTION(*ALL) QRYSLT('YM1CMP +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          YM1BRN *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      APR400
+            CLOF      OPNID(BIKYM170)
+            CLOF      OPNID(YM1WRK52)
+            DLTOVR    FILE(BIKYM170 YM1WRK52 BIKVM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+/*   */
+            ENDDO
+/*   */
+            IF        COND(&SEL# *EQ '2') THEN(DO)
+/*   */
+            OVRDBF    FILE(BIKYM182) TOFILE(BIKYM182)  SHARE(*YES)
+            OVRDBF    FILE(YM1WRK53) TOFILE(YM1WRK53)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKVM1)   TOFILE(BIKVM1)    SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKYM182)) OPTION(*INP) QRYSLT('CMPYM1 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKYM182)) OPTION(*ALL) QRYSLT('CMPYM1 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNYM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      APR403
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((YM1WRK53)) OPTION(*INP) QRYSLT('YM1CMP +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((YM1WRK53)) OPTION(*ALL) QRYSLT('YM1CMP +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          YM1BRN *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      APR402
+  CLOSE:    CLOF      OPNID(BIKYM182)
+            CLOF      OPNID(YM1WRK53)
+            DLTOVR    FILE(BIKYM182 YM1WRK53 BIKVM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+/*   */
+            ENDDO
+/*   */
+  EXIT:     ENDPGM

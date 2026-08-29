@@ -1,0 +1,53 @@
+     H                                                                    TEST9B
+     FGSKAC152IP  E           K        DISK
+     FGSKTYY  UF  E           K        DISK                      A
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C           CMPAC1    IFEQ '99'
+     C           ARNAC1    IFNE *BLANKS
+     C           KTYY      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KAGP    1
+     C                     KFLD           KASG    1
+     C                     KFLD           KATP    2
+     C                     KFLD           KARN    3
+     C                     KFLD           KPFX    6
+     C                     Z-ADD25        KYAR
+     C                     MOVELCMPAC1    KCMP
+     C                     MOVELAGPAC1    KAGP
+     C                     MOVELASGAC1    KASG
+     C                     MOVELATPAC1    KATP
+     C                     MOVELARNAC1    KARN
+     C                     MOVEL'0202  '  KPFX
+     C           KTYY      CHAINRTYY                 5151
+     C           *IN51     IFEQ '1'
+     C                     Z-ADD25        YARTYY
+     C                     MOVELCMPAC1    CMPTYY
+     C                     MOVELAGPAC1    AGPTYY
+     C                     MOVELASGAC1    ASGTYY
+     C                     MOVELATPAC1    ATPTYY
+     C                     MOVELARNAC1    ARNTYY
+     C                     MOVEL'A'       STSTYY
+     C                     MOVEL'0202  '  PFXTYY
+     C                     MOVELACTAC1    ACTTYY
+     C                     MOVELSTTAC1    STTTYY
+     C                     Z-ADD*ZEROS    A01TYY
+     C                     Z-ADD*ZEROS    A02TYY
+     C                     Z-ADD*ZEROS    A03TYY
+     C                     Z-ADD*ZEROS    A04TYY
+     C                     Z-ADD*ZEROS    A05TYY
+     C                     Z-ADD*ZEROS    A06TYY
+     C                     Z-ADD*ZEROS    A07TYY
+     C                     Z-ADD*ZEROS    A08TYY
+     C                     Z-ADD*ZEROS    A09TYY
+     C                     Z-ADD*ZEROS    A10TYY
+     C                     Z-ADD*ZEROS    A11TYY
+     C                     Z-ADD*ZEROS    A12TYY
+     C                     Z-ADD*ZEROS    BFATYY
+     C                     MOVEL*BLANKS   GRPTYY
+     C                     WRITERTYY
+     C                     END
+     C                     END
+     C                     END

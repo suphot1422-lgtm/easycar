@@ -1,0 +1,50 @@
+     A*%%TS  SD  20010329  100244  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R APR21001
+     A*%%TS  SD  20010329  100244  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 19' Listing Daily Payment Transaction-
+     A                                       For Auditing '
+     A                                      DSPATR(RI)
+     A                                  1 74'APR210'
+     A                                      DSPATR(HI)
+     A                                  6 12'Enter'
+     A                                      DSPATR(HI)
+     A                                  6 19'Company Code'
+     A            CMP#           2A  B  6 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 19'Branch Code'
+     A            BRN#           2A  B  7 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 45'-'
+     A            TDD#           6A  B  8 48DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DOD#           6A  B  8 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 19'Transaction Date'
+     A                                  8 55'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 10 19'Report Type'
+     A            REPORT         1A  B 10 38VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 46'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 11 46'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 12 46'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23 15'- Listing Daily Payment Transactio-
+     A                                      n For Auditing '
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'

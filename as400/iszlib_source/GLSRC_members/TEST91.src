@@ -1,0 +1,187 @@
+     H                                                                    TEST91
+     FGSKGT151IP  E           K        DISK
+     FBIKYM1B UF  E           K        DISK                      A
+     I            DS
+     I                                        1   7 ACCGT1
+     I                                        1   1 AGPGT1
+     I                                        2   2 ASGGT1
+     I                                        3   4 ATPGT1
+     I                                        5   7 ARNGT1
+     I            DS
+     I                                        1   60IDTYM1
+     I                                        1   20IDTYY
+     I                                        3   40IDTMM
+     I                                        5   60IDTDD
+     I            DS
+     I                                        1   60DDTYM1
+     I                                        1   20DDTYY
+     I                                        3   40DDTMM
+     I                                        5   60DDTDD
+     C************
+     C*  MAIN    *         MAIN PROGRAM
+     C************
+     C           DCDGT1    IFNE '407'
+     C           DCDGT1    ANDNE'402'
+     C                     SETOF                     1011
+     C           ACCGT1    IFEQ '2140110'                  <-+
+     C                     SETON                     10      |
+     C                     END                             <-+
+     C           ACCGT1    IFEQ '2140120'                  <-+
+     C                     SETON                     11      |
+     C                     END                             <-+
+     C           *IN10     IFEQ '1'
+     C           KYM1      KLIST
+     C                     KFLD           KY1YR   20
+     C                     KFLD           KY1CM   2
+     C                     KFLD           KY1VN   4
+     C                     KFLD           KY1CD   3
+     C                     KFLD           KY1NO  15
+     C                     KFLD           KY1SQ   30
+     C                     Z-ADDYARGT1    KY1YR
+     C                     MOVELCMPGT1    KY1CM
+     C           RNOGT1    IFNE *BLANKS
+     C                     MOVELRVCGT1    KY1VN
+     C                     ELSE
+     C                     MOVEL'9999'    KY1VN
+     C                     END
+     C                     MOVEL'175'     KY1CD
+     C                     MOVEL*BLANKS   KY1NO
+     C                     MOVELDNOGT1    KY1NO
+     C                     Z-ADD*ZEROS    KY1SQ
+     C                     SETOF                     51
+     C           KYM1      CHAINRYM1                 5151
+     C                     MOVEL'A'       STSYM1
+     C                     Z-ADDYARGT1    YARYM1
+     C                     MOVELCMPGT1    CMPYM1
+     C           RNOGT1    IFNE *BLANKS
+     C                     MOVELRVCGT1    VNOYM1
+     C                     ELSE
+     C                     MOVEL'9999'    VNOYM1
+     C                     END
+     C                     MOVEL'175'     DCDYM1
+     C                     MOVEL*BLANKS   DNOYM1
+     C                     MOVELDNOGT1    DNOYM1
+     C                     Z-ADD*ZEROS    SEQYM1
+     C                     Z-ADDDDTGT1    IDTYM1
+     C                     MOVE '00'      BRNYM1
+     C                     MOVE '00'      DEPYM1
+     C                     MOVE 'Y'       PRTYM1
+     C                     MOVE 'U'       PRCYM1
+     C                     MOVEL'U'       CQPYM1
+     C                     MOVEL'O'       CQSYM1
+     C                     MOVE 'D'       ATPYM1
+     C                     MOVEL'BHT'     CYTYM1
+     C                     Z-ADD1         CYRYM1
+     C                     Z-ADDAMTGT1    ACYYM1
+     C                     Z-ADDAMTGT1    AMTYM1
+     C                     Z-ADDAMTGT1    BCYYM1
+     C                     Z-ADDAMTGT1    BALYM1
+     C                     Z-ADDAMTGT1    AVCYM1
+     C                     Z-ADDAMTGT1    AVBYM1
+     C                     MOVE *BLANKS   REGYM1
+     C                     MOVE *BLANKS   AREYM1
+     C                     MOVE *BLANKS   SUBYM1
+     C                     MOVE *BLANKS   AMPYM1
+     C                     MOVE *BLANKS   VTPYM1
+     C                     MOVE *BLANKS   CPSYM1
+     C                     Z-ADD*ZEROS    RDTYM1
+     C                     Z-ADD30        CRTYM1
+     C                     MOVEL'101'     BNKYM1
+     C                     MOVELCHQGT1    NTEYM1
+     C                     MOVEL'L'       PINYM1
+     C                     MOVEL'3'       NTPYM1
+     C                     Z-ADD*ZEROS    CDTYM1
+     C                     MOVE 'N'       FLGYM1
+     C                     MOVEL*BLANKS   POYM1                        ')
+     C                     MOVEL*BLANKS   LCYM1
+     C                     Z-ADDIDTYY     DDTYY
+     C           IDTMM     ADD  1         DDTMM
+     C           IDTDD     SUB  1         DDTDD
+     C           DDTDD     IFEQ *ZEROS
+     C                     Z-ADD1         DDTDD
+     C                     END
+     C                     Z-ADDDDTYM1    CQDYM1
+     C                     MOVEL*BLANKS   INVYM1
+     C                     MOVEL*BLANKS   ITPYM1
+     C                     MOVEL'CHQ'     ABBYM1
+     C                     MOVEL*BLANKS   SERYM1
+     C                     MOVEL' '       AP1YM1                       ')
+     C                     MOVEL' '       AP2YM1
+     C  N51                UPDATRYM1
+     C   51                WRITERYM1
+     C                     END
+     C           *IN11     IFEQ '1'
+     C                     Z-ADDYARGT1    KY1YR
+     C                     MOVELCMPGT1    KY1CM
+     C           RNOGT1    IFNE *BLANKS
+     C                     MOVELRVCGT1    KY1VN
+     C                     ELSE
+     C                     MOVEL'9999'    KY1VN
+     C                     END
+     C                     MOVEL'175'     KY1CD
+     C                     MOVEL*BLANKS   KY1NO
+     C                     MOVELDNOGT1    KY1NO
+     C                     Z-ADD*ZEROS    KY1SQ
+     C                     SETOF                     51
+     C           KYM1      CHAINRYM1                 5151
+     C                     MOVEL'A'       STSYM1
+     C                     Z-ADDYARGT1    YARYM1
+     C                     MOVELCMPGT1    CMPYM1
+     C           RNOGT1    IFNE *BLANKS
+     C                     MOVELRVCGT1    VNOYM1
+     C                     ELSE
+     C                     MOVEL'9999'    VNOYM1
+     C                     END
+     C                     MOVEL'175'     DCDYM1
+     C                     MOVEL*BLANKS   DNOYM1
+     C                     MOVELDNOGT1    DNOYM1
+     C                     Z-ADD*ZEROS    SEQYM1
+     C                     Z-ADDDDTGT1    IDTYM1
+     C                     MOVE '00'      BRNYM1
+     C                     MOVE '00'      DEPYM1
+     C                     MOVE 'Y'       PRTYM1
+     C                     MOVE 'U'       PRCYM1
+     C                     MOVEL'U'       CQPYM1
+     C                     MOVEL'O'       CQSYM1
+     C                     MOVE 'D'       ATPYM1
+     C                     MOVEL'BHT'     CYTYM1
+     C                     Z-ADD1         CYRYM1
+     C                     Z-ADDAMTGT1    ACYYM1
+     C                     Z-ADDAMTGT1    AMTYM1
+     C                     Z-ADDAMTGT1    BCYYM1
+     C                     Z-ADDAMTGT1    BALYM1
+     C                     Z-ADDAMTGT1    AVCYM1
+     C                     Z-ADDAMTGT1    AVBYM1
+     C                     MOVE *BLANKS   REGYM1
+     C                     MOVE *BLANKS   AREYM1
+     C                     MOVE *BLANKS   SUBYM1
+     C                     MOVE *BLANKS   AMPYM1
+     C                     MOVE *BLANKS   VTPYM1
+     C                     MOVE *BLANKS   CPSYM1
+     C                     Z-ADD*ZEROS    RDTYM1
+     C                     Z-ADD30        CRTYM1
+     C                     MOVEL'102'     BNKYM1
+     C                     MOVELCHQGT1    NTEYM1
+     C                     MOVEL'L'       PINYM1
+     C                     MOVEL'3'       NTPYM1
+     C                     Z-ADD*ZEROS    CDTYM1
+     C                     MOVE 'N'       FLGYM1
+     C                     MOVEL*BLANKS   POYM1                        ')
+     C                     MOVEL*BLANKS   LCYM1
+     C                     Z-ADDIDTYY     DDTYY
+     C           IDTMM     ADD  1         DDTMM
+     C           IDTDD     SUB  1         DDTDD
+     C           DDTDD     IFEQ *ZEROS
+     C                     Z-ADD1         DDTDD
+     C                     END
+     C                     Z-ADDDDTYM1    CQDYM1
+     C                     MOVEL*BLANKS   INVYM1
+     C                     MOVEL*BLANKS   ITPYM1
+     C                     MOVEL'CHQ'     ABBYM1
+     C                     MOVEL*BLANKS   SERYM1
+     C                     MOVEL' '       AP1YM1                       ')
+     C                     MOVEL' '       AP2YM1
+     C  N51                UPDATRYM1
+     C   51                WRITERYM1
+     C                     END
+     C                     END

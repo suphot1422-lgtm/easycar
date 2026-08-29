@@ -1,0 +1,147 @@
+     H DFTNAME(FNP257)
+     F*SKFM801IP  E           K        DISK
+     FGSKFM853  IP   E           K DISK
+     F                                     RENAME(RFM8:RFM81)
+     FGSKFM802  IF   E           K DISK
+     F                                     RENAME(RFM8:RFM82)
+     FGSKFM8    UF   E           K DISK
+     I*
+     IRFM81         01
+     I                                          ORGFM8        L2
+     I                                          RCDFM8        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   MOVE      ORGFM8        FM8ORG            8
+     C                   MOVE      RCDFM8        FM8RCD            2
+     C*
+     C     KFM82         KLIST
+     C                   KFLD                    ORGFM8
+     C                   KFLD                    RCDFM8
+     C                   KFLD                    FM8RLN            3 0
+     C                   Z-ADD     0             FM8RLN
+     C     KFM82         SETLL     RFM82
+     C                   END
+     C***
+     C     FM8RLN        IFLE      RLNFM8
+     C                   Z-ADD     RLNFM8        FM8RNN            3 0
+     C                   Z-ADD     YATFM8        FM8YAT           12 2
+     C                   Z-ADD     YLPFM8        FM8YLP           12 2
+     C                   Z-ADD     YBGFM8        FM8YBG           12 2
+     C                   Z-ADD     VARFM8        FM8VAR           12 2
+     C                   Z-ADD     VBGFM8        FM8VBG           12 2
+     C*
+     C                   Z-ADD     *ZEROS        FM81YA           12 2
+     C                   Z-ADD     *ZEROS        FM81YL           12 2
+     C                   Z-ADD     *ZEROS        FM81YB           12 2
+     C                   Z-ADD     *ZEROS        FM81VA           12 2
+     C                   Z-ADD     *ZEROS        FM81VB           12 2
+     C*
+     C                   SETOFF                                       70
+     C                   READ      RFM82                                  70
+     C   70              GOTO      END10
+     C     FM8ORG        COMP      ORGFM8                                 70
+     C   70FM8RCD        COMP      RCDFM8                                 70
+     C  N70              Z-ADD     0             FM8RLN
+     C  N70              GOTO      END10
+     C*
+     C                   Z-ADD     RLNFM8        FM8RLN
+     C*
+     C                   Z-ADD     YATFM8        FM81YA
+     C                   Z-ADD     YLPFM8        FM81YL
+     C                   Z-ADD     YBGFM8        FM81YB
+     C                   Z-ADD     VARFM8        FM81VA
+     C                   Z-ADD     VBGFM8        FM81VB
+     C*
+     C                   Z-ADD     FM8RNN        RLNFM8
+     C                   Z-ADD     FM8YAT        YATFM8
+     C                   Z-ADD     FM8YLP        YLPFM8
+     C                   Z-ADD     FM8YBG        YBGFM8
+     C                   Z-ADD     FM8VAR        VARFM8
+     C                   Z-ADD     FM8VBG        VBGFM8
+     C     END10         TAG
+     C                   END
+     C***
+     C     FM81YA        COMP      0                                      51
+     C     YATFM8        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM81YA        FM8YPC            5 2
+     C   51              Z-ADD     0             FM8YPC
+     C*
+     C     FM8YPC        IFNE      0
+     C     YATFM8        COMP      0                                    53
+     C     FM8YPC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM8YPC
+     C                   END
+     C*
+     C     FM81YL        COMP      0                                      51
+     C     YLPFM8        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM81YL        FM8YLC            5 2
+     C   51              Z-ADD     0             FM8YLC
+     C*
+     C     FM8YLC        IFNE      0
+     C     YLPFM8        COMP      0                                    53
+     C     FM8YLC        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM8YLC
+     C                   END
+     C*
+     C     FM81YB        COMP      0                                      51
+     C     YBGFM8        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM81YB        FM8YPB            5 2
+     C   51              Z-ADD     0             FM8YPB
+     C*
+     C     FM8YPB        IFNE      0
+     C     YBGFM8        COMP      0                                    53
+     C     FM8YPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM8YPB
+     C                   END
+     C*
+     C     FM81VA        COMP      0                                      51
+     C     VARFM8        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM81VA        FM8PVR            5 2
+     C   51              Z-ADD     0             FM8PVR
+     C*
+     C     FM8PVR        IFNE      0
+     C     VARFM8        COMP      0                                    53
+     C     FM8PVR        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM8PVR
+     C                   END
+     C*
+     C     FM81VB        COMP      0                                      51
+     C     VBGFM8        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM81VB        FM8VPB            5 2
+     C   51              Z-ADD     0             FM8VPB
+     C*
+     C     FM8VPB        IFNE      0
+     C     VBGFM8        COMP      0                                    53
+     C     FM8VPB        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM8VPB
+     C                   END
+     C***
+     C     KFM8          KLIST
+     C                   KFLD                    ORGFM8
+     C                   KFLD                    RCDFM8
+     C                   KFLD                    RLNFM8
+     C                   SETOFF                                       51
+     C     KFM8          CHAIN     RFM8                               51
+     C                   Z-ADD     FM8YPC        YPCFM8
+     C                   Z-ADD     FM8YLC        YLCFM8
+     C                   Z-ADD     FM8YPB        YPBFM8
+     C                   Z-ADD     FM8PVR        PVRFM8
+     C                   Z-ADD     FM8VPB        VPBFM8
+     C  N51              UPDATE    RFM8

@@ -1,0 +1,97 @@
+     H DFTNAME(GLR120)
+     FGSKORG    IP   E           K DISK
+     FGLR120P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  ORGDIV                 1      5
+     D  CMPDIV                 1      2
+     D  LINE                   3      3
+     D  DIVDIV                 4      5
+     D*
+     D  ORGDEP                 6     13
+     D  CMPDEP                 6      7
+     D  LINE1                  8      8
+     D  DIVDEP                 9     10
+     D  LINE2                 11     11
+     D  DEPDEP                12     13
+     D*
+     D  ORGSEC                14     24
+     D  CMPSEC                14     15
+     D  LINE3                 16     16
+     D  DIVSEC                17     18
+     D  LINE4                 19     19
+     D  DEPSEC                20     21
+     D  LINE5                 22     22
+     D  SECSEC                23     24
+     I*
+     IRORG          01
+     I                                          CMPORG        L4
+     I                                          DIVORG        L3
+     I                                          DEPORG        L2
+     I                                          SECORG        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C  N70
+     COR 81'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   SETON                                        70
+     C                   SETOFF                                       81
+     C                   Z-ADD     08            CURLIN            2 0
+     C                   END
+     C**
+     C   L4              WRITE     DTL1
+     C*
+     C   L3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       ORGDIV
+     C                   MOVE      '-'           LINE
+     C                   MOVE      CMPORG        CMPDIV
+     C                   MOVE      DIVORG        DIVDIV
+     C                   WRITE     DTL2
+     C                   END
+     C*
+     C   L2
+     CANNL3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       ORGDEP
+     C                   MOVE      CMPORG        CMPDEP
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      DIVORG        DIVDEP
+     C                   MOVE      '-'           LINE2
+     C                   MOVE      DEPORG        DEPDEP
+     C                   WRITE     DTL3
+     C                   END
+     C*
+     C   L1
+     CANNL2
+     CANNL3
+     CANNL4'1'           IFEQ      '1'
+     C                   MOVE      *BLANKS       ORGSEC
+     C                   MOVE      CMPORG        CMPSEC
+     C                   MOVE      '-'           LINE3
+     C                   MOVE      DIVORG        DIVSEC
+     C                   MOVE      '-'           LINE4
+     C                   MOVE      DEPORG        DEPSEC
+     C                   MOVE      '-'           LINE5
+     C                   MOVE      SECORG        SECSEC
+     C                   WRITE     DTL4
+     C                   END
+     C*
+     C                   WRITE     DTL5
+     C     CURLIN        ADD       1             CURLIN
+     C*
+     C     CURLIN        IFEQ      75
+     C                   WRITE     TOT1
+     C                   SETOFF                                       70
+     C                   END
+     C**
+     CLR                 WRITE     TOT1
+     CLR                 WRITE     TOTLR

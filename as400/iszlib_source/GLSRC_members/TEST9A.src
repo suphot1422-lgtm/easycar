@@ -1,0 +1,23 @@
+     H                                                                    TEST9A
+     FGSKTYY  UP  E           K        DISK
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C*          YARTYY    IFEQ 23
+     C*          CMPTYY    ANDEQ'11'
+     C                     Z-ADD*ZEROS    A01TYY
+     C                     Z-ADD*ZEROS    A02TYY
+     C                     Z-ADD*ZEROS    A03TYY
+     C                     Z-ADD*ZEROS    A04TYY
+     C                     Z-ADD*ZEROS    A05TYY
+     C                     Z-ADD*ZEROS    A06TYY
+     C                     Z-ADD*ZEROS    A07TYY
+     C                     Z-ADD*ZEROS    A08TYY
+     C                     Z-ADD*ZEROS    A09TYY
+     C                     Z-ADD*ZEROS    A10TYY
+     C                     Z-ADD*ZEROS    A11TYY
+     C                     Z-ADD*ZEROS    A12TYY
+     C*                    Z-ADD*ZEROS    BFATYY
+     C                     MOVEL*BLANKS   GRPTYY
+     C                     UPDATRTYY
+     C*                    END

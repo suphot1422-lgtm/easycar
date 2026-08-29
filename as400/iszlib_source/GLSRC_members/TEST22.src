@@ -1,0 +1,78 @@
+     H                                                                    TEST22
+     FBIKOM3  IP  E           K        DISK
+     FGSKGT1  O   E           K        DISK                      A
+     IROM3        01
+     I                                              YAROM3L4
+     I                                              CMPOM3L3
+     I                                              DCDOM3L2
+     I                                              ORDOM3L1
+     I            DS
+     I                                        1   60SDTOM3
+     I                                        1   20YYY
+     I                                        3   40YMM
+     I                                        5   60YDD
+     I*
+     I            DS
+     I                                        1  60 NARGT1
+     I                                        1   4 NAR1
+     I                                        5  14 NAR2
+     I                                       15  15 FLAG1
+     I                                       16  29 NAR3
+     I                                       30  30 FLAG2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           *INL1     IFEQ '1'
+     C                     Z-ADD*ZEROS    WRKTOT 112
+     C                     END
+     C*
+     C           YAROM3    IFEQ 04                         <----+
+     C           CMPOM3    ANDEQ'01'                            |
+     C           DCDOM3    ANDEQ'501'                           |
+     C           ORDOM3    COMP 10001                10  10     |
+     C   10      ORDOM3    COMP 50193                  1010     |
+     C           *IN10     IFEQ '1'                        <--+ |
+     C           QR1OM3    MULT UC1OM3    WRKAMT 112          | |
+     C           WRKAMT    MULT 1         WRKA17 112          | |
+     C           WRKTOT    ADD  WRKA17    WRKTOT              | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     CL1 10                EXSR SUBR01
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           SUBR01    BEGSR
+     C                     Z-ADDYAROM3    YARGT1
+     C                     MOVELCMPOM3    CMPGT1
+     C                     Z-ADDYMM       PRDGT1
+     C                     MOVEL'405'     DCDGT1
+     C                     MOVELORDOM3    DNOGT1
+     C                     Z-ADD3         SEQGT1
+     C                     MOVELSTSOM3    STSGT1
+     C                     MOVEL*BLANKS   BATGT1
+     C                     Z-ADDSDTOM3    DDTGT1
+     C                     MOVEL'INV.'    NAR1
+     C                     MOVELLCOM3     NAR2
+     C                     MOVEL','       FLAG1
+     C                     MOVELSEROM3    NAR3
+     C                     MOVEL','       FLAG2
+     C                     MOVELVNOOM3    RVCGT1
+     C                     MOVEL'602'     RCDGT1
+     C                     MOVELLCOM3     RNOGT1
+     C                     Z-ADD3         RSQGT1
+     C                     Z-ADDSDTOM3    RDTGT1
+     C                     MOVELBRNOM3    GT1PFX  4
+     C                     MOVE DEPOM3    GT1PFX
+     C                     MOVELGT1PFX    PFXGT1
+     C                     MOVEL'2'       AGPGT1
+     C                     MOVEL'1'       ASGGT1
+     C                     MOVEL'50'      ATPGT1
+     C                     MOVEL'110'     ARNGT1
+     C                     MOVEL'C'       DCRGT1
+     C           WRKTOT    MULT 1.07      AMTGT1
+     C                     MOVEL*BLANKS   CHQGT1
+     C                     Z-ADD*ZEROS    BNOGT1
+     C                     MOVEL'N'       VATGT1
+     C                     MOVEL'N'       LNKGT1
+     C                     WRITERGT1
+     C                     ENDSR

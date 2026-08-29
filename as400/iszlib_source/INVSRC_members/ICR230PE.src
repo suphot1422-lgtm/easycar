@@ -1,0 +1,113 @@
+     A*  LINE PER PAGE 88, SIZE 202(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R ENHDR                     SKIPB(1)
+     A                                     1'Invent'
+     A                                    14'- Icr230'
+     A                                    83'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    71'Listing Month To Date Stock Moveme+
+     A                                      nt In Detail By Product'
+     A                                   178'Proc.Date'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    88'For The Month Of'
+     A            MMYY           4S 0    106EDTWRD('  /  ')
+     A                                   178'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM2    R             11
+     A            ENMCDE    R             16
+     A                                      SPACEA(1)
+     A                                    10'Document <-------- Movement'
+     A                                    38'---------->'
+     A                                    50'Frame  <-Whse->'
+     A                                    95'<-- Transfer --><---------- Recei'
+     A                                   128'ving --------->'
+     A                                   143'<-------- Issuing --------->'
+     A                                   171'<------ Balance Left ------>'
+     A                                      SPACEA(1)
+     A                                     4'Date  Cde   No.  Cde      Name'
+     A                                    52'No.   Frm  To'
+     A                                    73'Description'
+     A                                    97'Qty#1   Qty#2'
+     A                                   115'Qty#1    Qty#2   Cost Amt.'
+     A                                   145'Qty#1   Qty#2   Cost Amt.'
+     A                                   172'Qty#1   Qty#2    Cost Amt.'
+     A                                      SPACEA(1)
+     A            UND          202         1
+     A          R DTL91                     SPACEB(1)
+     A                                     1'Product Code'
+     A            KPROD         19        16
+     A            EN1PM1    R             37
+     A            ENMCLR        10A       78
+     A            CVTPM1    R             89EDTCDE(Z)
+     A            UE1PM1    R             94
+     A            UE2PM1    R            102
+     A          R DTL01                     SPACEA(1)
+     A                                     1'Product Code'
+     A            KPROD         19        16
+     A            EN1PM1    R             37
+     A            ENMCLR        10A       78
+     A            CVTPM1    R             89EDTCDE(Z)
+     A            UE1PM1    R             94
+     A            UE2PM1    R            102
+     A          R DTL11                     SPACEB(1)
+     A            IDATE          6  0      1EDTWRD('  /  /  ')
+     A                                    67'Balance Forward'
+     A            WBLQT1         7  0    173EDTCDE(K)
+     A            WBLQT2         4  0    183EDTCDE(K)
+     A            WBCST1         9  2    190EDTCDE(K)
+     A          R DTL21                     SPACEB(1)
+     A            IDATE          6  0      1EDTWRD('  /  /  ')
+     A            DOCCD          3        10
+     A            DOCNO          6        14
+     A            MOVIM2    R             21
+     A            ENMCDE    R             24
+     A            SERIM2    R             50
+     A            FWHIM2    R             59
+     A            TWHIM2    R             63
+     A            WDESC         24        67
+     A            WTRQT1         7  0     92EDTCDE(K)
+     A            WTRQT2         4  0    102EDTCDE(K)
+     A            WREQT1         7  0    109EDTCDE(K)
+     A            WREQT2         4  0    119EDTCDE(K)
+     A            WREAMT         9  2    126EDTCDE(K)
+     A            WISQT1         7  0    139EDTCDE(K)
+     A            WISQT2         4  0    149EDTCDE(K)
+     A            WISAMT         9  2    156EDTCDE(K)
+     A            WQTY1          7  0    169EDTCDE(K)
+     A            WQTY2          4  0    179EDTCDE(K)
+     A            WCST1          9  2    186EDTCDE(K)
+     A          R TOTL11                    SPACEB(1)
+     A            WQTY3          7  0    169EDTCDE(K)
+     A            WQTY4          4  0    179EDTCDE(K)
+     A            WCST2          9  2    186EDTCDE(K)
+     A          R TOTL21                    SPACEB(1)
+     A            UND1         107        92
+     A          R TOTL31                    SPACEB(1)
+     A                                    48'Total By Product'
+     A            KPROD         19        63
+     A            TTRQT1         7  0     92EDTCDE(K)
+     A            TTRQT2         4  0    102EDTCDE(K)
+     A            TREQT1         7  0    109EDTCDE(K)
+     A            TREQT2         4  0    119EDTCDE(K)
+     A            TREAMT         9  2    126EDTCDE(K)
+     A            TISQT1         7  0    139EDTCDE(K)
+     A            TISQT2         4  0    149EDTCDE(K)
+     A            TISAMT         9  2    156EDTCDE(K)
+     A            TQTY1          7  0    169EDTCDE(K)
+     A            TQTY2          4  0    179EDTCDE(K)
+     A            TCST1          9  2    186EDTCDE(K)
+     A          R TOTL41                    SPACEB(1)
+     A                                      SPACEA(1)
+     A            UND1         107        92
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

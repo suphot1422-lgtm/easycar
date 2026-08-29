@@ -1,0 +1,20 @@
+     H                                                                    TEST92
+     F*M10726 UP  E           K        DISK
+     FBIKIM1  UP  E           K        DISK
+     FBIKPT169IF  E           K        DISK
+     C           KPT1      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD   20
+     C                     KFLD           KCOL    4
+     C                     KFLD           KSER   20
+     C                     MOVELCMPIM1    KCMP
+     C                     MOVEL'00'      KBRN
+     C                     MOVELITNIM1    KPRD
+     C                     MOVELCOLIM1    KCOL
+     C                     MOVELSERIM1    KSER
+     C           KPT1      CHAINRPT1                 4545
+     C           *IN45     IFEQ '0'                        <--+
+     C                     Z-ADDDODPT1    CDTIM1              |
+     C                     UPDATRIM1                          |
+     C                     END                             <--+

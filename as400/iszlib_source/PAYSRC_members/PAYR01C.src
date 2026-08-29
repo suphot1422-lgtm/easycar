@@ -1,0 +1,50 @@
+/**** ---------------------------------------------------------- ***/
+/**** PAYR01 : LISTING DAY/MONTH TRANSACTION FILE                ***/
+/***           BY ... SURAPONG                                   ***/
+/**** ---------------------------------------------------------- ***/
+  PAYR01C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(PAYR10S)
+             DCL        VAR(&STS) TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            CHGVAR    VAR(&CMP)    VALUE('  ')
+            CHGVAR    VAR(&BRN)    VALUE(' ')
+            CHGVAR    VAR(&YEAR)   VALUE('  ')
+            CHGVAR    VAR(&PERD)   VALUE('  ')
+            CHGVAR    VAR(&OFF#)    VALUE(' ')
+            CHGVAR    VAR(&TYP#)    VALUE('4')
+  BEGIN:    CHKOBJ    OBJ(PAYR01)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PAYR01    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PAYR1001)
+            CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&CMP)
+            CHGDTAARA DTAARA(*LDA (3 3))   VALUE(&BRN)
+            CHGDTAARA DTAARA(*LDA (4 5))   VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (6 7))   VALUE(&PERD)
+            CHGDTAARA DTAARA(*LDA (8 8))   VALUE(&OFF#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+               IF     COND(&TYP# = '1') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PAYR01
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+               IF     COND(&TYP# = '2') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PAYR10
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+               IF     COND(&TYP# = '3') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PAYR22
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+               IF     COND(&TYP# = '4') THEN(DO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL PAYR15
+                      MONMSG   MSGID(CPF0000)
+               ENDDO
+  EXIT:     ENDPGM

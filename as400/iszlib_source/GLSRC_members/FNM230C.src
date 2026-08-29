@@ -1,0 +1,11 @@
+/**** ------------------------------------------------------------- ***/
+/**** FNM230 : MAINTAIN MONTHLY T/R BAL.BEFORE TRANSFER & CALCULATE ***/
+/***           BY ... SURAPONG                                      ***/
+/**** ------------------------------------------------------------- ***/
+             PGM
+             OVRDBF      FILE(GSKTMM)    TOFILE(GSK38/GSKTMM)   SHARE(*YES)
+             OVRDBF      FILE(GSKAC1)    TOFILE(GSK38/GSKAC1)   SHARE(*YES)
+             OVRDBF      FILE(GSKORG)    TOFILE(GSK38/GSKORG)   SHARE(*YES)
+             CALL        PGM(GSK38/FNM230)
+             DLTOVR      FILE(GSKTMM GSKAC1 GSKORG)
+             ENDPGM

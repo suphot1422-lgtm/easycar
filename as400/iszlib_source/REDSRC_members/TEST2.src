@@ -1,0 +1,13 @@
+     H                                                                    TEST2
+     FBIKRM1  UP  E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           BRNRM1    IFEQ '00'                       <---+
+     C           REGRM1    ANDEQ'ฃ '                           |
+     C           RGNRM1    IFGE 0301                       <-+ |
+     C           RGNRM1    ANDLE0390                         | |
+     C                     MOVEL'01'      BRNRM1             | |
+     C                     WRITERRM1                         | |
+     C                     END                             <-+ |
+     C                     END                             <---+

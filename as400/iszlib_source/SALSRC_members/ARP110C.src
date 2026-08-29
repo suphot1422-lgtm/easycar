@@ -1,0 +1,57 @@
+  ARP110C:  PGM       PARM(&STS &OBJNAME) /*  ARP110 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(ARP110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ARP110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+        /* */
+            CLRPFM    FILE(BIKSM1)
+            CLRPFM    FILE(BIKSM2)
+            CLRPFM    FILE(BIKSM3)
+            CLRPFM    FILE(BIKSW1)
+            CLRPFM    FILE(BIKSW2)
+            CLRPFM    FILE(BIKSW3)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP11A)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP110)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP111)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP112)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP113)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP114)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP115)
+            MONMSG    MSGID(CPF0000)
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ARP116)
+            MONMSG    MSGID(CPF0000)
+        /* */
+        /*  CLRPFM    FILE(BIKST1)          **/
+        /*  CLRPFM    FILE(BIKST2)          **/
+        /*  CLRPFM    FILE(BIKIT1)          **/
+        /*  CLRPFM    FILE(BIKIT2)          **/
+        /*  CLRPFM    FILE(BIKOT3)          **/
+        /*  CLRPFM    FILE(BIKRT1)          **/
+       FINAL:  ENDPGM

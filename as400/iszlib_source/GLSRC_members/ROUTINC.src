@@ -1,0 +1,64 @@
+     A*  90/09/28  09:57:14    SUPHOT      REL-R02M00  5728-PW1
+0000 A*0IGC 0DS4                            890421
+0000 A*                                     DSPSIZ(*DS3 *DS4)
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      CHGINPDFT
+     A                                      USRDSPMGT
+     A                                      INDARA
+     A                                      PRINT
+     A          R ROUTIN
+     A*  90/09/28  09:57:14    SUPHOT      REL-R02M00  5728-PW1
+     A                                      LOCK
+     A                                      SLNO(01)
+     A                                      CLRL(*ALL)
+     A                                      ALWROL
+     A                                      CF03
+     A                                      HLPRTN
+     A                                      HOME
+     A                                      HELP
+     A            WSID           2A  O  1 78
+     A            MNUID         10A  O  1  2
+     A                                  1 20'              MENU: ROUTIN        -
+     A                                            '
+     A                                      DSPATR(HI)
+     A                                 19  2'Selection or command              -
+     A                                               '
+     A                                  2  1'**********************************-
+     A                                      ***********************************-
+     A                                      ************'
+     A                                  3 29'G/L - Daily Routine Work'
+     A                                      DSPATR(HI)
+     A                                  3 80'**********************************-
+     A                                      ***********************************-
+     A                                      *************'
+     A                                  5 80'**'
+     A                                  6 80'**'
+     A                                  7  7'1. Maintain Daily G/l Transaction -
+     A                                      File'
+     A                                  7 66'glm210f'
+     A                                      DSPATR(HI)
+     A                                  7 80'**'
+     A                                  8 80'**'
+     A                                  9  7'2. Listing Daily G/L Transaction F-
+     A                                      or Auditing'
+     A                                  9 66'glr210r'
+     A                                      DSPATR(HI)
+     A                                  9 80'**'
+     A                                 10  7'3. Listing Daily G/L Transaction B-
+     A                                      y Batch No.'
+     A                                 10 66'glr220r'
+     A                                      DSPATR(HI)
+     A                                 10 80'**'
+     A                                 11 80'**'
+     A                                 12  7'4. Delete Transaction File After C-
+     A                                      ompleted Listing'
+     A                                 12 80'**'
+     A                                 13 80'**'
+     A                                 14 80'**'
+     A                                 15 80'**'
+     A                                 16 80'**'
+     A                                 17 51'23. Return To G/L Menu'
+     A                                      DSPATR(HI)
+     A                                 17 80'**********************************-
+     A                                      ***********************************-
+     A                                      ************'

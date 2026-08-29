@@ -1,0 +1,39 @@
+     H                                                                    TEST5
+     FBIKRT2  IP  E           K        DISK
+     FGSKGMM  UF  E           K        DISK
+     I**
+     I            DS
+     I                                        1   60IDTRT2
+     I                                        1   20DCYY
+     I                                        3   40DCMM
+     I                                        5   60DCDD
+     I**
+     C           KGMM      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARRT2    IFGE 17                         <----+
+     C           DCDRT2    ANDEQ'171'                           |
+     C           RDCRT2    IFGE '116'                      <--+ |
+     C           RDCRT2    ANDLE'122'                         | |
+     C                     Z-ADDDCYY      KYAR                | |
+     C                     MOVE CMPRT2    KCMP                | |
+     C                     MOVE BRNRT2    KBRN                | |
+     C                     Z-ADDDCMM      KPRD                | |
+     C                     MOVEL'401'     KDCD                | |
+     C                     Z-ADDDNORT2    KDNO                | |
+     C                     Z-ADDSEQRT2    KSEQ                | |
+     C           KGMM      CHAINRGMM                 57       | |
+     C           *IN57     IFEQ '0'                        <+ | |
+     C                     MOVELNARRT2    NARGMM            | | |
+     C                     UPDATRGMM                        | | |
+     C                     END                             <+ | |
+     C                     END                             <--+ |
+     C                     END                             <----+

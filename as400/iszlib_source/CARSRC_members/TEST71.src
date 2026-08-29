@@ -1,0 +1,14 @@
+     H                                                                    TEST71
+     FBIKPV2  UP  E           K        DISK
+     E*
+     E                    TXT     1   2 50               * TEXT
+     I*
+     C           YARPV2    IFEQ 23                         <------+
+     C           TNMPV2    ANDEQTXT,1                             |
+     C                     MOVELTXT,2     TNMPV2                  |
+     C                     UPDATRPV2                              |
+     C                     END                             <------+
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+ผฮ้๏ศฎฮู้ฏํฏ์ะ็ึฏ็๘ฉ รซก
+รฮ็ีไภ ผฮ้๏ศฎฮู้ฏํฏ์ะ็ึฏ็๘ฉ ซๆกไป

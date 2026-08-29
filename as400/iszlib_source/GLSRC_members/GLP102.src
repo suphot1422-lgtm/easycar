@@ -1,0 +1,463 @@
+     H DFTNAME(GLP102)
+     FGSKGT159  IP   E           K DISK
+     FBIKNB101  UF   E           K DISK
+     FBIKRT113  IF   E           K DISK
+     FBIKPT168  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FGSKGT160  UF   E           K DISK
+     F                                     RENAME(RGT1:RGT160)
+     FGSKGT369  IF   E           K DISK
+     F                                     RENAME(RGT3:RGT369)
+     FGSKGT3    UF A E           K DISK
+     D**
+     D                UDS
+     D  IDMY                   1      6
+     D*
+     D                 DS
+     D  DMYI                   1      6  0
+     D  IDD1                   1      2  0
+     D  IMM1                   3      4  0
+     D  IYY1                   5      6  0
+     D                 DS
+     D  YMDI                   1      6  0
+     D  IYY2                   1      2  0
+     D  IMM2                   3      4  0
+     D  IDD2                   5      6  0
+     D                 DS
+     D  DDTGT1                 1      6  0
+     D  DDTYY                  1      2  0
+     D  DDTMM                  3      4  0
+     D  DDTDD                  5      6  0
+     D                 DS
+     D  NARGT1                 1     60
+     D  NAR1                   1     59
+     D  NAR2                  60     60
+     D                 DS
+     D  NB1                    1     72  0
+     D                                     DIM(12)
+     D  N01NB1                 1      6  0
+     D  N02NB1                 7     12  0
+     D  N03NB1                13     18  0
+     D  N04NB1                19     24  0
+     D  N05NB1                25     30  0
+     D  N06NB1                31     36  0
+     D  N07NB1                37     42  0
+     D  N08NB1                43     48  0
+     D  N09NB1                49     54  0
+     D  N10NB1                55     60  0
+     D  N11NB1                61     66  0
+     D  N12NB1                67     72  0
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KGT3          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KPRD              2 0
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C     KGT369        KLIST
+     C                   KFLD                    KRYR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KRDC              3
+     C                   KFLD                    KRDN              6 0
+     C                   KFLD                    KDDT              6 0
+     C     KNB1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDCD              3
+     C     KRT1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KVNO              4
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C     KPT1          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KVNO              4
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KINV             15
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KGT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              2 0
+     C*
+     C                   MOVE      IDMY          DMYI
+     C                   Z-ADD     IDD1          IDD2
+     C                   Z-ADD     IMM1          IMM2
+     C                   Z-ADD     IYY1          IYY2
+     C     NAR2          IFEQ      'Y'
+     C                   GOTO      END001
+     C                   END
+     C     DDTGT1        IFGT      YMDI
+     C                   GOTO      END001
+     C                   END
+     C     DCDGT1        IFEQ      '402'
+     C     DCDGT1        OREQ      '403'
+     C                   SETOFF                                       525354
+     C                   MOVEL     *BLANKS       WBTP              1
+     C                   MOVEL     CMPGT1        KCMP
+     C                   MOVEL     RVCGT1        KVNO
+     C                   MOVEL     RCDGT1        KDCD
+     C                   MOVEL     RNOGT1        KDNO
+     C     KRT1          CHAIN     RRT1                               52
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     CMPRT1        KCMP
+     C                   MOVEL     VNORT1        KVNO
+     C                   MOVEL     RDCRT1        KDCD
+     C                   MOVEL     RDNRT1        KINV
+     C     KPT1          CHAIN     RPT1                               53
+     C     *IN53         IFEQ      '0'
+     C                   MOVEL     SERPT1        WSER              1
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'CO'          KCID
+     C                   MOVEL     WSER          KCNO
+     C     KCDE          CHAIN     RCDE                               54
+     C  N54              MOVEL     ABBCDE        WBTP
+     C                   END
+     C                   END
+     C                   ELSE
+     C                   SETOFF                                       5253
+     C                   MOVEL     *BLANKS       WBTP
+     C                   MOVEL     CMPGT1        KCMP
+     C                   MOVEL     RVCGT1        KVNO
+     C                   MOVEL     RCDGT1        KDCD
+     C                   MOVEL     RNOGT1        KINV
+     C     KPT1          CHAIN     RPT1                               52
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     SERPT1        WSER              1
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVE      'CO'          KCID
+     C                   MOVEL     WSER          KCNO
+     C     KCDE          CHAIN     RCDE                               53
+     C  N53              MOVEL     ABBCDE        WBTP
+     C                   END
+     C                   END
+     C     WBTP          IFEQ      *BLANKS
+     C                   MOVEL     '1'           WBTP
+     C                   END
+     C     NAR2          IFEQ      ' '
+     C     STSGT1        ANDNE     'I'
+     C                   Z-ADD     YARGT1        KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   Z-ADD     PRDGT1        KPRD
+     C                   MOVEL     DCDGT1        KDCD
+     C                   Z-ADD     DNOGT1        KDNO
+     C                   Z-ADD     SEQGT1        KSEQ
+     C                   SETOFF                                       51
+     C     KGT3          CHAIN     RGT3                               51
+     C                   MOVE      'A'           STSGT3
+     C                   MOVEL     YARGT1        YARGT3
+     C                   MOVEL     CMPGT1        CMPGT3
+     C                   MOVEL     PRDGT1        PRDGT3
+     C                   MOVEL     DCDGT1        DCDGT3
+     C                   MOVEL     DNOGT1        DNOGT3
+     C                   MOVEL     SEQGT1        SEQGT3
+     C                   MOVEL     BATGT1        BATGT3
+     C                   MOVEL     DDTGT1        DDTGT3
+     C                   MOVEL     NARGT1        NARGT3
+     C                   MOVEL     RVCGT1        RVCGT3
+     C                   MOVEL     RCDGT1        RCDGT3
+     C                   MOVEL     RNOGT1        RNOGT3
+     C                   MOVEL     RSQGT1        RSQGT3
+     C                   MOVEL     RDTGT1        RDTGT3
+     C                   MOVEL     PFXGT1        PFXGT3
+     C                   MOVEL     AGPGT1        AGPGT3
+     C                   MOVEL     ASGGT1        ASGGT3
+     C                   MOVEL     ATPGT1        ATPGT3
+     C                   MOVEL     ARNGT1        ARNGT3
+     C                   MOVEL     DCRGT1        DCRGT3
+     C                   MOVEL     AMTGT1        AMTGT3
+     C                   MOVEL     CHQGT1        CHQGT3
+     C                   MOVEL     BNOGT1        BNOGT3
+     C                   MOVEL     VATGT1        VATGT3
+     C                   MOVEL     LNKGT1        LNKGT3
+     C     DCRGT1        IFEQ      'C'
+     C                   MOVEL     PFXGT1        WDCR              2
+     C                   END
+     C                   MOVEL     WDCR          BRNGT3
+     C                   MOVEL     WBTP          BTPGT3
+     C                   MOVEL     'N'           PRCGT3
+     C                   MOVEL     YARGT1        RYRGT3
+     C                   MOVEL     DCDGT1        RDCGT3
+     C                   MOVEL     DNOGT1        RDNGT3
+     C  N51              UPDATE    RGT3
+     C   51              WRITE     RGT3
+     C                   END
+     C     NAR2          IFEQ      'I'
+     C     YMDI          ANDNE     DDTGT1
+     C     YARGT1        IFNE      YARW
+     C     DCDGT1        ORNE      DCDW
+     C     DNOGT1        ORNE      DNOW
+     C                   EXSR      GENVOU
+     C                   Z-ADD     YARGT1        YARW              2 0
+     C                   MOVEL     DCDGT1        DCDW              3
+     C                   Z-ADD     DNOGT1        DNOW              6 0
+     C                   END
+     C                   Z-ADD     IYY2          KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   Z-ADD     IMM2          KPRD
+     C                   MOVEL     '999'         KDCD
+     C                   Z-ADD     WDNO          KDNO
+     C                   Z-ADD     SEQGT1        KSEQ
+     C                   SETOFF                                       51
+     C     KGT3          CHAIN     RGT3                               51
+     C                   MOVE      'A'           STSGT3
+     C                   Z-ADD     IYY2          YARGT3
+     C                   MOVEL     CMPGT1        CMPGT3
+     C                   Z-ADD     IMM2          PRDGT3
+     C                   MOVEL     '999'         DCDGT3
+     C                   MOVEL     WDNO          DNOGT3
+     C                   MOVEL     SEQGT1        SEQGT3
+     C                   MOVEL     BATGT1        BATGT3
+     C                   MOVEL     YMDI          DDTGT3
+     C                   MOVEL     NARGT1        NARGT3
+     C                   MOVEL     RVCGT1        RVCGT3
+     C                   MOVEL     RCDGT1        RCDGT3
+     C                   MOVEL     RNOGT1        RNOGT3
+     C                   MOVEL     RSQGT1        RSQGT3
+     C                   MOVEL     RDTGT1        RDTGT3
+     C                   MOVEL     PFXGT1        PFXGT3
+     C                   MOVEL     AGPGT1        AGPGT3
+     C                   MOVEL     ASGGT1        ASGGT3
+     C                   MOVEL     ATPGT1        ATPGT3
+     C                   MOVEL     ARNGT1        ARNGT3
+     C     DCRGT1        IFEQ      'C'
+     C                   MOVEL     PFXGT1        WDCR              2
+     C                   END
+     C                   MOVEL     WDCR          BRNGT3
+     C     DCRGT1        IFEQ      'D'
+     C                   MOVEL     'C'           DCRGT3
+     C                   ELSE
+     C                   MOVEL     'D'           DCRGT3
+     C                   END
+     C                   MOVEL     AMTGT1        AMTGT3
+     C                   MOVEL     CHQGT1        CHQGT3
+     C                   MOVEL     BNOGT1        BNOGT3
+     C                   MOVEL     VATGT1        VATGT3
+     C                   MOVEL     LNKGT1        LNKGT3
+     C                   MOVEL     WBTP          BTPGT3
+     C                   MOVEL     'N'           PRCGT3
+     C                   MOVEL     YARGT1        RYRGT3
+     C                   MOVEL     DCDGT1        RDCGT3
+     C                   MOVEL     DNOGT1        RDNGT3
+     C  N51              UPDATE    RGT3
+     C   51              WRITE     RGT3
+     C                   END
+     C     NAR2          IFEQ      'E'
+     C     STSGT1        ANDNE     'I'
+     C     YMDI          ANDEQ     DDTGT1
+     C                   Z-ADD     YARGT1        KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   Z-ADD     PRDGT1        KPRD
+     C                   MOVEL     DCDGT1        KDCD
+     C                   Z-ADD     DNOGT1        KDNO
+     C                   Z-ADD     SEQGT1        KSEQ
+     C                   SETOFF                                       51
+     C     KGT3          CHAIN     RGT3                               51
+     C                   MOVE      'A'           STSGT3
+     C                   Z-ADD     YARGT1        YARGT3
+     C                   MOVEL     CMPGT1        CMPGT3
+     C                   Z-ADD     PRDGT1        PRDGT3
+     C                   MOVEL     DCDGT1        DCDGT3
+     C                   Z-ADD     DNOGT1        DNOGT3
+     C                   Z-ADD     SEQGT1        SEQGT3
+     C                   MOVEL     BATGT1        BATGT3
+     C                   Z-ADD     DDTGT1        DDTGT3
+     C                   MOVEL     NARGT1        NARGT3
+     C                   MOVEL     RVCGT1        RVCGT3
+     C                   MOVEL     RCDGT1        RCDGT3
+     C                   MOVEL     RNOGT1        RNOGT3
+     C                   Z-ADD     RSQGT1        RSQGT3
+     C                   Z-ADD     RDTGT1        RDTGT3
+     C                   MOVEL     PFXGT1        PFXGT3
+     C                   MOVEL     AGPGT1        AGPGT3
+     C                   MOVEL     ASGGT1        ASGGT3
+     C                   MOVEL     ATPGT1        ATPGT3
+     C                   MOVEL     ARNGT1        ARNGT3
+     C                   MOVEL     DCRGT1        DCRGT3
+     C                   Z-ADD     AMTGT1        AMTGT3
+     C                   MOVEL     CHQGT1        CHQGT3
+     C                   MOVEL     BNOGT1        BNOGT3
+     C                   MOVEL     VATGT1        VATGT3
+     C                   MOVEL     LNKGT1        LNKGT3
+     C     DCRGT1        IFEQ      'C'
+     C                   MOVEL     PFXGT1        WDCR              2
+     C                   END
+     C                   MOVEL     WDCR          BRNGT3
+     C                   MOVEL     WBTP          BTPGT3
+     C                   MOVEL     'N'           PRCGT3
+     C                   MOVEL     YARGT1        RYRGT3
+     C                   MOVEL     DCDGT1        RDCGT3
+     C                   MOVEL     DNOGT1        RDNGT3
+     C  N51              UPDATE    RGT3
+     C   51              WRITE     RGT3
+     C                   END
+     C     NAR2          IFEQ      'E'
+     C     STSGT1        ANDNE     'I'
+     C     YMDI          ANDNE     DDTGT1
+     C     YARGT1        IFNE      YARW
+     C     DCDGT1        ORNE      DCDW
+     C     DNOGT1        ORNE      DNOW
+     C                   EXSR      GENVOU
+     C                   EXSR      CALRET
+     C                   Z-ADD     YARGT1        YARW              2 0
+     C                   MOVEL     DCDGT1        DCDW              3
+     C                   Z-ADD     DNOGT1        DNOW              6 0
+     C                   END
+     C     AMTGT1        IFNE      *ZEROS
+     C                   ADD       1             WSEQ
+     C                   Z-ADD     IYY2          KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   Z-ADD     IMM2          KPRD
+     C                   MOVEL     '999'         KDCD
+     C                   Z-ADD     WDNO          KDNO
+     C                   Z-ADD     WSEQ          KSEQ
+     C                   SETOFF                                       51
+     C     KGT3          CHAIN     RGT3                               51
+     C                   MOVE      'A'           STSGT3
+     C                   MOVEL     IYY2          YARGT3
+     C                   MOVEL     CMPGT1        CMPGT3
+     C                   Z-ADD     IMM2          PRDGT3
+     C                   MOVEL     '999'         DCDGT3
+     C                   MOVEL     WDNO          DNOGT3
+     C                   MOVEL     WSEQ          SEQGT3
+     C                   MOVEL     BATGT1        BATGT3
+     C                   MOVEL     YMDI          DDTGT3
+     C                   MOVEL     NARGT1        NARGT3
+     C                   MOVEL     RVCGT1        RVCGT3
+     C                   MOVEL     RCDGT1        RCDGT3
+     C                   MOVEL     RNOGT1        RNOGT3
+     C                   MOVEL     RSQGT1        RSQGT3
+     C                   MOVEL     RDTGT1        RDTGT3
+     C                   MOVEL     PFXGT1        PFXGT3
+     C                   MOVEL     AGPGT1        AGPGT3
+     C                   MOVEL     ASGGT1        ASGGT3
+     C                   MOVEL     ATPGT1        ATPGT3
+     C                   MOVEL     ARNGT1        ARNGT3
+     C     DCRGT1        IFEQ      'C'
+     C                   MOVEL     PFXGT1        WDCR              2
+     C                   END
+     C                   MOVEL     WDCR          BRNGT3
+     C                   MOVEL     DCRGT1        DCRGT3
+     C                   MOVEL     AMTGT1        AMTGT3
+     C                   MOVEL     CHQGT1        CHQGT3
+     C                   MOVEL     BNOGT1        BNOGT3
+     C                   MOVEL     VATGT1        VATGT3
+     C                   MOVEL     LNKGT1        LNKGT3
+     C                   MOVEL     WBTP          BTPGT3
+     C                   MOVEL     'N'           PRCGT3
+     C                   MOVEL     YARGT1        RYRGT3
+     C                   MOVEL     DCDGT1        RDCGT3
+     C                   MOVEL     DNOGT1        RDNGT3
+     C  N51              UPDATE    RGT3
+     C   51              WRITE     RGT3
+     C                   END
+     C                   END
+     C                   Z-ADD     YARGT1        KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   MOVEL     DCDGT1        KDCD
+     C                   Z-ADD     DNOGT1        KDNO
+     C                   Z-ADD     SEQGT1        KSEQ
+     C                   SETOFF                                       59
+     C     KGT1          CHAIN     RGT160                             59
+     C  N59              MOVEL     'Y'           NAR2
+     C  N59              UPDATE    RGT160
+     C     END001        TAG
+     C**********
+     C* GENVOU * Generate Voucher No
+     C**********
+     C     GENVOU        BEGSR
+     C*
+     C*** Chain Purchasing Order No. In Bikcde File ***
+     C                   Z-ADD     *ZEROS        WDNO              6 0
+     C                   Z-ADD     IYY2          KYAR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   MOVEL     '999'         KDCD
+     C     KNB1          CHAIN     RNB1                               5151
+     C     *IN51         IFEQ      '1'
+     C                   Z-ADD     999999        WDNO
+     C                   ELSE
+     C                   Z-ADD     IMM2          WI                2 0
+     C                   Z-ADD     NB1(WI)       WDNO
+     C     WDNO          ADD       1             WDNO
+     C                   Z-ADD     WDNO          NB1(WI)
+     C                   UPDATE    RNB1
+     C                   ENDIF
+     C                   ENDSR
+     C**********
+     C* CALRET * Generate Voucher No
+     C**********
+     C     CALRET        BEGSR
+     C                   SETOFF                                       6770
+     C                   Z-ADD     *ZEROS        WSEQ              2 0
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KDCD
+     C                   Z-ADD     IYY2          KRYR
+     C                   MOVEL     CMPGT1        KCMP
+     C                   MOVEL     DCDGT1        KRDC
+     C                   Z-ADD     DNOGT1        KRDN
+     C                   Z-ADD     999999        KDDT
+     C     KGT369        SETLL     RGT369
+     C     RHDGT3        TAG
+     C                   READ      RGT369                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDGT3
+     C                   ENDIF
+     C     RYRGT3        IFNE      IYY2
+     C                   GOTO      EHDGT3
+     C                   ENDIF
+     C     CMPGT3        IFNE      CMPGT1
+     C                   GOTO      EHDGT3
+     C                   ENDIF
+     C     RDCGT3        IFNE      DCDGT1
+     C                   GOTO      EHDGT3
+     C                   END
+     C     RDNGT3        IFNE      DNOGT1
+     C                   GOTO      EHDGT3
+     C                   END
+     C                   MOVE      NARGT3        WNCVT             1
+     C     WNCVT         IFEQ      'N'
+     C                   GOTO      RHDGT3
+     C                   END
+     C  N67              Z-ADD     DDTGT3        GT3DDT            6 0
+     C                   SETON                                        67
+     C     DDTGT3        IFNE      GT3DDT
+     C                   GOTO      EHDGT3
+     C                   END
+     C                   ADD       1             WSEQ
+     C                   Z-ADD     IYY2          KYAR
+     C                   MOVEL     CMPGT3        KCMP
+     C                   Z-ADD     IMM2          KPRD
+     C                   MOVEL     '999'         KDCD
+     C                   Z-ADD     WDNO          KDNO
+     C                   Z-ADD     WSEQ          KSEQ
+     C                   SETOFF                                       52
+     C     KGT3          CHAIN     RGT3                               52
+     C                   MOVE      'A'           STSGT3
+     C                   MOVEL     IYY2          YARGT3
+     C                   Z-ADD     IMM2          PRDGT3
+     C                   MOVEL     '999'         DCDGT3
+     C                   MOVEL     WDNO          DNOGT3
+     C                   Z-ADD     WSEQ          SEQGT3
+     C                   MOVEL     YMDI          DDTGT3
+     C                   MOVE      'N'           NARGT3
+     C     DCRGT3        IFEQ      'D'
+     C                   MOVEL     'C'           DCRGT3
+     C                   ELSE
+     C                   MOVEL     'D'           DCRGT3
+     C                   END
+     C                   MOVEL     'N'           PRCGT3
+     C   52              WRITE     RGT3
+     C  N52              UPDATE    RGT3
+     C                   GOTO      RHDGT3
+     C     EHDGT3        TAG
+     C                   ENDSR

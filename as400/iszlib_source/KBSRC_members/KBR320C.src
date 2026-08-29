@@ -1,0 +1,69 @@
+  KBR320C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(KBR320S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(KBR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('KBR320   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(KBR32001)
+            CHGDTAARA  DTAARA(*LDA (1   6))  VALUE(&FDMY)
+            CHGDTAARA  DTAARA(*LDA (7  12))  VALUE(&TDMY)
+            CHGDTAARA  DTAARA(*LDA (13 14))  VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (15 15))  VALUE(&TRAN#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+ /*  */
+         IF           COND(&TRAN# *NE '4') THEN(DO)
+            OVRDBF    FILE(BIKAM170) TOFILE(BIKAM170)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+              OPNQRYF   FILE((BIKAM170)) OPTION(*INP) QRYSLT('CMPAM1 +
+                        *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+              OPNQRYF    FILE((BIKAM170)) OPTION(*ALL) QRYSLT('CMPAM1 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      KBR320
+            CLOF      OPNID(BIKAM170)
+            DLTOVR    FILE(BIKAM170 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+          ENDDO
+ /*  */
+         IF           ((&TRAN# = '4') *OR (&TRAN# = ' ')) THEN(DO)
+            OVRDBF    FILE(BIKAM176) TOFILE(BIKAM176)  SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)    SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)    SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+              OPNQRYF   FILE((BIKAM176)) OPTION(*INP) QRYSLT('CMPAM1 +
+                        *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+              OPNQRYF    FILE((BIKAM176)) OPTION(*ALL) QRYSLT('CMPAM1 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNAM1 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      KBR321
+  CLOSE:    CLOF      OPNID(BIKAM176)
+            DLTOVR    FILE(BIKAM176 BIKCM1 BIKCDE)
+                      MONMSG    MSGID(CPF0000)
+          ENDDO
+ /*  */
+  EXIT:     ENDPGM

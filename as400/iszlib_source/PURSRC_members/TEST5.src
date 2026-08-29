@@ -1,0 +1,67 @@
+     H                                                                    TEST5
+     FBIKOM3  IP  E           K        DISK
+     FBIKOT3  UF  E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KOT3      KLIST
+     C                     KFLD           YAROM3
+     C                     KFLD           CMPOM3
+     C                     KFLD           BRNOM3
+     C                     KFLD           DCDOM3
+     C                     KFLD           ORDOM3
+     C                     KFLD           SEQOM3
+     C           KOT3      CHAINROT3                 5151
+     C                     MOVELSTSOM3    STSOT3
+     C                     Z-ADDYAROM3    YAROT3
+     C                     MOVELCMPOM3    CMPOT3
+     C                     MOVELBRNOM3    BRNOT3
+     C                     MOVELDCDOM3    DCDOT3
+     C                     Z-ADDORDOM3    ORDOT3
+     C                     Z-ADDSEQOM3    SEQOT3
+     C                     Z-ADDODTOM3    ODTOT3
+     C                     MOVELDEPOM3    DEPOT3
+     C                     MOVELVNOOM3    VNOOT3
+     C                     MOVELREGOM3    REGOT3
+     C                     MOVELAREOM3    AREOT3
+     C                     MOVELSUBOM3    SUBOT3
+     C                     MOVELAMPOM3    AMPOT3
+     C                     MOVELVTPOM3    VTPOT3
+     C                     MOVELCPSOM3    CPSOT3
+     C                     MOVELPPOOM3    PPOOT3
+     C                     Z-ADDCRTOM3    CRTOT3
+     C                     MOVELROROM3    ROROT3
+     C                     MOVELSEROM3    SEROT3
+     C                     MOVELCNOOM3    CNOOT3
+     C                     MOVELPRCOM3    PRCOT3
+     C                     MOVELPRDOM3    PRDOT3
+     C                     MOVELCOLOM3    COLOT3
+     C                     MOVELSTYOM3    STYOT3
+     C                     Z-ADDSDTOM3    SDTOT3
+     C                     MOVELSTOOM3    STOOT3
+     C                     MOVELSBNOM3    SBNOT3
+     C                     MOVELLCOM3     LCOT3
+     C                     Z-ADDQO1OM3    QO1OT3
+     C                     Z-ADDQO2OM3    QO2OT3
+     C                     Z-ADDQR1OM3    QR1OT3
+     C                     Z-ADDQR2OM3    QR2OT3
+     C                     MOVELCYTOM3    CYTOT3
+     C                     Z-ADDCYROM3    CYROT3
+     C                     Z-ADDUC1OM3    UC1OT3
+     C                     Z-ADDUC2OM3    UC2OT3
+     C                     MOVELTWHOM3    TWHOT3
+     C                     MOVELNTEOM3    NTEOT3
+     C                     MOVELDS1OM3    DS1OT3
+     C                     MOVELDS2OM3    DS2OT3
+     C                     MOVELDS3OM3    DS3OT3
+     C                     MOVELAPPOM3    APPOT3
+     C                     MOVELORTOM3    ORTOT3
+     C                     MOVELREJOM3    REJOT3
+     C                     MOVELPRTOM3    PRTOT3
+     C                     MOVELFREOM3    FREOT3
+     C                     MOVELAPROM3    APROT3
+     C                     MOVELINVOM3    INVOT3
+     C                     MOVELRECOM3    RECOT3
+     C                     Z-ADDRDTOM3    RDTOT3
+     C                     MOVELUSROM3    USROT3
+     C   51                WRITEROT3

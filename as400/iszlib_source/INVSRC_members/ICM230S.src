@@ -1,0 +1,759 @@
+     A*%%TS  SD  20070202  220415  IASACC      REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  20061117  010034  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*END)
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 25'    รไยภ๊กฮไรฮฟซๅกูํ๘ผ๘ู๏ผ็ห'
+     A                                      DSPATR(RI)
+     A                                  1 73'ICM230'
+     A                                      DSPATR(HI)
+     A          R SCRN00
+     A*%%TS  SD  19990408  140126  SUPHOT      REL-V2R3M0  5738-PW1
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      HELP(28 'HELP')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      CF03(03 'Exit')
+     A                                  2  2' '
+     A                                  8 21'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'ฉาป๏ปู๋ย'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'To'
+     A                                 22 29'Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End'
+     A                                 23 21'Of'
+     A                                 23 24'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            PERD#          4Y 0B  8 49
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A                                      EDTWRD('  /  ')
+     A                                  8 55'(MM/YY)'
+     A          R SCRN01
+     A*%%TS  SD  20061212  134229  IASACC      REL-V5R3M0  5722-WDS
+     A                                      HELP(28 'HELP')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'Exit')
+     A                                      CF04(04 'CANCEL')
+     A                                      CF05(05 'CORRECT')
+     A                                      CF12(12 'RETURN')
+     A  21                                  ALARM
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                  2  2' '
+     A                                  8 21'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'ฮืไึ รฮ็ีไภโ'
+     A            CMP#           2A  B  8 51DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            CMPTNM        25A  O  8 54DSPATR(HI)
+     A                                  9 28'ฮืไึ ึๅฃๅ'
+     A            BRN#           2A  B  9 51
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNTNM        25A  O  9 54DSPATR(HI)
+     A                                 10 28'ฮืไึ ๏ูกึๅฮ'
+     A            DCD#           3A  B 10 50DSPATR(UL)
+     A                                      VALUES('211' '212' '213' '214' '221-
+     A                                      ' '222')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(PR)
+     A            DCDTNM        20A  O 10 54DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'To'
+     A                                 22 29'Process'
+     A                                 23 37'F3 -'
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                 23 49'F5 -'
+     A                                      DSPATR(HI)
+     A                                 23 54'Correct Issue Stock Voucher'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return Edit Input'
+     A                                 23 42'E.O.J.'
+     A                                 22 49'F4 -'
+     A                                      DSPATR(HI)
+     A                                 22 54'Cancel Issue Stock Voucher'
+     A          R SCRN06
+     A*%%TS  SD  20041206  170110  SUPHOT      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A  21                                  ALARM
+     A                                      HELP(28 'HELP')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      CF03(03 'Exit')
+     A                                      CF12(12 'RETURN')
+     A                                  2  2' '
+     A                                  8 28'ฮืไึ รฮ็ีไภโ'
+     A            CMPTNM        25A  O  8 54DSPATR(HI)
+     A                                 10 28'ฮืไึ ๏ูกึๅฮ'
+     A            DCDTNM        20A  O 10 54DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'To'
+     A                                 22 29'Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End'
+     A                                 23 21'Of'
+     A                                 23 24'Job'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                 11 21'Refer'
+     A                                      DSPATR(HI)
+     A                                 11 28'๏ูกึๅฮ ๏ะฃภ้๘'
+     A            DNO#           6Y 0B 11 47
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A            CMP#           2A  O  8 51DSPATR(HI)
+     A            DCD#           3A  O 10 50DSPATR(HI)
+     A                                 22 40'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 46'Return to Change Data'
+     A                                  9 28'ฮืไึ ึๅฃๅ'
+     A            BRN#           2   O  9 51DSPATR(HI)
+     A            BRNTNM        25   O  9 54DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  20070202  220415  IASACC      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(22)
+     A                                      CF12(12 'CANCEL')
+     A  21                                  ALARM
+     A                                  2  2' '
+     A            CMP#           2A  O  3 19DSPATR(HI)
+     A            CMPTNM        25A  O  3 22DSPATR(HI)
+     A                                  3  2'ฮืไึ รฮ็ีไภโ '
+     A                                  3 60'๏ปู๋ย/ฤ้'
+     A            PERD#          4Y 0O  3 72DSPATR(HI)
+     A                                      EDTWRD('  /  ')
+     A                                  5  2'๏ูกึๅฮ'
+     A            DCD@          10A  O  5 11DSPATR(HI)
+     A            DCDTNM        20A  O  5 22DSPATR(HI)
+     A                                  5 56'๏ูกึๅฮ๏ะฃภ้๘'
+     A                                      DSPATR(ND)
+     A            DNO#           6Y 0O  5 71EDTWRD('      ')
+     A                                      DSPATR(ND)
+     A                                  7 14'Enter'
+     A                                      DSPATR(HI)
+     A                                  7 20'าไยภ้๘ (DDMMYY)'
+     A            IDT#           6Y 0B  7 40EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  9 20'ฮไรฮฟฬยผ� Frame'
+     A            ENG#          20A  B  9 40
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ENGNAM        20A  B 10 40
+     A  64                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 20'ซๅกึๅฃๅ W/h From'
+     A                                      DSPATR(ND)
+     A            FWH#           3A  B 20 40DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 21 20'๓ฤฬไฉึๅฃๅ W/h To'
+     A                                      DSPATR(ND)
+     A            TWH#           3A  B 21 40DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 19 20'ฅๆูม็รๅฬฮๅฬกๅฮ'
+     A            DES#          30A  B 19 40DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(PR)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Datas'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Change New Datas'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            FWH#N         30A  O 20 44DSPATR(ND)
+     A            TWH#N         30A  O 21 44DSPATR(ND)
+     A                                 22 49'F2*-'
+     A                                      DSPATR(ND)
+     A                                 22 54'Search Code'
+     A                                      DSPATR(ND)
+     A                                  4  2'ฮืไึ ึๅฃๅ'
+     A            BRN#           2A  O  4 19DSPATR(HI)
+     A            BRNTNM        25A  O  4 22DSPATR(HI)
+     A                                 16 20'ู์ฤกฮบ�ผ็ปฮฟฬยผ�'
+     A            NAR#1         30A  B 16 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            NAR#2         30A  B 17 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 18 20'ฅ๘ๅฃยึ๘ฉฮฟฬยผ�'
+     A                                      DSPATR(ND)
+     A            TRAMT#         9Y 2B 18 40EDTWRD(' ,   ,   .  ')
+     A                                      DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 10 20'        Engine'
+     A                                 11 20'        Colour'
+     A            COL#           4A  B 11 40
+     A  65                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  65                                  DSPATR(PC)
+     A            COLNAM        20A  O 11 45DSPATR(HI)
+     A                                 13 20'ู๙ๅฉู็ฉ๏ูกึๅฮ๏ะฃภ้๘'
+     A                                 14 20'           าไยภ้๘'
+     A            RDNO#         15A  B 13 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            RDTE#          6Y 0B 14 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      EDTWRD('  /  /  ')
+     A          R CLR0818
+     A                                      OVERLAY
+     A                                      CLRL(14)
+     A            BEGCLR        79      8  2
+     A            ENDCLR        79     21  2
+     A          R SFL03                     SFL
+     A*%%TS  SD  20041005  155605  SUPHOT      REL-V5R1M0  5722-WDS
+     A            RRN03          2Y 0O  8  2DSPATR(HI)
+     A            SEQ@           2Y 0O  8  5DSPATR(HI)
+     A            SAVSOH         1A  H
+     A            SAVSEQ         2Y 0H
+     A            STS@           1A  O  8  8DSPATR(HI)
+     A            SAVSTS         1A  H
+     A            MOV@           2   O  8 10DSPATR(HI)
+     A            SAVMOV         2A  H
+     A            FWH@           3   O  8 13DSPATR(HI)
+     A            SAVFWH         3A  H
+     A            TWH@           3A  O  8 17DSPATR(HI)
+     A            SAVTWH         3A  H
+     A            SAVPRD        20A  H
+     A            SAVCOL         4A  H
+     A            SVSER1        20A  H
+     A            SVSER2        20A  H
+     A            SAVQT1         7Y 0H
+     A            QT2@           4Y 0O  8 64DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A            SAVQT2         4Y 0H
+     A            COST@          9Y 2O  8 69DSPATR(HI)
+     A                                      EDTWRD('    ,   .  ')
+     A            SAVCST        11Y 2H
+     A            CT1@          11Y 2H
+     A            SAVCT1        11Y 2H
+     A            CT2@          11Y 2H
+     A            SAVCT2        11Y 2H
+     A            UC1@          11Y 2H
+     A            UC2@          11Y 3H
+     A            PRD@          18A  O  8 21DSPATR(HI)
+     A            QT1@           5Y 0O  8 58DSPATR(HI)
+     A                                      EDTWRD('     ')
+     A            SER@          17A  O  8 40DSPATR(HI)
+     A          R CTL03                     SFLCTL(SFL03)
+     A*%%TS  SD  20041004  212025  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(0099)
+     A                                      SFLPAG(0009)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            RRN            2S 0H      SFLRCDNBR
+     A                                  3  2'รฮ็ีไภโ'
+     A                                  3 10' '
+     A            CMP#           2A  O  3 19DSPATR(HI)
+     A            CMPTNM        25A  O  3 22DSPATR(HI)
+     A                                  3 50'าไยภ้๘๏ูกึๅฮ'
+     A            IDT#           6Y 0O  3 71DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  4  2'๏ะฃภ้๘'
+     A            DCD@          10A  O  4 11DSPATR(HI)
+     A            DCDTNM        20A  O  4 22DSPATR(HI)
+     A                                  4 43'Desc.'
+     A            DES#          30A  O  4 49DSPATR(HI)
+     A                                  6  2'Rc Sq S Mv <- WH -><--- Prod.Code -
+     A                                      --->    Frame        <-Quantity->  -
+     A                                       Total   '
+     A                                  7  2'No No T Cd Frm  To                -
+     A                                                No.           #1   #2    -
+     A                                        Cost    '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A          R MSGSFL
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CLRL(3)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN03
+     A*%%TS  SD  20041004  212025  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      CSRLOC(LIN        POS)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(08)
+     A                                      CF01(01 'End Of Voucher')
+     A                                      CF02(02 'Search')
+     A                                      CF04(04 'Search')
+     A                                      CF12(12 'Cancel')
+     A  21                                  ALARM
+     A            RRN#           2Y 0B 18  2DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            SEQ#           2Y 0B 18  5DSPATR(UL)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            STS#           1A  B 18  8DSPATR(UL)
+     A                                      VALUES('A' 'I')
+     A  63                                  DSPATR(RI)
+     A  63                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            MOV#           2A  B 18 10DSPATR(UL)
+     A  64                                  DSPATR(RI)
+     A  41                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            FWH#           3A  B 18 13DSPATR(UL)
+     A  65                                  DSPATR(RI)
+     A  42                                  DSPATR(PC)
+     A  25                                  DSPATR(PR)
+     A                                      DSPATR(CS)
+     A            TWH#           3A  B 18 17DSPATR(UL)
+     A  66                                  DSPATR(RI)
+     A  66                                  DSPATR(PC)
+     A  26                                  DSPATR(PR)
+     A                                      DSPATR(CS)
+     A            QT1#           5Y 0B 18 58DSPATR(UL)
+     A  69                                  DSPATR(RI)
+     A  69                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      EDTWRD('     ')
+     A            QT2#           4Y 0B 18 64DSPATR(UL)
+     A  70                                  DSPATR(RI)
+     A  70                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      EDTWRD('    ')
+     A            COST#         10Y 2B 18 69DSPATR(UL)
+     A  71                                  DSPATR(RI)
+     A  71                                  DSPATR(PC)
+     A N29                                  DSPATR(PR)
+     A                                      DSPATR(CS)
+     A                                      EDTWRD('     ,   .  ')
+     A            CT1#          11Y 2B 19  2DSPATR(ND)
+     A                                      DSPATR(PR)
+     A            CT2#           9Y 2B 19 17DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                 19 34'To -'
+     A N27                                  DSPATR(ND)
+     A            SER2#         10A  B 19 39DSPATR(UL)
+     A N72                                  DSPATR(RI)
+     A N72                                  DSPATR(PC)
+     A N27                                  DSPATR(PR)
+     A N27                                  DSPATR(ND)
+     A                                      COLOR(TRQ)
+     A                                 19 51'Unit Cost-Qty1'
+     A            UC1#           9Y 2B 19 70DSPATR(UL)
+     A  73                                  DSPATR(RI)
+     A  73                                  DSPATR(PC)
+     A N28                                  DSPATR(PR)
+     A                                      DSPATR(CS)
+     A                                      EDTWRD('    ,   .  ')
+     A            UC2#           7Y 3H
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22 49'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 54'Search Code'
+     A                                 23 48'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 54'Return To Edit Input'
+     A                                 22 12'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'End Of Voucher'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            LIN            3S 0H
+     A            POS            3S 0H
+     A                                 23 12'F4 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Search Name'
+     A            MAT#1         18   B 18 21
+     A  67                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  67                                  DSPATR(PC)
+     A            SER1#         17   B 18 40
+     A  68                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  68                                  DSPATR(PC)
+     A          R SCRN04
+     A*%%TS  SD  20060606  191808  IASACC      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(05)
+     A                                      CF01(01 'UPDATE')
+     A                                      CF04(04 'UPDATE')
+     A*                                     CF12(12 'CANCEL')
+     A  21                                  ALARM
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9' F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 15'Accept And Continue To Process'
+     A                                 23  9'F12 -'
+     A                                      DSPATR(ND)
+     A                                 23 15'Return To Edit Inputs'
+     A                                      DSPATR(ND)
+     A            CFM            1A  I 23  2
+     A                                 22 51'F4 -'
+     A                                      DSPATR(HI)
+     A                                 22 56'Cancel'
+     A                                 22 63'This'
+     A                                 22 68'Process'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A          R SCRNCL
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  1 29'AA'
+     A                                      DSPATR(ND)
+     A          R SFLSER                    SFL
+     A*%%TS  SD  20040629  182204  SUPHOT      REL-V5R1M0  5722-WDS
+     A            OPT#           1A  I 13  2
+     A            RRNSER         2Y 0H
+     A            SER@1         20   O 13  4DSPATR(HI)
+     A            SERTNM        14A  O 13 25
+     A          R CTLSER                    SFLCTL(SFLSER)
+     A*%%TS  SD  20041206  170110  SUPHOT      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0020)
+     A                                      SFLPAG(0020)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A            CMP#           2A  O  3 19DSPATR(HI)
+     A            CMPTNM        25A  O  3 22DSPATR(HI)
+     A                                  3  2'ฮืไึ รฮ็ีไภโ '
+     A                                  3 50'๏ปู๋ย/ฤ้'
+     A            PERD#          4Y 0O  3 72DSPATR(HI)
+     A                                      EDTWRD('  /  ')
+     A                                  5  2'๏ูกึๅฮ'
+     A            DCD@          10A  O  5 11DSPATR(HI)
+     A            DCDTNM        20A  O  5 22DSPATR(HI)
+     A                                  4 50'๏ูกึๅฮ๏ะฃภ้๘'
+     A            DNO#           6Y 0O  4 71DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                  8 14'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 20'าไยภ้๘ (DDMMYY)'
+     A            IDT#           6Y 0O  8 40EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 10 20'๑ูยฬ๙ๅฬฮฟฬยผ� Frame'
+     A            ENG#          20A  O 10 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ENGNAM        20A  O 10 61DSPATR(HI)
+     A                                 11  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 12  2'Opt'
+     A                                      DSPATR(RI)
+     A                                 12  6'ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                 12 17'  ฎ๋๘ู Frame  '
+     A                                      DSPATR(RI)
+     A                                 12 57'  ฎ๋๘ู Frame  '
+     A                                      DSPATR(RI)
+     A                                 12 41'Opt'
+     A                                      DSPATR(RI)
+     A                                 12 45'ฮืไึ'
+     A                                      DSPATR(RI)
+     A                                  4  2'ฮืไึ ึๅฃๅ'
+     A            BRN#           2   O  4 19DSPATR(HI)
+     A            BRNTNM        25   O  4 22DSPATR(HI)
+     A*
+     A          R SFLWHS                    SFL
+     A            OPT#           1A  I 14  2
+     A            RRNWHS         2Y 0H
+     A            WHS@           3A  O 14  4DSPATR(HI)
+     A            WHSNAM        30A  O 14  8
+     A          R CTLWHS                    SFLCTL(SFLWHS)
+     A*%%TS  SD  20041206  170110  SUPHOT      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A            CMP#           2A  O  3 19DSPATR(HI)
+     A            CMPTNM        25A  O  3 22DSPATR(HI)
+     A                                  3  2'ฮืไึ รฮ็ีไภโ '
+     A                                  3 50'๏ปู๋ย/ฤ้'
+     A            PERD#          4Y 0O  3 72DSPATR(HI)
+     A                                      EDTWRD('  /  ')
+     A                                  5  2'๏ูกึๅฮ'
+     A            DCD@          10A  O  5 11DSPATR(HI)
+     A            DCDTNM        20A  O  5 22DSPATR(HI)
+     A                                  4 50'๏ูกึๅฮ๏ะฃภ้๘'
+     A            DNO#           6Y 0O  4 71DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                  8 14'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 20'าไยภ้๘ (DDMMYY)'
+     A            IDT#           6Y 0O  8 40EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 10 20'๑ูยฬ๙ๅฬฮฟฬยผ� Frame'
+     A            ENG#          20A  O 10 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ENGNAM        20A  O 10 61DSPATR(HI)
+     A                                 11 20'ซๅกึๅฃๅ W/h From'
+     A            FWH#           3A  O 11 40DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12  1'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                 13  1'Sel'
+     A                                      DSPATR(RI)
+     A                                 13  6'Code'
+     A                                      DSPATR(RI)
+     A                                 13 18'Description'
+     A                                      DSPATR(RI)
+     A                                 13 41'Sel'
+     A                                      DSPATR(RI)
+     A                                 13 46'Code'
+     A                                      DSPATR(RI)
+     A                                 13 58'Description'
+     A                                      DSPATR(RI)
+     A                                  4  2'ฮืไึ ึๅฃๅ'
+     A            BRN#           2   O  4 19DSPATR(HI)
+     A            BRNTNM        25   O  4 22DSPATR(HI)
+     A*
+     A          R SFLTWH                    SFL
+     A            OPT#           1A  I 15  2
+     A            RRNTWH         2Y 0H
+     A            TWH@           3A  O 15  4DSPATR(HI)
+     A            TWHNAM        30A  O 15  8
+     A          R CTLTWH                    SFLCTL(SFLTWH)
+     A                                      SFLLIN(0002)
+     A                                      SFLSIZ(0016)
+     A                                      SFLPAG(0016)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A            CMP#           2A  O  3 19DSPATR(HI)
+     A            CMPTNM        25A  O  3 22DSPATR(HI)
+     A                                  3  2'ฮืไึ รฮ็ีไภโ '
+     A                                  3 50'๏ปู๋ย/ฤ้'
+     A            PERD#          4Y 0O  3 72DSPATR(HI)
+     A                                      EDTWRD('  /  ')
+     A                                  4  2'๏ูกึๅฮ'
+     A            DCD@          10A  O  4 11DSPATR(HI)
+     A            DCDTNM        20A  O  4 22DSPATR(HI)
+     A                                  4 50'๏ูกึๅฮ๏ะฃภ้๘'
+     A            DNO#           6Y 0O  4 71DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                  8 14'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 20'าไยภ้๘ (DDMMYY)'
+     A            IDT#           6Y 0O  8 40EDTWRD('  /  /  ')
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 10 20'๑ูยฬ๙ๅฬฮฟฬยผ� Frame'
+     A            ENG#          20   O 10 40
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ENGNAM        20   O 10 61DSPATR(HI)
+     A                                 11 20'ซๅกึๅฃๅ W/h From'
+     A            FWH#           3A  O 11 40
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 20'๓ฤฬไฉึๅฃๅ W/h To'
+     A            TWH#           3A  O 12 40
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13  1'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                 14  1'Sel'
+     A                                      DSPATR(RI)
+     A                                 14  6'Code'
+     A                                      DSPATR(RI)
+     A                                 14 18'Description'
+     A                                      DSPATR(RI)
+     A                                 14 41'Sel'
+     A                                      DSPATR(RI)
+     A                                 14 46'Code'
+     A                                      DSPATR(RI)
+     A                                 14 58'Description'
+     A                                      DSPATR(RI)
+     A          R HLPSFL
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*NO)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'PgDn -'
+     A                                      DSPATR(HI)
+     A                                 22 17'ฮๅฬกๅฮืย๙ๅฟไป๓ฤ'
+     A                                 22 40'PgUp -'
+     A                                      DSPATR(HI)
+     A                                 22 47'ฮๅฬกๅฮก๘ูยืย๙ๅย้๙'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 10'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ฬก๏ะ็กกๅฮฮไรฃ๙ูหํะ'
+     A          R SFLBRN                    SFL
+     A            OPT#           1A  I 12  2
+     A            RRNBRN         2Y 0H
+     A            BRN@           2A  O 12  6DSPATR(HI)
+     A            BRNNAM        30A  O 12 10
+     A          R CTLBRN                    SFLCTL(SFLBRN)
+     A*%%TS  SD  20041204  170234  SUPHOT      REL-V5R3M0  5722-WDS
+     A  *DS4                                SFLLIN(0002)
+     A                                      SFLSIZ(0018)
+     A                                      SFLPAG(0018)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF12(12 'Cancel')
+     A                                      ROLLUP(26 'PgDn')
+     A                                      ROLLDOWN(27 'PgUp')
+     A                                  2  2' '
+     A                                  8 21'Enter'
+     A                                      DSPATR(HI)
+     A                                  8 28'ฮืไึ รฮ็ีไภโ'
+     A            CMP#           2A  O  8 51DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            CMPTNM        25   O  8 54DSPATR(HI)
+     A                                  9 28'ฮืไึ ึๅฃๅ'
+     A            BRN#           2   O  9 51
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            BRNTNM        25   O  9 54DSPATR(HI)
+     A                                 10  1'__________________________________-
+     A                                      ___________________________________-
+     A                                      __________'
+     A                                 11  1'Sel'
+     A                                      DSPATR(RI)
+     A                                 11 16'Description'
+     A                                      DSPATR(RI)
+     A                                 11 41'Sel'
+     A                                      DSPATR(RI)
+     A                                 11 56'Description'
+     A                                      DSPATR(RI)
+     A                                 11  5'Code'
+     A                                      DSPATR(RI)
+     A                                 11 45'Code'
+     A                                      DSPATR(RI)
+     A          R SCRN05
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CLRL(3)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continute To Process'
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

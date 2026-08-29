@@ -1,0 +1,28 @@
+     H            Y                                                       TEST5
+     FPAYITY  UP  E           K        DISK
+     FPAYMAS  IF  E           K        DISK
+     I*           DS
+     I*                                       1   60TRNDTE
+     I*                                       1   20TRNYY
+     I*                                       3   40TRNMM
+     I*                                       5   60TRNDD
+     I*
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C           KMAS      KLIST
+     C                     KFLD           KCMPM   2
+     C                     KFLD           KDIVM   1
+     C                     KFLD           KEPN    60
+     C                     MOVEL*BLANKS   KCMPM
+     C                     MOVELITYCMP    KCMPM
+     C                     MOVEL*BLANKS   KDIVM
+     C                     MOVELITYDIV    KDIVM
+     C                     Z-ADD*ZEROS    KEPN
+     C                     Z-ADDITYEPN    KEPN
+     C                     CLEARRPMAS
+     C           KMAS      CHAINRPMAS                5151
+     C           *IN51     IFEQ '0'                        <--+
+     C                     MOVELMASOOF    ITYOOF              |
+     C                     UPDATRPITY                         |
+     C                     END                             <--+

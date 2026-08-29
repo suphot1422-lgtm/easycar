@@ -1,0 +1,116 @@
+     H                                                                    TEST21
+     FBIKOM3  IP  E           K        DISK
+     FBIKPV1  UF  E           K        DISK                      A
+     IROM3        01
+     I                                              YAROM3L4
+     I                                              CMPOM3L3
+     I                                              DCDOM3L2
+     I                                              ORDOM3L1
+     I            DS
+     I                                        1   60SDTOM3
+     I                                        1   20YYY
+     I                                        3   40YMM
+     I                                        5   60YDD
+     I*
+     I            DS
+     I                                        1   60OM3SDT
+     I                                        1   20DYY
+     I                                        3   40DMM
+     I                                        5   60DDD
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           *INL1     IFEQ '1'
+     C                     Z-ADD*ZEROS    WRKTOT 112
+     C                     END
+     C*
+     C           YAROM3    IFEQ 04                         <----+
+     C           CMPOM3    ANDEQ'01'                            |
+     C           DCDOM3    ANDEQ'501'                           |
+     C           ORDOM3    COMP 10001                10  10     |
+     C   10      ORDOM3    COMP 50193                  1010     |
+     C           *IN10     IFEQ '1'                        <--+ |
+     C           QR1OM3    MULT UC1OM3    WRKAMT 112          | |
+     C           WRKAMT    MULT 1         WRKA17 112          | |
+     C           WRKTOT    ADD  WRKA17    WRKTOT              | |
+     C                     END                             <--+ |
+     C                     END                             <----+
+     CL1 10                EXSR SUBR01
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           SUBR01    BEGSR
+     C           KPV1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KVNO@   4
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRNO@  15
+     C                     KFLD           KSEQ@   30
+     C                     Z-ADDYAROM3    KYAR@
+     C                     MOVELCMPOM3    KCMP@
+     C                     MOVELVNOOM3    KVNO@
+     C                     MOVEL'602'     KDCD@
+     C                     MOVEL*BLANKS   KRNO@
+     C                     MOVELLCOM3     KRNO@
+     C                     Z-ADD1         KSEQ@
+     C                     SETOF                     51
+     C           KPV1      CHAINRPV1                 5151
+     C*
+     C                     Z-ADDYAROM3    YARPV1
+     C                     MOVELCMPOM3    CMPPV1
+     C                     MOVELVNOOM3    VNOPV1
+     C                     MOVEL'602'     RCDPV1
+     C                     MOVEL*BLANKS   RNOPV1
+     C                     MOVELLCOM3     RNOPV1
+     C                     Z-ADD1         RSQPV1
+     C                     MOVELSTSOM3    STSPV1
+     C                     MOVELBRNOM3    BRNPV1
+     C                     MOVELDEPOM3    DEPPV1
+     C                     Z-ADDSDTOM3    RDVPV1
+     C                     MOVELSEROM3    SERPV1
+     C                     MOVELREGOM3    REGPV1
+     C                     MOVELAREOM3    AREPV1
+     C                     MOVELSUBOM3    SUBPV1
+     C                     MOVELAMPOM3    AMPPV1
+     C                     MOVELVTPOM3    VTPPV1
+     C                     MOVEL'5'       AGPPV1
+     C                     MOVEL'1'       ASGPV1
+     C                     MOVEL'20'      ATPPV1
+     C                     MOVEL'110'     ARNPV1
+     C                     MOVEL'ฏ้๙ูฮฟ๒ื'TNMPV1
+     C                     MOVEL'P'       ORTPV1
+     C                     MOVELCPSOM3    CPSPV1
+     C                     Z-ADDSDTOM3    SDTPV1
+     C                     Z-ADDCRTOM3    CRTPV1
+     C                     MOVEL'C'       TTPPV1
+     C                     MOVEL'405'     RDCPV1
+     C                     Z-ADDORDOM3    RDNPV1
+     C                     Z-ADD2         RSEPV1
+     C                     Z-ADDRDTOM3    RDTPV1
+     C                     Z-ADDYYY       DYY
+     C           YMM       ADD  1         DMM
+     C           YDD       SUB  1         DDD
+     C                     Z-ADDOM3SDT    DDTPV1
+     C                     MOVEL'01'      SHPPV1
+     C                     MOVEL'00'      SBNPV1
+     C                     MOVELPRDOM3    PRDPV1
+     C                     MOVELCOLOM3    COLPV1
+     C                     MOVELCYTOM3    CYTPV1
+     C                     Z-ADDCYROM3    CYRPV1
+     C                     Z-ADDWRKTOT    AC1PV1
+     C                     Z-ADD*ZEROS    AC2PV1
+     C                     Z-ADDWRKTOT    AT1PV1
+     C                     Z-ADD*ZEROS    AT2PV1
+     C                     MOVEL'Y'       VATPV1
+     C                     MOVEL'1'       VTEPV1
+     C                     Z-ADD7         VPCPV1
+     C           WRKTOT    MULT 7         VAMPV1
+     C           VAMPV1    DIV  100       VAMPV1
+     C                     MOVEL*BLANKS   VDNPV1
+     C                     MOVEL'N'       VUPPV1
+     C                     MOVEL*BLANKS   VTMPV1
+     C                     MOVEL'REC'     ABBPV1
+     C                     MOVEL*BLANKS   VPRPV1
+     C   51                WRITERPV1
+     C                     ENDSR

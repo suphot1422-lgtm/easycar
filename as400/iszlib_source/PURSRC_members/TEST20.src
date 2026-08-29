@@ -1,0 +1,14 @@
+     H                                                                    TEST20
+     FBIKPV196UP  E           K        DISK
+     C*
+     C           BRNPV1    IFEQ '01'
+     C           DEPPV1    ANDEQ'01'
+     C           VPRPV1    ANDEQ1804
+     C           *IN99     IFEQ '0'
+     C                     Z-ADD040000    WRUNNO  60
+     C                     SETON                     99
+     C                     END
+     C                     ADD  1         WRUNNO
+     C                     Z-ADDWRUNNO    VDNPV1
+     C                     UPDATRPV1
+     C                     END

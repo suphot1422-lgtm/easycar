@@ -1,0 +1,158 @@
+     H DFTNAME(ICR115)
+     FBIKSHP01  IP   E           K DISK
+     FBIKSHP53  IF   E           K DISK
+     F                                     RENAME(RSHP:RSHP53)
+     F*IKSHP03IF  E           K        DISK
+     F*           RSHP                              KRENAMERSHP2
+     FBIKCDE03  IF   E           K DISK
+     FICR115P   O    E             PRINTER OFLIND(*IN81)
+     D*
+     D                UDS
+     D  NOW#                   1      1
+     D  SDATE#                 2      7  0
+     D  SELECT                 8      8
+     D SDS            SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  YMD                    1      6  0
+     D  YYY                    1      2  0
+     D  YMM                    3      4  0
+     D  YDD                    5      6  0
+     D                 DS
+     D  DMY                    1      6  0
+     D  DDD                    1      2  0
+     D  DMM                    3      4  0
+     D  DYY                    5      6  0
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C     KCDE          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KSHP          KLIST
+     C                   KFLD                    KSTT1             1
+     C                   KFLD                    KSDT1             6 0
+     C                   KFLD                    KFMT1             1
+     C                   KFLD                    KCDE1             3
+     C                   KFLD                    KFBN1             3
+     C                   KFLD                    KTBN1             3
+     C     KSHP1         KLIST
+     C                   KFLD                    KSTT1             1
+     C*
+     C*          *IN71     IFEQ '0'                        <--+
+     C*          NOW#      ANDEQ'N'                           |
+     C*                    MOVEL'N'       KSTT1               |             |
+     C*          KSHP1     CHAINRSHP2                5151     |             |
+     C* N51                Z-ADDSDTSHP    SDATE#              |
+     C*                    END                             <--+
+     C*          STTSHP    IFNE NOW#                       <--+
+     C*                    GOTO EXIT                          |
+     C*                    ENDIF                           <--+
+     C*          SDTSHP    IFNE SDATE#                     <--+
+     C*                    GOTO EXIT                          |
+     C*                    ENDIF                           <--+
+     C     SELECT        IFNE      *BLANKS
+     C                   MOVEL     CNOSHP        WRKCNO            1
+     C     SELECT        IFNE      WRKCNO
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   ENDIF
+     C  N71
+     COR 81'1'           IFEQ      '1'
+     C     NOW#          IFEQ      'N'
+     C*                    MOVEL'N'       KSTT1                 |           |
+     C*          KSHP1     CHAINRSHP2                5151       |           |
+     C*          *IN51     IFEQ '0'                        <--+ |           |
+     C                   Z-ADD     SDTSHP        YMD
+     C                   Z-ADD     YYY           DYY
+     C                   Z-ADD     YMM           DMM
+     C                   Z-ADD     YDD           DDD
+     C                   Z-ADD     DMY           SDATE
+     C                   Z-ADD     SDTSHP        SDATE#
+     C*                    ELSE                               | |
+     C*                    Z-ADD*ZEROS    SDATE               | |
+     C*                    Z-ADD*ZEROS    SDATE#              | |
+     C*                    END                             <--+ |           |
+     C                   END
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   SETON                                        71
+     C                   SETOFF                                       81
+     C                   END
+     C** Chain Document Code In BIKCDE File **
+     C                   MOVEL     *BLANKS       SHPENM
+     C                   MOVEL     *BLANKS       SHPTNM
+     C                   MOVEL     CNOSHP        SHPCNO
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVEL     CIDSHP        KCID
+     C                   MOVEL     CNOSHP        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     ENMCDE        SHPENM
+     C                   MOVEL     TNMCDE        SHPTNM
+     C                   ENDIF
+     C                   WRITE     DTL1
+     C                   SETON                                        4142
+     C*
+     C                   MOVEL     NOW#          KSTT1
+     C                   Z-ADD     SDATE#        KSDT1
+     C                   MOVE      '1'           KFMT1
+     C                   MOVEL     *BLANKS       KCDE1
+     C                   MOVEL     CNOSHP        KCDE1
+     C                   MOVEL     *BLANKS       KFBN1
+     C                   MOVEL     *BLANKS       KTBN1
+     C     KSHP          SETLL     RSHP53
+     C     START         TAG
+     C                   CLEAR                   RSHP53
+     C                   READ      RSHP53                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C     STTSHP        IFNE      NOW#
+     C                   GOTO      START
+     C                   ENDIF
+     C     SDTSHP        IFNE      SDATE#
+     C                   GOTO      START
+     C                   ENDIF
+     C     FMTSHP        IFNE      '1'
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C     CIDSHP        IFNE      KCDE1
+     C                   GOTO      EXIT
+     C                   ENDIF
+     C                   MOVEL     *BLANKS       SHPFBN
+     C                   MOVEL     *BLANKS       SHPTBN
+     C                   MOVEL     *BLANKS       SHPFNE
+     C                   MOVEL     *BLANKS       SHPTNE
+     C                   MOVEL     FBNSHP        SHPFBN
+     C                   MOVEL     TBNSHP        SHPTBN
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVEL     'WH'          KCID
+     C                   MOVEL     FBNSHP        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        SHPFNE
+     C                   ENDIF
+     C                   MOVEL     *BLANK        KCNO
+     C                   MOVEL     'WH'          KCID
+     C                   MOVEL     TBNSHP        KCNO
+     C     KCDE          CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        SHPTNE
+     C                   ENDIF
+     C                   Z-ADD     AMTSHP        SHPAMT
+     C                   WRITE     DTL2
+     C                   GOTO      START
+     C     EXIT          TAG
+     C   42              WRITE     HDG6
+     C                   SETOFF                                       42
+     CLR 41              WRITE     TOT1

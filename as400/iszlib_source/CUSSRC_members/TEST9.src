@@ -1,0 +1,8 @@
+     H                                                                    TEST9
+     FBIKAM5  UP  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           DCDAM5    IFEQ '176'
+     C                     DELETRAM5
+     C                     END

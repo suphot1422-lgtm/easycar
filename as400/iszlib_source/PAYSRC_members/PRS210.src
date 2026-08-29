@@ -1,0 +1,276 @@
+     H DFTNAME(PRS210)
+     F****************************************************************
+     F*       PROGRAM TITLE  -  MAINTAIN PAYROLL TABLE FIX&VARIABLE  *
+     F*       PROGRAM NAME   -  PRS210                               *
+     F*                                                              *
+     F*       FILE USED      -  PRK.TB1 : PAYROLL TABLE KEY IN FIX & *
+     F*                                   VARIABLE                   *
+     F*       WRITTEN BY     -  SURAPONG WAT.                        *
+     F*       COMPLETED DATE -  ../../..                             *
+     F****************************************************************
+     FPRS210FM  CF   E             WORKSTN
+     F                                     SFILE(SCRDA01:RRL)
+     FPRKTBL    UF A E           K DISK
+     D                 DS
+     D  DCVAR                  1      5
+     D  DCCD                   1      2
+     D  DCNO                   3      5
+     IRTBL
+     C***********
+     C*   MAIN  *
+     C***********
+     C     KTBL          KLIST
+     C                   KFLD                    KCD               2
+     C                   KFLD                    KNO               3
+     C                   KFLD                    KRUN              2 0
+     C                   EXSR      BEGSTP
+     C     RPGSTS        DOWNE     '   '
+     C                   EXSR      PRCSTP
+     C                   END
+     C     RPGSTS        IFEQ      '   '
+     C                   SETON                                        LR
+     C                   END
+     C***********
+     C*  BEGSTP *     BEGIN MAIN ROUTINE
+     C***********
+     C     BEGSTP        BEGSR
+     C                   EXSR      SFLTBL
+     C                   MOVEL     *BLANKS       CODE#
+     C                   Z-ADD     *ZEROS        RUNNO#
+     C                   MOVEL     *BLANKS       ENAM#
+     C                   MOVEL     *BLANKS       TNAM#
+     C                   MOVEL     *BLANKS       ABBV#
+     C                   MOVEL     'A'           STS#
+     C                   SETON                                        40
+     C                   MOVE      '001'         RPGSTS            3
+     C                   ENDSR
+     C***********
+     C*  PRCSTP *     PROCESS ROUTINE
+     C***********
+     C     PRCSTP        BEGSR
+     C     RPGSTS        IFEQ      '001'
+     C                   EXSR      R001
+     C                   END
+     C     RPGSTS        IFEQ      '002'
+     C                   EXSR      R002
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  R001   *     ROUTINE  001
+     C***********
+     C     R001          BEGSR
+     C                   EXFMT     SCRN01
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       63
+     C     RECNO#        COMP      *ZERO                                  46
+     C   46              Z-ADD     WREC          RECNO#
+     C     RECNO#        COMP      WREC                               61
+     C   61              SETON                                        21
+     C   KC              MOVE      '   '         RPGSTS
+     C  NKC
+     CANN21'1'           IFEQ      '1'
+     C     CODE#         COMP      *BLANK                                 46
+     C   46'1'           IFEQ      '1'
+     C                   EXSR      RTVSFL
+     C                   END
+     C  N46'1'           IFEQ      '1'
+     C                   EXSR      EDIT01
+     C                   END
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  R002   *     ROUTINE  002
+     C***********
+     C     R002          BEGSR
+     C                   EXFMT     SCRN02
+     C   KL'1'           IFEQ      '1'
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       63
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C  NKL'1'           IFEQ      '1'
+     C                   EXSR      PRCTBL
+     C                   EXSR      UPDSFL
+     C                   EXSR      UPDREC
+     C                   MOVEL     *BLANKS       CODE#
+     C                   Z-ADD     *ZEROS        RUNNO#
+     C                   MOVEL     *BLANKS       ENAM#
+     C                   MOVEL     *BLANKS       TNAM#
+     C                   MOVEL     *BLANKS       ABBV#
+     C                   MOVEL     'A'           STS#
+     C                   SETON                                        40
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       63
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C   21              MOVE      '    '        MSG#
+     C                   ENDSR
+     C***********
+     C*  SFLTBL *     SUBROUTINE  SUBFILE TABLE FIX & VARIABLE
+     C***********
+     C     SFLTBL        BEGSR
+     C                   SETON                                        83
+     C                   SETOFF                                       818288
+     C                   WRITE     SCRCT01
+     C                   SETOFF                                       83
+     C                   SETON                                        818288
+     C                   MOVEL     *BLANKS       KCD
+     C                   MOVEL     *BLANKS       KNO
+     C                   Z-ADD     *ZEROS        KRUN
+     C     KTBL          SETLL     RTBL
+     C                   Z-ADD     1             WCHK              7 0
+     C                   Z-ADD     *ZEROS        RRL               7 0
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RTBL                                   70
+     C  N70'1'           IFEQ      '1'
+     C                   MOVEL     CODE          DCCD
+     C                   MOVEL     CODENO        DCNO
+     C                   MOVEL     DCVAR         CODE@
+     C                   Z-ADD     RUNNO         RUNNO@
+     C                   MOVEL     ENMTBL        ENAM@
+     C                   MOVEL     TNMTBL        TNAM@
+     C                   MOVEL     ABBTBL        ABBV@
+     C                   MOVEL     STSTBL        STS@
+     C                   ADD       1             RRL
+     C                   Z-ADD     RRL           RECNO@
+     C                   WRITE     SCRDA01                                70
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C     RRL           IFEQ      *ZERO
+     C                   Z-ADD     *ZEROS        WCHK
+     C                   SETOFF                                       81
+     C                   END
+     C                   Z-ADD     1             SFREC#
+     C                   Z-ADD     RRL           WREC              7 0
+     C                   ADD       1             WREC
+     C                   Z-ADD     WREC          RECNO#
+     C                   WRITE     SCRCT01
+     C                   ENDSR
+     C***********
+     C*  RTVSFL *     SUBROUTINE  RETRIVE SUBFILE CODING NO.
+     C***********
+     C     RTVSFL        BEGSR
+     C     WCHK          IFNE      *ZERO
+     C     RECNO#        CHAIN     SCRDA01                            51
+     C   51'1'           IFEQ      '1'
+     C                   SETON                                        2161
+     C                   END
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     CODE@         DCVAR
+     C                   MOVEL     DCCD          KCD
+     C                   MOVEL     DCNO          KNO
+     C                   Z-ADD     RUNNO@        KRUN
+     C     KTBL          CHAIN     RTBL                               52
+     C  N52'1'           IFEQ      '1'
+     C                   MOVEL     CODE          DCCD
+     C                   MOVEL     CODENO        DCNO
+     C                   MOVEL     DCVAR         CODE#
+     C                   Z-ADD     RUNNO         RUNNO#
+     C                   MOVEL     ENMTBL        ENAM#
+     C                   MOVEL     TNMTBL        TNAM#
+     C                   MOVEL     ABBTBL        ABBV#
+     C                   MOVEL     STSTBL        STS#
+     C                   WRITE     SCRN01
+     C                   UPDATE    RTBL
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C                   END
+     C                   ELSE
+     C                   SETON                                        2161
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  EDIT01 *     SUBROUTINE  EDITE DATA ENTRY CODE FIX & VAR
+     C***********
+     C     EDIT01        BEGSR
+     C     TNAM#         COMP      *BLANK                                 46
+     C   46              SETON                                        2163
+     C   46              SETOFF                                       40
+     C  N46'1'           IFEQ      '1'
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  PRCTBL *     SUBROUTINE  PROCESS TABLE FIX & VAR
+     C***********
+     C     PRCTBL        BEGSR
+     C                   MOVEL     CODE#         DCVAR
+     C                   MOVEL     DCCD          KCD
+     C                   MOVEL     DCNO          KNO
+     C                   Z-ADD     RUNNO#        KRUN
+     C     KTBL          CHAIN     RTBL                               51
+     C                   MOVEL     STS#          STSTBL
+     C                   MOVEL     DCCD          CODE
+     C                   MOVEL     DCNO          CODENO
+     C                   Z-ADD     RUNNO#        RUNNO
+     C                   MOVEL     ENAM#         ENMTBL
+     C                   MOVEL     TNAM#         TNMTBL
+     C                   MOVEL     ABBV#         ABBTBL
+     C   51              WRITE     RTBL
+     C  N51              UPDATE    RTBL
+     C                   ENDSR
+     C***********
+     C*  UPDSFL *     SUBROUTINE  UPDATE SUBFILE.
+     C***********
+     C     UPDSFL        BEGSR
+     C     WCHK          IFEQ      *ZERO
+     C                   SETON                                        81
+     C                   Z-ADD     1             RRL
+     C                   MOVEL     CODE#         CODE@
+     C                   MOVEL     DCVAR         CODE@
+     C                   Z-ADD     RUNNO#        RUNNO@
+     C                   MOVEL     ENAM#         ENAM@
+     C                   MOVEL     TNAM#         TNAM@
+     C                   MOVEL     ABBV#         ABBV@
+     C                   MOVEL     STS#          STS@
+     C                   Z-ADD     RRL           RECNO@
+     C                   WRITE     SCRDA01                                70
+     C                   END
+     C     WCHK          IFNE      *ZERO
+     C     RECNO#        CHAIN     SCRDA01                            51
+     C                   Z-ADD     RECNO#        RRL
+     C                   MOVEL     CODE#         CODE@
+     C                   Z-ADD     RUNNO#        RUNNO@
+     C                   MOVEL     ENAM#         ENAM@
+     C                   MOVEL     TNAM#         TNAM@
+     C                   MOVEL     ABBV#         ABBV@
+     C                   MOVEL     STS#          STS@
+     C                   Z-ADD     RRL           RECNO@
+     C   51              WRITE     SCRDA01                                70
+     C  N51              UPDATE    SCRDA01
+     C                   END
+     C                   SETON                                        41
+     C                   Z-ADD     RECNO#        SFREC#
+     C                   Z-ADD     1             WCHK
+     C                   WRITE     SCRCT01
+     C                   ENDSR
+     C***********
+     C*  UPDREC *     SUBROUTINE  UPDATE RECORD IN ENTRY
+     C***********
+     C     UPDREC        BEGSR
+     C                   MOVEL     *BLANKS       KCD
+     C                   MOVEL     *BLANKS       KNO
+     C                   Z-ADD     *ZEROS        KRUN
+     C     KTBL          SETLL     RTBL
+     C                   Z-ADD     1             WCHK              7 0
+     C                   Z-ADD     *ZEROS        WREC              7 0
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RTBL                                   70
+     C  N70'1'           IFEQ      '1'
+     C                   ADD       1             WREC
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C     WREC          IFEQ      *ZERO
+     C                   Z-ADD     *ZEROS        WCHK
+     C                   END
+     C                   ADD       1             WREC
+     C                   Z-ADD     WREC          RECNO#
+     C                   ENDSR

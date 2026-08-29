@@ -1,0 +1,8 @@
+     H DFTNAME(MRP001)
+     FLCPSDHM5  UP   E           K DISK
+     C****************
+     C* Main Program *
+     C****************
+     C     CJSTAT        IFEQ      'I'
+     C                   DELETE    LCRSDH10
+     C                   END

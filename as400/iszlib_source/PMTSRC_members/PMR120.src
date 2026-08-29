@@ -1,0 +1,299 @@
+     H DFTNAME(PMR120)
+     FBIKPMT52  IP   E           K DISK
+     FBIKSTY51  IF   E           K DISK
+     FBIKCDE    IF   E           K DISK
+     FBIKMAS51  IF   E           K DISK
+     FBIKCM152  IF   E           K DISK
+     FBIKCM3    IF   E           K DISK
+     FBIKECI    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPMR120PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FPMR120PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D*
+     D                UDS
+     D  YAR#                   5      6
+     D  PERD#                  7     10
+     D  STATUS                11     11
+     D*
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  PERD@                  1      4  0
+     D  PER@1                  1      2  0
+     D  YAR@1                  3      4  0
+     D                 DS
+     D  CUSTOM                 1      7
+     D  K$VEN                  1      1
+     D  K$DOR                  2      7
+     D*
+     D  CNOPMT                 8     14
+     D  K$VEN1                 8      8
+     D  K$DOR1                 9     14
+     D*
+     D                 DS
+     D  YMD                    1      6  0
+     D  Y1                     1      2  0
+     D  M1                     3      4  0
+     D  D1                     5      6  0
+     D*
+     D  DMY                    7     12  0
+     D  DD                     7      8  0
+     D  MM                     9     10  0
+     D  YY                    11     12  0
+     D*
+     D  IDMY                  13     18  0
+     D  IDD                   13     14  0
+     D  IMM                   15     16  0
+     D  IYY                   17     18  0
+     D*
+     D  TDMY                  19     24  0
+     D  TDD2                  19     20  0
+     D  TMM2                  21     22  0
+     D  TYY2                  23     24  0
+     D                 DS
+     D  WPRE                   1      4
+     D  WPRE1                  1      3
+     D  WPRE2                  4      4
+     D*
+     D                 DS
+     D  DNO#1                  1     15
+     D  WDNO0                  1      3
+     D  WDNO1                  4      7
+     D  WDNO2                  8     13
+     I*
+     IRPMT          01
+     I                                          CMPPMT        L3
+     I                                          BRNPMT        L2
+     I                                          STSPMT        L1
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     KMAS59        KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KEPNPR            6 0
+     C     KECI          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             2
+     C                   KFLD                    KETY              1
+     C                   KFLD                    KEPN              6 0
+     C                   KFLD                    KCRD              3
+     C     KCM3          KLIST
+     C                   KFLD                    KCMP3             2
+     C                   KFLD                    KBRN3             2
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C     KCDE          KLIST
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KSTY          KLIST
+     C                   KFLD                    KSER             20
+     C     KMAS          KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KDIV@             2
+     C                   KFLD                    KETY@             1
+     C                   KFLD                    KEPN@             6 0
+     C     KCM1          KLIST
+     C                   KFLD                    KCUS              7
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        79
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C     BRNPMT        COMP      BRNSBN                             6262
+     C   62              SETON                                        79
+     C  N62              SETOFF                                       79
+     C                   ELSE
+     C                   SETOFF                                       79
+     C                   END
+     C                   END
+     C   79              GOTO      END10
+     C     *IN99         IFEQ      '0'
+     C                   MOVE      PERD#         PERD@
+     C                   MOVE      YAR#          YAR@
+     C                   MOVEL     '9'           PMTSTS            1
+     C                   SETON                                        99
+     C                   END
+     C     YARPMT        IFNE      YAR@1
+     C     PRDPMT        ORNE      PER@1
+     C                   GOTO      END10
+     C                   END
+     C     STATUS        IFNE      *BLANKS
+     C     STATUS        ANDNE     STSPMT
+     C                   GOTO      END10
+     C                   END
+     C***
+     C   L3
+     CORN46
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'CM'          KCID
+     C                   MOVEL     CMPPMT        KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        TNMCMP
+     C   U2
+     CANN51              MOVEL     ENMCDE        ENMCMP
+     C*                                                       |
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'BN'          KCID
+     C                   MOVEL     CMPPMT        WWCNO             4
+     C                   MOVE      BRNPMT        WWCNO
+     C                   MOVEL     WWCNO         KCNO
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        TNMBRN
+     C   U2
+     CANN51              MOVEL     ENMCDE        ENMBRN
+     C*                                                       |
+     C   U1              WRITE     THDR
+     C   U2              WRITE     EHDR
+     C*                                                       |
+     C                   SETOFF                                       818241
+     C                   SETON                                        46
+     C                   MOVEL     '9'           PMTSTS
+     C                   END
+     C***
+     C     STSPMT        IFNE      PMTSTS
+     C   U1
+     CAN 41              WRITE     TLINE
+     C   U2
+     CAN 41              WRITE     ELINE
+     C                   MOVEL     STSPMT        PMTSTS
+     C                   MOVE      '     '       KCNO
+     C                   MOVE      'RS'          KCID
+     C                   MOVEL     STSPMT        KCNO
+     C     STSPMT        IFEQ      ' '
+     C                   MOVEL     '0    '       KCNO
+     C                   END
+     C                   SETOFF                                       51
+     C     KCDE          CHAIN     RCDE                               51
+     C   U1
+     CANN51              MOVEL     TNMCDE        STSTNM
+     C   U2
+     CANN51              MOVEL     ENMCDE        STSENM
+     C                   ELSE
+     C                   MOVEL     *BLANKS       STSTNM
+     C                   MOVEL     *BLANKS       STSENM
+     C                   END
+     C                   Z-ADD     APNPMT        CINV#
+     C                   Z-ADD     APDPMT        YMD
+     C                   Z-ADD     Y1            YY
+     C                   Z-ADD     M1            MM
+     C                   Z-ADD     D1            DD
+     C                   Z-ADD     DMY           INVDMY
+     C*                    MOVELCNOPMT    CNO@
+     C                   MOVEL     CNOPMT        CTP#              1
+     C     CTP#          IFEQ      '1'
+     C                   MOVEL     CMPPMT        KCMP@
+     C                   MOVEL     BRNPMT        KDIV@
+     C                   MOVEL     CNOPMT        KETY@
+     C                   MOVE      CNOPMT        KEPN@
+     C                   SETOFF                                       51
+     C     KMAS          CHAIN     RPMAS                              51
+     C                   MOVEL     *BLANKS       CNOTNM
+     C                   MOVEL     *BLANKS       CNOENM
+     C                   MOVEL     *BLANKS       TELE#
+     C                   EXSR      DSPPRE
+     C                   MOVEL     *BLANKS       WPRE
+     C                   MOVEL     PRENM@        WPRE
+     C  N51PRENM@        CAT       FNMMAS:1      CNOTNM
+     C  N51CNOTNM        CAT       LNMMAS:1      CNOTNM
+     C  N51              MOVEL     CNOTNM        CNOENM
+     C  N51              MOVEL     PHNMAS        TELE#
+     C*                                                         |
+     C                   MOVEL     CMPPMT        KCMPM
+     C                   MOVEL     BRNPMT        KDIVM
+     C                   MOVEL     CNOPMT        KETY
+     C                   MOVE      CNOPMT        KEPN
+     C                   MOVEL     '001'         KCRD
+     C                   CLEAR                   RPECI
+     C     KECI          CHAIN     RPECI                              5151
+     C                   MOVEL     *BLANKS       IDCOD#           14
+     C  N51              MOVEL     CDNECI        IDCOD#
+     C                   END
+     C     CTP#          IFEQ      '2'
+     C                   MOVEL     *BLANKS       CNOTNM
+     C                   MOVEL     *BLANKS       TELE#
+     C                   MOVEL     *BLANKS       KCUS
+     C                   MOVEL     CNOPMT        KCUS
+     C     KCM1          CHAIN     RCM1                               5151
+     C  N51              MOVEL     TNMCM1        CNOTNM
+     C  N51              MOVEL     CNOTNM        CNOENM
+     C*                                                         |
+     C                   MOVEL     CMPPMT        KCMP3
+     C                   MOVEL     BRNPMT        KBRN3
+     C                   CLEAR                   RCM3
+     C     KCM3          CHAIN     RCM3                               5151
+     C                   MOVEL     *BLANKS       IDCOD#
+     C  N51              MOVEL     TIDCM3        IDCOD#
+     C                   END
+     C                   Z-ADD     ORDPMT        CORD#
+     C                   Z-ADD     ODTPMT        YMD
+     C                   Z-ADD     Y1            YY
+     C                   Z-ADD     M1            MM
+     C                   Z-ADD     D1            DD
+     C                   Z-ADD     DMY           SALDMY
+     C*
+     C                   MOVEL     ISDPMT        ICD#              7
+     C                   MOVEL     *BLANKS       ICDTNM
+     C                   MOVEL     *BLANKS       KCUS
+     C                   MOVEL     ISDPMT        KCUS
+     C     KCM1          CHAIN     RCM1                               5151
+     C  N51              MOVEL     TNMCM1        ICDTNM
+     C*
+     C                   MOVEL     SERPMT        SER@
+     C                   MOVEL     *BLANKS       STY@
+     C     SER@          IFNE      *BLANK
+     C                   MOVEL     SER@          KSER
+     C     KSTY          CHAIN     RSTY                               51
+     C  N51              MOVEL     SNOSTY        STY@
+     C                   END
+     C                   Z-ADD     IVSPMT        IVSAMT
+     C                   Z-ADD     INTPMT        INTAMT
+     C                   Z-ADD     IT3PMT        ITSAMT
+     C                   Z-ADD     BDTPMT        YMD
+     C                   Z-ADD     Y1            YY
+     C                   Z-ADD     M1            MM
+     C                   Z-ADD     D1            DD
+     C                   Z-ADD     DMY           BDTDTE
+     C                   Z-ADD     FDTPMT        YMD
+     C                   Z-ADD     Y1            YY
+     C                   Z-ADD     M1            MM
+     C                   Z-ADD     D1            DD
+     C                   Z-ADD     DMY           FDTDTE
+     C**
+     C   U1              WRITE     TDTL
+     C   U2              WRITE     EDTL
+     C                   SETON                                        41
+     C***
+     C     END10         TAG
+     C***
+     C*
+     CLR U1
+     CAN 41              WRITE     TEND
+     CLR U2
+     CAN 41              WRITE     EEND
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C     DSPPRE        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       PRENM@            4
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVEL     'PE'          KCID
+     C                   MOVEL     PREMAS        KCNO
+     C                   CLEAR                   RCDE
+     C     KCDE          CHAIN     RCDE                               5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMCDE        PRENM@
+     C                   ENDIF
+     C                   ENDSR

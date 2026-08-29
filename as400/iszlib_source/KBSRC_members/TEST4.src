@@ -1,0 +1,32 @@
+     H                                                                    TEST4
+     FBIKRT2  UP  E           K        DISK
+     FBIKRT604IF  E           K        DISK
+     I**
+     C           KRT6      KLIST
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KRDC    3
+     C                     KFLD           KRDN   30
+     C                     KFLD           KRDT    60
+     C                     KFLD           KRSQ    30
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARRT2    IFGE 17                         <----+
+     C           DCDRT2    ANDEQ'171'                           |
+     C           RDCRT2    IFGE '116'                      <--+ |
+     C           RDCRT2    ANDLE'122'                         | |
+     C                     MOVE CMPRT2    KCMP                | |
+     C                     MOVE BRNRT2    KBRN                | |
+     C                     MOVELRDCRT2    KRDC                | |
+     C                     MOVE *BLANKS   KRDN                | |
+     C                     MOVELRDNRT2    KRDN                | |
+     C                     Z-ADDRDTRT2    KRDT                | |
+     C                     Z-ADDRSQRT2    KRSQ                | |
+     C           KRT6      CHAINRRT6                 57       | |
+     C           *IN57     IFEQ '0'                        <+ | |
+     C                     MOVELNARRT6    NARRT2            | | |
+     C                     UPDATRRT2                        | | |
+     C                     END                             <+ | |
+     C                     END                             <--+ |
+     C                     END                             <----+

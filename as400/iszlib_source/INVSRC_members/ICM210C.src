@@ -1,0 +1,19 @@
+  ICM210C:  PGM       PARM(&STS &OBJNAME) /*  ICM210 CL   */
+            DCLF      FILE(ICM121S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            CHGVAR    VAR(&NOW#)  VALUE('Y')
+  BEGIN:    CHKOBJ    OBJ(ICM210) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICM210    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM210)
+            MONMSG    MSGID(CPF0000)
+  /* */
+  EXIT:     ENDPGM

@@ -1,0 +1,71 @@
+     A*  LINE PER PAGE 88, SIZE 193(15), LINE PER INCH 8, EOP 80
+     A                                      REF(PAYREF)
+     A          R PHDR
+     A                                      SKIPB(2)
+     A                                     1'System       - PRR120'
+     A                                    90'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   175'Page'
+     A                                   190PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USER          10   O    16
+     A                                    94'กๅฮฤฮไรฤฮ์ฉฮืไึ๐ลยก'
+     A                                   175'Proc.Date'
+     A            PDTE@          6  0O   186EDTWRD('  /  /  ')
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                   175'Time'
+     A                                   186TIME
+     A                                      SPACEA(1)
+     A                                     2'ฮืไึ'
+     A                                    90'ภ้๘ูฬํ๘'
+     A                                   186'Bank '
+     A                                   116'ฮืไึ๓ฤฮีบ้ฬ�'
+     A                                   129'๑ภฮำไศภ�'
+     A                                   162'TAX'
+     A                                      SPACEA(1)
+     A            UND          193A  O     1
+     A                                      SPACEA(1)
+     A          R PDET1
+     A*           TNM1@         30   O    44
+     A*           ADD1@         40   O    75
+     A*                                     SPACEA(1)
+     A*           TNM2@         30   O    44
+     A*           ADD2@         40   O    75
+     A*                                     SPACEA(1)
+     A            DEP@          11   O     1
+     A            ENM@          30   O    13
+     A            TNM3@         30   O    44
+     A            ADD3@         40   O    75
+     A                                      SPACEA(1)
+     A*           TNM4@         30   O    44
+     A*           ADD4@         40   O    75
+     A          R PDET2
+     A*           TNM1@         30   O    44
+     A*           ADD1@         40   O    75
+     A*           BTNM1@        30A  O   153
+     A*                                     SPACEA(1)
+     A*           TNM2@         30   O    44
+     A*           ADD2@         40   O    75
+     A*           BTNM2@        30A  O   153
+     A*                                     SPACEA(1)
+     A            DEP@          11A  O     1
+     A            ENM@          30   O    13
+     A            TNM3@         30   O    44
+     A            ADD3@         40   O    75
+     A            ZIP@          10A  O   116
+     A            PHN@          10A  O   127
+     A            TXN@          10A  O   138
+     A            BKC@           3A  O   149
+     A            BTNM3@        30A  O   153
+     A            BKN@          10   O   184
+     A                                      SPACEA(1)
+     A*           TNM4@         30   O    44
+     A*           ADD4@         40   O    75
+     A*           BTNM4@        30A  O   153
+     A          R PTOT
+     A                                      SPACEB(2)
+     A                                     1
+     A                                      '*** End Of Report'

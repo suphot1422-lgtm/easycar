@@ -1,0 +1,92 @@
+     H                                                                    TEST10
+     FBIKOT5  UP  E           K        DISK
+     FBIKOM5B IF  E           K        DISK
+     FBIKNB1B UF  E           K        DISK
+     E*
+     E                    NB1        12  6 0
+     E*
+     I            DS
+     I                                        1   60ODTOT5
+     I                                        1   20ODTY
+     I                                        3   40ODTM
+     I                                        5   60ODTD
+     I            DS
+     I                                        1  72 NB1
+     I                                        1   60N01NB1
+     I                                        7  120N02NB1
+     I                                       13  180N03NB1
+     I                                       19  240N04NB1
+     I                                       25  300N05NB1
+     I                                       31  360N06NB1
+     I                                       37  420N07NB1
+     I                                       43  480N08NB1
+     I                                       49  540N09NB1
+     I                                       55  600N10NB1
+     I                                       61  660N11NB1
+     I                                       67  720N12NB1
+     C**********
+     C*  KEY   * D e f i n e    K e y
+     C**********
+     C           KOM5      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    30
+     C           KNB1      KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KDCD@   3
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           SMNOT5    IFEQ 570320                     <-----+
+     C           BRNOT5    ANDEQ'00'                             |
+     C           APNOT5    ANDEQ*ZEROS                           |
+     C           APDOT5    ANDEQ*ZEROS                           |
+     C           APPOT5    ANDEQ'N'                              |
+     C                     SETOF                     51          |
+     C                     Z-ADDYAROT5    KYAR                   |
+     C                     MOVELCMPOT5    KCMP                   |
+     C                     MOVEL'01'      KBRN                   |
+     C                     MOVELDCDOT5    KDCD                   |
+     C                     Z-ADDORDOT5    KDNO                   |
+     C                     Z-ADDSEQOT5    KSEQ                   |
+     C           KOM5      CHAINROM5                 51          |
+     C           *IN51     IFEQ '1'                        <---+ |
+     C                     MOVEL'01'      BRNOT5               | |
+     C                     MOVEL*BLANKS   USROT5               | |
+     C                     MOVELORDOT5    USROT5               | |
+     C                     UPDATROT5                           | |
+     C                     ELSE                               *+ |
+     C           ORDOT5    IFNE OT5ORD                     <-+ | |
+     C                     Z-ADDORDOT5    OT5ORD  60         | | |
+     C                     EXSR ADDVOU                       | | |
+     C                     END                             <-+ | |
+     C                     MOVEL'01'      BRNOT5               | |
+     C                     MOVEL*BLANKS   USROT5               | |
+     C                     MOVELORDOT5    USROT5               | |
+     C                     MOVE PONO#     ORDOT5               | |
+     C                     UPDATROT5                           | |
+     C                     END                             <---+ |
+     C                     END                             <-----+
+     C**********
+     C* ADDVOU * Addition Voucher No.
+     C**********
+     C           ADDVOU    BEGSR
+     C                     Z-ADD*ZEROS    PONO#   60
+     C                     Z-ADDODTY      KYAR@
+     C                     MOVELCMPOT5    KCMP@
+     C                     MOVEL'01'      KBRN@
+     C                     MOVEL'102'     KDCD@
+     C                     SETOF                     52
+     C           KNB1      CHAINRNB1                 52
+     C           *IN52     IFEQ '0'                        <----+
+     C                     Z-ADDODTM      WI      20            |
+     C           NB1,WI    ADD  1         NB1,WI                |
+     C                     MOVE NB1,WI    PONO#                 |
+     C                     UPDATRNB1                            |
+     C                     END                             <----+
+     C                     ENDSR

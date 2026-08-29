@@ -1,0 +1,36 @@
+  GLR140C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(GLR140S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(2)
+            DCL       VAR(&DTEYY)   TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(GLR140)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLR140    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(GLR14001)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&SELECT = ' ') THEN(DO)
+                      OVRDBF   FILE(GSKBYY)  SHARE(*YES)
+                      OPNQRYF FILE((GSKBYY)) OPTION(*ALL) QRYSLT('YARBYY +
+                          *EQ ' || &DTEYY) KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR140
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKBYY)
+                      ENDDO
+            IF        COND(&SELECT *NE ' ') THEN(DO)
+                      OVRDBF   FILE(GSKBYY)  SHARE(*YES)
+                      OPNQRYF FILE((GSKBYY)) OPTION(*ALL) QRYSLT('YARBYY +
+                          *EQ ' || &DTEYY || ' *AND CMPBYY *EQ ' ||  +
+                          '"' || &SELECT || '"') KEYFLD(*FILE)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     GLR140
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKBYY)
+                      ENDDO
+  EXIT:     ENDPGM

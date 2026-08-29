@@ -1,0 +1,110 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR111'
+     A                                    48'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   102'Page'
+     A                                   117PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    45'Listing Daily Sales By Salesman'
+     A                                   102'Proc.Date'
+     A                                   113DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    51'For Month Of'
+     A            YAR#           4  0O    65EDTWRD('  /  ')
+     A                                   102'Time'
+     A                                   113TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPSM3    R        O    16
+     A            CMPTNM        40   O    20
+     A                                    65'Branch'
+     A            BRNSM3    R             73
+     A            BRNTNM        40   O    77
+     A                                      SPACEA(1)
+     A                                     1'<------- Salesman ------->'
+     A                                    30'Ship'
+     A*                                   38'Frame'
+     A                                    62'<--------- Prod. Code ---------->'
+     A                                      SPACEA(1)
+     A                                     1'Code'
+     A                                    13'Name'
+     A                                    30'Date'
+     A                                    40'Frame No.'
+     A*                                   50'Name'
+     A*                                   62'Cl Mat Color  Size'
+     A                                    62'   Code           '
+     A                                    85'Name'
+     A                                    97'Qty#1'
+     A                                   104'Qty#2'
+     A                                   111'Sales Amt.'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ----------------'
+     A                                      SPACEA(1)
+     A          R TDTL
+     A            DTLCDE         5A  O     1
+     A            DTLTNM        20A  O     7
+     A            SHPDTE         6  0O    28EDTWRD('  /  /  ')
+     A*           SERCDE         8   O    37
+     A            SERSM3        20A  O    37
+     A*           SERTNM        15A  O    58
+     A            PRD@          18   O    62
+     A            PRDTNM        14   O    81
+     A            QTY1           6  0O    96EDTWRD('   ,   -')
+     A            QTY2           4  0O   104EDTWRD(' ,   -')
+     A            AMT            9  2O   110EDTWRD('    ,   .  -')
+     A                                      SPACEA(1)
+     A          R TDTL1
+     A            SHPDTE         6  0O    28EDTWRD('  /  /  ')
+     A*           SERCDE         8   O    37
+     A            SERSM3        20A  O    37
+     A*           SERTNM        15A  O    58
+     A            PRD@          18   O    62
+     A            PRDTNM        14   O    81
+     A            QTY1           6  0O    96EDTWRD('   ,   -')
+     A            QTY2           4  0O   104EDTWRD(' ,   -')
+     A            AMT            9  2O   110EDTWRD('    ,   .  -')
+     A                                      SPACEA(1)
+     A          R TTOT
+     A                                      SPACEB(1)
+     A                                    69'-----------------------------------
+     A                                      ------------------'
+     A                                      SPACEA(001)
+     A                                    70'Total By Salesman'
+     A            DTLCDE         5   O    90
+     A            QTYTOT         6  0O    96EDTWRD('   ,   ')
+     A            GRATOT        11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                    69'==================================-
+     A                                      =================='
+     A                                      SPACEA(001)
+     A          R TTOT1
+     A                                    70'Total By Branch'
+     A            BRNCOD         2   O    90
+     A            QTYBRN         6  0O    96EDTWRD('   ,   ')
+     A            GRABRN        11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                    69'==================================-
+     A                                      =================='
+     A                                      SPACEA(001)
+     A          R TTOT2
+     A                                    70'Total By Company'
+     A            QTYCMP         6  0O    96EDTWRD('   ,   ')
+     A            GRACMP        11  2O   107EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A                                    69'==================================-
+     A                                      =================='
+     A                                      SPACEA(001)
+     A          R TEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

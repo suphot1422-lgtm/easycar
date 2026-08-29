@@ -1,0 +1,165 @@
+  RPR310C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(RPR310S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&OPTION)  VALUE('1')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+            CHGVAR    VAR(&SELECT)  VALUE('N')
+  BEGIN:    CHKOBJ    OBJ(RPR310)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('RPR310   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(RPR31001)
+            CHGDTAARA DTAARA(*LDA (1  2))   VALUE(&BRN#)
+            CHGDTAARA DTAARA(*LDA (3  8))   VALUE(&DMY#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+             CHGVAR   VAR(&IN61) VALUE('0')
+            IF        (&DMY# *EQ ' ')  DO
+             CHGVAR   VAR(&IN61) VALUE('1')
+             GOTO     CMDLBL(PROCESS)
+            ENDDO
+            CLRPFM    (BIKRM3)
+            CALL      (RPP310)
+            IF        COND(&REPORT = '1') THEN(CHGJOB SWS(10000000))
+            IF        COND(&REPORT = '2') THEN(CHGJOB SWS(01000000))
+            IF        COND(&REPORT = '3') THEN(CHGJOB SWS(11000000))
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      MONMSG    MSGID(CPF0000)
+ /*---------------------------------------------------------------------------*/
+            IF        COND((&OPTION = '1') ) THEN(DO)
+            IF        COND((&SELECT = 'N') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR310
+  CLOSE:    CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+ /*  */
+            IF        COND((&SELECT = 'Y') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR311
+  CLOSE1:   CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+                      ENDDO
+ /*---------------------------------------------------------------------------*/
+            IF        COND((&OPTION = '2') ) THEN(DO)
+            IF        COND((&SELECT = 'N') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR312
+  CLOSE2:   CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+ /*  */
+            IF        COND((&SELECT = 'Y') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR311
+  CLOSE3:   CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+                      ENDDO
+ /*---------------------------------------------------------------------------*/
+            IF        COND((&OPTION = '3') ) THEN(DO)
+            IF        COND((&SELECT = 'N') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR313
+  CLOSE4:   CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+ /*  */
+            IF        COND((&SELECT = 'Y') ) THEN(DO)
+            OVRDBF    FILE(BIKRM301) TOFILE(BIKRM301) SHARE(*YES)
+            OVRDBF    FILE(BIKCDE)   TOFILE(BIKCDE)   SHARE(*YES)
+            OVRDBF    FILE(BIKCM1)   TOFILE(BIKCM1)   SHARE(*YES)
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*INP) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+             OPNQRYF    FILE((BIKRM301)) OPTION(*ALL) QRYSLT('CMPRM3 +
+                          *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNRM3 *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+            ENDDO
+            CALL      RPR311
+  CLOSE5:   CLOF      OPNID(BIKRM301)
+            DLTOVR    FILE(BIKRM301 BIKCM1 BIKCDE)
+                      ENDDO
+                      ENDDO
+ /*---------------------------------------------------------------------------*/
+  EXIT:     ENDPGM

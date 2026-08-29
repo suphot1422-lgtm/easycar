@@ -1,0 +1,77 @@
+     H                                                                    TEST
+     FBIKIM1B IP  E           K        DISK
+     FBIKSTY  IF  E           K        DISK
+     FBIKOM3  O   E           K        DISK                      A
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KSTY      KLIST
+     C                     KFLD           KSER   20
+     C*
+     C           *IN55     IFEQ '0'                        <--+
+     C                     Z-ADD060000    WDNO    60          |
+     C                     SETON                     55       |
+     C                     END                             <--+
+     C*
+     C           SERIM1    IFNE *BLANK                     <--+
+     C                     MOVELSERIM1    SEROM3              |
+     C                     MOVEL*BLANKS   KSER                |
+     C                     MOVELSEROM3    KSER                |
+     C           KSTY      CHAINRSTY                 5151     |
+     C  N51                MOVELSNOSTY    STYOM3              |
+     C                     END                             <--+
+     C*
+     C                     ADD  1         WDNO
+     C                     MOVEL'A'       STSOM3
+     C                     Z-ADD08        YAROM3
+     C                     MOVEL'99'      CMPOM3
+     C                     MOVEL'00'      BRNOM3
+     C                     MOVEL'501'     DCDOM3
+     C                     Z-ADDWDNO      ORDOM3
+     C                     Z-ADD1         SEQOM3
+     C                     Z-ADD080630    ODTOM3
+     C                     MOVEL'01'      DEPOM3
+     C                     MOVEL'30001'   VNOOM3
+     C                     MOVEL*BLANKS   REGOM3
+     C                     MOVEL*BLANKS   AREOM3
+     C                     MOVEL*BLANKS   SUBOM3
+     C                     MOVEL*BLANKS   AMPOM3
+     C                     MOVEL*BLANKS   VTPOM3
+     C                     MOVEL*BLANKS   CPSOM3
+     C                     MOVEL*BLANKS   PPOOM3
+     C                     Z-ADD30        CRTOM3
+     C                     MOVEL*BLANKS   ROROM3
+     C                     MOVELSERIM1    SEROM3
+     C                     MOVEL*BLANKS   CNOOM3
+     C                     MOVEL'P'       PRCOM3
+     C                     MOVELITNIM1    PRDOM3
+     C                     MOVELCOLIM1    COLOM3
+     C*                    MOVEL          STYOM3
+     C                     Z-ADD080630    SDTOM3
+     C                     MOVEL'99'      STOOM3
+     C                     MOVEL'00'      SBNOM3
+     C                     MOVELWDNO      LCOM3
+     C                     Z-ADDQT1IM1    QO1OM3
+     C                     Z-ADDQT2IM1    QO2OM3
+     C                     Z-ADDQT1IM1    QR1OM3
+     C                     Z-ADDQT2IM1    QR2OM3
+     C                     MOVEL'BHT'     CYTOM3
+     C                     Z-ADD1         CYROM3
+     C                     Z-ADDCT1IM1    UC1OM3
+     C                     Z-ADDCT2IM1    UC2OM3
+     C                     MOVEL'W00'     TWHOM3
+     C                     MOVEL*BLANKS   NTEOM3
+     C                     MOVEL*BLANKS   DS1OM3
+     C                     MOVEL*BLANKS   DS2OM3
+     C                     MOVEL*BLANKS   DS3OM3
+     C                     MOVEL*BLANKS   APPOM3
+     C                     MOVEL'P'       ORTOM3
+     C                     MOVEL*BLANKS   REJOM3
+     C                     MOVEL'Y'       PRTOM3
+     C                     MOVEL*BLANKS   FREOM3
+     C                     MOVEL*BLANKS   APROM3
+     C                     MOVEL*BLANKS   INVOM3
+     C                     MOVEL*BLANKS   RECOM3
+     C                     Z-ADD*ZEROS    RDTOM3
+     C                     MOVEL'SUPHOT  'USROM3
+     C                     WRITEROM3

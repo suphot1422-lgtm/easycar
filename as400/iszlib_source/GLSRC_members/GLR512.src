@@ -1,0 +1,2377 @@
+     H DFTNAME(GLR512)
+     F*****************************************************************
+     F*       Program Name   -  GLR512                                *
+     F*       Modify  By     -  S. Chansawangvong                     *
+     F*****************************************************************
+     FBIKAS159  IP   E           K DISK
+     FBIKAS1    IF   E           K DISK
+     F                                     RENAME(RAS1:RAS11)
+     FGSKORG51  IF   E           K DISK
+     FGSKAC152  IF   E           K DISK
+     FBIKAS2    IF   E           K DISK
+     FBIKAS222  IF   E           K DISK
+     F                                     RENAME(RAS2:RAS222)
+     FBIKAS228  IF   E           K DISK
+     F*IKAS205IF  E           K        DISK
+     F                                     RENAME(RAS2:RAS205)
+     FBIKCDE03  IF   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     FGSKDTE51  IF   E           K DISK
+     F                                     RENAME(RDTE:RDTE51)
+     FGLR512PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FGLR512PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D*
+     D** DATA STRUATURE
+     D                UDS
+     D  FDMY#                  1      6  0
+     D  ASSET                  7      8
+     D  SDTE#                 11     16  0
+     D  EDTE#                 17     22  0
+     D  FVND#                 23     27
+     D  TVND#                 28     32
+     D  TYPE#                 34     34
+     D  ASTCD                 35     38
+     D  ASTFN                 39     42  0
+     D  ASTTN                 43     46  0
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  ACCODE                 1     10
+     D  AGPAS2                 1      1
+     D  LINE                   2      2
+     D  ASGAS2                 3      3
+     D  LINE1                  4      4
+     D  ATPAS2                 5      6
+     D  LINE2                  7      7
+     D  ARNAS2                 8     10
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D*
+     D  YMD1                   7     12  0
+     D  YY1                    7      8  0
+     D  MM1                    9     10  0
+     D  DD1                   11     12  0
+     D*
+     D  YMD2                  13     18  0
+     D  YY2                   13     14  0
+     D  MM2                   15     16  0
+     D  DD2                   17     18  0
+     D                 DS
+     D  TBYMD                  1      6  0
+     D  TBYM                   1      4  0
+     D  TBYY                   1      2  0
+     D  TBMM                   3      4  0
+     D  TBDD                   5      6  0
+     D                 DS
+     D  BFYMD                  1      6  0
+     D  BFYM                   1      4  0
+     D  BFYY                   1      2  0
+     D  BFMM                   3      4  0
+     D  BFDD                   5      6  0
+     D                 DS
+     D  BLYMD                  1      6  0
+     D  BLYM                   1      4  0
+     D  BLYY                   1      2  0
+     D  BLMM                   3      4  0
+     D  BLDD                   5      6  0
+     D                 DS
+     D  NYRYMD                 1      6  0
+     D  NYRYM                  1      4  0
+     D  NYRYY                  1      2  0
+     D  NYRMM                  3      4  0
+     D  NYRDD                  5      6  0
+     D                 DS
+     D  STDAS1                 1      6  0
+     D  STDYM                  1      4  0
+     D  STDY                   1      2  0
+     D  STDM                   3      4  0
+     D  STDD                   5      6  0
+     D                 DS
+     D  ENDAS1                 1      6  0
+     D  ENDYM                  1      4  0
+     D  ENDY                   1      2  0
+     D  ENDM                   3      4  0
+     D  ENDD                   5      6  0
+     D                 DS
+     D  AS1                    1    132  2
+     D                                     DIM(12)
+     D  A01AS1                 1     11  2
+     D  A02AS1                12     22  2
+     D  A03AS1                23     33  2
+     D  A04AS1                34     44  2
+     D  A05AS1                45     55  2
+     D  A06AS1                56     66  2
+     D  A07AS1                67     77  2
+     D  A08AS1                78     88  2
+     D  A09AS1                89     99  2
+     D  A10AS1               100    110  2
+     D  A11AS1               111    121  2
+     D  A12AS1               122    132  2
+     D                 DS
+     D  ASTSER                 1      8
+     D  ASTAS1                 1      4
+     D  SERAS1                 5      8  0
+     D                 DS
+     D  AS1SER                 1      9
+     D  ASTW1                  1      4
+     D  FLGW1                  5      5
+     D  SERW1                  6      9
+     D                 DS
+     D  WKRSQ                  1      3  0
+     D  WKRSQ1                 1      2  0
+     D  WKRSQ2                 3      3  0
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     I*
+     IRAS1          01
+     I                                          CMPAS1        L5
+     I                                          BRNAS1        L4
+     I                                          ASBAS1        L3
+     I                                          TYPAS1        L2
+     I                                          DEPAS1        L1
+     I*
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C     KAS1          KLIST
+     C                   KFLD                    KCMP1             2
+     C                   KFLD                    KBRN1             2
+     C                   KFLD                    KASB1             2
+     C                   KFLD                    KAST1             4
+     C                   KFLD                    KSER1             4 0
+     C                   KFLD                    KYPS1             3 0
+     C*
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C*
+     C     KCDE03        KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C*
+     C     KAC152        KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KAGP              1
+     C                   KFLD                    KASG              1
+     C                   KFLD                    KATP              2
+     C                   KFLD                    KARN              3
+     C*
+     C     KAS2          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KRCD              3
+     C                   KFLD                    KRNO             15
+     C                   KFLD                    KRSQ              3 0
+     C*
+     C     KAS222        KLIST
+     C                   KFLD                    KCMP2             2
+     C                   KFLD                    KRCD2             3
+     C                   KFLD                    KRNO2            15
+     C                   KFLD                    KPD12            50
+     C                   KFLD                    KRSQ2             3 0
+     C*
+     C     KAS205        KLIST
+     C                   KFLD                    KCMP3             2
+     C                   KFLD                    KRCD3             3
+     C                   KFLD                    KASB3             2
+     C                   KFLD                    KAST3             4
+     C                   KFLD                    KSER3             4 0
+     C*
+     C     KDTE51        KLIST
+     C                   KFLD                    KSED              1
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KYAR              2 0
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C     *IN99         IFEQ      '0'
+     C*                                                         |
+     C                   EXSR      GETCUR
+     C     KDTE          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KSED              1
+     C                   Z-ADD     WYAR          KYAR
+     C                   MOVEL     WCMP          KCMP
+     C                   MOVE      'S'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              Z-ADD     DTE(1)        BFYMD
+     C  N51              Z-ADD     DTE(1)        TBYMD
+     C*                    SUB  1         TBDD                  |
+     C*          TBDD      IFEQ 0                          <--+ |
+     C*                    SUB  1         TBMM                | |
+     C*          TBMM      IFEQ 0                          <+ | |
+     C*                    SUB  1         TBYY              | | |
+     C*                    Z-ADD12        TBMM              | | |
+     C*                    Z-ADD31        TBDD              | | |
+     C*                    ELSE                             | | |
+     C*                    Z-ADDNDM,TBMM  TBDD              | | |
+     C*                    END                             <+ | |
+     C*                    END                             <--+ |
+     C                   Z-ADD     WYAR          KYAR
+     C                   MOVEL     WCMP          KCMP
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              Z-ADD     DTE(12)       BLYMD
+     C                   SETON                                        99
+     C                   END
+     C*
+     C                   MOVEL     SDTE#         WDM               4 0
+     C                   MOVEL     WDM           DCDD
+     C                   MOVE      WDM           DCMM
+     C                   MOVE      SDTE#         DCYY
+     C     SDTAS1        COMP      DCYMD                              51  51
+     C* SUPHOT   RDVAS1    COMP DCYMD                51  51
+     C  N51              GOTO      TAGEND
+     C*
+     C                   SETOFF                                       515253
+     C                   MOVEL     EDTE#         WDM               4 0
+     C                   MOVEL     WDM           DCDD
+     C                   MOVE      WDM           DCMM
+     C                   MOVE      EDTE#         DCYY
+     C     SDTAS1        COMP      DCYMD                                5151
+     C*          RDVAS1    COMP DCYMD                  5151               ;Y/M/D
+     C  N51              GOTO      TAGEND
+     C*
+     C     ASSET         IFNE      *BLANKS
+     C     ASBAS1        ANDNE     ASSET
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     ASTCD         IFNE      *BLANKS
+     C     ASTAS1        ANDNE     ASTCD
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     ASTFN         IFNE      *ZEROS
+     C     SERAS1        ANDLT     ASTFN
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     ASTTN         IFNE      *ZEROS
+     C     SERAS1        ANDGT     ASTTN
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     FVND#         IFNE      *BLANKS
+     C     VNOAS1        ANDLT     FVND#
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     TVND#         IFNE      *BLANKS
+     C     VNOAS1        ANDGT     TVND#
+     C                   GOTO      TAGEND
+     C                   END
+     C*
+     C     TYPE#         IFNE      *BLANKS
+     C     TYPE#         IFEQ      '1'
+     C     TYPAS1        ANDNE     '100'
+     C                   GOTO      TAGEND
+     C                   END
+     C     TYPE#         IFEQ      '2'
+     C     TYPAS1        ANDNE     '101'
+     C                   GOTO      TAGEND
+     C                   END
+     C                   END
+     C*
+     C*
+     C                   MOVEL     FDMY#         WDM               4 0
+     C                   MOVEL     WDM           DCDD
+     C                   MOVE      WDM           DCMM
+     C                   MOVE      FDMY#         DCYY
+     C*
+     C                   MOVEL     CMPAS1        KCMP3
+     C                   MOVEL     '607'         KRCD3
+     C                   MOVEL     ASBAS1        KASB3
+     C                   MOVEL     ASTAS1        KAST3
+     C                   Z-ADD     SERAS1        KSER3
+     C     KAS205        CHAIN     RAS205                             51
+     C     *IN51         IFEQ      '0'
+     C                   MOVE      RSQAS2        AS2RSQ            1 0
+     C     AS2RSQ        IFEQ      *ZEROS
+     C*          RDVAS2    COMP DCYMD                  5959  | |
+     C*  59                GOTO TAGEND                       | |
+     C                   ELSE
+     C     RDVAS2        COMP      DCYMD                              59
+     C   59              GOTO      TAGEND
+     C                   END
+     C                   END
+     C*
+     C     BRNAS1        IFNE      WBRN
+     C     WBRN          IFNE      *BLANKS
+     C     BNREC         ANDNE     *ZEROS
+     C   U1              WRITE     TOT1
+     C   U1              WRITE     TOT2
+     C   U1              WRITE     TOT3
+     C   U1              WRITE     TOTA
+     C   U1              WRITE     TOTB
+     C   U1              WRITE     TOT4
+     C   U1              WRITE     TOT5
+     C   U1              WRITE     TOT6
+     C   U1              WRITE     TOT7
+     C   U2              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C   U2              WRITE     TOT31
+     C   U2              WRITE     TOTA1
+     C   U2              WRITE     TOTB1
+     C   U2              WRITE     TOT41
+     C   U2              WRITE     TOT51
+     C   U2              WRITE     TOT61
+     C   U2              WRITE     TOT71
+     C                   EXSR      SUBR10
+     C                   END
+     C                   MOVEL     BRNAS1        WBRN              2
+     C                   MOVE      '99'          WASET             2
+     C                   MOVE      '999'         WTYPE             3
+     C                   MOVE      '99'          WDEP              2
+     C                   MOVE      *BLANKS       WSER              8
+     C                   Z-ADD     *ZEROS        DPREC
+     C                   Z-ADD     *ZEROS        TO1CST
+     C                   Z-ADD     *ZEROS        T1WA01
+     C                   Z-ADD     *ZEROS        T1WA02
+     C                   Z-ADD     *ZEROS        T1WA03
+     C                   Z-ADD     *ZEROS        T1WA04
+     C                   Z-ADD     *ZEROS        T1WA05
+     C                   Z-ADD     *ZEROS        T1WA06
+     C                   Z-ADD     *ZEROS        T1WA07
+     C                   Z-ADD     *ZEROS        T1WA08
+     C                   Z-ADD     *ZEROS        T1WA09
+     C                   Z-ADD     *ZEROS        T1WA10
+     C                   Z-ADD     *ZEROS        T1WA11
+     C                   Z-ADD     *ZEROS        T1WA12
+     C                   Z-ADD     *ZEROS        T1WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        TYPREC
+     C                   Z-ADD     *ZEROS        TO5CST
+     C                   Z-ADD     *ZEROS        T5WA01
+     C                   Z-ADD     *ZEROS        T5WA02
+     C                   Z-ADD     *ZEROS        T5WA03
+     C                   Z-ADD     *ZEROS        T5WA04
+     C                   Z-ADD     *ZEROS        T5WA05
+     C                   Z-ADD     *ZEROS        T5WA06
+     C                   Z-ADD     *ZEROS        T5WA07
+     C                   Z-ADD     *ZEROS        T5WA08
+     C                   Z-ADD     *ZEROS        T5WA09
+     C                   Z-ADD     *ZEROS        T5WA10
+     C                   Z-ADD     *ZEROS        T5WA11
+     C                   Z-ADD     *ZEROS        T5WA12
+     C                   Z-ADD     *ZEROS        T5WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        ASTREC
+     C                   Z-ADD     *ZEROS        TO2CST
+     C                   Z-ADD     *ZEROS        T2WA01
+     C                   Z-ADD     *ZEROS        T2WA02
+     C                   Z-ADD     *ZEROS        T2WA03
+     C                   Z-ADD     *ZEROS        T2WA04
+     C                   Z-ADD     *ZEROS        T2WA05
+     C                   Z-ADD     *ZEROS        T2WA06
+     C                   Z-ADD     *ZEROS        T2WA07
+     C                   Z-ADD     *ZEROS        T2WA08
+     C                   Z-ADD     *ZEROS        T2WA09
+     C                   Z-ADD     *ZEROS        T2WA10
+     C                   Z-ADD     *ZEROS        T2WA11
+     C                   Z-ADD     *ZEROS        T2WA12
+     C                   Z-ADD     *ZEROS        T2WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        BNREC
+     C                   Z-ADD     *ZEROS        TO3CST
+     C                   Z-ADD     *ZEROS        T3WA01
+     C                   Z-ADD     *ZEROS        T3WA02
+     C                   Z-ADD     *ZEROS        T3WA03
+     C                   Z-ADD     *ZEROS        T3WA04
+     C                   Z-ADD     *ZEROS        T3WA05
+     C                   Z-ADD     *ZEROS        T3WA06
+     C                   Z-ADD     *ZEROS        T3WA07
+     C                   Z-ADD     *ZEROS        T3WA08
+     C                   Z-ADD     *ZEROS        T3WA09
+     C                   Z-ADD     *ZEROS        T3WA10
+     C                   Z-ADD     *ZEROS        T3WA11
+     C                   Z-ADD     *ZEROS        T3WA12
+     C                   Z-ADD     *ZEROS        T3WAMT
+     C                   END
+     C*
+     C     ASBAS1        IFEQ      WASET
+     C     ASTSER        IFNE      WSER
+     C                   MOVE      ASTSER        WSER
+     C                   SETON                                            90
+     C                   END
+     C                   ELSE
+     C     WASET         IFNE      '99'
+     C   U1              WRITE     TOT1
+     C   U1              WRITE     TOT2
+     C   U1              WRITE     TOT3
+     C   U1              WRITE     TOTA
+     C   U1              WRITE     TOTB
+     C   U1              WRITE     TOT4
+     C   U1              WRITE     TOT5
+     C   U2              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C   U2              WRITE     TOT31
+     C   U2              WRITE     TOTA1
+     C   U2              WRITE     TOTB1
+     C   U2              WRITE     TOT41
+     C   U2              WRITE     TOT51
+     C                   EXSR      SUBR10
+     C                   END
+     C                   SETON                                            90
+     C                   MOVE      ASTSER        WSER              8
+     C                   MOVE      ASBAS1        WASET             2
+     C                   MOVE      '999'         WTYPE             3
+     C     ASSET         IFNE      *BLANKS
+     C                   MOVE      '99'          WDEP              2
+     C                   END
+     C                   Z-ADD     *ZEROS        DPREC
+     C                   Z-ADD     *ZEROS        TO1CST
+     C                   Z-ADD     *ZEROS        T1WA01
+     C                   Z-ADD     *ZEROS        T1WA02
+     C                   Z-ADD     *ZEROS        T1WA03
+     C                   Z-ADD     *ZEROS        T1WA04
+     C                   Z-ADD     *ZEROS        T1WA05
+     C                   Z-ADD     *ZEROS        T1WA06
+     C                   Z-ADD     *ZEROS        T1WA07
+     C                   Z-ADD     *ZEROS        T1WA08
+     C                   Z-ADD     *ZEROS        T1WA09
+     C                   Z-ADD     *ZEROS        T1WA10
+     C                   Z-ADD     *ZEROS        T1WA11
+     C                   Z-ADD     *ZEROS        T1WA12
+     C                   Z-ADD     *ZEROS        T1WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        TYPREC
+     C                   Z-ADD     *ZEROS        TO5CST
+     C                   Z-ADD     *ZEROS        T5WA01
+     C                   Z-ADD     *ZEROS        T5WA02
+     C                   Z-ADD     *ZEROS        T5WA03
+     C                   Z-ADD     *ZEROS        T5WA04
+     C                   Z-ADD     *ZEROS        T5WA05
+     C                   Z-ADD     *ZEROS        T5WA06
+     C                   Z-ADD     *ZEROS        T5WA07
+     C                   Z-ADD     *ZEROS        T5WA08
+     C                   Z-ADD     *ZEROS        T5WA09
+     C                   Z-ADD     *ZEROS        T5WA10
+     C                   Z-ADD     *ZEROS        T5WA11
+     C                   Z-ADD     *ZEROS        T5WA12
+     C                   Z-ADD     *ZEROS        T5WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        ASTREC
+     C                   Z-ADD     *ZEROS        TO2CST
+     C                   Z-ADD     *ZEROS        T2WA01
+     C                   Z-ADD     *ZEROS        T2WA02
+     C                   Z-ADD     *ZEROS        T2WA03
+     C                   Z-ADD     *ZEROS        T2WA04
+     C                   Z-ADD     *ZEROS        T2WA05
+     C                   Z-ADD     *ZEROS        T2WA06
+     C                   Z-ADD     *ZEROS        T2WA07
+     C                   Z-ADD     *ZEROS        T2WA08
+     C                   Z-ADD     *ZEROS        T2WA09
+     C                   Z-ADD     *ZEROS        T2WA10
+     C                   Z-ADD     *ZEROS        T2WA11
+     C                   Z-ADD     *ZEROS        T2WA12
+     C                   Z-ADD     *ZEROS        T2WAMT
+     C                   END
+     C*
+     C     TYPAS1        IFNE      WTYPE
+     C     WTYPE         IFNE      '999'
+     C     TYPREC        ANDNE     *ZEROS
+     C   U1              WRITE     TOT1
+     C   U1              WRITE     TOT2
+     C   U1              WRITE     TOT3
+     C   U1              WRITE     TOTA
+     C   U1              WRITE     TOTB
+     C   U2              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C   U2              WRITE     TOT31
+     C   U2              WRITE     TOTA1
+     C   U2              WRITE     TOTB1
+     C     CURLIN        ADD       5             CURLIN
+     C                   END
+     C                   MOVEL     TYPAS1        WTYPE             3
+     C                   MOVEL     TYPAS1        CALTYP
+     C     ASSET         IFNE      *BLANKS
+     C                   MOVE      '99'          WDEP              2
+     C                   END
+     C                   Z-ADD     *ZEROS        DPREC
+     C                   Z-ADD     *ZEROS        TO1CST
+     C                   Z-ADD     *ZEROS        T1WA01
+     C                   Z-ADD     *ZEROS        T1WA02
+     C                   Z-ADD     *ZEROS        T1WA03
+     C                   Z-ADD     *ZEROS        T1WA04
+     C                   Z-ADD     *ZEROS        T1WA05
+     C                   Z-ADD     *ZEROS        T1WA06
+     C                   Z-ADD     *ZEROS        T1WA07
+     C                   Z-ADD     *ZEROS        T1WA08
+     C                   Z-ADD     *ZEROS        T1WA09
+     C                   Z-ADD     *ZEROS        T1WA10
+     C                   Z-ADD     *ZEROS        T1WA11
+     C                   Z-ADD     *ZEROS        T1WA12
+     C                   Z-ADD     *ZEROS        T1WAMT
+     C*                                                        |
+     C                   Z-ADD     *ZEROS        TYPREC
+     C                   Z-ADD     *ZEROS        TO5CST
+     C                   Z-ADD     *ZEROS        T5WA01
+     C                   Z-ADD     *ZEROS        T5WA02
+     C                   Z-ADD     *ZEROS        T5WA03
+     C                   Z-ADD     *ZEROS        T5WA04
+     C                   Z-ADD     *ZEROS        T5WA05
+     C                   Z-ADD     *ZEROS        T5WA06
+     C                   Z-ADD     *ZEROS        T5WA07
+     C                   Z-ADD     *ZEROS        T5WA08
+     C                   Z-ADD     *ZEROS        T5WA09
+     C                   Z-ADD     *ZEROS        T5WA10
+     C                   Z-ADD     *ZEROS        T5WA11
+     C                   Z-ADD     *ZEROS        T5WA12
+     C                   Z-ADD     *ZEROS        T5WAMT
+     C                   END
+     C     DEPAS1        IFNE      AS1DEP
+     C     WDEP          IFNE      '99'
+     C     DPREC         ANDNE     *ZEROS
+     C   U1              WRITE     TOT1
+     C   U1              WRITE     TOT2
+     C   U1              WRITE     TOT3
+     C   U2              WRITE     TOT11
+     C   U2              WRITE     TOT21
+     C   U2              WRITE     TOT31
+     C     CURLIN        ADD       3             CURLIN
+     C                   END
+     C                   MOVEL     DEPAS1        WDEP              2
+     C                   MOVEL     DEPAS1        AS1DEP            2
+     C                   Z-ADD     *ZEROS        DPREC
+     C                   Z-ADD     *ZEROS        TO1CST
+     C                   Z-ADD     *ZEROS        T1WA01
+     C                   Z-ADD     *ZEROS        T1WA02
+     C                   Z-ADD     *ZEROS        T1WA03
+     C                   Z-ADD     *ZEROS        T1WA04
+     C                   Z-ADD     *ZEROS        T1WA05
+     C                   Z-ADD     *ZEROS        T1WA06
+     C                   Z-ADD     *ZEROS        T1WA07
+     C                   Z-ADD     *ZEROS        T1WA08
+     C                   Z-ADD     *ZEROS        T1WA09
+     C                   Z-ADD     *ZEROS        T1WA10
+     C                   Z-ADD     *ZEROS        T1WA11
+     C                   Z-ADD     *ZEROS        T1WA12
+     C                   Z-ADD     *ZEROS        T1WAMT
+     C                   END
+     C*
+     C                   MOVEL     RDVAS1        AS1RDV            2 0
+     C     AS1RDV        IFLE      BFYY
+     C*          ENDYM     COMP BFYM                 52  52    |
+     C*  52      ENDYM     COMP BLYM                   5252    |
+     C     TBYY          COMP      STDY                               52  52
+     C   52TBYY          COMP      ENDY                                 5252
+     C   52
+     CANN90ENDAS1        IFEQ      999999
+     C                   SETOFF                                       52
+     C                   END
+     C*          ASTSER    IFEQ 'TSAC0009'
+     C*          TBYY      DSPLY
+     C*          STDY      DSPLY
+     C*          ENDY      DSPLY
+     C*                    END
+     C                   ELSE
+     C     STDYM         COMP      BFYM                               52  52
+     C   52STDYM         COMP      BLYM                                 5252
+     C   52
+     CANN90ENDAS1        IFEQ      999999
+     C                   SETOFF                                       52
+     C                   END
+     C                   END
+     C     BARAS1        IFEQ      AS1BAR
+     C                   SETOFF                                       52
+     C                   END
+     C  N52              GOTO      TAGEND
+     C*          ASTSER    IFEQ 'TSAC0009'
+     C*          '3'       DSPLY
+     C*          TBYY      DSPLY
+     C*          STDY      DSPLY
+     C*          ENDY      DSPLY
+     C*                    END
+     C     *IN52         IFEQ      '1'
+     C                   MOVEL     BARAS1        AS1BAR           20
+     C                   MOVEL     RDVAS1        AS1RDV            2 0
+     C     AS1RDV        IFLE      BFYY
+     C                   EXSR      CALTAT
+     C                   ELSE
+     C                   EXSR      CA@TAT
+     C                   END
+     C                   END
+     C*
+     C  N70
+     COR 81
+     COR 82              EXSR      SUBR10
+     C*
+     C     DEPAS1        IFNE      AS2DEP
+     C                   MOVEL     DEPAS1        AS2DEP            2
+     C                   MOVE      *BLANKS       WELOC
+     C                   MOVE      *BLANKS       WTLOC
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'DP'          KCID
+     C                   MOVEL     DEPAS1        KCNO
+     C     KCDE03        CHAIN     RCDE                               4242
+     C  N42              MOVEL     DEPAS1        WELOC
+     C  N42              MOVEL     DEPAS1        WTLOC
+     C* N42                MOVELENMCDE    WELOC               |
+     C* N42                MOVELTNMCDE    WTLOC               |
+     C                   ELSE
+     C                   MOVE      *BLANKS       WELOC
+     C                   MOVE      *BLANKS       WTLOC
+     C                   END
+     C*
+     C     ADTAS1        IFNE      *ZEROS
+     C                   ADD       1             ADTAS1
+     C                   Z-ADD     ADTAS1        YMD1
+     C     DD1           IFGT      NDM(MM1)
+     C     DD1           SUB       NDM(MM1)      DD1
+     C                   ADD       1             MM1
+     C                   END
+     C     MM1           IFGT      12
+     C                   ADD       1             YY1
+     C                   Z-ADD     01            MM1
+     C                   END
+     C                   Z-ADD     YMD1          ADTAS1
+     C                   MOVEL     ADTAS1        WYY               2 0
+     C                   MOVE      ADTAS1        WDD               2 0
+     C                   MOVEL     WDD           ADTAS1
+     C                   MOVE      WYY           ADTAS1
+     C                   Z-ADD     ADTAS1        PURDAY
+     C                   ELSE
+     C                   MOVEL     RDVAS1        WYY
+     C                   MOVE      RDVAS1        WDD
+     C                   MOVEL     WDD           RDVAS1
+     C                   MOVE      WYY           RDVAS1
+     C                   Z-ADD     RDVAS1        PURDAY
+     C                   END
+     C*
+     C                   MOVEL     SDTAS1        WYY
+     C                   MOVE      SDTAS1        WDD
+     C                   MOVEL     WDD           SDTAS1
+     C                   MOVE      WYY           SDTAS1
+     C*                    MOVELPD1AS1    AS1PD1
+     C*
+     C                   MOVE      ASTAS1        ASTW1
+     C                   MOVE      '-'           FLGW1
+     C                   MOVE      SERAS1        SERW1
+     C*
+     C                   EXSR      DUEDTE
+     C                   Z-ADD     WDAYS         AS1DAY
+     C*
+     C   U1              WRITE     DTL1
+     C   U1              WRITE     DTL2
+     C   U2              WRITE     DTL11
+     C   U2              WRITE     DTL21
+     C                   SETOFF                                           90
+     C                   Z-ADD     *ZEROS        WA01
+     C                   Z-ADD     *ZEROS        WA02
+     C                   Z-ADD     *ZEROS        WA03
+     C                   Z-ADD     *ZEROS        WA04
+     C                   Z-ADD     *ZEROS        WA05
+     C                   Z-ADD     *ZEROS        WA06
+     C                   Z-ADD     *ZEROS        WA07
+     C                   Z-ADD     *ZEROS        WA08
+     C                   Z-ADD     *ZEROS        WA09
+     C                   Z-ADD     *ZEROS        WA10
+     C                   Z-ADD     *ZEROS        WA11
+     C                   Z-ADD     *ZEROS        WA12
+     C                   Z-ADD     *ZEROS        TWAMT
+     C*
+     C     CURLIN        ADD       1             CURLIN
+     C     CURLIN        IFGE      60
+     C   U1              WRITE     TOT1
+     C   U2              WRITE     TOT11
+     C                   EXSR      SUBR10
+     C                   END
+     C*
+     C     TAGEND        TAG
+     C***
+     CLR   *IN72         IFEQ      '1'
+     CLR U1              WRITE     TOT1
+     CLR U1              WRITE     TOT2
+     CLR U1              WRITE     TOT3
+     CLR U2              WRITE     TOT11
+     CLR U2              WRITE     TOT21
+     CLR U2              WRITE     TOT31
+     CLR U1              WRITE     TOTA
+     CLR U1              WRITE     TOTB
+     CLR U2              WRITE     TOTA1
+     CLR U2              WRITE     TOTB1
+     CLR U1              WRITE     TOT4
+     CLR U1              WRITE     TOT5
+     CLR U2              WRITE     TOT41
+     CLR U2              WRITE     TOT51
+     CLR U1              WRITE     TOT6
+     CLR U1              WRITE     TOT7
+     CLR U2              WRITE     TOT61
+     CLR U2              WRITE     TOT71
+     CLR U1              WRITE     TOT8
+     CLR U1              WRITE     TOT9
+     CLR U2              WRITE     TOT81
+     CLR U2              WRITE     TOT91
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1
+     CLR                 END
+     C*
+     C************
+     C*  SUBR10  *         WRITE HEADING
+     C************
+     C     SUBR10        BEGSR
+     C                   MOVE      '-'           LINE
+     C                   MOVE      '-'           LINE1
+     C                   MOVE      '-'           LINE2
+     C*
+     C                   MOVEL     CMPAS1        KCMP
+     C                   MOVEL     BRNAS1        KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TNMORG        BRNTNM
+     C                   MOVEL     ENMORG        BRNENM
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPAS1        KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     *BLANKS       TNMORG
+     C                   MOVEL     *BLANKS       ENMORG
+     C                   ENDIF
+     C*** CHAIN ASSET TYPE IN BIKCDE FILE **
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      *BLANKS       KCID
+     C                   MOVE      ' '           KFMT
+     C                   MOVEL     ASBAS1        KCID
+     C                   MOVEL     *BLANKS       KCNO
+     C     KCDE03        CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     *BLANKS       TNMCDE
+     C                   MOVEL     *BLANKS       ENMCDE
+     C                   ENDIF
+     C*
+     C                   MOVE      CMPAS1        KCMP
+     C                   MOVE      BRNAS1        KDIV
+     C                   MOVE      RCDAS1        KRCD
+     C                   MOVE      RNOAS1        KRNO
+     C                   Z-ADD     RSQAS1        KRSQ
+     C     KAS2          CHAIN     RAS2                               51
+     C*** CHAIN ASSET TYPE IN BIKCDE FILE **
+     C                   MOVE      CMPAS2        KCMP
+     C                   MOVE      AGPAS2        KAGP
+     C                   MOVE      ASGAS2        KASG
+     C                   MOVE      ATPAS2        KATP
+     C                   MOVE      ARNAS2        KARN
+     C     KAC152        CHAIN     RAC1                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     *BLANKS       TNMAC1
+     C                   MOVEL     *BLANKS       ENMAC1
+     C                   ENDIF
+     C*
+     C     YARAS1        IFNE      *ZEROS
+     C     100           DIV       YARAS1        WPC
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        WPC
+     C                   END
+     C*
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDG1
+     C                   WRITE     HDG2
+     C                   WRITE     HDG3
+     C                   WRITE     HDG4
+     C                   WRITE     HDG5
+     C                   WRITE     HDG6
+     C                   WRITE     HDG7
+     C                   WRITE     HDG8
+     C                   WRITE     HDG9
+     C                   END
+     C*
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDG11
+     C                   WRITE     HDG21
+     C                   WRITE     HDG31
+     C                   WRITE     HDG41
+     C                   WRITE     HDG51
+     C                   WRITE     HDG61
+     C                   WRITE     HDG71
+     C                   WRITE     HDG81
+     C                   WRITE     HDG91
+     C                   END
+     C                   SETOFF                                       8182
+     C                   SETON                                        7072
+     C*
+     C                   Z-ADD     11            CURLIN            2 0
+     C                   MOVEL     *BLANKS       AS2DEP            2
+     C                   ENDSR
+     C***********
+     C* CALTAT  *       CALCULATE PERIOD AMOUNT
+     C***********
+     C     CALTAT        BEGSR
+     C                   Z-ADD     *ZEROS        NODAY             2 0
+     C                   Z-ADD     *ZEROS        NODAY#            2 0
+     C                   EXSR      NUMDAY
+     C                   Z-ADD     *ZEROS        WA01
+     C                   Z-ADD     *ZEROS        WA02
+     C                   Z-ADD     *ZEROS        WA03
+     C                   Z-ADD     *ZEROS        WA04
+     C                   Z-ADD     *ZEROS        WA05
+     C                   Z-ADD     *ZEROS        WA06
+     C                   Z-ADD     *ZEROS        WA07
+     C                   Z-ADD     *ZEROS        WA08
+     C                   Z-ADD     *ZEROS        WA09
+     C                   Z-ADD     *ZEROS        WA10
+     C                   Z-ADD     *ZEROS        WA11
+     C                   Z-ADD     *ZEROS        WA12
+     C                   Z-ADD     *ZEROS        TWAMT
+     C                   SETOFF                                       010203
+     C                   SETOFF                                       040506
+     C                   SETOFF                                       070809
+     C                   SETOFF                                       101112
+     C     BFMM          COMP      1                                    6161
+     C     BFMM          COMP      2                                    6262
+     C     BFMM          COMP      3                                    6363
+     C     BFMM          COMP      4                                    6464
+     C     BFMM          COMP      5                                    6565
+     C     BFMM          COMP      6                                    6666
+     C     BFMM          COMP      7                                    6767
+     C     BFMM          COMP      8                                    6868
+     C     BFMM          COMP      9                                    6969
+     C     BFMM          COMP      10                                   7373
+     C     BFMM          COMP      11                                   7474
+     C     BFMM          COMP      12                                   7575
+     C*
+     C*          NYRYY     IFGT TBYY                       <-----+
+     C*                    Z-ADD31        DCDD                   |
+     C*                    Z-ADD12        DCMM                   |
+     C*                    SUB  1         DCYY                   |
+     C*                    END                             <-----+
+     C*
+     C     ENDM          IFNE      99
+     C   61DCMM          COMP      1                                  01  01
+     C   62DCMM          COMP      2                                  02  02
+     C   63DCMM          COMP      3                                  03  03
+     C   64DCMM          COMP      4                                  04  04
+     C   65DCMM          COMP      5                                  05  05
+     C   66DCMM          COMP      6                                  06  06
+     C   67DCMM          COMP      7                                  07  07
+     C   68DCMM          COMP      8                                  08  08
+     C   69DCMM          COMP      9                                  09  09
+     C   73DCMM          COMP      10                                 10  10
+     C   74DCMM          COMP      11                                 11  11
+     C   75DCMM          COMP      12                                 12  12
+     C     *IN01         IFEQ      '1'
+     C     *IN02         IFEQ      '1'
+     C                   Z-ADD     AS1(1)        WA01
+     C                   ELSE
+     C     STDM          IFEQ      01
+     C     NDM(1)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      01
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      01
+     C     ENDM          ANDNE     01
+     C                   Z-ADD     NDM(1)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(1)        MULT      NODAY#        WA01@            13 2
+     C     WA01@         DIV       NODAY         WA01
+     C                   END
+     C                   END
+     C     *IN02         IFEQ      '1'
+     C     *IN03         IFEQ      '1'
+     C                   Z-ADD     AS1(2)        WA02
+     C                   ELSE
+     C     STDM          IFEQ      02
+     C     NDM(2)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      02
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      02
+     C     ENDM          ANDNE     02
+     C                   Z-ADD     NDM(2)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(2)        MULT      NODAY#        WA02@            13 2
+     C     WA02@         DIV       NODAY         WA02
+     C                   END
+     C                   END
+     C     *IN03         IFEQ      '1'
+     C     *IN04         IFEQ      '1'
+     C                   Z-ADD     AS1(3)        WA03
+     C                   ELSE
+     C     STDM          IFEQ      03
+     C     NDM(3)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      03
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      03
+     C     ENDM          ANDNE     03
+     C                   Z-ADD     NDM(3)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(3)        MULT      NODAY#        WA03@            13 2
+     C     WA03@         DIV       NODAY         WA03
+     C                   END
+     C                   END
+     C     *IN04         IFEQ      '1'
+     C     *IN05         IFEQ      '1'
+     C                   Z-ADD     AS1(4)        WA04
+     C                   ELSE
+     C     STDM          IFEQ      04
+     C     NDM(4)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      04
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      04
+     C     ENDM          ANDNE     04
+     C                   Z-ADD     NDM(4)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(4)        MULT      NODAY#        WA04@            13 2
+     C     WA04@         DIV       NODAY         WA04
+     C                   END
+     C                   END
+     C     *IN05         IFEQ      '1'
+     C     *IN06         IFEQ      '1'
+     C                   Z-ADD     AS1(5)        WA05
+     C                   ELSE
+     C     STDM          IFEQ      05
+     C     NDM(5)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      05
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      05
+     C     ENDM          ANDNE     05
+     C                   Z-ADD     NDM(5)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(5)        MULT      NODAY#        WA05@            13 2
+     C     WA05@         DIV       NODAY         WA05
+     C                   END
+     C                   END
+     C     *IN06         IFEQ      '1'
+     C     *IN07         IFEQ      '1'
+     C                   Z-ADD     AS1(6)        WA06
+     C                   ELSE
+     C     STDM          IFEQ      06
+     C     NDM(6)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      06
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      06
+     C     ENDM          ANDNE     06
+     C                   Z-ADD     NDM(6)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(6)        MULT      NODAY#        WA06@            13 2
+     C     WA06@         DIV       NODAY         WA06
+     C                   END
+     C                   END
+     C     *IN07         IFEQ      '1'
+     C     *IN08         IFEQ      '1'
+     C                   Z-ADD     AS1(7)        WA07
+     C                   ELSE
+     C     STDM          IFEQ      07
+     C     NDM(7)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      07
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      07
+     C     ENDM          ANDNE     07
+     C                   Z-ADD     NDM(7)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(7)        MULT      NODAY#        WA07@            13 2
+     C     WA07@         DIV       NODAY         WA07
+     C                   END
+     C                   END
+     C     *IN08         IFEQ      '1'
+     C     *IN09         IFEQ      '1'
+     C                   Z-ADD     AS1(8)        WA08
+     C                   ELSE
+     C     STDM          IFEQ      08
+     C     NDM(8)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      08
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      08
+     C     ENDM          ANDNE     08
+     C                   Z-ADD     NDM(8)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(8)        MULT      NODAY#        WA08@            13 2
+     C     WA08@         DIV       NODAY         WA08
+     C                   END
+     C                   END
+     C     *IN09         IFEQ      '1'
+     C     *IN10         IFEQ      '1'
+     C                   Z-ADD     AS1(9)        WA09
+     C                   ELSE
+     C     STDM          IFEQ      09
+     C     NDM(9)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      09
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      09
+     C     ENDM          ANDNE     09
+     C                   Z-ADD     NDM(9)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(9)        MULT      NODAY#        WA09@            13 2
+     C     WA09@         DIV       NODAY         WA09
+     C                   END
+     C                   END
+     C     *IN10         IFEQ      '1'
+     C     *IN11         IFEQ      '1'
+     C                   Z-ADD     AS1(10)       WA10
+     C                   ELSE
+     C     STDM          IFEQ      10
+     C     NDM(10)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      10
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      10
+     C     ENDM          ANDNE     10
+     C                   Z-ADD     NDM(10)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(10)       MULT      NODAY#        WA10@            13 2
+     C     WA10@         DIV       NODAY         WA10
+     C                   END
+     C                   END
+     C     *IN11         IFEQ      '1'
+     C     *IN12         IFEQ      '1'
+     C                   Z-ADD     AS1(11)       WA11
+     C                   ELSE
+     C     STDM          IFEQ      11
+     C     NDM(11)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      11
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      11
+     C     ENDM          ANDNE     11
+     C                   Z-ADD     NDM(11)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(11)       MULT      NODAY#        WA11@            13 2
+     C     WA11@         DIV       NODAY         WA11
+     C                   END
+     C                   END
+     C     *IN12         IFEQ      '1'
+     C     STDM          IFEQ      12
+     C     NDM(12)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      12
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      12
+     C     ENDM          ANDNE     12
+     C                   Z-ADD     NDM(12)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(12)       MULT      NODAY#        WA12@            13 2
+     C     WA12@         DIV       NODAY         WA12
+     C                   END
+     C     WA01          ADD       WA02          TWAMT
+     C                   ADD       WA03          TWAMT
+     C                   ADD       WA04          TWAMT
+     C                   ADD       WA05          TWAMT
+     C                   ADD       WA06          TWAMT
+     C                   ADD       WA07          TWAMT
+     C                   ADD       WA08          TWAMT
+     C                   ADD       WA09          TWAMT
+     C                   ADD       WA10          TWAMT
+     C                   ADD       WA11          TWAMT
+     C                   ADD       WA12          TWAMT
+     C                   END
+     C*
+     C                   ADD       1             DPREC
+     C                   ADD       CSTAS1        TO1CST
+     C                   ADD       WA01          T1WA01
+     C*          WA01      DSPLY
+     C                   ADD       WA02          T1WA02
+     C                   ADD       WA03          T1WA03
+     C                   ADD       WA04          T1WA04
+     C                   ADD       WA05          T1WA05
+     C                   ADD       WA06          T1WA06
+     C                   ADD       WA07          T1WA07
+     C                   ADD       WA08          T1WA08
+     C                   ADD       WA09          T1WA09
+     C                   ADD       WA10          T1WA10
+     C                   ADD       WA11          T1WA11
+     C                   ADD       WA12          T1WA12
+     C                   ADD       TWAMT         T1WAMT
+     C*
+     C                   ADD       1             TYPREC
+     C                   ADD       CSTAS1        TO5CST
+     C                   ADD       WA01          T5WA01
+     C                   ADD       WA02          T5WA02
+     C                   ADD       WA03          T5WA03
+     C                   ADD       WA04          T5WA04
+     C                   ADD       WA05          T5WA05
+     C                   ADD       WA06          T5WA06
+     C                   ADD       WA07          T5WA07
+     C                   ADD       WA08          T5WA08
+     C                   ADD       WA09          T5WA09
+     C                   ADD       WA10          T5WA10
+     C                   ADD       WA11          T5WA11
+     C                   ADD       WA12          T5WA12
+     C                   ADD       TWAMT         T5WAMT
+     C*
+     C                   ADD       1             ASTREC
+     C                   ADD       CSTAS1        TO2CST
+     C                   ADD       WA01          T2WA01
+     C                   ADD       WA02          T2WA02
+     C                   ADD       WA03          T2WA03
+     C                   ADD       WA04          T2WA04
+     C                   ADD       WA05          T2WA05
+     C                   ADD       WA06          T2WA06
+     C                   ADD       WA07          T2WA07
+     C                   ADD       WA08          T2WA08
+     C                   ADD       WA09          T2WA09
+     C                   ADD       WA10          T2WA10
+     C                   ADD       WA11          T2WA11
+     C                   ADD       WA12          T2WA12
+     C                   ADD       TWAMT         T2WAMT
+     C*
+     C                   ADD       1             BNREC
+     C                   ADD       CSTAS1        TO3CST
+     C                   ADD       WA01          T3WA01
+     C                   ADD       WA02          T3WA02
+     C                   ADD       WA03          T3WA03
+     C                   ADD       WA04          T3WA04
+     C                   ADD       WA05          T3WA05
+     C                   ADD       WA06          T3WA06
+     C                   ADD       WA07          T3WA07
+     C                   ADD       WA08          T3WA08
+     C                   ADD       WA09          T3WA09
+     C                   ADD       WA10          T3WA10
+     C                   ADD       WA11          T3WA11
+     C                   ADD       WA12          T3WA12
+     C                   ADD       TWAMT         T3WAMT
+     C*
+     C                   ADD       1             CMREC
+     C                   ADD       CSTAS1        TO4CST
+     C                   ADD       WA01          T4WA01
+     C                   ADD       WA02          T4WA02
+     C                   ADD       WA03          T4WA03
+     C                   ADD       WA04          T4WA04
+     C                   ADD       WA05          T4WA05
+     C                   ADD       WA06          T4WA06
+     C                   ADD       WA07          T4WA07
+     C                   ADD       WA08          T4WA08
+     C                   ADD       WA09          T4WA09
+     C                   ADD       WA10          T4WA10
+     C                   ADD       WA11          T4WA11
+     C                   ADD       WA12          T4WA12
+     C                   ADD       TWAMT         T4WAMT
+     C     NYRYY         IFGT      TBYY
+     C                   EXSR      CALNYR
+     C                   END
+     C                   ENDSR
+     C**********
+     C* NUMDAY * Calculate No. Of Day On Each Month
+     C**********
+     C     NUMDAY        BEGSR
+     C*
+     C                   MOVEL     FDMY#         WDM               4 0
+     C                   MOVEL     WDM           DCDD
+     C                   MOVE      WDM           DCMM
+     C                   MOVE      FDMY#         DCYY
+     C                   Z-ADD     DCYMD         NYRYMD            6 0
+     C     DCYMD         IFNE      *ZEROS
+     C                   MOVE      DCYY          YY                2 0
+     C     YY            DIV       4             REM               2 2    55
+     C   55              Z-ADD     29            NDM(02)
+     C  N55              Z-ADD     28            NDM(02)
+     C                   END
+     C                   ENDSR
+     C*************************************************************
+     C*          DUEDTE : CALCULATE DUE DATE                      *
+     C*-----------------------------------------------------------*
+     C     DUEDTE        BEGSR
+     C*
+     C     RCDAS1        IFNE      '607'
+     C                   SETOFF                                       57
+     C                   Z-ADD     RDVAS1        YMD1
+     C                   ELSE
+     C                   MOVE      *BLANKS       KRNO2
+     C                   MOVE      *BLANKS       KPD12
+     C                   Z-ADD     RSQAS1        WKRSQ
+     C                   Z-ADD     *ZEROS        WKRSQ2
+     C                   MOVEL     CMPAS1        KCMP2
+     C                   MOVEL     RCDAS1        KRCD2
+     C                   MOVEL     RNOAS1        KRNO2
+     C                   MOVEL     PD1AS1        KPD12
+     C                   Z-ADD     WKRSQ         KRSQ2
+     C                   SETOFF                                       57
+     C     KAS222        CHAIN     RAS222                             57
+     C     *IN57         IFEQ      '0'
+     C                   MOVEL     CMPAS2        KCMP3
+     C                   MOVEL     '603'         KRCD3
+     C                   MOVEL     ASBAS2        KASB3
+     C                   MOVEL     ASTAS2        KAST3
+     C                   Z-ADD     SERAS2        KSER3
+     C                   SETOFF                                       59
+     C     KAS205        CHAIN     RAS205                             59
+     C     *IN59         IFEQ      '0'
+     C                   Z-ADD     RDVAS2        YMD1
+     C                   END
+     C                   END
+     C                   END
+     C*
+     C     *IN57         IFEQ      '1'
+     C                   Z-ADD     RDVAS1        YMD1
+     C                   END
+     C*
+     C                   Z-ADD     EDTAS1        YMD2
+     C*
+     C                   Z-ADD     *ZEROS        WDAYS             5 0
+     C                   Z-ADD     *ZEROS        WMONT             3 0
+     C*
+     C     YY1           DIV       4             NOLEF             2 0
+     C                   MVR                     POS1              2 0
+     C     NDM(MM1)      SUB       DD1           WDAYS
+     C                   ADD       1             WDAYS
+     C     MM1           IFEQ      02
+     C     POS1          ANDEQ     *ZEROS
+     C                   ADD       1             WDAYS
+     C                   END
+     C*
+     C     YY1           DOWLE     YY2
+     C                   ADD       1             MM1
+     C                   ADD       1             WMONT
+     C     MM1           IFGT      12
+     C                   Z-ADD     1             MM1
+     C                   ADD       1             YY1
+     C                   END
+     C     YY1           IFEQ      YY2
+     C     MM1           ANDEQ     MM2
+     C                   ADD       DD2           WDAYS
+     C                   GOTO      TAGDUE
+     C                   ELSE
+     C     YY1           DIV       4             NOLEF             2 0
+     C                   MVR                     POS1              2 0
+     C                   ADD       NDM(MM1)      WDAYS
+     C     MM1           IFEQ      02
+     C     POS1          ANDEQ     *ZEROS
+     C                   ADD       1             WDAYS
+     C                   END
+     C                   END
+     C                   END
+     C     TAGDUE        TAG
+     C*          WDAYS     IFEQ 1825
+     C*          WDAYS     OREQ 1827
+     C*                    Z-ADD1826      WDAYS
+     C*                    END
+     C*          WDAYS     IFEQ 1094
+     C*          WDAYS     OREQ 1096
+     C*                    Z-ADD1095      WDAYS
+     C*                    END
+     C                   ENDSR
+     C**********
+     C* GETCUR * Get Current Date From System                     *
+     C**********
+     C     GETCUR        BEGSR
+     C                   Z-ADD     *ZEROS        WYAR              2 0
+     C                   MOVEL     *BLANKS       WCMP              2
+     C*
+     C                   MOVEL     FDMY#         WDM               4 0
+     C                   MOVEL     WDM           DCDD
+     C                   MOVE      WDM           DCMM
+     C                   MOVE      FDMY#         DCYY
+     C*
+     C                   MOVE      'E'           KSED
+     C                   MOVEL     CMPAS1        KCMP
+     C                   Z-ADD     *ZEROS        KYAR
+     C                   SETOFF                                       51
+     C     KDTE51        SETLL     RDTE51                             51
+     C     *IN51         IFEQ      '1'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     RHDDTE        TAG
+     C                   READ      RDTE51                                 70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     SEDDTE        IFNE      'E'
+     C                   GOTO      EHDDTE
+     C                   ENDIF
+     C     CMPDTE        IFNE      CMPAS1
+     C                   GOTO      RHDDTE
+     C                   ENDIF
+     C     DCYMD         COMP      DTE(1)                               2121
+     C  N21DCYMD         COMP      DTE(2)                               2121
+     C  N21DCYMD         COMP      DTE(3)                               2121
+     C  N21DCYMD         COMP      DTE(4)                               2121
+     C  N21DCYMD         COMP      DTE(5)                               2121
+     C  N21DCYMD         COMP      DTE(6)                               2121
+     C  N21DCYMD         COMP      DTE(7)                               2121
+     C  N21DCYMD         COMP      DTE(8)                               2121
+     C  N21DCYMD         COMP      DTE(9)                               2121
+     C  N21DCYMD         COMP      DTE(10)                              2121
+     C  N21DCYMD         COMP      DTE(11)                              2121
+     C  N21DCYMD         COMP      DTE(12)                              2121
+     C*
+     C     *IN21         IFEQ      '0'
+     C                   GOTO      RHDDTE
+     C                   ENDIF
+     C*
+     C                   Z-ADD     YARDTE        WYAR
+     C                   MOVEL     CMPDTE        WCMP
+     C*
+     C     EHDDTE        TAG
+     C                   ENDSR
+     C*                 +-----------------+
+     C*                 ฆ  Update Bikas1  ฆ
+     C*                 +-----------------+
+     C     CALNYR        BEGSR
+     C**
+     C                   EXSR      BEFAS1
+     C*
+     C                   MOVE      CMPAS1        KCMP1
+     C                   MOVE      BRNAS1        KBRN1
+     C                   MOVE      ASBAS1        KASB1
+     C                   MOVE      ASTAS1        KAST1
+     C                   Z-ADD     SERAS1        KSER1
+     C     YPSAS1        ADD       1             KYPS1
+     C     KAS1          CHAIN     RAS11                              51
+     C     *IN51         IFEQ      '0'
+     C     ENDAS1        ANDNE     999999
+     C                   Z-ADD     *ZEROS        NODAY             2 0
+     C                   Z-ADD     *ZEROS        NODAY#            2 0
+     C                   EXSR      NUMDAY
+     C     ENDM          IFNE      99
+     C     DCMM          COMP      1                                  01  01
+     C     DCMM          COMP      2                                  02  02
+     C     DCMM          COMP      3                                  03  03
+     C     DCMM          COMP      4                                  04  04
+     C     DCMM          COMP      5                                  05  05
+     C     DCMM          COMP      6                                  06  06
+     C     DCMM          COMP      7                                  07  07
+     C     DCMM          COMP      8                                  08  08
+     C     DCMM          COMP      9                                  09  09
+     C     DCMM          COMP      10                                 10  10
+     C     DCMM          COMP      11                                 11  11
+     C     DCMM          COMP      12                                 12  12
+     C     *IN01         IFEQ      '1'
+     C     *IN02         IFEQ      '1'
+     C                   Z-ADD     AS1(1)        WA01
+     C                   ELSE
+     C     STDM          IFEQ      01
+     C     NDM(1)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      01
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      01
+     C     ENDM          ANDNE     01
+     C                   Z-ADD     NDM(1)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(1)        MULT      NODAY#        WA01@
+     C     WA01@         DIV       NODAY         WA01
+     C*          ASTSER    IFEQ 'TSLE0019'
+     C*          AS1,1     DSPLY
+     C*          NODAY#    DSPLY
+     C*          NODAY     DSPLY
+     C*          WA01      DSPLY
+     C*                    END                                 N
+     C                   END
+     C                   END
+     C     *IN02         IFEQ      '1'
+     C     *IN03         IFEQ      '1'
+     C                   Z-ADD     AS1(2)        WA02
+     C                   ELSE
+     C     STDM          IFEQ      02
+     C     NDM(2)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      02
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      02
+     C     ENDM          ANDNE     02
+     C                   Z-ADD     NDM(2)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(2)        MULT      NODAY#        WA02@
+     C     WA02@         DIV       NODAY         WA02
+     C                   END
+     C                   END
+     C     *IN03         IFEQ      '1'
+     C     *IN04         IFEQ      '1'
+     C                   Z-ADD     AS1(3)        WA03
+     C                   ELSE
+     C     STDM          IFEQ      03
+     C     NDM(3)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      03
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      03
+     C     ENDM          ANDNE     03
+     C                   Z-ADD     NDM(3)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(3)        MULT      NODAY#        WA03@
+     C     WA03@         DIV       NODAY         WA03
+     C                   END
+     C                   END
+     C     *IN04         IFEQ      '1'
+     C     *IN05         IFEQ      '1'
+     C                   Z-ADD     AS1(4)        WA04
+     C                   ELSE
+     C     STDM          IFEQ      04
+     C     NDM(4)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      04
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      04
+     C     ENDM          ANDNE     04
+     C                   Z-ADD     NDM(4)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(4)        MULT      NODAY#        WA04@
+     C     WA04@         DIV       NODAY         WA04
+     C                   END
+     C                   END
+     C     *IN05         IFEQ      '1'
+     C     *IN06         IFEQ      '1'
+     C                   Z-ADD     AS1(5)        WA05
+     C                   ELSE
+     C     STDM          IFEQ      05
+     C     NDM(5)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      05
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      05
+     C     ENDM          ANDNE     05
+     C                   Z-ADD     NDM(5)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(5)        MULT      NODAY#        WA05@
+     C     WA05@         DIV       NODAY         WA05
+     C                   END
+     C                   END
+     C     *IN06         IFEQ      '1'
+     C     *IN07         IFEQ      '1'
+     C                   Z-ADD     AS1(6)        WA06
+     C                   ELSE
+     C     STDM          IFEQ      06
+     C     NDM(6)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      06
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      06
+     C     ENDM          ANDNE     06
+     C                   Z-ADD     NDM(6)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(6)        MULT      NODAY#        WA06@
+     C     WA06@         DIV       NODAY         WA06
+     C                   END
+     C                   END
+     C     *IN07         IFEQ      '1'
+     C     *IN08         IFEQ      '1'
+     C                   Z-ADD     AS1(7)        WA07
+     C                   ELSE
+     C     STDM          IFEQ      07
+     C     NDM(7)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      07
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      07
+     C     ENDM          ANDNE     07
+     C                   Z-ADD     NDM(7)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(7)        MULT      NODAY#        WA07@
+     C     WA07@         DIV       NODAY         WA07
+     C                   END
+     C                   END
+     C     *IN08         IFEQ      '1'
+     C     *IN09         IFEQ      '1'
+     C                   Z-ADD     AS1(8)        WA08
+     C                   ELSE
+     C     STDM          IFEQ      08
+     C     NDM(8)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      08
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      08
+     C     ENDM          ANDNE     08
+     C                   Z-ADD     NDM(8)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(8)        MULT      NODAY#        WA08@
+     C     WA08@         DIV       NODAY         WA08
+     C                   END
+     C                   END
+     C     *IN09         IFEQ      '1'
+     C     *IN10         IFEQ      '1'
+     C                   Z-ADD     AS1(9)        WA09
+     C                   ELSE
+     C     STDM          IFEQ      09
+     C     NDM(9)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      09
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      09
+     C     ENDM          ANDNE     09
+     C                   Z-ADD     NDM(9)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(9)        MULT      NODAY#        WA09@
+     C     WA09@         DIV       NODAY         WA09
+     C                   END
+     C                   END
+     C     *IN10         IFEQ      '1'
+     C     *IN11         IFEQ      '1'
+     C                   Z-ADD     AS1(10)       WA10
+     C                   ELSE
+     C     STDM          IFEQ      10
+     C     NDM(10)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      10
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      10
+     C     ENDM          ANDNE     10
+     C                   Z-ADD     NDM(10)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(10)       MULT      NODAY#        WA10@
+     C     WA10@         DIV       NODAY         WA10
+     C                   END
+     C                   END
+     C     *IN11         IFEQ      '1'
+     C     *IN12         IFEQ      '1'
+     C                   Z-ADD     AS1(11)       WA11
+     C                   ELSE
+     C     STDM          IFEQ      11
+     C     NDM(11)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      11
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      11
+     C     ENDM          ANDNE     11
+     C                   Z-ADD     NDM(11)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(11)       MULT      NODAY#        WA11@
+     C     WA11@         DIV       NODAY         WA11
+     C                   END
+     C                   END
+     C     *IN12         IFEQ      '1'
+     C     STDM          IFEQ      12
+     C     NDM(12)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      12
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      12
+     C     ENDM          ANDNE     12
+     C                   Z-ADD     NDM(12)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(12)       MULT      NODAY#        WA12@
+     C     WA12@         DIV       NODAY         WA12
+     C                   END
+     C   01              ADD       WA01          TWAMT
+     C   02              ADD       WA02          TWAMT
+     C   03              ADD       WA03          TWAMT
+     C   04              ADD       WA04          TWAMT
+     C   05              ADD       WA05          TWAMT
+     C   06              ADD       WA06          TWAMT
+     C   07              ADD       WA07          TWAMT
+     C   08              ADD       WA08          TWAMT
+     C   09              ADD       WA09          TWAMT
+     C   10              ADD       WA10          TWAMT
+     C   11              ADD       WA11          TWAMT
+     C   12              ADD       WA12          TWAMT
+     C*SUPHOT                                                    | |
+     C*  01                ADD  WA01      T1WA01                 | |
+     C*  02                ADD  WA02      T1WA02                 | |
+     C*  03                ADD  WA03      T1WA03                 | |
+     C*  04                ADD  WA04      T1WA04                 | |
+     C*  05                ADD  WA05      T1WA05                 | |
+     C*  06                ADD  WA06      T1WA06                 | |
+     C*  07                ADD  WA07      T1WA07                 | |
+     C*  08                ADD  WA08      T1WA08                 | |
+     C*  09                ADD  WA09      T1WA09                 | |
+     C*  10                ADD  WA10      T1WA10                 | |
+     C*  11                ADD  WA11      T1WA11                 | |
+     C*  12                ADD  WA12      T1WA12                 | |
+     C                   ADD       TWAMT         T1WAMT
+     C*                                                          | |
+     C   01              ADD       WA01          T5WA01
+     C   02              ADD       WA02          T5WA02
+     C   03              ADD       WA03          T5WA03
+     C   04              ADD       WA04          T5WA04
+     C   05              ADD       WA05          T5WA05
+     C   06              ADD       WA06          T5WA06
+     C   07              ADD       WA07          T5WA07
+     C   08              ADD       WA08          T5WA08
+     C   09              ADD       WA09          T5WA09
+     C   10              ADD       WA10          T5WA10
+     C   11              ADD       WA11          T5WA11
+     C   12              ADD       WA12          T5WA12
+     C                   ADD       TWAMT         T5WAMT
+     C*                                                          | |
+     C   01              ADD       WA01          T2WA01
+     C   02              ADD       WA02          T2WA02
+     C   03              ADD       WA03          T2WA03
+     C   04              ADD       WA04          T2WA04
+     C   05              ADD       WA05          T2WA05
+     C   06              ADD       WA06          T2WA06
+     C   07              ADD       WA07          T2WA07
+     C   08              ADD       WA08          T2WA08
+     C   09              ADD       WA09          T2WA09
+     C   10              ADD       WA10          T2WA10
+     C   11              ADD       WA11          T2WA11
+     C   12              ADD       WA12          T2WA12
+     C                   ADD       TWAMT         T2WAMT
+     C*                                                          | |
+     C   01              ADD       WA01          T3WA01
+     C   02              ADD       WA02          T3WA02
+     C   03              ADD       WA03          T3WA03
+     C   04              ADD       WA04          T3WA04
+     C   05              ADD       WA05          T3WA05
+     C   06              ADD       WA06          T3WA06
+     C   07              ADD       WA07          T3WA07
+     C   08              ADD       WA08          T3WA08
+     C   09              ADD       WA09          T3WA09
+     C   10              ADD       WA10          T3WA10
+     C   11              ADD       WA11          T3WA11
+     C   12              ADD       WA12          T3WA12
+     C                   ADD       TWAMT         T3WAMT
+     C*                                                          | |
+     C   01              ADD       WA01          T4WA01
+     C   02              ADD       WA02          T4WA02
+     C   03              ADD       WA03          T4WA03
+     C   04              ADD       WA04          T4WA04
+     C   05              ADD       WA05          T4WA05
+     C   06              ADD       WA06          T4WA06
+     C   07              ADD       WA07          T4WA07
+     C   08              ADD       WA08          T4WA08
+     C   09              ADD       WA09          T4WA09
+     C   10              ADD       WA10          T4WA10
+     C   11              ADD       WA11          T4WA11
+     C   12              ADD       WA12          T4WA12
+     C                   ADD       TWAMT         T4WAMT
+     C                   END
+     C*                                                            |
+     C                   EXSR      AFTAS1
+     C*                                                            |
+     C                   END
+     C                   ENDSR
+     C**********
+     C* BEFAS1 *
+     C**********
+     C     BEFAS1        BEGSR
+     C                   MOVEL     STSAS1        AS9STS            1
+     C                   MOVEL     CMPAS1        AS9CMP            2
+     C                   MOVEL     BRNAS1        AS9BRN            2
+     C                   MOVEL     DEPAS1        AS9DEP            2
+     C                   MOVEL     ASBAS1        AS9ASB            2
+     C                   MOVEL     ASTAS1        AS9AST            4
+     C                   Z-ADD     SERAS1        AS9SER            4 0
+     C                   Z-ADD     YPSAS1        AS9YPS            3 0
+     C                   Z-ADD     STDAS1        AS9STD            6 0
+     C                   Z-ADD     ENDAS1        AS9END            6 0
+     C                   Z-ADD     YARAS1        AS9YAR            3 0
+     C                   MOVEL     TYPAS1        AS9TYP            3
+     C                   Z-ADD     CSTAS1        AS9CST           11 2
+     C                   Z-ADD     ADPAS1        AS9ADP           11 2
+     C                   Z-ADD     ADTAS1        AS9ADT            6 0
+     C                   Z-ADD     SALAS1        AS9SAL           11 2
+     C                   MOVEL     PD1AS1        AS9PD1           50
+     C                   MOVEL     PD2AS1        AS9PD2           50
+     C                   MOVEL     RCDAS1        AS9RCD            3
+     C                   MOVEL     RNOAS1        AS9RNO           15
+     C                   Z-ADD     RSQAS1        AS9RSQ            3 0
+     C                   Z-ADD     RDVAS1        AS9RDV            6 0
+     C                   Z-ADD     A01AS1        AS9A01           11 2
+     C                   Z-ADD     A02AS1        AS9A02           11 2
+     C                   Z-ADD     A03AS1        AS9A03           11 2
+     C                   Z-ADD     A04AS1        AS9A04           11 2
+     C                   Z-ADD     A05AS1        AS9A05           11 2
+     C                   Z-ADD     A06AS1        AS9A06           11 2
+     C                   Z-ADD     A07AS1        AS9A07           11 2
+     C                   Z-ADD     A08AS1        AS9A08           11 2
+     C                   Z-ADD     A09AS1        AS9A09           11 2
+     C                   Z-ADD     A10AS1        AS9A10           11 2
+     C                   Z-ADD     A11AS1        AS9A11           11 2
+     C                   Z-ADD     A12AS1        AS9A12           11 2
+     C                   Z-ADD     TATAS1        AS9TAT           11 2
+     C                   Z-ADD     SDTAS1        AS9SDT            6 0
+     C                   Z-ADD     EDTAS1        AS9EDT            6 0
+     C                   MOVEL     VNOAS1        AS9VNO            5
+     C                   MOVEL     BARAS1        AS9BAR           20
+     C                   ENDSR
+     C**********
+     C* AFTAS1 *
+     C**********
+     C     AFTAS1        BEGSR
+     C                   MOVEL     AS9STS        STSAS1
+     C                   MOVEL     AS9CMP        CMPAS1
+     C                   MOVEL     AS9BRN        BRNAS1
+     C                   MOVEL     AS9DEP        DEPAS1
+     C                   MOVEL     AS9ASB        ASBAS1
+     C                   MOVEL     AS9AST        ASTAS1
+     C                   Z-ADD     AS9SER        SERAS1
+     C                   Z-ADD     AS9YPS        YPSAS1
+     C                   Z-ADD     AS9STD        STDAS1
+     C                   Z-ADD     AS9END        ENDAS1
+     C                   Z-ADD     AS9YAR        YARAS1
+     C                   MOVEL     AS9TYP        TYPAS1
+     C                   Z-ADD     AS9CST        CSTAS1
+     C                   Z-ADD     AS9ADP        ADPAS1
+     C                   Z-ADD     AS9ADT        ADTAS1
+     C                   Z-ADD     AS9SAL        SALAS1
+     C                   MOVEL     AS9PD1        PD1AS1
+     C                   MOVEL     AS9PD2        PD2AS1
+     C                   MOVEL     AS9RCD        RCDAS1
+     C                   MOVEL     AS9RNO        RNOAS1
+     C                   Z-ADD     AS9RSQ        RSQAS1
+     C                   Z-ADD     AS9RDV        RDVAS1
+     C                   Z-ADD     AS9A01        A01AS1
+     C                   Z-ADD     AS9A02        A02AS1
+     C                   Z-ADD     AS9A03        A03AS1
+     C                   Z-ADD     AS9A04        A04AS1
+     C                   Z-ADD     AS9A05        A05AS1
+     C                   Z-ADD     AS9A06        A06AS1
+     C                   Z-ADD     AS9A07        A07AS1
+     C                   Z-ADD     AS9A08        A08AS1
+     C                   Z-ADD     AS9A09        A09AS1
+     C                   Z-ADD     AS9A10        A10AS1
+     C                   Z-ADD     AS9A11        A11AS1
+     C                   Z-ADD     AS9A12        A12AS1
+     C                   Z-ADD     AS9TAT        TATAS1
+     C                   Z-ADD     AS9SDT        SDTAS1
+     C                   Z-ADD     AS9EDT        EDTAS1
+     C                   MOVEL     AS9VNO        VNOAS1
+     C                   MOVEL     AS9BAR        BARAS1
+     C                   ENDSR
+     C***********
+     C* CA@TAT  *       CALCULATE PERIOD AMOUNT
+     C***********
+     C     CA@TAT        BEGSR
+     C                   Z-ADD     *ZEROS        NODAY             2 0
+     C                   Z-ADD     *ZEROS        NODAY#            2 0
+     C                   EXSR      NUMDAY
+     C                   Z-ADD     *ZEROS        WA01
+     C                   Z-ADD     *ZEROS        WA02
+     C                   Z-ADD     *ZEROS        WA03
+     C                   Z-ADD     *ZEROS        WA04
+     C                   Z-ADD     *ZEROS        WA05
+     C                   Z-ADD     *ZEROS        WA06
+     C                   Z-ADD     *ZEROS        WA07
+     C                   Z-ADD     *ZEROS        WA08
+     C                   Z-ADD     *ZEROS        WA09
+     C                   Z-ADD     *ZEROS        WA10
+     C                   Z-ADD     *ZEROS        WA11
+     C                   Z-ADD     *ZEROS        WA12
+     C                   Z-ADD     *ZEROS        TWAMT
+     C                   SETOFF                                       010203
+     C                   SETOFF                                       040506
+     C                   SETOFF                                       070809
+     C                   SETOFF                                       101112
+     C*
+     C     ENDM          IFNE      99
+     C                   Z-ADD     *ZEROS        NODAY             2 0
+     C                   Z-ADD     *ZEROS        NODAY#            2 0
+     C                   EXSR      NUMDAY
+     C     DCMM          COMP      1                                  01  01
+     C     DCMM          COMP      2                                  02  02
+     C     DCMM          COMP      3                                  03  03
+     C     DCMM          COMP      4                                  04  04
+     C     DCMM          COMP      5                                  05  05
+     C     DCMM          COMP      6                                  06  06
+     C     DCMM          COMP      7                                  07  07
+     C     DCMM          COMP      8                                  08  08
+     C     DCMM          COMP      9                                  09  09
+     C     DCMM          COMP      10                                 10  10
+     C     DCMM          COMP      11                                 11  11
+     C     DCMM          COMP      12                                 12  12
+     C     *IN01         IFEQ      '1'
+     C     *IN02         IFEQ      '1'
+     C                   Z-ADD     AS1(1)        WA01
+     C                   ELSE
+     C     STDM          IFEQ      01
+     C     NDM(1)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      01
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      01
+     C     ENDM          ANDNE     01
+     C                   Z-ADD     NDM(1)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(1)        MULT      NODAY#        WA01@            13 2
+     C     WA01@         DIV       NODAY         WA01
+     C                   END
+     C                   END
+     C     *IN02         IFEQ      '1'
+     C     *IN03         IFEQ      '1'
+     C                   Z-ADD     AS1(2)        WA02
+     C                   ELSE
+     C     STDM          IFEQ      02
+     C     NDM(2)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      02
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      02
+     C     ENDM          ANDNE     02
+     C                   Z-ADD     NDM(2)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(2)        MULT      NODAY#        WA02@            13 2
+     C     WA02@         DIV       NODAY         WA02
+     C                   END
+     C                   END
+     C     *IN03         IFEQ      '1'
+     C     *IN04         IFEQ      '1'
+     C                   Z-ADD     AS1(3)        WA03
+     C                   ELSE
+     C     STDM          IFEQ      03
+     C     NDM(3)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      03
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      03
+     C     ENDM          ANDNE     03
+     C                   Z-ADD     NDM(3)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(3)        MULT      NODAY#        WA03@            13 2
+     C     WA03@         DIV       NODAY         WA03
+     C                   END
+     C                   END
+     C     *IN04         IFEQ      '1'
+     C     *IN05         IFEQ      '1'
+     C                   Z-ADD     AS1(4)        WA04
+     C                   ELSE
+     C     STDM          IFEQ      04
+     C     NDM(4)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      04
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      04
+     C     ENDM          ANDNE     04
+     C                   Z-ADD     NDM(4)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(4)        MULT      NODAY#        WA04@            13 2
+     C     WA04@         DIV       NODAY         WA04
+     C                   END
+     C                   END
+     C     *IN05         IFEQ      '1'
+     C     *IN06         IFEQ      '1'
+     C                   Z-ADD     AS1(5)        WA05
+     C                   ELSE
+     C     STDM          IFEQ      05
+     C     NDM(5)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      05
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      05
+     C     ENDM          ANDNE     05
+     C                   Z-ADD     NDM(5)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(5)        MULT      NODAY#        WA05@            13 2
+     C     WA05@         DIV       NODAY         WA05
+     C                   END
+     C                   END
+     C     *IN06         IFEQ      '1'
+     C     *IN07         IFEQ      '1'
+     C                   Z-ADD     AS1(6)        WA06
+     C                   ELSE
+     C     STDM          IFEQ      06
+     C     NDM(6)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      06
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      06
+     C     ENDM          ANDNE     06
+     C                   Z-ADD     NDM(6)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(6)        MULT      NODAY#        WA06@            13 2
+     C     WA06@         DIV       NODAY         WA06
+     C                   END
+     C                   END
+     C     *IN07         IFEQ      '1'
+     C     *IN08         IFEQ      '1'
+     C                   Z-ADD     AS1(7)        WA07
+     C                   ELSE
+     C     STDM          IFEQ      07
+     C     NDM(7)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      07
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      07
+     C     ENDM          ANDNE     07
+     C                   Z-ADD     NDM(7)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(7)        MULT      NODAY#        WA07@            13 2
+     C     WA07@         DIV       NODAY         WA07
+     C                   END
+     C                   END
+     C     *IN08         IFEQ      '1'
+     C     *IN09         IFEQ      '1'
+     C                   Z-ADD     AS1(8)        WA08
+     C                   ELSE
+     C     STDM          IFEQ      08
+     C     NDM(8)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      08
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      08
+     C     ENDM          ANDNE     08
+     C                   Z-ADD     NDM(8)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(8)        MULT      NODAY#        WA08@            13 2
+     C     WA08@         DIV       NODAY         WA08
+     C                   END
+     C                   END
+     C     *IN09         IFEQ      '1'
+     C     *IN10         IFEQ      '1'
+     C                   Z-ADD     AS1(9)        WA09
+     C                   ELSE
+     C     STDM          IFEQ      09
+     C     NDM(9)        SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      09
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      09
+     C     ENDM          ANDNE     09
+     C                   Z-ADD     NDM(9)        NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(9)        MULT      NODAY#        WA09@            13 2
+     C     WA09@         DIV       NODAY         WA09
+     C                   END
+     C                   END
+     C     *IN10         IFEQ      '1'
+     C     *IN11         IFEQ      '1'
+     C                   Z-ADD     AS1(10)       WA10
+     C                   ELSE
+     C     STDM          IFEQ      10
+     C     NDM(10)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      10
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      10
+     C     ENDM          ANDNE     10
+     C                   Z-ADD     NDM(10)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(10)       MULT      NODAY#        WA10@            13 2
+     C     WA10@         DIV       NODAY         WA10
+     C                   END
+     C                   END
+     C     *IN11         IFEQ      '1'
+     C     *IN12         IFEQ      '1'
+     C                   Z-ADD     AS1(11)       WA11
+     C                   ELSE
+     C     STDM          IFEQ      11
+     C     NDM(11)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      11
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      11
+     C     ENDM          ANDNE     11
+     C                   Z-ADD     NDM(11)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(11)       MULT      NODAY#        WA11@            13 2
+     C     WA11@         DIV       NODAY         WA11
+     C                   END
+     C                   END
+     C     *IN12         IFEQ      '1'
+     C     STDM          IFEQ      12
+     C     NDM(12)       SUB       STDD          NODAY
+     C                   ADD       1             NODAY
+     C     DCDD          SUB       STDD          NODAY#
+     C                   ADD       1             NODAY#
+     C                   END
+     C     ENDM          IFEQ      12
+     C                   Z-ADD     ENDD          NODAY
+     C     DCDD          COMP      ENDD                               96  96
+     C   96              Z-ADD     ENDD          NODAY#
+     C  N96              Z-ADD     DCDD          NODAY#
+     C                   END
+     C     STDM          IFNE      12
+     C     ENDM          ANDNE     12
+     C                   Z-ADD     NDM(12)       NODAY
+     C                   Z-ADD     DCDD          NODAY#
+     C                   END
+     C     AS1(12)       MULT      NODAY#        WA12@            13 2
+     C     WA12@         DIV       NODAY         WA12
+     C                   END
+     C     WA01          ADD       WA02          TWAMT
+     C                   ADD       WA03          TWAMT
+     C                   ADD       WA04          TWAMT
+     C                   ADD       WA05          TWAMT
+     C                   ADD       WA06          TWAMT
+     C                   ADD       WA07          TWAMT
+     C                   ADD       WA08          TWAMT
+     C                   ADD       WA09          TWAMT
+     C                   ADD       WA10          TWAMT
+     C                   ADD       WA11          TWAMT
+     C                   ADD       WA12          TWAMT
+     C                   END
+     C*
+     C                   ADD       1             DPREC
+     C                   ADD       CSTAS1        TO1CST
+     C                   ADD       WA01          T1WA01
+     C*          WA01      DSPLY
+     C                   ADD       WA02          T1WA02
+     C                   ADD       WA03          T1WA03
+     C                   ADD       WA04          T1WA04
+     C                   ADD       WA05          T1WA05
+     C                   ADD       WA06          T1WA06
+     C                   ADD       WA07          T1WA07
+     C                   ADD       WA08          T1WA08
+     C                   ADD       WA09          T1WA09
+     C                   ADD       WA10          T1WA10
+     C                   ADD       WA11          T1WA11
+     C                   ADD       WA12          T1WA12
+     C                   ADD       TWAMT         T1WAMT
+     C*
+     C                   ADD       1             TYPREC
+     C                   ADD       CSTAS1        TO5CST
+     C                   ADD       WA01          T5WA01
+     C                   ADD       WA02          T5WA02
+     C                   ADD       WA03          T5WA03
+     C                   ADD       WA04          T5WA04
+     C                   ADD       WA05          T5WA05
+     C                   ADD       WA06          T5WA06
+     C                   ADD       WA07          T5WA07
+     C                   ADD       WA08          T5WA08
+     C                   ADD       WA09          T5WA09
+     C                   ADD       WA10          T5WA10
+     C                   ADD       WA11          T5WA11
+     C                   ADD       WA12          T5WA12
+     C                   ADD       TWAMT         T5WAMT
+     C*
+     C                   ADD       1             ASTREC
+     C                   ADD       CSTAS1        TO2CST
+     C                   ADD       WA01          T2WA01
+     C                   ADD       WA02          T2WA02
+     C                   ADD       WA03          T2WA03
+     C                   ADD       WA04          T2WA04
+     C                   ADD       WA05          T2WA05
+     C                   ADD       WA06          T2WA06
+     C                   ADD       WA07          T2WA07
+     C                   ADD       WA08          T2WA08
+     C                   ADD       WA09          T2WA09
+     C                   ADD       WA10          T2WA10
+     C                   ADD       WA11          T2WA11
+     C                   ADD       WA12          T2WA12
+     C                   ADD       TWAMT         T2WAMT
+     C*
+     C                   ADD       1             BNREC
+     C                   ADD       CSTAS1        TO3CST
+     C                   ADD       WA01          T3WA01
+     C                   ADD       WA02          T3WA02
+     C                   ADD       WA03          T3WA03
+     C                   ADD       WA04          T3WA04
+     C                   ADD       WA05          T3WA05
+     C                   ADD       WA06          T3WA06
+     C                   ADD       WA07          T3WA07
+     C                   ADD       WA08          T3WA08
+     C                   ADD       WA09          T3WA09
+     C                   ADD       WA10          T3WA10
+     C                   ADD       WA11          T3WA11
+     C                   ADD       WA12          T3WA12
+     C                   ADD       TWAMT         T3WAMT
+     C*
+     C                   ADD       1             CMREC
+     C                   ADD       CSTAS1        TO4CST
+     C                   ADD       WA01          T4WA01
+     C                   ADD       WA02          T4WA02
+     C                   ADD       WA03          T4WA03
+     C                   ADD       WA04          T4WA04
+     C                   ADD       WA05          T4WA05
+     C                   ADD       WA06          T4WA06
+     C                   ADD       WA07          T4WA07
+     C                   ADD       WA08          T4WA08
+     C                   ADD       WA09          T4WA09
+     C                   ADD       WA10          T4WA10
+     C                   ADD       WA11          T4WA11
+     C                   ADD       WA12          T4WA12
+     C                   ADD       TWAMT         T4WAMT
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

@@ -1,0 +1,12 @@
+     H                                                                    TEST4
+     FBIKRT4  UP  E           K        DISK
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           CMPRT4    IFEQ '88'
+     C           TYPRT4    ANDEQ'04'
+     C           PTYRT4    ANDEQ'X'
+     C                     MOVEL*BLANKS   PTYRT4
+     C                     UPDATRRT4
+     C                     END

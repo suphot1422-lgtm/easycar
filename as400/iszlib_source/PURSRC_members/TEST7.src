@@ -1,0 +1,15 @@
+     H                                                                    TEST7
+     FBIKOT3  UP  E           K        DISK
+     FBIKSTY  IF  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KSTY      KLIST
+     C                     KFLD           KSER   20
+     C           STYOT3    IFEQ *BLANK                     <--+
+     C                     MOVEL*BLANKS   KSER                |
+     C                     MOVELSEROT3    KSER                |
+     C           KSTY      CHAINRSTY                 5151     |
+     C  N51                MOVELSNOSTY    STYOT3              |
+     C  N51                UPDATROT3                          |
+     C                     END                             <--+

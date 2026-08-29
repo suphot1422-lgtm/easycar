@@ -1,0 +1,63 @@
+     H                                                                    TEST4
+     FGSKGMM  UP  E           K        DISK
+     FBIKMAS51IF  E           K        DISK
+     FBIKCM152IF  E           K        DISK
+     FBIKCDE03IF  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           DCDGMM    IFEQ '421'                      <-----+
+     C           RVCGMM    ANDNE*BLANKS                          |
+     C           NARGMM    ANDEQ*BLANKS                          |
+     C           KMAS      KLIST                                 |
+     C                     KFLD           KCMP@   2              |
+     C                     KFLD           KDIV@   2              |
+     C                     KFLD           KETY@   1              |
+     C                     KFLD           KEPN@   60             |
+     C           KCM1      KLIST                                 |
+     C                     KFLD           KCUS    7              |
+     C           KCDE      KLIST                                 |
+     C                     KFLD           KFMT    1              |
+     C                     KFLD           KID@    2              |
+     C                     KFLD           KNO@    5              |
+     C*                                                          |
+     C                     MOVEL*BLANKS   VDNM1$ 60              |
+     C                     MOVELRVCGMM    CTYP#   1              |
+     C           CTYP#     IFEQ '1'                        <---+ |
+     C                     MOVEL'99'      KCMP@                | |
+     C                     MOVELBRNGMM    KDIV@                | |
+     C                     MOVELRVCGMM    KETY@                | |
+     C                     MOVE RVCGMM    KEPN@                | |
+     C                     SETOF                     51        | |
+     C           KMAS      CHAINRPMAS                51        | |
+     C           *IN51     IFEQ '0'                        <-+ | |
+     C                     EXSR DSPPRE                       | | |
+     C           PRENM@    CAT  FNMMAS:0  VDNM1$             | | |
+     C           VDNM1$    CAT  LNMMAS:1  VDNM1$             | | |
+     C                     ENDIF                           <-+ | |
+     C                     ENDIF                           <---+ |
+     C           CTYP#     IFEQ '2'                        <---+ |
+     C                     MOVELRVCGMM    KCUS                 | |
+     C                     SETOF                     51        | |
+     C           KCM1      CHAINRCM1                 51        | |
+     C           *IN51     IFEQ '0'                        <-+ | |
+     C                     MOVELTNMCM1    VDNM1$             | | |
+     C                     ENDIF                           <-+ | |
+     C                     ENDIF                           <---+ |
+     C                     MOVELVDNM1$    NARGMM                 |
+     C                     UPDATRGMM                             |
+     C                     ENDIF                           <-----+
+     C*************************************************************
+     C** DSPPRE :                                                 *
+     C*-----------------------------------------------------------*
+     C           DSPPRE    BEGSR
+     C                     MOVEL*BLANKS   PRENM@  4
+     C                     MOVEL*BLANKS   KNO@
+     C                     MOVE '1'       KFMT
+     C                     MOVEL'PE'      KID@
+     C                     MOVELPREMAS    KNO@
+     C           KCDE      CHAINRCDE                 5252
+     C           *IN52     IFEQ '0'                        <--+
+     C                     MOVELTNMCDE    PRENM@              I
+     C                     ENDIF                           <--+
+     C                     ENDSR

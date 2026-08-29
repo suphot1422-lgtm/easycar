@@ -1,0 +1,641 @@
+     A*%%TS  SD  20260822  120301  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 74'SAQ110'
+     A                                      DSPATR(HI)
+     A                                  1 23' Inquiry Sales Analysis Informatio-
+     A                                      n '
+     A                                      DSPATR(RI)
+     A          R ACPDTA
+     A*%%TS  SD  20260821  154646  SUPHOT      REL-V5R2M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'SEARCH CUST.')
+     A                                      CF02(02 'SEARCH PROD.')
+     A                                      CF03(03 'SALE BY DATE')
+     A                                      CF04(04 'SALE/SER/DATE')
+     A                                      CF05(05 'SALE BY CUST.')
+     A                                      CF06(06 'SALE BY SERL.')
+     A                                      CF07(07 'SUM BY CUST.')
+     A                                      CF09(09 'RANK/CUST.')
+     A                                      CF12(12 'EXIT')
+     A                                 19  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      COLOR(GRN)
+     A                                 20  2'F1'
+     A                                      DSPATR(HI)
+     A                                 20  5'Search Cust.'
+     A                                 20 19'|F5'
+     A                                      DSPATR(HI)
+     A                                 20 23'Sale By Cust'
+     A                                 20 36'| F9'
+     A                                      DSPATR(HI)
+     A                                 20 41'Rank/Cust.'
+     A                                 20 53'|'
+     A                                      DSPATR(HI)
+     A                                 20 55'Cust/Name'
+     A            CUS#           7A  B 20 65
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 73'/'
+     A            NAME#          5A  B 20 75
+     A  66                                  DSPATR(PC)
+     A  66                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21  2'F2'
+     A                                      DSPATR(HI)
+     A                                 21  5'Search Prod.'
+     A                                 21 19'|F6'
+     A                                      DSPATR(HI)
+     A                                 21 23'Sum By Month'
+     A                                 21 36'|F10'
+     A                                      DSPATR(HI)
+     A                                 21 41'Rank/Job No'
+     A                                 21 53'|'
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B 21 70
+     A  62                                  DSPATR(PC)
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 73'/'
+     A            BRN#           2A  B 21 78
+     A  67                                  DSPATR(PC)
+     A  67                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 55'Comp/Branch'
+     A                                 22  2'F3'
+     A                                      DSPATR(HI)
+     A                                 22  5'Detail/Month'
+     A                                 22 19'|F7'
+     A                                      DSPATR(HI)
+     A                                 22 23'Sum By Cust.'
+     A                                 22 36'|F12'
+     A                                      DSPATR(HI)
+     A                                 22 41'Enf Of Job'
+     A                                 22 53'|'
+     A                                      DSPATR(HI)
+     A            DTE#           6Y 0B 22 64EDTWRD('  /  /  ')
+     A  63                                  DSPATR(PC)
+     A  63                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22 73'/'
+     A            PER#           4Y 0B 22 76EDTWRD('    ')
+     A  64                                  DSPATR(PC)
+     A  64                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23  2'F4'
+     A                                      DSPATR(HI)
+     A                                 23  5'Job No./Month'
+     A                                 23 19'|F8'
+     A                                      DSPATR(HI)
+     A                                 23 23'Profit/Loss'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 23 36'|'
+     A                                      DSPATR(HI)
+     A                                 22 55'Date/Mon'
+     A                                 23 53'|'
+     A                                      DSPATR(HI)
+     A            SER#          20A  B 23 60
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 23 55'Fame'
+     A          R DSPMTH
+     A                                      ROLLDOWN(26 'PGUP')
+     A                                      ROLLUP(27 'PGDN')
+     A                                      OVERLAY
+     A                                      CLRL(17)
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 17DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  2 56'F7 - Summary By Customer'
+     A                                      DSPATR(HI)
+     A                                  3  2'Customer'
+     A            CUS#           7A  O  3 13DSPATR(HI)
+     A            CUSNM         40A  O  3 21DSPATR(HI)
+     A                                  3 63'Year......'
+     A            YAR$           4   O  3 75DSPATR(HI)
+     A                                  4  2'   Month         Sales Amount     -
+     A                                       Ret.  Amount       Net Sales      -
+     A                                        % Ret. '
+     A                                      DSPATR(UL)
+     A                                  5  2'January.......'
+     A            SAL#01        11Y 2O  5 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#01        11Y 2O  5 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#01        11Y 2O  5 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#01         5Y 2O  5 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                  6  2'February......'
+     A            SAL#02        11Y 2O  6 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#02        11Y 2O  6 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#02        11Y 2O  6 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#02         5Y 2O  6 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                  7  2'March.........'
+     A            SAL#03        11Y 2O  7 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#03        11Y 2O  7 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#03        11Y 2O  7 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#03         5Y 2O  7 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                  8  2'April.........'
+     A            SAL#04        11Y 2O  8 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#04        11Y 2O  8 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#04        11Y 2O  8 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#04         5Y 2O  8 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                  9  2'May...........'
+     A            SAL#05        11Y 2O  9 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#05        11Y 2O  9 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#05        11Y 2O  9 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#05         5Y 2O  9 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 10  2'June..........'
+     A            SAL#06        11Y 2O 10 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#06        11Y 2O 10 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#06        11Y 2O 10 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#06         5Y 2O 10 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 11  2'July..........'
+     A            SAL#07        11Y 2O 11 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#07        11Y 2O 11 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#07        11Y 2O 11 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#07         5Y 2O 11 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 12  2'August........'
+     A            SAL#08        11Y 2O 12 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#08        11Y 2O 12 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#08        11Y 2O 12 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#08         5Y 2O 12 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 13  2'September.....'
+     A            SAL#09        11Y 2O 13 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#09        11Y 2O 13 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#09        11Y 2O 13 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#09         5Y 2O 13 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 14  2'October.......'
+     A            SAL#10        11Y 2O 14 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#10        11Y 2O 14 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#10        11Y 2O 14 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#10         5Y 2O 14 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 15  2'November......'
+     A            SAL#11        11Y 2O 15 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#11        11Y 2O 15 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#11        11Y 2O 15 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#11         5Y 2O 15 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 16  2'December......'
+     A            SAL#12        11Y 2O 16 18EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#12        11Y 2O 16 36EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#12        11Y 2O 16 54EDTWRD('   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#12         5Y 2O 16 73EDTWRD('   .  ')
+     A                                      DSPATR(HI)
+     A                                 18  2'** Total **'
+     A                                      DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A            SAL#TT        13Y 2O 18 15EDTWRD('  ,   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            COS#TT        13Y 2O 18 33EDTWRD('  ,   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            PRL#TT        13Y 2O 18 51EDTWRD('  ,   ,   ,   .  -')
+     A                                      DSPATR(HI)
+     A            MRG#TT         7Y 2O 18 70EDTWRD('  ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 17 18'=============='
+     A                                      DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A                                 17 36'=============='
+     A                                      DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A                                 17 54'=============='
+     A                                      DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A                                 17 73'======'
+     A                                      DSPATR(HI)
+     A  41                                  DSPATR(ND)
+     A          R CUSSFL                    SFL
+     A*%%TS  SD  20260822  120301  SUPHOT      REL-V5R2M0  5722-WDS
+     A            CUSNT$        30A  O  5  2DSPATR(HI)
+     A            CUSNE$        30A  O  5 33DSPATR(HI)
+     A            DTL$           4A  O  5 64DSPATR(HI)
+     A            CPS$           3A  O  5 69DSPATR(HI)
+     A            CUS$           7   O  5 73DSPATR(HI)
+     A          R CUSCTL                    SFLCTL(CUSSFL)
+     A*%%TS  SD  20260822  120301  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      SFLSIZ(1400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'                                  -
+     A                                                         F1 - Search Cust-
+     A                                      omer Name'
+     A                                      DSPATR(HI)
+     A                                  3  2'                                  -
+     A                                                                  Sale Cp-
+     A                                      s. Cust  '
+     A                                  4  2'     Customer Thai Name           -
+     A                                         Customer English Name    Code Ty-
+     A                                      p  Code  '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R PRDSFL                    SFL
+     A            PRDNT$        40A  O  5  2DSPATR(HI)
+     A            CVT$           4Y 0O  5 43EDTWRD(' ,   ')
+     A                                      DSPATR(HI)
+     A            UT1$           7A  O  5 50DSPATR(HI)
+     A            UT2$           7A  O  5 58DSPATR(HI)
+     A            CHS$           6A  O  5 66DSPATR(HI)
+     A            PRD$           6A  O  5 74DSPATR(HI)
+     A          R PRDCTL                    SFLCTL(PRDSFL)
+     A*%%TS  SD  20000614  173716  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(1400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'                                  -
+     A                                                          F2 - Search Pro-
+     A                                      duct Name'
+     A                                      DSPATR(HI)
+     A                                  3  2'                                  -
+     A                                             Convt <- Unit Name --> Custo-
+     A                                      m   Prod.'
+     A                                  4  2'       Product Thai Name          -
+     A                                              Qty.    #1      #2    House-
+     A                                          Code '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R DTESFL                    SFL
+     A*%%TS  SD  20040320  201848  SUPHOT      REL-V5R1M0  5722-WDS
+     A            DTE$           6Y 0O  5  2EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A            PRDC$         18A  O  5 22DSPATR(HI)
+     A            QTY1$          7Y 0O  5 54EDTWRD('    ,   ')
+     A  40                                  DSPATR(HI)
+     A            QTY2$          4Y 0O  5 63EDTWRD('    ')
+     A  40                                  DSPATR(HI)
+     A            SAMT$         11Y 2O  5 68EDTWRD('      ,   .  ')
+     A  40                                  DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            PRDN$         12A  O  5 41
+     A  40                                  DSPATR(HI)
+     A  41                                  DSPATR(RI)
+     A            SER$          10   O  5 11DSPATR(HI)
+     A          R DTECTL                    SFLCTL(DTESFL)
+     A*%%TS  SD  20031016  234619  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(9800)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  3  2'  Sales            <--- Prod.Code -
+     A                                      --->'
+     A                                      COLOR(GRN)
+     A                                  4  2'  Date     Job No.  Cl Mat Color S-
+     A                                      ize  Prod. Name     Qty#1  Qty#2  S-
+     A                                      ales Amt.'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  2 62'F3 - Sales By Date'
+     A                                      DSPATR(HI)
+     A                                  2  2'Company'
+     A            CMP#           2A  O  2 11DSPATR(HI)
+     A            CMPNM         30A  O  2 15DSPATR(HI)
+     A          R SDTSFL                    SFL
+     A*%%TS  SD  20031016  235041  SUPHOT      REL-V3R7M0  5716-PW1
+     A            DTE$           6  0O  5 13EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A            PRDC$         18   O  5 22DSPATR(HI)
+     A            QTY1$          7Y 0O  5 54EDTWRD('    ,   ')
+     A  40                                  DSPATR(HI)
+     A            QTY2$          4Y 0O  5 63EDTWRD('    ')
+     A  40                                  DSPATR(HI)
+     A            SAMT$         11Y 2O  5 68EDTWRD('      ,   .  ')
+     A  40                                  DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            PRDN$         12A  O  5 41
+     A  40                                  DSPATR(HI)
+     A  41                                  DSPATR(RI)
+     A            SER$          10   O  5  2DSPATR(HI)
+     A          R SDTCTL                    SFLCTL(SDTSFL)
+     A*%%TS  SD  20031016  234619  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(9800)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  3  2'             Sales <---- Prod.Cod -
+     A                                      ---->'
+     A                                  4  2'  Job No.    Date   Cl Mat Color S-
+     A                                      ize  Prod. Name     Qty#1  Qty#2  S-
+     A                                      ales Amt.'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  2 55'F4 - Sales By Serial/Date'
+     A                                      DSPATR(HI)
+     A                                  2  2'Company'
+     A            CMP#           2A  O  2 11DSPATR(HI)
+     A            CMPNM         30A  O  2 15DSPATR(HI)
+     A          R CLR0518
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(14)
+     A                                  5  2' '
+     A          R SERSFL                    SFL
+     A*%%TS  SD  20001101  203254  QSECOFR     REL-V4R4M0  5769-PW1
+     A            PRDC$         18A  O  6 13
+     A  41                                  DSPATR(RI)
+     A  41                                  COLOR(BLU)
+     A            TQTY1$         5Y 0O  6 32DSPATR(HI)
+     A                                      EDTWRD('  ,   ')
+     A  41                                  COLOR(BLU)
+     A            TQTY2$         4Y 0O  6 39DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A  41                                  COLOR(BLU)
+     A            TAMT$         10Y 2O  6 44DSPATR(HI)
+     A                                      EDTWRD('     ,   .  ')
+     A  41                                  COLOR(BLU)
+     A            RQTY1$         4Y 0O  6 57DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A                                      EDTWRD('    ')
+     A            RQTY2$         4Y 0O  6 62DSPATR(HI)
+     A                                      EDTWRD('    ')
+     A  41                                  COLOR(BLU)
+     A            RAMT$          9Y 2O  6 67DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A                                      EDTWRD('       .  ')
+     A            PCNT$          3Y 0O  6 78DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A  41                                  COLOR(BLU)
+     A            SER$          10   O  6  2
+     A  41                                  DSPATR(ND)
+     A          R SERCTL                    SFLCTL(SERSFL)
+     A*%%TS  SD  20031016  234619  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(9100)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 17DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  2 59'F5 - Sales By Customer'
+     A                                      DSPATR(HI)
+     A                                  3  2'Customer'
+     A            CUS#           7A  O  3 13DSPATR(HI)
+     A            CUSNM         40A  O  3 21DSPATR(HI)
+     A                                  3 64'Month.....'
+     A            PER$           4Y 0O  3 76DSPATR(HI)
+     A                                      EDTWRD('0 /  ')
+     A                                  4  2'         <-- Prod. Code --> <---- -
+     A                                      Total Sales ----> <---- Total Retur-
+     A                                      n ----> %'
+     A                                  5  2' Job No.   Cl Mat Color Size      -
+     A                                      #1  #2   Amount       #1    #2   Am-
+     A                                      ount   Rc'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R SE1SFL                    SFL
+     A*%%TS  SD  20040320  201848  SUPHOT      REL-V5R1M0  5722-WDS
+     A            PRDC$         18A  O  6 13
+     A  41                                  DSPATR(RI)
+     A  41                                  COLOR(BLU)
+     A            TQTY1$         5Y 0O  6 32DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A                                      EDTWRD('     ')
+     A            TQTY2$         4Y 0O  6 38EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            TAMT$         10Y 2O  6 43EDTWRD('     ,   .  ')
+     A                                      DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            RQTY1$         4Y 0O  6 56DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A                                      EDTWRD('    ')
+     A            RQTY2$         4Y 0O  6 61EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            RAMT$          9Y 2O  6 66EDTWRD('    ,   .  ')
+     A                                      DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            PCNT$          3Y 0O  6 78EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A  41                                  COLOR(BLU)
+     A            SER$          10   O  6  2
+     A  41                                  DSPATR(ND)
+     A          R SE1CTL                    SFLCTL(SE1SFL)
+     A*%%TS  SD  20031016  234619  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(9100)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 17DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  4  2'         <-- Prod. Code --> <---- -
+     A                                      Total Sales ----> <---- Total Retur-
+     A                                      n ----> %'
+     A                                  5  2' Job No.   Cl Mat Color  Size   #1-
+     A                                          #2   Amount       #1    #2   Am-
+     A                                      ount   Rc'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                  2 59'F6 - Sales By Serial'
+     A                                      DSPATR(HI)
+     A                                  3 64'Month.....'
+     A            MTH#           4Y 0O  3 76DSPATR(HI)
+     A                                      EDTWRD('0 /  ')
+     A          R PRLSFL                    SFL
+     A            PRDC$         18A  O  6  2DSPATR(HI)
+     A            PRDNC$        13A  O  6 21DSPATR(HI)
+     A            CQTY1$         7Y 0O  6 35EDTWRD('    ,   ')
+     A                                      DSPATR(HI)
+     A            CQTY2$         4Y 0O  6 44EDTWRD('    ')
+     A                                      DSPATR(HI)
+     A            CSAMT$        12Y 2O  6 49EDTWRD('    ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            CPRL$          9Y 2O  6 65DSPATR(HI)
+     A                                      EDTWRD('    ,   .  -')
+     A            CMRG$          3Y 0O  6 78EDTWRD('   ')
+     A                                      DSPATR(HI)
+     A          R PRLCTL                    SFLCTL(PRLSFL)
+     A*%%TS  SD  20040320  210326  SUPHOT      REL-V5R1M0  5722-WDS
+     A                                      SFLSIZ(0013)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 18DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  3  2'Job No.'
+     A                                  3 64'Month.....'
+     A            PER$           4Y 0O  3 76DSPATR(HI)
+     A                                      EDTWRD('0 /  ')
+     A                                  2 53'F8 - Profit & Loss By Serial'
+     A                                      DSPATR(HI)
+     A                                  4  2'<-- Prod. Code -->               <-
+     A                                      ------ Current Month ------>   Prof-
+     A                                      it       '
+     A                                  5  2'Cl Mat Color  Size     Name       -
+     A                                       Qty#1  Qty#2  Sales Amount    & Lo-
+     A                                      ss    %Mg'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A            SER#          20   O  3 11DSPATR(HI)
+     A            SERNM         30   O  3 32DSPATR(HI)
+     A          R TRCSFL                    SFL
+     A            CUSCDE         4A  O  6  2DSPATR(HI)
+     A            CNAM$         14A  O  6  7DSPATR(HI)
+     A            CRUN           4S 0O  6 22DSPATR(HI)
+     A            CAMT           9Y 2O  6 27EDTWRD('    ,   .  ')
+     A                                      DSPATR(HI)
+     A            CTAMT         10Y 2O  6 39EDTWRD('     ,   .  ')
+     A                                      DSPATR(HI)
+     A            LRUN           4S 0O  6 52DSPATR(HI)
+     A            LAMT           9Y 2O  6 57EDTWRD('    ,   .  ')
+     A                                      DSPATR(HI)
+     A            LTAMT         10Y 2O  6 69EDTWRD('     ,   .  ')
+     A                                      DSPATR(HI)
+     A          R TRCCTL                    SFLCTL(TRCSFL)
+     A*%%TS  SD  20001101  203254  QSECOFR     REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(0013)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 17DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  3  2'Month.....'
+     A            MTH#           4Y 0O  3 14DSPATR(HI)
+     A                                      EDTWRD('0 /  ')
+     A                                  4  2'Cust.               <------ Curren-
+     A                                      t Year -------> <-------- Last Year-
+     A                                       -------->'
+     A                                  2 53'F9 - Top Ranking By Customer'
+     A                                      DSPATR(HI)
+     A                                  5  2'Code     Name       Rank  Cur.Mont-
+     A                                      h    Cumm.Ytd.  Rank  Cur.Month    -
+     A                                      Cumm.Ytd.'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R TRSSFL                    SFL
+     A*%%TS  SD  20001101  203254  QSECOFR     REL-V4R4M0  5769-PW1
+     A            SRUN           4S 0O  6 47DSPATR(HI)
+     A            SAMT          11Y 2O  6 52EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            STAMT         11Y 2O  6 67EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            SNAM$         33   O  6 13DSPATR(HI)
+     A            SERCDE        10   O  6  2DSPATR(HI)
+     A          R TRSCTL                    SFLCTL(TRSSFL)
+     A*%%TS  SD  20031016  234619  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      SFLSIZ(0013)
+     A                                      SFLPAG(0013)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                  2  2'Company....'
+     A            CMP#           2A  O  2 17DSPATR(HI)
+     A            CMPNM         30A  O  2 21DSPATR(HI)
+     A                                  3  2'Month.....'
+     A            MTH#           4Y 0O  3 14DSPATR(HI)
+     A                                      EDTWRD('0 /  ')
+     A                                  2 54'F10 - Top Ranking By Serial'
+     A                                      DSPATR(HI)
+     A                                  4  2'                                  -
+     A                                                 <--------- Current Year -
+     A                                      --------->'
+     A                                  5  2' Job No.           Article        -
+     A                                                 Rank   Cur. Month     Cu-
+     A                                      mm. Ytd. '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(1)
+     A            MSGDSP        75A  O 24  2DSPATR(HI)

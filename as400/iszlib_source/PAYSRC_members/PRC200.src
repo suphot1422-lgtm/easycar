@@ -1,0 +1,160 @@
+     H DFTNAME(PRC200) DATEDIT(*YMD)
+     F****************************************************************
+     F*       UPDATED BY     -  PHATTHARA W.                         *
+     F****************************************************************
+     FPAYITY02  IP   E           K DISK
+     FPAYTRN56  IF   E           K DISK
+     F                                     RENAME(RPTRN:RPTRN1)
+     FPAYDTY    UF   E           K DISK
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURDMY                 1      6  0
+     D  CURDDD                 1      2  0
+     D  CURDMM                 3      4  0
+     D  CURDYY                 5      6  0
+     D                 DS
+     D** าไย ๏ปู๋ย ฤ้
+     D  WDMY                   1      6  0
+     D  WDDD                   1      2  0
+     D  WDMM                   3      4  0
+     D  WDYY                   5      6  0
+     D** ฤ้ ๏ปู๋ย าไย
+     D  WYMD                   7     12  0
+     D  WYYY                   7      8  0
+     D  WYMM                   9     10  0
+     D  WYDD                  11     12  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  WYYMM                  1      4  0
+     D  WYY                    1      2  0
+     D  WMM                    3      4  0
+     D*
+     D  WYAR                   5     13
+     D  WYAR#                  5      9
+     D  WYAR1                 10     11
+     D  WYAR2                 12     13
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D                 DS
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D  SYEAR                  9     12  0
+     D  SYY1                   9     10  0
+     D  SYY2                  11     12  0
+     I*
+     IRPITY         01
+     I                                          ITYCMP        L6
+     I                                          ITYDIV        L5
+     I                                          ITYYAR        L4
+     I                                          ITYEPN        L3
+     I                                          ITYPRD        L2
+     I                                          ITYTIM        L1
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KTRN1         KLIST
+     C                   KFLD                    KCMPCD            2
+     C                   KFLD                    KDIVCD            1
+     C                   KFLD                    KTYAR             2 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KFINCD            3
+     C     KDTY          KLIST
+     C                   KFLD                    KCMPDT            2
+     C                   KFLD                    KDIVDT            1
+     C                   KFLD                    KEPN              6 0
+     C                   KFLD                    KYAR              2 0
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C     ITYSAL        IFEQ      *ZEROS
+     C     ITYTTT        ANDEQ     *ZEROS
+     C     ITYSCP        ANDEQ     *ZEROS
+     C     ITYAAS        ANDEQ     *ZEROS
+     C     ITYSAS        ANDEQ     *ZEROS
+     C                   GOTO      EX#ITY
+     C                   END
+     C*
+     C   L3              Z-ADD     *ZEROS        TAT@1            10 2
+     C   L3              Z-ADD     *ZEROS        TAT@2             9 2
+     C   L3              Z-ADD     *ZEROS        TAT@3             9 2
+     C*
+     C                   Z-ADD     *ZEROS        WRKTRN           11 2
+     C     ITYTTI        ADD       ITYSAS        SALAMT           11 2
+     C*
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '029'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C*
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '102'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C*
+     C                   SUB       WRKTRN        SALAMT
+     C*
+     C                   ADD       SALAMT        TAT@1
+     C                   ADD       ITYTTT        TAT@2
+     C                   ADD       ITYSCP        TAT@3
+     C                   SETON                                        404142
+     C*
+     C     EX#ITY        TAG
+     C*
+     CL3   *IN40         IFEQ      '1'
+     CL3                 EXSR      UPDDTY
+     CL3                 Z-ADD     *ZEROS        TAT@1
+     CL3                 Z-ADD     *ZEROS        TAT@2
+     CL3                 Z-ADD     *ZEROS        TAT@3
+     CL3                 END
+     CL3                 SETOFF                                       40
+     C*************************************************************
+     C** UPDDTY :                                                 *
+     C*-----------------------------------------------------------*
+     C     UPDDTY        BEGSR
+     C                   MOVEL     *BLANKS       KCMPDT
+     C                   MOVEL     ITYCMP        KCMPDT
+     C                   MOVEL     *BLANKS       KDIVDT
+     C                   MOVEL     ITYDIV        KDIVDT
+     C                   Z-ADD     ITYEPN        KEPN
+     C                   Z-ADD     ITYYAR        KYAR
+     C                   CLEAR                   RPDTY
+     C     KDTY          CHAIN     RPDTY                              5252
+     C                   Z-ADD     TAT@1         DTYTIY
+     C                   Z-ADD     TAT@2         DTYTTY
+     C                   Z-ADD     TAT@3         DTYSOC
+     C  N52              UPDATE    RPDTY
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************

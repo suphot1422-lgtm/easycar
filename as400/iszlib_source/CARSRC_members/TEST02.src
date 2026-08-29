@@ -1,0 +1,13 @@
+     H                                                                    TEST02
+     FBIKAM1  IP  E           K        DISK
+     I            DS
+     I                                        1  30 DNOAM1
+     I                                        1   6 DNO1
+     I                                        7   8 DNO2
+     C*
+     C           DNO2      IFEQ '/5'                       <----+
+     C           CNOAM1    ANDNE'2406011'                       |
+     C           YARAM1    DSPLY                                |
+     C           BRNAM1    DSPLY                                |
+     C           DNOAM1    DSPLY                                |
+     C                     END                             <----+

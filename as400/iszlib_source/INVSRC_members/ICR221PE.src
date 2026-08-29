@@ -1,0 +1,78 @@
+     A*  LINE PER PAGE 88, SIZE 186(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R ENHDR                     SKIPB(2)
+     A                                     1'Invent'
+     A                                    14'- Icr221'
+     A                                    70'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   154'Page'
+     A                                   171PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    59'Listing Month To Date Stock Movemt+
+     A                                      nt Summary By Warehouse'
+     A                                   154'Proc.Date'
+     A                                   167DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    75'For The Month Of'
+     A            MMYY           4S 0     93EDTWRD('  /  ')
+     A                                   154'Time'
+     A                                   167TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM2    R             11
+     A            ENMCOM        25A       16
+     A                                   127'Warehouse'
+     A            FWHIM2    R            139
+     A            ENMFWH        25A      144
+     A                                      SPACEA(1)
+     A                                     1'<---- Prod.Code ----->'
+     A                                    75'Cnvt<- Unit Name ->'
+     A                                    94'<----------- Movement'
+     A                                   117'------------>'
+     A                                   134'Engine'
+     A                                      SPACEA(1)
+     A*                                    2'Cls Mat Color  Size '
+     A                                     2'Cls   Mat.    Color '
+     A                                    33'Product Name'
+     A                                    66'Color    Qty.'
+     A                                    81'#1      #2'
+     A                                    96'Cde      Description'
+     A                                   136'No.'
+     A                                   145'Qty#1     Qty#2'
+     A                                   165'Cost Amt.'
+     A                                      SPACEA(1)
+     A            UND1         174A        1SPACEA(1)
+     A          R DTL11
+     A            KPROD         19         2
+     A            EN1PM1    R             23
+     A            ENMCLR        10A       64
+     A            CVTPM1    R             75EDTCDE(Z)
+     A            UE1PM1    R             80
+     A            UE2PM1    R             88
+     A                                   110'Balance Forward'
+     A            WBLQT1         7  0    142EDTCDE(2)
+     A            WBLQT2         7  0    152EDTCDE(2)
+     A            WBFAMT         9  2    162EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R DTL21
+     A            MOVIM2    R             97
+     A            ENMCDE    R            100
+     A            SERIM2    R            132
+     A            WQTY1          7  0    142EDTCDE(2)
+     A            WQTY2          7  0    152EDTCDE(2)
+     A            WDAMT          9  2    162EDTCDE(2)
+     A                                      SPACEA(1)
+     A          R ENTOT
+     A            UND2          33A      142SPACEA(1)
+     A                                   110'Balance Left'
+     A            WQTY3          7  0    142EDTCDE(2)
+     A            WQTY4          7  0    152EDTCDE(2)
+     A            WBLAMT         9  2    162EDTCDE(2)
+     A                                      SPACEA(1)
+     A            UND3          33A      142SPACEA(1)
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

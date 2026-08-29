@@ -1,0 +1,379 @@
+* ISZLIB/APSRC(APR404) — READ ONLY via FTP
+* Lines: 376
+
+     H DFTNAME(APR404)
+     FGSKGMM51  IP   E           K DISK
+     FGSKGMM73  IF   E           K DISK
+     F                                     RENAME(RGMM:RGMM01)
+     FGSKORG    IF   E           K DISK
+     FGSKDTE    IF   E           K DISK
+     FGSKAC1    IF   E           K DISK
+     FGSKVM203  IF   E           K DISK
+     FBIKPT164  IF   E           K DISK
+     FBIKPV156  IF   E           K DISK
+     FBIKYM252  IF   E           K DISK
+     FAPR404PT  O    E             PRINTER OFLIND(*IN81)
+     F                                     EXTIND(*INU1)
+     FAPR404PE  O    E             PRINTER OFLIND(*IN82)
+     F                                     EXTIND(*INU2)
+     D**
+     D                UDS
+     D  PERIOD                 8      9
+     D  YEAR                  10     11
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                 DS
+     D  VM2ACC                 1      7
+     D  AGPGMM                 1      1
+     D  ASGGMM                 2      2
+     D  ATPGMM                 3      4
+     D  ARNGMM                 5      7
+     D                 DS
+     D  DTE                    1     72  0
+     D                                     DIM(12)
+     D  D01DTE                 1      6  0
+     D  D02DTE                 7     12  0
+     D  D03DTE                13     18  0
+     D  D04DTE                19     24  0
+     D  D05DTE                25     30  0
+     D  D06DTE                31     36  0
+     D  D07DTE                37     42  0
+     D  D08DTE                43     48  0
+     D  D09DTE                49     54  0
+     D  D10DTE                55     60  0
+     D  D11DTE                61     66  0
+     D  D12DTE                67     72  0
+     D                 DS
+     D  ACCCD$                 1     10
+     D  YAGP                   1      1
+     D  LINE                   2      2
+     D  YASG                   3      3
+     D  LINE1                  4      4
+     D  YATP                   5      6
+     D  LINE2                  7      7
+     D  YARN                   8     10
+     D                 DS
+     D  PT1DNO                 1      8
+     D  PT1DN1                 1      1
+     D  PT1DN2                 2      7
+     D  PT1DN3                 8      8
+     I*
+     IRGMM          01
+     I                                          YARGMM        L6
+     I                                          CMPGMM        L5
+     I                                          AGPGMM        L4
+     I                                          ASGGMM        L3
+     I                                          ATPGMM        L2
+     I                                          ARNGMM        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L5
+     COR 81
+     COR 82'1'           IFEQ      '1'
+     C                   MOVE      PERIOD        I                 2 0
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C                   MOVE      CMPGMM        KCMP
+     C                   MOVE      *BLANKS       KDIV
+     C                   MOVE      *BLANKS       KDEP
+     C                   MOVE      *BLANKS       KSEC
+     C                   SETOFF                                       51
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     ENMORG        ORGENM
+     C*                                                       |
+     C     KDTE          KLIST
+     C                   KFLD                    YARGMM
+     C                   KFLD                    CMPGMM
+     C                   KFLD                    KSED              1
+     C                   MOVE      'S'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              Z-ADD     DTE(I)        SDATE
+     C                   MOVEL     SDATE         WYY               2 0
+     C                   MOVE      SDATE         WDD               2 0
+     C                   MOVEL     WDD           SDATE
+     C                   MOVE      WYY           SDATE
+     C*                                                       |
+     C                   MOVE      'E'           KSED
+     C                   SETOFF                                       51
+     C     KDTE          CHAIN     RDTE                               51
+     C  N51              Z-ADD     DTE(I)        EDATE
+     C                   MOVEL     EDATE         WYY
+     C                   MOVE      EDATE         WDD
+     C                   MOVEL     WDD           EDATE
+     C                   MOVE      WYY           EDATE
+     C*                                                       |
+     C   U1'1'           IFEQ      '1'
+     C                   WRITE     HDR1
+     C                   END
+     C   U2'1'           IFEQ      '1'
+     C                   WRITE     HDR11
+     C                   END
+     C                   SETOFF                                       8182
+     C                   END
+     C*
+     C     KVM2          KLIST
+     C                   KFLD                    VM2CMP            2
+     C                   KFLD                    VM2ACC            7
+     C                   MOVEL     CMPGMM        VM2CMP
+     C                   SETOFF                                       55
+     C     KVM2          CHAIN     RVM2                               55
+     C   55              GOTO      END10
+     C*
+     C   L1DCDGMM        IFEQ      *BLANKS
+     C                   MOVEL     AGPGMM        YAGP
+     C                   MOVEL     ASGGMM        YASG
+     C                   MOVEL     ATPGMM        YATP
+     C                   MOVEL     ARNGMM        YARN
+     C                   MOVEL     '-'           LINE
+     C                   MOVEL     '-'           LINE1
+     C                   MOVEL     '-'           LINE2
+     C                   MOVEL     ACCCD$        ACCCDE
+     C                   MOVE      *BLANKS       ACCNAM
+     C     KAC1          KLIST
+     C                   KFLD                    CMPGMM
+     C                   KFLD                    AGPGMM
+     C                   KFLD                    ASGGMM
+     C                   KFLD                    ATPGMM
+     C                   KFLD                    ARNGMM
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C  N51
+     CAN U1              MOVEL     TNMAC1        ACCNAM
+     C  N51
+     CAN U2              MOVEL     ENMAC1        ACCNAM
+     C*                                                       |
+     C                   Z-ADD     0             ACCDR            11 2
+     C                   Z-ADD     0             ACCCR            11 2
+     C                   Z-ADD     0             TOTACC
+     C                   Z-ADD     0             BFAMT
+     C*                    Z-ADD0         BDTGMM              |
+     C*                                                       |
+     C     KEYSET        KLIST
+     C                   KFLD                    YARSET            2 0
+     C                   KFLD                    CMPSET            2
+     C                   KFLD                    BRNSET            2
+     C                   KFLD                    AGPSET            1
+     C                   KFLD                    ASGSET            1
+     C                   KFLD                    ATPSET            2
+     C                   KFLD                    ARNSET            3
+     C                   KFLD                    DCDSET            3
+     C                   KFLD                    PFXSET            6
+     C                   MOVE      YARGMM        YARSET
+     C                   MOVE      CMPGMM        CMPSET
+     C                   MOVE      BRNGMM        BRNSET
+     C                   MOVE      AGPGMM        AGPSET
+     C                   MOVE      ASGGMM        ASGSET
+     C                   MOVE      ATPGMM        ATPSET
+     C                   MOVE      ARNGMM        ARNSET
+     C                   MOVE      *BLANKS       PFXSET
+     C                   MOVE      *BLANKS       DCDSET
+     C     KEYSET        SETLL     RGMM01
+     C**                                                      |
+     C     DCDGMM        DOWEQ     *BLANKS
+     C                   SETOFF                                       52
+     C                   READ      RGMM01                                 52
+     C   52              GOTO      ENDSET
+     C     YARGMM        COMP      YARSET                                 52
+     C   52CMPGMM        COMP      CMPSET                                 52
+     C   52BRNGMM        COMP      BRNSET                                 52
+     C   52AGPGMM        COMP      AGPSET                                 52
+     C   52ASGGMM        COMP      ASGSET                                 52
+     C   52ATPGMM        COMP      ATPSET                                 52
+     C   52ARNGMM        COMP      ARNSET                                 52
+     C  N52              GOTO      ENDSET
+     C*                                                       |
+     C     DCDGMM        COMP      *BLANKS                                52
+     C  N52              GOTO      ENDSET
+     C*                                                       |
+     C     PRDGMM        COMP      I                                      54
+     C  N54              GOTO      START
+     C*                                                       |
+     C     DCRGMM        COMP      'D'                                    53
+     C   53BFAMT         ADD       AMTGMM        BFAMT
+     C  N53BFAMT         SUB       AMTGMM        BFAMT
+     C*                                                       |
+     C*                    MOVE DDTGMM    WDD     20          |
+     C*                    MOVELDDTGMM    WYY     20          |
+     C*                    MOVE DDTGMM    BDTGMM              |
+     C*                    MOVELWDD       BDTGMM              |
+     C*                    MOVE WYY       BDTGMM              |
+     C     START         TAG
+     C                   END
+     C**                                                      |
+     C     ENDSET        TAG
+     C*                                                       |
+     C   U1              WRITE     DET0
+     C   U2              WRITE     DET01
+     C                   SETON                                        56
+     C*                                                       |
+     C                   GOTO      END10
+     C*                                                       |
+     C                   END
+     C**
+     C   L1DCDGMM        IFNE      *BLANKS
+     C                   MOVEL     AGPGMM        YAGP
+     C                   MOVEL     ASGGMM        YASG
+     C                   MOVEL     ATPGMM        YATP
+     C                   MOVEL     ARNGMM        YARN
+     C                   MOVEL     '-'           LINE
+     C                   MOVEL     '-'           LINE1
+     C                   MOVEL     '-'           LINE2
+     C                   MOVEL     ACCCD$        ACCCDE
+     C                   MOVE      *BLANKS       ACCNAM
+     C                   SETOFF                                       51
+     C     KAC1          CHAIN     RAC1                               51
+     C  N51
+     CAN U1              MOVEL     TNMAC1        ACCNAM
+     C  N51
+     CAN U2              MOVEL     ENMAC1        ACCNAM
+     C*                                                       |
+     C                   Z-ADD     0             ACCDR
+     C                   Z-ADD     0             ACCCR
+     C                   Z-ADD     0             TOTACC
+     C                   Z-ADD     0             BFAMT
+     C*                    Z-ADD0         BDTGMM              |
+     C*                                                       |
+     C   U1              WRITE     DET0
+     C   U2              WRITE     DET01
+     C                   SETON                                        56
+     C*                                                       |
+     C                   END
+     C**
+     C     DCDGMM        COMP      *BLANKS                                52
+     C   52              GOTO      END10
+     C**
+     C     DCRGMM        IFEQ      'C'
+     C*                                                       |
+     C     KPT1          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KVNO              5
+     C                   KFLD                    KRCD              3
+     C                   KFLD                    KRNO             15
+     C*                                                       |
+     C                   MOVE      DDTGMM        WDD
+     C                   MOVEL     DDTGMM        WYY
+     C                   MOVEL     WDD           DDTGMM
+     C                   MOVE      WYY           DDTGMM
+     C     DDTGMM        IFNE      GMMDDT
+     C                   MOVE      DDTGMM        GMMDDT            6 0
+     C                   Z-ADD     DDTGMM        IDTGL
+     C                   ELSE
+     C                   MOVE      *BLANKS       DDTGMM
+     C                   Z-ADD     *ZEROS        IDTGL
+     C                   END
+     C                   MOVEL     DCDGMM        DOCGL
+     C                   Z-ADD     DNOGMM        DNOGL
+     C                   MOVEL     PFXGMM        PFXGL
+     C                   Z-ADD     0             DRAMT
+     C                   Z-ADD     0             CRAMT
+     C                   Z-ADD     AMTGMM        CRAMT
+     C     ACCCR         ADD       CRAMT         ACCCR
+     C                   MOVEL     RCDGMM        DOCCD$
+     C                   MOVEL     RNOGMM        YM1DNO
+     C                   Z-ADD     RDTGMM        YM1IDT
+     C                   MOVEL     RVCGMM        VNO@
+     C                   Z-ADD     AMTGMM        DRYM1
+     C*                                                       |
+     C                   Z-ADD     YARGMM        KYAR
+     C                   MOVEL     CMPGMM        KCMP
+     C                   MOVEL     BRNGMM        KBRN
+     C                   MOVEL     RVCGMM        KVNO
+     C                   MOVEL     RCDGMM        KRCD
+     C                   MOVEL     RNOGMM        KRNO
+     C     KPT1          CHAIN     RPT1                               5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     'REC'         PT1DCD
+     C                   MOVEL     '('           PT1DN1
+     C                   MOVEL     DNOPT1        PT1DN2
+     C                   MOVEL     ')'           PT1DN3
+     C                   ELSE
+     C     KPT1          CHAIN     RPV1                               5252
+     C     *IN52         IFEQ      '0'
+     C                   MOVEL     'GL '         PT1DCD
+     C                   MOVEL     '('           PT1DN1
+     C                   MOVEL     RDNPV1        PT1DN2
+     C                   MOVEL     ')'           PT1DN3
+     C                   END
+     C                   END
+     C   U1              WRITE     DET1
+     C   U2              WRITE     DET11
+     C                   SETON                                        56
+     C*                                                       |
+     C                   END
+     C**
+     C     DCRGMM        IFEQ      'D'
+     C*                                                       |
+     C     KYM2          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KVNO              5
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C*                                                       |
+     C                   MOVE      DDTGMM        WDD
+     C                   MOVEL     DDTGMM        WYY
+     C                   MOVEL     WDD           DDTGMM
+     C                   MOVE      WYY           DDTGMM
+     C*
+     C     DDTGMM        IFNE      GMMDDT
+     C                   MOVE      DDTGMM        GMMDDT            6 0
+     C                   Z-ADD     DDTGMM        IDTGL2
+     C                   ELSE
+     C                   MOVE      *BLANKS       DDTGMM
+     C                   Z-ADD     *ZEROS        IDTGL2
+     C                   END
+     C                   MOVEL     DCDGMM        DOCGL2
+     C                   Z-ADD     DNOGMM        DNOGL2
+     C                   MOVEL     PFXGMM        PFXGL2
+     C                   Z-ADD     0             DRAGL2
+     C                   Z-ADD     0             CRAGL2
+     C                   Z-ADD     AMTGMM        DRAGL2
+     C     ACCDR         ADD       DRAGL2        ACCDR
+     C                   MOVEL     RCDGMM        DOCCD$
+     C                   MOVEL     RNOGMM        YM2DNO
+     C                   Z-ADD     RDTGMM        YM2IDT
+     C                   Z-ADD     AMTGMM        DRYM2
+     C*                                                       |
+     C                   Z-ADD     YARGMM        KYAR
+     C                   MOVEL     CMPGMM        KCMP
+     C                   MOVEL     BRNGMM        KBRN
+     C                   MOVEL     RVCGMM        KVNO
+     C                   MOVEL     '171'         KDCD
+     C                   MOVEL     RNOGMM        KDNO
+     C     KYM2          CHAIN     RYM2                               5151
+     C     *IN51         IFEQ      '0'
+     C                   Z-ADD     CQDYM2        YM2CQD
+     C                   MOVEL     PINYM2        YM2PIN
+     C                   MOVEL     BNKYM2        YM2BNK
+     C                   MOVEL     NTEYM2        YM2NTE
+     C                   END
+     C   U1              WRITE     DET2
+     C   U2              WRITE     DET21
+     C                   SETON                                        56
+     C*
+     C                   END
+     C**
+     C     END10         TAG
+     C***
+     CL1 56ACCDR         SUB       ACCCR         TOTACC
+     CL1 56TOTACC        ADD       BFAMT         TOTACC
+     C*
+     CL1 U1
+     CAN 56              WRITE     TOT1
+     CL1 U2
+     CAN 56              WRITE     TOT11
+     C*
+     CL1                 SETOFF                                       56
+     C*
+     CLR U1              WRITE     TOTLR
+     CLR U2              WRITE     TOTLR1
+     C*

@@ -1,0 +1,89 @@
+     A*  LINE PER PAGE 66, SIZE 198(15), LINE PER INCH 6, EOP 64
+     A                                      REF(GMKKREF)
+     A          R HDR1
+     A                                      SKIPB(002)
+     A                                     1
+     A                                      'Purchase     - APR180'
+     A                                    35'Rayong Isuzu Sales Co.,Ltd.'
+     A                                    86
+     A                                      'Page'
+     A                                   103
+     A                                      PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'User I.d.    -'
+     A            USERID        10        16
+     A                                    35
+     A                                      'Listing Daily Approving By Auditor'
+     A                                    86
+     A                                      'Proc.Date'
+     A                                    99
+     A                                      DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Work Station -'
+     A            WSID          10        16
+     A                                    42
+     A                                      'As Date'
+     A            ODT@           8S 0     52
+     A                                      EDTWRD('  /  /    ')
+     A                                    86
+     A                                      'Time'
+     A                                    99
+     A                                      TIME
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      'Company'
+     A            CMPADT    R             13
+     A            CMPTNM        40        16
+     A                                      SPACEA(001)
+     A                                     2' User'
+     A                                    12'Bn'
+     A                                    36'Dp'
+     A                                    39'<-- Document -->'
+     A                                    55'Vend.'
+     A                                      SPACEA(001)
+     A                                     4'No.'
+     A                                    12'Cd'
+     A                                    22'Name'
+     A                                    36'Cd'
+     A                                    41'No.'
+     A                                    48'Date'
+     A                                    55'Code'
+     A                                    70'Name'
+     A                                    97'Amount '
+     A                                      SPACEA(001)
+     A                                     1
+     A                                      '-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ---'
+     A                                      SPACEA(001)
+     A          R DTL11
+     A            USRADT    R              1
+     A            BRNADT    R             12
+     A            BRNTNM        20        15
+     A            DEPADT    R             36
+     A            DNOADT    R             39
+     A            IDTADT    R             46
+     A                                      EDTWRD('  /  /  ')
+     A            VNOADT    R             55
+     A            VNOTNM        30        61
+     A            AMT@          11  2     92
+     A                                      EDTCDE(2)
+     A                                      SPACEA(001)
+     A          R TOT11
+     A                                    66
+     A                                      'Total By User'
+     A            ADTUSR        10        81
+     A            WAMT          11  2     92
+     A                                      EDTCDE(2)
+     A                                      SPACEA(002)
+     A          R TOT12
+     A                                     1
+     A                                      ' '
+     A                                      SPACEA(002)
+     A                                     1
+     A                                      '*** End Of Report'

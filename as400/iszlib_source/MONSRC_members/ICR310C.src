@@ -1,0 +1,62 @@
+     /****************************************************************/
+     /* Copyright *Garment Technology Co., Ltd.*  1994               */
+     /****************************************************************/
+     /*                                                              */
+     /*  PROGRAM ID          -    ICR310C                            */
+     /*  APPLICATION ID      -    ICR310                             */
+     /*  APPLICATION NAME    -    Maintain Coding Table File         */
+     /*  DATE GENERATED      -    May 26, 1994                       */
+     /*                                                              */
+     /****************************************************************/
+  ICR310C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(ICR310S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('ICR310    ')
+            CHGVAR    VAR(&DATE#)  VALUE('    ')
+            CHGVAR    VAR(&CMP#)   VALUE('99')
+            CHGVAR    VAR(&PRD#)   VALUE(' ')
+            CHGVAR    VAR(&WHS#)   VALUE('   ')
+            CHGVAR    VAR(&SELECT) VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(ICR310)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR310    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CHKOBJ    OBJ(ICR310) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR310    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICR31001)
+                      CHGDTAARA DTAARA(*LDA (1 2))  VALUE(&CMP#)
+                      CHGDTAARA DTAARA(*LDA (3 6))  VALUE(&DATE#)
+                      CHGDTAARA DTAARA(*LDA (7 7))  VALUE(&PRD#)
+                      CHGDTAARA DTAARA(*LDA (8 10)) VALUE(&WHS#)
+  IF  COND((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /*        IF        COND(&DATE# = '1') THEN(DO)            */
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR310
+                      MONMSG    MSGID(CPF0000)
+  ENDDO
+  IF  COND((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /*        IF        COND(&DATE# = '1') THEN(DO)            */
+                      CHGVAR    VAR(&STS) VALUE('0')
+                      CALL      ICR311
+                      MONMSG    MSGID(CPF0000)
+  ENDDO
+  /*                  ENDDO                                  */
+  EXIT:     ENDPGM

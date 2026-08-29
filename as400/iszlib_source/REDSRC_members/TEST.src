@@ -1,0 +1,28 @@
+     H                                                                    TEST
+     FBIKRM1  UP  E           K        DISK
+     I            DS
+     I                                        1   60PMDRM1
+     I                                        1   20PMDDD
+     I                                        3   40PMDMM
+     I                                        5   60PMDYY
+     I            DS
+     I                                        1   60DMY
+     I                                        1   20WDD
+     I                                        3   40WMM
+     I                                        5   60WYY
+     I            DS
+     I                                        1   60YMD
+     I                                        1   20RYY
+     I                                        3   40RMM
+     I                                        5   60RDD
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           PMDRM1    IFNE *ZEROS                     <----+
+     C                     Z-ADDPMDRM1    DMY                   |
+     C                     Z-ADDWYY       RYY                   |
+     C                     Z-ADDWMM       RMM                   |
+     C                     Z-ADDWDD       RDD                   |
+     C                     Z-ADDYMD       PMDRM1                |
+     C                     UPDATRRM1                            |
+     C                     END                             <----+

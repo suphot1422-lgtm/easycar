@@ -1,0 +1,64 @@
+     A*  LINE PER PAGE 88, SIZE 132(15), LINE PER INCH 8, EOP 80
+A                                           REF(PAYREF)
+A               R HDR                       SKIPB(1)
+A                                          1'PAYROLL'
+A                                         14'- PRR181'
+A*                NCMP1         30A       11
+A                                        111'Page'
+A                                        129PAGNBR EDTCDE(Z)
+A                                           SPACEA(1)
+A*                NCMP2         30A       11
+A*                                          SPACEA(1)
+A                                          1'CMP.'
+A                 CMP#           2A        7
+A                 NCMP3         30A       11
+A                                         53'ฮๅฬฉๅยฃ๙ูหํะ๏ฉ็ย๏ปู๋ยผๅหฮืไึฅยฉๅย'
+A                                        111'Process Date'
+A                                        125DATE EDTCDE(Y)
+A                                           SPACEA(1)
+A*                NCMP4         30A       11
+A*                NDIV1         30A       11
+A*                                          SPACEA(1)
+A*                NDIV2         30A       11
+A*                                          SPACEA(1)
+A                                          1'ึๅฃๅ'
+A                 DIV#           1A        8
+A                 NDIV3         30A       11
+A                                        111'Time'
+A                                        125TIME
+A                                           SPACEA(1)
+A*                NDIV4         30A       11
+A*                                          SPACEA(1)
+A                                          1'<------------------- ศยไกฉๅย ------
+A                                           --------------->'
+A                                         94'<---- ๏ฉ็ย๏ปู๋ยฬ๙ูยืะไฉ ---->'
+A                                           SPACEA(1)
+A                                          3'ฮืไึ'
+A                                         18'ฎ๋๘ู - ึก์ะ'
+A                                         54'๐ลยก'
+A                                         82'๏ฉ็ย๏ปู๋ย'
+A                                        100'๏ฉ็ย๏ปู๋ย'
+A                                        113'๏ปู๋ย/ฤ้'
+A                                        125'ฅ๘ๅซ๙ๅฉ/าไย'
+A                                           SPACEA(1)
+A                 UND1         132A        1
+A                                           SPACEA(1)
+A               R DTL1
+A*                TNM1          40A       10
+A*                ORG1          25A       51
+A*                                          SPACEA(1)
+A*                TNM2          40A       10
+A*                ORG2          25A       51
+A*                                          SPACEA(1)
+A                 MASEPN    R              2
+A                 TNM3          40A       10
+A                 ORG3          25A       51
+A                 MASSPM    R             78EDTWRD('   ,   ,   .  ')
+A                 MASNSM    R             95EDTWRD('   ,   ,   .  ')
+A                 DTEMY@         4  0    114EDTWRD('  /  ')
+A                 MASWPD    R            123EDTWRD('   ,   .  ')
+A                                           SPACEA(1)
+A*                TNM4          40A       10
+A*                ORG4          25A       51
+A               R TOT1                      SPACEA(2)
+A                                          1'*** END OF REPORT'

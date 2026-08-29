@@ -1,0 +1,15 @@
+     H                                                                    TEST82
+     FIM21204AIP  E           K        DISK
+     F            RIM2                              KRENAMERIM21
+     FIM21204 O   E           K        DISK                      A
+     I**
+     I            DS
+     I                                        1  20 ITNIM2
+     I                                        1   2 ITN1
+     I                                        3   3 ITN3
+     I                                        4   4 ITN4
+     I                                        5   5 ITN5
+     C           ITN5      IFNE *BLANKS                    <--+
+     C           ITN4      OREQ *BLANKS                    <--+
+     C                     WRITERIM2                          |
+     C                     END                             <--+

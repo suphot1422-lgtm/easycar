@@ -1,0 +1,75 @@
+     H DFTNAME(RGP110) DATEDIT(*YMD)
+     FBIKRT461  UP   E           K DISK
+     FBIKOM551  IF   E           K DISK
+     FWRKRT4    UF A E           K DISK
+     D                 DS
+     D  SEROM5                 1     20
+     D  SER@1                  1     11
+     D  SER@2                 12     17
+     C**********
+     C*        *  KEY FIELD
+     C**********
+     C     KRT4          KLIST
+     C                   KFLD                    KYAR              2 0
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KBRN              2
+     C                   KFLD                    KDCD              3
+     C                   KFLD                    KDNO              6 0
+     C                   KFLD                    KSEQ              3 0
+     C     KOM5          KLIST
+     C                   KFLD                    KYAR#             2 0
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KDCD#             3
+     C                   KFLD                    KDNO#             6 0
+     C                   KFLD                    KSEQ#             3 0
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                   MOVEL     YARRT4        KYAR
+     C                   MOVEL     CMPRT4        KCMP
+     C                   MOVEL     BRNRT4        KBRN
+     C                   MOVEL     DCDRT4        KDCD
+     C                   Z-ADD     DNORT4        KDNO
+     C                   Z-ADD     SEQRT4        KSEQ
+     C     KRT4          CHAIN     RRTX                               5151
+     C                   MOVEL     STSRT4        RT4STS
+     C                   Z-ADD     YARRT4        RT4YAR
+     C                   MOVEL     CMPRT4        RT4CMP
+     C                   MOVEL     BRNRT4        RT4BRN
+     C                   MOVEL     CNORT4        RT4CNO
+     C                   MOVEL     RDCRT4        RT4RDC
+     C                   Z-ADD     RDNRT4        RT4RDN
+     C                   Z-ADD     RSQRT4        RT4RSQ
+     C                   Z-ADD     RDTRT4        RT4RDT
+     C                   MOVEL     DEPRT4        RT4DEP
+     C                   Z-ADD     IDTRT4        RT4IDT
+     C                   MOVEL     DCDRT4        RT4DCD
+     C                   Z-ADD     DNORT4        RT4DNO
+     C                   Z-ADD     SEQRT4        RT4SEQ
+     C                   MOVEL     TYPRT4        RT4TYP
+     C                   Z-ADD     AMTRT4        RT4AMT
+     C*
+     C                   MOVEL     RDTRT4        KYAR#
+     C                   MOVEL     '99'          KCMP#
+     C                   MOVEL     BRNRT4        KBRN#
+     C                   MOVEL     RDCRT4        KDCD#
+     C                   Z-ADD     RDNRT4        KDNO#
+     C                   Z-ADD     *ZEROS        KSEQ#
+     C     KOM5          CHAIN     ROM5                               5959
+     C     *IN59         IFEQ      '0'
+     C                   MOVEL     SEROM5        RT4SER
+     C                   MOVEL     STYOM5        RT4STY
+     C                   MOVEL     SER@2         RT4SR6
+     C                   ELSE
+     C                   MOVEL     *BLANKS       RT4SER
+     C                   MOVEL     *BLANKS       RT4STY
+     C                   MOVEL     *BLANKS       RT4SR6
+     C                   END
+     C     *IN51         IFEQ      '1'
+     C                   WRITE     RRTX
+     C                   MOVEL     'X'           PTYRT4
+     C                   UPDATE    RRT4
+     C                   ELSE
+     C                   UPDATE    RRT4
+     C                   END

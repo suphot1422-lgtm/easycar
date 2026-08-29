@@ -1,0 +1,65 @@
+     A*%%TS  SD  20030404  143033  SUPHOT      REL-V3R7M0  5716-PW1
+     A*  91/03/28  14:26:25    SURAPONG    REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A          R SCRN01
+     A*%%TS  SD  20030404  143033  SUPHOT      REL-V3R7M0  5716-PW1
+     A                                      CF01
+     A                                      CF02
+     A                                      CF03
+     A                                      CF04
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 17' Copy/Cancel Financial Report Form-
+     A                                      ula Level 1 & 2 '
+     A                                      DSPATR(RI)
+     A                                  1 75'FNM140'
+     A                                      DSPATR(HI)
+     A                                  7  8'Enter'
+     A                                      DSPATR(HI)
+     A                                  7 15'Copy From Fin.Rep Code'
+     A            CDEFM#         2A  B  7 47DSPATR(UL)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  7 52'To'
+     A            CDETO#         2A  B  7 57DSPATR(UL)
+     A                                      DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                  8 33'Layout'
+     A            LAYFM#         2A  B  8 47DSPATR(ND)
+     A                                      DSPATR(PR)
+     A                                  8 52'To'
+     A            LAYTO#         2A  B  8 57DSPATR(UL)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                 10 15'Cancel Fin.Rep Code'
+     A            CANCD#         2A  B 10 47DSPATR(UL)
+     A                                      DSPATR(CS)
+     A  65                                  DSPATR(RI)
+     A  65                                  DSPATR(PC)
+     A            ERROR         75A  O 17  2MSGID(USR &MSG# GASRL/GSKKMSG)
+     A                                      DSPATR(HI)
+     A                                 18  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 18  9'F1'
+     A                                      DSPATR(HI)
+     A                                 18 12'- Process Copy Fin.Rep Formula'
+     A                                 19  9'F2'
+     A                                      DSPATR(HI)
+     A                                 19 12'- Precess Copy Product Formula'
+     A                                 20  9'F3'
+     A                                      DSPATR(HI)
+     A                                 20 12'- End Of Job'
+     A                                 21  9'F4'
+     A                                      DSPATR(HI)
+     A                                 21 12'- Cancel Fin.Rep Formula'
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

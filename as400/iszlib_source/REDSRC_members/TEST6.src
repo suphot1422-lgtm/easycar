@@ -1,0 +1,38 @@
+     H                                                                    TEST6
+     FBIKRT7  UP  E           K        DISK
+     FGSKGT188IF  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           YARRT7    IFEQ 24                         <-------+
+     C           CMPRT7    ANDEQ'99'                               |
+     C           DCDRT7    ANDEQ'175'                              |
+     C           STSRT7    ANDEQ'A'                                |
+     C           KGT1      KLIST                                   |
+     C                     KFLD           KDDT    60               |
+     C                     KFLD           KCMP    2                |
+     C                     KFLD           KBRN    2                |
+     C                     KFLD           KRCD    3                |
+     C                     KFLD           KRNO   15                |
+     C*                                                            |
+     C                     Z-ADDIDTRT7    KDDT                     |
+     C                     MOVELCMPRT7    KCMP                     |
+     C                     MOVELBRNRT7    KBRN                     |
+     C                     MOVELDCDRT7    KRCD                     |
+     C                     MOVEL*BLANKS   KRNO                     |
+     C                     MOVELDNORT7    KRNO                     |
+     C           FLAG      IFEQ ' '
+     C                     MOVE 'Y'       FLAG    1
+     C           KDDT      DSPLY
+     C           KCMP      DSPLY
+     C           KBRN      DSPLY
+     C           KRCD      DSPLY
+     C           KRNO      DSPLY
+     C           *IN51     DSPLY
+     C                     END
+     C           KGT1      CHAINRGT1                 51            |
+     C  N51                MOVELDCDGT1    RGCRT7                   |
+     C  N51                MOVELDNOGT1    RGDRT7                   |
+     C  N51                UPDATRRT7                               |
+     C*                                                            |
+     C                     ENDIF                           <-------+

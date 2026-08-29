@@ -1,0 +1,159 @@
+     H DFTNAME(FNP246)
+     FGSKFM752  IP   E           K DISK
+     F                                     RENAME(RFM7:RFM72)
+     FGSKFM701  IF   E           K DISK
+     F                                     RENAME(RFM7:RFM71)
+     FGSKFM7    UF   E           K DISK
+     FGSKRM304  IF   E           K DISK
+     D**
+     D YAM             S             12  2 DIM(8)
+     D VAR             S             12  2 DIM(2)
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C                   Z-ADD     0             YAMT             12 2
+     C                   Z-ADD     0             YLAM             12 2
+     C                   Z-ADD     0             YBGA             12 2
+     C*
+     C                   MOVE      ORGFM7        FM7ORG            8
+     C                   MOVE      RCDFM7        FM7RCD            2
+     C                   Z-ADD     RLNFM7        FM7RLN            3 0
+     C*
+     C     KRM3          KLIST
+     C                   KFLD                    RM3REP            2
+     C                   KFLD                    RM3RLN            3 0
+     C                   KFLD                    RM3RNO            3 0
+     C                   MOVE      RCDFM7        RM3REP
+     C                   Z-ADD     RLNFM7        RM3RLN
+     C                   Z-ADD     0             RM3RNO
+     C     KRM3          SETLL     RRM3
+     C*
+     C     LOOP          TAG
+     C                   SETOFF                                       70
+     C                   READ      RRM3                                   70
+     C   70              GOTO      END10
+     C     FM7RCD        COMP      REPRM3                                 70
+     C   70FM7RLN        COMP      RLNRM3                                 70
+     C  N70              GOTO      END10
+     C*
+     C     ACTRM3        COMP      'A'                                    51
+     C     ACTRM3        COMP      'S'                                    52
+     C     ACTRM3        COMP      'M'                                    53
+     C     ACTRM3        COMP      'D'                                    54
+     C  N51
+     CANN52
+     CANN53
+     CANN54              GOTO      LOOP
+     C*
+     C                   MOVE      TOCRM3        T                 1 0
+     C*
+     C     KFM71         KLIST
+     C                   KFLD                    FM71OR            8
+     C                   KFLD                    FM71RC            2
+     C                   KFLD                    FM71RN            3 0
+     C                   MOVE      FM7ORG        FM71OR
+     C                   MOVEL     SLNRM3        FM71RC
+     C                   MOVE      SLNRM3        FM71RN
+     C     KFM71         SETLL     RFM71
+     C*
+     C     LOOP1         TAG
+     C                   SETOFF                                       70
+     C                   READ      RFM71                                  70
+     C   70              GOTO      LOOP
+     C*
+     C     FM7ORG        COMP      ORGFM7                             7070
+     C   70              GOTO      END10
+     C*
+     C                   MOVEL     RCDFM7        FM7RCN            5
+     C                   MOVE      RLNFM7        FM7RCN
+     C     ELNRM3        COMP      *BLANKS                                60
+     C   60FM7RCN        COMP      SLNRM3                             50  40
+     C  N60FM7RCN        COMP      ELNRM3                             50  40
+     C   50              GOTO      LOOP
+     C**
+     C     YAMT          ADD       YATFM7        YAMT
+     C     YLAM          ADD       YLPFM7        YLAM
+     C     YBGA          ADD       YBFFM7        YBGA
+     C  N40              GOTO      LOOP1
+     C**
+     C   51YAM(1)        ADD       YAMT          YAM(1)
+     C   52YAM(1)        SUB       YAMT          YAM(1)
+     C   53YAM(1)        MULT      YAMT          YAM(1)
+     C   54YAMT          COMP      0                                      50
+     C   54
+     CANN50YAM(1)        DIV       YAMT          YAM(1)
+     C*
+     C   51YAM(2)        ADD       YLAM          YAM(2)
+     C   52YAM(2)        SUB       YLAM          YAM(2)
+     C   53YAM(2)        MULT      YLAM          YAM(2)
+     C   54YLAM          COMP      0                                      50
+     C   54
+     CANN50YAM(2)        DIV       YLAM          YAM(2)
+     C**
+     C   51YAM(3)        ADD       YBGA          YAM(3)
+     C   52YAM(3)        SUB       YBGA          YAM(3)
+     C   53YAM(3)        MULT      YBGA          YAM(3)
+     C   54YBGA          COMP      0                                      50
+     C   54
+     CANN50YAM(3)        DIV       YBGA          YAM(3)
+     C**
+     C                   Z-ADD     0             YAMT
+     C                   Z-ADD     0             YLAM
+     C                   Z-ADD     0             YBGA
+     C**
+     C                   GOTO      LOOP
+     C**
+     C     END10         TAG
+     C**
+     C     KFM7          KLIST
+     C                   KFLD                    FM7OR             8
+     C                   KFLD                    FM7RC             2
+     C                   KFLD                    FM7RN             3 0
+     C                   MOVE      FM7ORG        FM7OR
+     C                   MOVE      FM7RCD        FM7RC
+     C                   Z-ADD     FM7RLN        FM7RN
+     C                   SETOFF                                       50
+     C     KFM7          CHAIN     RFM7                               50
+     C**
+     C     YAM(1)        SUB       YAM(2)        VAR(1)
+     C                   Z-ADD     YAM(1)        YATFM7
+     C                   Z-ADD     YAM(2)        YLPFM7
+     C                   Z-ADD     VAR(1)        VARFM7
+     C**
+     C     YAM(1)        SUB       YAM(3)        VAR(2)
+     C                   Z-ADD     YAM(3)        YBFFM7
+     C                   Z-ADD     VAR(2)        VBGFM7
+     C*
+     C     YATFM7        COMP      0                                  010203
+     C     YLPFM7        COMP      0                                  040506
+     C     YBFFM7        COMP      0                                  070809
+     C     VARFM7        COMP      0                                  101112
+     C     VBGFM7        COMP      0                                  131415
+     C  N03
+     CAN 01              Z-ADD     100           YPCFM7
+     C  N03
+     CAN 02              Z-SUB     100           YPCFM7
+     C  N06
+     CAN 04              Z-ADD     100           YLCFM7
+     C  N06
+     CAN 05              Z-SUB     100           YLCFM7
+     C  N09
+     CAN 07              Z-ADD     100           YPBFM7
+     C  N09
+     CAN 08              Z-SUB     100           YPBFM7
+     C  N12
+     CAN 10              Z-ADD     100           PVRFM7
+     C  N12
+     CAN 11              Z-SUB     100           PVRFM7
+     C  N15
+     CAN 13              Z-ADD     100           VPBFM7
+     C  N15
+     CAN 14              Z-SUB     100           VPBFM7
+     C*
+     C                   UPDATE    RFM7
+     C**
+     C                   Z-ADD     0             YAM
+     C                   Z-ADD     0             VAR

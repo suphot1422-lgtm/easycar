@@ -1,0 +1,92 @@
+     A*  LINE PER PAGE 88, SIZE 196(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'System'
+     A                                    14'- Arr220'
+     A                                    65'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   137'Page'
+     A                                   154PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    65'ฮๅฬฉๅยะํกืย้๙ำํยฬ�รฮ็กๅฮฅ๙ๅฉาๅฉร็ะ'
+     A                                   137'Proc.Date'
+     A                                   150DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    67'End Of Period'
+     A*           FDMY#          6S 0     96EDTWRD('  /  /  ')
+     A*                                  105'-'
+     A            IDMY#          6S 0     82EDTWRD('  /  /  ')
+     A                                   137'Time'
+     A                                   150TIME
+     A          R HDG41                     SPACEB(2)
+     A                                     1'Company'
+     A            CMPAM1    R             11
+     A            ENMCMP        30A       15
+     A                                    55'Branch Code'
+     A            BRNAM1    R             68
+     A            ENMBRN        30A       72
+     A          R HDG51                     SPACEB(1)
+     A                                     3'Cust.'
+     A                                    67'Dp<------------ Invoice -----------
+     A                                      -->'
+     A                                   106'Due'
+     A                                   112'<--------- Invoice ----------->'
+     A                                   146'Total By'
+     A          R HDG61                     SPACEB(1)
+     A                                     3'Code'
+     A                                    22'Customer Name'
+     A                                    67'Cd Cde   Date         No.'
+     A                                   106'Date'
+     A                                   118'Amount      Balance    '
+     A                                   146'Customer'
+     A          R HDG71                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'-----------------'
+     A          R DTL11                     SPACEB(1)
+     A            CUSTOM         8A        2
+     A            CM1ENM        50A       11
+     A            AM1DEP         2A       67
+     A            AM1DCD         3A       70
+     A            IDTAM1    R             74EDTWRD('  /  /  ')
+     A            AM1DNO        20A       83
+     A            DDTAM1    R            104EDTWRD('  /  /  ')
+     A            AM1AMT        11  2    113EDTCDE(2)
+     A            AM1BAL        11  2    128EDTCDE(2)
+     A          R DTL21                     SPACEB(0)
+     A            TCUST         11  2    143EDTCDE(2)
+     A          R TOTL11                    SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'-----------------'
+     A                                   113'Total/Branch - Sales Invoice'
+     A                                      SPACEB(1)
+     A            BNREC         11  2    143EDTCDE(2)
+     A                                     1'--------------------'
+     A                                      SPACEB(1)
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'--------------------'
+     A                                   121'--------------------'
+     A                                   141'-----------------'
+     A          R TOTL21                    SPACEB(2)
+     A                                   113'Grand Total - Sales Invoice'
+     A            GTREC         11  2    143EDTCDE(2)
+     A          R TOTLR1                    SPACEB(3)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,16 @@
+     H                                                                    TEST95
+     F*M10606 UP  E           K        DISK
+     FBIKIM1  UP  E           K        DISK
+     FBIKPM151IF  E           K        DISK
+     C           KPM1      KLIST
+     C                     KFLD           KITMN  20
+     C                     MOVEL*BLANKS   KITMN
+     C                     MOVELITNIM1    KITMN
+     C           KPM1      CHAINRPM1                 4545
+     C           *IN45     IFEQ '0'                        <--+
+     C                     MOVELITCPM1    ITCIM1              |
+     C                     MOVELBRDPM1    BRDIM1              |
+     C                     MOVELSRSPM1    SRSIM1              |
+     C                     MOVEL'3'       RSSIM1              |
+     C                     UPDATRIM1                          |
+     C                     END                             <--+

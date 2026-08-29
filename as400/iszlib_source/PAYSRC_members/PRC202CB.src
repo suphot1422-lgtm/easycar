@@ -1,0 +1,23 @@
+  PRC202C:  PGM       PARM(&STS &OBJNAME) /*  PRC202 CL   */
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+  BEGIN:    CHKOBJ    OBJ(PRC202) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PRC202    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+             CHKOBJ   OBJ(PAYCRD) OBJTYPE(*FILE)
+             MONMSG   MSGID(CPF9801) +
+                      EXEC(DO)
+                      GOTO      PCTA
+                      ENDDO
+        /*  DLTF    FILE(PAYCRD)                            */
+        /* */
+            CHGVAR    VAR(&STS) VALUE('0')
+ PCTA:      STRPCO     PCTA(*NO)
+        /*  STRPCCMD   PCCMD('D:\PAYROL\AS400\PAYROL.BAT')  */
+            CALL      PGM(PRC202)
+            MONMSG    MSGID(CPF0000)
+  EXIT:     ENDPGM

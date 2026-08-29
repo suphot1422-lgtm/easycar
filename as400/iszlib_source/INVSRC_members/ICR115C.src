@@ -1,0 +1,30 @@
+  ICR115C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(ICR115S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&SELECT)  TYPE(*CHAR) LEN(1)
+            DCL       &WCHKERR  *CHAR     LEN(1)
+            DCL       &SPGM     *CHAR     LEN(10) VALUE('ICR115    ')
+            CHGVAR    VAR(&NOW#)    VALUE('N')
+  BEGIN:    CHKOBJ    OBJ(ICR115)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('SSR120    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+            CALL      PGM(GETPGM) PARM(&WCHKERR &SPGM)
+            IF        (&WCHKERR *EQ '1') +
+                      THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICR11501)
+            CHGDTAARA DTAARA(*LDA (1 1))   VALUE(&NOW#)
+            CHGDTAARA DTAARA(*LDA (2 7))   VALUE(&SDATE#)
+            CHGDTAARA DTAARA(*LDA (8 8))   VALUE(&SELECT)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL ICR115
+                      MONMSG   MSGID(CPF0000)
+  EXIT:     ENDPGM

@@ -1,0 +1,89 @@
+     H DFTNAME(PRC310) DATEDIT(*YMD)
+     FPAYSAL    UP A E           K DISK
+     D**
+     D                UDS
+     D  COMP                   1      2
+     D  LYEAR                  3      4  0
+     C     SALYAR        IFEQ      LYEAR
+     C     LYEAR         ADD       1             SALYAR
+     C*
+     C                   Z-ADD     SALWDC        SALWJN
+     C                   Z-ADD     SALSDC        SALSJN
+     C                   Z-ADD     SALODC        SALOJN
+     C                   Z-ADD     SALPDC        SALPJN
+     C                   Z-ADD     SALTDC        SALTJN
+     C*
+     C                   Z-ADD     SALWDC        SALWFB
+     C                   Z-ADD     SALSDC        SALSFB
+     C                   Z-ADD     SALODC        SALOFB
+     C                   Z-ADD     SALPDC        SALPFB
+     C                   Z-ADD     SALTDC        SALTFB
+     C*
+     C                   Z-ADD     SALWDC        SALWMR
+     C                   Z-ADD     SALSDC        SALSMR
+     C                   Z-ADD     SALODC        SALOMR
+     C                   Z-ADD     SALPDC        SALPMR
+     C                   Z-ADD     SALTDC        SALTMR
+     C*
+     C                   Z-ADD     SALWDC        SALWAP
+     C                   Z-ADD     SALSDC        SALSAP
+     C                   Z-ADD     SALODC        SALOAP
+     C                   Z-ADD     SALPDC        SALPAP
+     C                   Z-ADD     SALTDC        SALTAP
+     C*
+     C                   Z-ADD     SALWDC        SALWMY
+     C                   Z-ADD     SALSDC        SALSMY
+     C                   Z-ADD     SALODC        SALOMY
+     C                   Z-ADD     SALPDC        SALPMY
+     C                   Z-ADD     SALTDC        SALTMY
+     C*
+     C                   Z-ADD     SALWDC        SALWJU
+     C                   Z-ADD     SALSDC        SALSJU
+     C                   Z-ADD     SALODC        SALOJU
+     C                   Z-ADD     SALPDC        SALPJU
+     C                   Z-ADD     SALTDC        SALTJU
+     C*
+     C                   Z-ADD     SALWDC        SALWJL
+     C                   Z-ADD     SALSDC        SALSJL
+     C                   Z-ADD     SALODC        SALOJL
+     C                   Z-ADD     SALPDC        SALPJL
+     C                   Z-ADD     SALTDC        SALTJL
+     C*
+     C                   Z-ADD     SALWDC        SALWAG
+     C                   Z-ADD     SALSDC        SALSAG
+     C                   Z-ADD     SALODC        SALOAG
+     C                   Z-ADD     SALPDC        SALPAG
+     C                   Z-ADD     SALTDC        SALTAG
+     C*
+     C                   Z-ADD     SALWDC        SALWST
+     C                   Z-ADD     SALSDC        SALSST
+     C                   Z-ADD     SALODC        SALOST
+     C                   Z-ADD     SALPDC        SALPST
+     C                   Z-ADD     SALTDC        SALTST
+     C*
+     C                   Z-ADD     SALWDC        SALWOC
+     C                   Z-ADD     SALSDC        SALSOC
+     C                   Z-ADD     SALODC        SALOOC
+     C                   Z-ADD     SALPDC        SALPOC
+     C                   Z-ADD     SALTDC        SALTOC
+     C*
+     C                   Z-ADD     SALWDC        SALWNV
+     C                   Z-ADD     SALSDC        SALSNV
+     C                   Z-ADD     SALODC        SALONV
+     C                   Z-ADD     SALPDC        SALPNV
+     C                   Z-ADD     SALTDC        SALTNV
+     C*
+     C                   MOVE      'N'           SALFJN
+     C                   MOVE      'N'           SALFFB
+     C                   MOVE      'N'           SALFMR
+     C                   MOVE      'N'           SALFAP
+     C                   MOVE      'N'           SALFMY
+     C                   MOVE      'N'           SALFJU
+     C                   MOVE      'N'           SALFJL
+     C                   MOVE      'N'           SALFAG
+     C                   MOVE      'N'           SALFST
+     C                   MOVE      'N'           SALFOC
+     C                   MOVE      'N'           SALFNV
+     C                   MOVE      'N'           SALFDC
+     C                   WRITE     RPSAL
+     C                   END

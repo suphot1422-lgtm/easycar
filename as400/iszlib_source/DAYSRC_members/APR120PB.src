@@ -1,0 +1,288 @@
+     A                                      REF(GMKKREF)
+     A          R HDR                       SKIPB(1)
+     A                                     1'Pur    '
+     A                                    14'- Apr420'
+     A                                    93'ฮๅฬฉๅยสๅี้ฏ๋๙ู'
+     A*                                     HIGHLIGHT
+     A                                   178'Page'
+     A                                   195PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    88'ฤฮใซๆ๏ปู๋ย'
+     A            MTH           10        99
+     A*                                     HIGHLIGHT
+     A            YEAR@          4  0    110
+     A*                                     HIGHLIGHT
+     A*
+     A                                   178'Proc.Ddte'
+     A                                   191DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                   178'Time'
+     A                                   191TIME
+     A                                      SPACEA(1)
+     A                                     1'ฎ๋๘ูลํ๙ฤฮใกูรกๅฮ'
+     A*                                     HIGHLIGHT
+     A            TNMCM3    R             18
+     A                                   163'๏ะฃฤฮใซๆผไาลํ๙๏ึ้ฬสๅี้'
+     A*                                     HIGHLIGHT
+     A*
+     A                                      SPACEA(1)
+     A                                     1'ึฟๅยฤฮใกูรกๅฮ'
+     A*                                     HIGHLIGHT
+     A            TA1CM3    R             18
+     A            TA2CM3    R             59
+     A            TIDCM3    R            169
+     A*                                     HIGHLIGHT
+     A*
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A            UND1         198         2
+     A                                    43'+'
+     A                                   115'+'
+     A                                   145'+'
+     A                                   175'+'
+     A                                   198'+'
+     A*
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    12'|'
+     A                                    30'|'
+     A                                    43'|'
+     A                                   115'|'
+     A                                   145'|'
+     A                                   175'|'
+     A                                   198'|'
+     A*
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    12'|'
+     A                                    17'๒รกๆกรสๅี้'
+     A*                                     HIGHLIGHT
+     A                                    30'|'
+     A                                    43'|'
+     A                                   115'|'
+     A                                   120'สๅี้ฏ๋๙ูภ้๘ฃูฅ๋ย๓ป๙'
+     A            VAMT           2  0    140EDTCDE(2)
+     A                                   142'%'
+     A*                                     HIGHLIGHT
+     A                                   145'|'
+     A                                   150'สๅี้ฏ๋๙ูภ้๘ฃูฅ๋ย๓ห๘๓ป๙'
+     A*                                     HIGHLIGHT
+     A                                   175'|'
+     A                                   198'|'
+     A*
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A                                     2'----------'
+     A                                    12'+'
+     A                                    13'-----------------'
+     A                                    30'+'
+     A                                    31'------------'
+     A                                    43'+'
+     A                                    75'ฮๅฬกๅฮ'
+     A*                                     HIGHLIGHT
+     A                                   115'+'
+     A            UND2          59       116
+     A                                   116'--------------'
+     A                                   130'+'
+     A                                   131'--------------'
+     A                                   145'+'
+     A                                   146'--------------'
+     A                                   160'+'
+     A                                   161'--------------'
+     A                                   175'+'
+     A                                   198'|'
+     A                                   182'ืหๅฬ๏ืผ์'
+     A*                                     HIGHLIGHT
+     A*
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    12'|'
+     A                                    30'|'
+     A                                    43'|'
+     A                                   115'|'
+     A                                   130'|'
+     A                                   145'|'
+     A                                   160'|'
+     A                                   175'|'
+     A*                                     HIGHLIGHT
+     A                                   198'|'
+     A*
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                     2'๏ะฃภ้๘ VAT'
+     A*                                     HIGHLIGHT
+     A                                    12'|'
+     A                                    15'๏ะหภ้๘/๏ะฃภ้๘'
+     A*                                     HIGHLIGHT
+     A                                    30'|'
+     A                                    34'า/ป/ฤ'
+     A*                                     HIGHLIGHT
+     A                                    43'|'
+     A                                   115'|'
+     A                                   117'หํะฅ๘ๅึ็ยฅ๙ๅ'
+     A*                                     HIGHLIGHT
+     A                                   130'|'
+     A                                   132'ซๆยาย๏ฉ็ยสๅี้'
+     A*                                     HIGHLIGHT
+     A                                   145'|'
+     A                                   147'หํะฅ๘ๅึ็ยฅ๙ๅ'
+     A*                                     HIGHLIGHT
+     A                                   160'|'
+     A                                   162'ซๆยาย๏ฉ็ยสๅี้'
+     A*                                     HIGHLIGHT
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A            UND3          42         2
+     A                                    43'+'
+     A            UND4          72        44
+     A                                   115'+'
+     A            UND5          31       116
+     A*                                     HIGHLIGHT
+     A                                   145'+'
+     A            UND6          31       146
+     A*                                     HIGHLIGHT
+     A                                   175'+'
+     A            UND7          53       146
+     A                                   198'+'
+     A          R DTL1
+     A                                     1'+'
+     A                                    12'+'
+     A                                    30'+'
+     A                                    43'+'
+     A                                    77'+'
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A                                    12'|'
+     A                                    30'|'
+     A                                    43'|'
+     A                                    77'|'
+     A                                   115'|'
+     A                                   130'|'
+     A                                   145'|'
+     A                                   160'|'
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A                                     1'|'
+     A            VDNPV1    R              4EDTCDE(Z)
+     A                                    12'|'
+     A            RNOPV1    R             14
+     A                                    30'|'
+     A            RDV@           6  0     33EDTWRD('  /  /  ')
+     A                                    43'|'
+     A            VNONME        30        45
+     A                                    77'|'
+     A            TNM@          30        79
+     A                                   115'|'
+     A            AT1@           9  2    117EDTCDE(J)
+     A                                   130'|'
+     A            VAM1@          9  2    132EDTCDE(J)
+     A                                   145'|'
+     A            AT2@           9  2    147EDTCDE(J)
+     A                                   160'|'
+     A            VAM2@          9  2    162EDTCDE(J)
+     A                                   175'|'
+     A            RDNPV1    R            177EDTCDE(Z)
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A                                     1'+'
+     A                                    12'+'
+     A                                    30'+'
+     A                                    43'+'
+     A                                    77'+'
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A            UND3          42         2
+     A            UND4          72        44
+     A            UND5          31       116
+     A            UND6          31       146
+     A            UND7          53       146
+     A          R TOT0                      SPACEA(1)
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A                                      SPACEA(1)
+     A                                   115'|'
+     A                                   130'|'
+     A                                   145'|'
+     A                                   160'|'
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A                                   115'|'
+     A            TAT@          10  2    117EDTCDE(J)
+     A                                   130'|'
+     A            TVAM@          9  2    132EDTCDE(J)
+     A                                   145'|'
+     A            TAT0@         10  2    147EDTCDE(J)
+     A                                   160'|'
+     A            TVAM0@         9  2    162EDTCDE(J)
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A            UND8          31       116
+     A            UND9          31       146
+     A            UND10         53       146
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A          R TOT1                      SPACEA(1)
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A                                      SPACEA(1)
+     A                                   115'|'
+     A                                   130'|'
+     A                                   145'|'
+     A                                   160'|'
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A                                   115'|'
+     A            TAT1@         10  2    117EDTCDE(J)
+     A                                   130'|'
+     A            TVAM1@         9  2    132EDTCDE(J)
+     A                                   145'|'
+     A            TAT2@         10  2    147EDTCDE(J)
+     A                                   160'|'
+     A            TVAM2@         9  2    162EDTCDE(J)
+     A                                   175'|'
+     A                                   198'|'
+     A                                      SPACEA(1)
+     A            UND8          31       116
+     A            UND9          31       146
+     A            UND10         53       146
+     A                                   115'+'
+     A                                   130'+'
+     A                                   145'+'
+     A                                   160'+'
+     A                                   175'+'
+     A                                   198'+'
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** End Of Report'

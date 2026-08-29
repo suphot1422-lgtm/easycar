@@ -1,0 +1,1251 @@
+  FNP230C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(FNP230S)
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+  DCL       VAR(&YEAR)   TYPE(*CHAR) LEN(2)
+  DCL       VAR(&PERIOD) TYPE(*CHAR) LEN(2)
+  BEGIN:    CHKOBJ    OBJ(FNP230)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('FNP230    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(SCRDA1)
+            CHGDTAARA DTAARA(*LDA (1 2)) VALUE(&YEAR)
+            CHGDTAARA DTAARA(*LDA (3 4)) VALUE(&PERIOD)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+  /* */
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+            OPNQRYF   FILE((GSKFM151)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP230
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM151)
+                      DLTOVR   FILE(GSKFM151 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM251)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP231
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM251)
+                      DLTOVR   FILE(GSKFM251 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM351)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP232
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM351)
+                      DLTOVR   FILE(GSKFM351 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM451)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP233
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM451)
+                      DLTOVR   FILE(GSKFM451 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY)
+  /* */
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM551)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP234
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM551)
+                      DLTOVR   FILE(GSKFM551 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM651)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP235
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM651)
+                      DLTOVR   FILE(GSKFM651 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM751)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP236
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM751)
+                      DLTOVR   FILE(GSKFM751 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM851)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP237
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM851)
+                  DLTOVR FILE(GSKFM851 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM951)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP238
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM951)
+                  DLTOVR FILE(GSKFM951 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM152)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM152)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP240
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM152)
+                      DLTOVR   FILE(GSKFM152 GSKRM351 GSKFM151)
+  /* */
+                      OVRDBF   FILE(GSKFM252)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM252)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP241
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM252)
+                      DLTOVR   FILE(GSKFM252 GSKRM351 GSKFM251)
+  /* */
+                      OVRDBF   FILE(GSKFM352)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM352)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP242
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM352)
+                      DLTOVR   FILE(GSKFM352 GSKRM351 GSKFM351)
+  /* */
+                      OVRDBF   FILE(GSKFM452)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM452)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP243
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM452)
+                      DLTOVR   FILE(GSKFM452 GSKRM351 GSKFM451)
+  /* */
+                      OVRDBF   FILE(GSKFM552)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM552)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP244
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM552)
+                      DLTOVR   FILE(GSKFM552 GSKRM351 GSKFM551)
+  /* */
+                      OVRDBF   FILE(GSKFM652)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM652)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP245
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM652)
+                      DLTOVR   FILE(GSKFM652 GSKRM351 GSKFM651)
+  /* */
+                      OVRDBF   FILE(GSKFM752)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM752)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP246
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM752)
+                      DLTOVR   FILE(GSKFM752 GSKRM351 GSKFM751)
+  /* */
+                      OVRDBF   FILE(GSKFM852)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM852)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP247
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM852)
+                      DLTOVR   FILE(GSKFM852 GSKRM351 GSKFM851)
+  /* */
+                      OVRDBF   FILE(GSKFM952)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM952)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP248
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM952)
+                      DLTOVR   FILE(GSKFM952 GSKRM351 GSKFM951)
+  /* */
+                      OVRDBF   FILE(GSKFM153)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM153)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP250
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM153)
+                      DLTOVR   FILE(GSKFM153)
+  /* */
+                      OVRDBF   FILE(GSKFM253)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM253)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP251
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM253)
+                      DLTOVR   FILE(GSKFM253)
+  /* */
+                      OVRDBF   FILE(GSKFM353)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM3)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM353)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP252
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM353)
+                      DLTOVR   FILE(GSKFM353 GSKFM3 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM453)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM453)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP253
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM453)
+                      DLTOVR   FILE(GSKFM453)
+  /* */
+                      OVRDBF   FILE(GSKFM553)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM5)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM553)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP254
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM553)
+                      DLTOVR   FILE(GSKFM553 GSKFM5 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM653)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM6)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM653)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP255
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM653)
+                      DLTOVR   FILE(GSKFM653 GSKFM6 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM753)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM7)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM753)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP256
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM753)
+                      DLTOVR   FILE(GSKFM753 GSKFM7 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM853)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM8)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM853)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP257
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM853)
+                      DLTOVR   FILE(GSKFM853 GSKFM8 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM953)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM9)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM953)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '3' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP258
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM953)
+                      DLTOVR   FILE(GSKFM953 GSKFM9 GSKR11)
+  /*========================================================================= */
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+            OPNQRYF   FILE((GSKFM151)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP230
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM151)
+                      DLTOVR   FILE(GSKFM151 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM251)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP231
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM251)
+                      DLTOVR   FILE(GSKFM251 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM351)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP232
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM351)
+                      DLTOVR   FILE(GSKFM351 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM451)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP233
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM451)
+                      DLTOVR   FILE(GSKFM451 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY)
+  /* */
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM551)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP234
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM551)
+                      DLTOVR   FILE(GSKFM551 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM651)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP235
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM651)
+                      DLTOVR   FILE(GSKFM651 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM751)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP236
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM751)
+                      DLTOVR   FILE(GSKFM751 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM851)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP237
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM851)
+                  DLTOVR FILE(GSKFM851 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM951)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP238
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM951)
+                  DLTOVR FILE(GSKFM951 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM152)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM152)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP240
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM152)
+                      DLTOVR   FILE(GSKFM152 GSKRM351 GSKFM151)
+  /* */
+                      OVRDBF   FILE(GSKFM252)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM252)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP241
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM252)
+                      DLTOVR   FILE(GSKFM252 GSKRM351 GSKFM251)
+  /* */
+                      OVRDBF   FILE(GSKFM352)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM352)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP242
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM352)
+                      DLTOVR   FILE(GSKFM352 GSKRM351 GSKFM351)
+  /* */
+                      OVRDBF   FILE(GSKFM452)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM452)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP243
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM452)
+                      DLTOVR   FILE(GSKFM452 GSKRM351 GSKFM451)
+  /* */
+                      OVRDBF   FILE(GSKFM552)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM552)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP244
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM552)
+                      DLTOVR   FILE(GSKFM552 GSKRM351 GSKFM551)
+  /* */
+                      OVRDBF   FILE(GSKFM652)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM652)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP245
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM652)
+                      DLTOVR   FILE(GSKFM652 GSKRM351 GSKFM651)
+  /* */
+                      OVRDBF   FILE(GSKFM752)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM752)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP246
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM752)
+                      DLTOVR   FILE(GSKFM752 GSKRM351 GSKFM751)
+  /* */
+                      OVRDBF   FILE(GSKFM852)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM852)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP247
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM852)
+                      DLTOVR   FILE(GSKFM852 GSKRM351 GSKFM851)
+  /* */
+                      OVRDBF   FILE(GSKFM952)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM952)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP248
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM952)
+                      DLTOVR   FILE(GSKFM952 GSKRM351 GSKFM951)
+  /* */
+                      OVRDBF   FILE(GSKFM153)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM153)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP250
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM153)
+                      DLTOVR   FILE(GSKFM153)
+  /* */
+                      OVRDBF   FILE(GSKFM253)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM253)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP251
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM253)
+                      DLTOVR   FILE(GSKFM253)
+  /* */
+                      OVRDBF   FILE(GSKFM353)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM3)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM353)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP252
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM353)
+                      DLTOVR   FILE(GSKFM353 GSKFM3 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM453)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM453)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP253
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM453)
+                      DLTOVR   FILE(GSKFM453)
+  /* */
+                      OVRDBF   FILE(GSKFM553)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM5)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM553)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP254
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM553)
+                      DLTOVR   FILE(GSKFM553 GSKFM5 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM653)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM6)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM653)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP255
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM653)
+                      DLTOVR   FILE(GSKFM653 GSKFM6 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM753)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM7)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM753)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP256
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM753)
+                      DLTOVR   FILE(GSKFM753 GSKFM7 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM853)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM8)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM853)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP257
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM853)
+                      DLTOVR   FILE(GSKFM853 GSKFM8 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM953)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM9)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM953)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '2' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP258
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM953)
+                      DLTOVR   FILE(GSKFM953 GSKFM9 GSKR11)
+  /*========================================================================= */
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+            OPNQRYF   FILE((GSKFM151)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP230
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM151)
+                      DLTOVR   FILE(GSKFM151 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM251)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP231
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM251)
+                      DLTOVR   FILE(GSKFM251 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM351)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP232
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM351)
+                      DLTOVR   FILE(GSKFM351 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM451)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP233
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM451)
+                      DLTOVR   FILE(GSKFM451 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY)
+  /* */
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM551)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP234
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM551)
+                      DLTOVR   FILE(GSKFM551 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM651)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP235
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM651)
+                      DLTOVR   FILE(GSKFM651 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM751)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP236
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM751)
+                      DLTOVR   FILE(GSKFM751 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM851)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP237
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM851)
+                  DLTOVR FILE(GSKFM851 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM951)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP238
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM951)
+                  DLTOVR FILE(GSKFM951 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM152)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM152)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP240
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM152)
+                      DLTOVR   FILE(GSKFM152 GSKRM351 GSKFM151)
+  /* */
+                      OVRDBF   FILE(GSKFM252)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM252)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP241
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM252)
+                      DLTOVR   FILE(GSKFM252 GSKRM351 GSKFM251)
+  /* */
+                      OVRDBF   FILE(GSKFM352)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM352)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP242
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM352)
+                      DLTOVR   FILE(GSKFM352 GSKRM351 GSKFM351)
+  /* */
+                      OVRDBF   FILE(GSKFM452)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM452)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP243
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM452)
+                      DLTOVR   FILE(GSKFM452 GSKRM351 GSKFM451)
+  /* */
+                      OVRDBF   FILE(GSKFM552)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM552)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP244
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM552)
+                      DLTOVR   FILE(GSKFM552 GSKRM351 GSKFM551)
+  /* */
+                      OVRDBF   FILE(GSKFM652)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM652)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP245
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM652)
+                      DLTOVR   FILE(GSKFM652 GSKRM351 GSKFM651)
+  /* */
+                      OVRDBF   FILE(GSKFM752)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM752)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP246
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM752)
+                      DLTOVR   FILE(GSKFM752 GSKRM351 GSKFM751)
+  /* */
+                      OVRDBF   FILE(GSKFM852)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM852)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP247
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM852)
+                      DLTOVR   FILE(GSKFM852 GSKRM351 GSKFM851)
+  /* */
+                      OVRDBF   FILE(GSKFM952)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM952)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP248
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM952)
+                      DLTOVR   FILE(GSKFM952 GSKRM351 GSKFM951)
+  /* */
+                      OVRDBF   FILE(GSKFM153)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM153)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP250
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM153)
+                      DLTOVR   FILE(GSKFM153)
+  /* */
+                      OVRDBF   FILE(GSKFM253)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM253)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP251
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM253)
+                      DLTOVR   FILE(GSKFM253)
+  /* */
+                      OVRDBF   FILE(GSKFM353)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM3)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM353)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP252
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM353)
+                      DLTOVR   FILE(GSKFM353 GSKFM3 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM453)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM453)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP253
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM453)
+                      DLTOVR   FILE(GSKFM453)
+  /* */
+                      OVRDBF   FILE(GSKFM553)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM5)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM553)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP254
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM553)
+                      DLTOVR   FILE(GSKFM553 GSKFM5 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM653)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM6)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM653)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP255
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM653)
+                      DLTOVR   FILE(GSKFM653 GSKFM6 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM753)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM7)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM753)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP256
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM753)
+                      DLTOVR   FILE(GSKFM753 GSKFM7 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM853)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM8)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM853)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP257
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM853)
+                      DLTOVR   FILE(GSKFM853 GSKFM8 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM953)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM9)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM953)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || '1' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP258
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM953)
+                      DLTOVR   FILE(GSKFM953 GSKFM9 GSKR11)
+  /*========================================================================= */
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+            OPNQRYF   FILE((GSKFM151)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP230
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM151)
+                      DLTOVR   FILE(GSKFM151 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM251)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP231
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM251)
+                      DLTOVR   FILE(GSKFM251 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM351)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP232
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM351)
+                      DLTOVR   FILE(GSKFM351 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM451)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP233
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM451)
+                      DLTOVR   FILE(GSKFM451 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY)
+  /* */
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM551)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP234
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM551)
+                      DLTOVR   FILE(GSKFM551 GSKTMM51 GSKTMM52 GSKRM251 GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM651)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP235
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM651)
+                      DLTOVR   FILE(GSKFM651 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM751)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP236
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM751)
+                      DLTOVR   FILE(GSKFM751 GSKTMM51 GSKTMM52 GSKRM251)
+  /* */
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM851)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP237
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM851)
+                  DLTOVR FILE(GSKFM851 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM51)   SHARE(*NO)
+                      OVRDBF   FILE(GSKTMM52)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM251)   SHARE(*NO)
+                      OVRDBF   FILE(GSKLYY)     SHARE(*NO)
+                      OVRDBF   FILE(GSKBYY)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM951)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP238
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM951)
+                  DLTOVR FILE(GSKFM951 GSKTMM51 GSKTMM52 GSKRM251 GSKLYY GSKBYY)
+  /* */
+                      OVRDBF   FILE(GSKFM152)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM151)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM152)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP240
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM152)
+                      DLTOVR   FILE(GSKFM152 GSKRM351 GSKFM151)
+  /* */
+                      OVRDBF   FILE(GSKFM252)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM251)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM252)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP241
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM252)
+                      DLTOVR   FILE(GSKFM252 GSKRM351 GSKFM251)
+  /* */
+                      OVRDBF   FILE(GSKFM352)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM351)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM352)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP242
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM352)
+                      DLTOVR   FILE(GSKFM352 GSKRM351 GSKFM351)
+  /* */
+                      OVRDBF   FILE(GSKFM452)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM451)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM452)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP243
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM452)
+                      DLTOVR   FILE(GSKFM452 GSKRM351 GSKFM451)
+  /* */
+                      OVRDBF   FILE(GSKFM552)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM551)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM552)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP244
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM552)
+                      DLTOVR   FILE(GSKFM552 GSKRM351 GSKFM551)
+  /* */
+                      OVRDBF   FILE(GSKFM652)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM651)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM652)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP245
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM652)
+                      DLTOVR   FILE(GSKFM652 GSKRM351 GSKFM651)
+  /* */
+                      OVRDBF   FILE(GSKFM752)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM751)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM752)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP246
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM752)
+                      DLTOVR   FILE(GSKFM752 GSKRM351 GSKFM751)
+  /* */
+                      OVRDBF   FILE(GSKFM852)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM851)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM852)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP247
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM852)
+                      DLTOVR   FILE(GSKFM852 GSKRM351 GSKFM851)
+  /* */
+                      OVRDBF   FILE(GSKFM952)   SHARE(*NO)
+                      OVRDBF   FILE(GSKRM351)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM951)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM952)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP248
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM952)
+                      DLTOVR   FILE(GSKFM952 GSKRM351 GSKFM951)
+  /* */
+                      OVRDBF   FILE(GSKFM153)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM153)) QRYSLT('SUBFM1 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP250
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM153)
+                      DLTOVR   FILE(GSKFM153)
+  /* */
+                      OVRDBF   FILE(GSKFM253)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM253)) QRYSLT('SUBFM2 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP251
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM253)
+                      DLTOVR   FILE(GSKFM253)
+  /* */
+                      OVRDBF   FILE(GSKFM353)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM3)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM353)) QRYSLT('SUBFM3 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP252
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM353)
+                      DLTOVR   FILE(GSKFM353 GSKFM3 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM453)   SHARE(*NO)
+             OPNQRYF  FILE((GSKFM453)) QRYSLT('SUBFM4 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP253
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM453)
+                      DLTOVR   FILE(GSKFM453)
+  /* */
+                      OVRDBF   FILE(GSKFM553)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM5)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM553)) QRYSLT('SUBFM5 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP254
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM553)
+                      DLTOVR   FILE(GSKFM553 GSKFM5 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM653)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM6)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM653)) QRYSLT('SUBFM6 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP255
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM653)
+                      DLTOVR   FILE(GSKFM653 GSKFM6 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM753)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM7)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM753)) QRYSLT('SUBFM7 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP256
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM753)
+                      DLTOVR   FILE(GSKFM753 GSKFM7 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM853)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM8)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM853)) QRYSLT('SUBFM8 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP257
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM853)
+                      DLTOVR   FILE(GSKFM853 GSKFM8 GSKR11)
+  /* */
+                      OVRDBF   FILE(GSKFM953)   SHARE(*NO)
+                      OVRDBF   FILE(GSKFM9)     SHARE(*NO)
+                      OVRDBF   FILE(GSKR11)     SHARE(*NO)
+             OPNQRYF  FILE((GSKFM953)) QRYSLT('SUBFM9 *EQ ' || '"' +
+                          || 'N' || '"') KEYFLD(*FILE) SEQONLY(*NO)
+                      CHGVAR   VAR(&STS) VALUE('0')
+                      CALL     FNP258
+                      MONMSG   MSGID(CPF0000)
+                      CLOF     OPNID(GSKFM953)
+                      DLTOVR   FILE(GSKFM953 GSKFM9 GSKR11)
+    EXIT:  ENDPGM

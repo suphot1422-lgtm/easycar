@@ -1,0 +1,84 @@
+     A*  LINE PER PAGE 88, SIZE 122(10), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R THDR
+     A                                      SKIPB(2)
+     A                                     1'Car.Sale     - PMR170'
+     A                                    82'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   173'Page'
+     A                                   188PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    71'Listing Registration Information -
+     A                                      By Sales Invoice'
+     A                                   173'Proc.Date'
+     A                                   184DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    82
+     A                                      'As Date'
+     A            FDMY           6S 0     91
+     A                                      EDTWRD('  /  /  ')
+     A                                   100
+     A                                      '-'
+     A            TDMY           6S 0    102
+     A                                      EDTWRD('  /  /  ')
+     A                                   173'Time'
+     A                                   184TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPOM5    R        O    10
+     A            TNMCMP        30A  O    14
+     A                                    45'Branch'
+     A            BRNOM5    R             52
+     A            TNMBRN        30A  O    56
+     A                                      SPACEA(1)
+     A                                     1'<-- Invoice --->'
+     A                                    17'Customer'
+     A                                    67'<- Cust.Order ->'
+     A                                   110'<------------ Register Plate ------
+     A                                      -------><-------- Cost Amount ------
+     A                                      --->Received'
+     A                                      SPACEA(1)
+     A                                     1'  No.    Date  '
+     A                                    19'Code'
+     A                                    35'Name'
+     A                                    56'Telephone'
+     A                                    70 'No.'
+     A                                    77'Date'
+     A                                    88'Chassis        Engine'
+     A                                   113'No.   Cd     Province Name'
+     A                                   153'Register   Other     Total'
+     A                                   184'Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -----------------'
+     A                                      SPACEA(1)
+     A          R TDTL
+     A            CINV#          6  0O     1
+     A            INVDMY         6  0O     8EDTWRD('  /  /  ')
+     A            CNO@           7A  O    17
+     A            CNOTNM        30A  O    25
+     A            TELE#         11A  O    56
+     A            CORD#          6  0O    68
+     A            SALDMY         6  0O    75EDTWRD('  /  /  ')
+     A            SER@          18A  O    84
+     A            STY@           7A  O   103
+     A            PLAT@          7A  O   111
+     A            PRV@           2A      119
+     A            PRVTNM        30A      122
+     A            ARAAMT         7  2O   153EDTWRD('  ,   .  ')
+     A            AOAAMT         7  2O   163EDTWRD('  ,   .  ')
+     A            TOTAMT         7  2O   173EDTWRD('  ,   .  ')
+     A            ABLAMT         7  2O   183EDTWRD('  ,   .  ')
+     A                                      SPACEA(1)
+     A          R TEND
+     A                                      SPACEB(002)
+     A                                     1'*** End Of Report'

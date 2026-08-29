@@ -1,0 +1,176 @@
+     H DFTNAME(FNP244)
+     FGSKFM552  IP   E           K DISK
+     F                                     RENAME(RFM5:RFM52)
+     FGSKFM501  IF   E           K DISK
+     F                                     RENAME(RFM5:RFM51)
+     FGSKFM5    UF   E           K DISK
+     FGSKRM304  IF   E           K DISK
+     D**
+     D CAM             S             12  2 DIM(8)
+     D CBM             S              9  0 DIM(8)
+     D VAR             S             12  2 DIM(2)
+     D**
+     D                UDS
+     D  PERIOD                 1      2
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C                   Z-ADD     0             CAMT             12 2
+     C                   Z-ADD     0             CBMT              9 0
+     C                   Z-ADD     0             YAMT             12 2
+     C                   Z-ADD     0             YBAM              9 0
+     C*
+     C                   MOVE      ORGFM5        FM5ORG            8
+     C                   MOVE      RCDFM5        FM5RCD            2
+     C                   Z-ADD     RLNFM5        FM5RLN            3 0
+     C*
+     C     KRM3          KLIST
+     C                   KFLD                    RM3REP            2
+     C                   KFLD                    RM3RLN            3 0
+     C                   KFLD                    RM3RNO            3 0
+     C                   MOVE      RCDFM5        RM3REP
+     C                   Z-ADD     RLNFM5        RM3RLN
+     C                   Z-ADD     0             RM3RNO
+     C     KRM3          SETLL     RRM3
+     C*
+     C     LOOP          TAG
+     C                   SETOFF                                       70
+     C                   READ      RRM3                                   70
+     C   70              GOTO      END10
+     C     FM5RCD        COMP      REPRM3                                 70
+     C   70FM5RLN        COMP      RLNRM3                                 70
+     C  N70              GOTO      END10
+     C*
+     C     ACTRM3        COMP      'A'                                    51
+     C     ACTRM3        COMP      'S'                                    52
+     C     ACTRM3        COMP      'M'                                    53
+     C     ACTRM3        COMP      'D'                                    54
+     C  N51
+     CANN52
+     CANN53
+     CANN54              GOTO      LOOP
+     C*
+     C                   MOVE      TOCRM3        T                 1 0
+     C*
+     C     KFM51         KLIST
+     C                   KFLD                    FM51OR            8
+     C                   KFLD                    FM51RC            2
+     C                   KFLD                    FM51RN            3 0
+     C                   MOVE      FM5ORG        FM51OR
+     C                   MOVEL     SLNRM3        FM51RC
+     C                   MOVE      SLNRM3        FM51RN
+     C     KFM51         SETLL     RFM51
+     C*
+     C     LOOP1         TAG
+     C                   SETOFF                                       70
+     C                   READ      RFM51                                  70
+     C   70              GOTO      LOOP
+     C*
+     C     FM5ORG        COMP      ORGFM5                             7070
+     C   70              GOTO      END10
+     C*
+     C                   MOVEL     RCDFM5        FM5RCN            5
+     C                   MOVE      RLNFM5        FM5RCN
+     C     ELNRM3        COMP      *BLANKS                                60
+     C   60FM5RCN        COMP      SLNRM3                             50  40
+     C  N60FM5RCN        COMP      ELNRM3                             50  40
+     C   50              GOTO      LOOP
+     C**
+     C     CAMT          ADD       CATFM5        CAMT
+     C     CBMT          ADD       CBGFM5        CBMT
+     C     YAMT          ADD       YATFM5        YAMT
+     C     YBAM          ADD       YBGFM5        YBAM
+     C  N40              GOTO      LOOP1
+     C**
+     C   51CAM(1)        ADD       CAMT          CAM(1)
+     C   52CAM(1)        SUB       CAMT          CAM(1)
+     C   53CAM(1)        MULT      CAMT          CAM(1)
+     C   54CAMT          COMP      0                                      50
+     C   54
+     CANN50CAM(1)        DIV       CAMT          CAM(1)
+     C*
+     C   51CBM(1)        ADD       CBMT          CBM(1)
+     C   52CBM(1)        SUB       CBMT          CBM(1)
+     C   53CBM(1)        MULT      CBMT          CBM(1)
+     C   54CBMT          COMP      0                                      50
+     C   54
+     CANN50CBM(1)        DIV       CBMT          CBM(1)
+     C**
+     C   51CAM(2)        ADD       YAMT          CAM(2)
+     C   52CAM(2)        SUB       YAMT          CAM(2)
+     C   53CAM(2)        MULT      YAMT          CAM(2)
+     C   54YAMT          COMP      0                                      50
+     C   54
+     CANN50CAM(2)        DIV       YAMT          CAM(2)
+     C*
+     C   51CBM(2)        ADD       YBAM          CBM(2)
+     C   52CBM(2)        SUB       YBAM          CBM(2)
+     C   53CBM(2)        MULT      YBAM          CBM(2)
+     C   54YBAM          COMP      0                                      50
+     C   54
+     CANN50CBM(2)        DIV       YBAM          CBM(2)
+     C**
+     C                   Z-ADD     0             CAMT
+     C                   Z-ADD     0             CBMT
+     C                   Z-ADD     0             YAMT
+     C                   Z-ADD     0             YBAM
+     C**
+     C                   GOTO      LOOP
+     C**
+     C     END10         TAG
+     C**
+     C     KFM5          KLIST
+     C                   KFLD                    FM5OR             8
+     C                   KFLD                    FM5RC             2
+     C                   KFLD                    FM5RN             3 0
+     C                   MOVE      FM5ORG        FM5OR
+     C                   MOVE      FM5RCD        FM5RC
+     C                   Z-ADD     FM5RLN        FM5RN
+     C                   SETOFF                                       50
+     C     KFM5          CHAIN     RFM5                               50
+     C**
+     C     CBM(1)        SUB       CAM(1)        VAR(1)
+     C                   Z-ADD     CBM(1)        CBGFM5
+     C                   Z-ADD     CAM(1)        CATFM5
+     C                   Z-ADD     VAR(1)        CVAFM5
+     C     CBGFM5        COMP      0                                  010203
+     C     CATFM5        COMP      0                                  040506
+     C     CVAFM5        COMP      0                                  070809
+     C  N03
+     CAN 01              Z-ADD     100           CBPFM5
+     C  N03
+     CAN 02              Z-SUB     100           CBPFM5
+     C  N06
+     CAN 04              Z-ADD     100           CAPFM5
+     C  N06
+     CAN 05              Z-SUB     100           CAPFM5
+     C  N09
+     CAN 07              Z-ADD     100           CPCFM5
+     C  N09
+     CAN 08              Z-SUB     100           CPCFM5
+     C**
+     C     CBM(2)        SUB       CAM(2)        VAR(2)
+     C                   Z-ADD     CBM(2)        YBGFM5
+     C                   Z-ADD     CAM(2)        YATFM5
+     C                   Z-ADD     VAR(2)        YVAFM5
+     C     YBGFM5        COMP      0                                  010203
+     C     YATFM5        COMP      0                                  040506
+     C     YVAFM5        COMP      0                                  070809
+     C  N03
+     CAN 01              Z-ADD     100           YBPFM5
+     C  N03
+     CAN 02              Z-SUB     100           YBPFM5
+     C  N06
+     CAN 04              Z-ADD     100           YAPFM5
+     C  N06
+     CAN 05              Z-SUB     100           YAPFM5
+     C  N09
+     CAN 07              Z-ADD     100           YPCFM5
+     C  N09
+     CAN 08              Z-SUB     100           YPCFM5
+     C*
+     C                   UPDATE    RFM5
+     C**
+     C                   Z-ADD     0             CAM
+     C                   Z-ADD     0             VAR
+     C                   Z-ADD     0             CBM

@@ -1,0 +1,18 @@
+     H                                                                    TEST00
+     FBIKOM397UP  E           K        DISK
+     FBIKOM561IF  E           K        DISK
+     C*
+     C           DCDOM3    IFEQ '501'                      <----+
+     C           APROM3    ANDEQ' '                             |
+     C           KOM5      KLIST                                |
+     C                     KFLD           KCMP    2             |
+     C                     KFLD           KSER   20             |
+     C                     MOVELCMPOM3    KCMP                  |
+     C                     MOVELSEROM3    KSER                  |
+     C                     SETOF                     51         |
+     C           KOM5      CHAINROM5                 51         |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVEL'Y'       APROM3              | |
+     C                     UPDATROM3                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

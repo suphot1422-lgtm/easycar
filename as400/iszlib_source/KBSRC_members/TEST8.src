@@ -1,0 +1,233 @@
+     H                                                                    TEST8
+     FBIKKB361IP  E           K        DISK
+     F*SKGT185IF  E           K        DISK
+     FGSKGMM47IF  E           K        DISK
+     F            RGMM                              KRENAMERGMM85
+     FGSKGMM  UF  E           K        DISK                      A
+     I**
+     IRKB3        01
+     I                                              YARKB3L6
+     I                                              CMPKB3L5
+     I                                              BRNKB3L4
+     I                                              PRDKB3L3
+     I                                              DCDKB3L2
+     I                                              DEPKB3L1
+     I**
+     I            DS
+     I                                        1   6 PFXGMM
+     I                                        1   2 PFX1
+     I                                        3   4 PFX2
+     I                                        5   6 PFX3
+     C*
+     C           KGMM      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KPRD    20
+     C                     KFLD           KDCD    3
+     C                     KFLD           KDNO    60
+     C                     KFLD           KSEQ    20
+     C*
+     C           KGMM85    KLIST
+     C                     KFLD           KYAR@   20
+     C                     KFLD           KCMP@   2
+     C                     KFLD           KBRN@   2
+     C                     KFLD           KPRD@   20
+     C                     KFLD           KDCD@   3
+     C                     KFLD           KRCD@   3
+     C                     KFLD           KDNO@   60
+     C                     KFLD           KSEQ@   20
+     C************************************************************
+     C*                    Main Program                          *
+     C************************************************************
+     C           YARKB3    IFEQ 19                         <----+
+     C           CMPKB3    ANDEQ'99'                            |
+     C           PRDKB3    ANDEQ09                              |
+     C                     SETON                     66         |
+     C           DCDKB3    IFNE KB3DCD                     <--+ |
+     C                     MOVELDCDKB3    KB3DCD  3           | |
+     C                     Z-ADD1         ROUND   20          | |
+     C                     Z-ADD*ZEROS    WAMT   112          | |
+     C                     END                             <--+ |
+     C                     ADD  AMTKB3    WAMT                  |
+     C                     END                             <----+
+     C*
+     CL1         ROUND     IFEQ 01                         <--+
+     CL1                   EXSR FNDRUN                        |
+     CL1 88                EXSR UPDGMM                        |
+     CL1                   ELSE                              *+
+     CL1 88                EXSR UPDGT2                        |
+     CL1                   END                             <--+
+     CL1                   ADD  1         ROUND   20
+     CL1                   Z-ADD*ZEROS    WAMT
+     C*
+     CL2                   SETOF                     88
+     CL2                   MOVEL*BLANKS   KB3DCD
+     CL2                   Z-ADD1         ROUND
+     C**********
+     C* UPDGMM *
+     C**********
+     C           UPDGMM    BEGSR
+     C                     Z-ADDYARWRK    KYAR
+     C                     MOVELCMPWRK    KCMP
+     C                     MOVELBRNWRK    KBRN
+     C                     Z-ADDPRDWRK    KPRD
+     C                     MOVELDCDWRK    KDCD
+     C                     Z-ADDDNOWRK    KDNO
+     C                     Z-ADDSEQWRK    KSEQ
+     C                     SETOF                     51
+     C           KGMM      CHAINRGMM                 5151
+     C           *IN51     IFEQ '0'
+     C                     MOVELBRNKB3    PFX1
+     C                     MOVELDEPKB3    PFX2
+     C                     MOVEL*BLANKS   PFX3
+     C                     Z-ADDWAMT      AMTGMM
+     C                     UPDATRGMM
+     C                     END
+     C                     ENDSR
+     C**********
+     C* UPDGT2 * Update BIKGMM-File - Final Round For Vat Value
+     C**********
+     C           UPDGT2    BEGSR
+     C*
+     C                     Z-ADDYARWRK    KYAR
+     C                     MOVELCMPWRK    KCMP
+     C                     MOVELBRNWRK    KBRN
+     C                     Z-ADDPRDWRK    KPRD
+     C                     MOVELDCDWRK    KDCD
+     C                     Z-ADDDNOWRK    KDNO
+     C                     Z-ADD1         KSEQ
+     C                     Z-ADD1         KK      20
+     C                     SETOF                     30
+     C           *IN30     DOWEQ'0'
+     C           KGMM      CHAINRGMM                 5151
+     C           *IN51     IFEQ '0'                        * Have Data
+     C           STSGMM    IFEQ 'A'                        * 'A'
+     C                     ADD  1         KK
+     C                     Z-ADDKK        KSEQ
+     C                     ELSE                            * 'I'
+     C                     SETON                     30
+     C                     END
+     C                     ELSE                            * No Data
+     C                     SETON                     30
+     C                     END
+     C                     END
+     C                     MOVELSTSWRK    STSGMM
+     C                     Z-ADDYARWRK    YARGMM
+     C                     MOVELCMPWRK    CMPGMM
+     C                     MOVELBRNWRK    BRNGMM
+     C                     Z-ADDPRDWRK    PRDGMM
+     C                     MOVELDCDWRK    DCDGMM
+     C                     Z-ADDDNOWRK    DNOGMM
+     C                     Z-ADDKK        SEQGMM
+     C                     Z-ADDBATWRK    BATGMM
+     C                     Z-ADDDDTWRK    DDTGMM
+     C                     MOVELNARWRK    NARGMM
+     C                     MOVELRVCWRK    RVCGMM
+     C                     MOVELRCDWRK    RCDGMM
+     C                     MOVELRNOWRK    RNOGMM
+     C                     Z-ADDRSQWRK    RSQGMM
+     C                     Z-ADDRDTWRK    RDTGMM
+     C                     MOVELBRNKB3    PFX1
+     C                     MOVELDEPKB3    PFX2
+     C                     MOVEL*BLANKS   PFX3
+     C                     MOVELAGPWRK    AGPGMM
+     C                     MOVELASGWRK    ASGGMM
+     C                     MOVELATPWRK    ATPGMM
+     C                     MOVELARNWRK    ARNGMM
+     C                     MOVELDCRWRK    DCRGMM
+     C                     Z-ADDWAMT      AMTGMM
+     C                     MOVELCHQWRK    CHQGMM
+     C                     MOVELBNOWRK    BNOGMM
+     C                     MOVELVATWRK    VATGMM
+     C                     MOVELLNKWRK    LNKGMM
+     C                     MOVELUSRWRK    USRGMM
+     C                     Z-ADDUDTWRK    UDTGMM
+     C                     Z-ADDTIMWRK    TIMGMM
+     C   51                WRITERGMM
+     C                     ENDSR
+     C**********
+     C* FNDRUN *                                                  *
+     C**********
+     C           FNDRUN    BEGSR
+     C                     SETOF                     88
+     C           DCDKB3    COMP 'CKB'                    02
+     C           DCDKB3    COMP 'CVP'                    03
+     C           DCDKB3    COMP 'RKB'                    04
+     C           DCDKB3    COMP 'CAM'                    05
+     C           DCDKB3    COMP 'BKB'                    06
+     C           DCDKB3    COMP 'COM'                    07
+     C                     Z-ADDYARKB3    KYAR@
+     C                     MOVELCMPKB3    KCMP@
+     C                     MOVELBRNKB3    KBRN@
+     C                     Z-ADDPRDKB3    KPRD@
+     C                     MOVEL'407'     KDCD@
+     C   02                MOVEL'117'     KRCD@
+     C   03                MOVEL'118'     KRCD@
+     C   04                MOVEL'116'     KRCD@
+     C   05                MOVEL'119'     KRCD@
+     C   06                MOVEL'122'     KRCD@
+     C   07                MOVEL'123'     KRCD@
+     C                     Z-ADD*ZEROS    KDNO@
+     C                     Z-ADD*ZEROS    KSEQ@
+     C                     SETOF                     70
+     C           KGMM85    SETLLRGMM85
+     C           RTN#12    TAG
+     C                     READ RGMM85                   70
+     C           *IN70     IFEQ '1'                        <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           YARGMM    IFNE YARKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           CMPGMM    IFNE CMPKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           BRNGMM    IFNE BRNKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           PRDGMM    IFNE PRDKB3                     <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           DCDGMM    IFNE '407'                      <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           RCDGMM    IFNE KRCD@                      <--+
+     C                     GOTO EXT#12                        |
+     C                     ENDIF                           <--+
+     C           DCRGMM    IFNE 'C'                        <--+
+     C                     GOTO RTN#12                        |
+     C                     ENDIF                           <--+
+     C                     SETON                     88
+     C                     MOVELSTSGMM    STSWRK  1
+     C                     Z-ADDYARGMM    YARWRK  20
+     C                     MOVELCMPGMM    CMPWRK  2
+     C                     MOVELBRNGMM    BRNWRK  2
+     C                     Z-ADDPRDGMM    PRDWRK  20
+     C                     MOVELDCDGMM    DCDWRK  3
+     C                     Z-ADDDNOGMM    DNOWRK  60
+     C                     Z-ADDSEQGMM    SEQWRK  20
+     C                     Z-ADDBATGMM    BATWRK 132
+     C                     Z-ADDDDTGMM    DDTWRK  60
+     C                     MOVELNARGMM    NARWRK 60
+     C                     MOVELRVCGMM    RVCWRK  7
+     C                     MOVELRCDGMM    RCDWRK  3
+     C                     MOVELRNOGMM    RNOWRK 15
+     C                     Z-ADDRSQGMM    RSQWRK  30
+     C                     Z-ADDRDTGMM    RDTWRK  60
+     C                     MOVELPFXGMM    PFXWRK  6
+     C                     MOVELAGPGMM    AGPWRK  1
+     C                     MOVELASGGMM    ASGWRK  1
+     C                     MOVELATPGMM    ATPWRK  2
+     C                     MOVELARNGMM    ARNWRK  3
+     C                     MOVELDCRGMM    DCRWRK  1
+     C                     Z-ADDAMTGMM    AMTWRK 132
+     C                     MOVELCHQGMM    CHQWRK 12
+     C                     MOVELBNOGMM    BNOWRK  60
+     C                     MOVELVATGMM    VATWRK  1
+     C                     MOVELLNKGMM    LNKWRK  1
+     C                     MOVELUSRGMM    USRWRK 10
+     C                     Z-ADDUDTGMM    UDTWRK  60
+     C                     Z-ADDTIMGMM    TIMWRK  60
+     C           EXT#12    TAG
+     C                     ENDSR

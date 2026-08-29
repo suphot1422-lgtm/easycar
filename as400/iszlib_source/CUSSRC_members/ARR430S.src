@@ -1,0 +1,71 @@
+     A*%%TS  SD  20230710  142744  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ARR43001
+     A*%%TS  SD  20230710  142744  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  6 13'Enter '
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            STDT           6A  B 12 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A            EDDT           6A  B 12 46DSPATR(CS)
+     A                                  1 74'ARR430'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'to'
+     A                                 22 29'process'
+     A                                  8 21'Branch Code'
+     A                                  6 21'Company Code'
+     A            BRN#           2A  B  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 44'-'
+     A                                  1 21'      ฮๅฬฉๅยืยไฉึู๋ฮไรฮูฉกๅฮืไกสๅี-
+     A                                      ้ บ.ภ้๘ซ๘ๅฬ'
+     A                                      DSPATR(RI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 12 54'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 12 21'Due Date'
+     A                                 14 21'%.PIS.Tax'
+     A            SEL#           1A  B 14 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2' ' ')
+     A                                 14 46'(1 : 1 - 2 %)'
+     A                                      DSPATR(HI)
+     A                                 15 46'(2 : 3 - 10 %)'
+     A                                      DSPATR(HI)
+     A                                 18 21'Report Type'
+     A            REP#           1A  B 18 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2')
+     A                                 20 46'(1 : ฮๅฬฉๅยผฮาซึูร)'
+     A                                      DSPATR(ND)
+     A                                 21 46'(2 : ๒ร๐ยร๐รรษูฮ�ห สฉป.)'
+     A                                      DSPATR(ND)
+     A                                 10 21'Department Code'
+     A            DEP#           2A  B 10 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 46'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 18 46'(1 : Prefix Code รฮฮภไป๏ป้ฬา)'
+     A                                      DSPATR(HI)
+     A                                 19 46'(2 : Prefix Code ภ์กรฮฮภไป)'
+     A                                      DSPATR(HI)
+     A                                 16 46'( Blank - For All )'
+     A                                      DSPATR(HI)

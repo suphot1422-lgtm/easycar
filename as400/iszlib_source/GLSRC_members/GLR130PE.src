@@ -1,0 +1,90 @@
+     A                                      REF(GMKKGAS)
+     A          R HDG11                     SKIPB(2)
+     A                                     1'GAS    '
+     A                                    14'- GLR130'
+     A            ENMORG    R             36
+     A                                    84'PAGE'
+     A                                   102PAGNBR EDTCDE(Z)
+     A          R HDG21                     SPACEB(1)
+     A                                     1'USER I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    33'LISTING ACCOUNT CODE INFORMATION +
+     A                                       RUN BOOK'
+     A                                    84'PROC.DATE'
+     A                                    98DATE EDTCDE(Y)
+     A          R HDG31                     SPACEB(1)
+     A                                     1'WORK STATION -'
+     A            WSID          10A       16
+     A                                    84'TIME'
+     A                                    98TIME
+     A          R HDG41                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'-----               '
+     A          R HDG51                     SPACEB(1)
+     A                                     1'|'
+     A                                    18'A C C O U N T  C O D E  +
+     A                                      &  D E S C R I P T I O N'
+     A                                    80'|   ACTION   |'
+     A                                    95'STATEMENT |'
+     A          R HDG61                     SPACEB(1)
+     A                                     1'|-------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'-------------------|'
+     A                                    81'------------|-------'
+     A                                   101'----|               '
+     A          R DTL11                     SPACEB(1)
+     A            AGPAC1    R              9
+     A            ENMAC1    R             12
+     A  11                                85'REAL'
+     A  12                                84'PSUEDO'
+     A  13                                83'CONSTANT'
+     A  14                                84'SUSPEND'
+     A  15                                98'B/S'
+     A  16                                98'P/L'
+     A          R DTL21                     SPACEB(1)
+     A            AC1ASG         3A       12
+     A            ENMAC1    R             18
+     A  11                                85'REAL'
+     A  12                                84'PSUEDO'
+     A  13                                83'CONSTANT'
+     A  14                                84'SUSPEND'
+     A  15                                98'B/S'
+     A  16                                98'P/L'
+     A          R DTL31                     SPACEB(1)
+     A            AC1ATP         6A       18
+     A            ENMAC1    R             25
+     A  11                                85'REAL'
+     A  12                                84'PSUEDO'
+     A  13                                83'CONSTANT'
+     A  14                                84'SUSPEND'
+     A  15                                98'B/S'
+     A  16                                98'P/L'
+     A          R DTL41                     SPACEB(1)
+     A            AC1ARN        10A       25
+     A            ENMAC1    R             37
+     A  11                                85'REAL'
+     A  12                                84'PSUEDO'
+     A  13                                83'CONSTANT'
+     A  14                                84'SUSPEND'
+     A  15                                98'B/S'
+     A  16                                98'P/L'
+     A          R DTL51                     SPACEB(0)
+     A                                     1'|'
+     A                                    80'|'
+     A                                    93'|'
+     A                                   105'|'
+     A          R TOT11                     SPACEB(1)
+     A                                     1'--------------------'
+     A                                    21'--------------------'
+     A                                    41'--------------------'
+     A                                    61'--------------------'
+     A                                    81'--------------------'
+     A                                   101'-----               '
+     A          R TOTLR1                    SPACEB(2)
+     A                                     1'*** END OF REPORT'

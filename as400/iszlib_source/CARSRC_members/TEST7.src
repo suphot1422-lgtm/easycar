@@ -1,0 +1,35 @@
+     H            Y                                                       TEST7
+     FGSKGMM  UP  E           K        DISK
+     FBIKPT198IF  E           K        DISK
+     I            DS
+     I                                        1   6 PFXGMM
+     I                                        1   2 PFX1
+     I                                        3   4 PFX2
+     I                                        5   6 PFX3
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C           KPT1      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KRCD    3
+     C                     KFLD           KRNO   15
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           YARGMM    IFEQ 05                         <---+
+     C           CMPGMM    ANDEQ'99'                           |
+     C           BRNGMM    ANDEQ'00'                           |
+     C           PRDGMM    ANDEQ05                             |
+     C           DCDGMM    ANDEQ'405'                          |
+     C           PFX2      ANDEQ'01'                           |
+     C                     Z-ADDYARGMM    KYAR                 |
+     C                     MOVELCMPGMM    KCMP                 |
+     C                     MOVELRCDGMM    KRCD                 |
+     C                     MOVELRNOGMM    KRNO                 |
+     C           KPT1      CHAINRPT1                 5858      |
+     C           *IN58     IFEQ '0'                        <-+ |
+     C                     MOVE FWHPT1    PFX1               | |
+     C                     UPDATRGMM                         | |
+     C                     END                             <-+ |
+     C                     END                             <---+

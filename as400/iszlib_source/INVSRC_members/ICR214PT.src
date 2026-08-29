@@ -1,0 +1,110 @@
+     A*  LINE PER PAGE 88, SIZE 196(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDR1                      SKIPB(2)
+     A                                     1'Invent       - ICR214'
+     A                                    79'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   176'Page'
+     A                                   193PAGNBR EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10        16
+     A                                    79'Listing Stock On Hand By Warehouse-
+     A                                      /Lot'
+     A                                   176'Proc.Date'
+     A                                   189DATE EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10        16
+     A                                   176'Time'
+     A                                   189TIME
+     A                                      SPACEA(1)
+     A                                     1'Company'
+     A            CMPIM3    R             13
+     A            CMPTNM        40        16
+     A                                   150'Warehouse'
+     A            WHSIM3    R            162
+     A            WHSTNM        30       167
+     A                                      SPACEA(1)
+     A                                     1'<---- Prod.Code ---->'
+     A                                    74'Convt'
+     A                                    80'<- Unit Name ->'
+     A                                    97'Engine'
+     A                                   126'<- Receipt ->'
+     A                                   139'<----- Stock On Hand ------>'
+     A                                   168'<------ Total By Lot ------>'
+     A                                      SPACEA(1)
+     A*                                    1'Cls Mat Color Wgt Wd'
+     A                                     1'Cls   Mat.     Color'
+     A                                    28'Product Name'
+     A                                    58'Colour'
+     A                                    75'Qty.'
+     A                                    82'#1'
+     A                                    90'#2'
+     A                                    97' No.'
+     A                                   111'Chassis'
+     A                                   128'Date'
+     A                                   135'Lot'
+     A                                   142'Qty#1'
+     A                                   149'Qty#2'
+     A                                   155'Cost Amount'
+     A                                   171'Qty#1'
+     A                                   178'Qty#2'
+     A                                   185'Cost Amount'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ---------------------'
+     A          R DTL11
+     A                                      SPACEB(1)
+     A            PRD@          19         2
+     A            PRDTNM        30        22
+     A            COLTNM        20        53
+     A            CVTPM1    R             74EDTCDE(Z)
+     A            UT1PM1    R             80
+     A            UT2PM1    R             88
+     A            SERIM3    R             96
+     A            SERTNM        20       105
+     A            CDTIM3    R            126EDTWRD('  /  /  ')
+     A            LOTIM3    R            135EDTCDE(2)
+     A            QT1IM3    R            139EDTCDE(K)
+     A            QT2IM3    R            149EDTCDE(K)
+     A            AMT@           9  2    155EDTCDE(K)
+     A          R DTL12
+     A                                      SPACEB(1)
+     A            SERIM3    R             96
+     A            SERTNM        20       105
+     A            CDTIM3    R            126EDTWRD('  /  /  ')
+     A            LOTIM3    R            135EDTCDE(2)
+     A            QT1IM3    R            139EDTCDE(K)
+     A            QT2IM3    R            149EDTCDE(K)
+     A            AMT@           9  2    155EDTCDE(K)
+     A          R TOT11
+     A            LOTQT1         7  0    168EDTCDE(K)
+     A            LOTQT2         4  0    178EDTCDE(K)
+     A            LOTAMT         9  2    184EDTCDE(K)
+     A          R TOT12
+     A                                      SPACEB(1)
+     A                                   151'*** Total By Item Type'
+     A            PRD1@          1       179
+     A            NETAMT        11  2    182EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       182
+     A          R TOT13
+     A                                      SPACEB(1)
+     A                                   151'*** Total By Warehouse'
+     A            WHS@           3       177
+     A            WHSAMT        11  2    182EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       182
+     A                                      SPACEA(1)
+     A          R TOT14
+     A                                      SPACEB(1)
+     A                                   151'*** Grand Total'
+     A            GRAAMT        11  2    182EDTCDE(K)
+     A                                      SPACEA(1)
+     A            UND           14       182
+     A                                      SPACEA(3)
+     A                                     1'*** End Of Report'

@@ -1,0 +1,24 @@
+     H                                                                    TEST2
+     FBIKPV191UP  E           K        DISK
+     FASDGREP4IF  E           K        DISK
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C           KASDG     KLIST
+     C                     KFLD           EXNB    20
+     C                     KFLD           DYCD    2
+     C                     KFLD           C8CD    2
+     C                     KFLD           DOCD    3
+     C                     KFLD           DCNO   15
+     C                     Z-ADDYARPV1    EXNB
+     C                     MOVELCMPPV1    DYCD
+     C                     MOVELBRNPV1    C8CD
+     C                     MOVEL'602'     DOCD
+     C                     MOVELRNOPV1    DCNO
+     C           KASDG     CHAINFDGREGG0             5151
+     C           *IN51     IFEQ '0'
+     C                     MOVELRNOPV1    SERPV1
+     C                     MOVEL*BLANKS   RNOPV1
+     C                     MOVELDGRPNO    RNOPV1
+     C                     UPDATRPV1
+     C                     END

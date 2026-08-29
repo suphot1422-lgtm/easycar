@@ -1,0 +1,287 @@
+     H DFTNAME(PRR214)
+     FPAYDTR52  IP   E           K DISK
+     FPAYMAS24  IF   E           K DISK
+     FPAYORG    IF   E           K DISK
+     FBIKSBN    IF   E           K DISK
+     FPRR214P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D                UDS
+     D  CMP                    1      2
+     D  DIV                    3      3
+     D  PERD                   4      7  0
+     D  PERMM                  4      5  0
+     D  PERYY                  6      7  0
+     I**
+     IRPDTR         01
+     I                                          DTRCMP        L4
+     I                                          DTRDIV        L3
+     I                                          DTRYAR        L2
+     I                                          DTRPRD        L1
+     I*
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     DTRCMP        IFEQ      CMP
+     C     DTRDIV        ANDEQ     DIV
+     C     DTRYAR        ANDEQ     PERYY
+     C     DTRPRD        ANDEQ     PERMM
+     C     KMAS          KLIST
+     C                   KFLD                    KCMPM             2
+     C                   KFLD                    KDIVM             1
+     C                   KFLD                    KEPN              6 0
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C*
+     C     KSBN          KLIST
+     C                   KFLD                    KSPUSR           10
+     C*
+     C                   MOVEL     *BLANKS       KSPUSR
+     C                   MOVEL     USERID        KSPUSR
+     C     KSBN          CHAIN     RSBN                               5151
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        70
+     C                   ELSE
+     C     BRNSBN        IFNE      *BLANKS
+     C                   MOVE      BRNSBN        SBNBRN            1
+     C     DTRDIV        COMP      SBNBRN                             6262
+     C   62              SETON                                        70
+     C  N62              SETOFF                                       70
+     C                   ELSE
+     C                   SETOFF                                       70
+     C                   END
+     C                   END
+     C   70              GOTO      TAGEND
+     C*
+     C     DIV           IFNE      *BLANKS
+     C     DIV           ANDNE     DTRDIV
+     C                   GOTO      TAGEND
+     C                   ENDIF
+     C  N71
+     COR 81'1'           IFEQ      '1'
+     C                   MOVEL     *BLANKS       CMPNAM
+     C                   MOVEL     CMP           KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        CMPNAM
+     C                   MOVEL     *BLANKS       DIVNAM
+     C                   MOVEL     CMP           KOCMP
+     C                   MOVEL     DIV           KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        DIVNAM
+     C                   WRITE     HDG01
+     C                   WRITE     HDG02
+     C                   WRITE     HDG03
+     C                   WRITE     HDG04
+     C                   WRITE     HDG05
+     C                   WRITE     HDG06
+     C                   WRITE     HDG07
+     C                   WRITE     HDG08
+     C                   SETON                                        71
+     C                   SETOFF                                       81
+     C                   END
+     C                   MOVEL     *BLANKS       KCMPM
+     C                   MOVEL     *BLANKS       KDIVM
+     C                   Z-ADD     *ZEROS        KEPN
+     C                   MOVEL     CMP           KCMPM
+     C                   MOVEL     DIV           KDIVM
+     C                   Z-ADD     DTREPN        KEPN
+     C                   MOVEL     *BLANKS       EMPNM$
+     C                   CLEAR                   RPMAS
+     C     KMAS          CHAIN     RPMAS                              5151
+     C  N51              MOVEL     MASFNM        EMPNM$
+     C  N51              MOVE      MASLNM        EMPNM$
+     C  N51MASSTS        IFNE      'A'
+     C                   GOTO      TAGEND
+     C                   END
+     C* N51      MASRSN    IFEQ 'N'                        <--+
+     C*                    GOTO TAGEND                        ฆ
+     C*                    END                             <--+
+     C     DTREPN        IFNE      WEMPNO
+     C   90              WRITE     DTL02
+     C   90              WRITE     DTL03
+     C                   EXSR      CLRVAL
+     C                   Z-ADD     DTREPN        EMPNO$
+     C                   Z-ADD     DTREPN        WEMPNO            6 0
+     C                   WRITE     DTL01
+     C                   Z-ADD     1             I                 2 0
+     C                   Z-ADD     DTRTIN        IN01
+     C                   Z-ADD     DTRTOT        OUT01
+     C                   SETON                                        90
+     C                   ELSE
+     C                   ADD       1             I
+     C                   END
+     C     I             COMP      2                                      02
+     C     I             COMP      3                                      03
+     C     I             COMP      4                                      04
+     C     I             COMP      5                                      05
+     C     I             COMP      6                                      06
+     C     I             COMP      7                                      07
+     C     I             COMP      8                                      08
+     C     I             COMP      9                                      09
+     C     I             COMP      10                                     10
+     C     I             COMP      11                                     11
+     C     I             COMP      12                                     12
+     C     I             COMP      13                                     13
+     C     I             COMP      14                                     14
+     C     I             COMP      15                                     15
+     C     I             COMP      16                                     16
+     C     I             COMP      17                                     17
+     C     I             COMP      18                                     18
+     C     I             COMP      19                                     19
+     C     I             COMP      20                                     20
+     C     I             COMP      21                                     21
+     C     I             COMP      22                                     22
+     C     I             COMP      23                                     23
+     C     I             COMP      24                                     24
+     C     I             COMP      25                                     25
+     C     I             COMP      26                                     26
+     C     I             COMP      27                                     27
+     C     I             COMP      28                                     28
+     C     I             COMP      29                                     29
+     C     I             COMP      30                                     30
+     C     I             COMP      31                                     31
+     C   02              Z-ADD     DTRTIN        IN02
+     C   02              Z-ADD     DTRTOT        OUT02
+     C   03              Z-ADD     DTRTIN        IN03
+     C   03              Z-ADD     DTRTOT        OUT03
+     C   04              Z-ADD     DTRTIN        IN04
+     C   04              Z-ADD     DTRTOT        OUT04
+     C   05              Z-ADD     DTRTIN        IN05
+     C   05              Z-ADD     DTRTOT        OUT05
+     C   06              Z-ADD     DTRTIN        IN06
+     C   06              Z-ADD     DTRTOT        OUT06
+     C   07              Z-ADD     DTRTIN        IN07
+     C   07              Z-ADD     DTRTOT        OUT07
+     C   08              Z-ADD     DTRTIN        IN08
+     C   08              Z-ADD     DTRTOT        OUT08
+     C   09              Z-ADD     DTRTIN        IN09
+     C   09              Z-ADD     DTRTOT        OUT09
+     C   10              Z-ADD     DTRTIN        IN10
+     C   10              Z-ADD     DTRTOT        OUT10
+     C   11              Z-ADD     DTRTIN        IN11
+     C   11              Z-ADD     DTRTOT        OUT11
+     C   12              Z-ADD     DTRTIN        IN12
+     C   12              Z-ADD     DTRTOT        OUT12
+     C   13              Z-ADD     DTRTIN        IN13
+     C   13              Z-ADD     DTRTOT        OUT13
+     C   14              Z-ADD     DTRTIN        IN14
+     C   14              Z-ADD     DTRTOT        OUT14
+     C   15              Z-ADD     DTRTIN        IN15
+     C   15              Z-ADD     DTRTOT        OUT15
+     C   16              Z-ADD     DTRTIN        IN16
+     C   16              Z-ADD     DTRTOT        OUT16
+     C   17              Z-ADD     DTRTIN        IN17
+     C   17              Z-ADD     DTRTOT        OUT17
+     C   18              Z-ADD     DTRTIN        IN18
+     C   18              Z-ADD     DTRTOT        OUT18
+     C   19              Z-ADD     DTRTIN        IN19
+     C   19              Z-ADD     DTRTOT        OUT19
+     C   20              Z-ADD     DTRTIN        IN20
+     C   20              Z-ADD     DTRTOT        OUT20
+     C   21              Z-ADD     DTRTIN        IN21
+     C   21              Z-ADD     DTRTOT        OUT21
+     C   22              Z-ADD     DTRTIN        IN22
+     C   22              Z-ADD     DTRTOT        OUT22
+     C   23              Z-ADD     DTRTIN        IN23
+     C   23              Z-ADD     DTRTOT        OUT23
+     C   24              Z-ADD     DTRTIN        IN24
+     C   24              Z-ADD     DTRTOT        OUT24
+     C   25              Z-ADD     DTRTIN        IN25
+     C   25              Z-ADD     DTRTOT        OUT25
+     C   26              Z-ADD     DTRTIN        IN26
+     C   26              Z-ADD     DTRTOT        OUT26
+     C   27              Z-ADD     DTRTIN        IN27
+     C   27              Z-ADD     DTRTOT        OUT27
+     C   28              Z-ADD     DTRTIN        IN28
+     C   28              Z-ADD     DTRTOT        OUT28
+     C   29              Z-ADD     DTRTIN        IN29
+     C   29              Z-ADD     DTRTOT        OUT29
+     C   30              Z-ADD     DTRTIN        IN30
+     C   30              Z-ADD     DTRTOT        OUT30
+     C   31              Z-ADD     DTRTIN        IN31
+     C   31              Z-ADD     DTRTOT        OUT31
+     C                   END
+     C*
+     C     TAGEND        TAG
+     C*
+     CLR 90              WRITE     DTL02
+     CLR 90              WRITE     DTL03
+     CLR 90              WRITE     TOTLR
+     C*************************************************************
+     C** Clrval :                                                 *
+     C*-----------------------------------------------------------*
+     C     CLRVAL        BEGSR
+     C                   Z-ADD     *ZEROS        IN01
+     C                   Z-ADD     *ZEROS        OUT01
+     C                   Z-ADD     *ZEROS        IN02
+     C                   Z-ADD     *ZEROS        OUT02
+     C                   Z-ADD     *ZEROS        IN03
+     C                   Z-ADD     *ZEROS        OUT03
+     C                   Z-ADD     *ZEROS        IN04
+     C                   Z-ADD     *ZEROS        OUT04
+     C                   Z-ADD     *ZEROS        IN05
+     C                   Z-ADD     *ZEROS        OUT05
+     C                   Z-ADD     *ZEROS        IN06
+     C                   Z-ADD     *ZEROS        OUT06
+     C                   Z-ADD     *ZEROS        IN07
+     C                   Z-ADD     *ZEROS        OUT07
+     C                   Z-ADD     *ZEROS        IN08
+     C                   Z-ADD     *ZEROS        OUT08
+     C                   Z-ADD     *ZEROS        IN09
+     C                   Z-ADD     *ZEROS        OUT09
+     C                   Z-ADD     *ZEROS        IN10
+     C                   Z-ADD     *ZEROS        OUT10
+     C                   Z-ADD     *ZEROS        IN11
+     C                   Z-ADD     *ZEROS        OUT11
+     C                   Z-ADD     *ZEROS        IN12
+     C                   Z-ADD     *ZEROS        OUT12
+     C                   Z-ADD     *ZEROS        IN13
+     C                   Z-ADD     *ZEROS        OUT13
+     C                   Z-ADD     *ZEROS        IN14
+     C                   Z-ADD     *ZEROS        OUT14
+     C                   Z-ADD     *ZEROS        IN15
+     C                   Z-ADD     *ZEROS        OUT15
+     C                   Z-ADD     *ZEROS        IN16
+     C                   Z-ADD     *ZEROS        OUT16
+     C                   Z-ADD     *ZEROS        IN17
+     C                   Z-ADD     *ZEROS        OUT17
+     C                   Z-ADD     *ZEROS        IN18
+     C                   Z-ADD     *ZEROS        OUT18
+     C                   Z-ADD     *ZEROS        IN19
+     C                   Z-ADD     *ZEROS        OUT19
+     C                   Z-ADD     *ZEROS        IN20
+     C                   Z-ADD     *ZEROS        OUT20
+     C                   Z-ADD     *ZEROS        IN21
+     C                   Z-ADD     *ZEROS        OUT21
+     C                   Z-ADD     *ZEROS        IN22
+     C                   Z-ADD     *ZEROS        OUT22
+     C                   Z-ADD     *ZEROS        IN23
+     C                   Z-ADD     *ZEROS        OUT23
+     C                   Z-ADD     *ZEROS        IN24
+     C                   Z-ADD     *ZEROS        OUT24
+     C                   Z-ADD     *ZEROS        IN25
+     C                   Z-ADD     *ZEROS        OUT25
+     C                   Z-ADD     *ZEROS        IN26
+     C                   Z-ADD     *ZEROS        OUT26
+     C                   Z-ADD     *ZEROS        IN27
+     C                   Z-ADD     *ZEROS        OUT27
+     C                   Z-ADD     *ZEROS        IN28
+     C                   Z-ADD     *ZEROS        OUT28
+     C                   Z-ADD     *ZEROS        IN29
+     C                   Z-ADD     *ZEROS        OUT29
+     C                   Z-ADD     *ZEROS        IN30
+     C                   Z-ADD     *ZEROS        OUT30
+     C                   Z-ADD     *ZEROS        IN31
+     C                   Z-ADD     *ZEROS        OUT31
+     C                   ENDSR

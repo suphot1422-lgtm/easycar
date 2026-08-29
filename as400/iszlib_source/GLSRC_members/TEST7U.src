@@ -1,0 +1,12 @@
+        PGM
+        DCL        VAR(&IN03) TYPE(*LGL) VALUE('0')
+        DCL        VAR(&A) TYPE(*CHAR) LEN(7)
+        DCL        VAR(&B) TYPE(*CHAR) LEN(7)
+        DCLF       FILE(TEST7FM)
+        LOOP:      SNDRCVF RCDFMT(ICP12001)
+        CHGDTAARA  DTAARA(*LDA (1 6)) VALUE(&BFDATE)
+        CHGDTAARA  DTAARA(*LDA (7 10)) VALUE(&LMONTH)
+        CHGVAR     &A ('IM2' *CAT &LMONTH)
+        CHGVAR     &B ('IM4' *CAT &LMONTH)
+        CALL       PGM(TEST7)
+        EXIT:  ENDPGM

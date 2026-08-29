@@ -1,0 +1,172 @@
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/PAYREF)
+     A                                      CHGINPDFT(UL)
+     A                                      PRINT
+     A          R DSPHDR
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                  1  2'PRM321'
+     A                                      DSPATR(HI)
+     A            DSUSER        12A  O  1 11DSPATR(HI)
+     A                                      DSPATR(BL)
+     A            DDTE@          6Y 0O  1 72EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A                                  1 25'   กๅฮ Reorganize ฮใรร๏ฉ็ย๏ปู๋ย '
+     A                                      DSPATR(RI)
+     A          R SNDMSG
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                  6  2'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A                                  7  2':'
+     A                                      DSPATR(RI)
+     A                                  7 80':'
+     A                                      DSPATR(RI)
+     A                                  8  2':'
+     A                                      DSPATR(RI)
+     A                                  8 80':'
+     A                                      DSPATR(RI)
+     A                                  9  2':'
+     A                                      DSPATR(RI)
+     A                                  9 27'** กๆะไฉ PROCESS ฃ๙ูหํะ **'
+     A                                      DSPATR(HI)
+     A                                      DSPATR(BL)
+     A                                  9 80':'
+     A                                      DSPATR(RI)
+     A                                 10  2':'
+     A                                      DSPATR(RI)
+     A                                 10 80':'
+     A                                      DSPATR(RI)
+     A                                 11  2':'
+     A                                      DSPATR(RI)
+     A                                 11 80':'
+     A                                      DSPATR(RI)
+     A                                 12  2':'
+     A                                      DSPATR(RI)
+     A                                 12 29'   ๑ฤฮปฮูึไกฅฮ๘ํ.....'
+     A                                      DSPATR(RI)
+     A                                 12 80':'
+     A                                      DSPATR(RI)
+     A                                 13  2':'
+     A                                      DSPATR(RI)
+     A                                 13 80':'
+     A                                      DSPATR(RI)
+     A                                 14  2':'
+     A                                      DSPATR(RI)
+     A                                 14 80':'
+     A                                      DSPATR(RI)
+     A                                 15  2':'
+     A                                      DSPATR(RI)
+     A                                 15 80':'
+     A                                      DSPATR(RI)
+     A            MSG           50A  O 15 23DSPATR(HI)
+     A                                 16  2':'
+     A                                      DSPATR(RI)
+     A                                 16 80':'
+     A                                      DSPATR(RI)
+     A                                 17  2':'
+     A                                      DSPATR(RI)
+     A                                 17 80':'
+     A                                      DSPATR(RI)
+     A                                 18  2':'
+     A                                      DSPATR(RI)
+     A                                 18 80':'
+     A                                      DSPATR(RI)
+     A                                 19  2':.................................-
+     A                                      ...................................-
+     A                                      .........:'
+     A                                      DSPATR(RI)
+     A          R CLR0624
+     A                                      OVERLAY
+     A                                      CLRL(20)
+     A                                  6  2' '
+     A          R MSGSYS
+     A                                      ALARM
+     A                                      FRCDTA
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      CF03(03 'EXIT')
+     A                                      CLRL(20)
+     A                                  6  2'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A                                  7  2':'
+     A                                      DSPATR(RI)
+     A                                  7 80':'
+     A                                      DSPATR(RI)
+     A                                  8  2':'
+     A                                      DSPATR(RI)
+     A                                  8 80':'
+     A                                      DSPATR(RI)
+     A                                  9  2':'
+     A                                      DSPATR(RI)
+     A                                  9 80':'
+     A                                      DSPATR(RI)
+     A                                 10  2':'
+     A                                      DSPATR(RI)
+     A                                 10 80':'
+     A                                      DSPATR(RI)
+     A                                 11  2':'
+     A                                      DSPATR(RI)
+     A                                 11 80':'
+     A                                      DSPATR(RI)
+     A                                 12  2':'
+     A                                      DSPATR(RI)
+     A                                 12 80':'
+     A                                      DSPATR(RI)
+     A                                 13  2':'
+     A                                      DSPATR(RI)
+     A                                 13 80':'
+     A                                      DSPATR(RI)
+     A                                 14  2':'
+     A                                      DSPATR(RI)
+     A                                 14 80':'
+     A                                      DSPATR(RI)
+     A                                 15  2':'
+     A                                      DSPATR(RI)
+     A                                 15 80':'
+     A                                      DSPATR(RI)
+     A                                 16  2':'
+     A                                      DSPATR(RI)
+     A                                 16 80':'
+     A                                      DSPATR(RI)
+     A                                 17  2':'
+     A                                      DSPATR(RI)
+     A            MSG           50A  O 14 24DSPATR(HI)
+     A                                 17 80':'
+     A                                      DSPATR(RI)
+     A                                 18  2':'
+     A                                      DSPATR(RI)
+     A                                 18 80':'
+     A                                      DSPATR(RI)
+     A                                 19  2':.................................-
+     A                                      ...................................-
+     A                                      .........:'
+     A                                      DSPATR(RI)
+     A                                  9  9'** Error Code ** ======>'
+     A            MSGID          7A  O  9 35DSPATR(BL)
+     A                                      DSPATR(RI)
+     A                                 16  9'** Status ** ======>'
+     A            MSGSTS         1A  O 16 31DSPATR(HI)
+     A                                      DSPATR(BL)
+     A                                 16 33'(Error Found กฮ์บๅซป Error Code ๐ะ-
+     A                                      ใ ฎ๋๘ู๓ษะ�)'
+     A                                      DSPATR(HI)
+     A                                 11  9'** Error Message ** ===>'
+     A            MSGERR        54A  O 12 24MSGID(&MSGID QCPFMSG)
+     A                                      DSPATR(HI)
+     A                                 22 23' กฮ์บๅกป'
+     A                                      DSPATR(RI)
+     A                                 22 32'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 38'- ภๆกๅฮ Reorganize ๓ษะ�ู๋๘ยผ๘ู'
+     A                                 23 35'F3'
+     A                                      DSPATR(HI)
+     A                                 23 38'- ฬก๏ะ็กกๅฮ Reorganize File'
+     A                                 17 34'๏ศ๋๘ู๐ซ๙ฉ๒ื๙กไรว๘ๅฬฅูหศ็า๏ผูฮ�ภๆกๅ-
+     A                                      ฮ๐ก๙๓ฃ'
+     A                                      DSPATR(HI)

@@ -1,0 +1,71 @@
+     H                                                                    TEST1
+     FBIKPM9  IP  E           K        DISK
+     FBIKPMT  UF  E           K        DISK                      A
+     C**********
+     C* KLIST  *
+     C**********
+     C           KPMT      KLIST
+     C                     KFLD           KYAR    20
+     C                     KFLD           KPRD    20
+     C                     KFLD           KYPM    20
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KSEQ    30
+     C**********
+     C*  MAIN  * Main Program
+     C**********
+     C                     Z-ADDYARPM9    KYAR
+     C                     Z-ADDPRDPM9    KPRD
+     C                     Z-ADDYPMPM9    KYPM
+     C                     MOVELCMPPM9    KCMP
+     C                     MOVELBRNPM9    KBRN
+     C                     Z-ADDSEQPM9    KSEQ
+     C           KPMT      CHAINRPMT                 5252
+     C           *IN52     IFEQ '1'
+     C                     Z-ADDYARPM9    YARPMT
+     C                     Z-ADDPRDPM9    PRDPMT
+     C                     Z-ADDYPMPM9    YPMPMT
+     C                     MOVELCMPPM9    CMPPMT
+     C                     MOVELBRNPM9    BRNPMT
+     C                     Z-ADDSEQPM9    SEQPMT
+     C                     MOVELACTPM9    ACTPMT
+     C                     MOVELDCDPM9    DCDPMT
+     C                     Z-ADDAPNPM9    APNPMT
+     C                     Z-ADDAPDPM9    APDPMT
+     C                     Z-ADDORDPM9    ORDPMT
+     C                     Z-ADDODTPM9    ODTPMT
+     C                     MOVELCNOPM9    CNOPMT
+     C                     MOVELFNMPM9    FNMPMT
+     C                     MOVELSERPM9    SERPMT
+     C* ๏ร้๙ฬฤฮใกไย
+     C                     MOVELSTSPM9    STSPMT
+     C                     MOVELISDPM9    ISDPMT
+     C                     Z-ADDIVSPM9    IVSPMT
+     C                     Z-ADDINTPM9    INTPMT
+     C                     Z-ADDBDTPM9    BDTPMT
+     C                     Z-ADDFDTPM9    FDTPMT
+     C                     MOVELRDCPM9    RDCPMT
+     C                     Z-ADDRDNPM9    RDNPMT
+     C                     Z-ADDRDTPM9    RDTPMT
+     C                     Z-ADDRSQPM9    RSQPMT
+     C* ศ.ฮ.ร.
+     C           ITSPM9    IFNE *ZEROS
+     C                     MOVELSTSPM9    ST0PMT
+     C                     MOVELISDPM9    IS1PMT
+     C                     Z-ADDIVSPM9    IV2PMT
+     C                     Z-ADDITSPM9    IT3PMT
+     C                     Z-ADDBDTPM9    BD4PMT
+     C                     Z-ADDFDTPM9    FD5PMT
+     C                     MOVELRDCPM9    RD6PMT
+     C                     Z-ADDRDNPM9    RD7PMT
+     C                     Z-ADDRDTPM9    RD8PMT
+     C                     Z-ADDRSQPM9    RS9PMT
+     C                     END
+     C*
+     C                     MOVELDESPM9    DESPMT
+     C                     MOVELPRCPM9    PRCPMT
+     C                     MOVELUSRPM9    USRPMT
+     C                     Z-ADDUDTPM9    UDTPMT
+     C                     Z-ADDTIMPM9    TIMPMT
+     C                     WRITERPMT
+     C                     END

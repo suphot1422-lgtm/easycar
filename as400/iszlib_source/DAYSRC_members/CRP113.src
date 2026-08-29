@@ -1,0 +1,22 @@
+     H DFTNAME(CRP113)
+     FBIKOM3    UP   E           K DISK
+     FBIKOT3    UF   E           K DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     VNOOM3        IFEQ      '40002'
+     C     KOT3          KLIST
+     C                   KFLD                    YAROM3
+     C                   KFLD                    CMPOM3
+     C                   KFLD                    BRNOM3
+     C                   KFLD                    DCDOM3
+     C                   KFLD                    ORDOM3
+     C                   KFLD                    SEQOM3
+     C     KOT3          CHAIN     ROT3                               5151
+     C  N51              MOVEL     '30001'       VNOOT3
+     C  N51              MOVEL     'GD1'         TWHOT3
+     C  N51              UPDATE    ROT3
+     C                   MOVEL     '30001'       VNOOM3
+     C                   MOVEL     'GD1'         TWHOM3
+     C                   UPDATE    ROM3
+     C                   END

@@ -1,0 +1,11 @@
+     H DFTNAME(PAY999) DATEDIT(*YMD)
+     FPAYDTR    UP   E           K DISK
+     I*
+     C     DTRTME        IFEQ      *BLANKS
+     C     DTRTIN        IFLE      11.59
+     C                   MOVEL     '1'           DTRTME
+     C                   ELSE
+     C                   MOVEL     '2'           DTRTME
+     C                   END
+     C                   UPDATE    RPDTR
+     C                   END

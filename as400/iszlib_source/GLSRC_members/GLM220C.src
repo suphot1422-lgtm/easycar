@@ -1,0 +1,23 @@
+/**** --------------------------------------------------------- ***/
+/**** GLM220 : PROCESS POST GENERAL LEDGER PATTERN BY DOC.CODE  ***/
+/***           BY ... SURAPONG                                  ***/
+/**** --------------------------------------------------------- ***/
+  GLM220C:  PGM       PARM(&STS &OBJNAME) /*  GLM220 CL   */
+            DCL       VAR(&STS) TYPE(*CHAR) LEN(1) VALUE(' ')
+            DCL       &OBJNAME  *CHAR     LEN(10) VALUE('          ')
+  BEGIN:    CHKOBJ    OBJ(GLM220) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('GLM220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      FINAL
+                      ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            OVRDBF    FILE(GSKORG)  TOFILE(GSKORG)  SHARE(*YES)
+            OVRDBF    FILE(GSKAC1)  TOFILE(GSKAC1)  SHARE(*YES)
+            OVRDBF    FILE(GSKCDE)  TOFILE(GSKCDE)  SHARE(*YES)
+            OVRDBF    FILE(GSKMDL)  TOFILE(GSKMDL)  SHARE(*YES)
+            CALL      GLM220
+            DLTOVR    FILE(GSKORG GSKAC1 GSKCDE GSKMDL)
+            MONMSG    MSGID(CPF0000)
+  FINAL:    ENDPGM

@@ -1,0 +1,75 @@
+     A*%%TS  SD  20040926  125455  SUPHOT      REL-V4R4M0  5769-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R ICR26001
+     A*%%TS  SD  20040926  125455  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A            USR@          12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 29' Listing Month End Stock Analysis '
+     A                                      DSPATR(RI)
+     A                                  1 74'ICR260'
+     A                                      DSPATR(HI)
+     A                                  4 10'Select'
+     A                                      DSPATR(HI)
+     A                                  4 22'Company Code'
+     A            CMP#           2A  B  4 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SELECT         1A  B  7 38VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  7 41'(1-Product 2-Warehouse 3-Frame No.-
+     A                                      )'
+     A                                      DSPATR(HI)
+     A                                  7 18'Stock on hand by'
+     A                                  8 41'(Blank-For Aall)'
+     A                                      DSPATR(HI)
+     A                                 10 21'Product Code '
+     A                                 10 60'(Blank-For All)'
+     A                                      DSPATR(HI)
+     A                                 19 23'Report'
+     A                                 19 30'type'
+     A            REPORT         1A  B 19 38VALUES('1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 19 41'(1-Thai 2-English 3-Both)'
+     A                                      DSPATR(HI)
+     A                                 20 31'Lot'
+     A            LOT#           1A  B 20 38VALUES('Y' 'N')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 20 41'(Y,N)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Listing Stock On Hand'
+     A                                 23 17'End Of Job'
+     A                                 16 25'Frame No.'
+     A                                 16 60'(Blanks For All)'
+     A                                      DSPATR(HI)
+     A                                  5 22'For Month Of'
+     A            MMYY#          4A  B  5 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  5 45'(MM/YY)'
+     A                                      DSPATR(HI)
+     A                                 13 25'Warehouse'
+     A            WHS#           3A  B 13 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 49'(Blank - For All)'
+     A                                      DSPATR(HI)
+     A            WH1#           3A  B 13 44DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 13 42'-'
+     A                                      DSPATR(HI)
+     A            ITC#          20   B 10 38DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            SRL#          20   B 16 38DSPATR(CS)
+     A                                      DSPATR(UL)

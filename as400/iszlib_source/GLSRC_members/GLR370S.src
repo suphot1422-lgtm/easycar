@@ -1,0 +1,92 @@
+     A*%%TS  SD  20250911  010701  SUPHOT      REL-V5R2M0  5722-WDS
+     A*  90/10/30  15:25:18    SUPHOT      REL-R02M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A*  90/10/30  15:25:18    SUPHOT      REL-R02M00  5728-PW1
+     A          R SCRDA1
+     A*%%TS  SD  20250911  010701  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 18' Listing Trial Balance By Company -
+     A                                      & Account Code '
+     A                                      DSPATR(RI)
+     A                                  1 74'GLR370R'
+     A                                  5 22'Enter'
+     A                                      DSPATR(HI)
+     A                                  5 29'Company Code'
+     A            COMP           2A  B  5 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 29'Branch Code'
+     A            BRAN           2A  B  6 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  6 54'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                  7 29'Department'
+     A            DEP0           2A  B  7 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP1           2A  B  7 53DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP2           2A  B  7 56DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP3           2A  B  7 59DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP4           2A  B  7 62DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP5           2A  B  8 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP6           2A  B  8 53DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP7           2A  B  8 56DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP8           2A  B  8 59DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            DEP9           2A  B  8 62DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  9 29'The Year Of'
+     A            YEAR           2A  B  9 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 29'Period'
+     A            PERIOD         2A  B 10 50DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 29'Account Code'
+     A            FACCT          7A  B 12 45DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 53'-'
+     A            TACCT          7A  B 12 55DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 12 64'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 14 29'Option'
+     A            OPTION         1A  B 14 51DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 14 54'( 1 - Detail Report )'
+     A                                      DSPATR(HI)
+     A                                 15 54'( 2 - Summary Report )'
+     A                                      DSPATR(HI)
+     A                                 16 54'( 3 - Detail - 1 Line )'
+     A                                      DSPATR(HI)
+     A                                 17 54'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 19 29'Report type'
+     A            REPORT         1A  B 19 51VALUES(' ' '1' '2' '3')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 19 54'( 1 - Thai )'
+     A                                      DSPATR(HI)
+     A                                 20 54'( 2 - English )'
+     A                                      DSPATR(HI)
+     A                                 21 54'( 3 - Both )'
+     A                                      DSPATR(HI)
+     A                                 23  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 23  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 23 15'- Listing Trial Balance By Company-
+     A                                       & Account Code'
+     A                                 24 12'F3'
+     A                                      DSPATR(HI)
+     A                                 24 15'- End Of Job'
+     A          R GLR37001

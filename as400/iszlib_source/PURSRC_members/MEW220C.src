@@ -1,0 +1,60 @@
+  MEW220C:  PGM       PARM(&STS &OBJNAME)
+            DCLF      FILE(MEW220S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&CMP#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&BRN#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STDT1)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT1)   TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+  BEGIN:    CHKOBJ    OBJ(MEW220)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('MEW220    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(MEW22001)
+            CHGDTAARA  DTAARA(*LDA (1 2)) VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3 4)) VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5 10)) VALUE(&STDT1)
+            CHGDTAARA  DTAARA(*LDA (11 16)) VALUE(&EDDT1)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT1 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT1 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT1 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT1 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT1 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT1 5  2))
+            CHGVAR    &STDT1 (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDDT1 (&EDY# *CAT &EDM# *CAT &EDD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&STDT1 = '      ') THEN(DO)
+            IF        COND(&EDDT1 *NE '      ') THEN(DO)
+                      OVRDBF     FILE(BIKRT3)  SHARE(*YES)
+             OPNQRYF    FILE((BIKRT3)) OPTION(*ALL) QRYSLT('IDTRT3 +
+                          *LE ' || &EDDT1) KEYFLD(*FILE)
+             ENDDO
+             ENDDO
+            IF        COND(&STDT1 *NE '      ') THEN(DO)
+            IF        COND(&EDDT1 *EQ '      ') THEN(DO)
+                      OVRDBF     FILE(BIKRT3)  SHARE(*YES)
+             OPNQRYF    FILE((BIKRT3)) OPTION(*ALL) QRYSLT('IDTRT3 +
+                          *GE ' || &STDT1) KEYFLD(*FILE)
+             ENDDO
+            IF        COND(&EDDT1 *NE '      ') THEN(DO)
+                      OVRDBF     FILE(BIKRT3)  SHARE(*YES)
+             OPNQRYF    FILE((BIKRT3)) OPTION(*ALL) QRYSLT('IDTRT3 +
+                          *GE ' || &STDT1 || ' *AND IDTRT3 *LE ' || +
+                          &EDDT1) KEYFLD(*FILE)
+             ENDDO
+             ENDDO
+                      CALL    MEW220
+                      CLOF     OPNID(BIKRT3)
+                      DLTOVR   FILE(BIKRT3)
+  EXIT:     ENDPGM

@@ -1,0 +1,92 @@
+     H DFTNAME(FNP220)
+     FGSKTYY    IP   E           K DISK
+     FGSKLYY    IF   E           K DISK
+     FGSKTMM    UF A E           K DISK
+     D**
+     D**
+     D                UDS
+     D  YEAR                   1      2
+     D  PERIOD                 3      4
+     D**
+     D                 DS
+     D  TYY                    1    169  2
+     D                                     DIM(13)
+     D  A01TYY                 1     13  2
+     D  A02TYY                14     26  2
+     D  A03TYY                27     39  2
+     D  A04TYY                40     52  2
+     D  A05TYY                53     65  2
+     D  A06TYY                66     78  2
+     D  A07TYY                79     91  2
+     D  A08TYY                92    104  2
+     D  A09TYY               105    117  2
+     D  A10TYY               118    130  2
+     D  A11TYY               131    143  2
+     D  A12TYY               144    156  2
+     D  BFATYY               157    169  2
+     D                 DS
+     D  TMM                    1    169  2
+     D                                     DIM(13)
+     D  A01TMM                 1     13  2
+     D  A02TMM                14     26  2
+     D  A03TMM                27     39  2
+     D  A04TMM                40     52  2
+     D  A05TMM                53     65  2
+     D  A06TMM                66     78  2
+     D  A07TMM                79     91  2
+     D  A08TMM                92    104  2
+     D  A09TMM               105    117  2
+     D  A10TMM               118    130  2
+     D  A11TMM               131    143  2
+     D  A12TMM               144    156  2
+     D  BFATMM               157    169  2
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C                   Z-ADD     0             TMM
+     C     KTMM          KLIST
+     C                   KFLD                    YARTYY
+     C                   KFLD                    CMPTYY
+     C                   KFLD                    AGPTYY
+     C                   KFLD                    ASGTYY
+     C                   KFLD                    ATPTYY
+     C                   KFLD                    ARNTYY
+     C                   KFLD                    PFXTYY
+     C                   SETOFF                                       51
+     C     KTMM          CHAIN     RTMM                               51
+     C*
+     C                   MOVE      'A'           STSTMM
+     C                   MOVE      YARTYY        YARTMM
+     C                   MOVE      CMPTYY        CMPTMM
+     C                   MOVE      AGPTYY        AGPTMM
+     C                   MOVE      ASGTYY        ASGTMM
+     C                   MOVE      ATPTYY        ATPTMM
+     C                   MOVE      ARNTYY        ARNTMM
+     C                   MOVE      PFXTYY        PFXTMM
+     C                   MOVE      ACTTYY        ACTTMM
+     C                   MOVE      STTTYY        STTTMM
+     C*
+     C*                    Z-ADD0         WTYY   112
+     C                   Z-ADD     1             I                 2 0
+     C*                    MOVE PERIOD    J       20
+     C*          I         DOWLEJ
+     C*          TYY,I     ADD  TMM,I     TMM,I
+     C*          WTYY      ADD  TMM,I     TMM,I
+     C*          TYY,I     ADD  WTYY      WTYY
+     C*                    END
+     C*
+     C     I             DOWLE     13
+     C                   Z-ADD     TYY(I)        TMM(I)
+     C     I             ADD       1             I
+     C                   END
+     C*                    Z-ADDTYY,13    TMM,13
+     C*
+     C                   Z-ADD     0             BFALYY
+     C                   Z-ADD     0             PFALYY
+     C                   SETOFF                                       52
+     C     KTMM          CHAIN     RLYY                               52
+     C  N52              Z-ADD     BFALYY        TMM(13)
+     C  N52              Z-ADD     PFALYY        PFATMM
+     C*
+     C  N51              UPDATE    RTMM
+     C   51              WRITE     RTMM

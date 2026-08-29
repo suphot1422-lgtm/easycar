@@ -1,0 +1,272 @@
+     A*  Line Per Page 88, Size 185(16.7), Line Per Inch 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R HDG1                      SKIPB(1)
+     A                                     1'Invent'
+     A                                    14'- ICR231'
+     A                                    75'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   165'Page'
+     A                                   182PAGNBR EDTCDE(Z)
+     A          R HDG2                      SPACEB(1)
+     A                                     1'User I.D'
+     A                                    14'-'
+     A            USERID        10A       16
+     A                                    61'Listing Month To Date Stock Moveme+
+     A                                      nt In Detail By Warehouse'
+     A                                   165'Proc.Date'
+     A                                   178DATE EDTCDE(Y)
+     A          R HDG3                      SPACEB(1)
+     A                                     1'Work Station -'
+     A            WSID          10A       16
+     A                                    80'For The Month Of'
+     A            MMYY           4S 0     98EDTWRD('  /  ')
+     A                                   165'Time'
+     A                                   178TIME
+     A          R HDG4                      SPACEB(2)
+     A                                     1'Company'
+     A            CMPIM2    R             11
+     A            TNMCDE    R             16
+     A          R HDG6                      SPACEB(1)
+     A                                    10'Document <-------- Movement'
+     A                                    38'---------->'
+     A                                    52'Frame Contra'
+     A                                    95'<-------- Receiving -------->'
+     A                                   125'<-------- Issuing ---------->'
+     A                                   155'<------- Balance Left -------->'
+     A          R HDG7                      SPACEB(1)
+     A                                     4'Date  Cde   No.  Cde      Name'
+     A                                    54'No.  Whse'
+     A                                    74'Description'
+     A                                    98'Qty#1   Qty#2   Cost Amt.'
+     A                                   127'Qty#1   Qty#2   Cost Amt.'
+     A                                   159'Qty#1   Qty#2   Cost Amt.'
+     A          R HDG8                      SPACEB(1)
+     A            UND          185         1
+     A          R DTL9                      SPACEB(1)
+     A                                     1'Product Code'
+     A            KPROD         19        16
+     A            TN1PM1    R             37
+     A            TNMCLR        10A       78
+     A            CVTPM1    R             89EDTCDE(Z)
+     A            UT1PM1    R             95
+     A            UT2PM1    R            103
+     A                                   116'Warehouse'
+     A            FWHIM2    R            128
+     A            TNMFWH        30A      133
+     A          R DTL0                      SPACEA(1)
+     A                                     1'Product Code'
+     A            KPROD         19        16
+     A            TN1PM1    R             37
+     A            TNMCLR        10A       78
+     A            CVTPM1    R             89EDTCDE(Z)
+     A            UT1PM1    R             95
+     A            UT2PM1    R            103
+     A                                   116'Warehouse'
+     A            FWHIM2    R            128
+     A            TNMFWH        30A      133
+     A          R DTL1                      SPACEB(1)
+     A            IDATE          6  0      1EDTWRD('  /  /  ')
+     A                                    63'Balance Forward'
+     A            WBLQT1         7  0    156EDTCDE(K)
+     A            WBLQT2         4  0    166EDTCDE(K)
+     A            WBCST1        11  2    172EDTWRD('      ,   .  -')
+     A          R DTL2                      SPACEB(1)
+     A            IDATE          6  0      1EDTWRD('  /  /  ')
+     A            DOCCD          3        10
+     A            DOCNO          6        14
+     A            MOVIM2    R             21
+     A            TNMMOV        25A       24
+     A            SERIM2    R             50
+     A            TWHIM2    R             71
+     A            IM2DES        20A       75
+     A            WREQT1         7  0     96EDTCDE(K)
+     A            WREQT2         4  0    106EDTCDE(K)
+     A            WREAMT        11  2    112EDTWRD('      ,   .  -')
+     A            WISQT1         7  0    126EDTCDE(K)
+     A            WISQT2         4  0    136EDTCDE(K)
+     A            WISAMT        11  2    142EDTWRD('      ,   .  -')
+     A            WQTY1          7  0    156EDTCDE(K)
+     A            WQTY2          4  0    166EDTCDE(K)
+     A            WCST1         11  2    172EDTWRD('      ,   .  -')
+     A          R TOTL1                     SPACEB(1)
+     A            WQTY3          7  0    156EDTCDE(K)
+     A            WQTY4          4  0    166EDTCDE(K)
+     A            WCST2         11  2    172EDTWRD('      ,   .  -')
+     A          R TOTL2                     SPACEB(1)
+     A            UND1          90        96
+     A          R TOTL3                     SPACEB(1)
+     A                                    38'Total By Warehouse'
+     A            FWHIM2    R             59
+     A                                    64'Product'
+     A            KPROD         19        74
+     A            TREQT1         7  0     96EDTCDE(K)
+     A            TREQT2         4  0    106EDTCDE(K)
+     A            TREAMT        11  2    112EDTWRD('      ,   .  -')
+     A            TISQT1         7  0    126EDTCDE(K)
+     A            TISQT2         4  0    136EDTCDE(K)
+     A            TISAMT        11  2    142EDTWRD('      ,   .  -')
+     A            TQTY1          7  0    156EDTCDE(K)
+     A            TQTY2          4  0    166EDTCDE(K)
+     A            TCST1         11  2    172EDTWRD('      ,   .  -')
+     A          R TOTL4                     SPACEB(1)
+     A                                    38'** Grand Total W/H.'
+     A            FWHIM2    R             59
+     A            GWRQT1         7  0     96EDTCDE(K)
+     A            GWRQT2         4  0    106EDTCDE(K)
+     A            GWRAMT        11  2    112EDTWRD('      ,   .  -')
+     A            GWIQT1         7  0    126EDTCDE(K)
+     A            GWIQT2         4  0    136EDTCDE(K)
+     A            GWIAMT        11  2    142EDTWRD('      ,   .  -')
+     A            GWQTY1         7  0    156EDTCDE(K)
+     A            GWQTY2         4  0    166EDTCDE(K)
+     A            GWCST1        11  2    172EDTWRD('      ,   .  -')
+     A          R TOTL5                     SPACEB(1)
+     A                                      SPACEA(1)
+     A            UND1          90        96
+     A          R TOTGR                     SPACEB(1)
+     A                                    38'*** Grand Total'
+     A            GREQT1         7  0     96EDTCDE(K)
+     A            GREQT2         4  0    106EDTCDE(K)
+     A            GREAMT        11  2    112EDTWRD('      ,   .  -')
+     A            GISQT1         7  0    126EDTCDE(K)
+     A            GISQT2         4  0    136EDTCDE(K)
+     A            GISAMT        11  2    142EDTWRD('      ,   .  -')
+     A            GQTY1          7  0    156EDTCDE(K)
+     A            GQTY2          4  0    166EDTCDE(K)
+     A            GCST1         11  2    172EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            UND1          90        96
+     A          R TOTMV                     SPACEB(1)
+     A            MOVM00         2A       21
+     A            TNMM00        30A       24
+     A            M00QT1         7  0     96EDTCDE(K)
+     A            M00QT2         4  0    106EDTCDE(K)
+     A            M00AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM11         2A       21
+     A            TNMM11        30A       24
+     A            M11QT1         7  0     96EDTCDE(K)
+     A            M11QT2         4  0    106EDTCDE(K)
+     A            M11AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM14         2A       21
+     A            TNMM14        30A       24
+     A            M14QT1         7  0     96EDTCDE(K)
+     A            M14QT2         4  0    106EDTCDE(K)
+     A            M14AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM02         2A       21
+     A            TNMM02        30A       24
+     A            M02QT1         7  0     96EDTCDE(K)
+     A            M02QT2         4  0    106EDTCDE(K)
+     A            M02AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM19         2A       21
+     A            TNMM19        30A       24
+     A            M19QT1         7  0     96EDTCDE(K)
+     A            M19QT2         4  0    106EDTCDE(K)
+     A            M19AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM01         2A       21
+     A            TNMM01        30A       24
+     A            M01QT1         7  0    126EDTCDE(K)
+     A            M01QT2         4  0    136EDTCDE(K)
+     A            M01AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM21         2A       21
+     A            TNMM21        30A       24
+     A            M21QT1         7  0    126EDTCDE(K)
+     A            M21QT2         4  0    136EDTCDE(K)
+     A            M21AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM24         2A       21
+     A            TNMM24        30A       24
+     A            M24QT1         7  0    126EDTCDE(K)
+     A            M24QT2         4  0    136EDTCDE(K)
+     A            M24AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM28         2A       21
+     A            TNMM28        30A       24
+     A            M28QT1         7  0    126EDTCDE(K)
+     A            M28QT2         4  0    136EDTCDE(K)
+     A            M28AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVM29         2A       21
+     A            TNMM29        30A       24
+     A            M29QT1         7  0    126EDTCDE(K)
+     A            M29QT2         4  0    136EDTCDE(K)
+     A            M29AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A                                    24'Carried Forward'
+     A            TMVQT1         7  0    156EDTCDE(K)
+     A            TMVQT2         4  0    166EDTCDE(K)
+     A            TMVCST        11  2    172EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            UND1          90        96
+     A          R TOTPR                     SPACEB(1)
+     A            MOVP00         2A       21
+     A            TNMP00        30A       24
+     A            P00QT1         7  0     96EDTCDE(K)
+     A            P00QT2         4  0    106EDTCDE(K)
+     A            P00AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP11         2A       21
+     A            TNMP11        30A       24
+     A            P11QT1         7  0     96EDTCDE(K)
+     A            P11QT2         4  0    106EDTCDE(K)
+     A            P11AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP14         2A       21
+     A            TNMP14        30A       24
+     A            P14QT1         7  0     96EDTCDE(K)
+     A            P14QT2         4  0    106EDTCDE(K)
+     A            P14AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP02         2A       21
+     A            TNMP02        30A       24
+     A            P02QT1         7  0     96EDTCDE(K)
+     A            P02QT2         4  0    106EDTCDE(K)
+     A            P02AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP19         2A       21
+     A            TNMP19        30A       24
+     A            P19QT1         7  0     96EDTCDE(K)
+     A            P19QT2         4  0    106EDTCDE(K)
+     A            P19AMT        11  2    112EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP01         2A       21
+     A            TNMP01        30A       24
+     A            P01QT1         7  0    126EDTCDE(K)
+     A            P01QT2         4  0    136EDTCDE(K)
+     A            P01AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP21         2A       21
+     A            TNMP21        30A       24
+     A            P21QT1         7  0    126EDTCDE(K)
+     A            P21QT2         4  0    136EDTCDE(K)
+     A            P21AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP24         2A       21
+     A            TNMP24        30A       24
+     A            P24QT1         7  0    126EDTCDE(K)
+     A            P24QT2         4  0    136EDTCDE(K)
+     A            P24AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP28         2A       21
+     A            TNMP28        30A       24
+     A            P28QT1         7  0    126EDTCDE(K)
+     A            P28QT2         4  0    136EDTCDE(K)
+     A            P28AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A            MOVP29         2A       21
+     A            TNMP29        30A       24
+     A            P29QT1         7  0    126EDTCDE(K)
+     A            P29QT2         4  0    136EDTCDE(K)
+     A            P29AMT        11  2    142EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A                                    24'Carried Forward'
+     A            TPVQT1         7  0    156EDTCDE(K)
+     A            TPVQT2         4  0    166EDTCDE(K)
+     A            TPVCST        11  2    172EDTWRD('      ,   .  -')
+     A                                      SPACEA(001)
+     A          R TOTLR                     SPACEB(2)
+     A                                     1'*** End Of Report'

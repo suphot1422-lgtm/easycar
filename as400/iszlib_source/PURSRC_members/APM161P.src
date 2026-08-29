@@ -1,0 +1,58 @@
+     A*  LINE PER PAGE 88, SIZE 140(15), LINE PER INCH 8, EOP 80
+     A          R HDG1                      SKIPB(8)
+     A            VNM1$         40A       13
+     A            VNO$           5A       89
+     A          R HDG11                     SPACEB(0)
+     A            VNM2$         40A       13
+     A          R HDG2                      SPACEB(1)
+     A            VNM3$         40A       13
+     A            TYPE$          2A      116
+     A            RNO$           6A      118
+     A          R HDG21                     SPACEB(1)
+     A            VNM4$         40A       13
+     A          R HDG3                      SPACEB(2)
+     A            WH$            3A       90
+     A          R HDG31                     SPACEB(1)
+     A            VAD1$         40A       13
+     A          R HDG32                     SPACEB(0)
+     A            VAD2$         40A       13
+     A          R HDG33                     SPACEB(1)
+     A            VAD3$         40A       13
+     A          R HDG34                     SPACEB(1)
+     A            VAD4$         40A       13
+     A          R HDG4                      SPACEB(1)
+     A            DDT$           6S       89EDTWRD('  /  /  ')
+     A            DOD$           6S      116EDTWRD('  /  /  ')
+     A          R BNK1                      SKIPB(23)
+     A            BNK$           1A        1
+     A          R DET101                    SPACEB(1)
+     A            PRDN1$        20A       46
+     A          R DET102                    SPACEB(1)
+     A            PRDN2$        20A       46
+     A          R DET103                    SPACEB(1)
+     A            SEQ$           3  0      1EDTCDE(3)
+     A            PONO$         14A        6
+     A            SERNO$         8A       21
+     A            PRDCD$        15A       30
+     A            PRDN3$        20A       46
+     A            QTY1$          7  0     67EDTCDE(2)
+     A            UQ1$           7A       78
+     A            UCST1$         7  2     86EDTCDE(2)
+     A            UC1$           3A       98
+     A            AT1$          11  2    109EDTCDE(2)
+     A            NOTE$         10A      124
+     A          R DET2                      SPACEB(2)
+     A            QTY2$          4  0     71EDTCDE(2)
+     A            UQ2$           7A       78
+     A            UCST2$         7  3     87EDTCDE(2)
+     A            UC2$           3A       98
+     A            AT2$          11  2    109EDTCDE(2)
+     A          R DET104                    SPACEB(1)
+     A            PRDN4$        20A       46
+     A          R TOT1                      SKIPB(67)
+     A            SNUM1$        75A       15
+     A          R TOT2                      SPACEB(1)
+     A            SNUM2$        75A       15
+     A          R TOT3                      SPACEB(1)
+     A            SNUM3$        75A       15
+     A            SAMT$         11  2    109EDTCDE(2)

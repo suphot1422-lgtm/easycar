@@ -1,0 +1,455 @@
+     H DFTNAME(GLM120)
+     F*******************************************************************
+     F*       PROGRAM TITLE  -  MAINTAIN ORGANIZATION CHART MASTER FILE  *
+     F*       PROGRAM NAME   -  GLM120                                   *
+     F*                                                                  *
+     F*       FILE USED      -  GSK.ORG : ORGANIZATION CHART MASTER FILE *
+     F*                                                                  *
+     F*       WRITTEN BY     -  SURAPONG WT.                             *
+     F*       COMPLETED DATE -  ../../..                                 *
+     F********************************************************************
+     FGLM120S   CF   E             WORKSTN
+     FGSKORG    UF A E           K DISK
+     C********************
+     C**   DEFINE KEY   **
+     C********************
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C                   EXSR      BEGSTP
+     C     RPGSTS        DOWNE     '   '
+     C                   EXSR      PRCSTP
+     C                   END
+     C     RPGSTS        IFEQ      '   '
+     C                   SETON                                        LR
+     C                   END
+     C***********
+     C*  BEGSTP *
+     C***********
+     C     BEGSTP        BEGSR
+     C                   MOVEL     *BLANKS       CMPCD#
+     C                   MOVEL     *BLANKS       DIVCD#
+     C                   MOVEL     *BLANKS       DEPCD#
+     C                   MOVEL     *BLANKS       SECCD#
+     C                   MOVEL     *BLANKS       CMPNM$
+     C                   MOVEL     *BLANKS       DIVNM$
+     C                   MOVEL     *BLANKS       DEPNM$
+     C                   MOVEL     *BLANKS       SECNM$
+     C                   MOVE      '001'         RPGSTS            3
+     C                   ENDSR
+     C***********
+     C*  PRCSTP *
+     C***********
+     C     PRCSTP        BEGSR
+     C     RPGSTS        IFEQ      '001'
+     C                   EXSR      R001
+     C                   END
+     C     RPGSTS        IFEQ      '002'
+     C                   EXSR      R002
+     C                   END
+     C     RPGSTS        IFEQ      '003'
+     C                   EXSR      R003
+     C                   END
+     C     RPGSTS        IFEQ      '004'
+     C                   EXSR      R004
+     C                   END
+     C     RPGSTS        IFEQ      '005'
+     C                   EXSR      R005
+     C                   END
+     C     RPGSTS        IFEQ      '006'
+     C                   EXSR      R006
+     C                   END
+     C     RPGSTS        IFEQ      '007'
+     C                   EXSR      R007
+     C                   END
+     C                   ENDSR
+     C***********
+     C*  R001   *
+     C***********
+     C     R001          BEGSR
+     C*
+     C                   EXFMT     SCRN01
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       64
+     C*
+     C     CMPCD#        COMP      *BLANK                                 61
+     C     DIVCD#        COMP      *BLANK                                 62
+     C     DEPCD#        COMP      *BLANK                                 63
+     C     SECCD#        COMP      *BLANK                                 64
+     C*
+     C   61              SETON                                        21
+     C   62              SETON                                        21
+     C   63              SETON                                        21
+     C   64              SETON                                        21
+     C*
+     C  NKC
+     CAN 61              SETOFF                                       626364
+     C*
+     C  NKC
+     CANN61'1'           IFEQ      '1'
+     C                   MOVE      '006'         RPGSTS
+     C  N63
+     CAN 62              MOVE      '001'         RPGSTS
+     C  N64
+     CAN 62              MOVE      '001'         RPGSTS
+     C  N64
+     CAN 63              MOVE      '001'         RPGSTS
+     C  N63
+     CAN 62              SETOFF                                       64
+     C     RPGSTS        COMP      '006'                                  46
+     C   46              SETOFF                                       21
+     C   46              SETOFF                                       616263
+     C   46              SETOFF                                       64
+     C   46              EXSR      SRTORG
+     C                   END
+     C*
+     C   KC              MOVE      '   '         RPGSTS
+     C*
+     C                   ENDSR
+     C***********
+     C*  R002   *
+     C***********
+     C     R002          BEGSR
+     C*
+     C                   EXFMT     SCRN02
+     C                   SETOFF                                       616263
+     C*
+     C  NKL'1'           IFEQ      '1'
+     C     STS#          COMP      'A'                                    46
+     C  N46STS#          COMP      'I'                                    46
+     C   46              MOVE      '007'         RPGSTS
+     C  N46              SETON                                        2163
+     C  N46              MOVE      '0002'        MSG#
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '    '        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C*  R003   *
+     C***********
+     C     R003          BEGSR
+     C*
+     C                   EXFMT     SCRN03
+     C                   SETOFF                                       616263
+     C*
+     C  NKL'1'           IFEQ      '1'
+     C     STS#          COMP      'A'                                    46
+     C  N46STS#          COMP      'I'                                    46
+     C   46              MOVE      '007'         RPGSTS
+     C  N46              SETON                                        2163
+     C  N46              MOVE      '0002'        MSG#
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '    '        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C*  R004   *
+     C***********
+     C     R004          BEGSR
+     C*
+     C                   EXFMT     SCRN04
+     C                   SETOFF                                       616263
+     C*
+     C  NKL'1'           IFEQ      '1'
+     C     STS#          COMP      'A'                                    46
+     C  N46STS#          COMP      'I'                                    46
+     C   46              MOVE      '007'         RPGSTS
+     C  N46              SETON                                        2163
+     C  N46              MOVE      '0002'        MSG#
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '    '        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C*  R005   *
+     C***********
+     C     R005          BEGSR
+     C*
+     C                   EXFMT     SCRN05
+     C                   SETOFF                                       616263
+     C*
+     C  NKL'1'           IFEQ      '1'
+     C     STS#          COMP      'A'                                    46
+     C  N46STS#          COMP      'I'                                    46
+     C   46              MOVE      '007'         RPGSTS
+     C  N46              SETON                                        2163
+     C  N46              MOVE      '0002'        MSG#
+     C                   END
+     C*
+     C   KL'1'           IFEQ      '1'
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '    '        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C*  R006   *
+     C***********
+     C     R006          BEGSR
+     C*
+     C                   EXFMT     SCRN06
+     C                   SETOFF                                       010203
+     C                   SETOFF                                       04
+     C*
+     C     CMPCD#        COMP      *BLANK                                 01
+     C     DIVCD#        COMP      *BLANK                                 02
+     C     DEPCD#        COMP      *BLANK                                 03
+     C     SECCD#        COMP      *BLANK                                 04
+     C*
+     C  NKL'1'           IFEQ      '1'
+     C  N01
+     CAN 02
+     CAN 03
+     CAN 04'1'           IFEQ      '1'
+     C                   EXSR      RETRIV
+     C                   MOVEL     CMPCD#        CMPCD$
+     C                   MOVE      '002'         RPGSTS
+     C                   END
+     C  N01
+     CANN02
+     CAN 03
+     CAN 04'1'           IFEQ      '1'
+     C                   EXSR      RETRIV
+     C                   MOVEL     CMPCD#        CMPCD$
+     C                   MOVEL     DIVCD#        DIVCD$
+     C                   MOVE      '003'         RPGSTS
+     C                   END
+     C  N01
+     CANN02
+     CANN03
+     CAN 04'1'           IFEQ      '1'
+     C                   EXSR      RETRIV
+     C                   MOVEL     CMPCD#        CMPCD$
+     C                   MOVEL     DIVCD#        DIVCD$
+     C                   MOVEL     DEPCD#        DEPCD$
+     C                   MOVE      '004'         RPGSTS
+     C                   END
+     C  N01
+     CANN02
+     CANN03
+     CANN04'1'           IFEQ      '1'
+     C                   EXSR      RETRIV
+     C                   MOVEL     CMPCD#        CMPCD$
+     C                   MOVEL     DIVCD#        DIVCD$
+     C                   MOVEL     DEPCD#        DEPCD$
+     C                   MOVEL     SECCD#        SECCD$
+     C                   MOVE      '005'         RPGSTS
+     C                   END
+     C                   END
+     C*
+     C   KL              MOVE      '001'         RPGSTS
+     C*
+     C                   ENDSR
+     C***********
+     C*  R007   *
+     C***********
+     C     R007          BEGSR
+     C*
+     C                   EXFMT     SCRN06
+     C  NKL'1'           IFEQ      '1'
+     C                   EXSR      UPDORG
+     C                   MOVEL     *BLANKS       CMPCD#
+     C                   MOVEL     *BLANKS       DIVCD#
+     C                   MOVEL     *BLANKS       DEPCD#
+     C                   MOVEL     *BLANKS       SECCD#
+     C                   MOVEL     *BLANKS       CMPNM$
+     C                   MOVEL     *BLANKS       DIVNM$
+     C                   MOVEL     *BLANKS       DEPNM$
+     C                   MOVEL     *BLANKS       SECNM$
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       6364
+     C                   MOVE      '    '        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   END
+     C   KL'1'           IFEQ      '1'
+     C  N01
+     CAN 02
+     CAN 03
+     CAN 04              MOVE      '002'         RPGSTS
+     C  N01
+     CANN02
+     CAN 03
+     CAN 04              MOVE      '003'         RPGSTS
+     C  N01
+     CANN02
+     CANN03
+     CAN 04              MOVE      '004'         RPGSTS
+     C  N01
+     CANN02
+     CANN03
+     CANN04              MOVE      '005'         RPGSTS
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C* SRTORG  *
+     C***********
+     C     SRTORG        BEGSR
+     C*
+     C                   SETOFF                                       010203
+     C                   SETOFF                                       04
+     C*
+     C     CMPCD#        COMP      *BLANK                                 01
+     C     DIVCD#        COMP      *BLANK                                 02
+     C     DEPCD#        COMP      *BLANK                                 03
+     C     SECCD#        COMP      *BLANK                                 04
+     C*
+     C                   MOVEL     *BLANKS       KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C*
+     C                   MOVEL     *BLANKS       CMPNM$
+     C                   MOVEL     *BLANKS       DIVNM$
+     C                   MOVEL     *BLANKS       DEPNM$
+     C                   MOVEL     *BLANKS       SECNM$
+     C*
+     C  N01
+     CAN 02
+     CAN 03
+     CAN 04'1'           IFEQ      '1'
+     C                   MOVEL     CMPCD#        KCMP
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     TNMORG        CMPNM$
+     C                   WRITE     SCRN01
+     C                   GOTO      ENDSRT
+     C                   END
+     C*
+     C  N02'1'           IFEQ      '1'
+     C                   MOVEL     CMPCD#        KCMP
+     C                   END
+     C  N03'1'           IFEQ      '1'
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DIVCD#        KDIV
+     C                   END
+     C  N04'1'           IFEQ      '1'
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DIVCD#        KDIV
+     C                   MOVEL     DEPCD#        KDEP
+     C                   END
+     C*
+     C     KORG          CHAIN     RORG                               51
+     C*
+     C  N03              SETON                                        0102
+     C  N04              SETON                                        010203
+     C*
+     C  N51'1'           IFEQ      '1'
+     C  N02              MOVEL     TNMORG        CMPNM$
+     C  N02              MOVEL     TNMORG        CMPEN$
+     C  N03'1'           IFEQ      '1'
+     C                   MOVEL     TNMORG        DIVNM$
+     C                   MOVEL     TNMORG        DIVEN$
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     TNMORG        CMPNM$
+     C  N51              MOVEL     TNMORG        CMPEN$
+     C                   END
+     C  N04'1'           IFEQ      '1'
+     C                   MOVEL     TNMORG        DEPNM$
+     C                   MOVEL     TNMORG        DEPEN$
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     TNMORG        CMPNM$
+     C  N51              MOVEL     TNMORG        CMPEN$
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DIVCD#        KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51              MOVEL     TNMORG        DIVNM$
+     C  N51              MOVEL     TNMORG        DIVNM$
+     C                   END
+     C                   END
+     C*
+     C  N51'1'           IFEQ      '1'
+     C                   SETOFF                                       216162
+     C                   SETOFF                                       63
+     C                   MOVE      '    '        MSG#
+     C                   WRITE     SCRN01
+     C                   END
+     C*
+     C   51'1'           IFEQ      '1'
+     C  N02              MOVE      '0006'        MSG#
+     C  N03              MOVE      '0007'        MSG#
+     C  N04              MOVE      '0008'        MSG#
+     C                   MOVE      '001'         RPGSTS
+     C                   SETON                                        2161
+     C                   END
+     C*
+     C     ENDSRT        TAG
+     C*
+     C                   ENDSR
+     C***********
+     C* RETRIV  *
+     C***********
+     C     RETRIV        BEGSR
+     C*
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DIVCD#        KDIV
+     C                   MOVEL     DEPCD#        KDEP
+     C                   MOVEL     SECCD#        KSEC
+     C     KORG          CHAIN     RORG                               51
+     C  N51'1'           IFEQ      '1'
+     C                   MOVEL     STSORG        STS#
+     C                   MOVEL     ENMORG        ORGEN#
+     C                   MOVEL     TNMORG        ORGTN#
+     C                   END
+     C   51'1'           IFEQ      '1'
+     C                   MOVEL     'A'           STS#
+     C                   MOVEL     *BLANKS       ORGEN#
+     C                   MOVEL     *BLANKS       ORGTN#
+     C                   END
+     C*
+     C                   ENDSR
+     C***********
+     C* UPDORG  *
+     C***********
+     C     UPDORG        BEGSR
+     C*
+     C                   MOVEL     CMPCD#        KCMP
+     C                   MOVEL     DIVCD#        KDIV
+     C                   MOVEL     DEPCD#        KDEP
+     C                   MOVEL     SECCD#        KSEC
+     C     KORG          CHAIN     RORG                               51
+     C                   MOVEL     STS#          STSORG
+     C                   MOVEL     CMPCD#        CMPORG
+     C                   MOVEL     DIVCD#        DIVORG
+     C                   MOVEL     DEPCD#        DEPORG
+     C                   MOVEL     SECCD#        SECORG
+     C                   MOVEL     ORGEN#        ENMORG
+     C                   MOVEL     ORGTN#        TNMORG
+     C  N51              UPDATE    RORG
+     C   51              WRITE     RORG
+     C*
+     C                   ENDSR

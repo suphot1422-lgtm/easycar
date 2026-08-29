@@ -1,0 +1,364 @@
+     A*%%TS  SD  19940419  145638  SUPHOT      REL-V2R2M0  5738-PW1
+     A*  91/06/05  16:10:11    SURAPONG    REL-R03M00  5728-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      CHGINPDFT(UL)
+     A                                      PRINT
+     A          R SCRN01
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  19940419  145638  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CF01
+     A                                      CF02
+     A                                      CF03
+     A                                      CF04
+     A                                      CF05
+     A                                      CF06
+     A                                      CF07
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A  21                                  ALARM
+     A                                 20  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A                                 21  2'F1'
+     A                                      DSPATR(HI)
+     A                                 21  5'- Fin.Rep Description'
+     A                                 22  2'F2'
+     A                                      DSPATR(HI)
+     A                                 22  5'- Fin.Rep Formula - 1'
+     A                                 23  2'F3'
+     A                                      DSPATR(HI)
+     A                                 23  5'- Fin.Rep Formula - 2'
+     A                                 24  2'F4'
+     A                                      DSPATR(HI)
+     A                                 24  5'- Fin.Rep By Prefix'
+     A                                 21 27'|'
+     A                                 22 27'|'
+     A                                 23 27'|'
+     A                                 24 27'|'
+     A                                 21 29'F5'
+     A                                      DSPATR(HI)
+     A                                 21 32'- Fin.Rep Layout'
+     A                                 22 29'F6'
+     A                                      DSPATR(HI)
+     A                                 22 32'- Refresh'
+     A                                 23 29'F7'
+     A                                      DSPATR(HI)
+     A                                 23 32'- End Of Job'
+     A                                 24 29'Roll'
+     A                                      DSPATR(HI)
+     A                                 24 34'- Paging Infor.'
+     A                                 21 52'| Fin.Rep Code'
+     A                                 22 52'|         layout'
+     A                                 23 52'|'
+     A                                 24 52'|'
+     A            FINRP#         2A  B 22 71DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A            FINCD#         2A  B 21 71DSPATR(UL)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                 22 75'(1-9)'
+     A          R SCRDA01                   SFL
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A            RPLIN$         3Y 0O  6  3DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RPLDS$        40A  O  6  8DSPATR(HI)
+     A            REFRP$         2A  O  6 51DSPATR(HI)
+     A            VALTP$         1A  O  6 56DSPATR(HI)
+     A            PRLEV$         1A  O  6 60DSPATR(HI)
+     A            UNDLN$         1A  O  6 64DSPATR(HI)
+     A            AMTTP$         1A  O  6 68DSPATR(HI)
+     A            FORM1$         1A  O  6 72DSPATR(HI)
+     A            FORM2$         1A  O  6 76DSPATR(HI)
+     A          R SCRCT01                   SFLCTL(SCRDA01)
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  3  2'Fin.Rep Code'
+     A            FINCD$         2A  O  3 16DSPATR(HI)
+     A            FINNM$        45A  O  3 19DSPATR(HI)
+     A                                  3 65'Layout Code'
+     A            LAYCD$         2A  O  3 77DSPATR(HI)
+     A                                  2 53'F1'
+     A                                  2 56'- Fin.Rep Description'
+     A                                      DSPATR(HI)
+     A                                  4  1'Report'
+     A                                  4 50'Ref.'
+     A                                  4 55'Val'
+     A                                  4 59'Prt'
+     A                                  4 63'Und'
+     A                                  4 67'Amt<- Form ->'
+     A                                  5  1' Line        Report Line Descripti-
+     A                                      on             Rep  Typ Lev Lin Typ-
+     A                                       #1  #2   '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA02                   SFL
+     A            RPLIN$         3Y 0O  6  2DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RPLD$$        30A  O  6  6DSPATR(HI)
+     A            RUNNO$         3S 0O  6 37DSPATR(HI)
+     A            ACCFR$        10A  O  6 41DSPATR(HI)
+     A            ACCTO$        10A  O  6 52DSPATR(HI)
+     A            ACTCD$         1A  O  6 63DSPATR(HI)
+     A            TOCOL$         1A  O  6 65DSPATR(HI)
+     A            ORGNZ$        11A  O  6 67DSPATR(HI)
+     A            VALTP$         1A  O  6 79DSPATR(HI)
+     A          R SCRCT02                   SFLCTL(SCRDA02)
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  3  2'Fin.Report Code'
+     A            FINCD$         2A  O  3 16DSPATR(HI)
+     A            FINNM$        45A  O  3 19DSPATR(HI)
+     A                                  3 65'Layout Code'
+     A            LAYCD$         2A  O  3 77DSPATR(HI)
+     A                                  2 53'F2'
+     A                                  2 56'- Fin.Rep Formula - 1'
+     A                                      DSPATR(HI)
+     A                                  4  1'Rep.                              -
+     A                                       Seq.<------- Account ------->To   -
+     A                                               V'
+     A                                  5  1'Line   Report Description         -
+     A                                        No.    From        To   Act Cl  O-
+     A                                      rg.Cde   T'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA03                   SFL
+     A            RPLIN$         3Y 0O  6  2DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            RPLDS$        40A  O  6  6DSPATR(HI)
+     A            RUNNO$         3S 0O  6 48DSPATR(HI)
+     A            FINFR$         6A  O  6 53DSPATR(HI)
+     A            FINTO$         6A  O  6 60DSPATR(HI)
+     A            COLFR$         1A  O  6 69DSPATR(HI)
+     A            COLTO$         1A  O  6 73DSPATR(HI)
+     A            ACTCD$         1A  O  6 77DSPATR(HI)
+     A          R SCRCT03                   SFLCTL(SCRDA03)
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  2 53'F3'
+     A                                      DSPATR(HI)
+     A                                  2 56'- Fin.Rep Formula - 2'
+     A                                  3  2'Fin.Rep Code'
+     A            FINCD$         2A  O  3 16DSPATR(HI)
+     A            FINNM$        45A  O  3 19DSPATR(HI)
+     A                                  3 65'Layout Code'
+     A            LAYCD$         2A  O  3 77DSPATR(HI)
+     A                                  4  1'Rep.                              -
+     A                                                   Run<-Fin.Rep Lin-><-Co-
+     A                                      lumn->Act'
+     A                                  5  1'Line     Report Line Description  -
+     A                                                   No.   From    To   Fro-
+     A                                      m To  Cde '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA04                   SFL
+     A            CMPCD$         2A  O  6  2DSPATR(HI)
+     A            PRECD$         8A  O  6  5DSPATR(HI)
+     A            PREDS$        30A  O  6 14DSPATR(HI)
+     A            FINCD$         2A  O  6 45DSPATR(HI)
+     A            FINN$$        30A  O  6 48DSPATR(HI)
+     A            NEED$          1A  O  6 79DSPATR(HI)
+     A          R SCRCT04                   SFLCTL(SCRDA04)
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  2 53'F4'
+     A                                      DSPATR(HI)
+     A                                  2 56'- Fin.Rep By Prefix'
+     A                                  4  1'Comp  Prefix                      -
+     A                                               <------- Financial Reports-
+     A                                       ------->N'
+     A                                  5  1'Cde    Code       Prefix Descripti-
+     A                                      on       Cde          Description  -
+     A                                               D'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A          R SCRDA05                   SFL
+     A*           RPLIN$         3Y 0O  6 11DSPATR(HI)
+     A*                                     EDTWRD('   ')
+     A            DSF01$        32A  O  6  2DSPATR(HI)
+     A            CRACC$        11Y 2O  6 35DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            LSACC$        11Y 2O  6 50DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            VARN$         11Y 2O  6 65DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A*           PERST$         5Y 0O  6118DSPATR(HI)
+     A*                                     EDTWRD(' 0 .  ')
+     A          R SCRCT05                   SFLCTL(SCRDA05)
+     A*%%TS  SD  19940415  145837  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  3  2'Fin.Rep Code'
+     A            FINCD$         2A  O  3 16DSPATR(HI)
+     A            FINNM$        45A  O  3 19DSPATR(HI)
+     A                                  3 65'Layout Code'
+     A            LAYCD$         2A  O  3 77DSPATR(HI)
+     A                                  2 53'F5'
+     A                                      DSPATR(HI)
+     A                                  2 56'- Fin.Rep Current Month'
+     A                                  4 33'<--------------- Current Month ----
+     A                                      ------------>'
+     A                                  5  1'     Report Line Description    '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A            CUR#1$        14A  O  5 35DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(HI)
+     A            CUR#2$        14A  O  5 50DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            CUR#3$        14A  O  5 65DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A          R SCRDA06                   SFL
+     A*           CURAT$        11Y 0O  6  2DSPATR(HI)
+     A*                                     EDTWRD('   ,   ,   .  ')
+     A*           CURBG$         9Y 0O  6 17DSPATR(HI)
+     A*                                     EDTWRD('   ,   ,   ')
+     A*           CURVN$        11Y 0O  6 29DSPATR(HI)
+     A*                                     EDTWRD('   ,   ,   .  ')
+     A*           CURPS$         5Y 0O  6 44DSPATR(HI)
+     A*                                     EDTWRD(' 0 .  ')
+     A            DSF02$        32A  O  6  2DSPATR(HI)
+     A            YTDCY$        11Y 2O  6 35DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            YTDLY$        11Y 2O  6 50DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A            YTDVN$        11Y 2O  6 65DSPATR(HI)
+     A                                      EDTWRD('   ,   ,   .  ')
+     A          R SCRCT06                   SFLCTL(SCRDA06)
+     A*%%TS  SD  19940419  101923  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      SFLSIZ(8400)
+     A                                      SFLPAG(0014)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Inquiry Financial Report Informat-
+     A                                      ion '
+     A                                      DSPATR(RI)
+     A                                  1 73'FNQ310'
+     A                                      DSPATR(HI)
+     A                                  3  2'Fin.Rep Code'
+     A            FINCD$         2A  O  3 16DSPATR(HI)
+     A            FINNM$        45A  O  3 19DSPATR(HI)
+     A                                  3 65'Layout Code'
+     A            LAYCD$         2A  O  3 77DSPATR(HI)
+     A                                  2 53'F5'
+     A                                      DSPATR(HI)
+     A                                  2 56'- Fin.Rep Year To Date'
+     A                                  4 33'<---------------- Year To Date'
+     A                                  4 64'--------------->'
+     A                                  5  1'     Report Line Description     '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                      DSPATR(CS)
+     A            YAR#1$        14A  O  5 35DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            YAR#2$        14A  O  5 50DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            YAR#3$        14A  O  5 65DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A          R SCRCR1
+     A                                      CLRL(*END)
+     A                                      OVERLAY
+     A            BNK1$          1A     6  1
+     A            BNK2$          1A    19  1

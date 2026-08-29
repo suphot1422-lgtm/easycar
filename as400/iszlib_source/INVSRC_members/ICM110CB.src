@@ -1,0 +1,121 @@
+  ICM110C:  PGM       PARM(&STS &OBJNAME) /*  ICM110 CL   */
+            DCLF      FILE(ICM111S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       &STS      *CHAR     LEN(1)
+            DCL       &OBJNAME  *CHAR     LEN(10)
+            CHGVAR    VAR(&NOW#)  VALUE('Y')
+  BEGIN:    CHKOBJ    OBJ(ICM110) OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICM110    ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(ICM11101)
+                      CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&PRD#)
+                      CHGDTAARA DTAARA(*LDA (3 4))   VALUE(&YAR#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&NOW# = 'Y') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM110)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+ /*         IF        COND(&NOW# = 'N') THEN(DO)               */
+ /*         IF        COND(&PRD# = '11') THEN(DO)              */
+ /*         CHGVAR    VAR(&STS) VALUE('0')                     */
+ /*         CALL      PGM(ICM210)                              */
+ /*         MONMSG    MSGID(CPF0000)                           */
+ /*                   ENDDO                                    */
+ /*                   ENDDO                                    */
+ /*         IF        COND(&NOW# = 'N') THEN(DO)               */
+ /*         IF        COND(&PRD# = '12') THEN(DO)              */
+ /*         CHGVAR    VAR(&STS) VALUE('0')                     */
+ /*         CALL      PGM(ICM211)                              */
+ /*         MONMSG    MSGID(CPF0000)                           */
+ /*                   ENDDO                                    */
+ /*                   ENDDO                                    */
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '01') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM212)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '02') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM213)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '03') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM214)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '04') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM215)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '05') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM216)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '06') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM217)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '07') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM218)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '08') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM219)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '09') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM220)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '10') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM221)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '11') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM222)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+            IF        COND(&NOW# = 'N') THEN(DO)
+            IF        COND(&PRD# = '12') THEN(DO)
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(ICM223)
+            MONMSG    MSGID(CPF0000)
+                      ENDDO
+                      ENDDO
+  EXIT:     ENDPGM

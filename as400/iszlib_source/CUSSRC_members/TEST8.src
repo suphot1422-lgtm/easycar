@@ -1,0 +1,29 @@
+     H                                                                    TEST8
+     FBIKAM5  UP  E           K        DISK
+     FBIKOM599IF  E           K        DISK
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C           KOM5      KLIST
+     C                     KFLD           KODT    60
+     C                     KFLD           KCMP    2
+     C                     KFLD           KBRN    2
+     C                     KFLD           KDCD    3
+     C                     KFLD           KORD    60
+     C*
+     C           YARAM5    IFEQ 05                         <----+
+     C           CMPAM5    ANDEQ'99'                            |
+     C           DCDAM5    ANDEQ'171'                           |
+     C                     Z-ADDRDTAM5    KODT                  |
+     C                     MOVELCMPAM5    KCMP                  |
+     C                     MOVELBRNAM5    KBRN                  |
+     C                     MOVELRDCAM5    KDCD                  |
+     C                     MOVE *BLANKS   KORD                  |
+     C                     MOVELRDNAM5    KORD                  |
+     C                     SETOF                     51         |
+     C           KOM5      CHAINROM5                 5151       |
+     C           *IN51     IFEQ '0'                        <--+ |
+     C                     MOVELCNOOM5    CNOAM5              | |
+     C                     UPDATRAM5                          | |
+     C                     END                             <--+ |
+     C                     END                             <----+

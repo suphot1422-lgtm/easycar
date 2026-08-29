@@ -1,0 +1,45 @@
+     H            Y                                                       TEST60
+     FPAYITY  IP  E           K        DISK
+     FPAYEFI  UF  E           K        DISK                      A
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C           KEFI      KLIST
+     C                     KFLD           KCMPM   2
+     C                     KFLD           KDIVM   1
+     C                     KFLD           KEPN    60
+     C                     KFLD           KCDE    3
+     C                     KFLD           KSEQ    20
+     C*
+     C                     MOVEL*BLANKS   KCMPM
+     C                     MOVEL*BLANKS   KDIVM
+     C                     Z-ADD*ZEROS    KEPN
+     C                     MOVE *BLANKS   KCDE
+     C                     Z-ADD*ZEROS    KSEQ
+     C                     MOVELITYCMP    KCMPM
+     C                     MOVELITYDIV    KDIVM
+     C                     Z-ADDITYEPN    KEPN
+     C                     MOVEL'SIN'     KCDE
+     C                     CLEARRPEFI
+     C           KEFI      CHAINRPEFI                5151
+     C                     MOVE 'A'       EFISTS
+     C                     Z-ADDITYEPN    EFIEPN
+     C                     MOVELITYCMP    EFICMP
+     C                     MOVELITYDIV    EFIDIV
+     C                     MOVELITYDPT    EFIDPT
+     C                     MOVELITYSEC    EFISEC
+     C                     MOVEL'SIN'     EFICDE
+     C                     Z-ADD*ZEROS    EFISEQ
+     C                     Z-ADD*ZEROS    EFIRUN
+     C                     Z-ADD*ZEROS    EFIDTE
+     C                     Z-ADD*ZEROS    EFIAMT
+     C                     Z-ADD*ZEROS    EFIPCT
+     C                     MOVEL*BLANKS   EFIOPT
+     C                     MOVEL*BLANKS   EFIAFG
+     C                     MOVEL'Y'       EFITFG
+     C                     MOVEL'E'       EFIWHP
+     C                     Z-ADD520925    EFIUPD
+     C                     Z-ADD140000    EFIUPT
+     C                     MOVEL'SUPHOT ' EFIUSR
+     C   51                WRITERPEFI
+     C  N51                UPDATRPEFI

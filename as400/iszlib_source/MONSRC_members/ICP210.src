@@ -1,0 +1,41 @@
+     H DFTNAME(ICP210)
+     FBIKIM1    IP   E           K DISK
+     FBIKIM6    UF A E           K DISK
+     D                UDS
+     D  CMP#                   1      2
+     D  MONT#                  3      6  0
+     C     KIM6          KLIST
+     C                   KFLD                    KMON              4 0
+     C*                    KFLD           KITC    1
+     C                   KFLD                    KITN             20
+     C                   KFLD                    KCOL              4
+     C                   KFLD                    KSER             20
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KWHS              3
+     C                   Z-ADD     MONT#         KMON
+     C*                    MOVELITCIM1    KITC
+     C                   MOVEL     ITNIM1        KITN
+     C                   MOVEL     COLIM1        KCOL
+     C                   MOVEL     SERIM1        KSER
+     C                   MOVEL     CMP#          KCMP
+     C                   MOVEL     WHSIM1        KWHS
+     C                   SETOFF                                       52
+     C     KIM6          CHAIN     RIM6                               5252
+     C                   MOVEL     STSIM1        STSIM6
+     C                   Z-ADD     MONT#         MONIM6
+     C*                    MOVELITCIM1    ITCIM6
+     C                   MOVEL     ITNIM1        ITNIM6
+     C                   MOVEL     COLIM1        COLIM6
+     C                   MOVEL     SERIM1        SERIM6
+     C                   MOVEL     CMP#          CMPIM6
+     C                   MOVEL     WHSIM1        WHSIM6
+     C                   Z-ADD     QT1IM1        QT1IM6
+     C                   Z-ADD     QT2IM1        QT2IM6
+     C                   Z-ADD     CT1IM1        CT1IM6
+     C                   Z-ADD     CT2IM1        CT2IM6
+     C                   Z-ADD     QT1IM1        QT3IM6
+     C                   Z-ADD     QT2IM1        QT4IM6
+     C                   Z-ADD     CT1IM1        CT3IM6
+     C                   Z-ADD     CT2IM1        CT4IM6
+     C                   Z-ADD     CDTIM1        CDTIM6
+     C   52              WRITE     RIM6

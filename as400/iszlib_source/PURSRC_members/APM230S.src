@@ -1,0 +1,419 @@
+     A*%%TS  SD  20020814  190359  SUPHOT      REL-V3R7M0  5716-PW1
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS4)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      CHGINPDFT(CS)
+     A                                      PRINT
+     A          R SCRR01
+     A*%%TS  SD  20020814  190359  SUPHOT      REL-V3R7M0  5716-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                      CF03(03 'EXIT')
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 17' Process Adv.Payment & Adv.Credit -
+     A                                      Note For R.V. '
+     A                                      DSPATR(RI)
+     A                                  1 74'APM230'
+     A                                      DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Product To Process Car'
+     A            ACCFA          1A  B  9 53DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  9 56'( Y - Other )'
+     A                                      DSPATR(HI)
+     A                                 10 56'( N - F&B   )'
+     A                                      DSPATR(HI)
+     A                                 11 25'Receipt Type'
+     A            RCTTP          1A  B 11 53
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PR)
+     A                                 11 56'(Y-Cash,N-Credit)'
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept & Continute To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            DSPERR        75A  O 24  2DSPATR(HI)
+     A          R SCRN00
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  2 53'Product To Process Car   '
+     A            ACCFA          1A  O  2 79DSPATR(HI)
+     A                                  9 18'Enter'
+     A                                      DSPATR(HI)
+     A                                  9 25'Company Code'
+     A            CIDC#0    R        B  9 40REFFLD(CIDCDE GMKKREF)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            TNMC@0    R        O  9 44REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter'
+     A                                      DSPATR(HI)
+     A                                 22 15'- Accept And Continue To Process'
+     A                                 23 12'F3'
+     A                                      DSPATR(HI)
+     A                                 23 15'- End Of Job'
+     A                                 23 31'F12'
+     A                                      DSPATR(HI)
+     A                                 23 35'- Return Purchasing Order For Fabr-
+     A                                      ic'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN01
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  2  2'Company Code'
+     A            CIDC#0    R        O  2 16REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  2 19REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 53'Product To Process Car   '
+     A            ACCFA          1A  O  2 79DSPATR(HI)
+     A                                  9 18'Enter '
+     A                                      DSPATR(HI)
+     A                                  9 25'Vendor No.'
+     A            VNO#           4A  B  9 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            VDNE$         30A  O  9 43DSPATR(HI)
+     A            EDAD1$        38A  O 17  2DSPATR(HI)
+     A            VDAD1$        40A  O 17 41DSPATR(HI)
+     A            VDAD2$        40A  O 18 41DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 38'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 44'Return To Company Code'
+     A          R SCRN02
+     A                                      OVERLAY
+     A                                      CLRL(3)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA1                    SFL
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A            DEP$           2A  O  7  2DSPATR(HI)
+     A  40                                  DSPATR(ND)
+     A            ADVCD$         3A  O  7  7DSPATR(HI)
+     A            ADVNO$         6A  O  7 11DSPATR(HI)
+     A            ADVSQ$         3Y 0O  7 18DSPATR(HI)
+     A                                      EDTWRD('   ')
+     A            ADVDT$         6Y 0O  7 22DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            CHQTP$         1A  O  7 31DSPATR(HI)
+     A            CHQBK$         3A  O  7 33DSPATR(HI)
+     A            CHQNO$         8A  O  7 37DSPATR(HI)
+     A            CHQDT$         6Y 0O  7 46DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            ADVAT$         9Y 2O  7 55EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            ADVBL$         9Y 2O  7 68EDTCDE(2)
+     A                                      DSPATR(HI)
+     A          R SCRCT1                    SFLCTL(SCRDA1)
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(9900)
+     A                                      SFLPAG(0010)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A                                  2  2'Company Code'
+     A            CIDC#0    R        O  2 16REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  2 19REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 53'Product To Process Car   '
+     A            ACCFA          1A  O  2 79DSPATR(HI)
+     A                                  3  2'Vendor No.'
+     A            VNO$           5A  O  3 13DSPATR(HI)
+     A            VDNE$         30A  O  3 19DSPATR(HI)
+     A                                  5  2'Dep.<------ Advance -------><- Che-
+     A                                      que Information -><------- Advance -
+     A                                      -------->'
+     A                                      COLOR(GRN)
+     A                                  6  2'Code Cde   No.  Sq.   Date  Tp Ban-
+     A                                      k   No.     Date      Amount      B-
+     A                                      alance   '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R CLR0716
+     A                                      OVERLAY
+     A                                      CLRL(10)
+     A            BEGCLR        79A  O  7  2
+     A            ENDCLR        79A  O 16  2
+     A          R SCRN03
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(08)
+     A                                      CF12(12 'RETURN')
+     A                                 17  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                 18 14'Enter '
+     A                                      DSPATR(HI)
+     A                                 18 21'Advance Code'
+     A            ADVCD#         3A  B 18 37
+     A  60                                  DSPATR(RI)
+     A  60                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ADVTNM    R        O 18 42REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                 19 29'No.'
+     A            ADVNO#         6A  B 19 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      CHECK(RZ)
+     A                                 19 44'-'
+     A            ADVSQ#         3Y 0B 19 46DSPATR(CS)
+     A                                      EDTWRD('   ')
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      CHECK(RZ)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN04
+     A                                      OVERLAY
+     A                                      CLRL(05)
+     A                                      CF12(12 'RETURN')
+     A                                 20 29'Date'
+     A            ADVDT$         6Y 0O 20 41DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                 21 29'Balance'
+     A            ADVBL$         9Y 2O 21 37EDTCDE(2)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A            CFM            1A  I 23  2
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRDA2                    SFL
+     A*%%TS  SD  19981106  152400  SUPHOT      REL-V2R2M0  5738-PW1
+     A            DEP$           2   O  7  3DSPATR(HI)
+     A  40                                  DSPATR(ND)
+     A            RCVNO$        15A  O  7  6DSPATR(HI)
+     A            RCVDT$         6Y 0O  7 22DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A            CURTP$         3A  O  7 38DSPATR(HI)
+     A            CURRT$         7Y 4O  7 42EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            RATBH$        11Y 2O  7 51EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            RBLBH$        11Y 2O  7 66EDTCDE(2)
+     A                                      DSPATR(HI)
+     A            ORDNO$         6  0O  7 31DSPATR(HI)
+     A            YAR$           2S 0H
+     A          R SCRCT2                    SFLCTL(SCRDA2)
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A                                      SFLSIZ(7000)
+     A                                      SFLPAG(0007)
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A  88                                  SFLEND
+     A                                      OVERLAY
+     A            SFREC#         3S 0H      SFLRCDNBR
+     A                                  2  2'Company'
+     A            CIDC#0    R        O  2 10REFFLD(CIDCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A            TNMC@0    R        O  2 13REFFLD(TNMCDE GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  2 44'Doc.'
+     A            DCODE          3A  O  2 49DSPATR(HI)
+     A            NMCODE        28A  O  2 53DSPATR(HI)
+     A                                  3 44'Adv. No.'
+     A            ADVNO$         6A  O  3 53DSPATR(HI)
+     A                                  3 61'Amt.'
+     A            ADVAT$         9Y 2O  3 68EDTCDE(2)
+     A                                      DSPATR(HI)
+     A                                  3  2'Vendor No.'
+     A            VNO$           5A  O  3 13DSPATR(HI)
+     A            VDNE$$        24A  O  3 19DSPATR(HI)
+     A                                  4 44'Bank'
+     A            BNKCD$         3A  O  4 49DSPATR(HI)
+     A                                  4 53'Chq.No.'
+     A            CHQNO$         8A  O  4 61DSPATR(HI)
+     A            CHQDT$         6Y 0O  4 72DSPATR(HI)
+     A                                      EDTWRD('  /  /  ')
+     A                                  5  2'Dep.<----- Tax Invoice ----->Order-
+     A                                       <- Currency -><------- Tax Invoice-
+     A                                       ------->'
+     A                                      DSPATR(HI)
+     A                                      COLOR(GRN)
+     A                                  6  1' Code     Number       Date     No-
+     A                                      .  Type  Rate    Amount (Bht)   Bal-
+     A                                      ance (Bht)'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A          R CLR0713
+     A                                      OVERLAY
+     A                                      CLRL(7)
+     A            BEGCLR        79A  O  7  2
+     A            ENDCLR        79A  O 13  2
+     A          R SCRN05
+     A*%%TS  SD  20010103  200110  SUPHOT      REL-V4R4M0  5769-PW1
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(11)
+     A                                      CF12(12 'RETURN')
+     A                                 14  2'                                  -
+     A                                                                         -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                      COLOR(GRN)
+     A                                 15 41'Advance Balance Left'
+     A            ADVBF$        11Y 2O 15 66EDTCDE(2)
+     A                                      DSPATR(HI)
+     A                                 16 14'Refer'
+     A                                      DSPATR(HI)
+     A                                 16 21'Department Code'
+     A            DEPTP#         2A  B 16 50DSPATR(CS)
+     A  60                                  DSPATR(RI)
+     A  60                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            DEPNM$        25A  O 16 53DSPATR(HI)
+     A                                 17 21'Tax Invoice No.'
+     A            RNO#          15A  B 17 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 18 21'Amt. To Pay'
+     A            AMTP#         11Y 2B 18 38EDTCDE(2)
+     A                                      DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                 18 53'Currency'
+     A N63                                  DSPATR(ND)
+     A            CUR$          11Y 2O 18 66EDTCDE(2)
+     A N63                                  DSPATR(ND)
+     A                                      DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SCRN06
+     A*%%TS  SD  19981106  154600  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      OVERLAY
+     A                                      CLRL(06)
+     A                                      CF01(01 'ADVANCE BAL.')
+     A                                      CF02(02 'C/N  R.V.BAL.')
+     A                                      CF03(03 'C/N DIS. RECEIPT.')
+     A                                      CF04(04 'RETAIN ADV. PAY.')
+     A                                      CF12(12 'RETURN')
+     A                                 19 41'Invoice Before Balance'
+     A            RBFBL$        11Y 2O 19 66EDTCDE(J)
+     A                                      DSPATR(HI)
+     A                                 20 41'        After Balance'
+     A            RAFBL$        11Y 2O 20 66EDTCDE(J)
+     A                                      DSPATR(HI)
+     A                                 21  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 21  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 21 17'Accept & Continue'
+     A            CFM            1A  I 22  2
+     A                                 22 12'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Process D/N Adv. Bal.Left'
+     A                                 23 12'F2 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'        C/N Inv. Bal.Left'
+     A                                 21 45'F3 -'
+     A                                      DSPATR(HI)
+     A                                 21 50'Process C/N Discount Invoice'
+     A                                 23 44'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Return To Edit Input Data'
+     A                                 22 45'F4 -'
+     A                                      DSPATR(HI)
+     A                                 22 50'Retain Advance Payment'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')

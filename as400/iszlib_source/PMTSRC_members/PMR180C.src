@@ -1,0 +1,70 @@
+  PMR180C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(PMR180S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            CHGVAR    VAR(&CMP#)    VALUE('99')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(PMR180)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('PMR180   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(PMR18001)
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5   6))   VALUE(&YAR#)
+            CHGDTAARA  DTAARA(*LDA (7  10))   VALUE(&PERD#)
+            CHGDTAARA  DTAARA(*LDA (11 11))   VALUE(&STATUS)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+/* */
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+                      CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# = '  ') THEN(DO)
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKPMR52) SHARE(*YES)
+                      OPNQRYF FILE((BIKPMR52)) OPTION(*ALL) QRYSLT('YPMPMR +
+                          *EQ ' || &YAR# || ' *AND BRNPMR *EQ ' ||  +
+                          '"' || &BRN# || '"') KEYFLD(*FILE)
+                      CALL      PMR180
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKPMR52)
+                      DLTOVR  FILE(BIKPMR52)
+            GOTO      EXIT
+            ENDDO
+                      CALL      PMR180
+                      MONMSG    MSGID(CPF0000)
+            GOTO      EXIT
+            ENDDO
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+            IF        COND(&BRN# *EQ '  ') THEN(DO)
+                      OVRDBF  FILE(BIKPMR52) SHARE(*YES)
+                      OPNQRYF FILE((BIKPMR52)) OPTION(*ALL) QRYSLT('YPMPMR +
+                          *EQ ' || &YAR# || ' *AND CMPPMR *EQ ' ||  +
+                          '"' || &CMP# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKPMR52) SHARE(*YES)
+             OPNQRYF    FILE((BIKPMR52)) OPTION(*INP) QRYSLT('YPMPMR +
+                          *EQ ' || &YAR# || ' *AND +
+                          CMPPMR *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                          BRNPMR *EQ ' || '"' || &BRN# || '"') +
+                          KEYFLD(*FILE)
+            ENDDO
+                      CALL      PMR180
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKPMR52)
+                      DLTOVR  FILE(BIKPMR52)
+            ENDDO
+            /*  */
+  EXIT:     ENDPGM

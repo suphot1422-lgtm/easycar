@@ -1,0 +1,631 @@
+     H DFTNAME(FNM140)
+     F************************************************************************
+     F*       PROGRAM TITLE  -  COPY/CANCEL FINANCIAL REPORT FORMULA         *
+     F*                         LEVEL 1 & 2                                  *
+     F*       PROGRAM NAME   -  FNM140                                       *
+     F*                                                                      *
+     F*       FILE USED      -  GSK.RM11 : FINANCIAL REPORT (FORMULA-1)      *
+     F*                      -  GSK.RM12 : FINANCIAL REPORT (FORMULA-2)      *
+     F*                      -  GSK.RM2  : ACCOUNT UNDER EACH FIN.REP LINE NO*
+     F*                      -  GSK.RM3  : SUMMARY LINE FOR EACH FIN.REP     *
+     F*                      -  GSK.RM4 : FINANCIAL REPORT PROD. DESCRIPTION *
+     F*                                                                      *
+     F*       WRITTEN BY     -  SURAPONG  WAT.                               *
+     F*       COMPLETED DATE -  ../../..                                     *
+     F************************************************************************
+     FFNM140S   CF   E             WORKSTN
+     FGSKR11    UF A E           K DISK
+     F*SKR1101IF  E           K        DISK
+     F*           RR11                              KRENAMERR1101
+     FGSKR1102  IF   E           K DISK
+     F                                     RENAME(RR11:RR1102)
+     FGSKR12    UF A E           K DISK
+     F*SKR1202IF  E           K        DISK
+     F*           RR12                              KRENAMERR1202
+     FGSKR1203  IF   E           K DISK
+     F                                     RENAME(RR12:RR1203)
+     FGSKRM2    UF A E           K DISK
+     F*SKRM202IF  E           K        DISK
+     F*           RRM2                              KRENAMERRM202
+     FGSKRM203  IF   E           K DISK
+     F                                     RENAME(RRM2:RRM203)
+     FGSKRM3    UF A E           K DISK
+     F*SKRM302IF  E           K        DISK
+     F*           RRM3                              KRENAMERRM302
+     FGSKRM303  IF   E           K DISK
+     F                                     RENAME(RRM3:RRM303)
+     FGSKRM4    UF A E           K DISK
+     FGSKRM401  IF   E           K DISK
+     F                                     RENAME(RRM4:RRM401)
+     C*************
+     C* DEFINE KEY*
+     C*************
+     C*
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C*
+     C     KR12          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C*
+     C     KRM2          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   KFLD                    KRUN              3 0
+     C*
+     C     KRM3          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   KFLD                    KRUN              3 0
+     C*
+     C     KRM4          KLIST
+     C                   KFLD                    KRCD              2
+     C*************
+     C*  MAIN PRG *        MAIN PROGRAM
+     C*************
+     C*
+     C                   EXSR      BEGSTP
+     C*
+     C     RPGSTS        DOWNE     '   '
+     C                   EXSR      PRCSTP
+     C                   END
+     C*
+     C                   SETON                                        LR
+     C*
+     C************
+     C*  BEGSTP  *        BEGIN  STEP
+     C************
+     C     BEGSTP        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       LAYFM#
+     C                   MOVEL     *BLANKS       LAYTO#
+     C                   MOVEL     *BLANKS       CDEFM#
+     C                   MOVEL     *BLANKS       CDETO#
+     C                   MOVEL     *BLANKS       CANCD#
+     C                   MOVE      '001'         RPGSTS            3
+     C*
+     C                   ENDSR
+     C*
+     C************
+     C*  PRCSTP  *         PROCESS STEP
+     C************
+     C     PRCSTP        BEGSR
+     C*
+     C     RPGSTS        IFEQ      '001'
+     C                   EXSR      R001
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  R001    *         MODULE 001
+     C************
+     C     R001          BEGSR
+     C*
+     C     BEGR01        TAG
+     C                   EXFMT     SCRN01
+     C                   MOVE      '    '        MSG#
+     C                   SETOFF                                       21
+     C                   SETOFF                                       616263
+     C                   SETOFF                                       6465
+     C*
+     C   KA'1'           IFEQ      '1'
+     C                   EXSR      EDIT01
+     C   21              GOTO      BEGR01
+     C                   END
+     C*
+     C   KB'1'           IFEQ      '1'
+     C                   EXSR      EDIT02
+     C   21              GOTO      BEGR01
+     C                   END
+     C*
+     C   KC              MOVE      '   '         RPGSTS
+     C*
+     C   KD'1'           IFEQ      '1'
+     C                   EXSR      EDIT04
+     C   21              GOTO      BEGR01
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  EDIT01  *         MODULE EDIT01
+     C************
+     C     EDIT01        BEGSR
+     C*
+     C     CDEFM#        COMP      *BLANK                                 61
+     C  N61CDETO#        COMP      *BLANK                                 61
+     C     LAYTO#        COMP      *BLANK                                 62
+     C*
+     C     LAYFM#        COMP      LAYTO#                                 01
+     C     CDEFM#        COMP      CDETO#                                 02
+     C*
+     C     *IN61         IFEQ      '1'
+     C                   MOVE      '0040'        MSG#
+     C                   SETON                                        21
+     C                   END
+     C*
+     C     *IN62         IFEQ      '1'
+     C                   MOVE      '0041'        MSG#
+     C                   SETON                                        21
+     C                   END
+     C*
+     C     *IN01         IFEQ      '1'
+     C     *IN02         OREQ      '1'
+     C                   MOVE      '0042'        MSG#
+     C                   SETON                                        21
+     C                   END
+     C*
+     C     *IN21         IFEQ      '0'
+     C                   EXSR      CPYCDE
+     C                   EXSR      BEGSTP
+     C                   END
+     C                   ENDSR
+     C************
+     C*  CPYCDE  *         SUBMODULE R002  COPY BY REPORD CODE
+     C************
+     C     CPYCDE        BEGSR
+     C*
+     C                   EXSR      R11CDE
+     C                   EXSR      R12CDE
+     C                   EXSR      RM2CDE
+     C                   EXSR      RM3CDE
+     C*
+     C                   ENDSR
+     C************
+     C*  R11CDE  *         SUBMODULE CPYCDE
+     C************
+     C     R11CDE        BEGSR
+     C*
+     C     CDEFM#        SETLL     RR1102
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RR1102                                 70
+     C  N70REPR11        COMP      CDEFM#                             7070
+     C*
+     C     *IN70         IFEQ      '0'
+     C                   EXSR      R11WRK
+     C                   MOVEL     CDETO#        KRCD
+     C                   Z-ADD     WRLN          KRLN
+     C     KR11          CHAIN     RR11                               51
+     C                   EXSR      WRKR11
+     C                   MOVEL     CDETO#        REPR11
+     C                   MOVEL     LAYTO#        LAYR11
+     C   51              WRITE     RR11
+     C  N51              UPDATE    RR11
+     C                   END
+     C*
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  R12CDE  *         SUBMODULE CPYCDE
+     C************
+     C     R12CDE        BEGSR
+     C*
+     C     CDEFM#        SETLL     RR1203
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RR1203                                 70
+     C  N70REPR12        COMP      CDEFM#                             7070
+     C*
+     C     *IN70         IFEQ      '0'
+     C                   EXSR      R12WRK
+     C                   MOVEL     CDETO#        KRCD
+     C                   Z-ADD     WRLN          KRLN
+     C     KR12          CHAIN     RR12                               51
+     C                   EXSR      WRKR12
+     C                   MOVEL     CDETO#        REPR12
+     C                   MOVEL     LAYTO#        LAYR12
+     C   51              WRITE     RR12
+     C  N51              UPDATE    RR12
+     C*
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM2CDE  *         SUBMODULE CPYCDE
+     C************
+     C     RM2CDE        BEGSR
+     C*
+     C     CDEFM#        SETLL     RRM203
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RRM203                                 70
+     C  N70REPRM2        COMP      CDEFM#                             7070
+     C*
+     C     *IN70         IFEQ      '0'
+     C                   EXSR      RM2WRK
+     C                   MOVEL     CDETO#        KRCD
+     C                   Z-ADD     WRLN          KRLN
+     C                   Z-ADD     WRNO          KRUN
+     C     KRM2          CHAIN     RRM2                               51
+     C                   EXSR      WRKRM2
+     C                   MOVEL     CDETO#        REPRM2
+     C                   MOVEL     LAYTO#        LAYRM2
+     C   51              WRITE     RRM2
+     C  N51              UPDATE    RRM2
+     C*
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM3CDE  *         SUBMODULE CPYCDE
+     C************
+     C     RM3CDE        BEGSR
+     C*
+     C     CDEFM#        SETLL     RRM303
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RRM303                                 70
+     C  N70REPRM3        COMP      CDEFM#                             7070
+     C*
+     C     *IN70         IFEQ      '0'
+     C                   EXSR      RM3WRK
+     C                   MOVEL     CDETO#        KRCD
+     C                   Z-ADD     WRLN          KRLN
+     C                   Z-ADD     WRNO          KRUN
+     C     KRM3          CHAIN     RRM3                               51
+     C                   EXSR      WRKRM3
+     C                   MOVEL     CDETO#        REPRM3
+     C                   MOVEL     LAYTO#        LAYRM3
+     C   51              WRITE     RRM3
+     C  N51              UPDATE    RRM3
+     C*
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  EDIT02  *         MODULE EDIT02
+     C************
+     C     EDIT02        BEGSR
+     C*
+     C     CDEFM#        COMP      *BLANK                                 61
+     C  N61CDETO#        COMP      *BLANK                                 61
+     C     *IN61         IFEQ      '1'
+     C                   MOVE      '0040'        MSG#
+     C                   SETON                                        21
+     C                   END
+     C     CDEFM#        COMP      CDETO#                                 01
+     C   01              SETON                                        2161
+     C   01              MOVE      '0040'        MSG#
+     C     *IN21         IFEQ      '0'
+     C                   EXSR      CPYPRD
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  CPYPRD  *
+     C************
+     C     CPYPRD        BEGSR
+     C*
+     C                   MOVEL     CDEFM#        KRCD
+     C     KRM4          CHAIN     RRM401                             51
+     C*
+     C     *IN51         IFEQ      '1'
+     C                   SETON                                        2161
+     C                   MOVE      '    '        MSG#
+     C                   END
+     C*
+     C     *IN51         IFEQ      '0'
+     C                   EXSR      RM4WRK
+     C                   MOVEL     CDETO#        KRCD
+     C     KRM4          CHAIN     RRM4                               51
+     C                   EXSR      WRKRM4
+     C                   MOVEL     CDETO#        REPRM4
+     C   51              WRITE     RRM4
+     C  N51              UPDATE    RRM4
+     C                   EXSR      BEGSTP
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM4WRK  *
+     C************
+     C     RM4WRK        BEGSR
+     C*
+     C                   MOVEL     STSRM4        WSTS              1
+     C                   MOVEL     REPRM4        WREP              2
+     C                   MOVEL     DC1RM4        WDC1             22
+     C                   MOVEL     DC2RM4        WDC2             22
+     C                   MOVEL     DC3RM4        WDC3             22
+     C                   MOVEL     DC4RM4        WDC4             22
+     C                   MOVEL     DC5RM4        WDC5             22
+     C*
+     C                   ENDSR
+     C************
+     C*  WRKRM4  *
+     C************
+     C     WRKRM4        BEGSR
+     C*
+     C                   MOVEL     WSTS          STSRM4
+     C                   MOVEL     WREP          REPRM4
+     C                   MOVEL     WDC1          DC1RM4
+     C                   MOVEL     WDC2          DC2RM4
+     C                   MOVEL     WDC3          DC3RM4
+     C                   MOVEL     WDC4          DC4RM4
+     C                   MOVEL     WDC5          DC5RM4
+     C*
+     C                   ENDSR
+     C************
+     C*  EDIT04  *         MODULE EDIT04
+     C************
+     C     EDIT04        BEGSR
+     C*
+     C     CANCD#        COMP      *BLANK                                 46
+     C   46              SETON                                        2165
+     C     *IN21         IFEQ      '0'
+     C                   SETOFF                                       2165
+     C                   EXSR      CANREP
+     C                   EXSR      BEGSTP
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  CANREP  *
+     C************
+     C     CANREP        BEGSR
+     C*
+     C                   EXSR      R11CAN
+     C                   EXSR      R12CAN
+     C                   EXSR      RM2CAN
+     C                   EXSR      RM3CAN
+     C                   EXSR      RM4CAN
+     C*
+     C                   ENDSR
+     C************
+     C*  R11CAN  *         SUBMODULE CANCAL GSKR11
+     C************
+     C     R11CAN        BEGSR
+     C*
+     C                   MOVEL     CANCD#        KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C     KR11          SETLL     RR11
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RR11                                   70
+     C  N70REPR11        COMP      CANCD#                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C*                    MOVEL'I'       STSR11
+     C                   DELETE    RR11
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  R12CAN  *         SUBMODULE CANCEL GSKR12
+     C************
+     C     R12CAN        BEGSR
+     C*
+     C                   MOVEL     CANCD#        KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C     KR12          SETLL     RR12
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RR12                                   70
+     C  N70REPR12        COMP      CANCD#                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C*                    MOVEL'I'       STSR12
+     C                   DELETE    RR12
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM2CAN  *         SUBMODULE CANCEL GSKRM2
+     C************
+     C     RM2CAN        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   Z-ADD     *ZEROS        KRUN
+     C     KRM2          SETLL     RRM2
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RRM2                                   70
+     C  N70REPRM2        COMP      CANCD#                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C*                    MOVEL'I'       STSRM2
+     C                   DELETE    RRM2
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM3CAN  *         SUBMODULE CANCEL GSKRM3
+     C************
+     C     RM3CAN        BEGSR
+     C*
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   Z-ADD     *ZEROS        KRUN
+     C     KRM3          SETLL     RRM3
+     C                   SETOFF                                       32
+     C     *IN32         DOWEQ     '0'
+     C                   READ      RRM3                                   70
+     C  N70REPRM3        COMP      CANCD#                             70  46
+     C  N70
+     CAN 46'1'           IFEQ      '1'
+     C*                    MOVEL'I'       STSRM3
+     C                   DELETE    RRM3
+     C                   END
+     C   70              SETON                                        32
+     C                   END
+     C*
+     C                   ENDSR
+     C************
+     C*  RM4CAN  *         SUBMODULE CANCEL GSKRM4
+     C************
+     C     RM4CAN        BEGSR
+     C*
+     C                   MOVEL     CANCD#        KRCD
+     C     KRM4          CHAIN     RRM4                               51
+     C  N51'1'           IFEQ      '1'
+     C*                    MOVEL'I'       STSRM4
+     C                   DELETE    RRM4
+     C                   END
+     C*
+     C                   ENDSR
+     C************  USE MUTUAL MODULE
+     C************
+     C*  R11WRK  *
+     C************
+     C     R11WRK        BEGSR
+     C*
+     C                   MOVEL     STSR11        WSTS              1
+     C                   MOVEL     REPR11        WREP              2
+     C                   Z-ADD     RLNR11        WRLN              3 0
+     C                   MOVEL     LAYR11        WLAY              1
+     C                   MOVEL     ENMR11        WENM             45
+     C                   MOVEL     TNMR11        WTNM             50
+     C                   Z-ADD     BLNR11        WBLN              3 0
+     C                   MOVEL     SUBR11        WSUB              1
+     C*
+     C                   ENDSR
+     C************
+     C*  R12WRK  *
+     C************
+     C     R12WRK        BEGSR
+     C*
+     C                   MOVEL     STSR12        WSTS              1
+     C                   MOVEL     REPR12        WREP              2
+     C                   Z-ADD     RLNR12        WRLN              3 0
+     C                   MOVEL     LAYR12        WLAY              1
+     C                   MOVEL     ENMR12        WENM             45
+     C                   MOVEL     TNMR12        WTNM             50
+     C                   MOVEL     REFR12        WREF              2
+     C                   MOVEL     VALR12        WVAL              1
+     C                   MOVEL     PRNR12        WPRN              1
+     C                   MOVEL     UNLR12        WUNL              1
+     C                   MOVEL     AMTR12        WAMT              1
+     C                   MOVEL     FM1R12        WFM1              1
+     C                   MOVEL     FM2R12        WFM2              1
+     C*
+     C                   ENDSR
+     C************
+     C*  RM2WRK  *
+     C************
+     C     RM2WRK        BEGSR
+     C*
+     C                   MOVEL     STSRM2        WSTS              1
+     C                   MOVEL     REPRM2        WREP              2
+     C                   Z-ADD     RLNRM2        WRLN              3 0
+     C                   Z-ADD     RNORM2        WRNO              3 0
+     C                   MOVEL     LAYRM2        WLAY              1
+     C                   MOVEL     SAGRM2        WSAG              1
+     C                   MOVEL     SASRM2        WSAS              1
+     C                   MOVEL     SATRM2        WSAT              2
+     C                   MOVEL     SARRM2        WSAR              3
+     C                   MOVEL     EAGRM2        WEAG              1
+     C                   MOVEL     EASRM2        WEAS              1
+     C                   MOVEL     EATRM2        WEAT              2
+     C                   MOVEL     EARRM2        WEAR              3
+     C                   MOVEL     ACTRM2        WACT              1
+     C                   MOVEL     TOCRM2        WTOC              1
+     C                   MOVEL     VALRM2        WVAL              1
+     C*
+     C                   ENDSR
+     C************
+     C*  RM3WRK  *
+     C************
+     C     RM3WRK        BEGSR
+     C*
+     C                   MOVEL     STSRM3        WSTS              1
+     C                   MOVEL     REPRM3        WREP              2
+     C                   Z-ADD     RLNRM3        WRLN              3 0
+     C                   Z-ADD     RNORM3        WRNO              3 0
+     C                   MOVEL     LAYRM3        WLAY              1
+     C                   MOVEL     SLNRM3        WSLN              5
+     C                   MOVEL     ELNRM3        WELN              5
+     C                   MOVEL     FRCRM3        WFRC              1
+     C                   MOVEL     ACTRM3        WACT              1
+     C                   MOVEL     TOCRM3        WTOC              1
+     C*
+     C                   ENDSR
+     C************
+     C*  WRKR11  *
+     C************
+     C     WRKR11        BEGSR
+     C*
+     C                   MOVEL     WSTS          STSR11
+     C                   MOVEL     WREP          REPR11
+     C                   Z-ADD     WRLN          RLNR11
+     C                   MOVEL     WLAY          LAYR11
+     C                   MOVEL     WENM          ENMR11
+     C                   MOVEL     WTNM          TNMR11
+     C                   Z-ADD     WBLN          BLNR11
+     C                   MOVEL     WSUB          SUBR11
+     C*
+     C                   ENDSR
+     C************
+     C*  WRKR12  *
+     C************
+     C     WRKR12        BEGSR
+     C*
+     C                   MOVEL     WSTS          STSR12
+     C                   MOVEL     WREP          REPR12
+     C                   Z-ADD     WRLN          RLNR12
+     C                   MOVEL     WLAY          LAYR12
+     C                   MOVEL     WENM          ENMR12
+     C                   MOVEL     WTNM          TNMR12
+     C                   MOVEL     WREF          REFR12
+     C                   MOVEL     WVAL          VALR12
+     C                   MOVEL     WPRN          PRNR12
+     C                   MOVEL     WUNL          UNLR12
+     C                   MOVEL     WAMT          AMTR12
+     C                   MOVEL     WFM1          FM1R12
+     C                   MOVEL     WFM2          FM2R12
+     C*
+     C                   ENDSR
+     C************
+     C*  WRKRM2  *
+     C************
+     C     WRKRM2        BEGSR
+     C*
+     C                   MOVEL     WSTS          STSRM2
+     C                   MOVEL     WREP          REPRM2
+     C                   Z-ADD     WRLN          RLNRM2
+     C                   Z-ADD     WRNO          RNORM2
+     C                   MOVEL     WLAY          LAYRM2
+     C                   MOVEL     WSAG          SAGRM2
+     C                   MOVEL     WSAS          SASRM2
+     C                   MOVEL     WSAT          SATRM2
+     C                   MOVEL     WSAR          SARRM2
+     C                   MOVEL     WEAG          EAGRM2
+     C                   MOVEL     WEAS          EASRM2
+     C                   MOVEL     WEAT          EATRM2
+     C                   MOVEL     WEAR          EARRM2
+     C                   MOVEL     WACT          ACTRM2
+     C                   MOVEL     WTOC          TOCRM2
+     C                   MOVEL     WVAL          VALRM2
+     C*
+     C                   ENDSR
+     C************
+     C*  WRKRM3  *
+     C************
+     C     WRKRM3        BEGSR
+     C*
+     C                   MOVEL     WSTS          STSRM3
+     C                   MOVEL     WREP          REPRM3
+     C                   Z-ADD     WRLN          RLNRM3
+     C                   Z-ADD     WRNO          RNORM3
+     C                   MOVEL     WLAY          LAYRM3
+     C                   MOVEL     WSLN          SLNRM3
+     C                   MOVEL     WELN          ELNRM3
+     C                   MOVEL     WFRC          FRCRM3
+     C                   MOVEL     WACT          ACTRM3
+     C                   MOVEL     WTOC          TOCRM3
+     C*
+     C                   ENDSR

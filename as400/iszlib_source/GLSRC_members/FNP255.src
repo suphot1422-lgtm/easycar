@@ -1,0 +1,149 @@
+     H DFTNAME(FNP255)
+     FGSKFM653  IP   E           K DISK
+     FGSKFM6    IF   E           K DISK
+     F                                     RENAME(RFM6:RFM61)
+     FGSKFM604  UF   E           K DISK
+     F                                     RENAME(RFM6:RFM62)
+     FGSKR11    IF   E           K DISK
+     I*
+     IRFM6          01
+     I                                          ORGFM6        L2
+     I                                          RCDFM6        L1
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C   L1'1'           IFEQ      '1'
+     C                   Z-ADD     0             BLINE             3 0
+     C     KR11          KLIST
+     C                   KFLD                    KRCD              2
+     C                   KFLD                    KRLN              3 0
+     C                   MOVEL     *BLANKS       KRCD
+     C                   Z-ADD     *ZEROS        KRLN
+     C                   MOVEL     RCDFM6        KRCD
+     C                   SETOFF                                       51
+     C     KR11          CHAIN     RR11                               51
+     C  N51              Z-ADD     BLNR11        BLINE
+     C*
+     C                   MOVE      RCDFM6        FM6RCD            2
+     C                   MOVE      ORGFM6        FM6ORG            7
+     C                   Z-ADD     RLNFM6        FM6RLN            3 0
+     C                   Z-ADD     CA1FM6        FM6CA1           12 2
+     C                   Z-ADD     CA2FM6        FM6CA2           12 2
+     C                   Z-ADD     CA3FM6        FM6CA3           12 2
+     C                   Z-ADD     CA4FM6        FM6CA4           12 2
+     C                   Z-ADD     CA5FM6        FM6CA5           12 2
+     C*
+     C                   Z-ADD     *ZEROS        FM61C1           12 2
+     C                   Z-ADD     *ZEROS        FM61C2           12 2
+     C                   Z-ADD     *ZEROS        FM61C3           12 2
+     C                   Z-ADD     *ZEROS        FM61C4           12 2
+     C                   Z-ADD     *ZEROS        FM61C5           12 2
+     C*
+     C     KFM61         KLIST
+     C                   KFLD                    FM61OR            8
+     C                   KFLD                    FM61RC            2
+     C                   KFLD                    FM61RN            3 0
+     C                   MOVE      ORGFM6        FM61OR
+     C                   MOVE      RCDFM6        FM61RC
+     C                   Z-ADD     BLINE         FM61RN
+     C                   SETOFF                                       51
+     C     KFM61         CHAIN     RFM61                              51
+     C  N51              Z-ADD     CA1FM6        FM61C1
+     C  N51              Z-ADD     CA2FM6        FM61C2
+     C  N51              Z-ADD     CA3FM6        FM61C3
+     C  N51              Z-ADD     CA4FM6        FM61C4
+     C  N51              Z-ADD     CA5FM6        FM61C5
+     C*
+     C                   Z-ADD     FM6CA1        CA1FM6
+     C                   Z-ADD     FM6CA2        CA2FM6
+     C                   Z-ADD     FM6CA3        CA3FM6
+     C                   Z-ADD     FM6CA4        CA4FM6
+     C                   Z-ADD     FM6CA5        CA5FM6
+     C                   MOVE      FM6RCD        RCDFM6
+     C                   MOVE      FM6ORG        ORGFM6
+     C                   Z-ADD     FM6RLN        RLNFM6
+     C                   END
+     C***
+     C     FM61C1        COMP      0                                      51
+     C     CA1FM6        MULT      100           VAR              13 2
+     C  N51VAR           DIV(H)    FM61C1        FM6CP1            5 2
+     C   51              Z-ADD     0             FM6CP1
+     C*
+     C     FM6CP1        IFNE      0
+     C     CA1FM6        COMP      0                                    53
+     C     FM6CP1        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM6CP1
+     C                   END
+     C*
+     C     FM61C2        COMP      0                                      51
+     C     CA2FM6        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM61C2        FM6CP2            5 2
+     C   51              Z-ADD     0             FM6CP2
+     C*
+     C     FM6CP2        IFNE      0
+     C     CA2FM6        COMP      0                                    53
+     C     FM6CP2        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM6CP2
+     C                   END
+     C*
+     C     FM61C3        COMP      0                                      51
+     C     CA3FM6        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM61C3        FM6CP3            5 2
+     C   51              Z-ADD     0             FM6CP3
+     C*
+     C     FM6CP3        IFNE      0
+     C     CA3FM6        COMP      0                                    53
+     C     FM6CP3        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM6CP3
+     C                   END
+     C*
+     C     FM61C4        COMP      0                                      51
+     C     CA4FM6        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM61C4        FM6CP4            5 2
+     C   51              Z-ADD     0             FM6CP4
+     C*
+     C     FM6CP4        IFNE      0
+     C     CA4FM6        COMP      0                                    53
+     C     FM6CP4        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM6CP4
+     C                   END
+     C*
+     C     FM61C5        COMP      0                                      51
+     C     CA5FM6        MULT      100           VAR
+     C  N51VAR           DIV(H)    FM61C5        FM6CP5            5 2
+     C   51              Z-ADD     0             FM6CP5
+     C*
+     C     FM6CP5        IFNE      0
+     C     CA5FM6        COMP      0                                    53
+     C     FM6CP5        COMP      0                                    54
+     C   53
+     CANN54
+     CORN53
+     CAN 54              MULT      -1            FM6CP5
+     C                   END
+     C***
+     C     KFM62         KLIST
+     C                   KFLD                    RCDFM6
+     C                   KFLD                    ORGFM6
+     C                   KFLD                    RLNFM6
+     C                   SETOFF                                       51
+     C     KFM62         CHAIN     RFM62                              51
+     C                   Z-ADD     FM6CP1        CP1FM6
+     C                   Z-ADD     FM6CP2        CP2FM6
+     C                   Z-ADD     FM6CP3        CP3FM6
+     C                   Z-ADD     FM6CP4        CP4FM6
+     C                   Z-ADD     FM6CP5        CP5FM6
+     C*
+     C                   UPDATE    RFM62

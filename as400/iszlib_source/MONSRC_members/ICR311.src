@@ -1,0 +1,138 @@
+     H DFTNAME(ICR311)
+     F*****************************************************************
+     F*       Program Name   -  ICR311                                *
+     F*       Modify  By     -  Y. Mongkol                            *
+     F*****************************************************************
+     FBIKAS212  IP   E           K DISK
+     FGSKORG51  IF   E           K DISK
+     FBIKCDE03  IF   E           K DISK
+     FICR311P   O    E             PRINTER OFLIND(*IN81)
+     D SDS            SDS
+     D  WSID                 244    253
+     D  USERID               254    263
+     D*
+     D                 DS
+     D  DCDMY                  1      6  0
+     D  DCDD1                  1      2  0
+     D  DCMM1                  3      4  0
+     D  DCYY1                  5      6  0
+     D*
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D*
+     D                 DS
+     D  SER@                   1      9
+     D  SER@1                  1      2
+     D  FLAG                   3      3
+     D  SER@2                  4      9
+     D*
+     D                 DS
+     D  WHSAS2                 1      3
+     D  WHS@1                  1      1
+     D  WHS@2                  2      3
+     C*****************
+     C** KEY  FIELD   *
+     C*****************
+     C     KORG          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KDEP              2
+     C                   KFLD                    KSEC              2
+     C     KCDE03        KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              2
+     C                   KFLD                    KCNO              5
+     C     KAS2          KLIST
+     C                   KFLD                    KCMP              2
+     C                   KFLD                    KDIV              2
+     C                   KFLD                    KRCD              3
+     C                   KFLD                    KRNO             15
+     C                   KFLD                    KRSQ              3 0
+     C********************
+     C**  MAIN PROGRAM  **
+     C********************
+     C     ASTAS2        COMP      WASET                                  51
+     C     *IN51         IFEQ      '1'
+     C                   ELSE
+     C     WASET         IFNE      *BLANKS
+     C                   EXSR      SUBR10
+     C                   END
+     C                   SETOFF                                           60
+     C                   MOVE      ASTAS2        WASET             2
+     C                   SETON                                        70
+     C                   END
+     C   71              SETOFF                                       70
+     C   70
+     COR 81
+     COR 82              EXSR      SUBR10
+     C*
+     C*                                       1   9 SER@
+     C                   MOVE      ASTAS2        SER@1
+     C                   MOVE      '-'           FLAG
+     C                   MOVE      SERAS2        SER@2
+     C                   MOVEL     PD1AS2        PRDNM3
+     C                   Z-ADD     STDAS2        DCYMD
+     C                   Z-ADD     DCYY          DCYY1
+     C                   Z-ADD     DCMM          DCMM1
+     C                   Z-ADD     DCDD          DCDD1
+     C                   Z-ADD     DCDMY         STDDTE
+     C                   Z-ADD     ENDAS2        DCYMD
+     C                   Z-ADD     DCYY          DCYY1
+     C                   Z-ADD     DCMM          DCMM1
+     C                   Z-ADD     DCDD          DCDD1
+     C                   Z-ADD     DCDMY         ENDDTE
+     C                   Z-ADD     YARAS2        NOYAR
+     C                   Z-ADD     1             QT1AS2
+     C                   Z-ADD     *ZEROS        QT2AS2
+     C                   MOVE      'W'           WHS@1
+     C                   MOVE      BRNAS2        WHS@2
+     C                   WRITE     DET1
+     C*
+     C     CURLIN        ADD       1             CURLIN            3 0
+     C     CURLIN        IFGE      58
+     C*                    WRITETOT1
+     C*                    WRITETOT2
+     C*                    WRITETOT3
+     C*                    Z-ADD0         TO1CST
+     C                   SETON                                        70
+     C                   EXSR      SUBR10
+     C                   END
+     C*
+     C     TAGEND        TAG
+     C***
+     CLR                 WRITE     TOT3
+     C************
+     C*  SUBR10  *         WRITE HEADING
+     C************
+     C     SUBR10        BEGSR
+     C*
+     C                   MOVEL     CMPAS2        KCMP
+     C                   MOVEL     *BLANKS       KDIV
+     C                   MOVEL     *BLANKS       KDEP
+     C                   MOVEL     *BLANKS       KSEC
+     C     KORG          CHAIN     RORG                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     *BLANKS       CMPNM3
+     C                   ELSE
+     C                   MOVEL     TNMORG        CMPNM3
+     C                   ENDIF
+     C*** CHAIN ASSET TYPE IN BIKCDE FILE **
+     C                   MOVE      *BLANKS       KCNO
+     C                   MOVE      '1'           KFMT
+     C                   MOVEL     'SN'          KCID
+     C                   MOVEL     ASTAS2        KCNO
+     C     KCDE03        CHAIN     RCDE                               51
+     C     *IN51         IFEQ      '1'
+     C                   MOVEL     *BLANKS       TNMCDE
+     C                   MOVEL     *BLANKS       ENMCDE
+     C                   ENDIF
+     C*
+     C                   WRITE     HDR
+     C*
+     C                   SETOFF                                       8182
+     C                   SETON                                        71
+     C*
+     C                   ENDSR

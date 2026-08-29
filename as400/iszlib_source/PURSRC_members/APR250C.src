@@ -1,0 +1,121 @@
+  APR250C:  PGM       PARM(&STS  &OBJNAME)
+            DCLF      FILE(APR250S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&DCD#)    TYPE(*CHAR) LEN(3)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDDT)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&SRT#)    TYPE(*CHAR) LEN(1)
+  BEGIN:    CHKOBJ    OBJ(APR250)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('APR250   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(APR25001)
+            CHGVAR    VAR(&DCD#) VALUE('602')
+            CHGDTAARA  DTAARA(*LDA (1   2))   VALUE(&CMP#)
+            CHGDTAARA  DTAARA(*LDA (3   4))   VALUE(&BRN#)
+            CHGDTAARA  DTAARA(*LDA (5  10))   VALUE(&STDT)
+            CHGDTAARA  DTAARA(*LDA (11 16))   VALUE(&EDDT)
+            CHGDTAARA  DTAARA(*LDA (17 20))   VALUE(&VNO#)
+            CHGVAR    VAR(&STD#) VALUE(%SST(&STDT 1  2))
+            CHGVAR    VAR(&STM#) VALUE(%SST(&STDT 3  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&STDT 5  2))
+            CHGVAR    VAR(&EDD#) VALUE(%SST(&EDDT 1  2))
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&EDDT 3  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&EDDT 5  2))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF  COND((&SRT# = '2') *AND (&SRT# *NE ' ')) THEN(DO)
+                      GOTO      NEXT
+                      ENDDO
+            IF  COND(&SRT# *NE '1')  THEN(DO)
+                      GOTO      EXIT
+                      ENDDO
+                      OVRDBF  FILE(BIKYM176) SHARE(*YES)
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM176)) OPTION(*INP) QRYSLT('DCDYM1 +
+                          *EQ ' || '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM176)) OPTION(*INP) QRYSLT('DDTYM1 +
+                          *LE ' || &EDA# || ' *AND DCDYM1 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      APR250
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKYM176)
+                      DLTOVR  FILE(BIKYM176)
+            GOTO      EXIT
+            ENDDO
+            /*       */
+            IF        COND(&STDT *NE '      ') THEN(DO)
+                      OVRDBF  FILE(BIKYM176) SHARE(*YES)
+            IF        COND(&EDA# = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM176)) OPTION(*INP) QRYSLT('DDTYM1 +
+                          *GE ' || &SDA# || ' *AND DCDYM1 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM176)) OPTION(*INP) QRYSLT('DDTYM1 +
+                          *GE ' || &SDA# || ' *AND DDTYM1 *LE ' || +
+                          &EDA# || ' *AND DCDYM1 *EQ ' || '"' || +
+                          &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      APR250
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKYM176)
+                      DLTOVR  FILE(BIKYM176)
+                      GOTO    EXIT
+            ENDDO
+ NEXT:                OVRDBF  FILE(BIKYM162) SHARE(*YES)
+            IF        (&IN03 *EQ &TRUE)  GOTO EXIT
+            IF        COND(&STDT = '      ') THEN(DO)
+            IF        COND(&EDDT = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM162)) OPTION(*INP) QRYSLT('DCDYM1 +
+                          *EQ ' || '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM162)) OPTION(*INP) QRYSLT('IDTYM1 +
+                          *LE ' || &EDA# || ' *AND DCDYM1 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      APR251
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKYM162)
+                      DLTOVR  FILE(BIKYM162)
+            GOTO      EXIT
+            ENDDO
+            /*       */
+            IF        COND(&STDT *NE '      ') THEN(DO)
+                      OVRDBF  FILE(BIKYM162) SHARE(*YES)
+            IF        COND(&EDA# = '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM162)) OPTION(*INP) QRYSLT('IDTYM1 +
+                          *GE ' || &SDA# || ' *AND DCDYM1 *EQ ' || +
+                          '"' || &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+            IF        COND(&EDDT *NE '      ') THEN(DO)
+             OPNQRYF    FILE((BIKYM162)) OPTION(*INP) QRYSLT('IDTYM1 +
+                          *GE ' || &SDA# || ' *AND IDTYM1 *LE ' || +
+                          &EDA# || ' *AND DCDYM1 *EQ ' || '"' || +
+                          &DCD# || '"') KEYFLD(*FILE)
+            ENDDO
+                      CALL      APR251
+                      MONMSG    MSGID(CPF0000)
+                      CLOF    OPNID(BIKYM162)
+                      DLTOVR  FILE(BIKYM162)
+            ENDDO
+  EXIT:     ENDPGM

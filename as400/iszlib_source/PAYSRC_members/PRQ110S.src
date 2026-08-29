@@ -1,0 +1,878 @@
+     A*%%TS  SD  20080208  135638  IASACC      REL-V5R3M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      PRINT
+     A          R DSPHDR
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      CLRL(*END)
+     A                                  1  2'<PRQ110>'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A            DSUSER        12A  O  1 11DSPATR(HI)
+     A                                      COLOR(RED)
+     A                                  1 28'   ึูรฟๅหฃ๙ูหํะฮใรร๏ฉ็ย๏ปู๋ย'
+     A                                      DSPATR(RI)
+     A            DDTE@          6Y 0O  1 72EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A          R ACPCMP
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(23)
+     A                                      CF03(03 'EXIT')
+     A                                      CF02(02 'COMPANY')
+     A                                  2  2'Company Code ................'
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B  2 37
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            NCMP@         40A  O  2 41DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 45'F2 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Company Code'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R ACPDIV
+     A*%%TS  SD  20070816  021759  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(22)
+     A                                      CF03(03 'EXIT')
+     A                                      CF02(02 'DIVISION')
+     A                                      CF12(12 'CANCEL')
+     A            DIV#           1A  B  3 38
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            NDIV@         40   O  3 41DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 22 45'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 50'ฮืไึึๅฃๅ'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 23 44'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Company Code'
+     A                                  3  2'ึๅฃๅ ........................'
+     A                                      DSPATR(HI)
+     A          R CMPSFL                    SFL
+     A            OPT            1A  B  8  3DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            DCMP@          2A  O  8  9DSPATR(HI)
+     A            DDIV@          1A  O  8 15DSPATR(HI)
+     A            DTNM@         33A  O  8 19DSPATR(HI)
+     A            DENM@         28A  O  8 53DSPATR(HI)
+     A          R CMPCTL                    SFLCTL(CMPSFL)
+     A                                      SFLSIZ(0013)
+     A                                      SFLPAG(0013)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                  4  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                  5  2'===> ๏ะู๋กฮๅฬกๅฮฤ๙ูย Opt. ป๙าฬ / ื-
+     A                                      ฮู๋ 1'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                  7  2'Opt.  Code              Thai      -
+     A                                                            English      -
+     A                                               '
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                  6  2'Slt.'
+     A                                      DSPATR(RI)
+     A                                  6  8'Cmp.'
+     A                                      DSPATR(RI)
+     A                                  6 14'ึๅฃๅ'
+     A                                      DSPATR(RI)
+     A                                  6 19'<-------------------------'
+     A                                  6 46'  Name  '
+     A                                      DSPATR(RI)
+     A                                  6 55'------------------------>'
+     A          R CL0424
+     A                                      OVERLAY
+     A                                      CLRL(21)
+     A            CFM            1A  I  4  2DSPATR(ND)
+     A          R DSPCMP
+     A                                      OVERLAY
+     A                                      CLRL(02)
+     A                                  2  2'Cmp.'
+     A            CMP#           2A  O  2  8DSPATR(HI)
+     A            HCMP@         35A  O  2 12DSPATR(HI)
+     A            DIV#           1A  O  2 55DSPATR(HI)
+     A            HDIV@         23A  O  2 58DSPATR(HI)
+     A                                  2 49'ึๅฃๅ'
+     A          R ACPTYP
+     A*%%TS  SD  20080208  135638  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(22)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'CANCEL')
+     A                                  3  2'ฮืไึกๅฮฅๆยาบ .................'
+     A                                      DSPATR(HI)
+     A            FMLCD#         3A  B  3 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            FMLNM@        40A  O  3 41DSPATR(HI)
+     A                                  5  2'ซๆยายฅฮไ๙ฉกๅฮซ๘ๅฬ๏ฉ็ย..........'
+     A                                      DSPATR(HI)
+     A            TME#           1N 0B  5 39DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            PRD#           2N 0B  6 38DSPATR(CS)
+     A  63                                  DSPATR(RI)
+     A  64                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A            PNM1@         40A  O  5 41DSPATR(HI)
+     A            PNM2@         40A  O  6 41DSPATR(HI)
+     A            PNM3@         40A  O  2 41DSPATR(HI)
+     A                                 23 44'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 50'Cmp./ึๅฃๅ'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 22 45'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 50'Formula Code'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                  6  2'Month ภ้๘ผ๙ูฉกๅฮฅๆยาบ.........'
+     A                                      DSPATR(HI)
+     A                                  4  2'ฮูรกๅฮซ๘ๅฬ....................'
+     A                                      DSPATR(HI)
+     A            PTY#           1Y 0B  4 39EDTWRD(' ')
+     A                                      VALUES(1 2 3)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  4 41'( 1:20-19 2:21-20 3:01-31 )'
+     A                                      DSPATR(HI)
+     A            YAR#           2Y 0B  6 33EDTWRD('  ')
+     A  63                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  63                                  DSPATR(PC)
+     A                                  6 36'/'
+     A          R ACPFML
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(*END)
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  8  2'ผ๙ูฉกๅฮฅๆยาบกๅฮซ๘ๅฬฅฮไ๙ฉภ้๘.......-
+     A                                      .'
+     A                                      DSPATR(HI)
+     A            NTME#          1N 0B  8 38DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  9  2'๏ะู๋กฃูร๏ฃผกๅฮ PROCESS ฃ๙ูหํะ...'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A            SLT#           1A  B  9 38DSPATR(CS)
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                  9 41'('
+     A                                  9 43'1'
+     A                                      DSPATR(HI)
+     A  63                                  DSPATR(BL)
+     A                                  9 45'- ศยไกฉๅยภไ๙ฉืหป )'
+     A                                 10 41'('
+     A                                 10 43'2'
+     A                                      DSPATR(HI)
+     A  64                                  DSPATR(BL)
+     A                                 10 45'- ฮใร์ฮืไึศยไกฉๅย )'
+     A                                 11 41'('
+     A                                 11 43'3'
+     A                                      DSPATR(HI)
+     A  65                                  DSPATR(BL)
+     A                                 11 45'- ฮใร์๐ลยกภ้๘ึไฉกไป )'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 22 45'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 51'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R FMLSFL                    SFL
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A            OPT            1A  B  7  4DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            FCNO@          5A  O  7 10DSPATR(HI)
+     A            FTNM@         30A  O  7 17DSPATR(HI)
+     A            FENM@         27A  O  7 49DSPATR(HI)
+     A            FSTS@          1A  O  7 79DSPATR(HI)
+     A          R FMLCTL                    SFLCTL(FMLSFL)
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(0014)
+     A                                      SFLPAG(0014)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                  4  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                  5  2'===> ๏ะู๋กฮๅฬกๅฮฤ๙ูย Opt. ป๙าฬ / ื-
+     A                                      ฮู๋ 1'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                  6  2'Option'
+     A                                      DSPATR(RI)
+     A                                  6 10'Code'
+     A                                      DSPATR(RI)
+     A                                  6 56'English Name'
+     A                                      DSPATR(RI)
+     A                                  6 26'Thai Name'
+     A                                      DSPATR(RI)
+     A                                  6 79'S'
+     A                                      DSPATR(RI)
+     A          R DSPMSG
+     A                                      OVERLAY
+     A                                      CLRL(04)
+     A                                 21  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(PNK)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R CL0524
+     A                                      OVERLAY
+     A                                      CLRL(20)
+     A            CFM            1A  I  5  2DSPATR(ND)
+     A          R ACPCFM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(03)
+     A                                      CF12(12 'RETURN')
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 17'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(PNK)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R SNDMSG
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                 15  1'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A                                 16  1':'
+     A                                      DSPATR(RI)
+     A                                 16 27'** กๆะไฉ PROCESS ฃ๙ูหํะ **'
+     A                                      DSPATR(HI)
+     A                                 17  2':'
+     A                                      DSPATR(RI)
+     A                                 18 12'ฮืไึศยไกฉๅย........'
+     A                                      DSPATR(HI)
+     A            EPN@           6Y 0O 18 33DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                      DSPATR(BL)
+     A            EPNNM@        44A  O 19 33DSPATR(HI)
+     A                                 17  1':'
+     A                                      DSPATR(RI)
+     A                                 21  2':.................................-
+     A                                      ...................................-
+     A                                      .........:'
+     A                                      DSPATR(RI)
+     A                                 18  1':'
+     A                                      DSPATR(RI)
+     A                                 19  1':'
+     A                                      DSPATR(RI)
+     A                                 20  1':'
+     A                                      DSPATR(RI)
+     A                                 21  1':'
+     A                                      DSPATR(RI)
+     A                                 18  2':'
+     A                                      DSPATR(RI)
+     A                                 19  2':'
+     A                                      DSPATR(RI)
+     A                                 20  2':'
+     A                                      DSPATR(RI)
+     A                                 19 12'ฎ๋๘ู - ึก์ะ.........'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 16 79':'
+     A                                      DSPATR(RI)
+     A                                 17 79':'
+     A                                      DSPATR(RI)
+     A                                 18 79':'
+     A                                      DSPATR(RI)
+     A                                 19 79':'
+     A                                      DSPATR(RI)
+     A                                 20 79':'
+     A                                      DSPATR(RI)
+     A                                 21 79':'
+     A                                      DSPATR(RI)
+     A                                 22  1'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A          R ACPNO
+     A*%%TS  SD  20070816  022412  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(17)
+     A                                      CF01(01 'SEARCH')
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  7  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                  8  2'ฮืไึศยไกฉๅย'
+     A            EMPNO#         6Y 0B  8 15EDTWRD('      ')
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 22 42'F1 -'
+     A                                      DSPATR(HI)
+     A                                 22 47'ฮืไึศยไกฉๅย'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A                                 23 42'F2 -'
+     A                                      DSPATR(HI)
+     A                                 23 47'ฎ๋๘ู - ึก์ะ'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 22 61'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 67'กะไร๓ฤ๐ก๙๓ฃ'
+     A          R ACPNO1
+     A*%%TS  SD  20070925  032643  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(13)
+     A                                      CF01(01 'SEARCH')
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                  7  2'                                  -
+     A                                                                         -
+     A                                                '
+     A                                      DSPATR(UL)
+     A                                  8  2'ฮืไึศยไกฉๅย'
+     A            EMPNO#         6Y 0O  8 15EDTWRD('      ')
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            EPNNM@        44A  O  8 24DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process               -
+     A                                                                   '
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห                '
+     A                                 23 48'F12 -'
+     A                                      DSPATR(HI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 10  2'ฮๅฬ๓ป๙ึใึหฟ๊ฉ๏ปู๋ย'
+     A            WMTH#          2S 0O 10 21DSPATR(HI)
+     A            WINCA#        11Y 2O 10 24EDTWRD('   ,   ,   .  ')
+     A                                      COLOR(PNK)
+     A                                 11  2'๏ฉ็ย๏ปู๋ย'
+     A            WRKSA#        11Y 2O 11 12EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            WRKOT#        11Y 2O 11 46EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 11 27'ฅ๘ๅฎไ๙ย+ฅ๘ๅผๆ๐ืย๘ฉ'
+     A                                 11 61'ึ์ภม็'
+     A            WTTSA#        11Y 2O 11 67EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                 12  2'๏ฉ็ย๏ปู๋ยึ์ภม็'
+     A            WTTS1#        11Y 2O 12 17EDTWRD('   ,   ,   .  ')
+     A                                 12 32'x'
+     A            PRD##          2S 0O 12 35DSPATR(HI)
+     A            TWTTS#        11Y 2O 12 46EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 14 32'ฮๅฬ๓ป๙ภไ๙ฉฤ้'
+     A                                 13  2'ราก'
+     A                                      DSPATR(UL)
+     A                                 13  6'ฮๅฬ๓ป๙ึใึห'
+     A                                 15  2'ฮๅฬ๓ป๙ู๋๘ย๖'
+     A            WTRAN#        11Y 2O 15 17EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            TTSAL#        11Y 2O 15 46EDTWRD('   ,   ,   .  ')
+     A                                      COLOR(YLW)
+     A                                      DSPATR(UL)
+     A                                 16  2'ืไก'
+     A                                      DSPATR(UL)
+     A                                 16 32'ฅ๘ๅะปืฬ๘ูย'
+     A            WDED1#        11Y 2O 16 46EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 17  5'ฤฮใกไยึไฉฅห'
+     A            WSOCL#        11Y 2O 17 17EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 17 32'ฅ๘ๅู๋๘ย๖'
+     A            WDED2#        11Y 2O 17 46EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 18  2'ฮๅฬ๓ป๙(สๅี้)'
+     A            TTIN1#        11Y 2O 18 17EDTWRD('   ,   ,   .  ')
+     A                                      COLOR(BLU)
+     A                                      DSPATR(UL)
+     A                                 18 32'+'
+     A            WTRA1#        11Y 2O 18 34EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                      COLOR(YLW)
+     A                                 17 61'ฮาห'
+     A            TTDED#        11Y 2O 17 66EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                      COLOR(RED)
+     A                                 18 49'-'
+     A            WTTAX#        11Y 2O 19 66EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 20  2'สๅี้ึใึหฟ๊ฉ๏ปู๋ย '
+     A            WMTH1#         2S 0O 20 21DSPATR(HI)
+     A            WTAXC#        11Y 2O 20 24EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            WNTAX#        11Y 2O 20 66COLOR(TRQ)
+     A                                      DSPATR(UL)
+     A                                      EDTWRD('   ,   ,   .  -')
+     A            WMTAX#        11Y 2O 21 66COLOR(TRQ)
+     A                                      DSPATR(RI)
+     A                                      EDTWRD('   ,   ,   .  -')
+     A            WINC1#        11Y 2O 13 46EDTWRD('   ,   ,   .  ')
+     A                                      COLOR(PNK)
+     A            TTINC#        11Y 2O 14 46EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                      COLOR(BLU)
+     A            TTDE1#        11Y 2O 18 51EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                      COLOR(RED)
+     A            TYINC#        11Y 2O 18 66EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A                                 23 54'กะไร๓ฤ๐ก๙๓ฃ               '
+     A                                 21 48'** สๅี้ฤฮใซๆ๏ปู๋ย'
+     A                                      COLOR(BLU)
+     A                                 16  6'๒ฎ๙ซ๘ๅฬ'
+     A            WEXPD#        11Y 2O 16 17EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 15 33'x'
+     A            PRD###         2S 0O 15 35DSPATR(HI)
+     A                                 20 51'   ึ์ภม็'
+     A                                      COLOR(BLU)
+     A                                 19 51'สๅี้ภไ๙ฉฤ้'
+     A                                      COLOR(BLU)
+     A                                  8 70'ึๅฃๅ'
+     A            DIV#           1A  O  8 76DSPATR(HI)
+     A                                 20 39'           '
+     A          R EPNSFL                    SFL
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A            OPT            1A  B 17  4DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            EMPNO@         6Y 0O 17  8DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A            EMPNS@        33A  O 17 16DSPATR(HI)
+     A            EMPOR@        20A  O 17 50DSPATR(HI)
+     A            EMPST@        10A  O 17 71DSPATR(HI)
+     A  88                                  DSPATR(BL)
+     A          R EPNCTL                    SFLCTL(EPNSFL)
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(0004)
+     A                                      SFLPAG(0004)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                 14  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 15  3'===> ๏ะู๋กฮๅฬกๅฮฤ๙ูย Opt. ป๙าฬ / ื-
+     A                                      ฮู๋ 1'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                 16 22'   ฎ๋๘ู-ึก์ะ'
+     A                                      DSPATR(RI)
+     A                                 16  3'Opt.'
+     A                                      DSPATR(RI)
+     A                                 16 73'Status'
+     A                                      DSPATR(RI)
+     A                                 16  8'ืหๅฬ๏ะฃ'
+     A                                      DSPATR(RI)
+     A                                 16 53'  ึไฉกไป๐ลยก'
+     A                                      DSPATR(RI)
+     A          R ACPNAM
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(*NO)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                 13 23'ฎ๋๘ู-ึก์ะ'
+     A            PRENM@         4A  O 13 33DSPATR(HI)
+     A            FNAM#         15A  B 13 38
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            LNAM#         25A  B 13 55
+     A  62                                  DSPATR(RI)
+     A  62                                  DSPATR(PC)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A                                 23 43'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 49'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R DSPNAM
+     A                                      OVERLAY
+     A                                      CLRL(*NO)
+     A                                 13 23'ฎ๋๘ู-ึก์ะ'
+     A            PREFL@        48A  O 13 33DSPATR(HI)
+     A          R SNSSFL                    SFL
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A            OPT            1A  B 17  4DSPATR(HI)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(CS)
+     A            EMPNS@        33A  O 17  7DSPATR(HI)
+     A            EMPNO@         6Y 0O 17 41DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A            EMPOR@        20A  O 17 49DSPATR(HI)
+     A            EMPST@        10A  O 17 70DSPATR(HI)
+     A  88                                  DSPATR(BL)
+     A          R SNSCTL                    SFLCTL(SNSSFL)
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(0004)
+     A                                      SFLPAG(0004)
+     A  21                                  ALARM
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      OVERLAY
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                 14  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 15  3'===> ๏ะู๋กฮๅฬกๅฮฤ๙ูย Opt. ป๙าฬ / ื-
+     A                                      ฮู๋ 1'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                 16 16'   ฎ๋๘ู-ึก์ะ'
+     A                                      DSPATR(RI)
+     A                                 16  3'Opt.'
+     A                                      DSPATR(RI)
+     A                                 16 71'Status'
+     A                                      DSPATR(RI)
+     A                                 16 41'ืหๅฬ๏ะฃ'
+     A                                      DSPATR(RI)
+     A                                 16 52'  ึไฉกไป๐ลยก'
+     A                                      DSPATR(RI)
+     A          R ACPORG
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CLRL(13)
+     A                                      CF02(02 'SEARCH')
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'RETURN')
+     A                                 12  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 13  2'๐ลยกภ้๘ึไฉกไป.........'
+     A            ORGCD#         8A  B 13 25
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            ORGNM$        40A  O 13 35DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(UL)
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue To Process'
+     A                                 23 17'ููกซๅก๑ฤฮ๐กฮห'
+     A                                 23 46'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 52'กะไร๓ฤ๐ก๙๓ฃฃ๙ูหํะ'
+     A                                 22 47'F2 -'
+     A                                      DSPATR(HI)
+     A                                 22 52'ฮืไึ๐ลยกภ้๘ึไฉกไป'
+     A            ERROR         70A  O 24  2MSGID(USR &MSG# PRKKMSG)
+     A                                      DSPATR(HI)
+     A                                      COLOR(RED)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A          R DSPORG
+     A                                      OVERLAY
+     A                                      CLRL(12)
+     A                                 13  2'๐ลยกภ้๘ึไฉกไป.........'
+     A            ORGDS#        53A  O 13 25DSPATR(HI)
+     A          R ORGSFL                    SFL
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A            OPT            1A  B 17  3DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(HI)
+     A            PRECDE        11A  O 17  8DSPATR(HI)
+     A            TNM@          33A  O 17 21DSPATR(HI)
+     A            ENM@          23A  O 17 55DSPATR(HI)
+     A            STS@           1A  O 17 80DSPATR(HI)
+     A          R ORGCTL                    SFLCTL(ORGSFL)
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A                                      SFLSIZ(0004)
+     A                                      SFLPAG(0004)
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A  81                                  SFLDSP
+     A  82                                  SFLDSPCTL
+     A  83                                  SFLCLR
+     A                                      CF12(12 'RETURN')
+     A                                      ROLLUP(26 'PGDN')
+     A                                      ROLLDOWN(27 'PGUP')
+     A                                 14  2'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ---------'
+     A                                 15  2'===> ๏ะู๋กฮๅฬกๅฮฤ๙ูย Opt. ป๙าฬ / ื-
+     A                                      ฮู๋ 1'
+     A                                      DSPATR(HI)
+     A                                      COLOR(BLU)
+     A                                 16  2'Opt.'
+     A                                      DSPATR(RI)
+     A                                 16 10'๐ลยก'
+     A                                      DSPATR(RI)
+     A                                 16 60'English Name'
+     A                                      DSPATR(RI)
+     A                                 16 28'Thai Name'
+     A                                      DSPATR(RI)
+     A                                 16 80'S'
+     A                                      DSPATR(RI)
+     A          R CL2224
+     A                                      OVERLAY
+     A                                      CLRL(3)
+     A                                 22  2' '
+     A            CFM            1A  I 23  2DSPATR(ND)
+     A          R CL1424
+     A                                      OVERLAY
+     A                                      CLRL(11)
+     A            CFM            1A  I 14  2DSPATR(ND)
+     A          R ACPCAL
+     A*%%TS  SD  20070308  175435  IASACC      REL-V5R3M0  5722-WDS
+     A  21                                  ALARM
+     A                                      OVERLAY
+     A                                      CF03(03 'EXIT')
+     A                                      CF12(12 'CANCEL')
+     A                                      CLRL(10)
+     A                                 15  1'..................................-
+     A                                      ...................................-
+     A                                      ..........'
+     A                                      DSPATR(RI)
+     A                                 16  1':'
+     A                                      DSPATR(RI)
+     A                                 17  2':'
+     A                                      DSPATR(RI)
+     A                                 17 12'ฮืไึศยไกฉๅย........'
+     A                                      DSPATR(HI)
+     A            EPN@           6Y 0O 17 34DSPATR(HI)
+     A                                      EDTWRD('      ')
+     A                                      DSPATR(BL)
+     A            EPNNM@        44A  O 18 34DSPATR(HI)
+     A                                 17  1':'
+     A                                      DSPATR(RI)
+     A                                 24  1':.................................-
+     A                                      ...................................-
+     A                                      .........:'
+     A                                      DSPATR(RI)
+     A                                 18  1':'
+     A                                      DSPATR(RI)
+     A                                 19  1':'
+     A                                      DSPATR(RI)
+     A                                 20  1':'
+     A                                      DSPATR(RI)
+     A                                 21  1':'
+     A                                      DSPATR(RI)
+     A                                 18  2':'
+     A                                      DSPATR(RI)
+     A                                 19  2':'
+     A                                      DSPATR(RI)
+     A                                 20  2':'
+     A                                      DSPATR(RI)
+     A                                 18 12'ฎ๋๘ู - ึก์ะ.........'
+     A                                      DSPATR(HI)
+     A                                 16 32'***'
+     A                                 16 37'ืหๅฬ๏ืผ์'
+     A                                      DSPATR(HI)
+     A                                 16 46'***'
+     A                                 19 14'ศยไกฉๅยห้กๅฮฅๆยาบ'
+     A                                 19 34'ฮๅฬ๓ป๙๐ะใสๅี้'
+     A                                      DSPATR(HI)
+     A                                 19 51'ฃูฉกๅฮซ๘ๅฬฅฮไ๙ฉภ้๘'
+     A            NTME#          1S 0O 20  1DSPATR(HI)
+     A                                      DSPATR(RI)
+     A                                 20  1'๐ะ๙า'
+     A                                 19  9'===>'
+     A                                      DSPATR(HI)
+     A                                 20 14'ผ๙ูฉกๅฮฅๆยาบ๒ืห๘ืฮู๋๓ห๘......'
+     A            SCAL#          1A  B 20 44DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 21  2':'
+     A                                      DSPATR(RI)
+     A                                 22  1':'
+     A                                      DSPATR(RI)
+     A                                 20 51'Y'
+     A                                      DSPATR(HI)
+     A                                 20 53'- ผ๙ูฉกๅฮ'
+     A                                 21 51'N'
+     A                                      DSPATR(HI)
+     A                                 21 53'- ๓ห๘ผ๙ูฉกๅฮ'
+     A                                 22  2':'
+     A                                      DSPATR(RI)
+     A                                 23  1':'
+     A                                      DSPATR(RI)
+     A                                 23 21'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 27'ููกซๅกกๅฮฅๆยาบ๐ะใ๓ฤภ้๘ืย๙ๅซู๐ฮก'
+     A                                 23  2':'
+     A                                      DSPATR(RI)
+     A                                 22 14'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22 22'F3 -'
+     A                                      DSPATR(HI)
+     A                                 22 27'ููกซๅก๑ฤฮ๐กฮห'
+     A                                 16 79':'
+     A                                      DSPATR(RI)
+     A                                 17 79':'
+     A                                      DSPATR(RI)
+     A                                 18 79':'
+     A                                      DSPATR(RI)
+     A                                 19 79':'
+     A                                      DSPATR(RI)
+     A                                 20 79':'
+     A                                      DSPATR(RI)
+     A                                 21 79':'
+     A                                      DSPATR(RI)
+     A                                 22 79':'
+     A                                      DSPATR(RI)
+     A                                 23 79':'
+     A                                      DSPATR(RI)
+     A          R CL1524
+     A                                      OVERLAY
+     A                                      CLRL(10)
+     A                                 15  2' '

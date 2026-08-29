@@ -1,0 +1,104 @@
+  CRR320C:  PGM       PARM(&STS &OBJNAME) /*  CRR320 CL   */
+            DCLF      FILE(CRR320S)
+            DCL       VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+            DCL       VAR(&STS)     TYPE(*CHAR) LEN(1)
+            DCL       VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+            DCL       VAR(&SDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&STD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&STY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDA#)    TYPE(*CHAR) LEN(6)
+            DCL       VAR(&EDD#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDM#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&EDY#)    TYPE(*CHAR) LEN(2)
+            DCL       VAR(&MM)      TYPE(*CHAR) LEN(2)
+            DCL       VAR(&YY)      TYPE(*CHAR) LEN(2)
+            CHGVAR    VAR(&TYP#)    VALUE('2')
+            CHGVAR    VAR(&REPORT)  VALUE('1')
+  BEGIN:    CHKOBJ    OBJ(CRR320)   OBJTYPE(*PGM)
+            MONMSG    MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('CRR320   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+  PROCESS:  SNDRCVF   RCDFMT(CRR32001)
+            CHGVAR    VAR(&STD#) VALUE('01')
+            CHGVAR    VAR(&STM#) VALUE(%SST(&YAR# 1  2))
+            CHGVAR    VAR(&STY#) VALUE(%SST(&YAR# 3  2))
+            CHGVAR    &SDA# (&STY# *CAT &STM# *CAT &STD#)
+            CHGVAR    VAR(&EDD#) VALUE('99')
+            CHGVAR    VAR(&EDM#) VALUE(%SST(&YAR# 1  2))
+            CHGVAR    VAR(&EDY#) VALUE(%SST(&YAR# 3  2))
+            CHGVAR    &EDA# (&EDY# *CAT &EDM# *CAT &EDD#)
+            CHGDTAARA DTAARA(*LDA (1 2))  VALUE(&CMP#)
+            CHGDTAARA DTAARA(*LDA (3 6))  VALUE(&YAR#)
+            CHGDTAARA DTAARA(*LDA (7 8))  VALUE(&BRN#)
+            CHGDTAARA DTAARA(*LDA (9 9))  VALUE(&TYP#)
+            RTVDTAARA DTAARA(*LDA (3 2))  RTNVAR(&MM)
+            RTVDTAARA DTAARA(*LDA (5 2))  RTNVAR(&YY)
+            IF        (&IN03 *EQ &TRUE)   GOTO EXIT
+                      CHGVAR VAR(&IN21)   VALUE('0')
+                      CHGVAR VAR(&IN61)   VALUE('0')
+                      CHGVAR VAR(&LIN)    VALUE('0')
+                      CHGVAR VAR(&POS)    VALUE('0')
+                      CHGVAR VAR(&MSG#)   VALUE('    ')
+            IF        (&MM   *EQ '01')    GOTO CHKSCR
+            IF        (&MM   *EQ '02')    GOTO CHKSCR
+            IF        (&MM   *EQ '03')    GOTO CHKSCR
+            IF        (&MM   *EQ '04')    GOTO CHKSCR
+            IF        (&MM   *EQ '05')    GOTO CHKSCR
+            IF        (&MM   *EQ '06')    GOTO CHKSCR
+            IF        (&MM   *EQ '07')    GOTO CHKSCR
+            IF        (&MM   *EQ '08')    GOTO CHKSCR
+            IF        (&MM   *EQ '09')    GOTO CHKSCR
+            IF        (&MM   *EQ '10')    GOTO CHKSCR
+            IF        (&MM   *EQ '11')    GOTO CHKSCR
+            IF        (&MM   *NE '12')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0269')
+                      CHGVAR VAR(&IN21)   VALUE('1')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      GOTO PROCESS
+                      ENDDO
+  CHKSCR:
+            IF        (&YY   *LT '00')    THEN(DO)
+                      CHGVAR VAR(&MSG#)   VALUE('0235')
+                      CHGVAR VAR(&IN21)   VALUE('1')
+                      CHGVAR VAR(&IN61)   VALUE('1')
+                      CHGVAR VAR(&LIN)    VALUE(8)
+                      CHGVAR VAR(&POS)    VALUE(46)
+                      GOTO PROCESS
+                      ENDDO
+            IF        COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+            ENDDO
+            IF        COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+            ENDDO
+            IF        COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+            ENDDO
+            CHGVAR    VAR(&STS) VALUE('0')
+            IF        COND(&CMP# *NE '  ') THEN(DO)
+                IF    COND(&BRN# *EQ '  ') THEN(DO)
+                OVRDBF  FILE(BIKOM556) SHARE(*YES)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND CMPOM5 *EQ ' || '"' || +
+                          '99'  || '"') KEYFLD(*FILE)
+                ENDDO
+                IF    COND(&BRN# *NE '  ') THEN(DO)
+                      OVRDBF  FILE(BIKOM556) SHARE(*YES)
+                OVRDBF  FILE(BIKOM556) SHARE(*YES)
+                OPNQRYF   FILE((BIKOM556)) OPTION(*INP) QRYSLT('APDOM5 +
+                          *GE ' || &SDA# || ' *AND APDOM5 *LE ' || +
+                          &EDA# || ' *AND BRNOM5 *EQ ' || '"' || +
+                          &BRN# || '"') KEYFLD(*FILE)
+                ENDDO
+                      CALL    CRR320
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKOM556)
+                      DLTOVR  FILE(BIKOM556)
+                ENDDO
+  /* */
+  EXIT:     ENDPGM

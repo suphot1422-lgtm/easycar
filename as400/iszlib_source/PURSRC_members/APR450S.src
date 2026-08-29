@@ -1,0 +1,81 @@
+     A*%%TS  SD  20230202  232041  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A          R APR45001
+     A*%%TS  SD  20230202  232041  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CA03(03)
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  4 13'Enter '
+     A                                      DSPATR(HI)
+     A            CMP#           2A  B  4 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                      DSPATR(UL)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            STDT           6A  B 10 37DSPATR(CS)
+     A  61                                  DSPATR(RI)
+     A  61                                  DSPATR(PC)
+     A            EDDT           6A  B 10 46DSPATR(CS)
+     A                                  1 74'APR450'
+     A                                      DSPATR(HI)
+     A                                 22 17'Continue'
+     A                                 22 26'to'
+     A                                 22 29'process'
+     A                                  6 21'Branch Code'
+     A                                  4 21'Company Code'
+     A            BRN#           2A  B  6 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 10 44'-'
+     A                                  1 26' ฮๅฬฉๅยสๅี้๏ฉ็ย๓ป๙ืไก บ ภ้๘ซ๘ๅฬ'
+     A                                      DSPATR(RI)
+     A            ERROR         75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE NUMBER')
+     A                                 10 54'(DMY)'
+     A                                      DSPATR(HI)
+     A                                 10 21'Due Date'
+     A                                 12 21'W.H.T. Type'
+     A            SEL#           1A  B 12 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2' '3' '4')
+     A                                 12 46'(1 : ส.ฉ.ป.3)'
+     A                                      DSPATR(HI)
+     A                                 13 46'(2 : ส.ฉ.ป.53)'
+     A                                      DSPATR(HI)
+     A                                 17 21'Report Type'
+     A            REP#           1A  B 17 42DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      VALUES('1' '2' '3')
+     A                                 17 46'(1 : ฮๅฬฉๅยผฮาซึูร)'
+     A                                      DSPATR(HI)
+     A                                 18 46'(2 : ๒ร๐ยร๐รรษูฮ�ห สฉป.)'
+     A                                      DSPATR(HI)
+     A                                  8 21'Department Code'
+     A            DEP#           2A  B  8 41DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                  8 46'( Blank For All )'
+     A                                      DSPATR(HI)
+     A                                 14 46'(3 : ส.ฉ.ป.1)'
+     A                                      DSPATR(HI)
+     A                                 15 46'(4 : ส.ฉ.ป.2)'
+     A                                      DSPATR(HI)
+     A                                 20 21'กฮบ้ศ็หศ�๒ร๐รรษูฮ�ห (ฃ๙ู 2 ืฮู๋ ฃ๙-
+     A                                      ู 3)'
+     A                                      COLOR(PNK)
+     A                                 21 22'- ภ๘ๅยผ๙ูฉกๅฮฮํฤ๐รรึ๘ฉึฮฮศกฮืฮู๋๓ห-
+     A                                      ๘'
+     A                                      COLOR(PNK)
+     A            TXRP#          1A  B 21 58DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                 21 61'( Y/N )'
+     A                                      DSPATR(HI)
+     A                                 19 46'(3 : ๒ร๐ยร๐รรษูฮ�ห สฉป. ฮาหฬูป๏ฉ็ย-
+     A                                      )'
+     A                                      DSPATR(HI)

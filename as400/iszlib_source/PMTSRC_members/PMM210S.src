@@ -1,0 +1,214 @@
+     A*%%TS  SD  20171001  205545  SUPHOT      REL-V5R2M0  5722-WDS
+     A*%%EC
+     A                                      DSPSIZ(24 80 *DS3)
+     A                                      REF(*LIBL/GMKKREF)
+     A                                      PRINT
+     A                                      CF03(03 'Exit')
+     A          R DSPHDR
+     A*%%TS  SD  20171001  133036  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CLRL(23)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                  1  2DATE
+     A                                      EDTCDE(Y)
+     A                                      DSPATR(HI)
+     A                                  1 22' Post A/R Header Record To Master -
+     A                                      File '
+     A                                      DSPATR(RI)
+     A                                  1 75'PMM210'
+     A                                      DSPATR(HI)
+     A          R SCRN01
+     A*%%TS  SD  20171001  134619  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                  2  2' '
+     A                                 10 17'Enter'
+     A                                      DSPATR(HI)
+     A                                 10 24'Company Code'
+     A            CMP#      R        B 10 38REFFLD(CMPAM1 GMKKREF)
+     A  61                                  DSPATR(PC)
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A            CMPTNM        30A  O 10 42DSPATR(HI)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A                                 12 24'Branch Code'
+     A            BRN#           2A  B 12 38
+     A  62                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A                                      DSPATR(PC)
+     A            BRNTNM        30A  O 12 42DSPATR(HI)
+     A          R SCRN02
+     A*%%TS  SD  20171001  205545  SUPHOT      REL-V5R2M0  5722-WDS
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A                                      CLRL(21)
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                  3  3'Company Code'
+     A            CMP#      R        O  3 17REFFLD(CMPAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CMPTNM        30A  O  3 21DSPATR(HI)
+     A                                  5 53'Record Activity'
+     A            STS#      R        O  5 72REFFLD(STSAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A                                  5 75'(A/I)'
+     A                                      DSPATR(HI)
+     A                                  7  4'Enter'
+     A                                      DSPATR(HI)
+     A                                  7 11'Invoice Number'
+     A            INV#           6Y 0O  7 37EDTWRD('      ')
+     A                                      DSPATR(HI)
+     A                                  8 19'Date      '
+     A            IDT#      R        O  8 35REFFLD(IDTAM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A                                  9 11'Customer Code'
+     A            CNO#      R        O  9 36REFFLD(CNOAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CNOTNM        35A  O  9 44DSPATR(HI)
+     A                                 10 11'Department Code'
+     A            DEP#      R        O 10 41REFFLD(DEPAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            DEPTNM        35A  O 10 44DSPATR(HI)
+     A                                 11 11'Sales Order No.'
+     A            ORD#      R        O 11 37REFFLD(ORDAM1 GMKKREF)
+     A                                      EDTCDE(Z)
+     A                                      DSPATR(HI)
+     A                                 12 11'Frame No.'
+     A            SNO#      R        O 12 23REFFLD(SERSTY GMKKREF)
+     A                                      DSPATR(HI)
+     A            SNOTNM        35A  O 12 44DSPATR(HI)
+     A                                 13 11'Due Date'
+     A            DDT#      R        O 13 35REFFLD(DDTAM1 GMKKREF)
+     A                                      EDTWRD('  /  /  ')
+     A                                      DSPATR(HI)
+     A                                 14 11'Currency Type'
+     A            CYT#      R        O 14 40REFFLD(CYTAM1 GMKKREF)
+     A                                      DSPATR(HI)
+     A            CYTTNM        35A  O 14 44DSPATR(HI)
+     A                                 15 11'Exchange Rate'
+     A            CYR#      R        O 15 35REFFLD(CYRAM1 GMKKREF)
+     A                                      EDTCDE(4)
+     A                                      DSPATR(HI)
+     A            AMT#      R        B 16 29REFFLD(MINAM3 GMKKREF)
+     A                                      EDTCDE(2)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  76                                  DSPATR(RI)
+     A                                      DSPATR(PC)
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Edit Input Data'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Select New Option'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A            BAMT#         11Y 2B 18 29EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(ND)
+     A                                      DSPATR(PR)
+     A            BRN#           2A  O  4 17DSPATR(HI)
+     A            BRNTNM        30A  O  4 21DSPATR(HI)
+     A                                  4  3'Branch Code'
+     A                                 16 44'Invoice Amount'
+     A                                 17 51'Balance'
+     A                                 16 76'Bht.'
+     A                                 17 76'Bht.'
+     A            AMT@@         11Y 2O 16 61EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A            BAL@@         11Y 2O 17 61EDTWRD('   ,   ,   .  ')
+     A                                      DSPATR(HI)
+     A                                 17 11'ฅ๘ๅ ศ.ฮ.ร.'
+     A                                 16 11'ฅ๘ๅ๏ร้๙ฬฤฮใกไย'
+     A                                 16  5'๏ศ๘็ห'
+     A                                      DSPATR(RI)
+     A            AMT#1         11Y 2B 17 29EDTWRD('   ,   ,   .  ')
+     A  77                                  DSPATR(RI)
+     A  77                                  DSPATR(PC)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A          R SCRN03
+     A*%%TS  SD  19940728  084715  SUPHOT      REL-V2R2M0  5738-PW1
+     A                                      CLRL(*NO)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Accept And Continue To Process'
+     A                                 23 11'F12 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'Return To Edit Input Data'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A          R SCRN04
+     A*%%TS  SD  20060116  155825  IASACC      REL-V5R3M0  5722-WDS
+     A                                      CLRL(22)
+     A                                      OVERLAY
+     A                                      PROTECT
+     A                                      FRCDTA
+     A  21                                  ALARM
+     A                                      CF12(12 'Cancel')
+     A                                  2  2' '
+     A                                 10 17'Enter'
+     A                                      DSPATR(HI)
+     A                                 10 24'Tax Invoice Number'
+     A                                 22  2'Press'
+     A                                      DSPATR(RI)
+     A                                 22  9'Enter -'
+     A                                      DSPATR(HI)
+     A                                 22 17'Post Header Sales Invoice'
+     A                                 22 46'F12 -'
+     A                                      DSPATR(HI)
+     A                                 22 52'Return To Select New Option'
+     A                                 23 12'F3 -'
+     A                                      DSPATR(HI)
+     A                                 23 17'End Of Job'
+     A            ERR           75A  O 24  2MSGID(USR &MSG# BIKMSG)
+     A                                      DSPATR(HI)
+     A            MSG#           4A  P      TEXT('MESSAGE FILE')
+     A            DOC#           6  0B 10 49
+     A                                      EDTWRD('      ')
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A            YAR#           2Y 0B 10 44
+     A  61                                  DSPATR(RI)
+     A                                      DSPATR(CS)
+     A                                      DSPATR(UL)
+     A  61                                  DSPATR(PC)
+     A                                      EDTWRD('  ')
+     A                                 10 47'/'
+     A          R ACPCFM
+     A                                      OVERLAY
+     A                                      FRCDTA
+     A                                      PROTECT
+     A                                      CLRL(*NO)
+     A                                      CF12(12 'Cancel')
+     A            CFM            1   I 23  2

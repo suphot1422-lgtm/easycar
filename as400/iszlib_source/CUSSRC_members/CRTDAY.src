@@ -1,0 +1,54 @@
+     F/TITLE CRTDAY PROG. FOR CREDIT DATE
+     F*  Program ID          -    CRTDAY
+     D NDM             S              2  0 DIM(12) CTDATA PERRCD(12)
+     D*****************************************************************
+     D*            I n p u t    S p e c i f i c a t i o n
+     D*****************************************************************
+     D FMT1            DS                  INZ
+     D  DDMMYY                 1      6  0
+     D  DD                     1      2  0
+     D  MM                     3      4  0
+     D  YY                     5      6  0
+     C*****************************************************************
+     C*            P a r a m e t e r     L i s t
+     C*****************************************************************
+     C     *ENTRY        PLIST
+     C                   PARM                    DTE               6 0
+     C                   PARM                    CRT               3 0
+     C*****************************************************************
+     C*        V a r i a b l e s     D e c l a r a t i o n
+     C*****************************************************************
+     C                   MOVE      *ZEROS        DAY@              2 0
+     C                   MOVE      *ZEROS        MON@              2 0
+     C                   MOVE      *ZEROS        REM@              2 2
+     C                   MOVE      *ZEROS        YEA@              2 0
+     C                   MOVE      *ZEROS        CNT@              3 0
+     C                   Z-ADD     DTE           DDMMYY
+     C                   Z-ADD     DD            DAY@
+     C                   Z-ADD     MM            MON@
+     C                   Z-ADD     YY            YEA@
+     C     MON@          IFEQ      2
+     C                   ADD       1             YEA@
+     C     YEA@          DIV       4             REM@
+     C     REM@          IFEQ      *ZERO
+     C                   Z-ADD     29            NDM(2)
+     C                   ELSE
+     C                   Z-ADD     28            NDM(2)
+     C                   ENDIF
+     C                   ENDIF
+     C     DAY@          ADD       CRT           CNT@              3 0
+     C     CNT@          DOWGT     NDM(MON@)
+     C     CNT@          SUB       NDM(MON@)     CNT@
+     C     MON@          IFEQ      12
+     C                   Z-ADD     1             MON@
+     C                   ADD       1             YY
+     C                   ELSE
+     C                   ADD       1             MON@
+     C                   ENDIF
+     C                   ENDDO
+     C                   Z-ADD     CNT@          DD
+     C                   Z-ADD     MON@          MM
+     C                   Z-ADD     DDMMYY        DTE
+     C                   RETURN
+** NDM    (ARRAY NO.OF DAYS IN EACH MONTH)
+312831303130313130313031

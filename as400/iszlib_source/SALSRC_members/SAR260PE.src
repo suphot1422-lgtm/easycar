@@ -1,0 +1,107 @@
+     A*  LINE PER PAGE 88, SIZE 170(16.7), LINE PER INCH 8, EOP 80
+     A                                      REF(GMKKREF)
+     A          R EHDR
+     A                                      SKIPB(2)
+     A                                     1'Sal.Anly     - SAR260'
+     A                                    73'Rayong Isuzu Sales Co.,Ltd.'
+     A                                   151'Page'
+     A                                   167PAGNBR
+     A                                      EDTCDE(Z)
+     A                                      SPACEA(1)
+     A                                     1'User I.d.    -'
+     A            USERID        10   O    16
+     A                                    67'Listing Mtd & Ytd Sales By Detaile-
+     A                                      r'
+     A                                   151'Proc.Date'
+     A                                   163DATE
+     A                                      EDTCDE(Y)
+     A                                      SPACEA(1)
+     A                                     1'Work Station -'
+     A            WSID          10   O    16
+     A                                    76'For Month Of'
+     A            YAR#           4  0O    89EDTWRD('  /  ')
+     A                                   151'Time'
+     A                                   163TIME
+     A                                      SPACEA(1)
+     A                                     1'Company      -'
+     A            CMPSM1    R        O    16
+     A            CMPENM        40   O    20
+     A                                      SPACEA(1)
+     A                                     1'<----------- Detailer -------------
+     A                                      >'
+     A                                    41'January'
+     A                                    55'February'
+     A                                    71'March'
+     A                                    82'Total-1st-Qtr'
+     A                                   101'April'
+     A                                   117'May'
+     A                                   132'June'
+     A                                   142'Total-2st-Qtr'
+     A                                      SPACEA(1)
+     A                                     1'Code'
+     A                                    15'Name'
+     A                                    42'July'
+     A                                    56'August'
+     A                                    69'September'
+     A                                    82'Total-3st-Qtr'
+     A                                   100'October'
+     A                                   115'November'
+     A                                   130'December'
+     A                                   142'Total-4st-Qtr'
+     A                                   158'Grand Total'
+     A                                      SPACEA(1)
+     A                                     1'-----------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      ------------------------------------
+     A                                      -------------------------------'
+     A                                      SPACEA(1)
+     A          R EDTL
+     A            DTLCDE         4A  O     1
+     A            DTLENM        30A  O     6
+     A            M01AMT        11  2O    37EDTWRD('   ,   ,   .  ')
+     A            M02AMT        11  2O    52EDTWRD('   ,   ,   .  ')
+     A            M03AMT        11  2O    67EDTWRD('   ,   ,   .  ')
+     A            MTOT1         11  2O    82EDTWRD('   ,   ,   .  ')
+     A            M04AMT        11  2O    97EDTWRD('   ,   ,   .  ')
+     A            M05AMT        11  2O   112EDTWRD('   ,   ,   .  ')
+     A            M06AMT        11  2O   127EDTWRD('   ,   ,   .  ')
+     A            MTOT2         11  2O   142EDTWRD('   ,   ,   .  ')
+     A            GMTTL1        11  2O   157EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            M07AMT        11  2O    37EDTWRD('   ,   ,   .  ')
+     A            M08AMT        11  2O    52EDTWRD('   ,   ,   .  ')
+     A            M09AMT        11  2O    67EDTWRD('   ,   ,   .  ')
+     A            MTOT3         11  2O    82EDTWRD('   ,   ,   .  ')
+     A            M10AMT        11  2O    97EDTWRD('   ,   ,   .  ')
+     A            M11AMT        11  2O   112EDTWRD('   ,   ,   .  ')
+     A            M12AMT        11  2O   127EDTWRD('   ,   ,   .  ')
+     A            MTOT4         11  2O   142EDTWRD('   ,   ,   .  ')
+     A            GMTTL2        11  2O   157EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R ETCMP
+     A                                    16'Total By Company'
+     A            CMPCDE         2   O    34
+     A            GTM01         11  2O    37EDTWRD('   ,   ,   .  ')
+     A            GTM02         11  2O    52EDTWRD('   ,   ,   .  ')
+     A            GTM03         11  2O    67EDTWRD('   ,   ,   .  ')
+     A            GTT1          11  2O    82EDTWRD('   ,   ,   .  ')
+     A            GTM04         11  2O    97EDTWRD('   ,   ,   .  ')
+     A            GTM05         11  2O   112EDTWRD('   ,   ,   .  ')
+     A            GTM06         11  2O   127EDTWRD('   ,   ,   .  ')
+     A            GTT2          11  2O   142EDTWRD('   ,   ,   .  ')
+     A            GTTL1         11  2O   157EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A            GTM07         11  2O    37EDTWRD('   ,   ,   .  ')
+     A            GTM08         11  2O    52EDTWRD('   ,   ,   .  ')
+     A            GTM09         11  2O    67EDTWRD('   ,   ,   .  ')
+     A            GTT3          11  2O    82EDTWRD('   ,   ,   .  ')
+     A            GTM10         11  2O    97EDTWRD('   ,   ,   .  ')
+     A            GTM11         11  2O   112EDTWRD('   ,   ,   .  ')
+     A            GTM12         11  2O   127EDTWRD('   ,   ,   .  ')
+     A            GTT4          11  2O   142EDTWRD('   ,   ,   .  ')
+     A            GTTL2         11  2O   157EDTWRD('   ,   ,   .  ')
+     A                                      SPACEA(1)
+     A          R EEND
+     A                                      SPACEA(2)
+     A                                     1'*** End Of Report'

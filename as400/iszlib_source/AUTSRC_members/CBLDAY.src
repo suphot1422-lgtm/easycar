@@ -1,0 +1,84 @@
+     H DFTNAME(CBLDAY) DATEDIT(*YMD)
+     F****************************************************************
+     F*       Program Name   -  CBLDAY                               *
+     F*       Written By     -  PHATTHARA W.                         *
+     F****************************************************************
+     D MON             S              1  0 DIM(12) CTDATA PERRCD(12)
+     D WEKENG          S              3    DIM(7) CTDATA PERRCD(7)
+     D WEKTHA          S             10    DIM(7) CTDATA PERRCD(7)
+     D                 DS                  INZ
+     D  WRKBUF                 1      8  0
+     D  WRKYYY                 1      4  0
+     D  WRKMON                 5      6  0
+     D  WRKDAY                 7      8  0
+     D                 DS
+     D  DAYDAT                 1      8  0
+     D  DAYYYY                 1      4  0
+     D  DAYMMM                 5      6  0
+     D  DAYDDD                 7      8  0
+     C*************************************************************
+     C*            P a r a m e t e r     L i s t                  *
+     C*************************************************************
+     C     *ENTRY        PLIST
+     C                   PARM                    DAYDTE            8 0
+     C                   PARM                    DAYENG            3
+     C                   PARM                    DAYTHA           10
+     C                   PARM                    DAYNO             1 0
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C                   Z-ADD     *ZEROS        WRK001            4 0
+     C                   Z-ADD     *ZEROS        WRK002            4 0
+     C                   Z-ADD     *ZEROS        WRK003            4 0
+     C                   MOVEL     'N'           WRKFLG            1
+     C                   Z-ADD     *ZEROS        MON001            1 0
+     C                   Z-ADD     *ZEROS        J                 2 0
+     C                   MOVE      DAYDTE        DAYDAT
+     C                   MOVE      DAYDTE        WRKBUF
+     C     WRKYYY        SUB       3             WRK001
+     C     WRK001        DIV       4             WRK002
+     C     WRK002        MULT      4             WRK003
+     C     WRK001        IFEQ      WRK003
+     C                   MOVEL     'N'           WRKFLG
+     C                   ELSE
+     C                   MOVEL     'Y'           WRKFLG
+     C                   ENDIF
+     C*
+     C     WRKYYY        ADD       WRK002        WRK002
+     C     WRK002        DIV       7             WRK001
+     C     WRK001        MULT      7             WRK003
+     C     WRK002        SUB       WRK003        WRK003
+     C                   Z-ADD     WRKMON        J
+     C                   MOVEA     MON(J)        MON001
+     C     WRKFLG        IFNE      'N'
+     C                   GOTO      RDY001
+     C                   ENDIF
+     C     J             IFEQ      1
+     C                   Z-ADD     6             MON001
+     C                   ENDIF
+     C     J             IFEQ      2
+     C                   Z-ADD     2             MON001
+     C                   ENDIF
+     C     RDY001        TAG
+     C     WRK003        ADD       MON001        WRK001
+     C     WRK001        ADD       WRKDAY        WRK001
+     C     WRK001        DIV       7             WRK002
+     C     WRK002        MULT      7             WRK002
+     C     WRK001        SUB       WRK002        WRK002
+     C     WRK002        IFEQ      *ZEROS
+     C                   Z-ADD     7             WRK002
+     C                   ENDIF
+     C                   Z-ADD     WRK002        J
+     C                   MOVE      WEKENG(J)     DAYENG
+     C                   MOVE      WEKTHA(J)     DAYTHA
+     C                   Z-ADD     WRK002        DAYNO
+     C                   SETON                                        LR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************
+** MON    (ARRAY CONSTANT OF EACH MONTH)
+033614625035
+** WEKENG (ARRAY NAME DAY IN WEEK "ENGLISH" )
+SUNMONTUEWEDTHUFRISAT
+** WEKTHA (ARRAY NAME DAY IN WEEK "THAI" )
+ูๅภ็ผฬ�   ซไยภฮ�    ูไฉฅๅฮ    ศ์ม       ศฯืไึรป้  ำ์กฮ�     ๏ึๅฮ�

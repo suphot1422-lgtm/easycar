@@ -1,0 +1,774 @@
+     H DFTNAME(PAYR11) DATEDIT(*YMD)
+     F****************************************************************
+     F*       UPDATED BY     -  PHATTHARA W.                         *
+     F****************************************************************
+     FPAYITY58  IP   E           K DISK
+     FPAYORG    IF   E           K DISK
+     FPAYTAB    IF   E           K DISK
+     FPAYTRN52  IF   E           K DISK
+     FPAYTRN56  IF   E           K DISK
+     F                                     RENAME(RPTRN:RPTRN1)
+     FPAYSAL03  IF   E           K DISK
+     FPAYR01R   O    E             PRINTER OFLIND(*IN80)
+     D*
+     D TXT             S             30    DIM(20) CTDATA PERRCD(1)
+     D*
+     D*          UDS
+     D*                                       1   2 CMP#
+     D*                                       3   3 BRN#
+     D*                                       4   50YEAR#
+     D*                                       6   70PERD#
+     D*                                       8   8 OFF#
+     D*
+     D                SDS
+     D  PGM              *PROC
+     D  WSID                 244    253
+     D  USER                 254    263
+     D  ULIB                  81     90
+     D** VARIABLE FOR CURENT DATE (FORM YY/MM/DD AND DD/MM/YY)
+     D                 DS
+     D  CURYMD                 1      6  0
+     D  CURYYY                 1      2  0
+     D  CURYMM                 3      4  0
+     D  CURYDD                 5      6  0
+     D*
+     D                 DS
+     D  CURDMY                 1      6  0
+     D  CURDDD                 1      2  0
+     D  CURDMM                 3      4  0
+     D  CURDYY                 5      6  0
+     D                 DS
+     D  CURSYS                 1      8  0
+     D  CURSYY                 1      4  0
+     D  CURSMM                 5      6  0
+     D  CURSDD                 7      8  0
+     D  SYEAR                  9     12  0
+     D  SYY1                   9     10  0
+     D  SYY2                  11     12  0
+     D                 DS
+     D** าไย ๏ปู๋ย ฤ้
+     D  WDMY                   1      6  0
+     D  WDDD                   1      2  0
+     D  WDMM                   3      4  0
+     D  WDYY                   5      6  0
+     D** ฤ้ ๏ปู๋ย าไย
+     D  WYMD                   7     12  0
+     D  WYYY                   7      8  0
+     D  WYMM                   9     10  0
+     D  WYDD                  11     12  0
+     D                 DS
+     D  DCYMD                  1      6  0
+     D  DCYY                   1      2  0
+     D  DCMM                   3      4  0
+     D  DCDD                   5      6  0
+     D                 DS
+     D  WYYMM                  1      4  0
+     D  WYY                    1      2  0
+     D  WMM                    3      4  0
+     D*
+     D  WYAR                   5     13
+     D  WYAR#                  5      9
+     D  WYAR1                 10     11
+     D  WYAR2                 12     13
+     I*
+     IRPITY         01
+     I                                          ITYCMP        L5
+     I                                          ITYOOF        L4
+     I                                          ITYDIV        L3
+     I                                          ITYYAR        L2
+     I                                          ITYPRD        L1
+     C******************** <--------->
+     C**   KEY  FIELD   **  KEY FIELD
+     C******************** <--------->
+     C     KTAB          KLIST
+     C                   KFLD                    KFMT              1
+     C                   KFLD                    KCID              3
+     C                   KFLD                    KCNO              5
+     C                   KFLD                    KSEQ              2 0
+     C     KORG          KLIST
+     C                   KFLD                    KOCMP             2
+     C                   KFLD                    KODIV             1
+     C                   KFLD                    KODPT             3
+     C                   KFLD                    KOSEC             2
+     C     KSAL          KLIST
+     C                   KFLD                    KSLYAR            2 0
+     C                   KFLD                    KSLCMP            2
+     C                   KFLD                    KSLDIV            1
+     C                   KFLD                    KSLEPN            6 0
+     C     KTRN          KLIST
+     C                   KFLD                    KCMPT1            2
+     C                   KFLD                    KDIVT1            1
+     C                   KFLD                    KYART1            2 0
+     C                   KFLD                    KPRDT1            2 0
+     C                   KFLD                    KEPNT1            6 0
+     C                   KFLD                    KOPTT1            1
+     C                   KFLD                    KCDET1            3
+     C                   KFLD                    KDTET1            6 0
+     C     KTRN1         KLIST
+     C                   KFLD                    KCMPCD            2
+     C                   KFLD                    KDIVCD            1
+     C                   KFLD                    KTYAR             2 0
+     C                   KFLD                    KPRIOD            2 0
+     C                   KFLD                    KTMEPD            2 0
+     C                   KFLD                    KEMPNO            6 0
+     C                   KFLD                    KFINCD            3
+     C**********
+     C*        * P a r a m e t e r    L i s t
+     C**********
+     C     *ENTRY        PLIST
+     C                   PARM                    CHKCMP            2
+     C                   PARM                    CHKOOF            1
+     C                   PARM                    CHKDIV            1
+     C                   PARM                    CHKYAR            2 0
+     C                   PARM                    CHKPRD            2 0
+     C*************************************************************
+     C*          **  M A I N   P R O G R A M  **                  *
+     C*************************************************************
+     C     CHKCMP        IFNE      *BLANKS
+     C     ITYCMP        ANDNE     CHKCMP
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     CHKOOF        IFNE      *BLANKS
+     C     ITYOOF        ANDNE     CHKOOF
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     CHKDIV        IFNE      *BLANKS
+     C     ITYDIV        ANDNE     CHKDIV
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYYAR        IFNE      CHKYAR
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C     ITYPRD        IFNE      CHKPRD
+     C                   GOTO      EX#ITY
+     C                   ENDIF
+     C** PRINT HEADER
+     C  N90              EXSR      RTNSUM
+     C  N90              EXSR      RTNSLR
+     C**
+     C     *INL1         IFEQ      '1'
+     C     *IN90         OREQ      '0'
+     C     *IN80         OREQ      '1'
+     C*                                                       |
+     C                   MOVEL     ITYOOF        OFF@
+     C*                                                       |
+     C                   Z-ADD     *ZEROS        ADREC
+     C                   Z-ADD     *ZEROS        TAMT1
+     C                   Z-ADD     *ZEROS        TP01AT
+     C                   Z-ADD     *ZEROS        TP02AT
+     C                   Z-ADD     *ZEROS        TP03AT
+     C                   Z-ADD     *ZEROS        TP04AT
+     C                   Z-ADD     *ZEROS        TP05AT
+     C                   Z-ADD     *ZEROS        TP06AT
+     C                   Z-ADD     *ZEROS        TP07AT
+     C                   Z-ADD     *ZEROS        TP08AT
+     C                   Z-ADD     *ZEROS        TP09AT
+     C                   Z-ADD     *ZEROS        TP10AT
+     C                   Z-ADD     *ZEROS        TP11AT
+     C                   Z-ADD     *ZEROS        TP12AT
+     C                   Z-ADD     *ZEROS        TP13AT
+     C                   Z-ADD     *ZEROS        TP14AT
+     C                   Z-ADD     *ZEROS        TP15AT
+     C                   Z-ADD     *ZEROS        TP16AT
+     C                   Z-ADD     *ZEROS        TP17AT
+     C                   Z-ADD     *ZEROS        TP18AT
+     C                   Z-ADD     *ZEROS        TP19AT
+     C                   Z-ADD     *ZEROS        TP20AT
+     C                   Z-ADD     *ZEROS        T10AMT
+     C                   Z-ADD     *ZEROS        T11AMT
+     C                   Z-ADD     *ZEROS        T12AMT
+     C*                                                       |
+     C                   EXSR      GETCUR
+     C                   Z-ADD     CURDMY        PDTE@
+     C*                                                       |
+     C                   MOVEL     *BLANKS       NPRD3@
+     C                   MOVEL     '1'           KFMT
+     C                   MOVEL     *BLANKS       KCNO
+     C                   MOVE      'MTH'         KCID
+     C                   MOVEL     CHKPRD        KCNO
+     C                   Z-ADD     *ZEROS        KSEQ
+     C                   CLEAR                   RPTAB
+     C     KTAB          CHAIN     RPTAB                              5151
+     C     *IN51         IFEQ      '0'
+     C                   MOVEL     TABTNM        NPRD3@
+     C                   END
+     C                   MOVEL     'ศ.ำ.'        WYAR#
+     C                   MOVEL     '25'          WYAR1
+     C                   MOVE      CHKYAR        WYAR2
+     C     NPRD3@        CAT       WYAR:1        NPRD3@
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVE      ITYCMP        KOCMP
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        NCMP3@
+     C*                                                       |
+     C                   MOVEL     *BLANKS       KOCMP
+     C                   MOVEL     *BLANKS       KODIV
+     C                   MOVEL     *BLANKS       KODPT
+     C                   MOVEL     *BLANKS       KOSEC
+     C                   MOVE      ITYCMP        KOCMP
+     C                   MOVE      ITYDIV        KODIV
+     C*                    MOVE ITYDPT    KODPT               |
+     C*                    MOVE ITYSEC    KOSEC               |
+     C                   CLEAR                   RPORG
+     C     KORG          CHAIN     RPORG                              5151
+     C  N51              MOVEL     ORGTNM        NDIV3@
+     C*                                                       |
+     C                   MOVE      *ALL'-'       UND1
+     C                   WRITE     HDR1
+     C                   SETON                                        90
+     C                   SETOFF                                       80
+     C                   ENDIF
+     C**
+     C                   Z-ADD     *ZEROS        ITYPOS           11 2
+     C                   MOVEL     *BLANKS       KSLCMP
+     C                   MOVEL     *BLANKS       KSLDIV
+     C                   Z-ADD     ITYYAR        KSLYAR
+     C                   MOVEL     ITYCMP        KSLCMP
+     C                   MOVEL     ITYDIV        KSLDIV
+     C                   Z-ADD     ITYEPN        KSLEPN
+     C                   CLEAR                   RPSAL
+     C     KSAL          CHAIN     RPSAL                              5959
+     C     *IN59         IFEQ      '0'
+     C     ITYPRD        COMP      1                                      31
+     C     ITYPRD        COMP      2                                      32
+     C     ITYPRD        COMP      3                                      33
+     C     ITYPRD        COMP      4                                      34
+     C     ITYPRD        COMP      5                                      35
+     C     ITYPRD        COMP      6                                      36
+     C     ITYPRD        COMP      7                                      37
+     C     ITYPRD        COMP      8                                      38
+     C     ITYPRD        COMP      9                                      39
+     C     ITYPRD        COMP      10                                     40
+     C     ITYPRD        COMP      11                                     41
+     C     ITYPRD        COMP      12                                     42
+     C   31              Z-ADD     SALPJN        ITYPOS
+     C   32              Z-ADD     SALPFB        ITYPOS
+     C   33              Z-ADD     SALPMR        ITYPOS
+     C   34              Z-ADD     SALPAP        ITYPOS
+     C   35              Z-ADD     SALPMY        ITYPOS
+     C   36              Z-ADD     SALPJU        ITYPOS
+     C   37              Z-ADD     SALPJL        ITYPOS
+     C   38              Z-ADD     SALPAG        ITYPOS
+     C   39              Z-ADD     SALPST        ITYPOS
+     C   40              Z-ADD     SALPOC        ITYPOS
+     C   41              Z-ADD     SALPNV        ITYPOS
+     C   42              Z-ADD     SALPDC        ITYPOS
+     C                   END
+     C**
+     C                   SUB       ITYPOS        ITYSAL
+     C***>
+     C                   Z-ADD     *ZEROS        WRKTRN           11 2
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '029'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C*
+     C                   MOVEL     *BLANKS       KCMPCD
+     C                   MOVEL     *BLANKS       KDIVCD
+     C                   MOVEL     ITYCMP        KCMPCD
+     C                   MOVEL     ITYDIV        KDIVCD
+     C                   Z-ADD     ITYYAR        KTYAR
+     C                   Z-ADD     ITYPRD        KPRIOD
+     C                   Z-ADD     1             KTMEPD
+     C                   Z-ADD     ITYEPN        KEMPNO
+     C                   MOVEL     '102'         KFINCD
+     C                   CLEAR                   RPTRN1
+     C                   SETOFF                                       54
+     C     KTRN1         CHAIN     RPTRN1                             5454
+     C  N54              ADD       TRNAMT        WRKTRN
+     C***>
+     C                   SUB       WRKTRN        ITYSAL
+     C**
+     C     ITYSAL        IFEQ      *ZEROS
+     C     ITYPOS        ANDEQ     *ZEROS
+     C     ITYTTT        ANDEQ     *ZEROS
+     C     ITYSCP        ANDEQ     *ZEROS
+     C     ITYAAS        ANDEQ     *ZEROS
+     C     ITYSAS        ANDEQ     *ZEROS
+     C                   GOTO      EX#ITY
+     C                   END
+     C*
+     C                   ADD       1             ADREC
+     C*
+     C     ITYTTT        IFLE      *ZEROS
+     C                   Z-ADD     *ZEROS        ITYTTT
+     C                   Z-ADD     *ZEROS        ITYT01
+     C                   Z-ADD     *ZEROS        ITYT02
+     C                   Z-ADD     *ZEROS        ITYT03
+     C                   END
+     C*
+     C                   ADD       ITYSAL        TP01AT
+     C                   ADD       ITYPOS        TP03AT
+     C                   SUB       ITYTTT        TP18AT
+     C                   SUB       ITYSCP        TP19AT
+     C*
+     C                   ADD       1             ADREC#
+     C                   ADD       ITYSAL        TP01A#
+     C                   ADD       ITYPOS        TP03A#
+     C                   SUB       ITYTTT        TP18A#
+     C                   SUB       ITYSCP        TP19A#
+     C*
+     C                   ADD       1             ADREC@
+     C                   ADD       ITYSAL        TP01A@
+     C                   ADD       ITYPOS        TP03A@
+     C                   SUB       ITYTTT        TP18A@
+     C                   SUB       ITYSCP        TP19A@
+     C*
+     C     ITYAAS        IFNE      *ZEROS
+     C                   MOVE      '+'           WOPT              1
+     C                   EXSR      RTNTRN
+     C                   END
+     C     ITYSAS        IFNE      *ZEROS
+     C                   MOVE      '-'           WOPT              1
+     C                   EXSR      RTNTRN
+     C                   END
+     C                   SETON                                        4445
+     C**
+     C     EX#ITY        TAG
+     C**
+     CL1   *IN44         IFEQ      '1'
+     CL1                 MOVEL     TXT(1)        TP01DS
+     CL1                 MOVEL     TXT(2)        TP02DS
+     CL1                 MOVEL     TXT(3)        TP03DS
+     CL1                 MOVEL     TXT(4)        TP04DS
+     CL1                 MOVEL     TXT(5)        TP05DS
+     CL1                 MOVEL     TXT(6)        TP06DS
+     CL1                 MOVEL     TXT(7)        TP07DS
+     CL1                 MOVEL     TXT(8)        TP08DS
+     CL1                 MOVEL     TXT(9)        TP09DS
+     CL1                 MOVEL     TXT(10)       TP10DS
+     CL1                 MOVEL     TXT(11)       TP11DS
+     CL1                 MOVEL     TXT(12)       TP12DS
+     CL1                 MOVEL     TXT(13)       TP13DS
+     CL1                 MOVEL     TXT(14)       TP14DS
+     CL1                 MOVEL     TXT(15)       TP15DS
+     CL1                 MOVEL     TXT(16)       TP16DS
+     CL1                 MOVEL     TXT(17)       TP17DS
+     CL1                 MOVEL     TXT(18)       TP18DS
+     CL1                 MOVEL     TXT(19)       TP19DS
+     CL1                 MOVEL     TXT(20)       TP20DS
+     CL1   TP01AT        ADD       TP02AT        TT1AMT
+     CL1                 ADD       TP03AT        TT1AMT
+     CL1                 ADD       TP04AT        TT1AMT
+     CL1                 ADD       TP05AT        TT1AMT
+     CL1                 ADD       TP06AT        TT1AMT
+     CL1                 ADD       TP07AT        TT1AMT
+     CL1                 ADD       TP08AT        TT1AMT
+     CL1                 ADD       TP09AT        TT1AMT
+     C*1                   ADD  TP10AT    TT1AMT
+     C*1                   ADD  TP11AT    TT1AMT
+     C*1                   ADD  TP12AT    TT1AMT
+     C*
+     CL1                 Z-ADD     TP04AT        T10AMT
+     CL1                 ADD       TP05AT        T10AMT
+     CL1                 ADD       TP06AT        T10AMT
+     CL1                 ADD       TP07AT        T10AMT
+     CL1                 ADD       TP08AT        T10AMT
+     CL1                 ADD       TP09AT        T10AMT
+     C*
+     CL1                 Z-ADD     TP14AT        T11AMT
+     CL1                 ADD       TP15AT        T11AMT
+     CL1                 Z-ADD     TP16AT        T12AMT
+     CL1                 ADD       TP17AT        T12AMT
+     CL1   TP13AT        ADD       TP14AT        TT2AMT
+     CL1                 ADD       TP12AT        TT2AMT
+     CL1                 ADD       TP15AT        TT2AMT
+     CL1                 ADD       TP16AT        TT2AMT
+     CL1                 ADD       TP17AT        TT2AMT
+     CL1   TP18AT        ADD       TP19AT        TT3AMT
+     CL1                 ADD       TP20AT        TT3AMT
+     CL1   TT1AMT        ADD       TT2AMT        TAMT1
+     CL1                 ADD       TT3AMT        TAMT1
+     CL1                 ADD       TP10AT        TAMT1
+     CL1                 ADD       TP11AT        TAMT1
+     CL1                 WRITE     END1
+     CL1                 WRITE     END
+     CL1                 SETOFF                                       44
+     CL1                 END
+     C*
+     C*4         *IN45     IFEQ '1'
+     C*4                   MOVEL*BLANKS   NDIV3@
+     C*4                   MOVEL'* ALL *' NDIV3@
+     C*4                   EXSR RTNPRT
+     C*4         TP01AT    ADD  TP02AT    TT1AMT
+     C*4                   ADD  TP03AT    TT1AMT
+     C*4                   ADD  TP04AT    TT1AMT
+     C*4                   ADD  TP05AT    TT1AMT
+     C*4                   ADD  TP06AT    TT1AMT
+     C*4                   ADD  TP07AT    TT1AMT
+     C*4                   ADD  TP08AT    TT1AMT
+     C*4                   ADD  TP09AT    TT1AMT
+     C*
+     C*4                   Z-ADDTP04AT    T10AMT
+     C*4                   ADD  TP05AT    T10AMT
+     C*4                   ADD  TP06AT    T10AMT
+     C*4                   ADD  TP07AT    T10AMT
+     C*4                   ADD  TP08AT    T10AMT
+     C*4                   ADD  TP09AT    T10AMT
+     C*
+     C*4                   Z-ADDTP14AT    T11AMT
+     C*4                   ADD  TP15AT    T11AMT
+     C*4                   Z-ADDTP16AT    T12AMT
+     C*4                   ADD  TP17AT    T12AMT
+     C*4         TP13AT    ADD  TP14AT    TT2AMT
+     C*4                   ADD  TP12AT    TT2AMT
+     C*4                   ADD  TP15AT    TT2AMT
+     C*4                   ADD  TP16AT    TT2AMT
+     C*4                   ADD  TP17AT    TT2AMT
+     C*4         TP18AT    ADD  TP19AT    TT3AMT
+     C*4         TT1AMT    ADD  TT2AMT    TAMT1
+     C*4                   ADD  TT3AMT    TAMT1
+     C*4                   ADD  TP10AT    TAMT1
+     C*4                   ADD  TP11AT    TAMT1
+     C*4                   WRITEHDR1
+     C*4                   WRITEEND1
+     C*4                   WRITEEND
+     C*4                   EXSR RTNSUM
+     C*4                   SETOF                     45
+     C*4                   END
+     C*
+     C*R                   MOVEL*BLANKS   NDIV3@
+     C*R                   MOVEL'* ALL *' NDIV3@
+     C*R                   EXSR LRPRT
+     C*R         TP01AT    ADD  TP02AT    TT1AMT
+     C*R                   ADD  TP03AT    TT1AMT
+     C*R                   ADD  TP04AT    TT1AMT
+     C*R                   ADD  TP05AT    TT1AMT
+     C*R                   ADD  TP06AT    TT1AMT
+     C*R                   ADD  TP07AT    TT1AMT
+     C*R                   ADD  TP08AT    TT1AMT
+     C*R                   ADD  TP09AT    TT1AMT
+     C*
+     C*R                   Z-ADDTP04AT    T10AMT
+     C*R                   ADD  TP05AT    T10AMT
+     C*R                   ADD  TP06AT    T10AMT
+     C*R                   ADD  TP07AT    T10AMT
+     C*R                   ADD  TP08AT    T10AMT
+     C*R                   ADD  TP09AT    T10AMT
+     C*
+     C*R                   Z-ADDTP14AT    T11AMT
+     C*R                   ADD  TP15AT    T11AMT
+     C*R                   Z-ADDTP16AT    T12AMT
+     C*R                   ADD  TP17AT    T12AMT
+     C*R         TP13AT    ADD  TP14AT    TT2AMT
+     C*1                   ADD  TP12AT    TT2AMT
+     C*R                   ADD  TP15AT    TT2AMT
+     C*R                   ADD  TP16AT    TT2AMT
+     C*R                   ADD  TP17AT    TT2AMT
+     C*R         TP18AT    ADD  TP19AT    TT3AMT
+     C*R         TT1AMT    ADD  TT2AMT    TAMT1
+     C*R                   ADD  TT3AMT    TAMT1
+     C*R                   ADD  TP10AT    TAMT1
+     C*R                   ADD  TP11AT    TAMT1
+     C*R                   WRITEHDR1
+     C*R                   WRITEEND1
+     C*R                   WRITEEND
+     C*************************************************************
+     C* GETCUR : GET CURRENT DATE FROM SYSTEM                     *
+     C*************************************************************
+     C     GETCUR        BEGSR
+     C** SAVE DATE SYSTEM = YYYY/MM/DD (YYYY ๏ฤ๗ย ศ.ำ. ๏ฎ๘ย 25XX)
+     C                   Z-ADD     *DATE         CURSYS
+     C     CURSYY        ADD       543           CURSYY
+     C** SAVE DATE CURENT = YY/MM/DD
+     C                   Z-ADD     CURSDD        CURYDD
+     C                   Z-ADD     CURSDD        CURDDD
+     C                   Z-ADD     CURSMM        CURYMM
+     C                   Z-ADD     CURSMM        CURDMM
+     C                   Z-ADD     CURSYY        SYEAR
+     C                   Z-ADD     SYY2          CURYYY
+     C                   Z-ADD     SYY2          CURDYY
+     C                   ENDSR
+     C*************************************************************
+     C** RTNTRN :                                                 *
+     C*-----------------------------------------------------------*
+     C     RTNTRN        BEGSR
+     C                   MOVEL     *BLANKS       KCMPT1
+     C                   MOVEL     ITYCMP        KCMPT1
+     C                   MOVEL     *BLANKS       KDIVT1
+     C                   MOVEL     ITYDIV        KDIVT1
+     C                   Z-ADD     ITYYAR        KYART1
+     C                   Z-ADD     ITYPRD        KPRDT1
+     C                   Z-ADD     *ZEROS        KEPNT1
+     C                   Z-ADD     ITYEPN        KEPNT1
+     C                   MOVEL     *BLANKS       KOPTT1
+     C                   MOVEL     *BLANKS       KCDET1
+     C     KTRN          SETLL     RPTRN
+     C     RD#TRN        TAG
+     C                   CLEAR                   RPTRN
+     C                   READ      RPTRN                                  70
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNCMP        IFNE      ITYCMP
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNDIV        IFNE      ITYDIV
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNYAR        IFNE      ITYYAR
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNPRD        IFNE      ITYPRD
+     C                   GOTO      EX#TRN
+     C                   ENDIF
+     C     TRNEPN        IFNE      ITYEPN
+     C                   GOTO      RD#TRN
+     C                   ENDIF
+     C     TRNOPT        IFNE      WOPT
+     C                   GOTO      RD#TRN
+     C                   ENDIF
+     C     WOPT          COMP      '+'                                    60
+     C     WOPT          COMP      '-'                                    61
+     C   60              Z-ADD     TRNAMT        ITYAAS
+     C   61              Z-ADD     TRNAMT        ITYSAS
+     C     TRNFIN        COMP      '010'                                  10
+     C     TRNFIN        COMP      '011'                                  11
+     C     TRNFIN        COMP      '012'                                  12
+     C     TRNFIN        COMP      '013'                                  13
+     C     TRNFIN        COMP      '014'                                  14
+     C     TRNFIN        COMP      '015'                                  15
+     C     TRNFIN        COMP      '016'                                  16
+     C     TRNFIN        COMP      '017'                                  17
+     C     TRNFIN        COMP      '018'                                  18
+     C     TRNFIN        COMP      '019'                                  19
+     C     TRNFIN        COMP      '009'                                  46
+     C     TRNFIN        COMP      '020'                                  20
+     C     TRNFIN        COMP      '022'                                  22
+     C     TRNFIN        COMP      '023'                                  23
+     C     TRNFIN        COMP      '024'                                  24
+     C     TRNFIN        COMP      '032'                                  32
+     C     TRNFIN        COMP      '033'                                  33
+     C     TRNFIN        COMP      '008'                                  34
+     C  N34TRNFIN        COMP      '034'                                  34
+     C     TRNFIN        COMP      '036'                                  36
+     C  N36TRNFIN        COMP      '038'                                  36
+     C     TRNFIN        COMP      '040'                                  40
+     C     TRNFIN        COMP      '041'                                  41
+     C*
+     C   10              ADD       ITYAAS        TP12AT
+     C   11              ADD       ITYAAS        TP14AT
+     C   12              ADD       ITYAAS        TP13AT
+     C   13              ADD       ITYAAS        TP15AT
+     C   14              ADD       ITYAAS        TP16AT
+     C   15              ADD       ITYAAS        TP17AT
+     C   16              ADD       ITYAAS        TP11AT
+     C   17              ADD       ITYAAS        TP11AT
+     C   18              ADD       ITYAAS        TP11AT
+     C   19              ADD       ITYAAS        TP11AT
+     C   46              ADD       ITYAAS        TP11AT
+     C   20              ADD       ITYAAS        TP06AT
+     C   22              ADD       ITYAAS        TP04AT
+     C   23              ADD       ITYAAS        TP05AT
+     C   24              ADD       ITYAAS        TP07AT
+     C   32              ADD       ITYAAS        TP10AT
+     C   33              ADD       ITYAAS        TP09AT
+     C   34              ADD       ITYAAS        TP08AT
+     C   36              SUB       ITYSAS        TP20AT
+     C*
+     C   10              ADD       ITYAAS        TP12A#
+     C   11              ADD       ITYAAS        TP14A#
+     C   12              ADD       ITYAAS        TP13A#
+     C   13              ADD       ITYAAS        TP15A#
+     C   14              ADD       ITYAAS        TP16A#
+     C   15              ADD       ITYAAS        TP17A#
+     C   16              ADD       ITYAAS        TP11A#
+     C   17              ADD       ITYAAS        TP11A#
+     C   18              ADD       ITYAAS        TP11A#
+     C   19              ADD       ITYAAS        TP11A#
+     C   46              ADD       ITYAAS        TP11A#
+     C   20              ADD       ITYAAS        TP06A#
+     C   22              ADD       ITYAAS        TP04A#
+     C   23              ADD       ITYAAS        TP05A#
+     C   24              ADD       ITYAAS        TP07A#
+     C   32              ADD       ITYAAS        TP10A#
+     C   33              ADD       ITYAAS        TP09A#
+     C   34              ADD       ITYAAS        TP08A#
+     C   36              SUB       ITYSAS        TP20A#
+     C*
+     C   10              ADD       ITYAAS        TP12A@
+     C   11              ADD       ITYAAS        TP14A@
+     C   12              ADD       ITYAAS        TP13A@
+     C   13              ADD       ITYAAS        TP15A@
+     C   14              ADD       ITYAAS        TP16A@
+     C   15              ADD       ITYAAS        TP17A@
+     C   16              ADD       ITYAAS        TP11A@
+     C   17              ADD       ITYAAS        TP11A@
+     C   18              ADD       ITYAAS        TP11A@
+     C   19              ADD       ITYAAS        TP11A@
+     C   46              ADD       ITYAAS        TP11A@
+     C   20              ADD       ITYAAS        TP06A@
+     C   22              ADD       ITYAAS        TP04A@
+     C   23              ADD       ITYAAS        TP05A@
+     C   24              ADD       ITYAAS        TP07A@
+     C   32              ADD       ITYAAS        TP10A@
+     C   33              ADD       ITYAAS        TP09A@
+     C   34              ADD       ITYAAS        TP08A@
+     C   36              SUB       ITYSAS        TP20A@
+     C*
+     C                   GOTO      RD#TRN
+     C*
+     C     EX#TRN        TAG
+     C**
+     C                   ENDSR
+     C*************************************************************
+     C** RTNSUM :                                                 *
+     C*-----------------------------------------------------------*
+     C     RTNSUM        BEGSR
+     C                   Z-ADD     *ZEROS        ADREC#            3 0
+     C                   Z-ADD     *ZEROS        TAMT1#           13 2
+     C                   Z-ADD     *ZEROS        TP01A#           13 2
+     C                   Z-ADD     *ZEROS        TP02A#           13 2
+     C                   Z-ADD     *ZEROS        TP03A#           13 2
+     C                   Z-ADD     *ZEROS        TP04A#           13 2
+     C                   Z-ADD     *ZEROS        TP05A#           13 2
+     C                   Z-ADD     *ZEROS        TP06A#           13 2
+     C                   Z-ADD     *ZEROS        TP07A#           13 2
+     C                   Z-ADD     *ZEROS        TP08A#           13 2
+     C                   Z-ADD     *ZEROS        TP09A#           13 2
+     C                   Z-ADD     *ZEROS        TP10A#           13 2
+     C                   Z-ADD     *ZEROS        TP11A#           13 2
+     C                   Z-ADD     *ZEROS        TP12A#           13 2
+     C                   Z-ADD     *ZEROS        TP13A#           13 2
+     C                   Z-ADD     *ZEROS        TP14A#           13 2
+     C                   Z-ADD     *ZEROS        TP15A#           13 2
+     C                   Z-ADD     *ZEROS        TP16A#           13 2
+     C                   Z-ADD     *ZEROS        TP17A#           13 2
+     C                   Z-ADD     *ZEROS        TP18A#           13 2
+     C                   Z-ADD     *ZEROS        TP19A#           13 2
+     C                   Z-ADD     *ZEROS        TP20A#           13 2
+     C                   Z-ADD     *ZEROS        TT1AM#           13 2
+     C                   Z-ADD     *ZEROS        TT2AM#           13 2
+     C                   Z-ADD     *ZEROS        TT3AM#           13 2
+     C                   Z-ADD     *ZEROS        TAMT1#           13 2
+     C                   ENDSR
+     C*************************************************************
+     C** RTNSLR :                                                 *
+     C*-----------------------------------------------------------*
+     C     RTNSLR        BEGSR
+     C*
+     C                   Z-ADD     *ZEROS        ADREC@            3 0
+     C                   Z-ADD     *ZEROS        TAMT1@           13 2
+     C                   Z-ADD     *ZEROS        TP01A@           13 2
+     C                   Z-ADD     *ZEROS        TP02A@           13 2
+     C                   Z-ADD     *ZEROS        TP03A@           13 2
+     C                   Z-ADD     *ZEROS        TP04A@           13 2
+     C                   Z-ADD     *ZEROS        TP05A@           13 2
+     C                   Z-ADD     *ZEROS        TP06A@           13 2
+     C                   Z-ADD     *ZEROS        TP07A@           13 2
+     C                   Z-ADD     *ZEROS        TP08A@           13 2
+     C                   Z-ADD     *ZEROS        TP09A@           13 2
+     C                   Z-ADD     *ZEROS        TP10A@           13 2
+     C                   Z-ADD     *ZEROS        TP11A@           13 2
+     C                   Z-ADD     *ZEROS        TP12A@           13 2
+     C                   Z-ADD     *ZEROS        TP13A@           13 2
+     C                   Z-ADD     *ZEROS        TP14A@           13 2
+     C                   Z-ADD     *ZEROS        TP15A@           13 2
+     C                   Z-ADD     *ZEROS        TP16A@           13 2
+     C                   Z-ADD     *ZEROS        TP17A@           13 2
+     C                   Z-ADD     *ZEROS        TP18A@           13 2
+     C                   Z-ADD     *ZEROS        TP19A@           13 2
+     C                   Z-ADD     *ZEROS        TP20A@           13 2
+     C                   Z-ADD     *ZEROS        TT1AM@           13 2
+     C                   Z-ADD     *ZEROS        TT2AM@           13 2
+     C                   Z-ADD     *ZEROS        TT3AM@           13 2
+     C                   Z-ADD     *ZEROS        TAMT1@           13 2
+     C                   ENDSR
+     C*************************************************************
+     C** RTNPRT :                                                 *
+     C*-----------------------------------------------------------*
+     C     RTNPRT        BEGSR
+     C                   Z-ADD     ADREC#        ADREC
+     C                   Z-ADD     TAMT1#        TAMT1
+     C                   Z-ADD     TP01A#        TP01AT
+     C                   Z-ADD     TP02A#        TP02AT
+     C                   Z-ADD     TP03A#        TP03AT
+     C                   Z-ADD     TP04A#        TP04AT
+     C                   Z-ADD     TP05A#        TP05AT
+     C                   Z-ADD     TP06A#        TP06AT
+     C                   Z-ADD     TP07A#        TP07AT
+     C                   Z-ADD     TP08A#        TP08AT
+     C                   Z-ADD     TP09A#        TP09AT
+     C                   Z-ADD     TP10A#        TP10AT
+     C                   Z-ADD     TP11A#        TP11AT
+     C                   Z-ADD     TP12A#        TP12AT
+     C                   Z-ADD     TP13A#        TP13AT
+     C                   Z-ADD     TP14A#        TP14AT
+     C                   Z-ADD     TP15A#        TP15AT
+     C                   Z-ADD     TP16A#        TP16AT
+     C                   Z-ADD     TP17A#        TP17AT
+     C                   Z-ADD     TP18A#        TP18AT
+     C                   Z-ADD     TP19A#        TP19AT
+     C                   Z-ADD     TP20A#        TP20AT
+     C                   Z-ADD     TT1AM#        TT1AMT
+     C                   Z-ADD     TT2AM#        TT2AMT
+     C                   Z-ADD     TT3AM#        TT3AMT
+     C                   ENDSR
+     C*************************************************************
+     C** LRPRT  :                                                 *
+     C*-----------------------------------------------------------*
+     C     LRPRT         BEGSR
+     C                   Z-ADD     ADREC@        ADREC
+     C                   Z-ADD     TAMT1@        TAMT1
+     C                   Z-ADD     TP01A@        TP01AT
+     C                   Z-ADD     TP02A@        TP02AT
+     C                   Z-ADD     TP03A@        TP03AT
+     C                   Z-ADD     TP04A@        TP04AT
+     C                   Z-ADD     TP05A@        TP05AT
+     C                   Z-ADD     TP06A@        TP06AT
+     C                   Z-ADD     TP07A@        TP07AT
+     C                   Z-ADD     TP08A@        TP08AT
+     C                   Z-ADD     TP09A@        TP09AT
+     C                   Z-ADD     TP10A@        TP10AT
+     C                   Z-ADD     TP11A@        TP11AT
+     C                   Z-ADD     TP12A@        TP12AT
+     C                   Z-ADD     TP13A@        TP13AT
+     C                   Z-ADD     TP14A@        TP14AT
+     C                   Z-ADD     TP15A@        TP15AT
+     C                   Z-ADD     TP16A@        TP16AT
+     C                   Z-ADD     TP17A@        TP17AT
+     C                   Z-ADD     TP18A@        TP18AT
+     C                   Z-ADD     TP19A@        TP19AT
+     C                   Z-ADD     TP20A@        TP20AT
+     C                   Z-ADD     TT1AM@        TT1AMT
+     C                   Z-ADD     TT2AM@        TT2AMT
+     C                   Z-ADD     TT3AM@        TT3AMT
+     C                   ENDSR
+     C*************************************************************
+     C*       E N D   O F   P R O G R A M   (RPG - AS/400)        *
+     C*************************************************************
+** TXT    (ARRAY NO.OF TEXT)
+๏ฉ็ย๏ปู๋ย
+ฅ๘ๅ๐ฮฉฮๅฬาไย
+๏ฉ็ยผๆ๐ืย๘ฉ
+ฅ๘ๅย๙ๆหไย
+ฅ๘ๅ๏ฎ๘ๅร๙ๅย
+ฅ๘ๅา็ฎๅฎ้ศ
+ฅ๘ๅ๑ภฮำไศภ�
+ฅ๘ๅ๏ร้๙ฬ๏ะ้๙ฬฉ
+ฮๅฬ๓ป๙ู๋๘ย๖
+๏ฉ็ย๑รยไึ
+ฅ๘ๅะ๘าฉ๏าะๅ
+ฅ๘ๅผูร๐ภยกๅฮฃๅฬ
+ม์ฮกๅฮรไฑฎ้
+รฮ็ืๅฮฉๅยฃๅฬ
+ึ็ย๏ฎ๋๘ู
+ำํยฬ�/ูใ๓ืะ๘
+ศ๘ยกไยึย็ห
+สๅี้
+ฤฮใกไยึไฉฅห
+ฮๅฬซ๘ๅฬู๋๘ย๖

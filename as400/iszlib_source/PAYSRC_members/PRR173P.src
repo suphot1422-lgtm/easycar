@@ -1,0 +1,80 @@
+     A*  LINE PER PAGE 88, SIZE 198(15), LINE PER INCH 8, EOP 80
+A                                           REF(PAYREF)
+A               R HDG1O                     SKIPB(1)
+A                                          1'PAYROLL'
+A                                         14'- PRR172'
+A                                        177'Page'
+A                                        195PAGNBR EDTCDE(Z)
+A               R HDG2O                     SPACEB(1)
+A                                          1'CMP.'
+A                 CMP#           2A        7
+A                 NCMP3         40A       11
+A                                         85'ฮๅฬฉๅยกๅฮรไยภ๊กฤฮใาไผ็ศยไกฉๅยผๅห-
+A                                           ๐ลยก'
+A                                        177'Process Date'
+A                                        191DATE EDTCDE(Y)
+A               R HDG3O                     SPACEB(1)
+A                                          1'ึๅฃๅ'
+A                 DIV#           1A        8
+A                 NDIV3         40A       11
+A                                        177'Time'
+A                                        191TIME
+A               R HDG4O                     SPACEB(1)
+A                                          1'EMPLOYEE'
+A                                         68'COUPLE'
+A                                         75'TAX'
+A                                         79'<--- CHILD --->'
+A                                         95'<- HIRE ->'
+A                                        112'EMP'
+A                                        121'<-RESIGN->'
+A                                        137'<- PAY->'
+A                                        147'<------------   BANK   +
+A                                           ------------>WHO PAY'
+A               R HDG5O                     SPACEB(1)
+A                                          3'NO.'
+A                                         14'NAME/ADDRESS1-2'
+A                                         61'SEX STS WORK  SEP TOT STEP SCHOOL'
+A                                         95'TYPE  DATE  P.S TYPE O/F  TYPE'
+A                                        127'DATE  CAL T/M WITH'
+A                                        147'CODE'
+A                                        161'NAME'
+A                                        177'NO.'
+A                                        185'TAX'
+A                                        190'SHIFT GRP'
+A               R HDG6O                     SPACEB(1)
+A                                          1'--------------------'
+A                                         21'--------------------'
+A                                         41'--------------------'
+A                                         61'--------------------'
+A                                         81'--------------------'
+A                                        101'--------------------'
+A                                        121'--------------------'
+A                                        141'--------------------'
+A                                        161'--------------------'
+A                                        181'------------------'
+A               R ORG                       SPACEB(1)
+A                                          1'Organization Code'
+A                 ORGCD$        11A       20
+A                 ORG3O         40A       33
+A*                                          SPACEA(1)
+A               R DTL1O                     SPACEB(1)
+A                 MASEPN    R              1
+A                 TNM3O         50A        8
+A                 MASSEX    R             62
+A                 MASSSM    R             66
+A                 MASCPW    R             71
+A                 MASSPT    R             76
+A                 TTCHD          2  0     80
+A                 MASENC    R             85
+A                 MASECH    R             90
+A                 MASBKC    R             95
+A                 BNK3          20A       99
+A                 MASBKN    R            121
+A                 ECICDC         3A      132
+A                 ECICDN        15A      136
+A                 ECIISD         6  0    152EDTWRD('  /  /  ')
+A                 ECIEPD         6  0    162EDTWRD('  /  /  ')
+A               R DTL2O                     SPACEB(1)
+A                 ADR3O        100A        8
+A               R TOT1O                     SPACEB(2)
+A                                          1'*** END OF REPORT'

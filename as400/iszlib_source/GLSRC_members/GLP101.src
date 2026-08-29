@@ -1,0 +1,56 @@
+     H DFTNAME(GLP101)
+     FGSKTDD    UP   E           K DISK
+     D**
+     D**
+     D                UDS
+     D  IDMY                   1      6
+     D*
+     D                 DS
+     D  DMYI                   1      6  0
+     D  IDD                    1      2  0
+     D  IMM                    3      4  0
+     D  IYY                    5      6  0
+     D                 DS
+     D  TDD                    1    341  2
+     D                                     DIM(31)
+     D  A01TDD                 1     11  2
+     D  A02TDD                12     22  2
+     D  A03TDD                23     33  2
+     D  A04TDD                34     44  2
+     D  A05TDD                45     55  2
+     D  A06TDD                56     66  2
+     D  A07TDD                67     77  2
+     D  A08TDD                78     88  2
+     D  A09TDD                89     99  2
+     D  A10TDD               100    110  2
+     D  A11TDD               111    121  2
+     D  A12TDD               122    132  2
+     D  A13TDD               133    143  2
+     D  A14TDD               144    154  2
+     D  A15TDD               155    165  2
+     D  A16TDD               166    176  2
+     D  A17TDD               177    187  2
+     D  A18TDD               188    198  2
+     D  A19TDD               199    209  2
+     D  A20TDD               210    220  2
+     D  A21TDD               221    231  2
+     D  A22TDD               232    242  2
+     D  A23TDD               243    253  2
+     D  A24TDD               254    264  2
+     D  A25TDD               265    275  2
+     D  A26TDD               276    286  2
+     D  A27TDD               287    297  2
+     D  A28TDD               298    308  2
+     D  A29TDD               309    319  2
+     D  A30TDD               320    330  2
+     D  A31TDD               331    341  2
+     C************
+     C* MAIN PRG *         MAIN PROGRAM
+     C************
+     C                   MOVE      IDMY          DMYI
+     C                   Z-ADD     IDD           I                 2 0
+     C     IYY           IFEQ      YARTDD
+     C     IMM           ANDEQ     MONTDD
+     C                   Z-ADD     *ZEROS        TDD(I)
+     C                   UPDATE    RTDD
+     C                   END

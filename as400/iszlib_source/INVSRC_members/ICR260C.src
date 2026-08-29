@@ -1,0 +1,300 @@
+  ICR260C:  PGM       PARM(&STS  &OBJNAME)
+         DCLF         FILE(ICR260S)
+         DCL          VAR(&TRUE)    TYPE(*LGL)  VALUE('1')
+         DCL          VAR(&STS)     TYPE(*CHAR) LEN(1)
+         DCL          VAR(&OBJNAME) TYPE(*CHAR) LEN(10)
+         CHGVAR       VAR(&USR@)    VALUE('            ')
+         CHGVAR       VAR(&REPORT)  VALUE('1')
+         CHGVAR       VAR(&SELECT)  VALUE('2')
+         CHGVAR       VAR(&LOT#)    VALUE('N')
+         CHGVAR       VAR(&CMP#)    VALUE('  ')
+         CHGVAR       VAR(&ITC#)    VALUE('                    ')
+         CHGVAR       VAR(&SRL#)    VALUE('                    ')
+         CHGVAR       VAR(&WHS#)    VALUE('   ')
+         CHGVAR       VAR(&WH1#)    VALUE('   ')
+  BEGIN: CHKOBJ       OBJ(ICR260)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR260   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+         CHKOBJ       OBJ(ICR261)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR261   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+         CHKOBJ       OBJ(ICR262)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR262   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+         CHKOBJ       OBJ(ICR213)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR213   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+         CHKOBJ       OBJ(ICR214)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR214   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+         CHKOBJ       OBJ(ICR215)   OBJTYPE(*PGM)
+         MONMSG       MSGID(CPF9801) +
+                      EXEC(DO)
+                      CHGVAR    VAR(&OBJNAME) VALUE('ICR215   ')
+                      CHGVAR    VAR(&STS) VALUE('1')
+                      GOTO      EXIT
+                      ENDDO
+ PROCESS:
+             RTVJOBA  USER(&USR@)
+             CHGVAR   VAR(&USR@)   VALUE('<' *CAT &USR@ *TCAT '>')
+                      SNDRCVF   RCDFMT(ICR26001)
+                      CHGDTAARA DTAARA(*LDA (1 2))   VALUE(&CMP#)
+                      CHGDTAARA DTAARA(*LDA (12 15)) VALUE(&MMYY#)
+                      CHGDTAARA DTAARA(*LDA (16 18)) VALUE(&WHS#)
+                      CHGDTAARA DTAARA(*LDA (19 21)) VALUE(&WH1#)
+                      CHGDTAARA DTAARA(*LDA (22 41)) VALUE(&ITC#)
+                      CHGDTAARA DTAARA(*LDA (42 61)) VALUE(&SRL#)
+         IF           (&IN03 *EQ &TRUE)  GOTO EXIT
+         IF           COND(&REPORT = '1') THEN(DO)
+                      CHGJOB SWS(10000000)
+         ENDDO
+         IF           COND(&REPORT = '2') THEN(DO)
+                      CHGJOB SWS(01000000)
+         ENDDO
+         IF           COND(&REPORT = '3') THEN(DO)
+                      CHGJOB SWS(11000000)
+         ENDDO
+                      CHGVAR    VAR(&STS) VALUE('0')
+         IF           COND(&LOT# = 'N') THEN(DO)
+            IF        ((&SELECT = '1') *OR (&SELECT = ' ')) THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM653)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM653)) OPTION(*INP) +
+                      QRYSLT('CMPIM1 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM1 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR260
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM653)
+                      DLTOVR  FILE(BIKIM653)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM653)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM653)) OPTION(*INP) QRYSLT('CMPIM6 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    ICR260
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM653)
+                      DLTOVR  FILE(BIKIM653)
+                  ENDDO
+               ENDDO
+            ENDDO
+            /*                                                        */
+            IF        ((&SELECT = '2') *OR (&SELECT = ' ')) THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM654)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM654)) OPTION(*INP) +
+                      QRYSLT('CMPIM6 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM6 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL      ICR261
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKIM654)
+                      DLTOVR  FILE(BIKIM654)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM654)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM654)) OPTION(*INP) QRYSLT('CMPIM6 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL      ICR261
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKIM654)
+                      DLTOVR  FILE(BIKIM654)
+                  ENDDO
+               ENDDO
+            ENDDO
+     /*                                                              */
+            IF        ((&SELECT = '3') *OR (&SELECT = ' ')) THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM655)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM655)) OPTION(*INP) +
+                      QRYSLT('CMPIM6 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM6 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR262
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM655)
+                      DLTOVR  FILE(BIKIM655)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF  FILE(BIKIM655)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM655)) OPTION(*INP) QRYSLT('CMPIM6 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    ICR262
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM655)
+                      DLTOVR  FILE(BIKIM655)
+                  ENDDO
+               ENDDO
+            ENDDO
+         ENDDO
+      /*                                        */
+         IF           COND(&LOT# = 'Y') THEN(DO)
+            IF        (&SELECT = ' ') THEN(DO)
+               IF     COND(&CMP# *NE ' ')  THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM352)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM352)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR213
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM352)
+                      DLTOVR  FILE(BIKIM352)
+                 /*                                  */
+                      OVRDBF    FILE(BIKIM354)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM354)) OPTION(*INP) +
+                      QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR214
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM354)
+                      DLTOVR  FILE(BIKIM354)
+                 /*                                  */
+                      OVRDBF    FILE(BIKIM355)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM355)) OPTION(*INP) +
+                      QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR215
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM355)
+                      DLTOVR  FILE(BIKIM355)
+                  ENDDO
+                  /*                          */
+                  IF  COND(&ITC# *EQ '                    ')  THEN(DO)
+                      OVRDBF    FILE(BIKIM352)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM352)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    ICR213
+                      CLOF    OPNID(BIKIM352)
+                      DLTOVR  FILE(BIKIM352)
+                  /*                          */
+                      OVRDBF    FILE(BIKIM354)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM354)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"')
+                      CALL    ICR214
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM354)
+                      DLTOVR  FILE(BIKIM354)
+                  /*                          */
+                      OVRDBF    FILE(BIKIM355)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM355)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    ICR215
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM355)
+                      DLTOVR  FILE(BIKIM355)
+                  ENDDO
+               ENDDO
+            ENDDO
+     /*                                                              */
+            IF        (&SELECT = '1') THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM352)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM352)) OPTION(*INP) QRYSLT('CMPIM3 +
+                        *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                        ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                        KEYFLD(*FILE)
+                      CALL    ICR213
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM352)
+                      DLTOVR  FILE(BIKIM352)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM352)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM352)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL    ICR213
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM352)
+                      DLTOVR  FILE(BIKIM352)
+                  ENDDO
+               ENDDO
+            ENDDO
+            /*                                                        */
+            IF        (&SELECT = '2') THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                   ') THEN(DO)
+                      OVRDBF    FILE(BIKIM354)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM354)) OPTION(*INP) +
+                      QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL      ICR214
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKIM354)
+                      DLTOVR    FILE(BIKIM354)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM354)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM354)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL      ICR214
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKIM354)
+                      DLTOVR    FILE(BIKIM354)
+                  ENDDO
+               ENDDO
+            ENDDO
+     /*                                                              */
+            IF        (&SELECT = '3') THEN(DO)
+               IF     COND(&CMP# *NE ' ') THEN(DO)
+                  IF  COND(&ITC# *NE '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM355)  SHARE(*YES)
+                      OPNQRYF FILE((BIKIM355)) OPTION(*INP) +
+                      QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"' || ' *AND +
+                      ITNIM3 *EQ ' || '"' || &ITC# || '"') +
+                      KEYFLD(*FILE)
+                      CALL    ICR215
+                      MONMSG  MSGID(CPF0000)
+                      CLOF    OPNID(BIKIM355)
+                      DLTOVR  FILE(BIKIM355)
+                  ENDDO
+                  IF  COND(&ITC# *EQ '                    ') THEN(DO)
+                      OVRDBF    FILE(BIKIM355)  SHARE(*YES)
+                      OPNQRYF   FILE((BIKIM355)) OPTION(*INP) QRYSLT('CMPIM3 +
+                      *EQ ' || '"' || &CMP# || '"') KEYFLD(*FILE)
+                      CALL      ICR215
+                      MONMSG    MSGID(CPF0000)
+                      CLOF      OPNID(BIKIM355)
+                      DLTOVR    FILE(BIKIM355)
+                  ENDDO
+               ENDDO
+            ENDDO
+         ENDDO
+     /*                                                              */
+  EXIT:  ENDPGM
