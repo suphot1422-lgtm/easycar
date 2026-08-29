@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -58,10 +58,17 @@ export default function PurchasingPage() {
 
 function PurchasingContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("orders")
   const [searchQuery, setSearchQuery] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedPO, setSelectedPO] = useState<PurchaseOrderItem | null>(null)
 
   // Data states

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -57,11 +57,18 @@ export default function InventoryPage() {
 
 function InventoryContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("items")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [warehouseFilter, setWarehouseFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedStock, setSelectedStock] = useState<PhysicalStockItem | null>(null)
 
   // Data states

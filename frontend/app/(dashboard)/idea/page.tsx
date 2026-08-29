@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -57,11 +57,18 @@ export default function IdeaPage() {
 
 function IdeaContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("subcontractors")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [serviceTypeFilter, setServiceTypeFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [subcontractors, setSubcontractors] = useState<SubcontractorLinkItem[]>([])
   const [totalLinks, setTotalLinks] = useState<number>(0)
   const [jobsData, setJobsData] = useState<IdeaJobsResponse | null>(null)

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -60,11 +60,18 @@ export default function ServicePage() {
 
 function ServiceContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("jobs")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [statusFilter, setStatusFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedJob, setSelectedJob] = useState<ServiceJobItem | null>(null)
 
   // Data states

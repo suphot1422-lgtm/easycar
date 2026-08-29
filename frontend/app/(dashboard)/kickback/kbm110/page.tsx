@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -57,11 +57,18 @@ export default function KickBackPage() {
 
 function KickBackContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("records")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [approvedFilter, setApprovedFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedSeqNo, setSelectedSeqNo] = useState<number | null>(null)
   const [selectedRecord, setSelectedRecord] = useState<KickBackItem | null>(null)
 

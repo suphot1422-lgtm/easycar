@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -59,11 +59,18 @@ export default function PayrollPage() {
 
 function PayrollContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("employees")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [deptFilter, setDeptFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedEmp, setSelectedEmp] = useState<EmployeeItem | null>(null)
 
   // Data states

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -55,6 +55,7 @@ export default function GLPage() {
 
 function GLContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("accounts")
@@ -62,6 +63,12 @@ function GLContent() {
   const [journalDetails, setJournalDetails] = useState<any | null>(null)
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [selectedPeriod, setSelectedPeriod] = useState<number>(1)
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
 
   // Data states
   const [accounts, setAccounts] = useState<GLAccountItem[]>([])

@@ -160,9 +160,17 @@ function Apq110Content() {
     fetchVendorsList()
   }, [fetchVendorsList])
 
+  // Sync with searchParams ?tab=...
+  useEffect(() => {
+    const tabParam = searchParams.get("tab")
+    if (tabParam) {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
+
   // Trigger data load when vendor or tab changes
   useEffect(() => {
-    if (selectedVendorCode) {
+    if (selectedVendorCode || activeTab === "cheques" || activeTab === "vendors") {
       fetchVendorDetails(selectedVendorCode, activeTab)
     }
   }, [selectedVendorCode, activeTab, fetchVendorDetails])

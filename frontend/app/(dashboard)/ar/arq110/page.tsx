@@ -149,9 +149,17 @@ function Arq110Content() {
     fetchCustomersList()
   }, [fetchCustomersList])
 
+  // Sync with searchParams ?tab=...
+  useEffect(() => {
+    const tabParam = searchParams.get("tab")
+    if (tabParam) {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
+
   // Trigger data load when customer or tab changes
   useEffect(() => {
-    if (selectedCustomerCode) {
+    if (selectedCustomerCode || activeTab === "cheques" || activeTab === "customers") {
       fetchCustomerDetails(selectedCustomerCode, activeTab)
     }
   }, [selectedCustomerCode, activeTab, fetchCustomerDetails])

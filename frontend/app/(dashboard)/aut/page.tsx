@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -63,11 +63,18 @@ export default function AutPage() {
 
 function AutContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("users")
   const [selectedUserId, setSelectedUserId] = useState<string>("")
   const [searchQuery, setSearchQuery] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
 
   // Data states
   const [users, setUsers] = useState<AutUserSummary[]>([])

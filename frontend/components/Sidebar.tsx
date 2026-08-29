@@ -48,10 +48,25 @@ export function Sidebar() {
     if (!href) return false
     const [hPath, hQuery] = href.split("?")
     if (pathname !== hPath) return false
+    
     if (!hQuery) {
       return Array.from(searchParams.keys()).length === 0
     }
+    
     const hParams = new URLSearchParams(hQuery)
+    const currentTab = searchParams.get("tab")
+    const linkTab = hParams.get("tab")
+    
+    // If no tab in URL, highlight the default/first tab
+    if (!currentTab && linkTab) {
+      const defaultTabs = [
+        "vendors", "customers", "users", "orders", "summary", "accounts", 
+        "subcontractors", "items", "records", "audit", "employees", 
+        "promotions", "analysis", "plates", "registrations", "jobs", "customer"
+      ]
+      return defaultTabs.includes(linkTab)
+    }
+
     for (const [key, val] of hParams.entries()) {
       if (searchParams.get(key) !== val) return false
     }
@@ -109,9 +124,10 @@ export function Sidebar() {
       href: "/ap/apq110",
       icon: <Users className="h-4 w-4 text-indigo-500" />,
       children: [
-        { label: "สอบถามข้อมูลระบบเจ้าหนี้",                           href: "/ap/apq110", badge: "APQ110" },
-        { label: "สรุปยอดหนี้สินและการครบกำหนด",                       href: "/ap/apq110", badge: "APR110" },
-        { label: "รายงานเช็คครบกำหนดจ่าย",                             href: "/ap/apq110", badge: "APR120" },
+        { label: "สอบถามข้อมูลระบบเจ้าหนี้",                           href: "/ap/apq110?tab=vendors",     badge: "APQ110" },
+        { label: "สรุปยอดหนี้สินและการครบกำหนด",                       href: "/ap/apq110?tab=outstanding", badge: "APR110" },
+        { label: "รายงานเช็คครบกำหนดจ่าย",                             href: "/ap/apq110?tab=cheques",     badge: "APR120" },
+        { label: "วิเคราะห์อายุเจ้าหนี้คงค้าง",                        href: "/ap/apq110?tab=aging",       badge: "APR130" },
       ],
     },
 
@@ -124,9 +140,10 @@ export function Sidebar() {
       href: "/ar/arq110",
       icon: <UserCheck className="h-4 w-4 text-purple-500" />,
       children: [
-        { label: "สอบถามข้อมูลระบบลูกหนี้",                            href: "/ar/arq110", badge: "ARQ110" },
-        { label: "สรุปยอดหนี้และการทวงถาม",                            href: "/ar/arq110", badge: "ARR110" },
-        { label: "ทะเบียนเช็ครับครบกำหนด",                             href: "/ar/arq110", badge: "ARR120" },
+        { label: "สอบถามข้อมูลระบบลูกหนี้",                            href: "/ar/arq110?tab=customers",   badge: "ARQ110" },
+        { label: "สรุปยอดหนี้และการทวงถาม",                            href: "/ar/arq110?tab=outstanding", badge: "ARR110" },
+        { label: "ทะเบียนเช็ครับครบกำหนด",                             href: "/ar/arq110?tab=cheques",     badge: "ARR120" },
+        { label: "วิเคราะห์อายุลูกหนี้คงค้าง",                         href: "/ar/arq110?tab=aging",       badge: "ARR130" },
       ],
     },
 
@@ -139,9 +156,9 @@ export function Sidebar() {
       href: "/aut",
       icon: <UserCog className="h-4 w-4 text-slate-600" />,
       children: [
-        { label: "บันทึกข้อมูลรหัสผู้ใช้งาน",                          href: "/aut", badge: "AUT010" },
-        { label: "กำหนดสิทธิ์ระดับโปรแกรม",                            href: "/aut", badge: "AUT020" },
-        { label: "คัดลอกสิทธิ์ระหว่างผู้ใช้",                         href: "/aut", badge: "AUT060" },
+        { label: "บันทึกข้อมูลรหัสผู้ใช้งาน",                          href: "/aut?tab=users",       badge: "AUT010" },
+        { label: "กำหนดสิทธิ์ระดับโปรแกรม",                            href: "/aut?tab=permissions", badge: "AUT020" },
+        { label: "ระดับความปลอดภัยผู้ใช้",                             href: "/aut?tab=levels",      badge: "AUT060" },
       ],
     },
 
@@ -154,9 +171,10 @@ export function Sidebar() {
       href: "/car-sales/crm110",
       icon: <Car className="h-4 w-4 text-red-500" />,
       children: [
-        { label: "บันทึก/แก้ไข ใบขอซื้อรถยนต์",                        href: "/car-sales/crm110", badge: "CRM110" },
-        { label: "บันทึกการรับเงินมัดจำ",                              href: "/car-sales/crm110", badge: "CRM120" },
-        { label: "ตรวจนับสต็อกรถยนต์และอุปกรณ์",                       href: "/car-sales/crm110", badge: "CRM210" },
+        { label: "บันทึก/แก้ไข ใบขอซื้อรถยนต์",                        href: "/car-sales/crm110?tab=orders",     badge: "CRM110" },
+        { label: "บันทึกการรับเงินมัดจำ",                              href: "/car-sales/crm110?tab=deposits",   badge: "CRM120" },
+        { label: "ตรวจนับสต็อกรถยนต์และอุปกรณ์",                       href: "/car-sales/crm110?tab=inventory",  badge: "CRM210" },
+        { label: "คำนวณค่างวดและไฟแนนซ์",                              href: "/car-sales/crm110?tab=calculator", badge: "CRM310" },
       ],
     },
 
@@ -169,9 +187,9 @@ export function Sidebar() {
       href: "/billing/arm110",
       icon: <ShoppingBag className="h-4 w-4 text-orange-500" />,
       children: [
-        { label: "ใบคำสั่งซื้อจากลูกค้า",                              href: "/billing/arm110", badge: "ARM110" },
-        { label: "เปิดใบส่งสินค้า/ใบกำกับภาษี",                        href: "/billing/arm110", badge: "ARM130" },
-        { label: "ตรวจสอบและพิมพ์ใบวางบิล",                            href: "/billing/arm110", badge: "BLR210" },
+        { label: "ใบคำสั่งซื้อจากลูกค้า",                              href: "/billing/arm110?tab=orders",     badge: "ARM110" },
+        { label: "เปิดใบส่งสินค้า/ใบกำกับภาษี",                        href: "/billing/arm110?tab=invoices",   badge: "ARM130" },
+        { label: "ตรวจสอบและพิมพ์ใบวางบิล",                            href: "/billing/arm110?tab=statements", badge: "BLR210" },
       ],
     },
 
@@ -184,9 +202,10 @@ export function Sidebar() {
       href: "/daily",
       icon: <CalendarCheck className="h-4 w-4 text-amber-500" />,
       children: [
-        { label: "สรุปภาพรวมประจำวัน",                                 href: "/daily", badge: "DAY010" },
-        { label: "ตรวจสอบยอดขายรายวัน",                               href: "/daily", badge: "BIL120" },
-        { label: "ประมวลผลปิดสิ้นวัน (EOD)",                          href: "/daily", badge: "EOD100" },
+        { label: "สรุปภาพรวมประจำวัน",                                 href: "/daily?tab=summary",  badge: "DAY010" },
+        { label: "ตรวจสอบยอดขายรายวัน",                               href: "/daily?tab=sales",    badge: "BIL120" },
+        { label: "ตรวจสอบการชำระเงิน",                                 href: "/daily?tab=payments", badge: "APR120" },
+        { label: "ประมวลผลปิดสิ้นวัน (EOD)",                          href: "/daily?tab=eod",      badge: "EOD100" },
       ],
     },
 
@@ -199,9 +218,9 @@ export function Sidebar() {
       href: "/gl/glm110",
       icon: <BookOpen className="h-4 w-4 text-blue-600" />,
       children: [
-        { label: "บันทึกและตรวจสอบผังบัญชี",                           href: "/gl/glm110", badge: "GLM110" },
-        { label: "บันทึกสมุดรายวันทั่วไป",                            href: "/gl/glm110", badge: "GLM130" },
-        { label: "รายงานงบทดลองตามงวด",                                href: "/gl/glm110", badge: "GLR110" },
+        { label: "บันทึกและตรวจสอบผังบัญชี",                           href: "/gl/glm110?tab=accounts",      badge: "GLM110" },
+        { label: "บันทึกสมุดรายวันทั่วไป",                            href: "/gl/glm110?tab=journals",      badge: "GLM130" },
+        { label: "รายงานงบทดลองตามงวด",                                href: "/gl/glm110?tab=trial_balance", badge: "GLR110" },
       ],
     },
 
@@ -214,8 +233,8 @@ export function Sidebar() {
       href: "/idea",
       icon: <Wrench className="h-4 w-4 text-pink-500" />,
       children: [
-        { label: "เชื่อมโยงผู้รับเหมาช่วง",                            href: "/idea", badge: "IDM110" },
-        { label: "กระจายงานและเบิกจ่ายอะไหล่",                         href: "/idea", badge: "IDP110" },
+        { label: "เชื่อมโยงผู้รับเหมาช่วง",                            href: "/idea?tab=subcontractors", badge: "IDM110" },
+        { label: "กระจายงานและเบิกจ่ายอะไหล่",                         href: "/idea?tab=jobs",           badge: "IDP110" },
       ],
     },
 
@@ -228,8 +247,9 @@ export function Sidebar() {
       href: "/inventory/icm110",
       icon: <Package className="h-4 w-4 text-amber-600" />,
       children: [
-        { label: "แฟ้มข้อมูลสินค้าและอะไหล่",                          href: "/inventory/icm110", badge: "ICM110" },
-        { label: "ตรวจสอบสต็อกคงเหลือ & โอนย้าย",                      href: "/inventory/icm110", badge: "ICM120" },
+        { label: "แฟ้มข้อมูลสินค้าและอะไหล่",                          href: "/inventory/icm110?tab=items",     badge: "ICM110" },
+        { label: "ตรวจสอบสต็อกคงเหลือ & โอนย้าย",                      href: "/inventory/icm110?tab=stock",     badge: "ICM120" },
+        { label: "รายงานประเมินมูลค่าสต็อก",                          href: "/inventory/icm110?tab=valuation", badge: "ICR110" },
       ],
     },
 
@@ -242,8 +262,9 @@ export function Sidebar() {
       href: "/kickback/kbm110",
       icon: <Banknote className="h-4 w-4 text-emerald-600" />,
       children: [
-        { label: "รายการเงินคืนและส่วนลดการค้า",                       href: "/kickback/kbm110", badge: "KBM110" },
-        { label: "อนุมัติการจ่ายเงินคืน",                              href: "/kickback/kbm110", badge: "KBM210" },
+        { label: "รายการเงินคืนและส่วนลดการค้า",                       href: "/kickback/kbm110?tab=records", badge: "KBM110" },
+        { label: "บันทึกตั้งเบิกเงินคืนใหม่",                          href: "/kickback/kbm110?tab=new",     badge: "KBM120" },
+        { label: "สรุปยอดเงินคืนรออนุมัติ",                           href: "/kickback/kbm110?tab=summary", badge: "KBR110" },
       ],
     },
 
@@ -256,8 +277,9 @@ export function Sidebar() {
       href: "/monthly/icm200",
       icon: <CalendarCheck className="h-4 w-4 text-indigo-600" />,
       children: [
-        { label: "ตรวจนับสต็อกประจำงวด",                              href: "/monthly/icm200", badge: "ICM200" },
-        { label: "ประมวลผลปิดงวดบัญชี (EOM)",                          href: "/monthly/icm200", badge: "ICP120" },
+        { label: "ตรวจนับสต็อกประจำงวด",                              href: "/monthly/icm200?tab=audit", badge: "ICM200" },
+        { label: "ประมวลผลปิดงวดบัญชี (EOM)",                          href: "/monthly/icm200?tab=eom",   badge: "ICP120" },
+        { label: "ตรวจสอบกระทบยอดบัญชีคลัง",                          href: "/monthly/icm200?tab=recon", badge: "ICR310" },
       ],
     },
 
@@ -270,8 +292,9 @@ export function Sidebar() {
       href: "/payroll/prm110",
       icon: <Wallet className="h-4 w-4 text-blue-500" />,
       children: [
-        { label: "ทะเบียนประวัติพนักงานและเงินเดือน",                   href: "/payroll/prm110", badge: "PRM110" },
-        { label: "ตารางคำนวณและลดหย่อนภาษี",                          href: "/payroll/prm110", badge: "PAYTAB" },
+        { label: "ทะเบียนประวัติพนักงานและเงินเดือน",                   href: "/payroll/prm110?tab=employees", badge: "PRM110" },
+        { label: "คำนวณเงินเดือนและภาษีหักจ่าย",                       href: "/payroll/prm110?tab=calc",      badge: "PRC201" },
+        { label: "ตารางคำนวณและลดหย่อนภาษี",                          href: "/payroll/prm110?tab=tables",    badge: "PAYTAB" },
       ],
     },
 
@@ -284,8 +307,9 @@ export function Sidebar() {
       href: "/promotions/pmm110",
       icon: <Sparkles className="h-4 w-4 text-purple-600" />,
       children: [
-        { label: "แคมเปญส่งเสริมการขาย",                             href: "/promotions/pmm110", badge: "PMM110" },
-        { label: "คำขอรับชำระเงินและตัดใบเสร็จ",                      href: "/promotions/pmm110", badge: "PMM120" },
+        { label: "แคมเปญส่งเสริมการขาย",                             href: "/promotions/pmm110?tab=promotions", badge: "PMM110" },
+        { label: "คำขอรับชำระเงินและตัดใบเสร็จ",                      href: "/promotions/pmm110?tab=requests",   badge: "PMM120" },
+        { label: "ประวัติการรับชำระเงิน",                             href: "/promotions/pmm110?tab=receipts",   badge: "PMR110" },
       ],
     },
 
@@ -298,9 +322,9 @@ export function Sidebar() {
       href: "/purchasing/pur210",
       icon: <ShoppingCart className="h-4 w-4 text-blue-500" />,
       children: [
-        { label: "ใบสั่งซื้อสินค้าและอะไหล่",                          href: "/purchasing/pur210", badge: "PUR210" },
-        { label: "ตรวจรับสินค้าเข้าคลัง",                              href: "/purchasing/pur210", badge: "APM130" },
-        { label: "รายงานวิเคราะห์ยอดจัดซื้อ",                          href: "/purchasing/pur210", badge: "PUR230" },
+        { label: "ใบสั่งซื้อสินค้าและอะไหล่",                          href: "/purchasing/pur210?tab=orders",  badge: "PUR210" },
+        { label: "เปิดใบสั่งซื้อสินค้าใหม่",                           href: "/purchasing/pur210?tab=new",     badge: "PUR220" },
+        { label: "รายงานวิเคราะห์ยอดจัดซื้อ",                          href: "/purchasing/pur210?tab=summary", badge: "PUR230" },
       ],
     },
 
@@ -313,8 +337,9 @@ export function Sidebar() {
       href: "/receipts/paq110",
       icon: <Boxes className="h-4 w-4 text-indigo-500" />,
       children: [
-        { label: "ประวัติการตรวจรับสินค้าเข้าคลัง",                    href: "/receipts/paq110", badge: "PAQ110" },
-        { label: "ประสิทธิภาพการส่งมอบของผู้จำหน่าย",                  href: "/receipts/paq110", badge: "PAR120" },
+        { label: "ประวัติการตรวจรับสินค้าเข้าคลัง",                    href: "/receipts/paq110?tab=analysis", badge: "PAQ110" },
+        { label: "ประสิทธิภาพการส่งมอบของผู้จำหน่าย",                  href: "/receipts/paq110?tab=vendors",  badge: "PAR120" },
+        { label: "วิเคราะห์ผลต่างราคามาตรฐาน",                        href: "/receipts/paq110?tab=variance", badge: "PAR130" },
       ],
     },
 
@@ -327,8 +352,9 @@ export function Sidebar() {
       href: "/red-plates/rpm110",
       icon: <Tag className="h-4 w-4 text-rose-600" />,
       children: [
-        { label: "ทะเบียนคลังป้ายแดงและสถานะ",                         href: "/red-plates/rpm110", badge: "RPM110" },
-        { label: "บันทึกการเบิก/ยืมป้ายแดง",                            href: "/red-plates/rpm110", badge: "RPM210" },
+        { label: "ทะเบียนคลังป้ายแดงและสถานะ",                         href: "/red-plates/rpm110?tab=plates",       badge: "RPM110" },
+        { label: "บันทึกการเบิก/ยืมป้ายแดง",                            href: "/red-plates/rpm110?tab=borrow",       badge: "RPM210" },
+        { label: "ประวัติการส่งคืนป้ายแดง",                            href: "/red-plates/rpm110?tab=transactions", badge: "RPM220" },
       ],
     },
 
@@ -341,8 +367,9 @@ export function Sidebar() {
       href: "/registration/rgm210",
       icon: <FileCheck2 className="h-4 w-4 text-teal-600" />,
       children: [
-        { label: "รายการจดทะเบียนและภาษีรถยนต์",                        href: "/registration/rgm210", badge: "RGM210" },
-        { label: "บันทึกงานทะเบียน/ต่อภาษีใหม่",                       href: "/registration/rgm210", badge: "RGM220" },
+        { label: "รายการจดทะเบียนและภาษีรถยนต์",                        href: "/registration/rgm210?tab=registrations", badge: "RGM210" },
+        { label: "บันทึกงานทะเบียน/ต่อภาษีใหม่",                       href: "/registration/rgm210?tab=new",           badge: "RGM220" },
+        { label: "สรุปค่าธรรมเนียมและ พ.ร.บ.",                         href: "/registration/rgm210?tab=expenses",      badge: "RGR310" },
       ],
     },
 
@@ -355,8 +382,9 @@ export function Sidebar() {
       href: "/sales-analysis/saq110",
       icon: <BarChart className="h-4 w-4 text-blue-600" />,
       children: [
-        { label: "ประวัติและรายการสั่งขายทั้งหมด",                      href: "/sales-analysis/saq110", badge: "SAQ110" },
-        { label: "วิเคราะห์ยอดขายแยกตามสินค้า",                        href: "/sales-analysis/saq110", badge: "SAR110" },
+        { label: "ประวัติและรายการสั่งขายทั้งหมด",                      href: "/sales-analysis/saq110?tab=analysis",  badge: "SAQ110" },
+        { label: "วิเคราะห์ยอดขายแยกตามสินค้า",                        href: "/sales-analysis/saq110?tab=products",  badge: "SAR110" },
+        { label: "วิเคราะห์ยอดขายแยกตามลูกค้า",                        href: "/sales-analysis/saq110?tab=customers", badge: "SAR210" },
       ],
     },
 
@@ -369,9 +397,9 @@ export function Sidebar() {
       href: "/service/mrm110",
       icon: <Wrench className="h-4 w-4 text-amber-600" />,
       children: [
-        { label: "รายการใบสั่งซ่อมและประวัติบริการ",                   href: "/service/mrm110", badge: "MRM110" },
-        { label: "เปิดใบสั่งซ่อมและรับรถเข้าศูนย์",                     href: "/service/mrm110", badge: "MRM120" },
-        { label: "เบิกจ่ายอะไหล่และค่าแรงช่าง",                         href: "/service/mrm110", badge: "MRM130" },
+        { label: "รายการใบสั่งซ่อมและประวัติบริการ",                   href: "/service/mrm110?tab=jobs",  badge: "MRM110" },
+        { label: "เปิดใบสั่งซ่อมและรับรถเข้าศูนย์",                     href: "/service/mrm110?tab=new",   badge: "MRM120" },
+        { label: "เบิกจ่ายอะไหล่และค่าแรงช่าง",                         href: "/service/mrm110?tab=parts", badge: "MRM130" },
       ],
     },
   ]

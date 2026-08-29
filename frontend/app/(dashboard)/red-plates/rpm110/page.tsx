@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Card,
   CardContent,
@@ -60,11 +60,18 @@ export default function RedPlatesPage() {
 
 function RedPlatesContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   // State
   const [activeTab, setActiveTab] = useState<string>("plates")
   const [searchQuery, setSearchQuery] = useState<string>("")
   const [availFilter, setAvailFilter] = useState<string>("")
+
+  // Sync tab with URL
+  useEffect(() => {
+    const t = searchParams.get("tab")
+    if (t) setActiveTab(t)
+  }, [searchParams])
   const [selectedPlate, setSelectedPlate] = useState<RedPlateItem | null>(null)
 
   // Data states
