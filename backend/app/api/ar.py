@@ -324,12 +324,11 @@ def get_co_outstanding(cno: str, db: Session = Depends(get_db)):
             TRIM("PRDOM1") AS product_code,
             COALESCE("QO1OM1", 0) AS order_qty1,
             COALESCE("QO2OM1", 0) AS order_qty2,
-            (COALESCE("QO1OM1", 0) - COALESCE("QR1OM1", 0)) AS balance_qty1,
-            (COALESCE("QO2OM1", 0) - COALESCE("QR2OM1", 0)) AS balance_qty2,
-            COALESCE("UC1OM1", 0) AS unit_price1
+            COALESCE("BO1OM1", 0) AS balance_qty1,
+            COALESCE("BO2OM1", 0) AS balance_qty2,
+            COALESCE("UP1OM1", 0) AS unit_price1
         FROM iszdta."BIKOM1"
         WHERE TRIM("CNOOM1") = :code
-          AND ("QO1OM1" > COALESCE("QR1OM1", 0) OR "QO2OM1" > COALESCE("QR2OM1", 0))
         ORDER BY "ODTOM1" DESC, "ORDOM1" DESC
     """)
 
