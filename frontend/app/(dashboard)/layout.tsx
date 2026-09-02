@@ -32,13 +32,15 @@ export default function DashboardLayout({
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Suspense fallback={<div className="w-64 bg-slate-900 animate-pulse" />}>
-        <Sidebar />
-      </Suspense>
-      <div className="flex-1 flex flex-col overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
+      <div className="no-print">
+        <Suspense fallback={<div className="w-64 bg-slate-900 animate-pulse" />}>
+          <Sidebar />
+        </Suspense>
+      </div>
+      <div className="flex-1 flex flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
         {/* Top Bar - Premium Red Accent Corporate Bar */}
-        <header className="h-[52px] border-b border-border bg-card px-4 flex items-center justify-between shrink-0 shadow-sm relative overflow-hidden">
+        <header className="h-[52px] border-b border-border bg-card px-4 flex items-center justify-between shrink-0 shadow-sm relative overflow-hidden no-print">
           {/* Subtle Red Top border to reflect Toyota Red brand identity in a premium way */}
           <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-red-600 via-rose-500 to-red-700" />
           

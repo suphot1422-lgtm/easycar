@@ -48,6 +48,10 @@ __pycache__/
 .venv/
 venv/
 ENV/
+*.pages
+trainning/
+scratch/*.json
+scratch/*.txt
 env/
 .pytest_cache/
 .mypy_cache/

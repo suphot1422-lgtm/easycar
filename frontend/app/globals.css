@@ -148,3 +148,105 @@ body {
 [data-state=closed].animate-out { animation-name: fade-out; animation-duration: 0.1s; }
 [data-state=open].zoom-in-95 { animation-name: zoom-in-95; animation-duration: 0.15s; }
 [data-state=closed].zoom-out-95 { animation-name: zoom-out-95; animation-duration: 0.1s; }
+
+/* ── Print Media Optimization (Pure AS/400 Report Output) ──── */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  /* 1. Hide all application chrome, navigation, buttons, inputs, sidebars, headers */
+  aside,
+  header,
+  nav,
+  .sidebar,
+  .no-print,
+  button,
+  input,
+  select,
+  .f-key-bar,
+  [role="dialog"] > div:not(#printable-area),
+  footer {
+    display: none !important;
+  }
+
+  /* 2. Reset full-height flex layouts that shrink content */
+  html,
+  body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Reset all containers */
+  div.h-screen,
+  div.overflow-hidden,
+  div.flex-1,
+  div.max-h-\[550px\],
+  div.max-h-\[500px\] {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+  }
+
+  /* 3. Main Printable Area fills page */
+  #printable-area {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  /* 4. Tabular styling for printed report */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8.5pt !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+    position: static !important;
+  }
+
+  thead tr {
+    page-break-inside: avoid !important;
+  }
+
+  th {
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+    font-weight: bold !important;
+    border: 1px solid #9ca3af !important;
+    padding: 4px 6px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  td {
+    border: 1px solid #d1d5db !important;
+    padding: 3px 6px !important;
+  }
+
+  /* 5. Signature block */
+  .print-signature-block {
+    display: flex !important;
+    justify-content: space-between !important;
+    margin-top: 35px !important;
+    padding-top: 15px !important;
+    page-break-inside: avoid !important;
+  }
+}
