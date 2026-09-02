@@ -236,7 +236,7 @@ function DashboardContent() {
       legacyCode: "SETSRC"
     },
     {
-      id: "ap_balances",
+      id: "ap_inquiry",
       title: "ยอดค้างชำระเจ้าหนี้ (APSRC)",
       engTitle: "Outstanding Creditor Balances",
       description: "รายงานประเมินยอดหนี้สินการค้าคงค้าง สรุปดิวการชำระเงิน และวงเงินค้างจ่ายสะสม",

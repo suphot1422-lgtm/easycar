@@ -198,11 +198,11 @@ function CodesPageContent() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedCodes.map((code) => {
+              {paginatedCodes.map((code, idx) => {
                 const isSelected = selectedCode?.main_code === code.main_code
                 return (
                   <TableRow
-                    key={code.main_code}
+                    key={`${code.main_code}-${idx}`}
                     onClick={() => setSelectedCode(code)}
                     onDoubleClick={() => { setSelectedCode(code); setViewMode("sub") }}
                     className={cn(

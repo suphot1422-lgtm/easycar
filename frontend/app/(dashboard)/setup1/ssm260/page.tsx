@@ -183,7 +183,7 @@ export default function SSM260Page() {
                   const isSelected = selected && selected.frame_no === item.frame_no
                   return (
                     <TableRow
-                      key={item.frame_no}
+                      key={`${item.frame_no}-${idx}`}
                       onClick={() => setSelected(item)}
                       onDoubleClick={() => { setSelected(item); setConfirmOpen(true) }}
                       className={cn(

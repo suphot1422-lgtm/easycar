@@ -613,11 +613,11 @@ function SSM120PageContent() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    vendors.map(v => {
+                    vendors.map((v, idx) => {
                       const isSel = selectedVendor?.vendor_code === v.vendor_code
                       return (
                         <TableRow
-                          key={v.vendor_code}
+                          key={`${v.vendor_code}-${idx}`}
                           onClick={() => setSelectedVendor(v)}
                           className={cn(
                             "cursor-pointer transition-colors border-b text-xs",
@@ -650,11 +650,11 @@ function SSM120PageContent() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    customers.map(c => {
+                    customers.map((c, idx) => {
                       const isSel = selectedCustomer?.cust_no === c.cust_no
                       return (
                         <TableRow
-                          key={c.cust_no}
+                          key={`${c.cust_no}-${idx}`}
                           onClick={() => setSelectedCustomer(c)}
                           className={cn(
                             "cursor-pointer transition-colors border-b text-xs",

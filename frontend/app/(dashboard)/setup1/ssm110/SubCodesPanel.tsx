@@ -238,11 +238,11 @@ export function SubCodesPanel({
                 </TableCell>
               </TableRow>
             ) : (
-              subCodes.map((item) => {
+              subCodes.map((item, idx) => {
                 const isSelected = selectedSubCode?.sub_code === item.sub_code
                 return (
                   <TableRow
-                    key={item.sub_code}
+                    key={`${item.sub_code}-${idx}`}
                     onClick={() => setSelectedSubCode(item)}
                     onDoubleClick={() => { setSelectedSubCode(item); handleOpenDialog(item) }}
                     className={cn(
