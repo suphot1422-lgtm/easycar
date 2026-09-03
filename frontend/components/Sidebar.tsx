@@ -238,7 +238,7 @@ export function Sidebar() {
                 {/* Categories & Items Accordion Body */}
                 {isSysOpen && hasSub && (
                   <div className="pl-3 pr-1 py-1.5 space-y-1.5 mt-1 border-l-2 border-slate-200 ml-3 bg-slate-50/50 rounded-r-md">
-                    {sys.categories.map((cat) => {
+                    {sys.categories.filter((cat) => cat.items && cat.items.length > 0).map((cat) => {
                       const isCatOpen = isSearching || !!expandedCategories[cat.id]
 
                       return (

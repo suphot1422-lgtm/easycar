@@ -731,12 +731,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
         ],
       },
       {
-        id: "inventory-cat-2",
-        name: "รายงานตรวจสอบ",
-        items: [
-        ],
-      },
-      {
         id: "inventory-cat-3",
         name: "รายงาน",
         items: [
@@ -1103,12 +1097,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
         ],
       },
       {
-        id: "general_sales-cat-3",
-        name: "รายงานตรวจสอบ",
-        items: [
-        ],
-      },
-      {
         id: "general_sales-cat-4",
         name: "รายงาน",
         items: [
@@ -1214,12 +1202,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
             code: "ARM240C",
             href: "/receipts/arm240c",
           },
-        ],
-      },
-      {
-        id: "receipts-cat-2",
-        name: "รายงานตรวจสอบ",
-        items: [
         ],
       },
       {
@@ -1598,18 +1580,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
     iconName: "BookOpen",
     href: "/gl",
     categories: [
-      {
-        id: "gl-cat-1",
-        name: "กำหนดค่าเริ่มต้น",
-        items: [
-        ],
-      },
-      {
-        id: "gl-cat-2",
-        name: "รายงานค่าเริ่มต้น",
-        items: [
-        ],
-      },
       {
         id: "gl-cat-3",
         name: "บันทึกข้อมูล",
@@ -2384,12 +2354,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
             code: "ARR430C",
             href: "/tax/arr430c",
           },
-        ],
-      },
-      {
-        id: "tax-cat-3",
-        name: "รายงานตรวจสอบ",
-        items: [
         ],
       },
       {
