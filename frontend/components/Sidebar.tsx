@@ -59,30 +59,9 @@ export function Sidebar() {
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
 
-  // State for expanded systems and categories
-  const [expandedSystems, setExpandedSystems] = useState<Record<string, boolean>>({
-    setup: true,
-  })
+  // State for expanded systems and categories - all collapsed by default (Image 2)
+  const [expandedSystems, setExpandedSystems] = useState<Record<string, boolean>>({})
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
-
-  // Automatically expand active system & category based on route
-  useEffect(() => {
-    for (const sys of MENU_SYSTEMS) {
-      if (pathname.startsWith(sys.href)) {
-        setExpandedSystems((prev) => ({ ...prev, [sys.id]: true }))
-        for (const cat of sys.categories) {
-          const match = cat.items.some((item) => {
-            const [itemPath] = item.href.split("?")
-            return pathname === itemPath || pathname.startsWith(itemPath)
-          })
-          if (match) {
-            setExpandedCategories((prev) => ({ ...prev, [cat.id]: true }))
-          }
-        }
-        break
-      }
-    }
-  }, [pathname])
 
   const toggleSystem = (sysId: string) => {
     setExpandedSystems((prev) => ({ ...prev, [sysId]: !prev[sysId] }))
@@ -260,7 +239,7 @@ export function Sidebar() {
                 {isSysOpen && hasSub && (
                   <div className="pl-3 pr-1 py-1.5 space-y-1.5 mt-1 border-l-2 border-slate-200 ml-3 bg-slate-50/50 rounded-r-md">
                     {sys.categories.map((cat) => {
-                      const isCatOpen = isSearching || expandedCategories[cat.id] !== false
+                      const isCatOpen = isSearching || !!expandedCategories[cat.id]
 
                       return (
                         <div key={cat.id} className="space-y-0.5">
