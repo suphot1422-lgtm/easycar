@@ -25345,8 +25345,20 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
 export function getProgramSpec(slugOrCode: string): ProgramSpec | null {
   const clean = slugOrCode.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (AS400_PROGRAM_SPECS[clean]) return AS400_PROGRAM_SPECS[clean];
+
+  const withC = clean.endsWith("c") ? clean : clean + "c";
+  const withoutC = clean.replace(/c$/, "");
+  if (AS400_PROGRAM_SPECS[withC]) return AS400_PROGRAM_SPECS[withC];
+  if (AS400_PROGRAM_SPECS[withoutC]) return AS400_PROGRAM_SPECS[withoutC];
+
+  const cleanNoC = clean.replace(/c$/, "");
   for (const [k, spec] of Object.entries(AS400_PROGRAM_SPECS)) {
-    if (k.endsWith(clean) || spec.code.toLowerCase() === clean) return spec;
+    const kNoC = k.replace(/c$/, "");
+    const specCodeNoC = spec.code.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/c$/, "");
+    if (k === clean || kNoC === cleanNoC || specCodeNoC === cleanNoC) {
+      return spec;
+    }
   }
   return null;
 }
+
