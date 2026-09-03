@@ -888,7 +888,7 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">รหัสเจ้าหนี้ (VNOVM1) *</label>
+                <label className="block text-muted-foreground mb-1 font-medium">รหัสเจ้าหนี้ *</label>
                 <Input
                   value={form.vendor_code}
                   onChange={setStr("vendor_code")}
@@ -896,11 +896,10 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
                   required
                   maxLength={5}
                   className="h-8 font-mono uppercase"
-                  placeholder="เช่น 30001"
                 />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ชื่อเจ้าหนี้ (ภาษาไทย) (TNMVM1) *</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ชื่อเจ้าหนี้ (ภาษาไทย) *</label>
                 <Input
                   value={form.thai_name}
                   onChange={setStr("thai_name")}
@@ -910,7 +909,7 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
                 />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ชื่อเจ้าหนี้ (ภาษาอังกฤษ) (ENMVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ชื่อเจ้าหนี้ (ภาษาอังกฤษ)</label>
                 <Input
                   value={form.eng_name}
                   onChange={setStr("eng_name")}
@@ -919,7 +918,7 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
                 />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">สถานะบันทึก (Activity)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">สถานะ</label>
                 <select value={form.status} onChange={setStr("status")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                   <option value="A">Active (A)</option>
                   <option value="I">Inactive (I)</option>
@@ -935,28 +934,28 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-3">
-                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 1 (TA1VM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 1</label>
                 <Input value={form.addr1} onChange={setStr("addr1")} maxLength={50} className="h-8" />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 2 (TA2VM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 2</label>
                 <Input value={form.addr2} onChange={setStr("addr2")} maxLength={50} className="h-8" />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 3 (TA3VM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ บรรทัด 3</label>
                 <Input value={form.addr3} onChange={setStr("addr3")} maxLength={50} className="h-8" />
               </div>
 
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">รหัสไปรษณีย์ (ZIPVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">รหัสไปรษณีย์</label>
                 <Input value={form.zip_code} onChange={setStr("zip_code")} maxLength={5} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">อำเภอ/จังหวัด (AMPVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">อำเภอ/จังหวัด</label>
                 <Input value={form.amphur} onChange={setStr("amphur")} maxLength={2} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ภูมิภาค (Region: REGVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ภูมิภาค</label>
                 <select value={form.region} onChange={setStr("region")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                   <option value="1">1 - กรุงเทพฯ (BKK)</option>
                   <option value="2">2 - ต่างจังหวัด (Upcountry)</option>
@@ -965,16 +964,16 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
               </div>
 
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">เขตพื้นที่ขาย (Area: AREVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">เขตพื้นที่ขาย</label>
                 <Input value={form.area} onChange={setStr("area")} maxLength={1} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">เขตรอง (Sub Area: SUBVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">เขตรอง</label>
                 <Input value={form.sub_area} onChange={setStr("sub_area")} maxLength={1} className="h-8 font-mono" />
               </div>
               <div>
                 <label className="block text-muted-foreground mb-1 font-medium">วันที่เริ่มติดต่อ (YYMMDD)</label>
-                <Input type="number" value={form.start_date || ""} onChange={setNum("start_date")} className="h-8 font-mono" />
+                <Input type="number" value={form.start_date || ""} onChange={setNum("start_date")} onFocus={(e) => e.target.select()} className="h-8 font-mono" />
               </div>
             </div>
           </div>
@@ -986,15 +985,15 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ประเภทเจ้าหนี้ (VTPVM1)</label>
-                <Input value={form.vendor_type} onChange={setStr("vendor_type")} maxLength={2} className="h-8 font-mono uppercase" placeholder="เช่น AD" />
+                <label className="block text-muted-foreground mb-1 font-medium">ประเภทเจ้าหนี้</label>
+                <Input value={form.vendor_type} onChange={setStr("vendor_type")} maxLength={2} className="h-8 font-mono uppercase" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">รหัสผู้ติดต่อ (CPSVM1)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">รหัสผู้ติดต่อ</label>
                 <Input value={form.contact_code} onChange={setStr("contact_code")} maxLength={4} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">รูปแบบการสั่งซื้อ (Order Type)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">รูปแบบการสั่งซื้อ</label>
                 <select value={form.order_type} onChange={setStr("order_type")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                   <option value="P">Phone (โทรศัพท์)</option>
                   <option value="T">Telex</option>
@@ -1012,11 +1011,11 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">เลขประจำตัวผู้เสียภาษี (TAXVM3)</label>
-                <Input value={form.tax_id} onChange={setStr("tax_id")} maxLength={13} className="h-8 font-mono" placeholder="13 หลัก" />
+                <label className="block text-muted-foreground mb-1 font-medium">เลขประจำตัวผู้เสียภาษี</label>
+                <Input value={form.tax_id} onChange={setStr("tax_id")} maxLength={13} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ประเภทภาษี (TTXVM3)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ประเภทภาษี</label>
                 <select value={form.tax_type} onChange={setStr("tax_type")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                   <option value="">-- ไม่ระบุ --</option>
                   <option value="1">ภ.ง.ด.3 (บุคคลธรรมดา)</option>
@@ -1024,13 +1023,13 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
                 </select>
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">อัตราภาษีหัก ณ ที่จ่าย % (VPCVM3)</label>
-                <Input type="number" step="0.5" value={form.pct_tax} onChange={setNum("pct_tax")} className="h-8 font-mono" />
+                <label className="block text-muted-foreground mb-1 font-medium">อัตราภาษีหัก ณ ที่จ่าย %</label>
+                <Input type="number" step="0.5" value={form.pct_tax} onChange={setNum("pct_tax")} onFocus={(e) => e.target.select()} className="h-8 font-mono" />
               </div>
 
               <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-muted-foreground mb-1 font-medium">ประเภทเงินได้หัก ณ ที่จ่ายหลัก (TPIVM3)</label>
+                  <label className="block text-muted-foreground mb-1 font-medium">ประเภทเงินได้หัก ณ ที่จ่ายหลัก</label>
                   <select value={form.type_income} onChange={setStr("type_income")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                     <option value="">-- ไม่ระบุ --</option>
                     {PT_CODES.map(pt => (
@@ -1039,7 +1038,7 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
                   </select>
                 </div>
                 <div>
-                  <label className="block text-muted-foreground mb-1 font-medium">ประเภทเงินได้หัก ณ ที่จ่ายรอง (TP1VM3)</label>
+                  <label className="block text-muted-foreground mb-1 font-medium">ประเภทเงินได้หัก ณ ที่จ่ายรอง</label>
                   <select value={form.type_income2} onChange={setStr("type_income2")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                     <option value="">-- ไม่ระบุ --</option>
                     {PT_CODES.map(pt => (
@@ -1050,15 +1049,15 @@ function VendorFormDialog({ open, onOpenChange, editTarget, onSuccess }: VendorF
               </div>
 
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">รหัสธนาคาร (BNKVM3)</label>
-                <Input value={form.bank_code} onChange={setStr("bank_code")} maxLength={3} className="h-8 font-mono uppercase" placeholder="เช่น BBL" />
+                <label className="block text-muted-foreground mb-1 font-medium">รหัสธนาคาร</label>
+                <Input value={form.bank_code} onChange={setStr("bank_code")} maxLength={3} className="h-8 font-mono uppercase" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">เลขที่บัญชีธนาคาร (BNOVM3)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">เลขที่บัญชีธนาคาร</label>
                 <Input value={form.bank_acc_no} onChange={setStr("bank_acc_no")} maxLength={15} className="h-8 font-mono" />
               </div>
               <div>
-                <label className="block text-muted-foreground mb-1 font-medium">ผู้รับภาระค่าธรรมเนียมโอน (BNFVM3)</label>
+                <label className="block text-muted-foreground mb-1 font-medium">ผู้รับภาระค่าธรรมเนียมโอน</label>
                 <select value={form.beneficiary_chg} onChange={setStr("beneficiary_chg")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                   <option value="N">No (ผู้โอนออกให้)</option>
                   <option value="Y">Yes (ผู้รับออกเอง/หักปลายทาง)</option>
@@ -1159,7 +1158,7 @@ function CustomerFormDialog({ open, onOpenChange, editTarget, onSuccess }: Custo
           {/* Main Form Fields */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">รหัสลูกค้า (CNOCMX) *</label>
+              <label className="block text-muted-foreground mb-1 font-medium">รหัสลูกค้า *</label>
               <Input
                 value={form.cust_no}
                 onChange={setStr("cust_no")}
@@ -1167,11 +1166,10 @@ function CustomerFormDialog({ open, onOpenChange, editTarget, onSuccess }: Custo
                 required
                 maxLength={10}
                 className="h-8 font-mono"
-                placeholder="เช่น 2406010"
               />
             </div>
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">สถานะบันทึก (Activity)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">สถานะ</label>
               <select value={form.status} onChange={setStr("status")} className="w-full h-8 px-2 rounded border border-input bg-background text-xs">
                 <option value="A">Active (A)</option>
                 <option value="I">Inactive (I)</option>
@@ -1179,7 +1177,7 @@ function CustomerFormDialog({ open, onOpenChange, editTarget, onSuccess }: Custo
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-muted-foreground mb-1 font-medium">ชื่อลูกค้า (ภาษาไทย) (TNMCMX) *</label>
+              <label className="block text-muted-foreground mb-1 font-medium">ชื่อลูกค้า (ภาษาไทย) *</label>
               <Input
                 value={form.cust_name_th}
                 onChange={setStr("cust_name_th")}
@@ -1190,38 +1188,38 @@ function CustomerFormDialog({ open, onOpenChange, editTarget, onSuccess }: Custo
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ลูกค้า บรรทัด 1 (TA1CMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ลูกค้า บรรทัด 1</label>
               <Input value={form.addr1_th_line1} onChange={setStr("addr1_th_line1")} maxLength={80} className="h-8" />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ลูกค้า บรรทัด 2 (TA2CMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">ที่อยู่ลูกค้า บรรทัด 2</label>
               <Input value={form.addr1_th_line2} onChange={setStr("addr1_th_line2")} maxLength={80} className="h-8" />
             </div>
 
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">เบอร์โทรศัพท์ (TELCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">เบอร์โทรศัพท์</label>
               <Input value={form.tel_no1} onChange={setStr("tel_no1")} maxLength={20} className="h-8 font-mono" />
             </div>
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">รหัสประเภทลูกค้า (CUSCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">รหัสประเภทลูกค้า</label>
               <Input value={form.cust_type} onChange={setStr("cust_type")} maxLength={10} className="h-8 font-mono uppercase" />
             </div>
 
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">รหัสพนักงานขาย (PSCCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">รหัสพนักงานขาย</label>
               <Input value={form.salesman_code} onChange={setStr("salesman_code")} maxLength={15} className="h-8 font-mono" />
             </div>
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">เลขประจำตัวผู้เสียภาษี (TAXCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">เลขประจำตัวผู้เสียภาษี</label>
               <Input value={form.tax_id} onChange={setStr("tax_id")} maxLength={20} className="h-8 font-mono" />
             </div>
 
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">รหัสสาขา (BRNCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">รหัสสาขา</label>
               <Input value={form.branch_code} onChange={setStr("branch_code")} maxLength={5} className="h-8 font-mono" />
             </div>
             <div>
-              <label className="block text-muted-foreground mb-1 font-medium">บริษัท (Company: CMPCMX)</label>
+              <label className="block text-muted-foreground mb-1 font-medium">บริษัท</label>
               <Input value={form.company} onChange={setStr("company")} disabled maxLength={2} className="h-8 font-mono bg-slate-50" />
             </div>
           </div>

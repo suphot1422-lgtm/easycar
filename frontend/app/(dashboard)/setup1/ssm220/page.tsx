@@ -376,10 +376,10 @@ export default function SSM220Page() {
     const isConfirm = screenStep === "confirm"
 
     const Field = ({
-      label, name, placeholder = "", maxLen, disabled = false, hint = "",
+      label, name, maxLen, disabled = false,
     }: {
-      label: string; name: keyof FormData; placeholder?: string; maxLen?: number;
-      disabled?: boolean; hint?: string;
+      label: string; name: keyof FormData; maxLen?: number;
+      disabled?: boolean;
     }) => (
       <>
         <span className="text-right font-semibold font-mono text-[11px]">{label}</span>
@@ -391,10 +391,9 @@ export default function SSM220Page() {
           onChange={e => !isConfirm && setF(name, e.target.value)}
           onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
           disabled={disabled || isConfirm}
-          placeholder={placeholder}
           maxLength={maxLen}
         />
-        <span className="text-[10px] text-muted-foreground font-mono">{hint}</span>
+        <span className="text-[10px] text-muted-foreground font-mono" />
       </>
     )
 
@@ -441,7 +440,6 @@ export default function SSM220Page() {
               value={form.vend_no}
               onChange={e => !isConfirm && setF("vend_no", e.target.value)}
               disabled={isConfirm}
-              placeholder="รหัสเจ้าหนี้"
             />
             <span />
 
@@ -462,7 +460,7 @@ export default function SSM220Page() {
             <span className="text-[10px] text-muted-foreground">602=Invoice / 251=Credit Note</span>
 
             {/* Tax Invoice No */}
-            <Field label="Tax Invoice No." name="doc_no" placeholder="เลขที่ใบกำกับภาษี" />
+            <Field label="Tax Invoice No." name="doc_no" />
 
             {/* Transaction Date */}
             <span className="text-right font-semibold font-mono">Transaction Date</span>
@@ -473,7 +471,6 @@ export default function SSM220Page() {
               value={form.doc_date}
               onChange={e => !isConfirm && setF("doc_date", e.target.value)}
               disabled={isConfirm}
-              placeholder="DDMMYY"
               maxLength={6}
             />
             <span className="text-[10px] text-muted-foreground font-mono">
@@ -489,7 +486,6 @@ export default function SSM220Page() {
               value={form.due_date}
               onChange={e => !isConfirm && setF("due_date", e.target.value)}
               disabled={isConfirm}
-              placeholder="DDMMYY"
               maxLength={6}
             />
             <span className="text-[10px] text-muted-foreground font-mono">
@@ -497,16 +493,16 @@ export default function SSM220Page() {
             </span>
 
             {/* Vendor Type */}
-            <Field label="Vendor Type" name="vend_type" placeholder="ประเภทผู้ขาย" maxLen={2} />
+            <Field label="Vendor Type" name="vend_type" maxLen={2} />
 
             {/* Dept Code */}
-            <Field label="Department Code" name="dep_code" placeholder="รหัสแผนก" maxLen={4} />
+            <Field label="Department Code" name="dep_code" maxLen={4} />
 
             {/* PO No */}
-            <Field label="P.O. Number" name="po_no" placeholder="เลขที่ P.O." />
+            <Field label="P.O. Number" name="po_no" />
 
             {/* Chassis / Frame No */}
-            <Field label="Chassis No. (Frame No.)" name="chassis_no" placeholder="เลขตัวถัง" />
+            <Field label="Chassis No. (Frame No.)" name="chassis_no" />
 
             {/* Status */}
             <span className="text-right font-semibold font-mono">Status</span>
@@ -518,7 +514,7 @@ export default function SSM220Page() {
                   onClick={() => !isConfirm && setF("status", v)}
                   disabled={isConfirm}
                 >
-                  {v}
+                  {v} = {v === "A" ? "Active" : "Inactive"}
                 </Button>
               ))}
             </div>
@@ -532,6 +528,7 @@ export default function SSM220Page() {
               )}
               value={form.orig_amt}
               onChange={e => !isConfirm && setF("orig_amt", e.target.value)}
+              onFocus={(e) => e.target.select()}
               onBlur={() => {
                 if (form.orig_amt.trim()) {
                   const val = parseFloat(form.orig_amt.replace(/,/g, ""))
@@ -539,7 +536,6 @@ export default function SSM220Page() {
                 }
               }}
               disabled={isConfirm}
-              placeholder="0.00"
             />
             <span className="text-[10px] text-muted-foreground font-mono text-right">
               {baseAmt > 0 ? fmtAmt(baseAmt) : ""}
@@ -570,6 +566,7 @@ export default function SSM220Page() {
                   )}
                   value={form.vat_amt}
                   onChange={e => !isConfirm && setF("vat_amt", e.target.value)}
+                  onFocus={(e) => e.target.select()}
                   onBlur={() => {
                     if (form.vat_amt.trim()) {
                       const val = parseFloat(form.vat_amt.replace(/,/g, ""))
@@ -577,7 +574,6 @@ export default function SSM220Page() {
                     }
                   }}
                   disabled={isConfirm}
-                  placeholder="0.00"
                 />
                 <span className="text-[10px] text-muted-foreground font-mono text-right">
                   {vatAmt > 0 ? fmtAmt(vatAmt) : ""}

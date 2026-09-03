@@ -309,24 +309,24 @@ export default function SSM250Page() {
           {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท * (CMPIT1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท</Label>
               <Input className="h-8 text-xs font-mono" maxLength={2} value={form.company || ""} onChange={e => setF("company", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา * (BRNIT1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา</Label>
               <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสผู้ขาย * (VNDIT1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสผู้ขาย</Label>
               <Input className="h-8 text-xs font-mono" maxLength={7} value={form.vend_no || ""} onChange={e => setF("vend_no", e.target.value.slice(0, 7).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่เอกสาร * (DNOIT1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่เอกสาร</Label>
               <Input className="h-8 text-xs font-mono" maxLength={30} value={form.doc_no || ""} onChange={e => setF("doc_no", e.target.value.slice(0, 30))} disabled={!!editTarget} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs">ชื่อผู้ขาย</Label>
               <Input className="h-8 text-xs" value={form.vend_name || ""} onChange={e => setF("vend_name", e.target.value)} /></div>
-            <div className="space-y-1 col-span-2"><Label className="text-xs">เลขที่ใบกำกับภาษี (TAXIT1)</Label>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">เลขที่ใบกำกับภาษี</Label>
               <Input className="h-8 text-xs font-mono" maxLength={30} value={form.tax_inv_no || ""} onChange={e => setF("tax_inv_no", e.target.value.slice(0, 30))} /></div>
             <div className="space-y-1"><Label className="text-xs">วันที่เอกสาร</Label>
               <Input className="h-8 text-xs font-mono" type="date" value={form.doc_date ? form.doc_date.split("T")[0] : ""} onChange={e => setF("doc_date", e.target.value || null)} /></div>
             <div className="space-y-1"><Label className="text-xs">อัตราภาษี %</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} max={100} step={0.01} value={form.tax_pct || 7} onChange={e => setF("tax_pct", Number(e.target.value))} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">ยอดฐานภาษี *</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.base_amt || 0} onChange={e => setF("base_amt", Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} max={100} step={0.01} value={form.tax_pct || 7} onFocus={(e) => e.target.select()} onChange={e => setF("tax_pct", Number(e.target.value))} /></div>
+            <div className="space-y-1"><Label className="text-xs font-semibold">ยอดฐานภาษี</Label>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.base_amt || 0} onFocus={(e) => e.target.select()} onChange={e => setF("base_amt", Number(e.target.value))} /></div>
             <div className="space-y-1"><Label className="text-xs font-semibold">ยอด VAT (คำนวณอัตโนมัติ)</Label>
               <Input className="h-8 text-xs text-right font-mono bg-muted/50" readOnly value={fmtAmt(form.tax_amt || 0)} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs font-semibold">ยอดรวม (คำนวณอัตโนมัติ)</Label>
@@ -337,7 +337,7 @@ export default function SSM250Page() {
               </select></div>
             <div className="space-y-1"><Label className="text-xs">วันที่ใช้สิทธิ์</Label>
               <Input className="h-8 text-xs font-mono" type="date" value={form.claim_date ? form.claim_date.split("T")[0] : ""} onChange={e => setF("claim_date", e.target.value || null)} /></div>
-            <div className="space-y-1 col-span-2"><Label className="text-xs">รหัสบัญชี (ACCIT1)</Label>
+            <div className="space-y-1 col-span-2"><Label className="text-xs">รหัสบัญชี</Label>
               <Input className="h-8 text-xs font-mono" maxLength={12} value={form.acc_code || ""} onChange={e => setF("acc_code", e.target.value.slice(0, 12).toUpperCase())} /></div>
           </div>
 

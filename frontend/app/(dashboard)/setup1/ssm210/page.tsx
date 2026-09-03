@@ -356,7 +356,6 @@ export default function SSM210Page() {
                 value={typeInput}
                 onChange={e => { setTypeInput(e.target.value); setTypeError("") }}
                 onKeyDown={e => e.key === "Enter" && handleTypeEnter()}
-                placeholder="01-06"
               />
               <Button size="sm" className="h-8 text-xs" onClick={handleTypeEnter}>
                 Enter
@@ -418,7 +417,6 @@ export default function SSM210Page() {
                   value={value}
                   onChange={e => onChange(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && handleFilterEnter()}
-                  placeholder={hint || undefined}
                 />
                 {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
               </div>
@@ -588,7 +586,6 @@ export default function SSM210Page() {
             onChange={e => setDocNo(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "docno"}
-            placeholder="Document No."
           />
           <div className="flex items-center gap-4" />
 
@@ -605,7 +602,6 @@ export default function SSM210Page() {
             value={dateStr}
             onChange={e => setDateStr(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            placeholder="DDMMYY"
             disabled={formStep !== "date"}
             maxLength={6}
           />
@@ -621,6 +617,7 @@ export default function SSM210Page() {
             )}
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
+            onFocus={(e) => e.target.select()}
             onBlur={() => {
               if (docAmt.trim()) {
                 const val = parseFloat(docAmt.replace(/,/g, ""))
@@ -629,7 +626,6 @@ export default function SSM210Page() {
             }}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "amount"}
-            placeholder="0.00"
           />
           <div className="flex items-center gap-3 text-[10px]" />
 
@@ -656,7 +652,6 @@ export default function SSM210Page() {
                 value={referRecNo}
                 onChange={e => setReferRecNo(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                placeholder="000"
                 maxLength={3}
               />
               <div className="flex items-center gap-3 text-[10px]">
@@ -680,6 +675,7 @@ export default function SSM210Page() {
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
+                onFocus={(e) => e.target.select()}
                 onBlur={() => {
                   if (adjAmt.trim()) {
                     const val = parseFloat(adjAmt.replace(/,/g, ""))
@@ -687,7 +683,6 @@ export default function SSM210Page() {
                   }
                 }}
                 onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                placeholder="0.00"
               />
               <div className="flex items-center gap-3 text-[10px]" />
             </>

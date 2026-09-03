@@ -288,13 +288,13 @@ export default function SSM200Page() {
           {error && <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded px-3 py-2">{error}</p>}
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท * (CMPAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสบริษัท</Label>
               <Input className="h-8 text-xs font-mono" maxLength={2} value={form.company || ""} onChange={e => setF("company", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา * (BRNAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสสาขา</Label>
               <Input className="h-8 text-xs font-mono" maxLength={2} value={form.branch || ""} onChange={e => setF("branch", e.target.value.slice(0, 2).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสลูกค้า * (CNOAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">รหัสลูกค้า</Label>
               <Input className="h-8 text-xs font-mono" maxLength={7} value={form.cust_no || ""} onChange={e => setF("cust_no", e.target.value.slice(0, 7).toUpperCase())} disabled={!!editTarget} /></div>
-            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่เอกสาร * (DNOAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs font-semibold">เลขที่เอกสาร</Label>
               <Input className="h-8 text-xs font-mono" maxLength={30} value={form.doc_no || ""} onChange={e => setF("doc_no", e.target.value.slice(0, 30))} disabled={!!editTarget} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs">ชื่อลูกค้า</Label>
               <Input className="h-8 text-xs" value={form.cust_name || ""} onChange={e => setF("cust_name", e.target.value)} /></div>
@@ -302,16 +302,16 @@ export default function SSM200Page() {
               <Input className="h-8 text-xs font-mono" type="date" value={form.doc_date ? form.doc_date.split("T")[0] : ""} onChange={e => setF("doc_date", e.target.value || null)} /></div>
             <div className="space-y-1"><Label className="text-xs">วันครบกำหนด</Label>
               <Input className="h-8 text-xs font-mono" type="date" value={form.due_date ? form.due_date.split("T")[0] : ""} onChange={e => setF("due_date", e.target.value || null)} /></div>
-            <div className="space-y-1"><Label className="text-xs">ประเภทเอกสาร (DCDAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs">ประเภทเอกสาร</Label>
               <Input className="h-8 text-xs font-mono" maxLength={3} value={form.doc_type || ""} onChange={e => setF("doc_type", e.target.value.slice(0, 3).toUpperCase())} /></div>
-            <div className="space-y-1"><Label className="text-xs">สกุลเงิน (CYTAM1)</Label>
+            <div className="space-y-1"><Label className="text-xs">สกุลเงิน</Label>
               <Input className="h-8 text-xs font-mono" maxLength={3} value={form.currency || "THB"} onChange={e => setF("currency", e.target.value.slice(0, 3).toUpperCase())} /></div>
             <div className="space-y-1"><Label className="text-xs">ยอดเดิม</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.orig_amt || 0} onChange={e => setF("orig_amt", Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.orig_amt || 0} onFocus={(e) => e.target.select()} onChange={e => setF("orig_amt", Number(e.target.value))} /></div>
             <div className="space-y-1"><Label className="text-xs">ยอดชำระแล้ว</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.paid_amt || 0} onChange={e => setF("paid_amt", Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.paid_amt || 0} onFocus={(e) => e.target.select()} onChange={e => setF("paid_amt", Number(e.target.value))} /></div>
             <div className="space-y-1 col-span-2"><Label className="text-xs">ยอดคงค้าง</Label>
-              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.balance || 0} onChange={e => setF("balance", Number(e.target.value))} /></div>
+              <Input className="h-8 text-xs text-right font-mono" type="number" min={0} step={0.01} value={form.balance || 0} onFocus={(e) => e.target.select()} onChange={e => setF("balance", Number(e.target.value))} /></div>
           </div>
 
           <DialogFooter>

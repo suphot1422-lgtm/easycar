@@ -54,7 +54,7 @@ export function MainCodeDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.main_code.trim()) {
-      setError("กรุณาระบุรหัสหลัก (CIDCDE)")
+      setError("กรุณาระบุรหัสหลัก")
       return
     }
     setSaving(true)
@@ -86,52 +86,46 @@ export function MainCodeDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-          {/* CIDCDE — รหัสหลัก */}
+          {/* รหัสหลัก */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-foreground">
-              รหัสหลัก <span className="text-destructive">*</span>
-              <span className="text-[10px] text-muted-foreground font-normal ml-1">(CIDCDE — สูงสุด 2 ตัวอักษร)</span>
+              รหัสหลัก
             </label>
             <Input
               id="main-code-cidcde"
               value={form.main_code}
               onChange={(e) => setForm(f => ({ ...f, main_code: e.target.value.toUpperCase().slice(0, 2) }))}
               disabled={isEdit}
-              placeholder="เช่น IM, IT, PT"
               className="font-mono uppercase h-8 text-sm tracking-widest"
               maxLength={2}
               autoFocus={!isEdit}
             />
           </div>
 
-          {/* TNMCDE — คำอธิบายภาษาไทย */}
+          {/* คำอธิบายภาษาไทย */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-foreground">
               คำอธิบายภาษาไทย
-              <span className="text-[10px] text-muted-foreground font-normal ml-1">(TNMCDE — สูงสุด 30 ตัวอักษร)</span>
             </label>
             <Input
               id="main-code-tnmcde"
               value={form.thai_name}
               onChange={(e) => setForm(f => ({ ...f, thai_name: e.target.value.slice(0, 30) }))}
-              placeholder="ชื่อภาษาไทย"
               className="h-8 text-xs"
               maxLength={30}
               autoFocus={isEdit}
             />
           </div>
 
-          {/* ENMCDE — คำอธิบายภาษาอังกฤษ */}
+          {/* คำอธิบายภาษาอังกฤษ */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-foreground">
               คำอธิบายภาษาอังกฤษ
-              <span className="text-[10px] text-muted-foreground font-normal ml-1">(ENMCDE — สูงสุด 25 ตัวอักษร)</span>
             </label>
             <Input
               id="main-code-enmcde"
               value={form.eng_name}
               onChange={(e) => setForm(f => ({ ...f, eng_name: e.target.value.slice(0, 25) }))}
-              placeholder="English description"
               className="h-8 text-xs"
               maxLength={25}
             />

@@ -119,8 +119,8 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.company?.trim()) return setError("กรุณาระบุรหัสบริษัท (CMPNB1)")
-    if (!form.doc_code?.trim()) return setError("กรุณาระบุรหัสเอกสาร (DCDNB1)")
+    if (!form.company?.trim()) return setError("กรุณาระบุรหัสบริษัท")
+    if (!form.doc_code?.trim()) return setError("กรุณาระบุรหัสเอกสาร")
     setSaving(true); setError(null)
     try {
       // Coerce month string values back to integers for backend payload
@@ -162,49 +162,46 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-          {/* Row 1: Key fields — CMPNB1 | BRNNB1 | DCDNB1 | YARNB1 */}
+          {/* Row 1: Key fields */}
           <div className="grid grid-cols-4 gap-2">
             <div className="space-y-1">
               <label className="text-[11px] font-semibold">
-                บริษัท <span className="text-destructive">*</span>
-                <span className="text-[10px] text-muted-foreground font-normal ml-1">(CMPNB1)</span>
+                บริษัท
               </label>
               <Input id="ssm111-company" value={form.company}
                 onChange={(e) => setForm(f => ({ ...f, company: e.target.value.slice(0,2).toUpperCase() }))}
-                disabled={isEdit} placeholder="99" className="font-mono h-8 text-sm" maxLength={2} autoFocus={!isEdit} />
+                disabled={isEdit} className="font-mono h-8 text-sm" maxLength={2} autoFocus={!isEdit} />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold">
                 สาขา
-                <span className="text-[10px] text-muted-foreground font-normal ml-1">(BRNNB1)</span>
               </label>
               <Input id="ssm111-branch" value={form.branch}
                 onChange={(e) => setForm(f => ({ ...f, branch: e.target.value.slice(0,2).toUpperCase() }))}
-                disabled={isEdit} placeholder="01" className="font-mono h-8 text-sm" maxLength={2} />
+                disabled={isEdit} className="font-mono h-8 text-sm" maxLength={2} />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold">
-                รหัสเอกสาร <span className="text-destructive">*</span>
-                <span className="text-[10px] text-muted-foreground font-normal ml-1">(DCDNB1)</span>
+                รหัสเอกสาร
               </label>
               <Input id="ssm111-doccode" value={form.doc_code}
                 onChange={(e) => setForm(f => ({ ...f, doc_code: e.target.value.slice(0,3).toUpperCase() }))}
-                disabled={isEdit} placeholder="AST" className="font-mono h-8 text-sm tracking-widest" maxLength={3} />
+                disabled={isEdit} className="font-mono h-8 text-sm tracking-widest" maxLength={3} />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold">
                 ปี (2 หลัก)
-                <span className="text-[10px] text-muted-foreground font-normal ml-1">(YARNB1)</span>
               </label>
               <Input id="ssm111-year" type="number" value={form.year}
                 onChange={(e) => setForm(f => ({ ...f, year: Math.min(99, Math.max(0, parseInt(e.target.value)||0)) }))}
-                disabled={isEdit} placeholder="26" className="font-mono h-8 text-sm" min={0} max={99} />
+                onFocus={(e) => e.target.select()}
+                disabled={isEdit} className="font-mono h-8 text-sm" min={0} max={99} />
             </div>
           </div>
 
           {/* สถานะ */}
           <div className="flex items-center gap-3">
-            <label className="text-[11px] font-semibold">สถานะ (STSNB1):</label>
+            <label className="text-[11px] font-semibold">สถานะ:</label>
             {(["A","I"] as const).map(s => (
               <button type="button" key={s}
                 onClick={() => setForm(f => ({ ...f, status: s }))}
@@ -221,7 +218,7 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
 
           {/* Running Numbers per Month — เลขที่ปัจจุบัน 12 เดือน */}
           <div className="border rounded-lg p-3 space-y-2">
-            <p className="text-[11px] font-semibold text-foreground">เลขที่เอกสารปัจจุบัน (N01NB1–N12NB1)</p>
+            <p className="text-[11px] font-semibold text-foreground">เลขที่เอกสารปัจจุบัน</p>
             <div className="grid grid-cols-6 gap-2">
               {MONTH_KEYS.map((key, i) => (
                 <div key={key} className="space-y-0.5">
@@ -229,6 +226,7 @@ function SSM111Dialog({ open, onOpenChange, editTarget, onSuccess }: SSM111Dialo
                   <Input id={`ssm111-${key}`} type="text" value={(form as any)[key]}
                     onChange={setMonthField(key as keyof FormData)}
                     onBlur={handleBlurMonth(key as keyof FormData)}
+                    onFocus={(e) => e.target.select()}
                     maxLength={6}
                     className="font-mono h-7 text-xs text-right px-1.5" />
                 </div>
