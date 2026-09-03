@@ -5,7 +5,6 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import {
   ChevronDown,
-  ChevronRight,
   Search,
   Layers,
   Settings2,
@@ -35,24 +34,24 @@ import { MENU_SYSTEMS, SystemSection, MenuCategory, MenuItem } from "@/lib/menu-
 
 // Icon resolver
 const SYSTEM_ICONS: Record<string, React.ReactNode> = {
-  Settings2: <Settings2 className="h-4 w-4 text-rose-500 shrink-0" />,
-  ShoppingCart: <ShoppingCart className="h-4 w-4 text-blue-500 shrink-0" />,
-  CreditCard: <CreditCard className="h-4 w-4 text-emerald-500 shrink-0" />,
-  Users: <Users className="h-4 w-4 text-indigo-500 shrink-0" />,
-  TrendingUp: <TrendingUp className="h-4 w-4 text-cyan-500 shrink-0" />,
-  Package: <Package className="h-4 w-4 text-amber-500 shrink-0" />,
-  Car: <Car className="h-4 w-4 text-red-500 shrink-0" />,
-  ShoppingBag: <ShoppingBag className="h-4 w-4 text-orange-500 shrink-0" />,
-  Receipt: <Receipt className="h-4 w-4 text-teal-500 shrink-0" />,
-  FileCheck2: <FileCheck2 className="h-4 w-4 text-blue-600 shrink-0" />,
+  Settings2: <Settings2 className="h-4 w-4 text-rose-600 shrink-0" />,
+  ShoppingCart: <ShoppingCart className="h-4 w-4 text-blue-600 shrink-0" />,
+  CreditCard: <CreditCard className="h-4 w-4 text-emerald-600 shrink-0" />,
+  Users: <Users className="h-4 w-4 text-indigo-600 shrink-0" />,
+  TrendingUp: <TrendingUp className="h-4 w-4 text-cyan-600 shrink-0" />,
+  Package: <Package className="h-4 w-4 text-amber-600 shrink-0" />,
+  Car: <Car className="h-4 w-4 text-red-600 shrink-0" />,
+  ShoppingBag: <ShoppingBag className="h-4 w-4 text-orange-600 shrink-0" />,
+  Receipt: <Receipt className="h-4 w-4 text-teal-600 shrink-0" />,
+  FileCheck2: <FileCheck2 className="h-4 w-4 text-blue-700 shrink-0" />,
   Tag: <Tag className="h-4 w-4 text-rose-600 shrink-0" />,
-  UserCheck: <UserCheck className="h-4 w-4 text-purple-500 shrink-0" />,
-  BarChart2: <BarChart2 className="h-4 w-4 text-violet-500 shrink-0" />,
-  BookOpen: <BookOpen className="h-4 w-4 text-sky-600 shrink-0" />,
-  Landmark: <Landmark className="h-4 w-4 text-emerald-600 shrink-0" />,
-  Building2: <Building2 className="h-4 w-4 text-slate-600 shrink-0" />,
-  Calculator: <Calculator className="h-4 w-4 text-amber-600 shrink-0" />,
-  ShieldCheck: <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" />,
+  UserCheck: <UserCheck className="h-4 w-4 text-purple-600 shrink-0" />,
+  BarChart2: <BarChart2 className="h-4 w-4 text-violet-600 shrink-0" />,
+  BookOpen: <BookOpen className="h-4 w-4 text-sky-700 shrink-0" />,
+  Landmark: <Landmark className="h-4 w-4 text-emerald-700 shrink-0" />,
+  Building2: <Building2 className="h-4 w-4 text-slate-700 shrink-0" />,
+  Calculator: <Calculator className="h-4 w-4 text-amber-700 shrink-0" />,
+  ShieldCheck: <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0" />,
 }
 
 export function Sidebar() {
@@ -160,21 +159,21 @@ export function Sidebar() {
   const isSearching = searchQuery.trim().length > 0
 
   return (
-    <aside className="sidebar flex flex-col h-screen sticky top-0 select-none bg-slate-900 border-r border-slate-800 text-slate-200 shadow-xl w-72">
+    <aside className="sidebar flex flex-col h-screen sticky top-0 select-none bg-white border-r border-slate-200 text-slate-900 shadow-sm w-72">
       {/* Brand Header */}
-      <div className="flex items-center gap-2.5 px-4 h-[54px] border-b border-slate-800 shrink-0 bg-slate-950/60">
+      <div className="flex items-center gap-2.5 px-4 h-[54px] border-b border-slate-200 shrink-0 bg-white">
         <Link href="/" className="flex items-center gap-2.5 w-full group">
-          <div className="w-7 h-7 rounded-md bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20 group-hover:scale-105 transition-transform">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center shadow-md shadow-red-500/20 group-hover:scale-105 transition-transform">
             <Layers className="h-4 w-4 text-white" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-white text-sm font-semibold leading-tight tracking-wide flex items-center justify-between">
+            <p className="text-slate-900 text-sm font-bold leading-tight tracking-wide flex items-center justify-between">
               <span>OpSoft ERP</span>
-              <span className="text-[10px] font-mono text-rose-400 bg-rose-950/80 px-1.5 py-0.5 rounded border border-rose-800/40">
+              <span className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
                 18 ระบบ
               </span>
             </p>
-            <p className="text-slate-400 text-[10px] leading-tight mt-0.5 truncate">
+            <p className="text-slate-500 text-[10px] leading-tight mt-0.5 truncate font-medium">
               AS/400 Cloud Edition
             </p>
           </div>
@@ -182,7 +181,7 @@ export function Sidebar() {
       </div>
 
       {/* Search Bar */}
-      <div className="p-2.5 border-b border-slate-800 shrink-0 bg-slate-900/90">
+      <div className="p-2.5 border-b border-slate-200 shrink-0 bg-slate-50/70">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
@@ -190,23 +189,23 @@ export function Sidebar() {
             placeholder="ค้นหาชื่อระบบ / เมนู / รหัส CL (เช่น PUR110)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-950/80 text-slate-100 placeholder:text-slate-500 border border-slate-700/70 rounded-md px-3 py-1.5 pl-8 pr-7 text-[11px] focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all"
+            className="w-full bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-md px-3 py-1.5 pl-8 pr-7 text-[12px] font-medium focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all shadow-sm"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute right-2 top-2 p-0.5 text-slate-400 hover:text-slate-200"
+              className="absolute right-2 top-2 p-0.5 text-slate-400 hover:text-slate-700"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
         {isSearching && (
-          <p className="text-[10px] text-slate-400 mt-1.5 px-1 flex justify-between">
+          <p className="text-[11px] font-semibold text-slate-600 mt-1.5 px-1 flex justify-between">
             <span>ผลการค้นหา: {filteredSystems.length} ระบบ</span>
             <button
               onClick={() => setSearchQuery("")}
-              className="text-rose-400 hover:underline"
+              className="text-rose-600 hover:underline font-bold"
             >
               ล้างคำค้น
             </button>
@@ -215,9 +214,9 @@ export function Sidebar() {
       </div>
 
       {/* Navigation Menu List */}
-      <nav className="flex-1 overflow-y-auto py-2 px-2 space-y-1 custom-scrollbar text-xs">
+      <nav className="flex-1 overflow-y-auto py-2 px-2 space-y-1.5 custom-scrollbar text-xs">
         {filteredSystems.length === 0 ? (
-          <div className="py-8 text-center text-slate-500 text-[11px]">
+          <div className="py-8 text-center text-slate-500 text-[12px] font-medium">
             ไม่พบเมนูที่ตรงกับคำค้นหา
           </div>
         ) : (
@@ -235,29 +234,44 @@ export function Sidebar() {
                 <button
                   onClick={() => toggleSystem(sys.id)}
                   className={cn(
-                    "w-full flex items-center justify-between px-2.5 py-2 rounded-md text-left transition-all duration-150 group",
+                    "w-full flex items-center justify-between px-2.5 py-2.5 rounded-lg text-left transition-all duration-150 group border",
                     isSysOpen
-                      ? "bg-slate-800/80 text-white font-medium shadow-sm"
-                      : "text-slate-300 hover:bg-slate-800/50 hover:text-white"
+                      ? "bg-slate-900 text-white font-bold shadow-sm border-slate-900"
+                      : "bg-white text-slate-900 font-bold border-slate-200 hover:bg-slate-100/90 hover:border-slate-300"
                   )}
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="w-5 h-5 rounded bg-slate-800 text-[10px] font-mono font-bold flex items-center justify-center text-slate-400 group-hover:text-rose-400 group-hover:bg-slate-700/80 border border-slate-700/60 shrink-0">
+                    <span className={cn(
+                      "w-5 h-5 rounded text-[11px] font-mono font-bold flex items-center justify-center shrink-0 border transition-colors",
+                      isSysOpen
+                        ? "bg-slate-800 text-rose-400 border-slate-700"
+                        : "bg-slate-100 text-slate-900 border-slate-300 group-hover:bg-slate-200"
+                    )}>
                       {sys.number}
                     </span>
-                    <span className="shrink-0">{SYSTEM_ICONS[sys.iconName] || <Layers className="h-4 w-4 text-slate-400" />}</span>
-                    <span className="text-[12px] truncate font-medium">{sys.name}</span>
+                    <span className="shrink-0">{SYSTEM_ICONS[sys.iconName] || <Layers className="h-4 w-4 text-slate-500" />}</span>
+                    <span className={cn(
+                      "text-[13.5px] truncate font-bold leading-tight",
+                      isSysOpen ? "text-white" : "text-slate-900 group-hover:text-rose-600"
+                    )}>
+                      {sys.name}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0 ml-1">
-                    <span className="text-[9px] font-mono text-slate-500 bg-slate-950 px-1.5 py-0.2 rounded border border-slate-800">
+                    <span className={cn(
+                      "text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors",
+                      isSysOpen
+                        ? "text-slate-300 bg-slate-800 border-slate-700"
+                        : "text-slate-700 bg-slate-100 border-slate-200"
+                    )}>
                       {totalItemsCount}
                     </span>
                     {hasSub && (
                       <ChevronDown
                         className={cn(
-                          "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
-                          isSysOpen && "transform rotate-180"
+                          "h-4 w-4 transition-transform duration-200",
+                          isSysOpen ? "text-slate-300 transform rotate-180" : "text-slate-500"
                         )}
                       />
                     )}
@@ -266,7 +280,7 @@ export function Sidebar() {
 
                 {/* Categories & Items Accordion Body */}
                 {isSysOpen && hasSub && (
-                  <div className="pl-3 pr-1 py-1 space-y-1.5 mt-0.5 border-l-2 border-slate-800 ml-3">
+                  <div className="pl-3 pr-1 py-1.5 space-y-1.5 mt-1 border-l-2 border-slate-200 ml-3 bg-slate-50/50 rounded-r-md">
                     {sys.categories.map((cat) => {
                       const isCatOpen = isSearching || expandedCategories[cat.id] !== false
 
@@ -275,13 +289,13 @@ export function Sidebar() {
                           {/* Category Title Header */}
                           <button
                             onClick={() => toggleCategory(cat.id)}
-                            className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-100/80 transition-colors text-left"
+                            className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
                           >
                             <span className="flex items-center gap-1.5 truncate">
                               <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span className="truncate">{cat.name}</span>
                             </span>
-                            <span className="flex items-center gap-1 text-[10px] text-slate-600 font-medium">
+                            <span className="flex items-center gap-1 text-[10px] text-slate-600 font-bold">
                               <span>({cat.items.length})</span>
                               <ChevronDown
                                 className={cn(
@@ -294,7 +308,7 @@ export function Sidebar() {
 
                           {/* Category Items */}
                           {isCatOpen && (
-                            <div className="pl-2 space-y-1 border-l-2 border-slate-200 ml-1.5 my-1">
+                            <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
                               {cat.items.map((item) => {
                                 const active = isItemActive(item.href)
 
@@ -307,7 +321,7 @@ export function Sidebar() {
                                       "group flex items-center px-2.5 py-1.5 rounded-md text-[13px] font-bold leading-snug transition-all",
                                       active
                                         ? "bg-rose-600 text-white font-bold shadow-sm shadow-rose-600/30"
-                                        : "text-slate-900 font-bold hover:text-rose-600 hover:bg-slate-100"
+                                        : "text-slate-900 font-bold hover:text-rose-600 hover:bg-white hover:shadow-xs"
                                     )}
                                   >
                                     <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -336,9 +350,9 @@ export function Sidebar() {
       </nav>
 
       {/* Footer Info */}
-      <div className="p-3 border-t border-slate-800 bg-slate-950/60 text-[10px] text-slate-500 flex items-center justify-between">
-        <span className="font-mono">OpSoft AS/400</span>
-        <span className="text-emerald-400 flex items-center gap-1 font-medium">
+      <div className="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-700 flex items-center justify-between font-bold">
+        <span className="font-mono text-slate-800">OpSoft AS/400</span>
+        <span className="text-emerald-700 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           Ready (18 ระบบ)
         </span>
