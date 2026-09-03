@@ -23,8 +23,6 @@ import {
 import {
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@/components/ui/tabs"
 import {
   Search,
@@ -229,26 +227,8 @@ function InventoryContent() {
 
       {/* Main Subfile Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        {/* Tab List */}
-        <div className="bg-card border border-border rounded-t-lg p-1">
-          <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
-            <TabsTrigger value="items" className="text-xs py-1.5 px-2">
-              แฟ้มข้อมูลสินค้า (F1)
-            </TabsTrigger>
-            <TabsTrigger value="stock" className="text-xs py-1.5 px-2">
-              สต็อกคงคลัง (F2)
-            </TabsTrigger>
-            <TabsTrigger value="transfer" className="text-xs py-1.5 px-2">
-              โอนย้ายคลัง (F3)
-            </TabsTrigger>
-            <TabsTrigger value="valuation" className="text-xs py-1.5 px-2">
-              มูลค่าสินค้าคงคลัง (F5)
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
         {/* Tab 1: F1 - Item Catalog (ICM110 - BIKPM1) */}
-        <TabsContent value="items" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="items" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center gap-2 mb-3">
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -314,7 +294,7 @@ function InventoryContent() {
         </TabsContent>
 
         {/* Tab 2: F2 - Physical Stock Units (ICM120 / ICQ110 - BIKIM1) */}
-        <TabsContent value="stock" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="stock" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between mb-3 text-xs">
             <div className="flex items-center gap-2 flex-1 max-w-md">
               <div className="relative flex-1">
@@ -393,7 +373,7 @@ function InventoryContent() {
         </TabsContent>
 
         {/* Tab 3: F3 - Stock Transfer (ICM210) */}
-        <TabsContent value="transfer" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-6 m-0 overflow-auto">
+        <TabsContent value="transfer" className="flex-1 bg-card border border-border rounded-lg p-6 m-0 overflow-auto">
           {selectedStock ? (
             <div className="max-w-xl mx-auto space-y-4">
               <Card className="border border-border">
@@ -457,7 +437,7 @@ function InventoryContent() {
         </TabsContent>
 
         {/* Tab 4: F5 - Valuation (ICQ110) */}
-        <TabsContent value="valuation" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-6 m-0 overflow-auto">
+        <TabsContent value="valuation" className="flex-1 bg-card border border-border rounded-lg p-6 m-0 overflow-auto">
           {valuation ? (
             <div className="max-w-4xl mx-auto space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">

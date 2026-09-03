@@ -22,8 +22,6 @@ import {
 import {
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@/components/ui/tabs"
 import {
   Search,
@@ -191,26 +189,8 @@ function GLContent() {
 
       {/* Main Subfile Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        {/* Tab List */}
-        <div className="bg-card border border-border rounded-t-lg p-1">
-          <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
-            <TabsTrigger value="accounts" className="text-xs py-1.5 px-2">
-              ผังบัญชี (F1)
-            </TabsTrigger>
-            <TabsTrigger value="journals" className="text-xs py-1.5 px-2">
-              สมุดรายวันทั่วไป (F2)
-            </TabsTrigger>
-            <TabsTrigger value="details" className="text-xs py-1.5 px-2">
-              รายละเอียดใบสำคัญ (F3)
-            </TabsTrigger>
-            <TabsTrigger value="trial" className="text-xs py-1.5 px-2">
-              งบทดลอง (F5)
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
         {/* Tab 1: F1 - Chart of Accounts (GLM110 - GSKAC1) */}
-        <TabsContent value="accounts" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="accounts" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center gap-2 mb-3">
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -282,7 +262,7 @@ function GLContent() {
         </TabsContent>
 
         {/* Tab 2: F2 - Journal Entries (GLM130 - GSKGMM) */}
-        <TabsContent value="journals" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="journals" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between mb-3 text-xs">
             <span className="font-semibold text-foreground">รายการสมุดรายวันทั่วไป (GSKGMM)</span>
             <div className="flex items-center gap-2">
@@ -354,7 +334,7 @@ function GLContent() {
         </TabsContent>
 
         {/* Tab 3: F3 - Single Journal Details (GLM130 Details) */}
-        <TabsContent value="details" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-4 m-0 overflow-auto">
+        <TabsContent value="details" className="flex-1 bg-card border border-border rounded-lg p-4 m-0 overflow-auto">
           {journalDetails ? (
             <div className="max-w-4xl space-y-4">
               <div className="flex items-center justify-between bg-muted/40 p-3 rounded-lg border border-border">
@@ -420,7 +400,7 @@ function GLContent() {
         </TabsContent>
 
         {/* Tab 4: F5 - Trial Balance (GLQ110 / GLR110) */}
-        <TabsContent value="trial" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="trial" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between mb-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-foreground">งบทดลองตามงวดบัญชี (Trial Balance)</span>

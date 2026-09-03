@@ -166,9 +166,6 @@ export default function SSM180Page() {
               <p className="text-[10px] text-muted-foreground mt-0.5">SSM180 — Frame Number Registry · {total} คัน</p>
             </div>
           </div>
-          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่ม Frame No. (F1)
-          </Button>
         </CardHeader>
 
         <CardContent className="pt-2 flex-1 flex flex-col overflow-hidden space-y-2">

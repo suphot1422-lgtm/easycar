@@ -23,8 +23,6 @@ import {
 import {
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@/components/ui/tabs"
 import {
   Search,
@@ -201,26 +199,8 @@ function ReceiptsAnalysisContent() {
 
       {/* Main Subfile Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        {/* Tab List */}
-        <div className="bg-card border border-border rounded-t-lg p-1">
-          <TabsList className="grid grid-cols-4 h-auto p-1 gap-1 bg-muted/50 text-xs">
-            <TabsTrigger value="analysis" className="text-xs py-1.5 px-2">
-              การรับสินค้าเข้าคลัง (F1)
-            </TabsTrigger>
-            <TabsTrigger value="vendors" className="text-xs py-1.5 px-2">
-              ประสิทธิภาพผู้จำหน่าย (F2)
-            </TabsTrigger>
-            <TabsTrigger value="variances" className="text-xs py-1.5 px-2">
-              ตรวจสอบส่วนต่างราคา (F3)
-            </TabsTrigger>
-            <TabsTrigger value="summary" className="text-xs py-1.5 px-2">
-              สรุปยอดรวม (F5)
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
         {/* Tab 1: F1 - Receipts Analysis (PAQ110 - BIKMP3) */}
-        <TabsContent value="analysis" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="analysis" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between mb-3 text-xs">
             <div className="flex items-center gap-2 flex-1 max-w-md">
               <div className="relative flex-1">
@@ -296,7 +276,7 @@ function ReceiptsAnalysisContent() {
         </TabsContent>
 
         {/* Tab 2: F2 - Vendors Performance (PAR120) */}
-        <TabsContent value="vendors" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="vendors" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-auto border border-border rounded-lg">
             <Table>
               <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
@@ -326,7 +306,7 @@ function ReceiptsAnalysisContent() {
         </TabsContent>
 
         {/* Tab 3: F3 - Price Variance (PAR130) */}
-        <TabsContent value="variances" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-3 m-0 flex flex-col overflow-hidden">
+        <TabsContent value="variances" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-auto border border-border rounded-lg">
             <Table>
               <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
@@ -360,7 +340,7 @@ function ReceiptsAnalysisContent() {
         </TabsContent>
 
         {/* Tab 4: F5 - Summary (PAR110) */}
-        <TabsContent value="summary" className="flex-1 bg-card border-x border-b border-border rounded-b-lg p-6 m-0 overflow-auto">
+        <TabsContent value="summary" className="flex-1 bg-card border border-border rounded-lg p-6 m-0 overflow-auto">
           {summaryData ? (
             <div className="max-w-3xl mx-auto space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

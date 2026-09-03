@@ -176,9 +176,6 @@ export default function SSM170Page() {
               <p className="text-[10px] text-muted-foreground mt-0.5">SSM170 — Opening Inventory Values · {total} รายการ</p>
             </div>
           </div>
-          <Button size="sm" className="h-8 text-xs font-medium" onClick={openAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> เพิ่มรายการ (F1)
-          </Button>
         </CardHeader>
 
         <CardContent className="pt-2 flex-1 flex flex-col overflow-hidden space-y-2">

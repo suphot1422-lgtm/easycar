@@ -351,14 +351,6 @@ export default function SSM160Page() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
-              ออก (F3)
-            </Button>
-            <Button size="sm" className="h-7 text-xs font-medium bg-purple-600 hover:bg-purple-700 text-white" onClick={openAdd}>
-              <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
-            </Button>
-          </div>
         </CardHeader>
 
         <CardContent className="p-4 flex-1 flex flex-col overflow-hidden space-y-3">
@@ -493,7 +485,14 @@ export default function SSM160Page() {
           {/* Bottom Action Footer & Pagination */}
           <div className="flex items-center justify-between pt-2 border-t">
             {/* AS400 Standard Footer Keys */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                className="h-7 text-[10px] font-semibold bg-purple-600 hover:bg-purple-700 text-white"
+                onClick={openAdd}
+              >
+                <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -511,6 +510,14 @@ export default function SSM160Page() {
                 onClick={openDelete}
               >
                 ลบเป้าหมาย
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => router.push("/setup1")}
+              >
+                ออก (F3)
               </Button>
             </div>
 
