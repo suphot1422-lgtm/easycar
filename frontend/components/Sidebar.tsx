@@ -223,10 +223,6 @@ export function Sidebar() {
           filteredSystems.map((sys) => {
             const isSysOpen = isSearching || !!expandedSystems[sys.id]
             const hasSub = sys.categories && sys.categories.length > 0
-            const totalItemsCount = sys.categories.reduce(
-              (acc, c) => acc + c.items.length,
-              0
-            )
 
             return (
               <div key={sys.id} className="rounded-lg overflow-hidden mb-1">
@@ -240,15 +236,7 @@ export function Sidebar() {
                       : "bg-white text-slate-900 font-bold border-slate-200 hover:bg-slate-100/90 hover:border-slate-300"
                   )}
                 >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className={cn(
-                      "w-5 h-5 rounded text-[11px] font-mono font-bold flex items-center justify-center shrink-0 border transition-colors",
-                      isSysOpen
-                        ? "bg-slate-800 text-rose-400 border-slate-700"
-                        : "bg-slate-100 text-slate-900 border-slate-300 group-hover:bg-slate-200"
-                    )}>
-                      {sys.number}
-                    </span>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span className="shrink-0">{SYSTEM_ICONS[sys.iconName] || <Layers className="h-4 w-4 text-slate-500" />}</span>
                     <span className={cn(
                       "text-[13.5px] truncate font-bold leading-tight",
@@ -258,24 +246,14 @@ export function Sidebar() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 ml-1">
-                    <span className={cn(
-                      "text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors",
-                      isSysOpen
-                        ? "text-slate-300 bg-slate-800 border-slate-700"
-                        : "text-slate-700 bg-slate-100 border-slate-200"
-                    )}>
-                      {totalItemsCount}
-                    </span>
-                    {hasSub && (
-                      <ChevronDown
-                        className={cn(
-                          "h-4 w-4 transition-transform duration-200",
-                          isSysOpen ? "text-slate-300 transform rotate-180" : "text-slate-500"
-                        )}
-                      />
-                    )}
-                  </div>
+                  {hasSub && (
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-transform duration-200 ml-1",
+                        isSysOpen ? "text-slate-300 transform rotate-180" : "text-slate-500"
+                      )}
+                    />
+                  )}
                 </button>
 
                 {/* Categories & Items Accordion Body */}
@@ -295,15 +273,12 @@ export function Sidebar() {
                               <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span className="truncate">{cat.name}</span>
                             </span>
-                            <span className="flex items-center gap-1 text-[10px] text-slate-600 font-bold">
-                              <span>({cat.items.length})</span>
-                              <ChevronDown
-                                className={cn(
-                                  "h-3 w-3 text-slate-600 transition-transform duration-150",
-                                  !isCatOpen && "-rotate-90"
-                                )}
-                              />
-                            </span>
+                            <ChevronDown
+                              className={cn(
+                                "h-3 w-3 text-slate-600 transition-transform duration-150 shrink-0 ml-1",
+                                !isCatOpen && "-rotate-90"
+                              )}
+                            />
                           </button>
 
                           {/* Category Items */}
