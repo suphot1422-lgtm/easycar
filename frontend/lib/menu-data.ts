@@ -30,2411 +30,2531 @@ export interface SystemSection {
 
 export const MENU_SYSTEMS: SystemSection[] = [
   {
-    number: 1,
-    id: "setup",
-    name: "กำหนดค่าเริ่มต้นระบบ",
-    key: "setup",
-    iconName: "Settings2",
-    href: "/setup1",
-    categories: [
+    "number": 1,
+    "id": "setup",
+    "name": "กำหนดค่าเริ่มต้นระบบ",
+    "key": "setup",
+    "iconName": "Settings2",
+    "href": "/setup1",
+    "categories": [
       {
-        id: "setup-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "setup-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "setup-cat-1-item-1",
-            label: "กำหนดข้อมูลรหัสพื้นฐานระบบ",
-            fullLabel: "กำหนดข้อมูลรหัสพื้นฐานระบบ (SSM110C)",
-            code: "SSM110C",
-            href: "/setup1/ssm110",
+            "id": "setup-cat-1-item-1",
+            "label": "กำหนดข้อมูลรหัสพื้นฐานระบบ",
+            "fullLabel": "กำหนดข้อมูลรหัสพื้นฐานระบบ (SSM110C)",
+            "code": "SSM110C",
+            "href": "/setup1/ssm110c"
           },
           {
-            id: "setup-cat-1-item-2",
-            label: "กำหนดเลขที่เริ่มต้นของเอกสาร",
-            fullLabel: "กำหนดเลขที่เริ่มต้นของเอกสาร (SSM111C)",
-            code: "SSM111C",
-            href: "/setup1/ssm111",
+            "id": "setup-cat-1-item-2",
+            "label": "กำหนดเลขที่เริ่มต้นของเอกสาร",
+            "fullLabel": "กำหนดเลขที่เริ่มต้นของเอกสาร (SSM111C)",
+            "code": "SSM111C",
+            "href": "/setup1/ssm111c"
           },
           {
-            id: "setup-cat-1-item-3",
-            label: "กำหนดรหัสและชื่อของลูกหนี้",
-            fullLabel: "กำหนดรหัสและชื่อของลูกหนี้ (SSM120C)",
-            code: "SSM120C",
-            href: "/setup1/ssm120?tab=customer",
+            "id": "setup-cat-1-item-3",
+            "label": "กำหนดรหัสและชื่อของลูกหนี้",
+            "fullLabel": "กำหนดรหัสและชื่อของลูกหนี้ (SSM120C)",
+            "code": "SSM120C",
+            "href": "/setup1/ssm120c"
           },
           {
-            id: "setup-cat-1-item-4",
-            label: "กำหนดรหัสและชื่อของเจ้าหนี้",
-            fullLabel: "กำหนดรหัสและชื่อของเจ้าหนี้ (SSM120C)",
-            code: "SSM120C",
-            href: "/setup1/ssm120?tab=vendor",
+            "id": "setup-cat-1-item-4",
+            "label": "กำหนดรหัสและชื่อของเจ้าหนี้",
+            "fullLabel": "กำหนดรหัสและชื่อของเจ้าหนี้ (SSM120C)",
+            "code": "SSM120C",
+            "href": "/setup1/ssm120c"
           },
           {
-            id: "setup-cat-1-item-5",
-            label: "กำหนดรหัสและชื่อของสินค้า",
-            fullLabel: "กำหนดรหัสและชื่อของสินค้า (SSM130C)",
-            code: "SSM130C",
-            href: "/setup1/ssm130",
+            "id": "setup-cat-1-item-5",
+            "label": "กำหนดรหัสและชื่อของสินค้า",
+            "fullLabel": "กำหนดรหัสและชื่อของสินค้า (SSM130C)",
+            "code": "SSM130C",
+            "href": "/setup1/ssm130c"
           },
           {
-            id: "setup-cat-1-item-6",
-            label: "กำหนดเป้าหมายของยอดขาย",
-            fullLabel: "กำหนดเป้าหมายของยอดขาย (SSM160C)",
-            code: "SSM160C",
-            href: "/setup1/ssm160",
+            "id": "setup-cat-1-item-6",
+            "label": "กำหนดเป้าหมายของยอดขาย",
+            "fullLabel": "กำหนดเป้าหมายของยอดขาย (SSM160C)",
+            "code": "SSM160C",
+            "href": "/setup1/ssm160c"
           },
           {
-            id: "setup-cat-1-item-7",
-            label: "กำหนดจำนวนของสินค้าคงเหลือต้นงวด",
-            fullLabel: "กำหนดจำนวนของสินค้าคงเหลือต้นงวด (SSM170C)",
-            code: "SSM170C",
-            href: "/setup1/ssm170",
+            "id": "setup-cat-1-item-7",
+            "label": "กำหนดจำนวนของสินค้าคงเหลือต้นงวด",
+            "fullLabel": "กำหนดจำนวนของสินค้าคงเหลือต้นงวด (SSM170C)",
+            "code": "SSM170C",
+            "href": "/setup1/ssm170c"
           },
           {
-            id: "setup-cat-1-item-8",
-            label: "กำหนดรหัสและชื่อของชนิดงาน",
-            fullLabel: "กำหนดรหัสและชื่อของชนิดงาน (SSM180C)",
-            code: "SSM180C",
-            href: "/setup1/ssm180",
+            "id": "setup-cat-1-item-8",
+            "label": "กำหนดรหัสและชื่อของชนิดงาน",
+            "fullLabel": "กำหนดรหัสและชื่อของชนิดงาน (SSM180C)",
+            "code": "SSM180C",
+            "href": "/setup1/ssm180c"
           },
           {
-            id: "setup-cat-1-item-9",
-            label: "บันทึกรายละเอียดยอดลูกหนี้คงเหลือ",
-            fullLabel: "บันทึกรายละเอียดยอดลูกหนี้คงเหลือ (SSM200)",
-            code: "SSM200",
-            href: "/setup1/ssm200",
+            "id": "setup-cat-1-item-9",
+            "label": "บันทึกรายละเอียดยอดลูกหนี้คงเหลือ",
+            "fullLabel": "บันทึกรายละเอียดยอดลูกหนี้คงเหลือ (SSM200)",
+            "code": "SSM200",
+            "href": "/setup1/ssm200"
           },
           {
-            id: "setup-cat-1-item-10",
-            label: "บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด",
-            fullLabel: "บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด (SSM210)",
-            code: "SSM210",
-            href: "/setup1/ssm210",
+            "id": "setup-cat-1-item-10",
+            "label": "บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด",
+            "fullLabel": "บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด (SSM210)",
+            "code": "SSM210",
+            "href": "/setup1/ssm210"
           },
           {
-            id: "setup-cat-1-item-11",
-            label: "บันทึกรายละเอียดยอดเจ้าหนี้คงเหลือ",
-            fullLabel: "บันทึกรายละเอียดยอดเจ้าหนี้คงเหลือ (SSM220)",
-            code: "SSM220",
-            href: "/setup1/ssm220",
+            "id": "setup-cat-1-item-11",
+            "label": "บันทึกรายละเอียดยอดเจ้าหนี้คงเหลือ",
+            "fullLabel": "บันทึกรายละเอียดยอดเจ้าหนี้คงเหลือ (SSM220)",
+            "code": "SSM220",
+            "href": "/setup1/ssm220"
           },
           {
-            id: "setup-cat-1-item-12",
-            label: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",
-            fullLabel: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด (SSM230)",
-            code: "SSM230",
-            href: "/setup1/ssm230",
-          },
-        ],
+            "id": "setup-cat-1-item-12",
+            "label": "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",
+            "fullLabel": "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด (SSM230)",
+            "code": "SSM230",
+            "href": "/setup1/ssm230"
+          }
+        ]
       },
       {
-        id: "setup-cat-2",
-        name: "รายงาน",
-        items: [
+        "id": "setup-cat-2",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "setup-cat-2-item-1",
-            label: "ข้อมูลรหัสพื้นฐานของระบบ",
-            fullLabel: "รายงานข้อมูลรหัสพื้นฐานของระบบ (SSR110C)",
-            code: "SSR110C",
-            href: "/setup1/reports?r=ssr110",
+            "id": "setup-cat-2-item-1",
+            "label": "ข้อมูลรหัสพื้นฐานของระบบ",
+            "fullLabel": "รายงานข้อมูลรหัสพื้นฐานของระบบ (SSR110C)",
+            "code": "SSR110C",
+            "href": "/setup1/ssr110c"
           },
           {
-            id: "setup-cat-2-item-2",
-            label: "รหัสและชื่อของลูกหนี้",
-            fullLabel: "รายงานรหัสและชื่อของลูกหนี้ (SSR120)",
-            code: "SSR120",
-            href: "/setup1/reports?r=ssr120",
-            subitems: ["- เรียงตามรหัสลูกหนี้", "- เรียงตามรหัสลูกหนี้และแผนก"],
+            "id": "setup-cat-2-item-2",
+            "label": "รหัสและชื่อของลูกหนี้",
+            "fullLabel": "รายงานรหัสและชื่อของลูกหนี้ (SSR120)",
+            "code": "SSR120",
+            "href": "/setup1/ssr120",
+            "subitems": [
+              "- เรียงตามรหัสลูกหนี้",
+              "- เรียงตามรหัสลูกหนี้และแผนก"
+            ]
           },
           {
-            id: "setup-cat-2-item-3",
-            label: "รหัสและชื่อของเจ้าหนี้",
-            fullLabel: "รายงานรหัสและชื่อของเจ้าหนี้ (SSR140)",
-            code: "SSR140",
-            href: "/setup1/reports?r=ssr140",
-            subitems: ["- เรียงตามรหัสเจ้าหนี้", "- เรียงตามรหัสเจ้าหนี้และแผนก", "- เรียงตามชื่อของเจ้าหนี้"],
+            "id": "setup-cat-2-item-3",
+            "label": "รหัสและชื่อของเจ้าหนี้",
+            "fullLabel": "รายงานรหัสและชื่อของเจ้าหนี้ (SSR140)",
+            "code": "SSR140",
+            "href": "/setup1/ssr140",
+            "subitems": [
+              "- เรียงตามรหัสเจ้าหนี้",
+              "- เรียงตามรหัสเจ้าหนี้และแผนก",
+              "- เรียงตามชื่อของเจ้าหนี้"
+            ]
           },
           {
-            id: "setup-cat-2-item-4",
-            label: "รหัสและชื่อของสินค้า",
-            fullLabel: "รายงานรหัสและชื่อของสินค้า (SSR130)",
-            code: "SSR130",
-            href: "/setup1/reports?r=ssr130",
+            "id": "setup-cat-2-item-4",
+            "label": "รหัสและชื่อของสินค้า",
+            "fullLabel": "รายงานรหัสและชื่อของสินค้า (SSR130)",
+            "code": "SSR130",
+            "href": "/setup1/ssr130"
           },
           {
-            id: "setup-cat-2-item-5",
-            label: "เป้าหมายของยอดขาย",
-            fullLabel: "รายงานเป้าหมายของยอดขาย (SSR160)",
-            code: "SSR160",
-            href: "/setup1/reports?r=ssr160",
-            subitems: ["- เรียงตามรหัสสินค้า", "- เรียงตามรหัสลูกค้าและรหัสสินค้า"],
+            "id": "setup-cat-2-item-5",
+            "label": "เป้าหมายของยอดขาย",
+            "fullLabel": "รายงานเป้าหมายของยอดขาย (SSR160)",
+            "code": "SSR160",
+            "href": "/setup1/ssr160",
+            "subitems": [
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามรหัสลูกค้าและรหัสสินค้า"
+            ]
           },
           {
-            id: "setup-cat-2-item-6",
-            label: "สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",
-            fullLabel: "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ICR310C)",
-            code: "ICR310C",
-            href: "/setup1/reports?r=ir310",
-            subitems: ["- สินค้าประเภททั่วไป", "- สินค้าประเภทรัพย์สิน"],
+            "id": "setup-cat-2-item-6",
+            "label": "สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",
+            "fullLabel": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ICR310C)",
+            "code": "ICR310C",
+            "href": "/setup1/icr310c",
+            "subitems": [
+              "- สินค้าประเภททั่วไป",
+              "- สินค้าประเภทรัพย์สิน"
+            ]
           },
           {
-            id: "setup-cat-2-item-7",
-            label: "สินค้าคงเหลือต้นงวด",
-            fullLabel: "รายงานสินค้าคงเหลือต้นงวด (ICR210C)",
-            code: "ICR210C",
-            href: "/setup1/reports?r=ir210",
+            "id": "setup-cat-2-item-7",
+            "label": "สินค้าคงเหลือต้นงวด",
+            "fullLabel": "รายงานสินค้าคงเหลือต้นงวด (ICR210C)",
+            "code": "ICR210C",
+            "href": "/setup1/icr210c"
           },
           {
-            id: "setup-cat-2-item-8",
-            label: "รหัสและชื่อของชนิดงาน",
-            fullLabel: "รายงานรหัสและชื่อของชนิดงาน (SSR180)",
-            code: "SSR180",
-            href: "/setup1/reports?r=ssr180",
+            "id": "setup-cat-2-item-8",
+            "label": "รหัสและชื่อของชนิดงาน",
+            "fullLabel": "รายงานรหัสและชื่อของชนิดงาน (SSR180)",
+            "code": "SSR180",
+            "href": "/setup1/ssr180"
           },
           {
-            id: "setup-cat-2-item-9",
-            label: "ความเคลื่อนไหวระบบลูกหนี้",
-            fullLabel: "รายงานความเคลื่อนไหวระบบลูกหนี้ (SSR210)",
-            code: "SSR210",
-            href: "/setup1/reports?r=ssr210",
+            "id": "setup-cat-2-item-9",
+            "label": "ความเคลื่อนไหวระบบลูกหนี้",
+            "fullLabel": "รายงานความเคลื่อนไหวระบบลูกหนี้ (SSR210)",
+            "code": "SSR210",
+            "href": "/setup1/ssr210"
           },
           {
-            id: "setup-cat-2-item-10",
-            label: "ความเคลื่อนไหวระบบเจ้าหนี้",
-            fullLabel: "รายงานความเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
-            code: "SSR230",
-            href: "/setup1/reports?r=ssr230",
-          },
-        ],
-      },
-    ],
+            "id": "setup-cat-2-item-10",
+            "label": "ความเคลื่อนไหวระบบเจ้าหนี้",
+            "fullLabel": "รายงานความเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
+            "code": "SSR230",
+            "href": "/setup1/ssr230"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 2,
-    id: "purchasing",
-    name: "ระบบจัดซื้อและรับสินค้า",
-    key: "purchasing",
-    iconName: "ShoppingCart",
-    href: "/purchasing",
-    categories: [
+    "number": 2,
+    "id": "purchasing",
+    "name": "ระบบจัดซื้อและรับสินค้า",
+    "key": "purchasing",
+    "iconName": "ShoppingCart",
+    "href": "/purchasing",
+    "categories": [
       {
-        id: "purchasing-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "purchasing-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "purchasing-cat-1-item-1",
-            label: "เปิดและพิมพ์ใบขอเสนอซื้อ",
-            fullLabel: "เปิดและพิมพ์ใบขอเสนอซื้อ",
-            code: "",
-            href: "/purchasing?action=เปิดและพิมพ์ใบขอเสนอซื้อ",
+            "id": "purchasing-cat-1-item-1",
+            "label": "เปิดและพิมพ์ใบขอเสนอซื้อ",
+            "fullLabel": "เปิดและพิมพ์ใบขอเสนอซื้อ",
+            "code": "",
+            "href": "/purchasing?action=เปิดและพิมพ์ใบขอเสนอซื้อ"
           },
           {
-            id: "purchasing-cat-1-item-2",
-            label: "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
-            fullLabel: "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
-            code: "",
-            href: "/purchasing?action=บันทึกและพิมพ์ใบสั่งซื้อ-อ้างใ",
+            "id": "purchasing-cat-1-item-2",
+            "label": "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
+            "fullLabel": "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
+            "code": "",
+            "href": "/purchasing?action=บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ"
           },
           {
-            id: "purchasing-cat-1-item-3",
-            label: "บันทึกและพิมพ์ใบสั่งซื้อ ไม่อ้างใบขอเสนอซื้อ",
-            fullLabel: "บันทึกและพิมพ์ใบสั่งซื้อ ไม่อ้างใบขอเสนอซื้อ (APM110)",
-            code: "APM110",
-            href: "/purchasing/apm110",
+            "id": "purchasing-cat-1-item-3",
+            "label": "บันทึกและพิมพ์ใบสั่งซื้อ ไม่อ้างใบขอเสนอซื้อ",
+            "fullLabel": "บันทึกและพิมพ์ใบสั่งซื้อ ไม่อ้างใบขอเสนอซื้อ (APM110)",
+            "code": "APM110",
+            "href": "/purchasing/apm110"
           },
           {
-            id: "purchasing-cat-1-item-4",
-            label: "พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า",
-            fullLabel: "พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า (APM120)",
-            code: "APM120",
-            href: "/purchasing/apm120",
+            "id": "purchasing-cat-1-item-4",
+            "label": "พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า",
+            "fullLabel": "พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า (APM120)",
+            "code": "APM120",
+            "href": "/purchasing/apm120"
           },
           {
-            id: "purchasing-cat-1-item-5",
-            label: "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ",
-            fullLabel: "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ (APM130)",
-            code: "APM130",
-            href: "/purchasing/apm130",
+            "id": "purchasing-cat-1-item-5",
+            "label": "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ",
+            "fullLabel": "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ (APM130)",
+            "code": "APM130",
+            "href": "/purchasing/apm130"
           },
           {
-            id: "purchasing-cat-1-item-6",
-            label: "บันทึกและพิมพ์ใบรับสินค้าไม่อ้างใบสั่งซื้อ",
-            fullLabel: "บันทึกและพิมพ์ใบรับสินค้าไม่อ้างใบสั่งซื้อ (APM140)",
-            code: "APM140",
-            href: "/purchasing/apm140",
+            "id": "purchasing-cat-1-item-6",
+            "label": "บันทึกและพิมพ์ใบรับสินค้าไม่อ้างใบสั่งซื้อ",
+            "fullLabel": "บันทึกและพิมพ์ใบรับสินค้าไม่อ้างใบสั่งซื้อ (APM140)",
+            "code": "APM140",
+            "href": "/purchasing/apm140"
           },
           {
-            id: "purchasing-cat-1-item-7",
-            label: "บันทึก/แก้ไข ใบเดบิตโน้ต/ใบเครดิตโน้ต",
-            fullLabel: "บันทึก/แก้ไข ใบเดบิตโน้ต/ใบเครดิตโน้ต (APM150)",
-            code: "APM150",
-            href: "/purchasing/apm150",
+            "id": "purchasing-cat-1-item-7",
+            "label": "บันทึก/แก้ไข ใบเดบิตโน้ต/ใบเครดิตโน้ต",
+            "fullLabel": "บันทึก/แก้ไข ใบเดบิตโน้ต/ใบเครดิตโน้ต (APM150)",
+            "code": "APM150",
+            "href": "/purchasing/apm150"
           },
           {
-            id: "purchasing-cat-1-item-8",
-            label: "เลือกใบสั่งซื้อ เพื่อรับรถยนตร์เข้าโกดัง GD1",
-            fullLabel: "เลือกใบสั่งซื้อ เพื่อรับรถยนตร์เข้าโกดัง GD1 (APM135)",
-            code: "APM135",
-            href: "/purchasing/apm135",
+            "id": "purchasing-cat-1-item-8",
+            "label": "เลือกใบสั่งซื้อ เพื่อรับรถยนตร์เข้าโกดัง GD1",
+            "fullLabel": "เลือกใบสั่งซื้อ เพื่อรับรถยนตร์เข้าโกดัง GD1 (APM135)",
+            "code": "APM135",
+            "href": "/purchasing/apm135"
           },
           {
-            id: "purchasing-cat-1-item-9",
-            label: "เลือกใบสั่งซื้อประเภทค่าพ่นกันสนิม/ค่าล้างรถ",
-            fullLabel: "เลือกใบสั่งซื้อประเภทค่าพ่นกันสนิม/ค่าล้างรถ  (APM136)",
-            code: "APM136",
-            href: "/purchasing/apm136",
+            "id": "purchasing-cat-1-item-9",
+            "label": "เลือกใบสั่งซื้อประเภทค่าพ่นกันสนิม/ค่าล้างรถ",
+            "fullLabel": "เลือกใบสั่งซื้อประเภทค่าพ่นกันสนิม/ค่าล้างรถ  (APM136)",
+            "code": "APM136",
+            "href": "/purchasing/apm136"
           },
           {
-            id: "purchasing-cat-1-item-10",
-            label: "ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย",
-            fullLabel: "ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย (APM170)",
-            code: "APM170",
-            href: "/purchasing/apm170",
-          },
-        ],
+            "id": "purchasing-cat-1-item-10",
+            "label": "ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย",
+            "fullLabel": "ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย (APM170)",
+            "code": "APM170",
+            "href": "/purchasing/apm170"
+          }
+        ]
       },
       {
-        id: "purchasing-cat-2",
-        name: "ประมวลผล",
-        items: [
+        "id": "purchasing-cat-2",
+        "name": "ประมวลผล",
+        "items": [
           {
-            id: "purchasing-cat-2-item-1",
-            label: "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ",
-            fullLabel: "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ (APP110C)",
-            code: "APP110C",
-            href: "/purchasing/app110c",
-          },
-        ],
+            "id": "purchasing-cat-2-item-1",
+            "label": "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ",
+            "fullLabel": "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ (APP110C)",
+            "code": "APP110C",
+            "href": "/purchasing/app110c"
+          }
+        ]
       },
       {
-        id: "purchasing-cat-3",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "purchasing-cat-3",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "purchasing-cat-3-item-1",
-            label: "ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
-            code: "PUR110C",
-            href: "/purchasing/pur110c",
+            "id": "purchasing-cat-3-item-1",
+            "label": "ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
+            "code": "PUR110C",
+            "href": "/purchasing/pur110c"
           },
           {
-            id: "purchasing-cat-3-item-2",
-            label: "ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
-            fullLabel: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
-            code: "PUR120C",
-            href: "/purchasing/pur120c",
+            "id": "purchasing-cat-3-item-2",
+            "label": "ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
+            "fullLabel": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
+            "code": "PUR120C",
+            "href": "/purchasing/pur120c"
           },
           {
-            id: "purchasing-cat-3-item-3",
-            label: "ตรวจสอบใบกำกับภาษีประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบใบกำกับภาษีประจำวัน  (PUR130C)",
-            code: "PUR130C",
-            href: "/purchasing/pur130c",
-            subitems: ["- เรียงตามรหัสคลังสินค้า", "- เรียงตามรหัสเจ้าหนี้"],
+            "id": "purchasing-cat-3-item-3",
+            "label": "ตรวจสอบใบกำกับภาษีประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบใบกำกับภาษีประจำวัน  (PUR130C)",
+            "code": "PUR130C",
+            "href": "/purchasing/pur130c",
+            "subitems": [
+              "- เรียงตามรหัสคลังสินค้า",
+              "- เรียงตามรหัสเจ้าหนี้"
+            ]
           },
           {
-            id: "purchasing-cat-3-item-4",
-            label: "ตรวจสอบใบรับสินค้าประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบใบรับสินค้าประจำวัน  (PUR140C)",
-            code: "PUR140C",
-            href: "/purchasing/pur140c",
-            subitems: ["- เรียงตามรหัสคลังสินค้า", "- เรียงตามรหัสเจ้าหนี้", "- รายงานสรุป"],
-          },
-        ],
+            "id": "purchasing-cat-3-item-4",
+            "label": "ตรวจสอบใบรับสินค้าประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบใบรับสินค้าประจำวัน  (PUR140C)",
+            "code": "PUR140C",
+            "href": "/purchasing/pur140c",
+            "subitems": [
+              "- เรียงตามรหัสคลังสินค้า",
+              "- เรียงตามรหัสเจ้าหนี้",
+              "- รายงานสรุป"
+            ]
+          }
+        ]
       },
       {
-        id: "purchasing-cat-4",
-        name: "รายงาน",
-        items: [
+        "id": "purchasing-cat-4",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "purchasing-cat-4-item-1",
-            label: "ใบสั่งซื้อคงค้าง",
-            fullLabel: "รายงานใบสั่งซื้อคงค้าง (PUR210C)",
-            code: "PUR210C",
-            href: "/purchasing/pur210c",
-            subitems: ["- เรียงตามเลขที่ใบสั่งซื้อ", "- เรียงตามรหัสเจ้าหนี้", "- เรียงตามรหัสงาน"],
+            "id": "purchasing-cat-4-item-1",
+            "label": "ใบสั่งซื้อคงค้าง",
+            "fullLabel": "รายงานใบสั่งซื้อคงค้าง (PUR210C)",
+            "code": "PUR210C",
+            "href": "/purchasing/pur210c",
+            "subitems": [
+              "- เรียงตามเลขที่ใบสั่งซื้อ",
+              "- เรียงตามรหัสเจ้าหนี้",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "purchasing-cat-4-item-2",
-            label: "การรับสินค้าตามใบสั่งซื้อ",
-            fullLabel: "รายงานการรับสินค้าตามใบสั่งซื้อ (PUR220C)",
-            code: "PUR220C",
-            href: "/purchasing/pur220c",
-            subitems: ["- เรียงตามเลขที่ใบสั่งซื้อ", "- เรียงตามรหัสเจ้าหนี้", "- เรียงตามรหัสงาน"],
+            "id": "purchasing-cat-4-item-2",
+            "label": "การรับสินค้าตามใบสั่งซื้อ",
+            "fullLabel": "รายงานการรับสินค้าตามใบสั่งซื้อ (PUR220C)",
+            "code": "PUR220C",
+            "href": "/purchasing/pur220c",
+            "subitems": [
+              "- เรียงตามเลขที่ใบสั่งซื้อ",
+              "- เรียงตามรหัสเจ้าหนี้",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "purchasing-cat-4-item-3",
-            label: "ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
-            fullLabel: "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
-            code: "",
-            href: "/purchasing?action=รายงานปล่อยการจ่ายใบกำกับภาษี-",
+            "id": "purchasing-cat-4-item-3",
+            "label": "ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
+            "fullLabel": "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
+            "code": "",
+            "href": "/purchasing?action=ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน"
           },
           {
-            id: "purchasing-cat-4-item-4",
-            label: "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า",
-            fullLabel: "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า (VTQ120C)",
-            code: "VTQ120C",
-            href: "/purchasing/vtq120c",
-          },
-        ],
-      },
-    ],
+            "id": "purchasing-cat-4-item-4",
+            "label": "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า",
+            "fullLabel": "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า (VTQ120C)",
+            "code": "VTQ120C",
+            "href": "/purchasing/vtq120c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 3,
-    id: "payment_disbursement",
-    name: "ระบบตั้งเบิกและจ่ายเงิน",
-    key: "payment_disbursement",
-    iconName: "CreditCard",
-    href: "/disbursement",
-    categories: [
+    "number": 3,
+    "id": "payment_disbursement",
+    "name": "ระบบตั้งเบิกและจ่ายเงิน",
+    "key": "disbursement",
+    "iconName": "CreditCard",
+    "href": "/disbursement",
+    "categories": [
       {
-        id: "payment_disbursement-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "payment_disbursement-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "payment_disbursement-cat-1-item-1",
-            label: "จัดทำใบอนุมัติการจ่ายเงิน",
-            fullLabel: "จัดทำใบอนุมัติการจ่ายเงิน (APM260C)",
-            code: "APM260C",
-            href: "/disbursement/apm260c",
+            "id": "payment_disbursement-cat-1-item-1",
+            "label": "จัดทำใบอนุมัติการจ่ายเงิน",
+            "fullLabel": "จัดทำใบอนุมัติการจ่ายเงิน (APM260C)",
+            "code": "APM260C",
+            "href": "/disbursement/apm260c"
           },
           {
-            id: "payment_disbursement-cat-1-item-2",
-            label: "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่",
-            fullLabel: "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่ (APM180C)",
-            code: "APM180C",
-            href: "/disbursement/apm180c",
+            "id": "payment_disbursement-cat-1-item-2",
+            "label": "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่",
+            "fullLabel": "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่ (APM180C)",
+            "code": "APM180C",
+            "href": "/disbursement/apm180c"
           },
           {
-            id: "payment_disbursement-cat-1-item-3",
-            label: "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว",
-            fullLabel: "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว (APM190C)",
-            code: "APM190C",
-            href: "/disbursement/apm190c",
+            "id": "payment_disbursement-cat-1-item-3",
+            "label": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว",
+            "fullLabel": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว (APM190C)",
+            "code": "APM190C",
+            "href": "/disbursement/apm190c"
           },
           {
-            id: "payment_disbursement-cat-1-item-4",
-            label: "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว",
-            fullLabel: "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว (APM195C)",
-            code: "APM195C",
-            href: "/disbursement/apm195c",
+            "id": "payment_disbursement-cat-1-item-4",
+            "label": "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว",
+            "fullLabel": "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว (APM195C)",
+            "code": "APM195C",
+            "href": "/disbursement/apm195c"
           },
           {
-            id: "payment_disbursement-cat-1-item-5",
-            label: "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ",
-            fullLabel: "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ (APM270C)",
-            code: "APM270C",
-            href: "/disbursement/apm270c",
+            "id": "payment_disbursement-cat-1-item-5",
+            "label": "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ",
+            "fullLabel": "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ (APM270C)",
+            "code": "APM270C",
+            "href": "/disbursement/apm270c"
           },
           {
-            id: "payment_disbursement-cat-1-item-6",
-            label: "จัดทำใบจ่ายเงินสด",
-            fullLabel: "จัดทำใบจ่ายเงินสด (APM210C)",
-            code: "APM210C",
-            href: "/disbursement/apm210c",
+            "id": "payment_disbursement-cat-1-item-6",
+            "label": "จัดทำใบจ่ายเงินสด",
+            "fullLabel": "จัดทำใบจ่ายเงินสด (APM210C)",
+            "code": "APM210C",
+            "href": "/disbursement/apm210c"
           },
           {
-            id: "payment_disbursement-cat-1-item-7",
-            label: "จัดทำการโอนเงินระหว่างธนาคาร",
-            fullLabel: "จัดทำการโอนเงินระหว่างธนาคาร (APM280C)",
-            code: "APM280C",
-            href: "/disbursement/apm280c",
+            "id": "payment_disbursement-cat-1-item-7",
+            "label": "จัดทำการโอนเงินระหว่างธนาคาร",
+            "fullLabel": "จัดทำการโอนเงินระหว่างธนาคาร (APM280C)",
+            "code": "APM280C",
+            "href": "/disbursement/apm280c"
           },
           {
-            id: "payment_disbursement-cat-1-item-8",
-            label: "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร",
-            fullLabel: "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร (APP210C)",
-            code: "APP210C",
-            href: "/disbursement/app210c",
+            "id": "payment_disbursement-cat-1-item-8",
+            "label": "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร",
+            "fullLabel": "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร (APP210C)",
+            "code": "APP210C",
+            "href": "/disbursement/app210c"
           },
           {
-            id: "payment_disbursement-cat-1-item-9",
-            label: "ทำการเปลี่ยนหรือแลกเช็ด",
-            fullLabel: "ทำการเปลี่ยนหรือแลกเช็ด (APM240C)",
-            code: "APM240C",
-            href: "/disbursement/apm240c",
-          },
-        ],
+            "id": "payment_disbursement-cat-1-item-9",
+            "label": "ทำการเปลี่ยนหรือแลกเช็ด",
+            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ด (APM240C)",
+            "code": "APM240C",
+            "href": "/disbursement/apm240c"
+          }
+        ]
       },
       {
-        id: "payment_disbursement-cat-2",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "payment_disbursement-cat-2",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "payment_disbursement-cat-2-item-1",
-            label: "ตรวจสอบใบขออนุมัติจ่ายประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบใบขออนุมัติจ่ายประจำวัน (APR220C)",
-            code: "APR220C",
-            href: "/disbursement/apr220c",
+            "id": "payment_disbursement-cat-2-item-1",
+            "label": "ตรวจสอบใบขออนุมัติจ่ายประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบใบขออนุมัติจ่ายประจำวัน (APR220C)",
+            "code": "APR220C",
+            "href": "/disbursement/apr220c"
           },
           {
-            id: "payment_disbursement-cat-2-item-2",
-            label: "ตรวจสอบเอกสารอ้างอิงประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน (APR200C)",
-            code: "APR200C",
-            href: "/disbursement/apr200c",
+            "id": "payment_disbursement-cat-2-item-2",
+            "label": "ตรวจสอบเอกสารอ้างอิงประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน (APR200C)",
+            "code": "APR200C",
+            "href": "/disbursement/apr200c"
           },
           {
-            id: "payment_disbursement-cat-2-item-3",
-            label: "ตรวจสอบการจ่ายเงินประจำว่ัน",
-            fullLabel: "รายงาน ตรวจสอบการจ่ายเงินประจำว่ัน (APR210C)",
-            code: "APR210C",
-            href: "/disbursement/apr210c",
-          },
-        ],
-      },
-    ],
+            "id": "payment_disbursement-cat-2-item-3",
+            "label": "ตรวจสอบการจ่ายเงินประจำว่ัน",
+            "fullLabel": "รายงาน ตรวจสอบการจ่ายเงินประจำว่ัน (APR210C)",
+            "code": "APR210C",
+            "href": "/disbursement/apr210c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 4,
-    id: "ap",
-    name: "ระบบเจ้าหนี้การค้า",
-    key: "ap",
-    iconName: "Users",
-    href: "/ap",
-    categories: [
+    "number": 4,
+    "id": "ap",
+    "name": "ระบบเจ้าหนี้การค้า",
+    "key": "ap",
+    "iconName": "Users",
+    "href": "/ap",
+    "categories": [
       {
-        id: "ap-cat-1",
-        name: "รายงาน",
-        items: [
+        "id": "ap-cat-1",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "ap-cat-1-item-1",
-            label: "เจ้าหนี้คงค้าง",
-            fullLabel: "รายงานเจ้าหนี้คงค้าง (APR310C)",
-            code: "APR310C",
-            href: "/ap/apr310c",
-            subitems: ["เรียงตามวันที่ใบกำกับภาษี", "เรียงตามวันครบกำหนด", "เรียงตามรหัสเจ้าหนี้"],
+            "id": "ap-cat-1-item-1",
+            "label": "เจ้าหนี้คงค้าง",
+            "fullLabel": "รายงานเจ้าหนี้คงค้าง (APR310C)",
+            "code": "APR310C",
+            "href": "/ap/apr310c",
+            "subitems": [
+              "เรียงตามวันที่ใบกำกับภาษี",
+              "เรียงตามวันครบกำหนด",
+              "เรียงตามรหัสเจ้าหนี้"
+            ]
           },
           {
-            id: "ap-cat-1-item-2",
-            label: "เช็ดลงวันที่ล่วงหน้าคงค้าง",
-            fullLabel: "รายงานเช็ดลงวันที่ล่วงหน้าคงค้าง (APR320C)",
-            code: "APR320C",
-            href: "/ap/apr320c",
-            subitems: ["เรียงตามเลขที่เช็ด", "เรียงตามวันที่จ่าย", "เรียงตามวันครบกำหนด"],
+            "id": "ap-cat-1-item-2",
+            "label": "เช็ดลงวันที่ล่วงหน้าคงค้าง",
+            "fullLabel": "รายงานเช็ดลงวันที่ล่วงหน้าคงค้าง (APR320C)",
+            "code": "APR320C",
+            "href": "/ap/apr320c",
+            "subitems": [
+              "เรียงตามเลขที่เช็ด",
+              "เรียงตามวันที่จ่าย",
+              "เรียงตามวันครบกำหนด"
+            ]
           },
           {
-            id: "ap-cat-1-item-3",
-            label: "วิเคราะห์อายุเจ้าหนี้",
-            fullLabel: "รายงานวิเคราะห์อายุเจ้าหนี้ (APR330C)",
-            code: "APR330C",
-            href: "/ap/apr330c",
+            "id": "ap-cat-1-item-3",
+            "label": "วิเคราะห์อายุเจ้าหนี้",
+            "fullLabel": "รายงานวิเคราะห์อายุเจ้าหนี้ (APR330C)",
+            "code": "APR330C",
+            "href": "/ap/apr330c"
           },
           {
-            id: "ap-cat-1-item-4",
-            label: "แสดงรายละเอียดวิเคราะห์อายุเจ้าหนี้",
-            fullLabel: "รายงานแสดงรายละเอียดวิเคราะห์อายุเจ้าหนี้ (APR340C)",
-            code: "APR340C",
-            href: "/ap/apr340c",
+            "id": "ap-cat-1-item-4",
+            "label": "แสดงรายละเอียดวิเคราะห์อายุเจ้าหนี้",
+            "fullLabel": "รายงานแสดงรายละเอียดวิเคราะห์อายุเจ้าหนี้ (APR340C)",
+            "code": "APR340C",
+            "href": "/ap/apr340c"
           },
           {
-            id: "ap-cat-1-item-5",
-            label: "รายละเอียดดความเคลื่อนไหวเจ้าหนี้",
-            fullLabel: "รายงานรายละเอียดดความเคลื่อนไหวเจ้าหนี้ (APR350C)",
-            code: "APR350C",
-            href: "/ap/apr350c",
+            "id": "ap-cat-1-item-5",
+            "label": "รายละเอียดดความเคลื่อนไหวเจ้าหนี้",
+            "fullLabel": "รายงานรายละเอียดดความเคลื่อนไหวเจ้าหนี้ (APR350C)",
+            "code": "APR350C",
+            "href": "/ap/apr350c"
           },
           {
-            id: "ap-cat-1-item-6",
-            label: "สรุปความเคลื่อนไหวเจ้าหนี้",
-            fullLabel: "รายงานสรุปความเคลื่อนไหวเจ้าหนี้ (APR360C)",
-            code: "APR360C",
-            href: "/ap/apr360c",
+            "id": "ap-cat-1-item-6",
+            "label": "สรุปความเคลื่อนไหวเจ้าหนี้",
+            "fullLabel": "รายงานสรุปความเคลื่อนไหวเจ้าหนี้ (APR360C)",
+            "code": "APR360C",
+            "href": "/ap/apr360c"
           },
           {
-            id: "ap-cat-1-item-7",
-            label: "ใบอนุมัติคงค้าง",
-            fullLabel: "รายงานใบอนุมัติคงค้าง (APR380C)",
-            code: "APR380C",
-            href: "/ap/apr380c",
+            "id": "ap-cat-1-item-7",
+            "label": "ใบอนุมัติคงค้าง",
+            "fullLabel": "รายงานใบอนุมัติคงค้าง (APR380C)",
+            "code": "APR380C",
+            "href": "/ap/apr380c"
           },
           {
-            id: "ap-cat-1-item-8",
-            label: "ความเคลื่อนไหวใบอนุมัติ",
-            fullLabel: "รายงานความเคลื่อนไหวใบอนุมัติ (APR370C)",
-            code: "APR370C",
-            href: "/ap/apr370c",
-          },
-        ],
+            "id": "ap-cat-1-item-8",
+            "label": "ความเคลื่อนไหวใบอนุมัติ",
+            "fullLabel": "รายงานความเคลื่อนไหวใบอนุมัติ (APR370C)",
+            "code": "APR370C",
+            "href": "/ap/apr370c"
+          }
+        ]
       },
       {
-        id: "ap-cat-2",
-        name: "สอบถามข้อมูล",
-        items: [
+        "id": "ap-cat-2",
+        "name": "สอบถามข้อมูล",
+        "items": [
           {
-            id: "ap-cat-2-item-1",
-            label: "สอบถามข้อมูลระบบเจ้าหนี้",
-            fullLabel: "สอบถามข้อมูลระบบเจ้าหนี้ (APQ110C)",
-            code: "APQ110C",
-            href: "/ap/apq110c",
-          },
-        ],
-      },
-    ],
+            "id": "ap-cat-2-item-1",
+            "label": "สอบถามข้อมูลระบบเจ้าหนี้",
+            "fullLabel": "สอบถามข้อมูลระบบเจ้าหนี้ (APQ110C)",
+            "code": "APQ110C",
+            "href": "/ap/apq110c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 5,
-    id: "purchase_analysis",
-    name: "ระบบวิเคราะห์จัดซื้อ",
-    key: "purchase_analysis",
-    iconName: "TrendingUp",
-    href: "/purchase-analysis",
-    categories: [
+    "number": 5,
+    "id": "purchase_analysis",
+    "name": "ระบบวิเคราะห์จัดซื้อ",
+    "key": "purchase-analysis",
+    "iconName": "TrendingUp",
+    "href": "/purchase-analysis",
+    "categories": [
       {
-        id: "purchase_analysis-cat-1",
-        name: "รายงาน",
-        items: [
+        "id": "purchase_analysis-cat-1",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "purchase_analysis-cat-1-item-1",
-            label: "การรับสินค้ารายวัน",
-            fullLabel: "รายงานการรับสินค้ารายวัน (PAR110C)",
-            code: "PAR110C",
-            href: "/purchase-analysis/par110c",
-            subitems: ["- เรียงตามรหัสสินค้า", "- เรียงตามวันรับสินค้า", "- เรียงตามรหัสงาน"],
+            "id": "purchase_analysis-cat-1-item-1",
+            "label": "การรับสินค้ารายวัน",
+            "fullLabel": "รายงานการรับสินค้ารายวัน (PAR110C)",
+            "code": "PAR110C",
+            "href": "/purchase-analysis/par110c",
+            "subitems": [
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามวันรับสินค้า",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "purchase_analysis-cat-1-item-2",
-            label: "ยอดรับสินค้าต่อเดือน/ปี ตามรหัสเจ้าหนี้",
-            fullLabel: "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสเจ้าหนี้ (PAR120C)",
-            code: "PAR120C",
-            href: "/purchase-analysis/par120c",
+            "id": "purchase_analysis-cat-1-item-2",
+            "label": "ยอดรับสินค้าต่อเดือน/ปี ตามรหัสเจ้าหนี้",
+            "fullLabel": "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสเจ้าหนี้ (PAR120C)",
+            "code": "PAR120C",
+            "href": "/purchase-analysis/par120c"
           },
           {
-            id: "purchase_analysis-cat-1-item-3",
-            label: "ยอดรับสินค้าต่อเดือน/ปี ตามรหัสสินค้า",
-            fullLabel: "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสสินค้า (PAR130C)",
-            code: "PAR130C",
-            href: "/purchase-analysis/par130c",
+            "id": "purchase_analysis-cat-1-item-3",
+            "label": "ยอดรับสินค้าต่อเดือน/ปี ตามรหัสสินค้า",
+            "fullLabel": "รายงานยอดรับสินค้าต่อเดือน/ปี ตามรหัสสินค้า (PAR130C)",
+            "code": "PAR130C",
+            "href": "/purchase-analysis/par130c"
           },
           {
-            id: "purchase_analysis-cat-1-item-4",
-            label: "ยอดรับสินค้าต่อปี ภายใต้รหัสเจ้าหนี้และรหัสสินค้า",
-            fullLabel: "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสเจ้าหนี้และรหัสสินค้า (PAR140C)",
-            code: "PAR140C",
-            href: "/purchase-analysis/par140c",
+            "id": "purchase_analysis-cat-1-item-4",
+            "label": "ยอดรับสินค้าต่อปี ภายใต้รหัสเจ้าหนี้และรหัสสินค้า",
+            "fullLabel": "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสเจ้าหนี้และรหัสสินค้า (PAR140C)",
+            "code": "PAR140C",
+            "href": "/purchase-analysis/par140c"
           },
           {
-            id: "purchase_analysis-cat-1-item-5",
-            label: "ยอดรับสินค้าต่อปี ภายใต้รหัสสินค้า",
-            fullLabel: "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสสินค้า (PAR150C)",
-            code: "PAR150C",
-            href: "/purchase-analysis/par150c",
+            "id": "purchase_analysis-cat-1-item-5",
+            "label": "ยอดรับสินค้าต่อปี ภายใต้รหัสสินค้า",
+            "fullLabel": "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสสินค้า (PAR150C)",
+            "code": "PAR150C",
+            "href": "/purchase-analysis/par150c"
           },
           {
-            id: "purchase_analysis-cat-1-item-6",
-            label: "ยอดรับสินค้าต่อปี ภายใต้รหัสงาน",
-            fullLabel: "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสงาน (PAR160C)",
-            code: "PAR160C",
-            href: "/purchase-analysis/par160c",
+            "id": "purchase_analysis-cat-1-item-6",
+            "label": "ยอดรับสินค้าต่อปี ภายใต้รหัสงาน",
+            "fullLabel": "รายงานยอดรับสินค้าต่อปี ภายใต้รหัสงาน (PAR160C)",
+            "code": "PAR160C",
+            "href": "/purchase-analysis/par160c"
           },
           {
-            id: "purchase_analysis-cat-1-item-7",
-            label: "วิเคราะห์อันดับยอดรับสินค้า",
-            fullLabel: "รายงานวิเคราะห์อันดับยอดรับสินค้า (PAR170C)",
-            code: "PAR170C",
-            href: "/purchase-analysis/par170c",
-            subitems: ["- เรียงตามรหัสเจ้าหนี้", "- เรียงตามรหัสสินค้า", "- เรียงตามรหัสงาน"],
+            "id": "purchase_analysis-cat-1-item-7",
+            "label": "วิเคราะห์อันดับยอดรับสินค้า",
+            "fullLabel": "รายงานวิเคราะห์อันดับยอดรับสินค้า (PAR170C)",
+            "code": "PAR170C",
+            "href": "/purchase-analysis/par170c",
+            "subitems": [
+              "- เรียงตามรหัสเจ้าหนี้",
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "purchase_analysis-cat-1-item-8",
-            label: "ประวัติการส่งสินค้า เทียบจากวันสั่ง",
-            fullLabel: "รายงานประวัติการส่งสินค้า เทียบจากวันสั่ง (PAR180C)",
-            code: "PAR180C",
-            href: "/purchase-analysis/par180c",
+            "id": "purchase_analysis-cat-1-item-8",
+            "label": "ประวัติการส่งสินค้า เทียบจากวันสั่ง",
+            "fullLabel": "รายงานประวัติการส่งสินค้า เทียบจากวันสั่ง (PAR180C)",
+            "code": "PAR180C",
+            "href": "/purchase-analysis/par180c"
           },
           {
-            id: "purchase_analysis-cat-1-item-9",
-            label: "ประวัติการส่งคืนสินค้า",
-            fullLabel: "รายงานประวัติการส่งคืนสินค้า (PAR190C)",
-            code: "PAR190C",
-            href: "/purchase-analysis/par190c",
-          },
-        ],
+            "id": "purchase_analysis-cat-1-item-9",
+            "label": "ประวัติการส่งคืนสินค้า",
+            "fullLabel": "รายงานประวัติการส่งคืนสินค้า (PAR190C)",
+            "code": "PAR190C",
+            "href": "/purchase-analysis/par190c"
+          }
+        ]
       },
       {
-        id: "purchase_analysis-cat-2",
-        name: "สอบถามข้อมูล",
-        items: [
+        "id": "purchase_analysis-cat-2",
+        "name": "สอบถามข้อมูล",
+        "items": [
           {
-            id: "purchase_analysis-cat-2-item-1",
-            label: "สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า",
-            fullLabel: "สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า (PAQ110C)",
-            code: "PAQ110C",
-            href: "/purchase-analysis/paq110c",
-          },
-        ],
-      },
-    ],
+            "id": "purchase_analysis-cat-2-item-1",
+            "label": "สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า",
+            "fullLabel": "สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า (PAQ110C)",
+            "code": "PAQ110C",
+            "href": "/purchase-analysis/paq110c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 6,
-    id: "inventory",
-    name: "ระบบสินค้าคงคลัง",
-    key: "inventory",
-    iconName: "Package",
-    href: "/inventory",
-    categories: [
+    "number": 6,
+    "id": "inventory",
+    "name": "ระบบสินค้าคงคลัง",
+    "key": "inventory",
+    "iconName": "Package",
+    "href": "/inventory",
+    "categories": [
       {
-        id: "inventory-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "inventory-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "inventory-cat-1-item-1",
-            label: "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม",
-            fullLabel: "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม (ICM210C)",
-            code: "ICM210C",
-            href: "/inventory/icm210c",
+            "id": "inventory-cat-1-item-1",
+            "label": "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม",
+            "fullLabel": "บันทึก/แก้ไข รับรถเข้าอู่ต่อเติม (ICM210C)",
+            "code": "ICM210C",
+            "href": "/inventory/icm210c"
           },
           {
-            id: "inventory-cat-1-item-2",
-            label: "บันทึก/แก้ไข",
-            fullLabel: "บันทึก/แก้ไข",
-            code: "",
-            href: "/inventory?action=บันทึก/แก้ไข",
+            "id": "inventory-cat-1-item-2",
+            "label": "บันทึก/แก้ไข โอนรถออกจากอู่ต่อเติม",
+            "fullLabel": "บันทึก/แก้ไข โอนรถออกจากอู่ต่อเติม (ICM220C)",
+            "code": "ICM220C",
+            "href": "/inventory/icm220c"
           },
           {
-            id: "inventory-cat-1-item-3",
-            label: "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท",
-            fullLabel: "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท (ICM270C)",
-            code: "ICM270C",
-            href: "/inventory/icm270c",
+            "id": "inventory-cat-1-item-3",
+            "label": "บันทึก/แก้ไข รับรถจากอู่ต่อเติม",
+            "fullLabel": "บันทึก/แก้ไข รับรถจากอู่ต่อเติม (ICM230C)",
+            "code": "ICM230C",
+            "href": "/inventory/icm230c"
           },
           {
-            id: "inventory-cat-1-item-4",
-            label: "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา",
-            fullLabel: "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา (ICM250C)",
-            code: "ICM250C",
-            href: "/inventory/icm250c",
+            "id": "inventory-cat-1-item-4",
+            "label": "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท",
+            "fullLabel": "ขั้นตอนรับรถจากขนส่ง ลงโกดังบริษัท (ICM270C)",
+            "code": "ICM270C",
+            "href": "/inventory/icm270c"
           },
           {
-            id: "inventory-cat-1-item-5",
-            label: "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา",
-            fullLabel: "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา (ICM260C)",
-            code: "ICM260C",
-            href: "/inventory/icm260c",
+            "id": "inventory-cat-1-item-5",
+            "label": "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา",
+            "fullLabel": "ขั้นตอนการโอนออกสินค้า ระหว่างสาขา (ICM250C)",
+            "code": "ICM250C",
+            "href": "/inventory/icm250c"
           },
           {
-            id: "inventory-cat-1-item-6",
-            label: "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",
-            fullLabel: "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (ICM110C)",
-            code: "ICM110C",
-            href: "/inventory/icm110c",
+            "id": "inventory-cat-1-item-6",
+            "label": "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา",
+            "fullLabel": "ขั้นตอนการโอนรับสินค้า ระหว่างสาขา (ICM260C)",
+            "code": "ICM260C",
+            "href": "/inventory/icm260c"
           },
           {
-            id: "inventory-cat-1-item-7",
-            label: "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า",
-            fullLabel: "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า (ICR110C)",
-            code: "ICR110C",
-            href: "/inventory/icr110c",
+            "id": "inventory-cat-1-item-7",
+            "label": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",
+            "fullLabel": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (ICM110C)",
+            "code": "ICM110C",
+            "href": "/inventory/icm110c"
           },
-        ],
+          {
+            "id": "inventory-cat-1-item-8",
+            "label": "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า",
+            "fullLabel": "พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า (ICR110C)",
+            "code": "ICR110C",
+            "href": "/inventory/icr110c"
+          }
+        ]
       },
       {
-        id: "inventory-cat-3",
-        name: "รายงาน",
-        items: [
+        "id": "inventory-cat-2",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "inventory-cat-3-item-1",
-            label: "สินค้าคงเหลือ",
-            fullLabel: "รายงานสินค้าคงเหลือ (ICR210C)",
-            code: "ICR210C",
-            href: "/inventory/icr210c",
-            subitems: ["- เรียงตามรหัสสินค้า", "- เรียงตามคลังสินค้า", "- เรียงตามรหัสงาน", "- เรียงตามสินค้า / ล๊อต", "- เรียงตามคลัง / ล๊อต", "- เรียงตามงาน  / ล๊อต"],
+            "id": "inventory-cat-2-item-1",
+            "label": "ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า",
+            "fullLabel": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (ICR130C)",
+            "code": "ICR130C",
+            "href": "/inventory/icr130c"
           },
           {
-            id: "inventory-cat-3-item-2",
-            label: "ความเคลื่อนไหวสินค้าประจำเดือน",
-            fullLabel: "รายงานความเคลื่อนไหวสินค้าประจำเดือน (ICR230C)",
-            code: "ICR230C",
-            href: "/inventory/icr230c",
-            subitems: ["- เรียงตามรหัสสินค้า", "- เรียงตามรหัสสินค้า / ล๊อต"],
-          },
-          {
-            id: "inventory-cat-3-item-3",
-            label: "สรุปความเคลื่อนไหวสินค้าประจำเดือน",
-            fullLabel: "รายงานสรุปความเคลื่อนไหวสินค้าประจำเดือน (ICR220C)",
-            code: "ICR220C",
-            href: "/inventory/icr220c",
-            subitems: ["- เรียงตามรหัสสินค้า", "- เรียงตามคลังสินค้า"],
-          },
-          {
-            id: "inventory-cat-3-item-4",
-            label: "การเบิกใช้วัตถุดิบภายใต้รหัสงาน",
-            fullLabel: "รายงานการเบิกใช้วัตถุดิบภายใต้รหัสงาน (ICR240C)",
-            code: "ICR240C",
-            href: "/inventory/icr240c",
-          },
-          {
-            id: "inventory-cat-3-item-5",
-            label: "วิเคราะห์อายุสินค้าคงคลัง",
-            fullLabel: "รายงานวิเคราะห์อายุสินค้าคงคลัง (ICR250C)",
-            code: "ICR250C",
-            href: "/inventory/icr250c",
-            subitems: ["- สรุปความเคลื่อนไหว", "- รายละเอียดตามล็อต"],
-          },
-          {
-            id: "inventory-cat-3-item-6",
-            label: "สินค้าคงเหลือปลายงวดต่อปี",
-            fullLabel: "รายงานสินค้าคงเหลือปลายงวดต่อปี (ICR260C)",
-            code: "ICR260C",
-            href: "/inventory/icr260c",
-          },
-          {
-            id: "inventory-cat-3-item-7",
-            label: "ยอดรับและเบิกวัตถุดิบประจำเดือน",
-            fullLabel: "รายงานยอดรับและเบิกวัตถุดิบประจำเดือน (ICR270C)",
-            code: "ICR270C",
-            href: "/inventory/icr270c",
-          },
-        ],
+            "id": "inventory-cat-2-item-2",
+            "label": "ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า",
+            "fullLabel": "รายงาน ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า (ICR120C)",
+            "code": "ICR120C",
+            "href": "/inventory/icr120c"
+          }
+        ]
       },
       {
-        id: "inventory-cat-4",
-        name: "สอบถามข้อมูล",
-        items: [
+        "id": "inventory-cat-3",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "inventory-cat-4-item-1",
-            label: "สอบถามข้อมูลระบบสินค้าคงคลัง",
-            fullLabel: "สอบถามข้อมูลระบบสินค้าคงคลัง (ICQ110C)",
-            code: "ICQ110C",
-            href: "/inventory/icq110c",
+            "id": "inventory-cat-3-item-1",
+            "label": "สินค้าคงเหลือ",
+            "fullLabel": "รายงานสินค้าคงเหลือ (ICR210C)",
+            "code": "ICR210C",
+            "href": "/inventory/icr210c",
+            "subitems": [
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามคลังสินค้า",
+              "- เรียงตามรหัสงาน",
+              "- เรียงตามสินค้า / ล๊อต",
+              "- เรียงตามคลัง / ล๊อต",
+              "- เรียงตามงาน  / ล๊อต"
+            ]
           },
-        ],
+          {
+            "id": "inventory-cat-3-item-2",
+            "label": "ความเคลื่อนไหวสินค้าประจำเดือน",
+            "fullLabel": "รายงานความเคลื่อนไหวสินค้าประจำเดือน (ICR230C)",
+            "code": "ICR230C",
+            "href": "/inventory/icr230c",
+            "subitems": [
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามรหัสสินค้า / ล๊อต"
+            ]
+          },
+          {
+            "id": "inventory-cat-3-item-3",
+            "label": "สรุปความเคลื่อนไหวสินค้าประจำเดือน",
+            "fullLabel": "รายงานสรุปความเคลื่อนไหวสินค้าประจำเดือน (ICR220C)",
+            "code": "ICR220C",
+            "href": "/inventory/icr220c",
+            "subitems": [
+              "- เรียงตามรหัสสินค้า",
+              "- เรียงตามคลังสินค้า"
+            ]
+          },
+          {
+            "id": "inventory-cat-3-item-4",
+            "label": "การเบิกใช้วัตถุดิบภายใต้รหัสงาน",
+            "fullLabel": "รายงานการเบิกใช้วัตถุดิบภายใต้รหัสงาน (ICR240C)",
+            "code": "ICR240C",
+            "href": "/inventory/icr240c"
+          },
+          {
+            "id": "inventory-cat-3-item-5",
+            "label": "วิเคราะห์อายุสินค้าคงคลัง",
+            "fullLabel": "รายงานวิเคราะห์อายุสินค้าคงคลัง (ICR250C)",
+            "code": "ICR250C",
+            "href": "/inventory/icr250c",
+            "subitems": [
+              "- สรุปความเคลื่อนไหว",
+              "- รายละเอียดตามล็อต"
+            ]
+          },
+          {
+            "id": "inventory-cat-3-item-6",
+            "label": "สินค้าคงเหลือปลายงวดต่อปี",
+            "fullLabel": "รายงานสินค้าคงเหลือปลายงวดต่อปี (ICR260C)",
+            "code": "ICR260C",
+            "href": "/inventory/icr260c"
+          },
+          {
+            "id": "inventory-cat-3-item-7",
+            "label": "ยอดรับและเบิกวัตถุดิบประจำเดือน",
+            "fullLabel": "รายงานยอดรับและเบิกวัตถุดิบประจำเดือน (ICR270C)",
+            "code": "ICR270C",
+            "href": "/inventory/icr270c"
+          }
+        ]
       },
       {
-        id: "inventory-cat-5",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "inventory-cat-4",
+        "name": "สอบถามข้อมูล",
+        "items": [
           {
-            id: "inventory-cat-5-item-1",
-            label: "ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า",
-            fullLabel: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบสินค้า (ICR130C)",
-            code: "ICR130C",
-            href: "/inventory/icr130c",
-          },
-          {
-            id: "inventory-cat-5-item-2",
-            label: "ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า",
-            fullLabel: "รายงาน ค่าเปรียบเทียบระหว่างแฟ้มต่างๆในระบบสินค้า (ICR120C)",
-            code: "ICR120C",
-            href: "/inventory/icr120c",
-          },
-        ],
-      },
-    ],
+            "id": "inventory-cat-4-item-1",
+            "label": "สอบถามข้อมูลระบบสินค้าคงคลัง",
+            "fullLabel": "สอบถามข้อมูลระบบสินค้าคงคลัง (ICQ110C)",
+            "code": "ICQ110C",
+            "href": "/inventory/icq110c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 7,
-    id: "car_sales",
-    name: "ระบบขายรถยนต์",
-    key: "car_sales",
-    iconName: "Car",
-    href: "/car-sales",
-    categories: [
+    "number": 7,
+    "id": "car_sales",
+    "name": "ระบบขายรถยนต์",
+    "key": "car-sales",
+    "iconName": "Car",
+    "href": "/car-sales",
+    "categories": [
       {
-        id: "car_sales-cat-1",
-        name: "บันทึกรหัสลูกค้า",
-        items: [
+        "id": "car_sales-cat-1",
+        "name": "บันทึกรหัสลูกค้า",
+        "items": [
           {
-            id: "car_sales-cat-1-item-1",
-            label: "บันทึก/แก้ไข ประวัติลูกค้า",
-            fullLabel: "บันทึก/แก้ไข ประวัติลูกค้า (CRM110C)",
-            code: "CRM110C",
-            href: "/car-sales/crm110c",
+            "id": "car_sales-cat-1-item-1",
+            "label": "บันทึก/แก้ไข ประวัติลูกค้า",
+            "fullLabel": "บันทึก/แก้ไข ประวัติลูกค้า (CRM110C)",
+            "code": "CRM110C",
+            "href": "/car-sales/crm110c"
           },
           {
-            id: "car_sales-cat-1-item-2",
-            label: "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน",
-            fullLabel: "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน  (CRM120C)",
-            code: "CRM120C",
-            href: "/car-sales/crm120c",
+            "id": "car_sales-cat-1-item-2",
+            "label": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน",
+            "fullLabel": "บันทึก/แก้ไข ประวัติผู้ค้ำประกัน  (CRM120C)",
+            "code": "CRM120C",
+            "href": "/car-sales/crm120c"
           },
           {
-            id: "car_sales-cat-1-item-3",
-            label: "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์",
-            fullLabel: "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์ (CRM130C)",
-            code: "CRM130C",
-            href: "/car-sales/crm130c",
+            "id": "car_sales-cat-1-item-3",
+            "label": "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์",
+            "fullLabel": "บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์ (CRM130C)",
+            "code": "CRM130C",
+            "href": "/car-sales/crm130c"
           },
           {
-            id: "car_sales-cat-1-item-4",
-            label: "รายงาน รายละเอียดประวัติลูกค้า",
-            fullLabel: "รายงาน รายละเอียดประวัติลูกค้า (CRR110C)",
-            code: "CRR110C",
-            href: "/car-sales/crr110c",
+            "id": "car_sales-cat-1-item-4",
+            "label": "รายงาน รายละเอียดประวัติลูกค้า",
+            "fullLabel": "รายงาน รายละเอียดประวัติลูกค้า (CRR110C)",
+            "code": "CRR110C",
+            "href": "/car-sales/crr110c"
           },
           {
-            id: "car_sales-cat-1-item-5",
-            label: "รายงาน รายละเอียดประวัติผู้ค้ำประกัน",
-            fullLabel: "รายงาน รายละเอียดประวัติผู้ค้ำประกัน (CRR120C)",
-            code: "CRR120C",
-            href: "/car-sales/crr120c",
+            "id": "car_sales-cat-1-item-5",
+            "label": "รายงาน รายละเอียดประวัติผู้ค้ำประกัน",
+            "fullLabel": "รายงาน รายละเอียดประวัติผู้ค้ำประกัน (CRR120C)",
+            "code": "CRR120C",
+            "href": "/car-sales/crr120c"
           },
           {
-            id: "car_sales-cat-1-item-6",
-            label: "รายงาน สถานะลูกค้า แยกตามประเภท",
-            fullLabel: "รายงาน สถานะลูกค้า แยกตามประเภท  (CRR130C)",
-            code: "CRR130C",
-            href: "/car-sales/crr130c",
-          },
-        ],
+            "id": "car_sales-cat-1-item-6",
+            "label": "รายงาน สถานะลูกค้า แยกตามประเภท",
+            "fullLabel": "รายงาน สถานะลูกค้า แยกตามประเภท  (CRR130C)",
+            "code": "CRR130C",
+            "href": "/car-sales/crr130c"
+          }
+        ]
       },
       {
-        id: "car_sales-cat-2",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "car_sales-cat-2",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "car_sales-cat-2-item-1",
-            label: "บันทืก/แก้ไข ใบขอซื้อรถยนต์",
-            fullLabel: "บันทืก/แก้ไข ใบขอซื้อรถยนต์ (CRM210C)",
-            code: "CRM210C",
-            href: "/car-sales/crm210c",
+            "id": "car_sales-cat-2-item-1",
+            "label": "บันทืก/แก้ไข ใบขอซื้อรถยนต์",
+            "fullLabel": "บันทืก/แก้ไข ใบขอซื้อรถยนต์ (CRM210C)",
+            "code": "CRM210C",
+            "href": "/car-sales/crm210c"
           },
           {
-            id: "car_sales-cat-2-item-2",
-            label: "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง",
-            fullLabel: "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250C)",
-            code: "CRM250C",
-            href: "/car-sales/crm250c",
+            "id": "car_sales-cat-2-item-2",
+            "label": "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง",
+            "fullLabel": "บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250C)",
+            "code": "CRM250C",
+            "href": "/car-sales/crm250c"
           },
           {
-            id: "car_sales-cat-2-item-3",
-            label: "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง",
-            fullLabel: "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง (CRM260C)",
-            code: "CRM260C",
-            href: "/car-sales/crm260c",
+            "id": "car_sales-cat-2-item-3",
+            "label": "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง",
+            "fullLabel": "บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง (CRM260C)",
+            "code": "CRM260C",
+            "href": "/car-sales/crm260c"
           },
           {
-            id: "car_sales-cat-2-item-4",
-            label: "บันทึก/แก้ไข เงินรับแทนล่วงหน้า",
-            fullLabel: "บันทึก/แก้ไข เงินรับแทนล่วงหน้า (CRM220C)",
-            code: "CRM220C",
-            href: "/car-sales/crm220c",
+            "id": "car_sales-cat-2-item-4",
+            "label": "บันทึก/แก้ไข เงินรับแทนล่วงหน้า",
+            "fullLabel": "บันทึก/แก้ไข เงินรับแทนล่วงหน้า (CRM220C)",
+            "code": "CRM220C",
+            "href": "/car-sales/crm220c"
           },
           {
-            id: "car_sales-cat-2-item-5",
-            label: "บันทึก การอนุมัติขายรถยนต์",
-            fullLabel: "บันทึก การอนุมัติขายรถยนต์ (CRM230C)",
-            code: "CRM230C",
-            href: "/car-sales/crm230c",
+            "id": "car_sales-cat-2-item-5",
+            "label": "บันทึก การอนุมัติขายรถยนต์",
+            "fullLabel": "บันทึก การอนุมัติขายรถยนต์ (CRM230C)",
+            "code": "CRM230C",
+            "href": "/car-sales/crm230c"
           },
           {
-            id: "car_sales-cat-2-item-6",
-            label: "บันทึก/แก้ไข รับเงินอื่นๆ",
-            fullLabel: "บันทึก/แก้ไข รับเงินอื่นๆ  (CRM280C)",
-            code: "CRM280C",
-            href: "/car-sales/crm280c",
+            "id": "car_sales-cat-2-item-6",
+            "label": "บันทึก/แก้ไข รับเงินอื่นๆ",
+            "fullLabel": "บันทึก/แก้ไข รับเงินอื่นๆ  (CRM280C)",
+            "code": "CRM280C",
+            "href": "/car-sales/crm280c"
           },
           {
-            id: "car_sales-cat-2-item-7",
-            label: "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์",
-            fullLabel: "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์  (CRM200C)",
-            code: "CRM200C",
-            href: "/car-sales/crm200c",
+            "id": "car_sales-cat-2-item-7",
+            "label": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์",
+            "fullLabel": "บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์  (CRM200C)",
+            "code": "CRM200C",
+            "href": "/car-sales/crm200c"
           },
           {
-            id: "car_sales-cat-2-item-8",
-            label: "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข",
-            fullLabel: "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข (CRM290C)",
-            code: "CRM290C",
-            href: "/car-sales/crm290c",
-          },
-        ],
+            "id": "car_sales-cat-2-item-8",
+            "label": "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข",
+            "fullLabel": "บันทึก การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข (CRM290C)",
+            "code": "CRM290C",
+            "href": "/car-sales/crm290c"
+          }
+        ]
       },
       {
-        id: "car_sales-cat-3",
-        name: "รายงาน",
-        items: [
+        "id": "car_sales-cat-3",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "car_sales-cat-3-item-1",
-            label: "ใบขอซื้อรถยนต์ประจำวัน",
-            fullLabel: "รายงานใบขอซื้อรถยนต์ประจำวัน (CRR210C)",
-            code: "CRR210C",
-            href: "/car-sales/crr210c",
+            "id": "car_sales-cat-3-item-1",
+            "label": "ใบขอซื้อรถยนต์ประจำวัน",
+            "fullLabel": "รายงานใบขอซื้อรถยนต์ประจำวัน (CRR210C)",
+            "code": "CRR210C",
+            "href": "/car-sales/crr210c"
           },
           {
-            id: "car_sales-cat-3-item-2",
-            label: "การรับ/ยกเลิก เงินมัดจำประจำวัน",
-            fullLabel: "รายงานการรับ/ยกเลิก เงินมัดจำประจำวัน (CRR220C)",
-            code: "CRR220C",
-            href: "/car-sales/crr220c",
+            "id": "car_sales-cat-3-item-2",
+            "label": "การรับ/ยกเลิก เงินมัดจำประจำวัน",
+            "fullLabel": "รายงานการรับ/ยกเลิก เงินมัดจำประจำวัน (CRR220C)",
+            "code": "CRR220C",
+            "href": "/car-sales/crr220c"
           },
           {
-            id: "car_sales-cat-3-item-3",
-            label: "การอนุมัติขายรถยนต์ประจำวัน",
-            fullLabel: "รายงานการอนุมัติขายรถยนต์ประจำวัน (CRR240C)",
-            code: "CRR240C",
-            href: "/car-sales/crr240c",
+            "id": "car_sales-cat-3-item-3",
+            "label": "การอนุมัติขายรถยนต์ประจำวัน",
+            "fullLabel": "รายงานการอนุมัติขายรถยนต์ประจำวัน (CRR240C)",
+            "code": "CRR240C",
+            "href": "/car-sales/crr240c"
           },
           {
-            id: "car_sales-cat-3-item-4",
-            label: "ใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน",
-            fullLabel: "รายงานใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน (CRR310C)",
-            code: "CRR310C",
-            href: "/car-sales/crr310c",
+            "id": "car_sales-cat-3-item-4",
+            "label": "ใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน",
+            "fullLabel": "รายงานใบแจ้งหนี้/ใบกำกับภาษี ศูนย์บริการประจำวัน (CRR310C)",
+            "code": "CRR310C",
+            "href": "/car-sales/crr310c"
           },
           {
-            id: "car_sales-cat-3-item-5",
-            label: "ใบขอซื้อรถยนต์คงค้าง",
-            fullLabel: "รายงานใบขอซื้อรถยนต์คงค้าง (CRR250C)",
-            code: "CRR250C",
-            href: "/car-sales/crr250c",
+            "id": "car_sales-cat-3-item-5",
+            "label": "ใบขอซื้อรถยนต์คงค้าง",
+            "fullLabel": "รายงานใบขอซื้อรถยนต์คงค้าง (CRR250C)",
+            "code": "CRR250C",
+            "href": "/car-sales/crr250c"
           },
           {
-            id: "car_sales-cat-3-item-6",
-            label: "การเคลื่อนไหวใบขอซื้อรถยนต์",
-            fullLabel: "รายงานการเคลื่อนไหวใบขอซื้อรถยนต์ (CRR260C)",
-            code: "CRR260C",
-            href: "/car-sales/crr260c",
+            "id": "car_sales-cat-3-item-6",
+            "label": "การเคลื่อนไหวใบขอซื้อรถยนต์",
+            "fullLabel": "รายงานการเคลื่อนไหวใบขอซื้อรถยนต์ (CRR260C)",
+            "code": "CRR260C",
+            "href": "/car-sales/crr260c"
           },
           {
-            id: "car_sales-cat-3-item-7",
-            label: "ค่าคอมมิสชั่น ตามพนักงานขาย",
-            fullLabel: "รายงานค่าคอมมิสชั่น ตามพนักงานขาย (CRR270C)",
-            code: "CRR270C",
-            href: "/car-sales/crr270c",
+            "id": "car_sales-cat-3-item-7",
+            "label": "ค่าคอมมิสชั่น ตามพนักงานขาย",
+            "fullLabel": "รายงานค่าคอมมิสชั่น ตามพนักงานขาย (CRR270C)",
+            "code": "CRR270C",
+            "href": "/car-sales/crr270c"
           },
           {
-            id: "car_sales-cat-3-item-8",
-            label: "สถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย",
-            fullLabel: "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (CRR280C)",
-            code: "CRR280C",
-            href: "/car-sales/crr280c",
+            "id": "car_sales-cat-3-item-8",
+            "label": "สถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย",
+            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า ก่อนอนุมัติขาย (CRR280C)",
+            "code": "CRR280C",
+            "href": "/car-sales/crr280c"
           },
           {
-            id: "car_sales-cat-3-item-9",
-            label: "สถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย",
-            fullLabel: "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (CRR281C)",
-            code: "CRR281C",
-            href: "/car-sales/crr281c",
+            "id": "car_sales-cat-3-item-9",
+            "label": "สถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย",
+            "fullLabel": "รายงานสถานะใบรับเงินล่วงหน้า หลังอนุมัติขาย (CRR281C)",
+            "code": "CRR281C",
+            "href": "/car-sales/crr281c"
           },
           {
-            id: "car_sales-cat-3-item-10",
-            label: "ตรวจสอบบันทึกการขายรถยนต์",
-            fullLabel: "รายงานตรวจสอบบันทึกการขายรถยนต์ (CRR290C)",
-            code: "CRR290C",
-            href: "/car-sales/crr290c",
+            "id": "car_sales-cat-3-item-10",
+            "label": "ตรวจสอบบันทึกการขายรถยนต์",
+            "fullLabel": "รายงานตรวจสอบบันทึกการขายรถยนต์ (CRR290C)",
+            "code": "CRR290C",
+            "href": "/car-sales/crr290c"
           },
           {
-            id: "car_sales-cat-3-item-11",
-            label: "สถานะแคมเปญคงค้าง",
-            fullLabel: "รายงานสถานะแคมเปญคงค้าง (CRR200C)",
-            code: "CRR200C",
-            href: "/car-sales/crr200c",
+            "id": "car_sales-cat-3-item-11",
+            "label": "สถานะแคมเปญคงค้าง",
+            "fullLabel": "รายงานสถานะแคมเปญคงค้าง (CRR200C)",
+            "code": "CRR200C",
+            "href": "/car-sales/crr200c"
           },
           {
-            id: "car_sales-cat-3-item-12",
-            label: "ของแถมจากศูนย์บริการ",
-            fullLabel: "รายงานของแถมจากศูนย์บริการ (CRR330C)",
-            code: "CRR330C",
-            href: "/car-sales/crr330c",
-          },
-        ],
-      },
-    ],
+            "id": "car_sales-cat-3-item-12",
+            "label": "ของแถมจากศูนย์บริการ",
+            "fullLabel": "รายงานของแถมจากศูนย์บริการ (CRR330C)",
+            "code": "CRR330C",
+            "href": "/car-sales/crr330c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 8,
-    id: "general_sales",
-    name: "ระบบขายสินค้าทั่วไป",
-    key: "general_sales",
-    iconName: "ShoppingBag",
-    href: "/general-sales",
-    categories: [
+    "number": 8,
+    "id": "general_sales",
+    "name": "ระบบขายสินค้าทั่วไป",
+    "key": "general-sales",
+    "iconName": "ShoppingBag",
+    "href": "/general-sales",
+    "categories": [
       {
-        id: "general_sales-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "general_sales-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "general_sales-cat-1-item-1",
-            label: "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า (ARM110C)",
-            code: "ARM110C",
-            href: "/general-sales/arm110c",
+            "id": "general_sales-cat-1-item-1",
+            "label": "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า (ARM110C)",
+            "code": "ARM110C",
+            "href": "/general-sales/arm110c"
           },
           {
-            id: "general_sales-cat-1-item-2",
-            label: "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อจากลูกค้า (ARM120C)",
-            code: "ARM120C",
-            href: "/general-sales/arm120c",
+            "id": "general_sales-cat-1-item-2",
+            "label": "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อจากลูกค้า (ARM120C)",
+            "code": "ARM120C",
+            "href": "/general-sales/arm120c"
           },
           {
-            id: "general_sales-cat-1-item-3",
-            label: "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM130C)",
-            code: "ARM130C",
-            href: "/general-sales/arm130c",
+            "id": "general_sales-cat-1-item-3",
+            "label": "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM130C)",
+            "code": "ARM130C",
+            "href": "/general-sales/arm130c"
           },
           {
-            id: "general_sales-cat-1-item-4",
-            label: "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM140C)",
-            code: "ARM140C",
-            href: "/general-sales/arm140c",
+            "id": "general_sales-cat-1-item-4",
+            "label": "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM140C)",
+            "code": "ARM140C",
+            "href": "/general-sales/arm140c"
           },
           {
-            id: "general_sales-cat-1-item-5",
-            label: "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี",
-            fullLabel: "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี (ARM150C)",
-            code: "ARM150C",
-            href: "/general-sales/arm150c",
-          },
-        ],
+            "id": "general_sales-cat-1-item-5",
+            "label": "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี",
+            "fullLabel": "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี (ARM150C)",
+            "code": "ARM150C",
+            "href": "/general-sales/arm150c"
+          }
+        ]
       },
       {
-        id: "general_sales-cat-2",
-        name: "ประมวลผล",
-        items: [
+        "id": "general_sales-cat-2",
+        "name": "ประมวลผล",
+        "items": [
           {
-            id: "general_sales-cat-2-item-1",
-            label: "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",
-            fullLabel: "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย (ARP110C)",
-            code: "ARP110C",
-            href: "/general-sales/arp110c",
-          },
-        ],
+            "id": "general_sales-cat-2-item-1",
+            "label": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",
+            "fullLabel": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย (ARP110C)",
+            "code": "ARP110C",
+            "href": "/general-sales/arp110c"
+          }
+        ]
       },
       {
-        id: "general_sales-cat-4",
-        name: "รายงาน",
-        items: [
+        "id": "general_sales-cat-3",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "general_sales-cat-4-item-1",
-            label: "ใบคำสั่งซื้อจากลูกค้าคงค้าง",
-            fullLabel: "รายงานใบคำสั่งซื้อจากลูกค้าคงค้าง (BLR210C)",
-            code: "BLR210C",
-            href: "/general-sales/blr210c",
-            subitems: ["- เรียงตามเลขที่ใบคำสั่งซื้อ", "- เรียงตามรหัสลูกค้า", "- เรียงตามรหัสงาน"],
+            "id": "general_sales-cat-3-item-1",
+            "label": "ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน",
+            "fullLabel": "รายงาน ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน (BIL120C)",
+            "code": "BIL120C",
+            "href": "/general-sales/bil120c"
           },
           {
-            id: "general_sales-cat-4-item-2",
-            label: "การส่งของตามใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "รายงานการส่งของตามใบคำสั่งซื้อจากลูกค้า (BLR220C)",
-            code: "BLR220C",
-            href: "/general-sales/blr220c",
-            subitems: ["- เรียงตามเลขที่ใบคำสั่งซื้อ", "- เรียงตามรหัสลูกค้า", "- เรียงตามรหัสงาน"],
+            "id": "general_sales-cat-3-item-2",
+            "label": "ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "รายงาน ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า (BIL130C)",
+            "code": "BIL130C",
+            "href": "/general-sales/bil130c"
           },
           {
-            id: "general_sales-cat-4-item-3",
-            label: "แสดงผลกำไรขาดทุนตามรหัสงาน",
-            fullLabel: "รายงานแสดงผลกำไรขาดทุนตามรหัสงาน (BLR260C)",
-            code: "BLR260C",
-            href: "/general-sales/blr260c",
-          },
-        ],
+            "id": "general_sales-cat-3-item-3",
+            "label": "ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้",
+            "fullLabel": "รายงาน ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้ (BIL140C)",
+            "code": "BIL140C",
+            "href": "/general-sales/bil140c",
+            "subitems": [
+              "- เรียงตามวันที่ใบส่งสินค้า",
+              "- เรียงตามวันที่ถึงกำหนดส่ง",
+              "- เรียงตามรหัสลูกค้า"
+            ]
+          }
+        ]
       },
       {
-        id: "general_sales-cat-5",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "general_sales-cat-4",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "general_sales-cat-5-item-1",
-            label: "ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน",
-            fullLabel: "รายงาน ตรวจสอบใบคำสั่งซื้อจากลูกค้าประจำวัน (BIL120C)",
-            code: "BIL120C",
-            href: "/general-sales/bil120c",
+            "id": "general_sales-cat-4-item-1",
+            "label": "ใบคำสั่งซื้อจากลูกค้าคงค้าง",
+            "fullLabel": "รายงานใบคำสั่งซื้อจากลูกค้าคงค้าง (BLR210C)",
+            "code": "BLR210C",
+            "href": "/general-sales/blr210c",
+            "subitems": [
+              "- เรียงตามเลขที่ใบคำสั่งซื้อ",
+              "- เรียงตามรหัสลูกค้า",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "general_sales-cat-5-item-2",
-            label: "ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า",
-            fullLabel: "รายงาน ตรวจสอบการอนุมัติใบคำสั่งซื้อจากลูกค้า (BIL130C)",
-            code: "BIL130C",
-            href: "/general-sales/bil130c",
+            "id": "general_sales-cat-4-item-2",
+            "label": "การส่งของตามใบคำสั่งซื้อจากลูกค้า",
+            "fullLabel": "รายงานการส่งของตามใบคำสั่งซื้อจากลูกค้า (BLR220C)",
+            "code": "BLR220C",
+            "href": "/general-sales/blr220c",
+            "subitems": [
+              "- เรียงตามเลขที่ใบคำสั่งซื้อ",
+              "- เรียงตามรหัสลูกค้า",
+              "- เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "general_sales-cat-5-item-3",
-            label: "ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้",
-            fullLabel: "รายงาน ตรวจสอบใบส่งสินค้าประจำวัน ภายใต้ลูกหนี้ (BIL140C)",
-            code: "BIL140C",
-            href: "/general-sales/bil140c",
-            subitems: ["- เรียงตามวันที่ใบส่งสินค้า", "- เรียงตามวันที่ถึงกำหนดส่ง", "- เรียงตามรหัสลูกค้า"],
-          },
-        ],
-      },
-    ],
+            "id": "general_sales-cat-4-item-3",
+            "label": "แสดงผลกำไรขาดทุนตามรหัสงาน",
+            "fullLabel": "รายงานแสดงผลกำไรขาดทุนตามรหัสงาน (BLR260C)",
+            "code": "BLR260C",
+            "href": "/general-sales/blr260c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 9,
-    id: "receipts",
-    name: "ระบบรับเงิน",
-    key: "receipts",
-    iconName: "Receipt",
-    href: "/receipts",
-    categories: [
+    "number": 9,
+    "id": "receipts",
+    "name": "ระบบรับเงิน",
+    "key": "receipts",
+    "iconName": "Receipt",
+    "href": "/receipts",
+    "categories": [
       {
-        id: "receipts-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "receipts-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "receipts-cat-1-item-1",
-            label: "ออกใบวางบิล อ้างถึงใบกำกับภาษี",
-            fullLabel: "ออกใบวางบิล อ้างถึงใบกำกับภาษี (ARM200C)",
-            code: "ARM200C",
-            href: "/receipts/arm200c",
+            "id": "receipts-cat-1-item-1",
+            "label": "ออกใบวางบิล อ้างถึงใบกำกับภาษี",
+            "fullLabel": "ออกใบวางบิล อ้างถึงใบกำกับภาษี (ARM200C)",
+            "code": "ARM200C",
+            "href": "/receipts/arm200c"
           },
           {
-            id: "receipts-cat-1-item-2",
-            label: "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี",
-            fullLabel: "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี (ARM210C)",
-            code: "ARM210C",
-            href: "/receipts/arm210c",
+            "id": "receipts-cat-1-item-2",
+            "label": "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี",
+            "fullLabel": "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี (ARM210C)",
+            "code": "ARM210C",
+            "href": "/receipts/arm210c"
           },
           {
-            id: "receipts-cat-1-item-3",
-            label: "นำฝากเช็คเข้าบัญชีเมือครบกำหนด",
-            fullLabel: "นำฝากเช็คเข้าบัญชีเมือครบกำหนด (ARM220C)",
-            code: "ARM220C",
-            href: "/receipts/arm220c",
+            "id": "receipts-cat-1-item-3",
+            "label": "นำฝากเช็คเข้าบัญชีเมือครบกำหนด",
+            "fullLabel": "นำฝากเช็คเข้าบัญชีเมือครบกำหนด (ARM220C)",
+            "code": "ARM220C",
+            "href": "/receipts/arm220c"
           },
           {
-            id: "receipts-cat-1-item-4",
-            label: "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า",
-            fullLabel: "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า (ARM230C)",
-            code: "ARM230C",
-            href: "/receipts/arm230c",
+            "id": "receipts-cat-1-item-4",
+            "label": "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า",
+            "fullLabel": "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า (ARM230C)",
+            "code": "ARM230C",
+            "href": "/receipts/arm230c"
           },
           {
-            id: "receipts-cat-1-item-5",
-            label: "ทำการเปลี่ยนหรือแลกเช็ด",
-            fullLabel: "ทำการเปลี่ยนหรือแลกเช็ด (ARM240C)",
-            code: "ARM240C",
-            href: "/receipts/arm240c",
-          },
-        ],
+            "id": "receipts-cat-1-item-5",
+            "label": "ทำการเปลี่ยนหรือแลกเช็ด",
+            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ด (ARM240C)",
+            "code": "ARM240C",
+            "href": "/receipts/arm240c"
+          }
+        ]
       },
       {
-        id: "receipts-cat-3",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "receipts-cat-2",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "receipts-cat-3-item-1",
-            label: "ตรวจสอบใบวางบิลประจำวัน",
-            fullLabel: "รายงานตรวจสอบใบวางบิลประจำวัน (ARR210C)",
-            code: "ARR210C",
-            href: "/receipts/arr210c",
+            "id": "receipts-cat-2-item-1",
+            "label": "ตรวจสอบใบวางบิลประจำวัน",
+            "fullLabel": "รายงานตรวจสอบใบวางบิลประจำวัน (ARR210C)",
+            "code": "ARR210C",
+            "href": "/receipts/arr210c"
           },
           {
-            id: "receipts-cat-3-item-2",
-            label: "ตรวจสอบใบรับเงินประจำวัน",
-            fullLabel: "รายงานตรวจสอบใบรับเงินประจำวัน (ARR230C)",
-            code: "ARR230C",
-            href: "/receipts/arr230c",
-          },
-        ],
-      },
-    ],
+            "id": "receipts-cat-2-item-2",
+            "label": "ตรวจสอบใบรับเงินประจำวัน",
+            "fullLabel": "รายงานตรวจสอบใบรับเงินประจำวัน (ARR230C)",
+            "code": "ARR230C",
+            "href": "/receipts/arr230c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 10,
-    id: "registration",
-    name: "ระบบทะเบียน",
-    key: "registration",
-    iconName: "FileCheck2",
-    href: "/registration",
-    categories: [
+    "number": 10,
+    "id": "registration",
+    "name": "ระบบทะเบียน",
+    "key": "registration",
+    "iconName": "FileCheck2",
+    "href": "/registration",
+    "categories": [
       {
-        id: "registration-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "registration-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "registration-cat-1-item-1",
-            label: "ปรับปรุงรหัสเริ่มต้นของระบบ",
-            fullLabel: "ปรับปรุงรหัสเริ่มต้นของระบบ (RGM110C)",
-            code: "RGM110C",
-            href: "/registration/rgm110c",
+            "id": "registration-cat-1-item-1",
+            "label": "ปรับปรุงรหัสเริ่มต้นของระบบ",
+            "fullLabel": "ปรับปรุงรหัสเริ่มต้นของระบบ (RGM110C)",
+            "code": "RGM110C",
+            "href": "/registration/rgm110c"
           },
           {
-            id: "registration-cat-1-item-2",
-            label: "รายงาน รหัสเริ่มต้นของระบบ",
-            fullLabel: "รายงาน รหัสเริ่มต้นของระบบ (RGR110C)",
-            code: "RGR110C",
-            href: "/registration/rgr110c",
+            "id": "registration-cat-1-item-2",
+            "label": "รายงาน รหัสเริ่มต้นของระบบ",
+            "fullLabel": "รายงาน รหัสเริ่มต้นของระบบ (RGR110C)",
+            "code": "RGR110C",
+            "href": "/registration/rgr110c"
           },
           {
-            id: "registration-cat-1-item-3",
-            label: "บันทึก/แก้ไข เงินรับแทนทะเบียน",
-            fullLabel: "บันทึก/แก้ไข เงินรับแทนทะเบียน (RGM260C)",
-            code: "RGM260C",
-            href: "/registration/rgm260c",
+            "id": "registration-cat-1-item-3",
+            "label": "บันทึก/แก้ไข เงินรับแทนทะเบียน",
+            "fullLabel": "บันทึก/แก้ไข เงินรับแทนทะเบียน (RGM260C)",
+            "code": "RGM260C",
+            "href": "/registration/rgm260c"
           },
           {
-            id: "registration-cat-1-item-4",
-            label: "บันทึก/แก้ไข เคลียร์เงินทะเบียน",
-            fullLabel: "บันทึก/แก้ไข เคลียร์เงินทะเบียน (RGM220C)",
-            code: "RGM220C",
-            href: "/registration/rgm220c",
+            "id": "registration-cat-1-item-4",
+            "label": "บันทึก/แก้ไข เคลียร์เงินทะเบียน",
+            "fullLabel": "บันทึก/แก้ไข เคลียร์เงินทะเบียน (RGM220C)",
+            "code": "RGM220C",
+            "href": "/registration/rgm220c"
           },
           {
-            id: "registration-cat-1-item-5",
-            label: "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค",
-            fullLabel: "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RGM270C)",
-            code: "RGM270C",
-            href: "/registration/rgm270c",
-          },
-        ],
+            "id": "registration-cat-1-item-5",
+            "label": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค",
+            "fullLabel": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RGM270C)",
+            "code": "RGM270C",
+            "href": "/registration/rgm270c"
+          }
+        ]
       },
       {
-        id: "registration-cat-2",
-        name: "รายงาน",
-        items: [
+        "id": "registration-cat-2",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "registration-cat-2-item-1",
-            label: "ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย",
-            fullLabel: "รายงาน ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย (RGR310C)",
-            code: "RGR310C",
-            href: "/registration/rgr310c",
+            "id": "registration-cat-2-item-1",
+            "label": "ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย",
+            "fullLabel": "รายงาน ค่าทะเบียนที่ยังไม่คืนเงินทดรองจ่าย (RGR310C)",
+            "code": "RGR310C",
+            "href": "/registration/rgr310c"
           },
           {
-            id: "registration-cat-2-item-2",
-            label: "สถานะค่าจดทะเบียน",
-            fullLabel: "รายงาน สถานะค่าจดทะเบียน   (RGR320C)",
-            code: "RGR320C",
-            href: "/registration/rgr320c",
+            "id": "registration-cat-2-item-2",
+            "label": "สถานะค่าจดทะเบียน",
+            "fullLabel": "รายงาน สถานะค่าจดทะเบียน   (RGR320C)",
+            "code": "RGR320C",
+            "href": "/registration/rgr320c"
           },
           {
-            id: "registration-cat-2-item-3",
-            label: "เคลื่อนไหวจดทะเบียน",
-            fullLabel: "รายงาน เคลื่อนไหวจดทะเบียน   (RGR330C)",
-            code: "RGR330C",
-            href: "/registration/rgr330c",
+            "id": "registration-cat-2-item-3",
+            "label": "เคลื่อนไหวจดทะเบียน",
+            "fullLabel": "รายงาน เคลื่อนไหวจดทะเบียน   (RGR330C)",
+            "code": "RGR330C",
+            "href": "/registration/rgr330c"
           },
           {
-            id: "registration-cat-2-item-4",
-            label: "การจดทะเบียน ประจำเดือน",
-            fullLabel: "รายงาน การจดทะเบียน ประจำเดือน  (RGR340C)",
-            code: "RGR340C",
-            href: "/registration/rgr340c",
-          },
-        ],
-      },
-    ],
+            "id": "registration-cat-2-item-4",
+            "label": "การจดทะเบียน ประจำเดือน",
+            "fullLabel": "รายงาน การจดทะเบียน ประจำเดือน  (RGR340C)",
+            "code": "RGR340C",
+            "href": "/registration/rgr340c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 11,
-    id: "red_plates",
-    name: "ระบบป้ายแดง",
-    key: "red_plates",
-    iconName: "Tag",
-    href: "/red-plates",
-    categories: [
+    "number": 11,
+    "id": "red_plates",
+    "name": "ระบบป้ายแดง",
+    "key": "red-plates",
+    "iconName": "Tag",
+    "href": "/red-plates",
+    "categories": [
       {
-        id: "red_plates-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "red_plates-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "red_plates-cat-1-item-1",
-            label: "กำหนดค่าเริ่มต้น",
-            fullLabel: "กำหนดค่าเริ่มต้น (RPM110C)",
-            code: "RPM110C",
-            href: "/red-plates/rpm110c",
+            "id": "red_plates-cat-1-item-1",
+            "label": "กำหนดค่าเริ่มต้น",
+            "fullLabel": "กำหนดค่าเริ่มต้น (RPM110C)",
+            "code": "RPM110C",
+            "href": "/red-plates/rpm110c"
           },
           {
-            id: "red_plates-cat-1-item-2",
-            label: "บันทีก/แก้ไข รับเงินมัดจำป้ายแดง",
-            fullLabel: "บันทีก/แก้ไข รับเงินมัดจำป้ายแดง (RPM210C)",
-            code: "RPM210C",
-            href: "/red-plates/rpm210c",
+            "id": "red_plates-cat-1-item-2",
+            "label": "บันทีก/แก้ไข รับเงินมัดจำป้ายแดง",
+            "fullLabel": "บันทีก/แก้ไข รับเงินมัดจำป้ายแดง (RPM210C)",
+            "code": "RPM210C",
+            "href": "/red-plates/rpm210c"
           },
           {
-            id: "red_plates-cat-1-item-3",
-            label: "บันทีก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง",
-            fullLabel: "บันทีก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM220C)",
-            code: "RPM220C",
-            href: "/red-plates/rpm220c",
+            "id": "red_plates-cat-1-item-3",
+            "label": "บันทีก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง",
+            "fullLabel": "บันทีก/แก้ไข เบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM220C)",
+            "code": "RPM220C",
+            "href": "/red-plates/rpm220c"
           },
           {
-            id: "red_plates-cat-1-item-4",
-            label: "บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง",
-            fullLabel: "บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230C)",
-            code: "RPM230C",
-            href: "/red-plates/rpm230c",
+            "id": "red_plates-cat-1-item-4",
+            "label": "บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง",
+            "fullLabel": "บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230C)",
+            "code": "RPM230C",
+            "href": "/red-plates/rpm230c"
           },
           {
-            id: "red_plates-cat-1-item-5",
-            label: "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค",
-            fullLabel: "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RPM240C)",
-            code: "RPM240C",
-            href: "/red-plates/rpm240c",
-          },
-        ],
+            "id": "red_plates-cat-1-item-5",
+            "label": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค",
+            "fullLabel": "บันทึก/แก้ไข เช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RPM240C)",
+            "code": "RPM240C",
+            "href": "/red-plates/rpm240c"
+          }
+        ]
       },
       {
-        id: "red_plates-cat-2",
-        name: "รายงาน",
-        items: [
+        "id": "red_plates-cat-2",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "red_plates-cat-2-item-1",
-            label: "ทะเบียนป้ายแดงคงเหลือ",
-            fullLabel: "รายงาน ทะเบียนป้ายแดงคงเหลือ  (RPR310C)",
-            code: "RPR310C",
-            href: "/red-plates/rpr310c",
+            "id": "red_plates-cat-2-item-1",
+            "label": "ทะเบียนป้ายแดงคงเหลือ",
+            "fullLabel": "รายงาน ทะเบียนป้ายแดงคงเหลือ  (RPR310C)",
+            "code": "RPR310C",
+            "href": "/red-plates/rpr310c"
           },
           {
-            id: "red_plates-cat-2-item-2",
-            label: "ประวัติการใช้งาน ทะเบียนป้ายแดง",
-            fullLabel: "รายงาน ประวัติการใช้งาน ทะเบียนป้ายแดง (RPR320C)",
-            code: "RPR320C",
-            href: "/red-plates/rpr320c",
+            "id": "red_plates-cat-2-item-2",
+            "label": "ประวัติการใช้งาน ทะเบียนป้ายแดง",
+            "fullLabel": "รายงาน ประวัติการใช้งาน ทะเบียนป้ายแดง (RPR320C)",
+            "code": "RPR320C",
+            "href": "/red-plates/rpr320c"
           },
           {
-            id: "red_plates-cat-2-item-3",
-            label: "เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย",
-            fullLabel: "รายงาน เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย (RPR330C)",
-            code: "RPR330C",
-            href: "/red-plates/rpr330c",
+            "id": "red_plates-cat-2-item-3",
+            "label": "เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย",
+            "fullLabel": "รายงาน เงินมัดจำป้ายแดงที่ยังไม่คืนเงินทดรองจ่าย (RPR330C)",
+            "code": "RPR330C",
+            "href": "/red-plates/rpr330c"
           },
           {
-            id: "red_plates-cat-2-item-4",
-            label: "สถานะใบรับเงินมัดจำป้ายแดง",
-            fullLabel: "รายงาน สถานะใบรับเงินมัดจำป้ายแดง (RPR340C)",
-            code: "RPR340C",
-            href: "/red-plates/rpr340c",
+            "id": "red_plates-cat-2-item-4",
+            "label": "สถานะใบรับเงินมัดจำป้ายแดง",
+            "fullLabel": "รายงาน สถานะใบรับเงินมัดจำป้ายแดง (RPR340C)",
+            "code": "RPR340C",
+            "href": "/red-plates/rpr340c"
           },
           {
-            id: "red_plates-cat-2-item-5",
-            label: "เคลื่อนไหวเงินมัดจำป้ายแดง",
-            fullLabel: "รายงาน เคลื่อนไหวเงินมัดจำป้ายแดง  (RPR350C)",
-            code: "RPR350C",
-            href: "/red-plates/rpr350c",
+            "id": "red_plates-cat-2-item-5",
+            "label": "เคลื่อนไหวเงินมัดจำป้ายแดง",
+            "fullLabel": "รายงาน เคลื่อนไหวเงินมัดจำป้ายแดง  (RPR350C)",
+            "code": "RPR350C",
+            "href": "/red-plates/rpr350c"
           },
           {
-            id: "red_plates-cat-2-item-6",
-            label: "การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร",
-            fullLabel: "รายงาน การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร (RPR370C)",
-            code: "RPR370C",
-            href: "/red-plates/rpr370c",
-          },
-        ],
-      },
-    ],
+            "id": "red_plates-cat-2-item-6",
+            "label": "การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร",
+            "fullLabel": "รายงาน การเคลื่อนไหวเอกสาร เช็คหักบัญชีธนาคาร (RPR370C)",
+            "code": "RPR370C",
+            "href": "/red-plates/rpr370c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 12,
-    id: "ar",
-    name: "ระบบลูกหนี้การค้า",
-    key: "ar",
-    iconName: "UserCheck",
-    href: "/ar",
-    categories: [
+    "number": 12,
+    "id": "ar",
+    "name": "ระบบลูกหนี้การค้า",
+    "key": "ar",
+    "iconName": "UserCheck",
+    "href": "/ar",
+    "categories": [
       {
-        id: "ar-cat-1",
-        name: "รายงาน",
-        items: [
+        "id": "ar-cat-1",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "ar-cat-1-item-1",
-            label: "ลูกหนี้คงค้าง",
-            fullLabel: "รายงานลูกหนี้คงค้าง (ARR310C)",
-            code: "ARR310C",
-            href: "/ar/arr310c",
-            subitems: ["เรียงตามวันที่ใบกำกับภาษี", "เรียงตามวันครบกำหนด", "เรียงตามรหัสลูกหนี้"],
+            "id": "ar-cat-1-item-1",
+            "label": "ลูกหนี้คงค้าง",
+            "fullLabel": "รายงานลูกหนี้คงค้าง (ARR310C)",
+            "code": "ARR310C",
+            "href": "/ar/arr310c",
+            "subitems": [
+              "เรียงตามวันที่ใบกำกับภาษี",
+              "เรียงตามวันครบกำหนด",
+              "เรียงตามรหัสลูกหนี้"
+            ]
           },
           {
-            id: "ar-cat-1-item-2",
-            label: "ทะเบียนเช็ด",
-            fullLabel: "รายงานทะเบียนเช็ด (ARR320C)",
-            code: "ARR320C",
-            href: "/ar/arr320c",
-            subitems: ["เรียงตามเลขที่เช็ด", "เรียงตามวันที่รับ", "เรียงตามวันครบกำหนด"],
+            "id": "ar-cat-1-item-2",
+            "label": "ทะเบียนเช็ด",
+            "fullLabel": "รายงานทะเบียนเช็ด (ARR320C)",
+            "code": "ARR320C",
+            "href": "/ar/arr320c",
+            "subitems": [
+              "เรียงตามเลขที่เช็ด",
+              "เรียงตามวันที่รับ",
+              "เรียงตามวันครบกำหนด"
+            ]
           },
           {
-            id: "ar-cat-1-item-3",
-            label: "ความเคลื่อนไหวลูกหนี้",
-            fullLabel: "รายงานความเคลื่อนไหวลูกหนี้ (ARR350C)",
-            code: "ARR350C",
-            href: "/ar/arr350c",
+            "id": "ar-cat-1-item-3",
+            "label": "ความเคลื่อนไหวลูกหนี้",
+            "fullLabel": "รายงานความเคลื่อนไหวลูกหนี้ (ARR350C)",
+            "code": "ARR350C",
+            "href": "/ar/arr350c"
           },
           {
-            id: "ar-cat-1-item-4",
-            label: "สรุปความเคลื่อนไหวลูกหนี้",
-            fullLabel: "รายงานสรุปความเคลื่อนไหวลูกหนี้ (ARR360C)",
-            code: "ARR360C",
-            href: "/ar/arr360c",
+            "id": "ar-cat-1-item-4",
+            "label": "สรุปความเคลื่อนไหวลูกหนี้",
+            "fullLabel": "รายงานสรุปความเคลื่อนไหวลูกหนี้ (ARR360C)",
+            "code": "ARR360C",
+            "href": "/ar/arr360c"
           },
           {
-            id: "ar-cat-1-item-5",
-            label: "วิเคราะห์อายุลูกหนี้",
-            fullLabel: "รายงานวิเคราะห์อายุลูกหนี้ (ARR330C)",
-            code: "ARR330C",
-            href: "/ar/arr330c",
+            "id": "ar-cat-1-item-5",
+            "label": "วิเคราะห์อายุลูกหนี้",
+            "fullLabel": "รายงานวิเคราะห์อายุลูกหนี้ (ARR330C)",
+            "code": "ARR330C",
+            "href": "/ar/arr330c"
           },
           {
-            id: "ar-cat-1-item-6",
-            label: "แสดงรายละเอียดวิเคราะห์อายุลูกหนี้",
-            fullLabel: "รายงานแสดงรายละเอียดวิเคราะห์อายุลูกหนี้ (ARR340C)",
-            code: "ARR340C",
-            href: "/ar/arr340c",
-          },
-        ],
+            "id": "ar-cat-1-item-6",
+            "label": "แสดงรายละเอียดวิเคราะห์อายุลูกหนี้",
+            "fullLabel": "รายงานแสดงรายละเอียดวิเคราะห์อายุลูกหนี้ (ARR340C)",
+            "code": "ARR340C",
+            "href": "/ar/arr340c"
+          }
+        ]
       },
       {
-        id: "ar-cat-2",
-        name: "สอบถามข้อมูล",
-        items: [
+        "id": "ar-cat-2",
+        "name": "สอบถามข้อมูล",
+        "items": [
           {
-            id: "ar-cat-2-item-1",
-            label: "สอบถามข้อมูลระบบลูกหนี้",
-            fullLabel: "สอบถามข้อมูลระบบลูกหนี้ (ARQ110C)",
-            code: "ARQ110C",
-            href: "/ar/arq110c",
-          },
-        ],
-      },
-    ],
+            "id": "ar-cat-2-item-1",
+            "label": "สอบถามข้อมูลระบบลูกหนี้",
+            "fullLabel": "สอบถามข้อมูลระบบลูกหนี้ (ARQ110C)",
+            "code": "ARQ110C",
+            "href": "/ar/arq110c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 13,
-    id: "sales_analysis",
-    name: "ระบบวิเคราะห์ขาย",
-    key: "sales_analysis",
-    iconName: "BarChart2",
-    href: "/sales-analysis",
-    categories: [
+    "number": 13,
+    "id": "sales_analysis",
+    "name": "ระบบวิเคราะห์ขาย",
+    "key": "sales-analysis",
+    "iconName": "BarChart2",
+    "href": "/sales-analysis",
+    "categories": [
       {
-        id: "sales_analysis-cat-1",
-        name: "รายงาน",
-        items: [
+        "id": "sales_analysis-cat-1",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "sales_analysis-cat-1-item-1",
-            label: "การขายสินค้ารายวัน",
-            fullLabel: "รายงานการขายสินค้ารายวัน (SAR110C)",
-            code: "SAR110C",
-            href: "/sales-analysis/sar110c",
-            subitems: ["เรียงตามรหัสสินค้า", "เรียงตามวันส่งสินค้า", "เรียงตามรหัสงาน"],
+            "id": "sales_analysis-cat-1-item-1",
+            "label": "การขายสินค้ารายวัน",
+            "fullLabel": "รายงานการขายสินค้ารายวัน (SAR110C)",
+            "code": "SAR110C",
+            "href": "/sales-analysis/sar110c",
+            "subitems": [
+              "เรียงตามรหัสสินค้า",
+              "เรียงตามวันส่งสินค้า",
+              "เรียงตามรหัสงาน"
+            ]
           },
           {
-            id: "sales_analysis-cat-1-item-2",
-            label: "ยอดขายสินค้าต่อเดือน/ปี ตามรหัสลูกค้า",
-            fullLabel: "รายงานยอดขายสินค้าต่อเดือน/ปี ตามรหัสลูกค้า (SAR210C)",
-            code: "SAR210C",
-            href: "/sales-analysis/sar210c",
+            "id": "sales_analysis-cat-1-item-2",
+            "label": "ยอดขายสินค้าต่อเดือน/ปี ตามรหัสลูกค้า",
+            "fullLabel": "รายงานยอดขายสินค้าต่อเดือน/ปี ตามรหัสลูกค้า (SAR210C)",
+            "code": "SAR210C",
+            "href": "/sales-analysis/sar210c"
           },
           {
-            id: "sales_analysis-cat-1-item-3",
-            label: "ยอดคืนสินค้าต่อเดือน/ปี ตามรหัสลูกค้า",
-            fullLabel: "รายงานยอดคืนสินค้าต่อเดือน/ปี ตามรหัสลูกค้า (SAR220C)",
-            code: "SAR220C",
-            href: "/sales-analysis/sar220c",
+            "id": "sales_analysis-cat-1-item-3",
+            "label": "ยอดคืนสินค้าต่อเดือน/ปี ตามรหัสลูกค้า",
+            "fullLabel": "รายงานยอดคืนสินค้าต่อเดือน/ปี ตามรหัสลูกค้า (SAR220C)",
+            "code": "SAR220C",
+            "href": "/sales-analysis/sar220c"
           },
           {
-            id: "sales_analysis-cat-1-item-4",
-            label: "ยอดขายสินค้าต่อเดือน/ปี ตามรหัสสินค้า",
-            fullLabel: "รายงานยอดขายสินค้าต่อเดือน/ปี ตามรหัสสินค้า (SAR230C)",
-            code: "SAR230C",
-            href: "/sales-analysis/sar230c",
+            "id": "sales_analysis-cat-1-item-4",
+            "label": "ยอดขายสินค้าต่อเดือน/ปี ตามรหัสสินค้า",
+            "fullLabel": "รายงานยอดขายสินค้าต่อเดือน/ปี ตามรหัสสินค้า (SAR230C)",
+            "code": "SAR230C",
+            "href": "/sales-analysis/sar230c"
           },
           {
-            id: "sales_analysis-cat-1-item-5",
-            label: "ยอดขายสินค้าต่อเดือน/ปี ตามพื้นที่",
-            fullLabel: "รายงานยอดขายสินค้าต่อเดือน/ปี ตามพื้นที่ (SAR240C)",
-            code: "SAR240C",
-            href: "/sales-analysis/sar240c",
+            "id": "sales_analysis-cat-1-item-5",
+            "label": "ยอดขายสินค้าต่อเดือน/ปี ตามพื้นที่",
+            "fullLabel": "รายงานยอดขายสินค้าต่อเดือน/ปี ตามพื้นที่ (SAR240C)",
+            "code": "SAR240C",
+            "href": "/sales-analysis/sar240c"
           },
           {
-            id: "sales_analysis-cat-1-item-6",
-            label: "ยอดขายสินค้าต่อเดือน/ปี ตามตัวแทนจำหน่าย",
-            fullLabel: "รายงานยอดขายสินค้าต่อเดือน/ปี ตามตัวแทนจำหน่าย (SAR250C)",
-            code: "SAR250C",
-            href: "/sales-analysis/sar250c",
+            "id": "sales_analysis-cat-1-item-6",
+            "label": "ยอดขายสินค้าต่อเดือน/ปี ตามตัวแทนจำหน่าย",
+            "fullLabel": "รายงานยอดขายสินค้าต่อเดือน/ปี ตามตัวแทนจำหน่าย (SAR250C)",
+            "code": "SAR250C",
+            "href": "/sales-analysis/sar250c"
           },
           {
-            id: "sales_analysis-cat-1-item-7",
-            label: "ยอดขายสินค้าต่อเดือน/ปี เทียบกับเป้าหมาย",
-            fullLabel: "รายงานยอดขายสินค้าต่อเดือน/ปี เทียบกับเป้าหมาย (SAR260C)",
-            code: "SAR260C",
-            href: "/sales-analysis/sar260c",
-            subitems: ["เรียงตามรหัสสินค้า", "เรียงตามลูกค้าและรหัสสินค้า"],
+            "id": "sales_analysis-cat-1-item-7",
+            "label": "ยอดขายสินค้าต่อเดือน/ปี เทียบกับเป้าหมาย",
+            "fullLabel": "รายงานยอดขายสินค้าต่อเดือน/ปี เทียบกับเป้าหมาย (SAR260C)",
+            "code": "SAR260C",
+            "href": "/sales-analysis/sar260c",
+            "subitems": [
+              "เรียงตามรหัสสินค้า",
+              "เรียงตามลูกค้าและรหัสสินค้า"
+            ]
           },
           {
-            id: "sales_analysis-cat-1-item-8",
-            label: "วิเคราะห์ผลกำไรขาดทุนภายใต้รหัสสินค้า",
-            fullLabel: "รายงานวิเคราะห์ผลกำไรขาดทุนภายใต้รหัสสินค้า (SAR270C)",
-            code: "SAR270C",
-            href: "/sales-analysis/sar270c",
+            "id": "sales_analysis-cat-1-item-8",
+            "label": "วิเคราะห์ผลกำไรขาดทุนภายใต้รหัสสินค้า",
+            "fullLabel": "รายงานวิเคราะห์ผลกำไรขาดทุนภายใต้รหัสสินค้า (SAR270C)",
+            "code": "SAR270C",
+            "href": "/sales-analysis/sar270c"
           },
           {
-            id: "sales_analysis-cat-1-item-9",
-            label: "ยอดขายสินค้า 12 เดือน ภายใต้รหัสสินค้า",
-            fullLabel: "รายงานยอดขายสินค้า 12 เดือน ภายใต้รหัสสินค้า (SAR280C)",
-            code: "SAR280C",
-            href: "/sales-analysis/sar280c",
+            "id": "sales_analysis-cat-1-item-9",
+            "label": "ยอดขายสินค้า 12 เดือน ภายใต้รหัสสินค้า",
+            "fullLabel": "รายงานยอดขายสินค้า 12 เดือน ภายใต้รหัสสินค้า (SAR280C)",
+            "code": "SAR280C",
+            "href": "/sales-analysis/sar280c"
           },
           {
-            id: "sales_analysis-cat-1-item-10",
-            label: "วิเคราะห์อันดับยอดขายสินค้า",
-            fullLabel: "รายงานวิเคราะห์อันดับยอดขายสินค้า (SAR290C)",
-            code: "SAR290C",
-            href: "/sales-analysis/sar290c",
-            subitems: ["เรียงตามรหัสลูกค้า", "เรียงตามรหัสสินค้า", "เรียงตามรหัสงาน"],
-          },
-        ],
-      },
-    ],
+            "id": "sales_analysis-cat-1-item-10",
+            "label": "วิเคราะห์อันดับยอดขายสินค้า",
+            "fullLabel": "รายงานวิเคราะห์อันดับยอดขายสินค้า (SAR290C)",
+            "code": "SAR290C",
+            "href": "/sales-analysis/sar290c",
+            "subitems": [
+              "เรียงตามรหัสลูกค้า",
+              "เรียงตามรหัสสินค้า",
+              "เรียงตามรหัสงาน"
+            ]
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 14,
-    id: "gl",
-    name: "ระบบบัญชี",
-    key: "gl",
-    iconName: "BookOpen",
-    href: "/gl",
-    categories: [
+    "number": 14,
+    "id": "gl",
+    "name": "ระบบบัญชี",
+    "key": "gl",
+    "iconName": "BookOpen",
+    "href": "/gl",
+    "categories": [
       {
-        id: "gl-cat-3",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "gl-cat-1",
+        "name": "กำหนดค่าเริ่มต้นระบบ",
+        "items": [
           {
-            id: "gl-cat-3-item-1",
-            label: "บันทึการลงบัญชีประจำวัน",
-            fullLabel: "บันทึการลงบัญชีประจำวัน (GLM210C)",
-            code: "GLM210C",
-            href: "/gl/glm210c",
+            "id": "gl-cat-1-item-1",
+            "label": "บันทึกข้อมูลรหัสหลักของระบบ",
+            "fullLabel": "บันทึกข้อมูลรหัสหลักของระบบ (GLM110C)",
+            "code": "GLM110C",
+            "href": "/gl/glm110c"
           },
           {
-            id: "gl-cat-3-item-2",
-            label: "พิมพ์แบบฟอร์มใบสำคัญ",
-            fullLabel: "พิมพ์แบบฟอร์มใบสำคัญ (APR410C)",
-            code: "APR410C",
-            href: "/gl/apr410c",
+            "id": "gl-cat-1-item-2",
+            "label": "บันทึกแผนผังขององค์กร",
+            "fullLabel": "บันทึกแผนผังขององค์กร (GLM120C)",
+            "code": "GLM120C",
+            "href": "/gl/glm120c"
           },
           {
-            id: "gl-cat-3-item-3",
-            label: "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่",
-            fullLabel: "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่ (GLR210C)",
-            code: "GLR210C",
-            href: "/gl/glr210c",
+            "id": "gl-cat-1-item-3",
+            "label": "บันทึกแผนผังของรหัสบัญชี",
+            "fullLabel": "บันทึกแผนผังของรหัสบัญชี (GLM130C)",
+            "code": "GLM130C",
+            "href": "/gl/glm130c"
           },
           {
-            id: "gl-cat-3-item-4",
-            label: "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด",
-            fullLabel: "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด (GLR220C)",
-            code: "GLR220C",
-            href: "/gl/glr220c",
+            "id": "gl-cat-1-item-4",
+            "label": "บันทึกค่างบประมาณ",
+            "fullLabel": "บันทึกค่างบประมาณ (GLM140C)",
+            "code": "GLM140C",
+            "href": "/gl/glm140c"
           },
           {
-            id: "gl-cat-3-item-5",
-            label: "รายงาน สรุปสมุดรายวันทั้งหมด",
-            fullLabel: "รายงาน สรุปสมุดรายวันทั้งหมด (GLR222C)",
-            code: "GLR222C",
-            href: "/gl/glr222c",
+            "id": "gl-cat-1-item-5",
+            "label": "บันทึกยอดยกมาต้นงวด",
+            "fullLabel": "บันทึกยอดยกมาต้นงวด (GLM150C)",
+            "code": "GLM150C",
+            "href": "/gl/glm150c"
           },
           {
-            id: "gl-cat-3-item-6",
-            label: "ขั้นตอนของการห้ามแก้ไขข้อมูล",
-            fullLabel: "ขั้นตอนของการห้ามแก้ไขข้อมูล",
-            code: "",
-            href: "/gl?action=ขั้นตอนของการห้ามแก้ไขข้อมูล",
+            "id": "gl-cat-1-item-6",
+            "label": "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี (GLM160C)",
+            "code": "GLM160C",
+            "href": "/gl/glm160c"
           },
-        ],
+          {
+            "id": "gl-cat-1-item-7",
+            "label": "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี (GLM170C)",
+            "code": "GLM170C",
+            "href": "/gl/glm170c"
+          },
+          {
+            "id": "gl-cat-1-item-8",
+            "label": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี (GLM180C)",
+            "code": "GLM180C",
+            "href": "/gl/glm180c"
+          },
+          {
+            "id": "gl-cat-1-item-9",
+            "label": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี (GLM181C)",
+            "code": "GLM181C",
+            "href": "/gl/glm181c"
+          },
+          {
+            "id": "gl-cat-1-item-10",
+            "label": "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี",
+            "fullLabel": "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLM200C)",
+            "code": "GLM200C",
+            "href": "/gl/glm200c"
+          },
+          {
+            "id": "gl-cat-1-item-11",
+            "label": "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
+            "fullLabel": "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี (GLM220C)",
+            "code": "GLM220C",
+            "href": "/gl/glm220c"
+          }
+        ]
       },
       {
-        id: "gl-cat-4",
-        name: "รายงาน",
-        items: [
+        "id": "gl-cat-2",
+        "name": "รายงานค่าเริ่มต้นระบบ",
+        "items": [
           {
-            id: "gl-cat-4-item-1",
-            label: "บัญชีแยกประเภทประจำเดือน",
-            fullLabel: "รายงานบัญชีแยกประเภทประจำเดือน (GLR310C)",
-            code: "GLR310C",
-            href: "/gl/glr310c",
-            subitems: ["เรียงตามรหัสบัญชีและแผนก", "เรียงตามรหัสบัญชี"],
+            "id": "gl-cat-2-item-1",
+            "label": "ข้อมูลรหัสหลักของระบบ",
+            "fullLabel": "รายงานข้อมูลรหัสหลักของระบบ (GLR110C)",
+            "code": "GLR110C",
+            "href": "/gl/glr110c"
           },
           {
-            id: "gl-cat-4-item-2",
-            label: "บัญชีแยกประเภทประจำเดือน แยกตามรหัสเจ้าหนี้และลูกหนี้",
-            fullLabel: "รายงานบัญชีแยกประเภทประจำเดือน แยกตามรหัสเจ้าหนี้และลูกหนี้ (GLR312C)",
-            code: "GLR312C",
-            href: "/gl/glr312c",
-            subitems: ["เรียงตามรหัสบัญชีและรหัสเจ้าหนี้/ลูกหนี้", "เรียงตามรหัสเจ้าหนี้/ลูกหนี้และรหัสบัญชี"],
+            "id": "gl-cat-2-item-2",
+            "label": "แผนผังขององค์กร",
+            "fullLabel": "รายงานแผนผังขององค์กร (GLR120C)",
+            "code": "GLR120C",
+            "href": "/gl/glr120c"
           },
           {
-            id: "gl-cat-4-item-3",
-            label: "บัญชีแยกประเภทประจำเดือน แยกตามสมุดรายวัน",
-            fullLabel: "รายงานบัญชีแยกประเภทประจำเดือน แยกตามสมุดรายวัน (GLR320C)",
-            code: "GLR320C",
-            href: "/gl/glr320c",
+            "id": "gl-cat-2-item-3",
+            "label": "แผนผังของรหัสบัญชี",
+            "fullLabel": "รายงานแผนผังของรหัสบัญชี (GLR130C)",
+            "code": "GLR130C",
+            "href": "/gl/glr130c"
           },
           {
-            id: "gl-cat-4-item-4",
-            label: "งบทดลองแยกตามแผนกและรหัสบัญชี",
-            fullLabel: "รายงานงบทดลองแยกตามแผนกและรหัสบัญชี (GLR330C)",
-            code: "GLR330C",
-            href: "/gl/glr330c",
+            "id": "gl-cat-2-item-4",
+            "label": "ค่างบประมาณ",
+            "fullLabel": "รายงานค่างบประมาณ (GLR140C)",
+            "code": "GLR140C",
+            "href": "/gl/glr140c"
           },
           {
-            id: "gl-cat-4-item-5",
-            label: "งบทดลองแยกตามบริษัทและรหัสบัญชี",
-            fullLabel: "รายงานงบทดลองแยกตามบริษัทและรหัสบัญชี (GLR340C)",
-            code: "GLR340C",
-            href: "/gl/glr340c",
-            subitems: ["แบบรายละเอียด", "แบบสรุป"],
+            "id": "gl-cat-2-item-5",
+            "label": "ยอดยกมาต้นงวด",
+            "fullLabel": "รายงานยอดยกมาต้นงวด (GLR150C)",
+            "code": "GLR150C",
+            "href": "/gl/glr150c"
           },
           {
-            id: "gl-cat-4-item-6",
-            label: "งบทดลองแยกตามบริษัท",
-            fullLabel: "รายงานงบทดลองแยกตามบริษัท (การจัดกลุ่มแผนก) (GLR350C)",
-            code: "การจัดกลุ่มแผนก",
-            href: "/gl/",
+            "id": "gl-cat-2-item-6",
+            "label": "ข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
+            "fullLabel": "รายงานข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี (GLR160C)",
+            "code": "GLR160C",
+            "href": "/gl/glr160c"
           },
           {
-            id: "gl-cat-4-item-7",
-            label: "งบทดลอง แยกตามแผนก ทั้งปี",
-            fullLabel: "รายงาน งบทดลอง แยกตามแผนก ทั้งปี (GLR370C)",
-            code: "GLR370C",
-            href: "/gl/glr370c",
+            "id": "gl-cat-2-item-7",
+            "label": "ข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
+            "fullLabel": "รายงานข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี (GLR170C)",
+            "code": "GLR170C",
+            "href": "/gl/glr170c"
           },
           {
-            id: "gl-cat-4-item-8",
-            label: "งบทดลอง ทั้งปี เปรียบเทียบงบประมาณ",
-            fullLabel: "รายงาน งบทดลอง ทั้งปี เปรียบเทียบงบประมาณ (GLR372C)",
-            code: "GLR372C",
-            href: "/gl/glr372c",
+            "id": "gl-cat-2-item-8",
+            "label": "ข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี",
+            "fullLabel": "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี (GLR180C)",
+            "code": "GLR180C",
+            "href": "/gl/glr180c"
           },
-        ],
+          {
+            "id": "gl-cat-2-item-9",
+            "label": "ข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี",
+            "fullLabel": "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี (GLR181C)",
+            "code": "GLR181C",
+            "href": "/gl/glr181c"
+          },
+          {
+            "id": "gl-cat-2-item-10",
+            "label": "ข้อมุลสินค้าคงเหลือกับระบบบัญชี",
+            "fullLabel": "รายงานข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLR200C)",
+            "code": "GLR200C",
+            "href": "/gl/glr200c"
+          },
+          {
+            "id": "gl-cat-2-item-11",
+            "label": "เชื่อมระหว่างชนิดความเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
+            "fullLabel": "รายงานเชื่อมระหว่างชนิดความเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี (GLR220C)",
+            "code": "GLR220C",
+            "href": "/gl/glr220c"
+          }
+        ]
       },
       {
-        id: "gl-cat-5",
-        name: "สอบถามข้อมูล",
-        items: [
+        "id": "gl-cat-3",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "gl-cat-5-item-1",
-            label: "สอบถามข้อมูลระบบบัญชี",
-            fullLabel: "สอบถามข้อมูลระบบบัญชี (GLQ110C)",
-            code: "GLQ110C",
-            href: "/gl/glq110c",
+            "id": "gl-cat-3-item-1",
+            "label": "บันทึการลงบัญชีประจำวัน",
+            "fullLabel": "บันทึการลงบัญชีประจำวัน (GLM210C)",
+            "code": "GLM210C",
+            "href": "/gl/glm210c"
           },
-        ],
+          {
+            "id": "gl-cat-3-item-2",
+            "label": "พิมพ์แบบฟอร์มใบสำคัญ",
+            "fullLabel": "พิมพ์แบบฟอร์มใบสำคัญ (APR410C)",
+            "code": "APR410C",
+            "href": "/gl/apr410c"
+          },
+          {
+            "id": "gl-cat-3-item-3",
+            "label": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่",
+            "fullLabel": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามวันที่ (GLR210C)",
+            "code": "GLR210C",
+            "href": "/gl/glr210c"
+          },
+          {
+            "id": "gl-cat-3-item-4",
+            "label": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด",
+            "fullLabel": "รายงานตรวจสอบการบันทึกบัญชีประจำวัน เรียงตามชุด (GLR220C)",
+            "code": "GLR220C",
+            "href": "/gl/glr220c"
+          },
+          {
+            "id": "gl-cat-3-item-5",
+            "label": "รายงาน สรุปสมุดรายวันทั้งหมด",
+            "fullLabel": "รายงาน สรุปสมุดรายวันทั้งหมด (GLR222C)",
+            "code": "GLR222C",
+            "href": "/gl/glr222c"
+          },
+          {
+            "id": "gl-cat-3-item-6",
+            "label": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
+            "fullLabel": "ขั้นตอนของการห้ามแก้ไขข้อมูล",
+            "code": "",
+            "href": "/gl?action=ขั้นตอนของการห้ามแก้ไขข้อมูล"
+          }
+        ]
       },
       {
-        id: "gl-cat-6",
-        name: "การปิดสิ้นเดือน",
-        items: [
+        "id": "gl-cat-4",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "gl-cat-6-item-1",
-            label: "ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง",
-            fullLabel: "ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง (GLP110C)",
-            code: "GLP110C",
-            href: "/gl/glp110c",
+            "id": "gl-cat-4-item-1",
+            "label": "บัญชีแยกประเภทประจำเดือน",
+            "fullLabel": "รายงานบัญชีแยกประเภทประจำเดือน (GLR310C)",
+            "code": "GLR310C",
+            "href": "/gl/glr310c",
+            "subitems": [
+              "เรียงตามรหัสบัญชีและแผนก",
+              "เรียงตามรหัสบัญชี"
+            ]
           },
           {
-            id: "gl-cat-6-item-2",
-            label: "ประมวลข้อมูลสินค้าคงเหลือปลายงวดไปงบทดลอง",
-            fullLabel: "ประมวลข้อมูลสินค้าคงเหลือปลายงวดไปงบทดลอง (GLP120C)",
-            code: "GLP120C",
-            href: "/gl/glp120c",
+            "id": "gl-cat-4-item-2",
+            "label": "บัญชีแยกประเภทประจำเดือน แยกตามรหัสเจ้าหนี้และลูกหนี้",
+            "fullLabel": "รายงานบัญชีแยกประเภทประจำเดือน แยกตามรหัสเจ้าหนี้และลูกหนี้ (GLR312C)",
+            "code": "GLR312C",
+            "href": "/gl/glr312c",
+            "subitems": [
+              "เรียงตามรหัสบัญชีและรหัสเจ้าหนี้/ลูกหนี้",
+              "เรียงตามรหัสเจ้าหนี้/ลูกหนี้และรหัสบัญชี"
+            ]
           },
-        ],
+          {
+            "id": "gl-cat-4-item-3",
+            "label": "บัญชีแยกประเภทประจำเดือน แยกตามสมุดรายวัน",
+            "fullLabel": "รายงานบัญชีแยกประเภทประจำเดือน แยกตามสมุดรายวัน (GLR320C)",
+            "code": "GLR320C",
+            "href": "/gl/glr320c"
+          },
+          {
+            "id": "gl-cat-4-item-4",
+            "label": "งบทดลองแยกตามแผนกและรหัสบัญชี",
+            "fullLabel": "รายงานงบทดลองแยกตามแผนกและรหัสบัญชี (GLR330C)",
+            "code": "GLR330C",
+            "href": "/gl/glr330c"
+          },
+          {
+            "id": "gl-cat-4-item-5",
+            "label": "งบทดลองแยกตามบริษัทและรหัสบัญชี",
+            "fullLabel": "รายงานงบทดลองแยกตามบริษัทและรหัสบัญชี (GLR340C)",
+            "code": "GLR340C",
+            "href": "/gl/glr340c",
+            "subitems": [
+              "แบบรายละเอียด",
+              "แบบสรุป"
+            ]
+          },
+          {
+            "id": "gl-cat-4-item-6",
+            "label": "งบทดลองแยกตามบริษัท (การจัดกลุ่มแผนก)",
+            "fullLabel": "รายงานงบทดลองแยกตามบริษัท (การจัดกลุ่มแผนก) (GLR350C)",
+            "code": "GLR350C",
+            "href": "/gl/glr350c"
+          },
+          {
+            "id": "gl-cat-4-item-7",
+            "label": "งบทดลอง แยกตามแผนก ทั้งปี",
+            "fullLabel": "รายงาน งบทดลอง แยกตามแผนก ทั้งปี (GLR370C)",
+            "code": "GLR370C",
+            "href": "/gl/glr370c"
+          },
+          {
+            "id": "gl-cat-4-item-8",
+            "label": "งบทดลอง ทั้งปี เปรียบเทียบงบประมาณ",
+            "fullLabel": "รายงาน งบทดลอง ทั้งปี เปรียบเทียบงบประมาณ (GLR372C)",
+            "code": "GLR372C",
+            "href": "/gl/glr372c"
+          }
+        ]
       },
       {
-        id: "gl-cat-7",
-        name: "การปิดสิ้นปี",
-        items: [
+        "id": "gl-cat-5",
+        "name": "สอบถามข้อมูล",
+        "items": [
           {
-            id: "gl-cat-7-item-1",
-            label: "โอนบัญชีรายได้และค่าใช้จ่ายเข้าบัญชีกำไรสะสม",
-            fullLabel: "โอนบัญชีรายได้และค่าใช้จ่ายเข้าบัญชีกำไร(ขาดทุน)สะสม (GLP420C)",
-            code: "ขาดทุน",
-            href: "/gl/",
-          },
-          {
-            id: "gl-cat-7-item-2",
-            label: "โอนเข้ายอดยกมาของปีถัดไป",
-            fullLabel: "โอนเข้ายอดยกมาของปีถัดไป (GLP430C)",
-            code: "GLP430C",
-            href: "/gl/glp430c",
-          },
-          {
-            id: "gl-cat-7-item-3",
-            label: "รายงานบัญชีแยกประเภททั้งปี",
-            fullLabel: "รายงานบัญชีแยกประเภททั้งปี (GLR410C)",
-            code: "GLR410C",
-            href: "/gl/glr410c",
-            subitems: ["เรียงตามรหัสบัญชีและแผนก", "เรียงตามรหัสบัญชี"],
-          },
-        ],
+            "id": "gl-cat-5-item-1",
+            "label": "สอบถามข้อมูลระบบบัญชี",
+            "fullLabel": "สอบถามข้อมูลระบบบัญชี (GLQ110C)",
+            "code": "GLQ110C",
+            "href": "/gl/glq110c"
+          }
+        ]
       },
       {
-        id: "gl-cat-8",
-        name: "กำหนดค่าเริ่มต้นระบบ",
-        items: [
+        "id": "gl-cat-6",
+        "name": "การปิดสิ้นเดือน",
+        "items": [
           {
-            id: "gl-cat-8-item-1",
-            label: "บันทึกข้อมูลรหัสหลักของระบบ",
-            fullLabel: "บันทึกข้อมูลรหัสหลักของระบบ (GLM110C)",
-            code: "GLM110C",
-            href: "/gl/glm110c",
+            "id": "gl-cat-6-item-1",
+            "label": "ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง",
+            "fullLabel": "ประมวลข้อมูลระบบบัญชีแยกประเภทลงงบทดลอง (GLP110C)",
+            "code": "GLP110C",
+            "href": "/gl/glp110c"
           },
           {
-            id: "gl-cat-8-item-2",
-            label: "บันทึกแผนผังขององค์กร",
-            fullLabel: "บันทึกแผนผังขององค์กร (GLM120C)",
-            code: "GLM120C",
-            href: "/gl/glm120c",
-          },
-          {
-            id: "gl-cat-8-item-3",
-            label: "บันทึกแผนผังของรหัสบัญชี",
-            fullLabel: "บันทึกแผนผังของรหัสบัญชี (GLM130C)",
-            code: "GLM130C",
-            href: "/gl/glm130c",
-          },
-          {
-            id: "gl-cat-8-item-4",
-            label: "บันทึกค่างบประมาณ",
-            fullLabel: "บันทึกค่างบประมาณ (GLM140C)",
-            code: "GLM140C",
-            href: "/gl/glm140c",
-          },
-          {
-            id: "gl-cat-8-item-5",
-            label: "บันทึกยอดยกมาต้นงวด",
-            fullLabel: "บันทึกยอดยกมาต้นงวด (GLM150C)",
-            code: "GLM150C",
-            href: "/gl/glm150c",
-          },
-          {
-            id: "gl-cat-8-item-6",
-            label: "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
-            fullLabel: "บันทึกข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี (GLM160C)",
-            code: "GLM160C",
-            href: "/gl/glm160c",
-          },
-          {
-            id: "gl-cat-8-item-7",
-            label: "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
-            fullLabel: "บันทึกข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี (GLM170C)",
-            code: "GLM170C",
-            href: "/gl/glm170c",
-          },
-          {
-            id: "gl-cat-8-item-8",
-            label: "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้ากับระบบบัญชี",
-            fullLabel: "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี (GLM180C)",
-            code: "จัดซื้อ",
-            href: "/gl/",
-          },
-          {
-            id: "gl-cat-8-item-9",
-            label: "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้ากับระบบบัญชี",
-            fullLabel: "บันทึกข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี (GLM181C)",
-            code: "ขาย",
-            href: "/gl/",
-          },
-          {
-            id: "gl-cat-8-item-10",
-            label: "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี",
-            fullLabel: "บันทึกข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLM200C)",
-            code: "GLM200C",
-            href: "/gl/glm200c",
-          },
-          {
-            id: "gl-cat-8-item-11",
-            label: "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
-            fullLabel: "บันทึกเชื่อมประเภทเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี (GLM220C)",
-            code: "GLM220C",
-            href: "/gl/glm220c",
-          },
-        ],
+            "id": "gl-cat-6-item-2",
+            "label": "ประมวลข้อมูลสินค้าคงเหลือปลายงวดไปงบทดลอง",
+            "fullLabel": "ประมวลข้อมูลสินค้าคงเหลือปลายงวดไปงบทดลอง (GLP120C)",
+            "code": "GLP120C",
+            "href": "/gl/glp120c"
+          }
+        ]
       },
       {
-        id: "gl-cat-9",
-        name: "รายงานค่าเริ่มต้นระบบ",
-        items: [
+        "id": "gl-cat-7",
+        "name": "การปิดสิ้นปี",
+        "items": [
           {
-            id: "gl-cat-9-item-1",
-            label: "ข้อมูลรหัสหลักของระบบ",
-            fullLabel: "รายงานข้อมูลรหัสหลักของระบบ (GLR110C)",
-            code: "GLR110C",
-            href: "/gl/glr110c",
+            "id": "gl-cat-7-item-1",
+            "label": "โอนบัญชีรายได้และค่าใช้จ่ายเข้าบัญชีกำไร(ขาดทุน)สะสม",
+            "fullLabel": "โอนบัญชีรายได้และค่าใช้จ่ายเข้าบัญชีกำไร(ขาดทุน)สะสม (GLP420C)",
+            "code": "GLP420C",
+            "href": "/gl/glp420c"
           },
           {
-            id: "gl-cat-9-item-2",
-            label: "แผนผังขององค์กร",
-            fullLabel: "รายงานแผนผังขององค์กร (GLR120C)",
-            code: "GLR120C",
-            href: "/gl/glr120c",
+            "id": "gl-cat-7-item-2",
+            "label": "โอนเข้ายอดยกมาของปีถัดไป",
+            "fullLabel": "โอนเข้ายอดยกมาของปีถัดไป (GLP430C)",
+            "code": "GLP430C",
+            "href": "/gl/glp430c"
           },
           {
-            id: "gl-cat-9-item-3",
-            label: "แผนผังของรหัสบัญชี",
-            fullLabel: "รายงานแผนผังของรหัสบัญชี (GLR130C)",
-            code: "GLR130C",
-            href: "/gl/glr130c",
-          },
-          {
-            id: "gl-cat-9-item-4",
-            label: "ค่างบประมาณ",
-            fullLabel: "รายงานค่างบประมาณ (GLR140C)",
-            code: "GLR140C",
-            href: "/gl/glr140c",
-          },
-          {
-            id: "gl-cat-9-item-5",
-            label: "ยอดยกมาต้นงวด",
-            fullLabel: "รายงานยอดยกมาต้นงวด (GLR150C)",
-            code: "GLR150C",
-            href: "/gl/glr150c",
-          },
-          {
-            id: "gl-cat-9-item-6",
-            label: "ข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี",
-            fullLabel: "รายงานข้อมูลเชื่อมระหว่างระบบลูกหนี้กับระบบบัญชี (GLR160C)",
-            code: "GLR160C",
-            href: "/gl/glr160c",
-          },
-          {
-            id: "gl-cat-9-item-7",
-            label: "ข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี",
-            fullLabel: "รายงานข้อมูลเชื่อมระหว่างระบบเจ้าหนี้กับระบบบัญชี (GLR170C)",
-            code: "GLR170C",
-            href: "/gl/glr170c",
-          },
-          {
-            id: "gl-cat-9-item-8",
-            label: "ข้อมูลเชื่อมระหว่างรหัสสินค้ากับระบบบัญชี",
-            fullLabel: "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(จัดซื้อ)กับระบบบัญชี (GLR180C)",
-            code: "จัดซื้อ",
-            href: "/gl/",
-          },
-          {
-            id: "gl-cat-9-item-9",
-            label: "ข้อมูลเชื่อมระหว่างรหัสสินค้ากับระบบบัญชี",
-            fullLabel: "รายงานข้อมูลเชื่อมระหว่างรหัสสินค้า(ขาย)กับระบบบัญชี (GLR181C)",
-            code: "ขาย",
-            href: "/gl/",
-          },
-          {
-            id: "gl-cat-9-item-10",
-            label: "ข้อมุลสินค้าคงเหลือกับระบบบัญชี",
-            fullLabel: "รายงานข้อมุลสินค้าคงเหลือกับระบบบัญชี (GLR200C)",
-            code: "GLR200C",
-            href: "/gl/glr200c",
-          },
-          {
-            id: "gl-cat-9-item-11",
-            label: "เชื่อมระหว่างชนิดความเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี",
-            fullLabel: "รายงานเชื่อมระหว่างชนิดความเคลื่อนไหวสินค้ากับแบบฟอร์มที่ลงบัญชี (GLR220C)",
-            code: "GLR220C",
-            href: "/gl/glr220c",
-          },
-        ],
-      },
-    ],
+            "id": "gl-cat-7-item-3",
+            "label": "รายงานบัญชีแยกประเภททั้งปี",
+            "fullLabel": "รายงานบัญชีแยกประเภททั้งปี (GLR410C)",
+            "code": "GLR410C",
+            "href": "/gl/glr410c",
+            "subitems": [
+              "เรียงตามรหัสบัญชีและแผนก",
+              "เรียงตามรหัสบัญชี"
+            ]
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 15,
-    id: "finance",
-    name: "ระบบการเงิน",
-    key: "finance",
-    iconName: "Landmark",
-    href: "/finance",
-    categories: [
+    "number": 15,
+    "id": "finance",
+    "name": "ระบบการเงิน",
+    "key": "finance",
+    "iconName": "Landmark",
+    "href": "/finance",
+    "categories": [
       {
-        id: "finance-cat-1",
-        name: "กำหนดรูปแบบรายงาน",
-        items: [
+        "id": "finance-cat-1",
+        "name": "กำหนดรูปแบบรายงาน",
+        "items": [
           {
-            id: "finance-cat-1-item-1",
-            label: "บันทึกข้อความหน้ารูปแบบรายงาน",
-            fullLabel: "บันทึกข้อความหน้ารูปแบบรายงาน (FNM110C)",
-            code: "FNM110C",
-            href: "/finance/fnm110c",
+            "id": "finance-cat-1-item-1",
+            "label": "บันทึกข้อความหน้ารูปแบบรายงาน",
+            "fullLabel": "บันทึกข้อความหน้ารูปแบบรายงาน (FNM110C)",
+            "code": "FNM110C",
+            "href": "/finance/fnm110c"
           },
           {
-            id: "finance-cat-1-item-2",
-            label: "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
-            fullLabel: "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNM120C)",
-            code: "FNM120C",
-            href: "/finance/fnm120c",
+            "id": "finance-cat-1-item-2",
+            "label": "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
+            "fullLabel": "บันทึกรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNM120C)",
+            "code": "FNM120C",
+            "href": "/finance/fnm120c"
           },
           {
-            id: "finance-cat-1-item-3",
-            label: "บันทึกบรรทัดรายงานยอดรวม",
-            fullLabel: "บันทึกบรรทัดรายงานยอดรวม (FNM130C)",
-            code: "FNM130C",
-            href: "/finance/fnm130c",
+            "id": "finance-cat-1-item-3",
+            "label": "บันทึกบรรทัดรายงานยอดรวม",
+            "fullLabel": "บันทึกบรรทัดรายงานยอดรวม (FNM130C)",
+            "code": "FNM130C",
+            "href": "/finance/fnm130c"
           },
           {
-            id: "finance-cat-1-item-4",
-            label: "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป",
-            fullLabel: "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป (FNM140C)",
-            code: "FNM140C",
-            href: "/finance/fnm140c",
+            "id": "finance-cat-1-item-4",
+            "label": "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป",
+            "fullLabel": "คัดลอกสูตรจากหน้างบแรกไปเป็นวิเคราะห์รูปแบบต่อไป (FNM140C)",
+            "code": "FNM140C",
+            "href": "/finance/fnm140c"
           },
           {
-            id: "finance-cat-1-item-5",
-            label: "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย",
-            fullLabel: "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย (FNM150C)",
-            code: "FNM150C",
-            href: "/finance/fnm150c",
+            "id": "finance-cat-1-item-5",
+            "label": "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย",
+            "fullLabel": "บันทึก %การปันส่วนของรายได้และค่าใช้จ่าย (FNM150C)",
+            "code": "FNM150C",
+            "href": "/finance/fnm150c"
           },
           {
-            id: "finance-cat-1-item-6",
-            label: "ข้อความหน้ารูปแบบรายงาน",
-            fullLabel: "รายงานข้อความหน้ารูปแบบรายงาน (FNR110C)",
-            code: "FNR110C",
-            href: "/finance/fnr110c",
+            "id": "finance-cat-1-item-6",
+            "label": "ข้อความหน้ารูปแบบรายงาน",
+            "fullLabel": "รายงานข้อความหน้ารูปแบบรายงาน (FNR110C)",
+            "code": "FNR110C",
+            "href": "/finance/fnr110c"
           },
           {
-            id: "finance-cat-1-item-7",
-            label: "รหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
-            fullLabel: "รายงานรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNR120C)",
-            code: "FNR120C",
-            href: "/finance/fnr120c",
+            "id": "finance-cat-1-item-7",
+            "label": "รหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน",
+            "fullLabel": "รายงานรหัสบัญชีภายใต้บรรทัดรูปแบบรายงาน (FNR120C)",
+            "code": "FNR120C",
+            "href": "/finance/fnr120c"
           },
           {
-            id: "finance-cat-1-item-8",
-            label: "บรรทัดรายงานยอดรวม",
-            fullLabel: "รายงานบรรทัดรายงานยอดรวม (FNR130C)",
-            code: "FNR130C",
-            href: "/finance/fnr130c",
-          },
-        ],
+            "id": "finance-cat-1-item-8",
+            "label": "บรรทัดรายงานยอดรวม",
+            "fullLabel": "รายงานบรรทัดรายงานยอดรวม (FNR130C)",
+            "code": "FNR130C",
+            "href": "/finance/fnr130c"
+          }
+        ]
       },
       {
-        id: "finance-cat-2",
-        name: "คำนวณ",
-        items: [
+        "id": "finance-cat-2",
+        "name": "คำนวณ",
+        "items": [
           {
-            id: "finance-cat-2-item-1",
-            label: "กำหนดรูปแบบรายงานที่ต้องการคำนวณ",
-            fullLabel: "กำหนดรูปแบบรายงานที่ต้องการคำนวณ (FNM210C)",
-            code: "FNM210C",
-            href: "/finance/fnm210c",
+            "id": "finance-cat-2-item-1",
+            "label": "กำหนดรูปแบบรายงานที่ต้องการคำนวณ",
+            "fullLabel": "กำหนดรูปแบบรายงานที่ต้องการคำนวณ (FNM210C)",
+            "code": "FNM210C",
+            "href": "/finance/fnm210c"
           },
           {
-            id: "finance-cat-2-item-2",
-            label: "รายงานรูปแบบรายงานที่ต้องการคำนวณ",
-            fullLabel: "รายงานรูปแบบรายงานที่ต้องการคำนวณ (FNR210C)",
-            code: "FNR210C",
-            href: "/finance/fnr210c",
+            "id": "finance-cat-2-item-2",
+            "label": "รายงานรูปแบบรายงานที่ต้องการคำนวณ",
+            "fullLabel": "รายงานรูปแบบรายงานที่ต้องการคำนวณ (FNR210C)",
+            "code": "FNR210C",
+            "href": "/finance/fnr210c"
           },
           {
-            id: "finance-cat-2-item-3",
-            label: "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ",
-            fullLabel: "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ (FNP210C)",
-            code: "FNP210C",
-            href: "/finance/fnp210c",
+            "id": "finance-cat-2-item-3",
+            "label": "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ",
+            "fullLabel": "เตรียมสร้างรูปแบบรายงานก่อนคำนวณ (FNP210C)",
+            "code": "FNP210C",
+            "href": "/finance/fnp210c"
           },
           {
-            id: "finance-cat-2-item-4",
-            label: "คัดลอกงบทดลองจริงไปยังกระดาษทำการ",
-            fullLabel: "คัดลอกงบทดลองจริงไปยังกระดาษทำการ (FNP220C)",
-            code: "FNP220C",
-            href: "/finance/fnp220c",
+            "id": "finance-cat-2-item-4",
+            "label": "คัดลอกงบทดลองจริงไปยังกระดาษทำการ",
+            "fullLabel": "คัดลอกงบทดลองจริงไปยังกระดาษทำการ (FNP220C)",
+            "code": "FNP220C",
+            "href": "/finance/fnp220c"
           },
           {
-            id: "finance-cat-2-item-5",
-            label: "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ",
-            fullLabel: "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ (FNM220C)",
-            code: "FNM220C",
-            href: "/finance/fnm220c",
+            "id": "finance-cat-2-item-5",
+            "label": "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ",
+            "fullLabel": "ปรับปรุงแก้ไขตัวเลขบนกระดาษทำการ (FNM220C)",
+            "code": "FNM220C",
+            "href": "/finance/fnm220c"
           },
           {
-            id: "finance-cat-2-item-6",
-            label: "รายงานงบทดลองภายหลังปรับปรุง",
-            fullLabel: "รายงานงบทดลองภายหลังปรับปรุง (FNR220C)",
-            code: "FNR220C",
-            href: "/finance/fnr220c",
-            subitems: ["แบบรายละเอียด", "แบบสรุป"],
+            "id": "finance-cat-2-item-6",
+            "label": "รายงานงบทดลองภายหลังปรับปรุง",
+            "fullLabel": "รายงานงบทดลองภายหลังปรับปรุง (FNR220C)",
+            "code": "FNR220C",
+            "href": "/finance/fnr220c",
+            "subitems": [
+              "แบบรายละเอียด",
+              "แบบสรุป"
+            ]
           },
           {
-            id: "finance-cat-2-item-7",
-            label: "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด",
-            fullLabel: "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด (FNP230C)",
-            code: "FNP230C",
-            href: "/finance/fnp230c",
-          },
-        ],
+            "id": "finance-cat-2-item-7",
+            "label": "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด",
+            "fullLabel": "คำนวณงบทดลองหลังปรับปรุง สู่รูปแบบรายงานที่กำหนด (FNP230C)",
+            "code": "FNP230C",
+            "href": "/finance/fnp230c"
+          }
+        ]
       },
       {
-        id: "finance-cat-3",
-        name: "รูปแบบรายงาน",
-        items: [
+        "id": "finance-cat-3",
+        "name": "รูปแบบรายงาน",
+        "items": [
           {
-            id: "finance-cat-3-item-1",
-            label: "ระหว่างเดือนปัจจุบัน.....เดือนที่แล้ว",
-            fullLabel: "ระหว่างเดือนปัจจุบัน.....เดือนที่แล้ว (FNR310C)",
-            code: "FNR310C",
-            href: "/finance/fnr310c",
+            "id": "finance-cat-3-item-1",
+            "label": "ระหว่างเดือนปัจจุบัน.....เดือนที่แล้ว",
+            "fullLabel": "ระหว่างเดือนปัจจุบัน.....เดือนที่แล้ว (FNR310C)",
+            "code": "FNR310C",
+            "href": "/finance/fnr310c"
           },
           {
-            id: "finance-cat-3-item-2",
-            label: "เดือนปัจจุบัน,งบประมาณ,ผลต่าง,%...สะสมทั้งปี,งบประมาณ,ผลต่าง,%",
-            fullLabel: "เดือนปัจจุบัน,งบประมาณ,ผลต่าง,%...สะสมทั้งปี,งบประมาณ,ผลต่าง,% (FNR320C)",
-            code: "FNR320C",
-            href: "/finance/fnr320c",
+            "id": "finance-cat-3-item-2",
+            "label": "เดือนปัจจุบัน,งบประมาณ,ผลต่าง,%...สะสมทั้งปี,งบประมาณ,ผลต่าง,%",
+            "fullLabel": "เดือนปัจจุบัน,งบประมาณ,ผลต่าง,%...สะสมทั้งปี,งบประมาณ,ผลต่าง,% (FNR320C)",
+            "code": "FNR320C",
+            "href": "/finance/fnr320c"
           },
           {
-            id: "finance-cat-3-item-3",
-            label: "เดือนปัจจุบัน,%,งบประมาณ,%...สะสมทั้งปี,%,งบประมาณ,%",
-            fullLabel: "เดือนปัจจุบัน,%,งบประมาณ,%...สะสมทั้งปี,%,งบประมาณ,% (FNR330C)",
-            code: "FNR330C",
-            href: "/finance/fnr330c",
+            "id": "finance-cat-3-item-3",
+            "label": "เดือนปัจจุบัน,%,งบประมาณ,%...สะสมทั้งปี,%,งบประมาณ,%",
+            "fullLabel": "เดือนปัจจุบัน,%,งบประมาณ,%...สะสมทั้งปี,%,งบประมาณ,% (FNR330C)",
+            "code": "FNR330C",
+            "href": "/finance/fnr330c"
           },
           {
-            id: "finance-cat-3-item-4",
-            label: "เดือนปัจจุบัน1,2,ผลต่าง,%...สะสมทั้งปี1,2,ผลต่าง,%",
-            fullLabel: "เดือนปัจจุบัน1,2,ผลต่าง,%...สะสมทั้งปี1,2,ผลต่าง,% (FNR340C)",
-            code: "FNR340C",
-            href: "/finance/fnr340c",
+            "id": "finance-cat-3-item-4",
+            "label": "เดือนปัจจุบัน1,2,ผลต่าง,%...สะสมทั้งปี1,2,ผลต่าง,%",
+            "fullLabel": "เดือนปัจจุบัน1,2,ผลต่าง,%...สะสมทั้งปี1,2,ผลต่าง,% (FNR340C)",
+            "code": "FNR340C",
+            "href": "/finance/fnr340c"
           },
           {
-            id: "finance-cat-3-item-5",
-            label: "เดือนปัจจุบัน-งบประมาณ,%,เดือนปัจจุบัน,%....สะสมทั้งปี-งบประมาณ,%,ปีปัจจุบัน,%",
-            fullLabel: "เดือนปัจจุบัน-งบประมาณ,%,เดือนปัจจุบัน,%....สะสมทั้งปี-งบประมาณ,%,ปีปัจจุบัน,% (FNR350C)",
-            code: "FNR350C",
-            href: "/finance/fnr350c",
+            "id": "finance-cat-3-item-5",
+            "label": "เดือนปัจจุบัน-งบประมาณ,%,เดือนปัจจุบัน,%....สะสมทั้งปี-งบประมาณ,%,ปีปัจจุบัน,%",
+            "fullLabel": "เดือนปัจจุบัน-งบประมาณ,%,เดือนปัจจุบัน,%....สะสมทั้งปี-งบประมาณ,%,ปีปัจจุบัน,% (FNR350C)",
+            "code": "FNR350C",
+            "href": "/finance/fnr350c"
           },
           {
-            id: "finance-cat-3-item-6",
-            label: "%จำนวนเงิน1,%จำนวนเงิน2,%จำนวนเงิน3,%จำนวนเงิน4,%จำนวนเงิน5",
-            fullLabel: "%จำนวนเงิน1,%จำนวนเงิน2,%จำนวนเงิน3,%จำนวนเงิน4,%จำนวนเงิน5 (FNR360C)",
-            code: "FNR360C",
-            href: "/finance/fnr360c",
+            "id": "finance-cat-3-item-6",
+            "label": "%จำนวนเงิน1,%จำนวนเงิน2,%จำนวนเงิน3,%จำนวนเงิน4,%จำนวนเงิน5",
+            "fullLabel": "%จำนวนเงิน1,%จำนวนเงิน2,%จำนวนเงิน3,%จำนวนเงิน4,%จำนวนเงิน5 (FNR360C)",
+            "code": "FNR360C",
+            "href": "/finance/fnr360c"
           },
           {
-            id: "finance-cat-3-item-7",
-            label: "สะสม,%,สะสม-ต้นงวด,%,สะสมปีที่แล้ว,%,ผลต่างปีที่แล้ว%,ผลต่างต้นงวด%",
-            fullLabel: "สะสม,%,สะสม-ต้นงวด,%,สะสมปีที่แล้ว,%,ผลต่างปีที่แล้ว%,ผลต่างต้นงวด% (FNR370C)",
-            code: "FNR370C",
-            href: "/finance/fnr370c",
+            "id": "finance-cat-3-item-7",
+            "label": "สะสม,%,สะสม-ต้นงวด,%,สะสมปีที่แล้ว,%,ผลต่างปีที่แล้ว%,ผลต่างต้นงวด%",
+            "fullLabel": "สะสม,%,สะสม-ต้นงวด,%,สะสมปีที่แล้ว,%,ผลต่างปีที่แล้ว%,ผลต่างต้นงวด% (FNR370C)",
+            "code": "FNR370C",
+            "href": "/finance/fnr370c"
           },
           {
-            id: "finance-cat-3-item-8",
-            label: "สะสม%,งบประมาณ%,ปีที่แล้ว,%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว%",
-            fullLabel: "สะสม%,งบประมาณ%,ปีที่แล้ว,%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว% (FNR380C)",
-            code: "FNR380C",
-            href: "/finance/fnr380c",
+            "id": "finance-cat-3-item-8",
+            "label": "สะสม%,งบประมาณ%,ปีที่แล้ว,%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว%",
+            "fullLabel": "สะสม%,งบประมาณ%,ปีที่แล้ว,%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว% (FNR380C)",
+            "code": "FNR380C",
+            "href": "/finance/fnr380c"
           },
           {
-            id: "finance-cat-3-item-9",
-            label: "เดือนปัจจุบัน,งบประมาณ%,ปีที่แล้ว%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว%",
-            fullLabel: "เดือนปัจจุบัน,งบประมาณ%,ปีที่แล้ว%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว% (FNR390C)",
-            code: "FNR390C",
-            href: "/finance/fnr390c",
-          },
-        ],
+            "id": "finance-cat-3-item-9",
+            "label": "เดือนปัจจุบัน,งบประมาณ%,ปีที่แล้ว%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว%",
+            "fullLabel": "เดือนปัจจุบัน,งบประมาณ%,ปีที่แล้ว%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว% (FNR390C)",
+            "code": "FNR390C",
+            "href": "/finance/fnr390c"
+          }
+        ]
       },
       {
-        id: "finance-cat-4",
-        name: "ปิดสิ้นเดือน",
-        items: [
+        "id": "finance-cat-4",
+        "name": "ปิดสิ้นเดือน",
+        "items": [
           {
-            id: "finance-cat-4-item-1",
-            label: "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด",
-            fullLabel: "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด (FNP310C)",
-            code: "FNP310C",
-            href: "/finance/fnp310c",
+            "id": "finance-cat-4-item-1",
+            "label": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด",
+            "fullLabel": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำเดือนแต่ละชุด (FNP310C)",
+            "code": "FNP310C",
+            "href": "/finance/fnp310c"
           },
           {
-            id: "finance-cat-4-item-2",
-            label: "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette",
-            fullLabel: "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette (FNP320C)",
-            code: "FNP320C",
-            href: "/finance/fnp320c",
-          },
-        ],
+            "id": "finance-cat-4-item-2",
+            "label": "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette",
+            "fullLabel": "คัดลอกสูตรการคำนวณของรายงานเข้าสู่ Diskette (FNP320C)",
+            "code": "FNP320C",
+            "href": "/finance/fnp320c"
+          }
+        ]
       },
       {
-        id: "finance-cat-5",
-        name: "ปิดสิ้นปี",
-        items: [
+        "id": "finance-cat-5",
+        "name": "ปิดสิ้นปี",
+        "items": [
           {
-            id: "finance-cat-5-item-1",
-            label: "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี",
-            fullLabel: "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี (FNP330C)",
-            code: "FNP330C",
-            href: "/finance/fnp330c",
-          },
-        ],
-      },
-    ],
+            "id": "finance-cat-5-item-1",
+            "label": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี",
+            "fullLabel": "คัดลอกรูปแบบรายงานเข้าสู่แฟ้มประจำปี (FNP330C)",
+            "code": "FNP330C",
+            "href": "/finance/fnp330c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 16,
-    id: "assets",
-    name: "ระบบทรัพย์สิน",
-    key: "assets",
-    iconName: "Building2",
-    href: "/assets",
-    categories: [
+    "number": 16,
+    "id": "assets",
+    "name": "ระบบทรัพย์สิน",
+    "key": "assets",
+    "iconName": "Building2",
+    "href": "/assets",
+    "categories": [
       {
-        id: "assets-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "assets-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "assets-cat-1-item-1",
-            label: "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน",
-            fullLabel: "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน (GLM190C)",
-            code: "GLM190C",
-            href: "/assets/glm190c",
+            "id": "assets-cat-1-item-1",
+            "label": "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน",
+            "fullLabel": "บันทึก ยอดค่าเสื่อมสะสมคงค้างของระบบทรัพย์สิน (GLM190C)",
+            "code": "GLM190C",
+            "href": "/assets/glm190c"
           },
           {
-            id: "assets-cat-1-item-2",
-            label: "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย",
-            fullLabel: "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (GLM320C)",
-            code: "GLM320C",
-            href: "/assets/glm320c",
+            "id": "assets-cat-1-item-2",
+            "label": "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย",
+            "fullLabel": "บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (GLM320C)",
+            "code": "GLM320C",
+            "href": "/assets/glm320c"
           },
           {
-            id: "assets-cat-1-item-3",
-            label: "บันทึก/แก้ไข การขายทรัพย์สิน",
-            fullLabel: "บันทึก/แก้ไข การขายทรัพย์สิน (GLM330C)",
-            code: "GLM330C",
-            href: "/assets/glm330c",
+            "id": "assets-cat-1-item-3",
+            "label": "บันทึก/แก้ไข การขายทรัพย์สิน",
+            "fullLabel": "บันทึก/แก้ไข การขายทรัพย์สิน (GLM330C)",
+            "code": "GLM330C",
+            "href": "/assets/glm330c"
           },
           {
-            id: "assets-cat-1-item-4",
-            label: "บันทึก/แก้ไข การบริจาคทรัพย์สิน",
-            fullLabel: "บันทึก/แก้ไข การบริจาคทรัพย์สิน  (GLM340C)",
-            code: "GLM340C",
-            href: "/assets/glm340c",
+            "id": "assets-cat-1-item-4",
+            "label": "บันทึก/แก้ไข การบริจาคทรัพย์สิน",
+            "fullLabel": "บันทึก/แก้ไข การบริจาคทรัพย์สิน  (GLM340C)",
+            "code": "GLM340C",
+            "href": "/assets/glm340c"
           },
           {
-            id: "assets-cat-1-item-5",
-            label: "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา",
-            fullLabel: "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา (GLM310C)",
-            code: "GLM310C",
-            href: "/assets/glm310c",
-          },
-        ],
+            "id": "assets-cat-1-item-5",
+            "label": "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา",
+            "fullLabel": "บันทึก/แก้ไข การโอน ทรัพย์สินระหว่างสาขา (GLM310C)",
+            "code": "GLM310C",
+            "href": "/assets/glm310c"
+          }
+        ]
       },
       {
-        id: "assets-cat-2",
-        name: "รายงาน",
-        items: [
+        "id": "assets-cat-2",
+        "name": "รายงาน",
+        "items": [
           {
-            id: "assets-cat-2-item-1",
-            label: "ทะเบียนทรัพย์สิน",
-            fullLabel: "รายงาน ทะเบียนทรัพย์สิน (GLR530C)",
-            code: "GLR530C",
-            href: "/assets/glr530c",
+            "id": "assets-cat-2-item-1",
+            "label": "ทะเบียนทรัพย์สิน",
+            "fullLabel": "รายงาน ทะเบียนทรัพย์สิน (GLR530C)",
+            "code": "GLR530C",
+            "href": "/assets/glr530c"
           },
           {
-            id: "assets-cat-2-item-2",
-            label: "สรุปค่าเสื่อมสะสม",
-            fullLabel: "รายงาน สรุปค่าเสื่อมสะสม (GLR520C)",
-            code: "GLR520C",
-            href: "/assets/glr520c",
+            "id": "assets-cat-2-item-2",
+            "label": "สรุปค่าเสื่อมสะสม",
+            "fullLabel": "รายงาน สรุปค่าเสื่อมสะสม (GLR520C)",
+            "code": "GLR520C",
+            "href": "/assets/glr520c"
           },
           {
-            id: "assets-cat-2-item-3",
-            label: "รายละเอียดค่าเสื่อมสะสม",
-            fullLabel: "รายงาน รายละเอียดค่าเสื่อมสะสม (GLR510C)",
-            code: "GLR510C",
-            href: "/assets/glr510c",
+            "id": "assets-cat-2-item-3",
+            "label": "รายละเอียดค่าเสื่อมสะสม",
+            "fullLabel": "รายงาน รายละเอียดค่าเสื่อมสะสม (GLR510C)",
+            "code": "GLR510C",
+            "href": "/assets/glr510c"
           },
           {
-            id: "assets-cat-2-item-4",
-            label: "ประเภทเคลื่อนไหวทรัพย์สิน",
-            fullLabel: "รายงาน ประเภทเคลื่อนไหวทรัพย์สิน (GLR540C)",
-            code: "GLR540C",
-            href: "/assets/glr540c",
+            "id": "assets-cat-2-item-4",
+            "label": "ประเภทเคลื่อนไหวทรัพย์สิน",
+            "fullLabel": "รายงาน ประเภทเคลื่อนไหวทรัพย์สิน (GLR540C)",
+            "code": "GLR540C",
+            "href": "/assets/glr540c"
           },
           {
-            id: "assets-cat-2-item-5",
-            label: "ผลกำไร/ขาดทุน การขายทรัพย์สิน",
-            fullLabel: "รายงาน ผลกำไร/ขาดทุน การขายทรัพย์สิน (GLR560C)",
-            code: "GLR560C",
-            href: "/assets/glr560c",
+            "id": "assets-cat-2-item-5",
+            "label": "ผลกำไร/ขาดทุน การขายทรัพย์สิน",
+            "fullLabel": "รายงาน ผลกำไร/ขาดทุน การขายทรัพย์สิน (GLR560C)",
+            "code": "GLR560C",
+            "href": "/assets/glr560c"
           },
           {
-            id: "assets-cat-2-item-6",
-            label: "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน",
-            fullLabel: "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน  (GLP610C)",
-            code: "GLP610C",
-            href: "/assets/glp610c",
-          },
-        ],
-      },
-    ],
+            "id": "assets-cat-2-item-6",
+            "label": "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน",
+            "fullLabel": "ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน  (GLP610C)",
+            "code": "GLP610C",
+            "href": "/assets/glp610c"
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 17,
-    id: "tax",
-    name: "ระบบภาษี",
-    key: "tax",
-    iconName: "Calculator",
-    href: "/tax",
-    categories: [
+    "number": 17,
+    "id": "tax",
+    "name": "ระบบภาษี",
+    "key": "tax",
+    "iconName": "Calculator",
+    "href": "/tax",
+    "categories": [
       {
-        id: "tax-cat-1",
-        name: "ระบบจัดซื้อ",
-        items: [
+        "id": "tax-cat-1",
+        "name": "ระบบจัดซื้อ",
+        "items": [
           {
-            id: "tax-cat-1-item-1",
-            label: "บันทึกการเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี",
-            fullLabel: "บันทึกการเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี (APM300C)",
-            code: "APM300C",
-            href: "/tax/apm300c",
+            "id": "tax-cat-1-item-1",
+            "label": "บันทึกการเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี",
+            "fullLabel": "บันทึกการเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี (APM300C)",
+            "code": "APM300C",
+            "href": "/tax/apm300c"
           },
           {
-            id: "tax-cat-1-item-2",
-            label: "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี",
-            fullLabel: "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี (APM330C)",
-            code: "APM330C",
-            href: "/tax/apm330c",
+            "id": "tax-cat-1-item-2",
+            "label": "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี",
+            "fullLabel": "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี (APM330C)",
+            "code": "APM330C",
+            "href": "/tax/apm330c"
           },
           {
-            id: "tax-cat-1-item-3",
-            label: "เลือกใบกำกับภาษีที่ต้องการทำการยื่น",
-            fullLabel: "เลือกใบกำกับภาษีที่ต้องการทำการยื่น (APM320C)",
-            code: "APM320C",
-            href: "/tax/apm320c",
+            "id": "tax-cat-1-item-3",
+            "label": "เลือกใบกำกับภาษีที่ต้องการทำการยื่น",
+            "fullLabel": "เลือกใบกำกับภาษีที่ต้องการทำการยื่น (APM320C)",
+            "code": "APM320C",
+            "href": "/tax/apm320c"
           },
           {
-            id: "tax-cat-1-item-4",
-            label: "รายงานแบบฟอร์มยื่นภาษีซื้อ",
-            fullLabel: "รายงานแบบฟอร์มยื่นภาษีซื้อ (APR410C)",
-            code: "APR410C",
-            href: "/tax/apr410c",
+            "id": "tax-cat-1-item-4",
+            "label": "รายงานแบบฟอร์มยื่นภาษีซื้อ",
+            "fullLabel": "รายงานแบบฟอร์มยื่นภาษีซื้อ (APR410C)",
+            "code": "APR410C",
+            "href": "/tax/apr410c"
           },
           {
-            id: "tax-cat-1-item-5",
-            label: "รายงานภาษีซื้อ",
-            fullLabel: "รายงานภาษีซื้อ (APR420C)",
-            code: "APR420C",
-            href: "/tax/apr420c",
+            "id": "tax-cat-1-item-5",
+            "label": "รายงานภาษีซื้อ",
+            "fullLabel": "รายงานภาษีซื้อ (APR420C)",
+            "code": "APR420C",
+            "href": "/tax/apr420c"
           },
           {
-            id: "tax-cat-1-item-6",
-            label: "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด",
-            fullLabel: "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)",
-            code: "APR300C",
-            href: "/tax/apr300c",
+            "id": "tax-cat-1-item-6",
+            "label": "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด",
+            "fullLabel": "รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)",
+            "code": "APR300C",
+            "href": "/tax/apr300c"
           },
           {
-            id: "tax-cat-1-item-7",
-            label: "รายงานภาษีเงินได้หัก ณ.ที่จ่าย - ภ.ง.ด.3/ ภ.ง.ด.53/ ภ.ง.ด.1",
-            fullLabel: "รายงานภาษีเงินได้หัก ณ.ที่จ่าย - ภ.ง.ด.3/ ภ.ง.ด.53/ ภ.ง.ด.1 (APR450C)",
-            code: "APR450C",
-            href: "/tax/apr450c",
-            subitems: ["รายงานตรวจสอบ", "ใบแนบแบบฟอร์ม ภ.ง.ด.", "ใบแนบแบบฟอร์ม ภ.ง.ด. รวมยอดเงิน"],
-          },
-        ],
+            "id": "tax-cat-1-item-7",
+            "label": "รายงานภาษีเงินได้หัก ณ.ที่จ่าย - ภ.ง.ด.3/ ภ.ง.ด.53/ ภ.ง.ด.1",
+            "fullLabel": "รายงานภาษีเงินได้หัก ณ.ที่จ่าย - ภ.ง.ด.3/ ภ.ง.ด.53/ ภ.ง.ด.1 (APR450C)",
+            "code": "APR450C",
+            "href": "/tax/apr450c",
+            "subitems": [
+              "รายงานตรวจสอบ",
+              "ใบแนบแบบฟอร์ม ภ.ง.ด.",
+              "ใบแนบแบบฟอร์ม ภ.ง.ด. รวมยอดเงิน"
+            ]
+          }
+        ]
       },
       {
-        id: "tax-cat-2",
-        name: "ระบบขาย",
-        items: [
+        "id": "tax-cat-2",
+        "name": "ระบบขาย",
+        "items": [
           {
-            id: "tax-cat-2-item-1",
-            label: "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี",
-            fullLabel: "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี (ARM310C)",
-            code: "ARM310C",
-            href: "/tax/arm310c",
+            "id": "tax-cat-2-item-1",
+            "label": "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี",
+            "fullLabel": "บันทึกแก้ไขรายละเอียดของใบกำกับภาษี (ARM310C)",
+            "code": "ARM310C",
+            "href": "/tax/arm310c"
           },
           {
-            id: "tax-cat-2-item-2",
-            label: "เลือกใบกำกับภาษีที่ต้องการทำการยื่น",
-            fullLabel: "เลือกใบกำกับภาษีที่ต้องการทำการยื่น (ARM320C)",
-            code: "ARM320C",
-            href: "/tax/arm320c",
+            "id": "tax-cat-2-item-2",
+            "label": "เลือกใบกำกับภาษีที่ต้องการทำการยื่น",
+            "fullLabel": "เลือกใบกำกับภาษีที่ต้องการทำการยื่น (ARM320C)",
+            "code": "ARM320C",
+            "href": "/tax/arm320c"
           },
           {
-            id: "tax-cat-2-item-3",
-            label: "รายงานภาษีขาย",
-            fullLabel: "รายงานภาษีขาย (ARR420C)",
-            code: "ARR420C",
-            href: "/tax/arr420c",
+            "id": "tax-cat-2-item-3",
+            "label": "รายงานภาษีขาย",
+            "fullLabel": "รายงานภาษีขาย (ARR420C)",
+            "code": "ARR420C",
+            "href": "/tax/arr420c"
           },
           {
-            id: "tax-cat-2-item-4",
-            label: "แก้ไขหนังสือรับรองการหักภาษี ณ.ที่จ่าย",
-            fullLabel: "แก้ไขหนังสือรับรองการหักภาษี ณ.ที่จ่าย (ARM410C)",
-            code: "ARM410C",
-            href: "/tax/arm410c",
+            "id": "tax-cat-2-item-4",
+            "label": "แก้ไขหนังสือรับรองการหักภาษี ณ.ที่จ่าย",
+            "fullLabel": "แก้ไขหนังสือรับรองการหักภาษี ณ.ที่จ่าย (ARM410C)",
+            "code": "ARM410C",
+            "href": "/tax/arm410c"
           },
           {
-            id: "tax-cat-2-item-5",
-            label: "รายงานหนังสือรับรองการหักภาษี ณ.ที่จ่าย",
-            fullLabel: "รายงานหนังสือรับรองการหักภาษี ณ.ที่จ่าย  (ARR430C)",
-            code: "ARR430C",
-            href: "/tax/arr430c",
-          },
-        ],
+            "id": "tax-cat-2-item-5",
+            "label": "รายงานหนังสือรับรองการหักภาษี ณ.ที่จ่าย",
+            "fullLabel": "รายงานหนังสือรับรองการหักภาษี ณ.ที่จ่าย  (ARR430C)",
+            "code": "ARR430C",
+            "href": "/tax/arr430c"
+          }
+        ]
       },
       {
-        id: "tax-cat-4",
-        name: "รายงานตรวจสอบประจำวัน",
-        items: [
+        "id": "tax-cat-3",
+        "name": "รายงานตรวจสอบประจำวัน",
+        "items": [
           {
-            id: "tax-cat-4-item-1",
-            label: "ตรวจสอบภาษีมูลค่าเพิ่ม",
-            fullLabel: "รายงาน ตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
-            code: "APR120C",
-            href: "/tax/apr120c",
-            subitems: ["รายงานภาษีซื้อ", "รายงานภาษีขาย"],
-          },
-        ],
-      },
-    ],
+            "id": "tax-cat-3-item-1",
+            "label": "ตรวจสอบภาษีมูลค่าเพิ่ม",
+            "fullLabel": "รายงาน ตรวจสอบภาษีมูลค่าเพิ่ม (APR120C)",
+            "code": "APR120C",
+            "href": "/tax/apr120c",
+            "subitems": [
+              "รายงานภาษีซื้อ",
+              "รายงานภาษีขาย"
+            ]
+          }
+        ]
+      }
+    ]
   },
   {
-    number: 18,
-    id: "security",
-    name: "กำหนดสิทธิผู้ใช้โปรแกรม",
-    key: "security",
-    iconName: "ShieldCheck",
-    href: "/security",
-    categories: [
+    "number": 18,
+    "id": "security",
+    "name": "กำหนดสิทธิผู้ใช้โปรแกรม",
+    "key": "security",
+    "iconName": "ShieldCheck",
+    "href": "/security",
+    "categories": [
       {
-        id: "security-cat-1",
-        name: "บันทึกข้อมูล",
-        items: [
+        "id": "security-cat-1",
+        "name": "บันทึกข้อมูล",
+        "items": [
           {
-            id: "security-cat-1-item-1",
-            label: "บันทึกแฟ้มข้อมูลชุดรหัสโปรแกรมภายใต้ระบบงาน",
-            fullLabel: "บันทึกแฟ้มข้อมูลชุดรหัสโปรแกรมภายใต้ระบบงาน (AUTM01C)",
-            code: "AUTM01C",
-            href: "/security/autm01c",
+            "id": "security-cat-1-item-1",
+            "label": "บันทึกแฟ้มข้อมูลชุดรหัสโปรแกรมภายใต้ระบบงาน",
+            "fullLabel": "บันทึกแฟ้มข้อมูลชุดรหัสโปรแกรมภายใต้ระบบงาน (AUTM01C)",
+            "code": "AUTM01C",
+            "href": "/security/autm01c"
           },
           {
-            id: "security-cat-1-item-2",
-            label: "บันทึกข้อมูลรหัสผู้ใช้งาน",
-            fullLabel: "บันทึกข้อมูลรหัสผู้ใช้งาน (AUT010C)",
-            code: "AUT010C",
-            href: "/security/aut010c",
+            "id": "security-cat-1-item-2",
+            "label": "บันทึกข้อมูลรหัสผู้ใช้งาน",
+            "fullLabel": "บันทึกข้อมูลรหัสผู้ใช้งาน (AUT010C)",
+            "code": "AUT010C",
+            "href": "/security/aut010c"
           },
           {
-            id: "security-cat-1-item-3",
-            label: "บันทึกสิทธิการใช้ระบบงาน ภายใต้รหัสผู้ใช้",
-            fullLabel: "บันทึกสิทธิการใช้ระบบงาน ภายใต้รหัสผู้ใช้ (AUT020C)",
-            code: "AUT020C",
-            href: "/security/aut020c",
+            "id": "security-cat-1-item-3",
+            "label": "บันทึกสิทธิการใช้ระบบงาน ภายใต้รหัสผู้ใช้",
+            "fullLabel": "บันทึกสิทธิการใช้ระบบงาน ภายใต้รหัสผู้ใช้ (AUT020C)",
+            "code": "AUT020C",
+            "href": "/security/aut020c"
           },
           {
-            id: "security-cat-1-item-4",
-            label: "ลบข้อมูลรหัสผู้ใช้งาน",
-            fullLabel: "ลบข้อมูลรหัสผู้ใช้งาน  (AUT030C)",
-            code: "AUT030C",
-            href: "/security/aut030c",
+            "id": "security-cat-1-item-4",
+            "label": "ลบข้อมูลรหัสผู้ใช้งาน",
+            "fullLabel": "ลบข้อมูลรหัสผู้ใช้งาน  (AUT030C)",
+            "code": "AUT030C",
+            "href": "/security/aut030c"
           },
           {
-            id: "security-cat-1-item-5",
-            label: "บันทึกเปลี่ยนแปลง Password  ของรหัสผู้ใช้งาน",
-            fullLabel: "บันทึกเปลี่ยนแปลง Password  ของรหัสผู้ใช้งาน  (AUT040C)",
-            code: "AUT040C",
-            href: "/security/aut040c",
+            "id": "security-cat-1-item-5",
+            "label": "บันทึกเปลี่ยนแปลง Password  ของรหัสผู้ใช้งาน",
+            "fullLabel": "บันทึกเปลี่ยนแปลง Password  ของรหัสผู้ใช้งาน  (AUT040C)",
+            "code": "AUT040C",
+            "href": "/security/aut040c"
           },
           {
-            id: "security-cat-1-item-6",
-            label: "บันทึกสิทธิวงเงินการอนุมัติจ่าย ในระบบจ่ายเงิน",
-            fullLabel: "บันทึกสิทธิวงเงินการอนุมัติจ่าย ในระบบจ่ายเงิน (AUT050C)",
-            code: "AUT050C",
-            href: "/security/aut050c",
+            "id": "security-cat-1-item-6",
+            "label": "บันทึกสิทธิวงเงินการอนุมัติจ่าย ในระบบจ่ายเงิน",
+            "fullLabel": "บันทึกสิทธิวงเงินการอนุมัติจ่าย ในระบบจ่ายเงิน (AUT050C)",
+            "code": "AUT050C",
+            "href": "/security/aut050c"
           },
           {
-            id: "security-cat-1-item-7",
-            label: "คัดลอกสิทธิการใช้ระบบงานของรหัสผู้ใช้ ให้แก่รหัสผู้ใช้คนอื่น",
-            fullLabel: "คัดลอกสิทธิการใช้ระบบงานของรหัสผู้ใช้ ให้แก่รหัสผู้ใช้คนอื่น (AUT060C)",
-            code: "AUT060C",
-            href: "/security/aut060c",
-          },
-        ],
-      },
-    ],
-  },
+            "id": "security-cat-1-item-7",
+            "label": "คัดลอกสิทธิการใช้ระบบงานของรหัสผู้ใช้ ให้แก่รหัสผู้ใช้คนอื่น",
+            "fullLabel": "คัดลอกสิทธิการใช้ระบบงานของรหัสผู้ใช้ ให้แก่รหัสผู้ใช้คนอื่น (AUT060C)",
+            "code": "AUT060C",
+            "href": "/security/aut060c"
+          }
+        ]
+      }
+    ]
+  }
 ];
