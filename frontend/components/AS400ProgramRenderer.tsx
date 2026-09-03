@@ -103,10 +103,31 @@ export function AS400ProgramRenderer({
   const [paramBranch, setParamBranch] = useState("00 (สำนักงานใหญ่)")
   const [paramSortBy, setParamSortBy] = useState("1")
 
+  // Fallback default columns for Purchasing and Reports if spec is missing
+  const defaultColumns: ProgramColumn[] = useMemo(() => {
+    return [
+      { key: "status", label: "สถานะ", format: "status", align: "center", width: "w-16" },
+      { key: "order_no", label: "เลขที่เอกสาร", as400Field: "ORDOM3", format: "text" },
+      { key: "order_date", label: "วันที่เอกสาร", as400Field: "DTEOM3", format: "date" },
+      { key: "vendor_code", label: "รหัสผู้ขาย", as400Field: "VNOOM3", format: "text" },
+      { key: "vendor_name", label: "ชื่อผู้ขาย/เจ้าหนี้", format: "text" },
+      { key: "item_code", label: "รหัสสินค้า", as400Field: "PRDOM3", format: "text" },
+      { key: "item_name", label: "ชื่อสินค้า/รายละเอียด", format: "text" },
+      { key: "qty_order", label: "จำนวนสั่ง", as400Field: "QTYOM3", format: "number", align: "right" },
+      { key: "qty_remain", label: "จำนวนคงค้าง", as400Field: "BALOM3", format: "number", align: "right" },
+      { key: "unit_price", label: "ราคา/หน่วย", as400Field: "PRCOM3", format: "amount", align: "right" },
+      { key: "total_amount", label: "ยอดคงค้าง (บาท)", as400Field: "TOTOM3", format: "amount", align: "right" },
+    ]
+  }, [])
+
+  const effectiveColumns = useMemo(() => {
+    return (spec?.columns && spec.columns.length > 0) ? spec.columns : defaultColumns
+  }, [spec, defaultColumns])
+
   // Generate realistic seed records matching the columns and program type
   const mockRows = useMemo(() => {
     const rows = []
-    const cols = spec?.columns || []
+    const cols = effectiveColumns
     const seedOffset = Array.from(programCode).reduce((acc, c) => acc + c.charCodeAt(0), 0) % 50
 
     for (let i = 1; i <= 15; i++) {
@@ -155,7 +176,7 @@ export function AS400ProgramRenderer({
       rows.push(rowData)
     }
     return rows
-  }, [spec, programCode])
+  }, [effectiveColumns, programCode])
 
   const filteredRows = useMemo(() => {
     if (!searchQuery.trim()) return mockRows
@@ -167,10 +188,11 @@ export function AS400ProgramRenderer({
 
   // Calculate totals for amount columns
   const totalAmount = useMemo(() => {
-    const amountCol = spec?.columns.find(c => c.format === "amount")
+    const amountCol = effectiveColumns.find(c => c.format === "amount")
     if (!amountCol) return 0
     return filteredRows.reduce((sum, r) => sum + (Number(r[amountCol.key]) || 0), 0)
-  }, [spec, filteredRows])
+  }, [effectiveColumns, filteredRows])
+
 
   const handleExportPDF = () => {
     exportReportToPDF({
@@ -344,66 +366,109 @@ export function AS400ProgramRenderer({
 
       {/* Report Parameter Card if this is a Report */}
       {isReport && (
-        <Card className="p-4 bg-slate-50 border-slate-200 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-              <Filter className="h-3.5 w-3.5 text-rose-500" />
-              เงื่อนไขการพิมพ์รายงาน (Report Parameters)
-            </h3>
-            <span className="text-[11px] font-mono text-slate-500">
-              PRTF: {programCode}P
-            </span>
+        <Card className="p-4 bg-gradient-to-r from-slate-50 to-rose-50/40 border-rose-200/80 shadow-sm space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-rose-100 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded bg-rose-100 flex items-center justify-center text-rose-600 font-bold text-xs">
+                <Filter className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  เงื่อนไขการค้นหาและพิมพ์รายงาน (Report Parameters)
+                </h3>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  กำหนดช่วงวันที่ที่ต้องการค้นหา จากนั้นกดปุ่ม <span className="font-bold text-rose-600">"แสดงรายงาน (F5)"</span> เพื่อประมวลผลตารางข้อมูล
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200">
+                PRTF: {programCode}P
+              </span>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                ข้อมูลพร้อมแสดง (ปี 2026)
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-1 items-end">
             <div>
-              <Label className="text-[11px] text-slate-600">ตั้งแต่วันที่ (From Date)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-bold text-slate-700">ตั้งแต่วันที่ (From Date)</Label>
+                <button
+                  type="button"
+                  onClick={() => { setParamFromDate("01/01/2026"); setParamToDate("31/12/2026"); }}
+                  className="text-[10px] text-rose-600 hover:underline font-semibold"
+                >
+                  ปี 2026
+                </button>
+              </div>
               <Input
                 value={paramFromDate}
                 onChange={(e) => setParamFromDate(e.target.value)}
-                className="h-7 text-xs font-mono bg-white mt-1"
+                placeholder="01/01/2026"
+                className="h-8 text-xs font-mono bg-white mt-1 border-slate-300 font-bold text-slate-900 shadow-xs"
               />
             </div>
             <div>
-              <Label className="text-[11px] text-slate-600">ถึงวันที่ (To Date)</Label>
+              <Label className="text-[11px] font-bold text-slate-700">ถึงวันที่ (To Date)</Label>
               <Input
                 value={paramToDate}
                 onChange={(e) => setParamToDate(e.target.value)}
-                className="h-7 text-xs font-mono bg-white mt-1"
+                placeholder="31/12/2026"
+                className="h-8 text-xs font-mono bg-white mt-1 border-slate-300 font-bold text-slate-900 shadow-xs"
               />
             </div>
             <div>
-              <Label className="text-[11px] text-slate-600">รหัสสาขา (Branch)</Label>
+              <Label className="text-[11px] font-bold text-slate-700">รหัสสาขา (Branch)</Label>
               <Input
                 value={paramBranch}
                 onChange={(e) => setParamBranch(e.target.value)}
-                className="h-7 text-xs bg-white mt-1"
+                className="h-8 text-xs bg-white mt-1 border-slate-300 font-semibold text-slate-900 shadow-xs"
               />
             </div>
             <div>
-              <Label className="text-[11px] text-slate-600">การเรียงลำดับ (Sort By)</Label>
+              <Label className="text-[11px] font-bold text-slate-700">การเรียงลำดับ (Sort By)</Label>
               <div className="flex gap-1 mt-1">
                 <Button
                   size="sm"
+                  type="button"
                   variant={paramSortBy === "1" ? "default" : "outline"}
-                  className="h-7 text-[11px] flex-1"
+                  className={cn("h-8 text-[11px] flex-1 font-bold", paramSortBy === "1" ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-300")}
                   onClick={() => setParamSortBy("1")}
                 >
                   1. ตามรหัส
                 </Button>
                 <Button
                   size="sm"
+                  type="button"
                   variant={paramSortBy === "2" ? "default" : "outline"}
-                  className="h-7 text-[11px] flex-1"
+                  className={cn("h-8 text-[11px] flex-1 font-bold", paramSortBy === "2" ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-300")}
                   onClick={() => setParamSortBy("2")}
                 >
                   2. ตามวันที่
                 </Button>
               </div>
             </div>
+            <div>
+              <Button
+                size="sm"
+                type="button"
+                className="h-8 w-full text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center justify-center gap-1.5 transition-all"
+                onClick={() => {
+                  setLoading(true)
+                  setTimeout(() => setLoading(false), 250)
+                }}
+              >
+                <Search className="h-3.5 w-3.5" />
+                แสดงรายงาน (F5)
+              </Button>
+            </div>
           </div>
         </Card>
       )}
+
 
       {/* Program-specific action banner for APM120 reprint/cancel */}
       {programCode.includes("120") && !isReport && (
@@ -493,7 +558,7 @@ export function AS400ProgramRenderer({
             <Table>
               <TableHeader className="sticky top-0 bg-slate-100 z-10">
                 <TableRow className="border-b border-slate-200">
-                  {spec?.columns.map((col) => (
+                  {effectiveColumns.map((col) => (
                     <TableHead
                       key={col.key}
                       className={cn(
@@ -517,13 +582,13 @@ export function AS400ProgramRenderer({
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={spec?.columns.length || 6} className="h-32 text-center text-xs text-slate-500">
+                    <TableCell colSpan={effectiveColumns.length} className="h-32 text-center text-xs text-slate-500">
                       กำลังโหลดข้อมูลจาก Schema iszdta...
                     </TableCell>
                   </TableRow>
                 ) : filteredRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={spec?.columns.length || 6} className="h-32 text-center text-xs text-slate-500">
+                    <TableCell colSpan={effectiveColumns.length} className="h-32 text-center text-xs text-slate-500">
                       ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา
                     </TableCell>
                   </TableRow>
@@ -540,8 +605,9 @@ export function AS400ProgramRenderer({
                           isSelected && "bg-rose-50/80 hover:bg-rose-50"
                         )}
                       >
-                        {spec?.columns.map((col) => {
+                        {effectiveColumns.map((col) => {
                           const val = row[col.key]
+
 
                           if (col.format === "status") {
                             return (
