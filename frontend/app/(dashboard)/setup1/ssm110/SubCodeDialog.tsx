@@ -33,8 +33,8 @@ const DEFAULT_FORM: FormData = {
   sub_code: "",
   thai_name: "",
   eng_name: "",
-  value1: "",
-  value2: "",
+  value1: "0",
+  value2: "0.0000",
   account1: "",
   abbreviation: "",
   status: "A",
@@ -56,8 +56,8 @@ export function SubCodeDialog({
           sub_code: editTarget.sub_code?.trim() || "",
           thai_name: editTarget.thai_name?.trim() || "",
           eng_name: editTarget.eng_name?.trim() || "",
-          value1: editTarget.value1 && editTarget.value1 !== "0" ? editTarget.value1 : "",
-          value2: editTarget.value2 && editTarget.value2 !== "0" ? parseFloat(editTarget.value2).toFixed(4) : "",
+          value1: editTarget.value1 !== undefined && editTarget.value1 !== null && editTarget.value1 !== "" ? String(editTarget.value1) : "0",
+          value2: editTarget.value2 !== undefined && editTarget.value2 !== null && editTarget.value2 !== "" ? parseFloat(editTarget.value2).toFixed(4) : "0.0000",
           account1: editTarget.account1?.trim() || "",
           abbreviation: editTarget.abbreviation?.trim() || "",
           status: (editTarget.status as "A" | "I") || "A",
@@ -90,13 +90,21 @@ export function SubCodeDialog({
     }
   }
 
+  const handleBlurValue1 = () => {
+    if (!form.value1 || form.value1.trim() === "") {
+      setForm(f => ({ ...f, value1: "0" }))
+    }
+  }
+
   const handleBlurValue2 = () => {
     if (form.value2 && form.value2.trim() !== "") {
       const n = parseFloat(form.value2)
       if (!isNaN(n)) {
         setForm(f => ({ ...f, value2: n.toFixed(4) }))
+        return
       }
     }
+    setForm(f => ({ ...f, value2: "0.0000" }))
   }
 
   const setField = (field: keyof FormData) =>
@@ -199,6 +207,7 @@ export function SubCodeDialog({
                 id="subcode-va1cde"
                 value={form.value1}
                 onChange={setField("value1")}
+                onBlur={handleBlurValue1}
                 onFocus={(e) => e.target.select()}
                 className="font-mono h-8 text-xs text-right"
                 type="number"
