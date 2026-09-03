@@ -187,7 +187,7 @@ function InventoryContent() {
   }
 
   return (
-    <div className="flex flex-col h-full space-y-3">
+    <div className="flex flex-col h-full overflow-hidden space-y-2">
       {/* Header Banner */}
       <div className="flex items-center justify-between bg-card p-3 rounded-lg border border-border shadow-sm">
         <div className="flex items-center gap-3">

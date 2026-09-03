@@ -262,42 +262,135 @@ Variant: บันทึก/เพิ่ม = `default` | ออก/ยกเล
 
 ---
 
-### ตัวอย่าง Component มาตรฐาน
+---
+
+## 📐 กฎมาตรฐาน UI Layout ทุกหน้าจอโปรแกรม (Screen-Fit & Pinned Footer Action Bar Rule)
+
+> 🚨 **กฎเหล็กการแสดงผลหน้าจอโปรแกรม (Detail / Table / Subfile / Report) — ต้องเป็นมาตรฐานเดียวกันทุกโปรแกรมทั้งระบบ**
+> **ยึดหน้าจอ SSM111 เป็นต้นแบบอ้างอิงมาตรฐานสูงสุด (Gold Standard)**
+
+1. **Zero External Scroll (ความสูงพอดีหน้าจอ 100% เสมอ)**:
+   - ทุกหน้าจอโปรแกรมที่ทำงานอยู่ภายใน Dashboard Layout ต้องใช้คอนเทนเนอร์หลักเป็น:
+     `className="flex flex-col h-full bg-background overflow-hidden"`
+   - ห้ามใช้ `h-[calc(...)]` หรือ `space-y-4` แบบไม่กำหนด `h-full` ซึ่งทำให้คอนเทนต์ยืดเกินความสูงของหน้าจอเด็ดขาด
+   - หน้าจอต้องไม่มี Scrollbar ภายนอก (ห้ามเกิด Window/Body Scroll)
+
+2. **Pinned Action Bar & Pagination (แถบปุ่มล่างและเปลี่ยนหน้าต้องตรึงติดขอบล่างเสมอ)**:
+   - แถบปุ่ม Action Buttons / Function Keys (เช่น `เพิ่ม (F1)`, `แก้ไข (F5)`, `ลบ`, `พิมพ์เอกสาร (PDF)`, `ส่งออก Excel`, `ออก (F3)`) และตัวเปลี่ยนหน้า (Pagination) ต้องอยู่ล่างสุดเสมอ
+   - ต้องกำหนดคลาส `shrink-0 border-t bg-muted/5 mt-auto` ให้กับคอนเทนเนอร์ส่วนล่าง
+   - **ห้ามปล่อยให้ปุ่มด้านล่างหลุด/หล่นตกขอบจอเด็ดขาด** ผู้ใช้ต้องมองเห็นและคลิกปุ่มด้านล่างได้ทันทีโดยไม่ต้องเลื่อนหน้าจอ
+
+3. **Ctrl + / Ctrl - Zoom Resilience (ทนทานต่อการย่อ/ขยายหน้าจอ)**:
+   - ไม่ว่าผู้ใช้งานจะกด `Ctrl +` (ขยายการแสดงผล) หรือ `Ctrl -` (ย่อการแสดงผล) แถบปุ่มล่างต้องยังคงปรากฏและตรึงอยู่ที่ขอบล่างเสมอ
+   - ส่วนที่จะต้องยืดหดและรองรับแรงขยายคือ **ตารางข้อมูล (Table / Subfile)** ตรงกลางเท่านั้น
+
+4. **Internal Table Scroll (ตารางเลื่อน Scroll ภายในเท่านั้น)**:
+   - คอนเทนเนอร์ของตารางข้อมูลต้องใช้ `className="flex-1 min-h-0 overflow-auto"` เสมอ
+   - ส่วนหัวของตารางต้องมี `sticky top-0 bg-muted/90 backdrop-blur-sm z-10 border-b` เสมอ เพื่อให้หัวคอลัมน์ตรึงอยู่ด้านบนขณะเลื่อนดูแถวข้อมูล
+
+5. **Compact Header & Metrics (ส่วนหัวและแถบสรุปต้องกะทัดรัด)**:
+   - ส่วนหัวโปรแกรม (Header) ต้องใช้ `shrink-0` แสดงรหัสโปรแกรม, ชื่อภาษาไทย, ฟิลด์ค้นหา, และปุ่มรีเฟรช ในแถวเดียวที่กระชับ
+   - แถบสรุปตัวเลข (Metrics / Physical File) ต้องออกแบบเป็นแถบแนวนอนกะทัดรัด (`shrink-0 px-4 py-1.5`) ห้ามใช้การ์ดขนาดใหญ่ที่กินพื้นที่แนวตั้งเกินไป
+
+---
+
+### ตัวอย่าง Component มาตรฐาน (Standard Screen-Fit Template)
 ```tsx
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Search, RefreshCw, Plus, Pencil, Trash2, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
 
-// List page pattern (ตาม AS/400 Subfile)
-<Table>
-  <TableHeader className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
-    <TableRow>
-      {/* columns ตรงตาม DSPF SFL fields — เรียงลำดับตาม AS/400 */}
-      <TableHead className="font-semibold">ชื่อ Column ตาม AS/400</TableHead>
-    </TableRow>
-  </TableHeader>
-  <TableBody>
-    <TableRow className="cursor-pointer hover:bg-muted/40 transition-colors border-b">
-      <TableCell className="font-mono text-xs">ข้อมูล</TableCell>
-    </TableRow>
-  </TableBody>
-</Table>
+// โครงสร้างมาตรฐานแบบพอดีหน้าจอ 100% (เหมือน SSM111)
+export default function StandardProgramPage() {
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* 1. ส่วนหัวโปรแกรม — Compact Header (shrink-0) */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="font-mono text-xs font-bold text-foreground tracking-wide shrink-0">XXX110</span>
+            <div className="h-4 w-px bg-border shrink-0" />
+            <h1 className="text-xs font-semibold text-foreground truncate">ชื่อโปรแกรมภาษาไทย</h1>
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">(Program English Title)</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input placeholder="ค้นหาข้อมูล..." className="pl-8 h-7 text-xs w-48" />
+            </div>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={refresh}>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </div>
 
-// Footer buttons — ตาม AS/400 Function Keys (ทุก F-key ต้องเป็น <Button> ที่กดได้)
-<div className="flex items-center gap-2">
-  <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
-    <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
-  </Button>
-  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (selected) openEdit(selected) }} disabled={!selected}>
-    <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
-  </Button>
-  <Button variant="outline" size="sm" className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
-    <Trash2 className="mr-1 h-3 w-3" />ลบ
-  </Button>
-  <div className="flex-1" />
-  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-    ออก (F3)
-  </Button>
-</div>
+      {/* 2. แถบสรุปตัวเลข/สถิติแบบย่อ (shrink-0 ถ้ามี) */}
+      <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between text-xs shrink-0">
+        <span className="text-[11px] text-muted-foreground">ตาราง AS/400: iszdta.TABLE</span>
+        <span className="font-mono font-bold text-rose-600">ยอดรวม: 1,000,000.00 บาท</span>
+      </div>
+
+      {/* 3. ตารางข้อมูล Subfile — ยืดหดเต็มพื้นที่และ Scroll ภายใน (flex-1 min-h-0 overflow-auto) */}
+      <div className="flex-1 min-h-0 overflow-auto">
+        <Table className="min-w-full">
+          <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10 border-b">
+            <TableRow className="border-b hover:bg-transparent">
+              <TableHead className="w-8 font-semibold text-[11px] text-center"></TableHead>
+              <TableHead className="font-semibold text-[11px]">รหัส</TableHead>
+              <TableHead className="font-semibold text-[11px]">รายละเอียด</TableHead>
+              <TableHead className="text-right font-semibold text-[11px]">จำนวนเงิน</TableHead>
+              <TableHead className="text-center font-semibold text-[11px]">สถานะ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id} className="cursor-pointer hover:bg-muted/40 transition-colors border-b text-xs">
+                <TableCell className="text-center font-mono text-[11px] py-1 px-2 text-muted-foreground">▶</TableCell>
+                <TableCell className="font-mono text-xs py-1.5">{row.code}</TableCell>
+                <TableCell className="text-xs py-1.5">{row.name}</TableCell>
+                <TableCell className="font-mono text-right text-xs py-1.5 font-semibold text-rose-600">{fmtAmt(row.amount)}</TableCell>
+                <TableCell className="text-center py-1.5">
+                  <Badge variant="active" className="text-[9px] px-1 py-0 h-4">Active</Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* 4. แถบปุ่ม Function Keys และเปลี่ยนหน้า — ตรึงติดขอบล่างเสมอ (shrink-0 border-t bg-muted/5) */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* แถบตัวเปลี่ยนหน้า (Pagination) */}
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
+          <span className="text-[10px] text-muted-foreground">แสดง 15 จาก 1,000 รายการ</span>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="h-5 w-5"><ChevronLeft className="h-3 w-3" /></Button>
+            <span className="text-[10px] text-muted-foreground px-1 font-mono">1 / 67</span>
+            <Button variant="outline" size="icon" className="h-5 w-5"><ChevronRight className="h-3 w-3" /></Button>
+          </div>
+        </div>
+
+        {/* แถบปุ่มฟังก์ชัน (Function Keys) */}
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button size="sm" className="h-7 text-[11px]" onClick={openAdd}>
+            <Plus className="mr-1 h-3 w-3" />เพิ่ม (F1)
+          </Button>
+          <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={openEdit} disabled={!selected}>
+            <Pencil className="mr-1 h-3 w-3" />แก้ไข (F5)
+          </Button>
+          <Button variant="outline" size="sm" className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10" onClick={openDelete} disabled={!selected}>
+            <Trash2 className="mr-1 h-3 w-3" />ลบ
+          </Button>
+          <div className="flex-1" />
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+            <ArrowLeft className="mr-1 h-3 w-3" />ออก (F3)
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
 ```

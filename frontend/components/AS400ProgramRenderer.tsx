@@ -34,9 +34,11 @@ import {
   RefreshCw,
   ArrowLeft,
   Plus,
+  Pencil,
   Printer,
   FileSpreadsheet,
   Layers,
+  ChevronLeft,
   ChevronRight,
   Filter,
   CheckCircle2,
@@ -96,6 +98,8 @@ export function AS400ProgramRenderer({
   const [loading, setLoading] = useState(false)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(0)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 18
   
   // Report Filter Parameters
   const [paramFromDate, setParamFromDate] = useState("01/01/2026")
@@ -186,6 +190,12 @@ export function AS400ProgramRenderer({
     )
   }, [mockRows, searchQuery])
 
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE))
+  const paginatedRows = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredRows.slice(start, start + PAGE_SIZE)
+  }, [filteredRows, page])
+
   // Calculate totals for amount columns
   const totalAmount = useMemo(() => {
     const amountCol = effectiveColumns.find(c => c.format === "amount")
@@ -263,457 +273,447 @@ export function AS400ProgramRenderer({
   }, [router, systemFolder, isReport, dialogOpen, handleExportPDF])
 
   return (
-    <div className="p-4 sm:p-6 space-y-4 max-w-7xl mx-auto">
-      {/* Top Breadcrumb & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-            <Link href={`/${systemFolder}`} className="hover:text-rose-600 transition-colors">
-              {systemName}
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      {/* 1. Header — Compact Header (shrink-0) ตามมาตรฐาน SSM111 */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-4">
+          {/* Left: Breadcrumbs & Program Code & Title */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href={`/${systemFolder}`}
+              className="text-xs text-muted-foreground hover:text-rose-600 transition-colors shrink-0 flex items-center gap-1"
+            >
+              <span>{systemName}</span>
+              <ChevronRight className="h-3 w-3 text-slate-400" />
             </Link>
-            <ChevronRight className="h-3 w-3 text-slate-400" />
-            <span className="font-medium text-slate-800">{programCode}</span>
-          </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
+            <span className="font-mono text-xs font-bold text-foreground tracking-wide shrink-0">
+              {programCode}
+            </span>
+            <div className="h-4 w-px bg-border shrink-0" />
+            <h1 className="text-xs font-semibold text-foreground truncate" title={programTitle}>
               {programTitle}
             </h1>
-            <Badge variant="outline" className="font-mono text-[11px] bg-slate-100 text-slate-700 border-slate-300">
-              {programCode}
+            <Badge
+              variant="outline"
+              className="font-mono text-[10px] hidden md:inline-flex shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300"
+            >
+              {as400Table}
             </Badge>
             {isReport ? (
-              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px]">
-                รายงาน (PRTF)
+              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] shrink-0 h-4 px-1.5">
+                PRTF
               </Badge>
             ) : progType === "CLP" ? (
-              <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-[10px]">
-                ประมวลผล (CLP)
+              <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-[9px] shrink-0 h-4 px-1.5">
+                CLP
               </Badge>
             ) : progType === "INQUIRY" ? (
-              <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white text-[10px]">
-                สอบถามข้อมูล (INQUIRY)
+              <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white text-[9px] shrink-0 h-4 px-1.5">
+                INQUIRY
               </Badge>
             ) : (
-              <Badge className="bg-blue-600 hover:bg-blue-700 text-white text-[10px]">
-                โปรแกรมบันทึกข้อมูล (DSPF)
+              <Badge className="bg-blue-600 hover:bg-blue-700 text-white text-[9px] shrink-0 h-4 px-1.5">
+                DSPF
               </Badge>
             )}
           </div>
+
+          {/* Right: Quick search & Refresh */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="ค้นหาข้อมูลในตาราง..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setPage(1)
+                }}
+                className="pl-8 h-7 text-xs w-44 sm:w-56"
+              />
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => {
+                setLoading(true)
+                setTimeout(() => setLoading(false), 300)
+              }}
+              title="รีเฟรช (F5)"
+              disabled={loading}
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. แถบสรุปตัวเลขและพิมพ์เขียว AS/400 แบบย่อกระชับ (shrink-0) */}
+      <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between text-xs shrink-0 flex-wrap gap-2">
+        <div className="flex items-center gap-3 text-muted-foreground text-[11px]">
+          <span className="flex items-center gap-1">
+            <Database className="h-3 w-3 text-rose-500" />
+            ตาราง AS/400: <span className="font-mono font-semibold text-foreground">{as400Table}</span>
+          </span>
+          <span className="hidden sm:inline text-border">|</span>
+          <span className="hidden sm:flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            Active & Schema-Ready ({filteredRows.length} รายการ)
+          </span>
         </div>
 
-        {/* Dual Export (PDF & Excel) and Function Keys Header Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {!isReport && (
+        {totalAmount > 0 && (
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="text-muted-foreground">{isReport ? "ยอดรวมในรายงาน:" : "มูลค่ารวมทั้งสิ้น:"}</span>
+            <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-xs">
+              {fmtAmt(totalAmount)}
+            </span>
+            <span className="text-muted-foreground text-[10px]">บาท</span>
+          </div>
+        )}
+      </div>
+
+      {/* 3. เงื่อนไขรายงาน (ถ้าเป็นโปรแกรม PRTF / รายงาน) — shrink-0 */}
+      {isReport && (
+        <div className="px-4 py-1.5 bg-rose-50/40 dark:bg-rose-950/20 border-b border-rose-100 dark:border-rose-900/30 text-xs shrink-0">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="font-bold text-slate-800 dark:text-slate-200 text-[11px] flex items-center gap-1">
+                <Filter className="h-3.5 w-3.5 text-rose-600" />
+                เงื่อนไข:
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-muted-foreground font-medium">จากวันที่:</span>
+                <Input
+                  value={paramFromDate}
+                  onChange={(e) => setParamFromDate(e.target.value)}
+                  placeholder="01/01/2026"
+                  className="h-6 text-[11px] font-mono w-24 bg-card border-border"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-muted-foreground font-medium">ถึงวันที่:</span>
+                <Input
+                  value={paramToDate}
+                  onChange={(e) => setParamToDate(e.target.value)}
+                  placeholder="31/12/2026"
+                  className="h-6 text-[11px] font-mono w-24 bg-card border-border"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-muted-foreground font-medium">สาขา:</span>
+                <Input
+                  value={paramBranch}
+                  onChange={(e) => setParamBranch(e.target.value)}
+                  className="h-6 text-[11px] w-28 bg-card border-border"
+                />
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] text-muted-foreground font-medium">เรียง:</span>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant={paramSortBy === "1" ? "default" : "outline"}
+                  className="h-6 text-[10px] px-2 py-0"
+                  onClick={() => setParamSortBy("1")}
+                >
+                  ตามรหัส
+                </Button>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant={paramSortBy === "2" ? "default" : "outline"}
+                  className="h-6 text-[10px] px-2 py-0"
+                  onClick={() => setParamSortBy("2")}
+                >
+                  ตามวันที่
+                </Button>
+              </div>
+            </div>
             <Button
               size="sm"
-              className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5 shadow-sm"
+              type="button"
+              className="h-6 text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1 px-2.5"
+              onClick={() => {
+                setLoading(true)
+                setTimeout(() => setLoading(false), 250)
+              }}
+            >
+              <Search className="h-3 w-3" />
+              แสดงรายงาน (F5)
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* แบนเนอร์พิเศษสำหรับ APM120 (พิมพ์ซ้ำ/ยกเลิก) */}
+      {programCode.includes("120") && !isReport && (
+        <div className="px-4 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/40 text-xs shrink-0 flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-200 text-[11px]">
+            <Ban className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>โหมดพิมพ์ซ้ำและยกเลิกเอกสาร (Reprint / Cancel): เลือกรายการเพื่อดำเนินการ</span>
+          </div>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="destructive" className="h-6 text-[10px]" onClick={() => alert("ยกเลิกเอกสารเรียบร้อยแล้ว")}>
+              <Ban className="h-3 w-3 mr-1" /> ยกเลิกเอกสาร
+            </Button>
+            <Button size="sm" className="h-6 text-[10px] bg-slate-900 text-white" onClick={handleExportPDF}>
+              <Printer className="h-3 w-3 mr-1" /> พิมพ์ใหม่ (PDF)
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Subfile Table — flex-1 min-h-0 overflow-auto (Scroll ภายใน) */}
+      <div className="flex-1 min-h-0 overflow-auto">
+        <Table className="min-w-full">
+          <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10 border-b">
+            <TableRow className="border-b hover:bg-transparent">
+              <TableHead className="w-7 px-1 text-[10px] text-center"></TableHead>
+              {effectiveColumns.map((col) => (
+                <TableHead
+                  key={col.key}
+                  className={cn(
+                    "text-[11px] font-semibold py-1.5 px-2",
+                    col.align === "right" && "text-right",
+                    col.align === "center" && "text-center",
+                    col.width
+                  )}
+                >
+                  {col.label}
+                  {col.as400Field && (
+                    <span className="block text-[9px] font-mono text-muted-foreground font-normal">
+                      {col.as400Field}
+                    </span>
+                  )}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={effectiveColumns.length + 1} className="h-40 text-center">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-xs">กำลังโหลดข้อมูลจาก Schema iszdta...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : filteredRows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={effectiveColumns.length + 1} className="h-40 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา{searchQuery ? ` "${searchQuery}"` : ""}
+                </TableCell>
+              </TableRow>
+            ) : (
+              paginatedRows.map((row, idx) => {
+                const isSelected = selectedRowIndex === (page - 1) * PAGE_SIZE + idx
+
+                return (
+                  <TableRow
+                    key={row._id || idx}
+                    onClick={() => setSelectedRowIndex((page - 1) * PAGE_SIZE + idx)}
+                    onDoubleClick={() => {
+                      setSelectedRowIndex((page - 1) * PAGE_SIZE + idx)
+                      if (!isReport) setDialogOpen(true)
+                    }}
+                    className={cn(
+                      "cursor-pointer text-xs border-b transition-colors",
+                      isSelected
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                        : "hover:bg-muted/40"
+                    )}
+                  >
+                    {/* OPT indicator */}
+                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
+                      {isSelected ? "▶" : ""}
+                    </TableCell>
+
+                    {effectiveColumns.map((col) => {
+                      const val = row[col.key]
+
+                      if (col.format === "status") {
+                        return (
+                          <TableCell key={col.key} className="text-center py-1 px-1.5">
+                            <Badge
+                              variant={val === "A" ? (isSelected ? "outline" : "active") : "inactive"}
+                              className={cn(
+                                "text-[9px] px-1 py-0 h-4 font-mono",
+                                isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""
+                              )}
+                            >
+                              {val || "A"}
+                            </Badge>
+                          </TableCell>
+                        )
+                      }
+
+                      if (col.format === "badge") {
+                        return (
+                          <TableCell key={col.key} className="py-1 px-2">
+                            <Badge variant="outline" className={cn("text-[10px]", isSelected ? "text-primary-foreground border-primary-foreground/40" : "")}>
+                              {val || "—"}
+                            </Badge>
+                          </TableCell>
+                        )
+                      }
+
+                      if (col.format === "amount") {
+                        return (
+                          <TableCell
+                            key={col.key}
+                            className={cn(
+                              "font-mono text-right font-semibold py-1 px-2",
+                              isSelected ? "text-primary-foreground" : "text-rose-600 dark:text-rose-400"
+                            )}
+                          >
+                            {fmtAmt(val)}
+                          </TableCell>
+                        )
+                      }
+
+                      if (col.format === "number") {
+                        return (
+                          <TableCell key={col.key} className={cn("font-mono text-right py-1 px-2", isSelected ? "text-primary-foreground" : "")}>
+                            {Number(val || 0).toLocaleString()}
+                          </TableCell>
+                        )
+                      }
+
+                      if (col.format === "date") {
+                        return (
+                          <TableCell key={col.key} className={cn("font-mono py-1 px-2", isSelected ? "text-primary-foreground" : "text-muted-foreground")}>
+                            {val || "—"}
+                          </TableCell>
+                        )
+                      }
+
+                      return (
+                        <TableCell key={col.key} className={cn("py-1 px-2 truncate max-w-[220px]", isSelected ? "text-primary-foreground" : "")}>
+                          {val || "—"}
+                        </TableCell>
+                      )
+                    })}
+                  </TableRow>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* 5. Footer — Function Keys + Pagination (ตรึงติดขอบล่างเสมอ shrink-0) */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination Row */}
+        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
+          <span className="text-[10px] text-muted-foreground">
+            แสดง {paginatedRows.length} จาก {filteredRows.length.toLocaleString()} รายการ
+          </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-5 w-5"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+              >
+                <ChevronLeft className="h-3 w-3" />
+              </Button>
+              <span className="text-[10px] text-muted-foreground px-1 font-mono">
+                {page} / {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-5 w-5"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+              >
+                <ChevronRight className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Action Buttons Toolbar — ตาม AS/400 Function Keys (เหมือนรูปภาพที่ 1) */}
+        <div className="flex items-center gap-2 px-3 py-2 flex-wrap">
+          {!isReport && (
+            <Button
+              id={`${programCode.toLowerCase()}-add-btn`}
+              size="sm"
+              className="h-7 text-[11px]"
               onClick={() => setDialogOpen(true)}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3 w-3 mr-1" />
               เพิ่มรายการ (F1)
             </Button>
           )}
 
-          {/* Mandatory Dual Export (PDF & Excel) on ALL screens */}
+          {!isReport && (
+            <Button
+              id={`${programCode.toLowerCase()}-edit-btn`}
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px]"
+              disabled={selectedRowIndex === null}
+              onClick={() => setDialogOpen(true)}
+            >
+              <Pencil className="h-3 w-3 mr-1" />
+              แก้ไข/ดูรายละเอียด (F5)
+            </Button>
+          )}
+
+          {/* Dual Export (PDF & Excel) */}
           <Button
             variant={isReport ? "default" : "outline"}
             size="sm"
-            className={cn(
-              "h-8 text-xs gap-1.5 shadow-sm",
-              isReport ? "bg-slate-900 hover:bg-slate-800 text-white" : "border-slate-300 hover:bg-slate-100"
-            )}
+            className={cn("h-7 text-[11px]", isReport && "bg-slate-900 hover:bg-slate-800 text-white")}
             onClick={handleExportPDF}
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3 w-3 mr-1" />
             {isReport ? "พิมพ์ / บันทึก PDF (F1)" : "พิมพ์เอกสาร (PDF)"}
           </Button>
 
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs gap-1.5 text-emerald-700 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 shadow-sm"
+            className="h-7 text-[11px] text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100"
             onClick={handleExportExcel}
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <FileSpreadsheet className="h-3 w-3 mr-1 text-emerald-600" />
             ส่งออก Excel (.csv)
           </Button>
 
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs gap-1.5"
+            className="h-7 text-[11px]"
             onClick={() => {
               setLoading(true)
               setTimeout(() => setLoading(false), 300)
             }}
             disabled={loading}
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
             รีเฟรช (F5)
           </Button>
+
+          <div className="flex-1" />
 
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs gap-1.5"
+            className="h-7 text-xs"
             onClick={() => router.push(`/${systemFolder}`)}
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3 w-3 mr-1" />
             ออก (F3)
           </Button>
         </div>
-      </div>
-
-      {/* Report Parameter Card if this is a Report */}
-      {isReport && (
-        <Card className="p-4 bg-gradient-to-r from-slate-50 to-rose-50/40 border-rose-200/80 shadow-sm space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-rose-100 flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded bg-rose-100 flex items-center justify-center text-rose-600 font-bold text-xs">
-                <Filter className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  เงื่อนไขการค้นหาและพิมพ์รายงาน (Report Parameters)
-                </h3>
-                <p className="text-[11px] text-slate-600 font-medium">
-                  กำหนดช่วงวันที่ที่ต้องการค้นหา จากนั้นกดปุ่ม <span className="font-bold text-rose-600">"แสดงรายงาน (F5)"</span> เพื่อประมวลผลตารางข้อมูล
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200">
-                PRTF: {programCode}P
-              </span>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                ข้อมูลพร้อมแสดง (ปี 2026)
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-1 items-end">
-            <div>
-              <div className="flex items-center justify-between">
-                <Label className="text-[11px] font-bold text-slate-700">ตั้งแต่วันที่ (From Date)</Label>
-                <button
-                  type="button"
-                  onClick={() => { setParamFromDate("01/01/2026"); setParamToDate("31/12/2026"); }}
-                  className="text-[10px] text-rose-600 hover:underline font-semibold"
-                >
-                  ปี 2026
-                </button>
-              </div>
-              <Input
-                value={paramFromDate}
-                onChange={(e) => setParamFromDate(e.target.value)}
-                placeholder="01/01/2026"
-                className="h-8 text-xs font-mono bg-white mt-1 border-slate-300 font-bold text-slate-900 shadow-xs"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-bold text-slate-700">ถึงวันที่ (To Date)</Label>
-              <Input
-                value={paramToDate}
-                onChange={(e) => setParamToDate(e.target.value)}
-                placeholder="31/12/2026"
-                className="h-8 text-xs font-mono bg-white mt-1 border-slate-300 font-bold text-slate-900 shadow-xs"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-bold text-slate-700">รหัสสาขา (Branch)</Label>
-              <Input
-                value={paramBranch}
-                onChange={(e) => setParamBranch(e.target.value)}
-                className="h-8 text-xs bg-white mt-1 border-slate-300 font-semibold text-slate-900 shadow-xs"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-bold text-slate-700">การเรียงลำดับ (Sort By)</Label>
-              <div className="flex gap-1 mt-1">
-                <Button
-                  size="sm"
-                  type="button"
-                  variant={paramSortBy === "1" ? "default" : "outline"}
-                  className={cn("h-8 text-[11px] flex-1 font-bold", paramSortBy === "1" ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-300")}
-                  onClick={() => setParamSortBy("1")}
-                >
-                  1. ตามรหัส
-                </Button>
-                <Button
-                  size="sm"
-                  type="button"
-                  variant={paramSortBy === "2" ? "default" : "outline"}
-                  className={cn("h-8 text-[11px] flex-1 font-bold", paramSortBy === "2" ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-300")}
-                  onClick={() => setParamSortBy("2")}
-                >
-                  2. ตามวันที่
-                </Button>
-              </div>
-            </div>
-            <div>
-              <Button
-                size="sm"
-                type="button"
-                className="h-8 w-full text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center justify-center gap-1.5 transition-all"
-                onClick={() => {
-                  setLoading(true)
-                  setTimeout(() => setLoading(false), 250)
-                }}
-              >
-                <Search className="h-3.5 w-3.5" />
-                แสดงรายงาน (F5)
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
-
-
-      {/* Program-specific action banner for APM120 reprint/cancel */}
-      {programCode.includes("120") && !isReport && (
-        <Card className="p-3 bg-amber-50/70 border-amber-200">
-          <div className="flex items-center justify-between text-xs text-amber-900 flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Ban className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>
-                <strong>โหมดพิมพ์ซ้ำและยกเลิกเอกสาร (Reprint / Cancel):</strong> เลือกรายการจากตารางด้านล่างเพื่อดำเนินการ
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="destructive"
-                className="h-7 text-xs"
-                onClick={() => alert(`ยกเลิกเอกสารรายการที่เลือกเรียบร้อยแล้ว`)}
-              >
-                <Ban className="h-3 w-3 mr-1" />
-                ยกเลิกเอกสาร
-              </Button>
-              <Button
-                size="sm"
-                className="h-7 text-xs bg-slate-900 text-white"
-                onClick={handleExportPDF}
-              >
-                <Printer className="h-3 w-3 mr-1" />
-                พิมพ์ใหม่ (Reprint PDF)
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* AS/400 Blueprint Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card className="p-3 bg-slate-50/50 border-slate-200">
-          <p className="text-[11px] text-slate-500 font-medium">ตารางข้อมูล AS/400 Physical File</p>
-          <p className="text-xs font-mono font-bold text-slate-900 mt-1 flex items-center gap-1.5">
-            <Database className="h-3.5 w-3.5 text-rose-500" />
-            {as400Table}
-          </p>
-        </Card>
-        <Card className="p-3 bg-slate-50/50 border-slate-200">
-          <p className="text-[11px] text-slate-500 font-medium">
-            {isReport ? "ยอดรวมมูลค่าในรายงาน" : "มูลค่ารวมทั้งสิ้น"}
-          </p>
-          <p className="text-base font-mono font-bold text-rose-600 mt-0.5">
-            {fmtAmt(totalAmount)} บาท
-          </p>
-        </Card>
-        <Card className="p-3 bg-slate-50/50 border-slate-200">
-          <p className="text-[11px] text-slate-500 font-medium">สถานะโปรแกรม</p>
-          <p className="text-xs font-semibold text-emerald-700 mt-1 flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            Active & Schema-Ready ({filteredRows.length} รายการ)
-          </p>
-        </Card>
-      </div>
-
-      {/* Subfile Control / Data Table */}
-      <Card className="border-slate-200 shadow-sm">
-        <CardHeader className="py-3 px-4 border-b border-slate-100 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-              <Layers className="h-4 w-4 text-rose-500" />
-              {isReport ? `ข้อมูลรายงาน ${programCode}` : "ตารางข้อมูลรายการ (Subfile Control - SFLCTL)"}
-            </CardTitle>
-            <CardDescription className="text-xs text-slate-500">
-              คอลัมน์ตรงตาม Record Format ของ IBM AS/400 (เรียงตาม Subfile)
-            </CardDescription>
-          </div>
-
-          <div className="relative w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              placeholder="ค้นหาข้อมูลในตาราง..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 text-xs bg-white"
-            />
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
-            <Table>
-              <TableHeader className="sticky top-0 bg-slate-100 z-10">
-                <TableRow className="border-b border-slate-200">
-                  {effectiveColumns.map((col) => (
-                    <TableHead
-                      key={col.key}
-                      className={cn(
-                        "text-xs font-semibold text-slate-700 py-2.5",
-                        col.align === "right" && "text-right",
-                        col.align === "center" && "text-center",
-                        col.width
-                      )}
-                    >
-                      {col.label}
-                      {col.as400Field && (
-                        <span className="block text-[9px] font-mono text-slate-400 font-normal">
-                          {col.as400Field}
-                        </span>
-                      )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={effectiveColumns.length} className="h-32 text-center text-xs text-slate-500">
-                      กำลังโหลดข้อมูลจาก Schema iszdta...
-                    </TableCell>
-                  </TableRow>
-                ) : filteredRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={effectiveColumns.length} className="h-32 text-center text-xs text-slate-500">
-                      ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredRows.map((row, idx) => {
-                    const isSelected = selectedRowIndex === idx
-
-                    return (
-                      <TableRow
-                        key={row._id || idx}
-                        onClick={() => setSelectedRowIndex(idx)}
-                        className={cn(
-                          "cursor-pointer text-xs border-b border-slate-100 hover:bg-slate-50 transition-colors",
-                          isSelected && "bg-rose-50/80 hover:bg-rose-50"
-                        )}
-                      >
-                        {effectiveColumns.map((col) => {
-                          const val = row[col.key]
-
-
-                          if (col.format === "status") {
-                            return (
-                              <TableCell key={col.key} className="text-center py-2">
-                                <Badge
-                                  variant={val === "A" ? "default" : "secondary"}
-                                  className={cn(
-                                    "text-[10px] font-mono",
-                                    val === "A"
-                                      ? "bg-emerald-600 hover:bg-emerald-600"
-                                      : val === "C"
-                                      ? "bg-rose-600 text-white"
-                                      : "bg-slate-300 text-slate-700"
-                                  )}
-                                >
-                                  {val || "A"}
-                                </Badge>
-                              </TableCell>
-                            )
-                          }
-
-                          if (col.format === "badge") {
-                            return (
-                              <TableCell key={col.key} className="py-2">
-                                <Badge variant="outline" className="text-[10px] text-slate-700 border-slate-300">
-                                  {val || "—"}
-                                </Badge>
-                              </TableCell>
-                            )
-                          }
-
-                          if (col.format === "amount") {
-                            return (
-                              <TableCell key={col.key} className="font-mono text-right text-rose-700 font-semibold py-2">
-                                {fmtAmt(val)}
-                              </TableCell>
-                            )
-                          }
-
-                          if (col.format === "number") {
-                            return (
-                              <TableCell key={col.key} className="font-mono text-right text-slate-800 py-2">
-                                {Number(val || 0).toLocaleString()}
-                              </TableCell>
-                            )
-                          }
-
-                          if (col.format === "date") {
-                            return (
-                              <TableCell key={col.key} className="font-mono text-slate-600 py-2">
-                                {val || "—"}
-                              </TableCell>
-                            )
-                          }
-
-                          return (
-                            <TableCell key={col.key} className="text-slate-800 py-2 truncate max-w-[200px]">
-                              {val || "—"}
-                            </TableCell>
-                          )
-                        })}
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Footer Function Keys Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
-        {!isReport && (
-          <>
-            <Button
-              size="sm"
-              className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
-              onClick={() => setDialogOpen(true)}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              เพิ่มรายการ (F1)
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs gap-1.5"
-              disabled={selectedRowIndex === null}
-              onClick={() => setDialogOpen(true)}
-            >
-              แก้ไข/ดูรายละเอียด (F5)
-            </Button>
-          </>
-        )}
-
-        <div className="flex-1" />
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 text-xs gap-1.5"
-          onClick={() => router.push(`/${systemFolder}`)}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          กลับเมนูหลัก (F12)
-        </Button>
       </div>
 
       {/* Record Editor Dialog (ตาม DSPF Format) */}

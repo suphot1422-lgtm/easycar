@@ -115,7 +115,7 @@ function CodesPageContent() {
   // หน้าจอรหัสย่อย (RTN003)
   if (viewMode === "sub" && selectedCode) {
     return (
-      <div className="h-[calc(100vh-52px-48px)]">
+      <div className="h-full flex flex-col overflow-hidden">
         <SubCodesPanel
           mainCode={selectedCode}
           onRefreshParent={loadMainCodes}
@@ -135,7 +135,7 @@ function CodesPageContent() {
 
   // หน้าจอหลัก (RTN001) — รายการรหัสหลัก (SCRDA01 Subfile)
   return (
-    <div className="h-[calc(100vh-52px-48px)] flex flex-col gap-0">
+    <div className="h-full flex flex-col overflow-hidden bg-background">
       {/* Header bar — ตาม AS/400 screen header */}
       <div className="flex items-center justify-between px-3 py-2 border-b bg-card shrink-0">
         <div className="flex items-center gap-3">
