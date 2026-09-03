@@ -275,17 +275,17 @@ export function Sidebar() {
                           {/* Category Title Header */}
                           <button
                             onClick={() => toggleCategory(cat.id)}
-                            className="w-full flex items-center justify-between px-2 py-1 text-[11px] font-medium text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800/30 transition-colors text-left"
+                            className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-100/80 transition-colors text-left"
                           >
                             <span className="flex items-center gap-1.5 truncate">
-                              <Folder className="h-3 w-3 text-slate-500 shrink-0" />
+                              <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                               <span className="truncate">{cat.name}</span>
                             </span>
-                            <span className="flex items-center gap-1 text-[9px] text-slate-500">
+                            <span className="flex items-center gap-1 text-[10px] text-slate-600 font-medium">
                               <span>({cat.items.length})</span>
                               <ChevronDown
                                 className={cn(
-                                  "h-3 w-3 text-slate-500 transition-transform duration-150",
+                                  "h-3 w-3 text-slate-600 transition-transform duration-150",
                                   !isCatOpen && "-rotate-90"
                                 )}
                               />
@@ -294,7 +294,7 @@ export function Sidebar() {
 
                           {/* Category Items */}
                           {isCatOpen && (
-                            <div className="pl-2 space-y-0.5 border-l border-slate-800/80 ml-1.5">
+                            <div className="pl-2 space-y-1 border-l-2 border-slate-200 ml-1.5 my-1">
                               {cat.items.map((item) => {
                                 const active = isItemActive(item.href)
 
@@ -304,34 +304,21 @@ export function Sidebar() {
                                     href={item.href}
                                     title={item.fullLabel}
                                     className={cn(
-                                      "group flex items-center justify-between px-2 py-1 rounded text-[11px] transition-all",
+                                      "group flex items-center px-2.5 py-1.5 rounded-md text-[13px] font-bold leading-snug transition-all",
                                       active
-                                        ? "bg-rose-600 text-white font-medium shadow-sm shadow-rose-600/30"
-                                        : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
+                                        ? "bg-rose-600 text-white font-bold shadow-sm shadow-rose-600/30"
+                                        : "text-slate-900 font-bold hover:text-rose-600 hover:bg-slate-100"
                                     )}
                                   >
-                                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
                                       <FileText
                                         className={cn(
-                                          "h-3 w-3 shrink-0",
-                                          active ? "text-white" : "text-slate-500 group-hover:text-slate-300"
+                                          "h-3.5 w-3.5 shrink-0",
+                                          active ? "text-white" : "text-slate-600 group-hover:text-rose-600"
                                         )}
                                       />
                                       <span className="truncate">{item.label}</span>
                                     </div>
-
-                                    {item.code && (
-                                      <span
-                                        className={cn(
-                                          "text-[9px] font-mono px-1 py-0.2 rounded shrink-0 ml-1.5 border transition-colors",
-                                          active
-                                            ? "bg-rose-700/80 text-white border-rose-500"
-                                            : "bg-slate-950 text-slate-400 border-slate-800 group-hover:border-slate-700 group-hover:text-slate-300"
-                                        )}
-                                      >
-                                        {item.code}
-                                      </span>
-                                    )}
                                   </Link>
                                 )
                               })}
