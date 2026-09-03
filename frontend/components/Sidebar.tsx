@@ -265,6 +265,10 @@ export function Sidebar() {
                             <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
                               {cat.items.map((item) => {
                                 const active = isItemActive(item.href)
+                                const isReportCategory = cat.name.includes("รายงาน")
+                                const displayLabel = (isReportCategory && item.label.startsWith("รายงาน") && item.label.length > 6)
+                                  ? item.label.replace(/^รายงาน\s*/, "")
+                                  : item.label
 
                                 return (
                                   <Link
@@ -285,7 +289,7 @@ export function Sidebar() {
                                           active ? "text-white" : "text-slate-600 group-hover:text-rose-600"
                                         )}
                                       />
-                                      <span className="truncate">{item.label}</span>
+                                      <span className="truncate">{displayLabel}</span>
                                     </div>
                                   </Link>
                                 )
