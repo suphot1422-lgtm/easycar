@@ -53,11 +53,30 @@ function fmtAccountCode(val: string | null | undefined): string {
   if (!val || val.trim() === "" || val === "0") return ""
   const str = val.split(".")[0].replace(/[^0-9]/g, "")
   if (!str || parseInt(str, 10) === 0) return ""
-  const padded = str.padStart(6, "0")
+  const padded = str.length < 6 ? str.padStart(6, "0") : str
   const p1 = padded.slice(0, 1)
   const p2 = padded.slice(1, 2)
   const p3 = padded.slice(2, 4)
-  const p4 = padded.slice(4, 6)
+  const p4 = padded.slice(4)
+  return `${p1}-${p2}-${p3}-${p4}`
+}
+
+function fmtAccountCodeValue2(val: string | null | undefined): string {
+  if (!val || val.trim() === "" || val === "0" || val === "0.0") return ""
+  let digits = ""
+  if (val.includes(".")) {
+    const [intPart, decPart = ""] = val.split(".")
+    const decPadded = decPart.padEnd(4, "0").slice(0, 4)
+    digits = (intPart.replace(/[^0-9]/g, "") + decPadded).replace(/^0+/, "")
+  } else {
+    digits = val.replace(/[^0-9]/g, "").replace(/^0+/, "")
+  }
+  if (!digits || parseInt(digits, 10) === 0) return ""
+  const padded = digits.length < 6 ? digits.padStart(6, "0") : digits
+  const p1 = padded.slice(0, 1)
+  const p2 = padded.slice(1, 2)
+  const p3 = padded.slice(2, 4)
+  const p4 = padded.slice(4)
   return `${p1}-${p2}-${p3}-${p4}`
 }
 
@@ -249,7 +268,9 @@ export function SubCodesPanel({
                   ? "รหัสบัญชี"
                   : "ไม่มีทศนิยม"}
               </TableHead>
-              <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">ทศนิยม 4 ตำแหน่ง</TableHead>
+              <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">
+                {ACCOUNT_CODE_MAINS.has(mainCode.main_code) ? "รหัสบัญชี" : "ทศนิยม 4 ตำแหน่ง"}
+              </TableHead>
               <TableHead className="w-24 font-semibold text-[11px]">รหัสบัญชี</TableHead>
               <TableHead className="w-16 font-semibold text-[11px]">อักษรย่อ</TableHead>
               <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
@@ -311,9 +332,11 @@ export function SubCodesPanel({
                         ? fmtAccountCode(item.value1)
                         : fmtValue1(item.value1)}
                     </TableCell>
-                    {/* VA2CDE — ทศนิยม 3 ตำแหน่ง */}
+                    {/* VA2CDE — ทศนิยม 4 ตำแหน่ง / รหัสบัญชี */}
                     <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
-                      {fmtValue2(item.value2)}
+                      {ACCOUNT_CODE_MAINS.has(mainCode.main_code)
+                        ? fmtAccountCodeValue2(item.value2)
+                        : fmtValue2(item.value2)}
                     </TableCell>
                     {/* account1 — รหัสบัญชี */}
                     <TableCell className={cn("font-mono text-xs py-1.5", isSelected ? "text-primary-foreground/80" : "text-muted-foreground")}>
