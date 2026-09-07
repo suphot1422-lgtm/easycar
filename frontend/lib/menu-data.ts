@@ -46,56 +46,56 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "กำหนดข้อมูลรหัสพื้นฐานระบบ",
             "fullLabel": "กำหนดข้อมูลรหัสพื้นฐานระบบ (SSM110C)",
             "code": "SSM110C",
-            "href": "/setup1/ssm110c"
+            "href": "/setup1/ssm110"
           },
           {
             "id": "setup-cat-1-item-2",
             "label": "กำหนดเลขที่เริ่มต้นของเอกสาร",
             "fullLabel": "กำหนดเลขที่เริ่มต้นของเอกสาร (SSM111C)",
             "code": "SSM111C",
-            "href": "/setup1/ssm111c"
+            "href": "/setup1/ssm111"
           },
           {
             "id": "setup-cat-1-item-3",
             "label": "กำหนดรหัสและชื่อของลูกหนี้",
             "fullLabel": "กำหนดรหัสและชื่อของลูกหนี้ (SSM120C)",
             "code": "SSM120C",
-            "href": "/setup1/ssm120c"
+            "href": "/setup1/ssm120?tab=customer"
           },
           {
             "id": "setup-cat-1-item-4",
             "label": "กำหนดรหัสและชื่อของเจ้าหนี้",
             "fullLabel": "กำหนดรหัสและชื่อของเจ้าหนี้ (SSM120C)",
             "code": "SSM120C",
-            "href": "/setup1/ssm120c"
+            "href": "/setup1/ssm120?tab=vendor"
           },
           {
             "id": "setup-cat-1-item-5",
             "label": "กำหนดรหัสและชื่อของสินค้า",
             "fullLabel": "กำหนดรหัสและชื่อของสินค้า (SSM130C)",
             "code": "SSM130C",
-            "href": "/setup1/ssm130c"
+            "href": "/setup1/ssm130"
           },
           {
             "id": "setup-cat-1-item-6",
             "label": "กำหนดเป้าหมายของยอดขาย",
             "fullLabel": "กำหนดเป้าหมายของยอดขาย (SSM160C)",
             "code": "SSM160C",
-            "href": "/setup1/ssm160c"
+            "href": "/setup1/ssm160"
           },
           {
             "id": "setup-cat-1-item-7",
             "label": "กำหนดจำนวนของสินค้าคงเหลือต้นงวด",
             "fullLabel": "กำหนดจำนวนของสินค้าคงเหลือต้นงวด (SSM170C)",
             "code": "SSM170C",
-            "href": "/setup1/ssm170c"
+            "href": "/setup1/ssm170"
           },
           {
             "id": "setup-cat-1-item-8",
             "label": "กำหนดรหัสและชื่อของชนิดงาน",
             "fullLabel": "กำหนดรหัสและชื่อของชนิดงาน (SSM180C)",
             "code": "SSM180C",
-            "href": "/setup1/ssm180c"
+            "href": "/setup1/ssm180"
           },
           {
             "id": "setup-cat-1-item-9",
@@ -136,14 +136,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ข้อมูลรหัสพื้นฐานของระบบ",
             "fullLabel": "รายงานข้อมูลรหัสพื้นฐานของระบบ (SSR110C)",
             "code": "SSR110C",
-            "href": "/setup1/ssr110c"
+            "href": "/setup1/reports?r=ssr110"
           },
           {
             "id": "setup-cat-2-item-2",
             "label": "รหัสและชื่อของลูกหนี้",
             "fullLabel": "รายงานรหัสและชื่อของลูกหนี้ (SSR120)",
             "code": "SSR120",
-            "href": "/setup1/ssr120",
+            "href": "/setup1/reports?r=ssr120",
             "subitems": [
               "- เรียงตามรหัสลูกหนี้",
               "- เรียงตามรหัสลูกหนี้และแผนก"
@@ -154,7 +154,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "รหัสและชื่อของเจ้าหนี้",
             "fullLabel": "รายงานรหัสและชื่อของเจ้าหนี้ (SSR140)",
             "code": "SSR140",
-            "href": "/setup1/ssr140",
+            "href": "/setup1/reports?r=ssr140",
             "subitems": [
               "- เรียงตามรหัสเจ้าหนี้",
               "- เรียงตามรหัสเจ้าหนี้และแผนก",
@@ -166,14 +166,14 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "รหัสและชื่อของสินค้า",
             "fullLabel": "รายงานรหัสและชื่อของสินค้า (SSR130)",
             "code": "SSR130",
-            "href": "/setup1/ssr130"
+            "href": "/setup1/reports?r=ssr130"
           },
           {
             "id": "setup-cat-2-item-5",
             "label": "เป้าหมายของยอดขาย",
             "fullLabel": "รายงานเป้าหมายของยอดขาย (SSR160)",
             "code": "SSR160",
-            "href": "/setup1/ssr160",
+            "href": "/setup1/reports?r=ssr160",
             "subitems": [
               "- เรียงตามรหัสสินค้า",
               "- เรียงตามรหัสลูกค้าและรหัสสินค้า"
@@ -184,7 +184,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",
             "fullLabel": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ICR310C)",
             "code": "ICR310C",
-            "href": "/setup1/icr310c",
+            "href": "/setup1/reports?r=ir310",
             "subitems": [
               "- สินค้าประเภททั่วไป",
               "- สินค้าประเภทรัพย์สิน"
@@ -195,28 +195,28 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "สินค้าคงเหลือต้นงวด",
             "fullLabel": "รายงานสินค้าคงเหลือต้นงวด (ICR210C)",
             "code": "ICR210C",
-            "href": "/setup1/icr210c"
+            "href": "/setup1/reports?r=ir210"
           },
           {
             "id": "setup-cat-2-item-8",
             "label": "รหัสและชื่อของชนิดงาน",
             "fullLabel": "รายงานรหัสและชื่อของชนิดงาน (SSR180)",
             "code": "SSR180",
-            "href": "/setup1/ssr180"
+            "href": "/setup1/reports?r=ssr180"
           },
           {
             "id": "setup-cat-2-item-9",
             "label": "ความเคลื่อนไหวระบบลูกหนี้",
             "fullLabel": "รายงานความเคลื่อนไหวระบบลูกหนี้ (SSR210)",
             "code": "SSR210",
-            "href": "/setup1/ssr210"
+            "href": "/setup1/reports?r=ssr210"
           },
           {
             "id": "setup-cat-2-item-10",
             "label": "ความเคลื่อนไหวระบบเจ้าหนี้",
             "fullLabel": "รายงานความเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
             "code": "SSR230",
-            "href": "/setup1/ssr230"
+            "href": "/setup1/reports?r=ssr230"
           }
         ]
       }
@@ -770,7 +770,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง",
             "fullLabel": "ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (ICM110C)",
             "code": "ICM110C",
-            "href": "/inventory/icm110c"
+            "href": "/inventory/icm110"
           },
           {
             "id": "inventory-cat-1-item-8",
@@ -1687,7 +1687,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "บันทึกข้อมูลรหัสหลักของระบบ",
             "fullLabel": "บันทึกข้อมูลรหัสหลักของระบบ (GLM110C)",
             "code": "GLM110C",
-            "href": "/gl/glm110c"
+            "href": "/gl/glm110"
           },
           {
             "id": "gl-cat-1-item-2",
