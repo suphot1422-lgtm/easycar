@@ -45,19 +45,36 @@ export function formatDate(date: string | Date | null | undefined): string {
 /**
  * AS/400 EBCDIC Collation Sorting Helper
  * In AS/400 (EBCDIC encoding), Letters (A-Z) ALWAYS sort before Numbers (0-9).
+ * Collation order: Symbols < Uppercase Letters (A-Z) < Digits (0-9).
  */
+function getEbcdicWeight(ch: string): number {
+  const code = ch.charCodeAt(0)
+  if (code >= 65 && code <= 90) return code // A-Z: 65-90
+  if (code >= 97 && code <= 122) return code - 32 // a-z -> A-Z
+  if (code >= 48 && code <= 57) return 1000 + code // 0-9: 1048-1057 (strictly after letters)
+  if (code > 127) return 2000 + code // Unicode / Thai characters
+  return code // punctuation / symbols < 65
+}
+
 export function as400SortKey(str: string | null | undefined): string {
   if (!str) return ""
   const s = str.trim().toUpperCase()
-  // Translate digits '0'-'9' to ASCII characters after 'Z' (ASCII 65-90)
-  // using chars 'u' to '~' (ASCII 117-126) so numbers sort strictly after uppercase letters
-  const map: Record<string, string> = {
-    "0": "u", "1": "v", "2": "w", "3": "x", "4": "y",
-    "5": "z", "6": "{", "7": "|", "8": "}", "9": "~",
+  let key = ""
+  for (let i = 0; i < s.length; i++) {
+    key += getEbcdicWeight(s[i]).toString(16).padStart(4, "0")
   }
-  return s.replace(/[0-9]/g, (c) => map[c] || c)
+  return key
 }
 
 export function as400SortCompare(a: string | null | undefined, b: string | null | undefined): number {
-  return as400SortKey(a).localeCompare(as400SortKey(b))
+  const sa = (a ?? "").toString().trim().toUpperCase()
+  const sb = (b ?? "").toString().trim().toUpperCase()
+  const minLen = Math.min(sa.length, sb.length)
+  for (let i = 0; i < minLen; i++) {
+    const wa = getEbcdicWeight(sa[i])
+    const wb = getEbcdicWeight(sb[i])
+    if (wa !== wb) return wa - wb
+  }
+  return sa.length - sb.length
 }
+
