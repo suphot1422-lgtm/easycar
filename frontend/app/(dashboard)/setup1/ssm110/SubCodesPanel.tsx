@@ -46,6 +46,21 @@ function fmtDaDate(val: string | null | undefined): string {
   return `${dd}/${mm}/${yy}`
 }
 
+// Format Account codes (AV, BK, CA, ET, EV, TR) as x-x-xx-xx
+const ACCOUNT_CODE_MAINS = new Set(["AV", "BK", "CA", "ET", "EV", "TR"])
+
+function fmtAccountCode(val: string | null | undefined): string {
+  if (!val || val.trim() === "" || val === "0") return ""
+  const str = val.split(".")[0].replace(/[^0-9]/g, "")
+  if (!str || parseInt(str, 10) === 0) return ""
+  const padded = str.padStart(6, "0")
+  const p1 = padded.slice(0, 1)
+  const p2 = padded.slice(1, 2)
+  const p3 = padded.slice(2, 4)
+  const p4 = padded.slice(4, 6)
+  return `${p1}-${p2}-${p3}-${p4}`
+}
+
 function fmtValue2(val: string | null | undefined): string {
   if (!val || val.trim() === "" || val === "0") return ""
   const n = parseFloat(val)
@@ -228,7 +243,11 @@ export function SubCodesPanel({
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาไทย</TableHead>
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาอังกฤษ</TableHead>
               <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">
-                {mainCode.main_code === "DA" ? "วันที่ (วว/ดด/ปป)" : "ไม่มีทศนิยม"}
+                {mainCode.main_code === "DA"
+                  ? "วันที่ (วว/ดด/ปป)"
+                  : ACCOUNT_CODE_MAINS.has(mainCode.main_code)
+                  ? "รหัสบัญชี"
+                  : "ไม่มีทศนิยม"}
               </TableHead>
               <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">ทศนิยม 4 ตำแหน่ง</TableHead>
               <TableHead className="w-24 font-semibold text-[11px]">รหัสบัญชี</TableHead>
@@ -286,7 +305,11 @@ export function SubCodesPanel({
                     </TableCell>
                     {/* VA1CDE — ไม่มีทศนิยม */}
                     <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
-                      {mainCode.main_code === "DA" ? fmtDaDate(item.value1) : fmtValue1(item.value1)}
+                      {mainCode.main_code === "DA"
+                        ? fmtDaDate(item.value1)
+                        : ACCOUNT_CODE_MAINS.has(mainCode.main_code)
+                        ? fmtAccountCode(item.value1)
+                        : fmtValue1(item.value1)}
                     </TableCell>
                     {/* VA2CDE — ทศนิยม 3 ตำแหน่ง */}
                     <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
