@@ -14,7 +14,7 @@ interface MainCodeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editTarget: MainCodeCategory | null
-  onSuccess: () => void
+  onSuccess: (savedCode?: string) => void
 }
 
 type FormData = {
@@ -69,7 +69,7 @@ export function MainCodeDialog({
       } else {
         await createMainCode(form)
       }
-      onSuccess()
+      onSuccess(form.main_code)
     } catch (e: any) {
       setError(e.message || "เกิดข้อผิดพลาด")
     } finally {

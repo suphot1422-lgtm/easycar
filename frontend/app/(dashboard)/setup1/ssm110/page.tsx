@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
 import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useSearchParams } from "next/navigation"
@@ -27,7 +27,6 @@ function CodesPageContent() {
   const searchParams = useSearchParams()
   const codeParam = searchParams.get("code")
   const [mainCodes, setMainCodes] = useState<MainCodeCategory[]>([])
-  const [filtered, setFiltered] = useState<MainCodeCategory[]>([])
   const [search, setSearch] = useState("")
   const [selectedCode, setSelectedCode] = useState<MainCodeCategory | null>(null)
   const [loading, setLoading] = useState(true)
@@ -41,18 +40,25 @@ function CodesPageContent() {
   const [mainEditTarget, setMainEditTarget] = useState<MainCodeCategory | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const loadMainCodes = useCallback(async () => {
+  const loadMainCodes = useCallback(async (targetCode?: string, isNewAdd?: boolean) => {
     setLoading(true)
     setError(null)
     try {
       const data = await getMainCodes()
       const sorted = [...data.items].sort((a, b) => as400SortCompare(a.main_code, b.main_code))
       setMainCodes(sorted)
-      setFiltered(sorted)
       setSelectedCode(prev => {
-        if (!prev) return null
-        return sorted.find(c => c.main_code === prev.main_code) || null
+        const codeToFind = targetCode || prev?.main_code
+        if (!codeToFind) return null
+        return sorted.find(c => c.main_code === codeToFind) || null
       })
+      // เฉพาะกรณีเพิ่มรหัสหลักใหม่ ให้กระโดดไปยังหน้าที่รหัสนั้นอยู่
+      if (isNewAdd && targetCode) {
+        const idx = sorted.findIndex(c => c.main_code === targetCode)
+        if (idx !== -1) {
+          setPage(Math.floor(idx / PAGE_SIZE) + 1)
+        }
+      }
     } catch (e: any) {
       setError(e.message || "ไม่สามารถโหลดข้อมูลได้")
     } finally {
@@ -72,21 +78,24 @@ function CodesPageContent() {
     }
   }, [codeParam, mainCodes])
 
-  useEffect(() => {
-    if (!search.trim()) {
-      setFiltered(mainCodes)
-    } else {
-      const q = search.toLowerCase()
-      setFiltered(
-        mainCodes.filter(c =>
-          c.main_code.toLowerCase().includes(q) ||
-          (c.thai_name || "").toLowerCase().includes(q) ||
-          (c.eng_name || "").toLowerCase().includes(q)
-        )
-      )
-    }
-    setPage(1)
+  const filtered = useMemo(() => {
+    if (!search.trim()) return mainCodes
+    const q = search.toLowerCase()
+    return mainCodes.filter(c =>
+      c.main_code.toLowerCase().includes(q) ||
+      (c.thai_name || "").toLowerCase().includes(q) ||
+      (c.eng_name || "").toLowerCase().includes(q)
+    )
   }, [search, mainCodes])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+
+  // ปรับหน้าไม่ให้เกินจำนวนหน้าทั้งหมดหากรายการลดลง
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages)
+    }
+  }, [page, totalPages])
 
   // F2 — เพิ่ม/แก้ไข รหัสหลัก (SCRN02)
   const handleAddOrEditMainCode = (editMode: boolean) => {
@@ -110,7 +119,6 @@ function CodesPageContent() {
     }
   }
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
   const paginatedCodes = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   // หน้าจอรหัสย่อย (RTN003)
@@ -119,7 +127,7 @@ function CodesPageContent() {
       <div className="h-full flex flex-col overflow-hidden">
         <SubCodesPanel
           mainCode={selectedCode}
-          onRefreshParent={loadMainCodes}
+          onRefreshParent={() => loadMainCodes()}
           onEditMainCode={() => handleAddOrEditMainCode(true)}
           onDeleteMainCode={handleDeleteMainCode}
           onBack={() => setViewMode("main")}
@@ -155,14 +163,17 @@ function CodesPageContent() {
               placeholder="รหัสหลัก / ชื่อ..."
               className="pl-8 h-7 text-xs"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
             />
           </div>
           <Button
             variant="ghost"
             size="sm"
             className="h-7 w-7 p-0"
-            onClick={loadMainCodes}
+            onClick={() => loadMainCodes()}
             title="รีเฟรช"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
@@ -180,7 +191,7 @@ function CodesPageContent() {
         ) : error ? (
           <div className="flex flex-col items-center justify-center h-48 gap-2">
             <p className="text-xs text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={loadMainCodes}>ลองใหม่</Button>
+            <Button variant="outline" size="sm" onClick={() => loadMainCodes()}>ลองใหม่</Button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
@@ -335,7 +346,11 @@ function CodesPageContent() {
         open={mainDialogOpen}
         onOpenChange={setMainDialogOpen}
         editTarget={mainEditTarget}
-        onSuccess={() => { setMainDialogOpen(false); loadMainCodes() }}
+        onSuccess={(savedCode) => {
+          const wasEdit = !!mainEditTarget
+          setMainDialogOpen(false)
+          loadMainCodes(savedCode, !wasEdit)
+        }}
       />
     </div>
   )
