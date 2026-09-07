@@ -43,38 +43,64 @@ export function formatDate(date: string | Date | null | undefined): string {
 }
 
 /**
- * AS/400 EBCDIC Collation Sorting Helper
- * In AS/400 (EBCDIC encoding), Letters (A-Z) ALWAYS sort before Numbers (0-9).
- * Collation order: Symbols < Uppercase Letters (A-Z) < Digits (0-9).
+ * AS/400 EBCDIC Natural Collation Sorting Helper
+ * 1. In AS/400 (EBCDIC encoding), Letters (A-Z) ALWAYS sort before Numbers (0-9).
+ * 2. Numbers are compared naturally by numeric value (e.g. 3, 7, 8, 9 < 10, 11, 12).
  */
-function getEbcdicWeight(ch: string): number {
-  const code = ch.charCodeAt(0)
-  if (code >= 65 && code <= 90) return code // A-Z: 65-90
-  if (code >= 97 && code <= 122) return code - 32 // a-z -> A-Z
-  if (code >= 48 && code <= 57) return 1000 + code // 0-9: 1048-1057 (strictly after letters)
-  if (code > 127) return 2000 + code // Unicode / Thai characters
-  return code // punctuation / symbols < 65
+export function as400SortCompare(a: string | null | undefined, b: string | null | undefined): number {
+  const sa = (a ?? "").toString().trim().toUpperCase()
+  const sb = (b ?? "").toString().trim().toUpperCase()
+  if (sa === sb) return 0
+  if (!sa) return -1
+  if (!sb) return 1
+
+  const re = /(\d+|\D+)/g
+  const chunksA = sa.match(re) || []
+  const chunksB = sb.match(re) || []
+  const minLen = Math.min(chunksA.length, chunksB.length)
+
+  for (let i = 0; i < minLen; i++) {
+    const ca = chunksA[i]
+    const cb = chunksB[i]
+    if (ca === cb) continue
+
+    const isNumA = /^\d+$/.test(ca)
+    const isNumB = /^\d+$/.test(cb)
+
+    // Rule 1: Letters / non-digits come BEFORE digits (AS/400 EBCDIC standard)
+    if (!isNumA && isNumB) return -1
+    if (isNumA && !isNumB) return 1
+
+    // Rule 2: If both are digits, compare numerically (3 < 10, 7 < 10, etc.)
+    if (isNumA && isNumB) {
+      const na = BigInt(ca)
+      const nb = BigInt(cb)
+      if (na !== nb) return na < nb ? -1 : 1
+      if (ca.length !== cb.length) return ca.length - cb.length
+    }
+
+    // Rule 3: If both are non-digits, compare character by character
+    if (ca !== cb) {
+      return ca < cb ? -1 : 1
+    }
+  }
+
+  return chunksA.length - chunksB.length
 }
 
 export function as400SortKey(str: string | null | undefined): string {
   if (!str) return ""
   const s = str.trim().toUpperCase()
+  const re = /(\d+|\D+)/g
+  const chunks = s.match(re) || []
   let key = ""
-  for (let i = 0; i < s.length; i++) {
-    key += getEbcdicWeight(s[i]).toString(16).padStart(4, "0")
+  for (const c of chunks) {
+    if (/^\d+$/.test(c)) {
+      key += "1_" + c.padStart(10, "0") + "_"
+    } else {
+      key += "0_" + c + "_"
+    }
   }
   return key
-}
-
-export function as400SortCompare(a: string | null | undefined, b: string | null | undefined): number {
-  const sa = (a ?? "").toString().trim().toUpperCase()
-  const sb = (b ?? "").toString().trim().toUpperCase()
-  const minLen = Math.min(sa.length, sb.length)
-  for (let i = 0; i < minLen; i++) {
-    const wa = getEbcdicWeight(sa[i])
-    const wb = getEbcdicWeight(sb[i])
-    if (wa !== wb) return wa - wb
-  }
-  return sa.length - sb.length
 }
 

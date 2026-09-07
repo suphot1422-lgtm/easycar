@@ -3,6 +3,7 @@ SSM110 — รหัสหลัก / รหัสย่อย API
 Queries iszdta."BIKCDE" directly — AS/400 source of truth.
 READ-ONLY from AS/400 data. Do NOT query public schema setup_codes.
 """
+import re
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -16,12 +17,26 @@ def _strip(val) -> str:
     return val.strip() if val else ""
 
 
-def as400_sort_key(code: str | None) -> str:
-    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+def as400_sql_natural_order(col: str) -> str:
+    """Returns SQL expression for AS/400 EBCDIC Natural sorting: Letters before Numbers, Numbers sorted numerically."""
+    return f"""(CASE WHEN TRIM({col}) ~ '^[0-9]' THEN 2 ELSE 1 END),
+(CASE WHEN TRIM({col}) ~ '^[0-9]+$' THEN LPAD(TRIM({col}), 10, '0') ELSE TRIM({col}) END) ASC"""
+
+
+def as400_sort_key(code: str | None):
+    """AS/400 Natural Collation: Letters before Numbers, Numbers in natural order."""
     if not code:
-        return ""
-    table = str.maketrans("0123456789", "uvwxyz{|}~")
-    return str(code).upper().strip().translate(table)
+        return ()
+    tokens = re.split(r'(\d+)', str(code).strip().upper())
+    key = []
+    for token in tokens:
+        if not token:
+            continue
+        if token.isdigit():
+            key.append((1, int(token), len(token)))
+        else:
+            key.append((0, token))
+    return tuple(key)
 
 
 # ─── Main Codes (FMTCDE) ──────────────────────────────────────────────────────
@@ -34,7 +49,7 @@ def list_main_codes(
     """
     ดึง distinct FMTCDE จาก iszdta.BIKCDE พร้อมนับจำนวนรหัสย่อย
     """
-    sql = text("""
+    sql = text(f"""
         SELECT
             TRIM("FMTCDE")          AS main_code,
             COUNT(*)                AS sub_count,
@@ -42,7 +57,7 @@ def list_main_codes(
         FROM iszdta."BIKCDE"
         WHERE TRIM("FMTCDE") != ''
         GROUP BY TRIM("FMTCDE")
-        ORDER BY TRANSLATE(UPPER(TRIM("FMTCDE")), '0123456789', 'uvwxyz{|}~') ASC
+        ORDER BY {as400_sql_natural_order('"FMTCDE"')}
     """)
     rows = db.execute(sql).fetchall()
 
@@ -103,8 +118,8 @@ def list_sub_codes(
             TRIM("ABBCDE")  AS abbreviation
         FROM iszdta."BIKCDE"
         WHERE {where_sql}
-        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{{|}}~') ASC,
-                 TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{{|}}~') ASC
+        ORDER BY {as400_sql_natural_order('"CIDCDE"')},
+                 {as400_sql_natural_order('"CNOCDE"')}
         LIMIT :limit OFFSET :offset
     """)
     params["limit"] = page_size
@@ -203,7 +218,7 @@ def list_coding_ids(
         FROM iszdta."BIKCDE"
         WHERE TRIM("CIDCDE") != ''
           AND TRIM("CNOCDE") = ''
-        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{|}~') ASC
+        ORDER BY {as400_sql_natural_order('"CIDCDE"')}
     """)
     rows = db.execute(sql).fetchall()
 
@@ -263,7 +278,7 @@ def list_cid_sub_codes(
             TRIM("ABBCDE")  AS abbreviation
         FROM iszdta."BIKCDE"
         WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") != ''
-        ORDER BY TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{|}~') ASC
+        ORDER BY {as400_sql_natural_order('"CNOCDE"')}
         LIMIT :limit OFFSET :offset
     """)
     params["limit"] = page_size

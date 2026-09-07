@@ -2,8 +2,9 @@
 CRUD service layer for setup codes (main codes & sub codes).
 Implements all database operations with SQLAlchemy 2.0.
 """
+import re
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, case
 from app.models import SetupCode, MainCodeCategory
 from app.schemas import (
     SubCodeCreate, SubCodeUpdate,
@@ -13,12 +14,24 @@ from app.schemas import (
 
 # ─────────────────── Helpers ───────────────────
 
-def as400_sort_key(code: str | None) -> str:
-    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+def as400_sort_key(code: str | None):
+    """
+    AS/400 Natural Collation:
+    1. Letters (A-Z) sort before Numbers (0-9).
+    2. Numbers are compared naturally by numeric value (e.g. 3, 7, 8, 9 < 10, 11, 12).
+    """
     if not code:
-        return ""
-    table = str.maketrans("0123456789", "uvwxyz{|}~")
-    return str(code).upper().strip().translate(table)
+        return ()
+    tokens = re.split(r'(\d+)', str(code).strip().upper())
+    key = []
+    for token in tokens:
+        if not token:
+            continue
+        if token.isdigit():
+            key.append((1, int(token), len(token)))
+        else:
+            key.append((0, token))
+    return tuple(key)
 
 
 # ─────────────────── Main Code Category CRUD ───────────────────
@@ -35,12 +48,12 @@ def get_all_main_codes(
             MainCodeCategory.fmt_code == " "
         )
     )
-    # AS/400 EBCDIC sorting: Letters before Numbers
+    # AS/400 Natural EBCDIC sorting: Letters before Numbers, Numbers in natural order
     stmt = stmt.order_by(
-        func.translate(
-            func.upper(func.trim(MainCodeCategory.main_code)),
-            "0123456789",
-            "uvwxyz{|}~"
+        case((func.trim(MainCodeCategory.main_code).op("~")("^[0-9]"), 2), else_=1).asc(),
+        case(
+            (func.trim(MainCodeCategory.main_code).op("~")("^[0-9]+$"), func.lpad(func.trim(MainCodeCategory.main_code), 10, "0")),
+            else_=func.trim(MainCodeCategory.main_code)
         ).asc()
     )
     
@@ -164,11 +177,12 @@ def get_sub_codes(
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total = db.scalar(count_stmt) or 0
 
+    # AS/400 Natural EBCDIC sorting: Letters before Numbers, Numbers in natural order
     stmt = stmt.order_by(
-        func.translate(
-            func.upper(func.trim(SetupCode.sub_code)),
-            "0123456789",
-            "uvwxyz{|}~"
+        case((func.trim(SetupCode.sub_code).op("~")("^[0-9]"), 2), else_=1).asc(),
+        case(
+            (func.trim(SetupCode.sub_code).op("~")("^[0-9]+$"), func.lpad(func.trim(SetupCode.sub_code), 10, "0")),
+            else_=func.trim(SetupCode.sub_code)
         ).asc()
     )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)

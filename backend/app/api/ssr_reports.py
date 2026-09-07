@@ -20,6 +20,7 @@ from sqlalchemy import text
 from urllib.parse import quote
 from datetime import datetime
 import io
+import re
 
 try:
     import openpyxl
@@ -43,16 +44,25 @@ def s(v) -> str:
 
 
 def as400_order(col: str) -> str:
-    """Returns SQL expression for AS/400 EBCDIC sorting (Letters before Numbers)."""
-    return f"TRANSLATE(UPPER(TRIM({col})), '0123456789', 'uvwxyz{{|}}~') ASC"
+    """Returns SQL expression for AS/400 EBCDIC Natural sorting (Letters before Numbers, Numbers sorted numerically)."""
+    return f"""(CASE WHEN TRIM({col}) ~ '^[0-9]' THEN 2 ELSE 1 END),
+(CASE WHEN TRIM({col}) ~ '^[0-9]+$' THEN LPAD(TRIM({col}), 10, '0') ELSE TRIM({col}) END) ASC"""
 
 
-def as400_sort_key(code: str | None) -> str:
-    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+def as400_sort_key(code: str | None):
+    """AS/400 Natural Collation: Letters before Numbers, Numbers in natural numerical order."""
     if not code:
-        return ""
-    table = str.maketrans("0123456789", "uvwxyz{|}~")
-    return str(code).upper().strip().translate(table)
+        return ()
+    tokens = re.split(r'(\d+)', str(code).strip().upper())
+    key = []
+    for token in tokens:
+        if not token:
+            continue
+        if token.isdigit():
+            key.append((1, int(token), len(token)))
+        else:
+            key.append((0, token))
+    return tuple(key)
 
 
 def make_excel(title: str, headers: list[str], rows: list[list]) -> io.BytesIO:
