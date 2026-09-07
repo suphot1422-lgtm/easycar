@@ -34,6 +34,18 @@ function fmtValue1(val: string | null | undefined): string {
   return isNaN(n) ? val : n.toLocaleString()
 }
 
+// Format DA (Date lock) field as DD/MM/YY (xx/xx/xx)
+function fmtDaDate(val: string | null | undefined): string {
+  if (!val || val.trim() === "" || val === "0") return ""
+  const str = val.split(".")[0].replace(/,/g, "").trim()
+  if (!str || str === "0") return ""
+  const padded = str.padStart(6, "0")
+  const dd = padded.slice(0, 2)
+  const mm = padded.slice(2, 4)
+  const yy = padded.slice(4, 6)
+  return `${dd}/${mm}/${yy}`
+}
+
 function fmtValue2(val: string | null | undefined): string {
   if (!val || val.trim() === "" || val === "0") return ""
   const n = parseFloat(val)
@@ -215,7 +227,9 @@ export function SubCodesPanel({
               <TableHead className="w-20 font-semibold text-[11px]">รหัสย่อย</TableHead>
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาไทย</TableHead>
               <TableHead className="font-semibold text-[11px]">คำอธิบายภาษาอังกฤษ</TableHead>
-              <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">ไม่มีทศนิยม</TableHead>
+              <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">
+                {mainCode.main_code === "DA" ? "วันที่ (วว/ดด/ปป)" : "ไม่มีทศนิยม"}
+              </TableHead>
               <TableHead className="w-24 text-right font-semibold text-[11px] pr-3">ทศนิยม 4 ตำแหน่ง</TableHead>
               <TableHead className="w-24 font-semibold text-[11px]">รหัสบัญชี</TableHead>
               <TableHead className="w-16 font-semibold text-[11px]">อักษรย่อ</TableHead>
@@ -272,7 +286,7 @@ export function SubCodesPanel({
                     </TableCell>
                     {/* VA1CDE — ไม่มีทศนิยม */}
                     <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
-                      {fmtValue1(item.value1)}
+                      {mainCode.main_code === "DA" ? fmtDaDate(item.value1) : fmtValue1(item.value1)}
                     </TableCell>
                     {/* VA2CDE — ทศนิยม 3 ตำแหน่ง */}
                     <TableCell className={cn("text-right font-mono text-xs py-1.5 pr-3", isSelected ? "text-primary-foreground" : "")}>
