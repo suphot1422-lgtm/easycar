@@ -24,6 +24,7 @@ export interface MainCodeCategory {
   thai_name: string | null
   eng_name: string | null
   sub_count: number
+  status?: "A" | "I"
 }
 
 export interface MainCodeListResponse {

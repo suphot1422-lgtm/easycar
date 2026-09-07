@@ -8,6 +8,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { type MainCodeCategory, createMainCode, updateMainCode } from "@/lib/api"
+import { cn } from "@/lib/utils"
 
 interface MainCodeDialogProps {
   open: boolean
@@ -20,12 +21,14 @@ type FormData = {
   main_code: string   // CIDCDE — รหัสหลัก (2 chars)
   thai_name: string   // TNMCDE — คำอธิบายภาษาไทย (30 chars)
   eng_name: string    // ENMCDE — คำอธิบายภาษาอังกฤษ (25 chars)
+  status: "A" | "I"   // STSCDE — สถานะ
 }
 
 const DEFAULT_FORM: FormData = {
   main_code: "",
   thai_name: "",
   eng_name: "",
+  status: "A",
 }
 
 export function MainCodeDialog({
@@ -44,6 +47,7 @@ export function MainCodeDialog({
           main_code: editTarget.main_code,
           thai_name: editTarget.thai_name || "",
           eng_name: editTarget.eng_name || "",
+          status: (editTarget.status as "A" | "I") || "A",
         })
       } else {
         setForm(DEFAULT_FORM)
@@ -75,7 +79,7 @@ export function MainCodeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="text-sm font-bold">
             {isEdit ? "แก้ไข รหัสหลัก" : "เพิ่ม รหัสหลัก"}
@@ -86,20 +90,51 @@ export function MainCodeDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-          {/* รหัสหลัก */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-foreground">
-              รหัสหลัก
-            </label>
-            <Input
-              id="main-code-cidcde"
-              value={form.main_code}
-              onChange={(e) => setForm(f => ({ ...f, main_code: e.target.value.toUpperCase().slice(0, 2) }))}
-              disabled={isEdit}
-              className="font-mono uppercase h-8 text-sm tracking-widest"
-              maxLength={2}
-              autoFocus={!isEdit}
-            />
+          {/* Row 1: รหัสหลัก + สถานะ */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                รหัสหลัก
+              </label>
+              <Input
+                id="main-code-cidcde"
+                value={form.main_code}
+                onChange={(e) => setForm(f => ({ ...f, main_code: e.target.value.toUpperCase().slice(0, 2) }))}
+                disabled={isEdit}
+                readOnly={isEdit}
+                className={cn(
+                  "font-mono uppercase h-8 text-sm tracking-widest",
+                  isEdit && "text-red-700 dark:text-red-400 font-bold bg-muted/40 cursor-not-allowed opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                maxLength={2}
+                autoFocus={!isEdit}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-foreground">
+                สถานะ
+              </label>
+              <div className="flex items-center gap-1.5 h-8">
+                {(["A", "I"] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setForm(f => ({ ...f, status: s }))}
+                    className={cn(
+                      "flex-1 rounded border text-[11px] py-1.5 font-medium transition-colors",
+                      form.status === s
+                        ? s === "A"
+                          ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 font-semibold"
+                          : "bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-400 font-semibold"
+                        : "bg-muted/40 border-border text-muted-foreground hover:bg-accent"
+                    )}
+                  >
+                    {s === "A" ? "Active" : "Inactive"}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* คำอธิบายภาษาไทย */}

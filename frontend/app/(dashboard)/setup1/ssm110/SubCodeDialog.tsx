@@ -137,7 +137,11 @@ export function SubCodeDialog({
                 value={form.sub_code}
                 onChange={(e) => setForm(f => ({ ...f, sub_code: e.target.value.slice(0, 5) }))}
                 disabled={isEdit}
-                className="font-mono h-8 text-sm tracking-wider uppercase"
+                readOnly={isEdit}
+                className={cn(
+                  "font-mono h-8 text-sm tracking-wider uppercase",
+                  isEdit && "text-red-700 dark:text-red-400 font-bold bg-muted/40 cursor-not-allowed opacity-100 disabled:opacity-100 disabled:text-red-700 dark:disabled:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
                 maxLength={5}
                 autoFocus={!isEdit}
               />

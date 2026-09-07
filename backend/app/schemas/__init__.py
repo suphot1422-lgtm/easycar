@@ -47,6 +47,7 @@ class SubCodeResponse(SubCodeBase):
 class MainCodeCategoryBase(BaseModel):
     thai_name: Optional[str] = Field(None, max_length=255)
     eng_name: Optional[str] = Field(None, max_length=255)
+    status: Optional[str] = Field("A", max_length=1)
 
 
 class MainCodeCategoryCreate(MainCodeCategoryBase):
@@ -59,6 +60,7 @@ class MainCodeCategoryUpdate(MainCodeCategoryBase):
 
 class MainCodeCategoryResponse(MainCodeCategoryBase):
     main_code: str
+    status: str = "A"
     sub_count: int = 0
 
     model_config = {"from_attributes": True}

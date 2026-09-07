@@ -231,8 +231,11 @@ function CodesPageContent() {
                     </TableCell>
                     {/* STSCDE — สถานะ */}
                     <TableCell className="text-center py-1.5">
-                      <Badge variant={isSelected ? "outline" : "active"} className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}>
-                        Active
+                      <Badge
+                        variant={code.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
+                        className={isSelected ? "border-primary-foreground/40 text-primary-foreground" : ""}
+                      >
+                        {code.status === "A" ? "Active" : "Inactive"}
                       </Badge>
                     </TableCell>
                   </TableRow>

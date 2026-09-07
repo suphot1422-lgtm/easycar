@@ -185,6 +185,7 @@ class MainCodeCategory(Base):
     thai_name: Mapped[str | None] = mapped_column("TNMCDE", String(30))
     eng_name: Mapped[str | None] = mapped_column("ENMCDE", String(25))
     fmt_code: Mapped[str | None] = mapped_column("FMTCDE", String(1), default=" ", server_default=" ")
+    status: Mapped[str] = mapped_column("STSCDE", String(1), default="A", server_default="A")
 
     _sub_count_val: int = 0
 

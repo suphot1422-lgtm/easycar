@@ -53,6 +53,7 @@ def get_main_code_with_subs(
         "main_code": cat.main_code,
         "thai_name": cat.thai_name,
         "eng_name": cat.eng_name,
+        "status": cat.status or "A",
         "sub_count": cat.sub_count,
         "sub_codes": sub_codes,
     }

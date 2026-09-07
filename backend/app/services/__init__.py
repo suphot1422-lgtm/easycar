@@ -110,7 +110,8 @@ def create_main_code(db: Session, data: MainCodeCategoryCreate) -> MainCodeCateg
         sub_code_dummy=" ",
         thai_name=data.thai_name,
         eng_name=data.eng_name,
-        fmt_code=" "
+        fmt_code=" ",
+        status=data.status or "A",
     )
     db.add(obj)
     db.commit()
