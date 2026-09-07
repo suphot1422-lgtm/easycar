@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SubCodesPanel } from "./SubCodesPanel"
 import { MainCodeDialog } from "./MainCodeDialog"
 import { getMainCodes, deleteMainCode, type MainCodeCategory } from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { cn, as400SortCompare } from "@/lib/utils"
 
 export default function CodesPage() {
   return (
@@ -46,11 +46,12 @@ function CodesPageContent() {
     setError(null)
     try {
       const data = await getMainCodes()
-      setMainCodes(data.items)
-      setFiltered(data.items)
+      const sorted = [...data.items].sort((a, b) => as400SortCompare(a.main_code, b.main_code))
+      setMainCodes(sorted)
+      setFiltered(sorted)
       setSelectedCode(prev => {
         if (!prev) return null
-        return data.items.find(c => c.main_code === prev.main_code) || null
+        return sorted.find(c => c.main_code === prev.main_code) || null
       })
     } catch (e: any) {
       setError(e.message || "ไม่สามารถโหลดข้อมูลได้")

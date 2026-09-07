@@ -15,7 +15,7 @@ import {
   type MainCodeCategory, type SubCode,
   getMainCodeWithSubs, deleteSubCode
 } from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { cn, as400SortCompare } from "@/lib/utils"
 
 interface SubCodesPanelProps {
   mainCode: MainCodeCategory
@@ -68,11 +68,12 @@ export function SubCodesPanel({
         page,
         page_size: PAGE_SIZE,
       })
-      setSubCodes(data.sub_codes)
+      const sortedSubs = [...data.sub_codes].sort((a, b) => as400SortCompare(a.sub_code, b.sub_code))
+      setSubCodes(sortedSubs)
       setTotal(data.sub_count)
       setSelectedSubCode(prev => {
         if (!prev) return null
-        return data.sub_codes.find(s => s.sub_code === prev.sub_code) || null
+        return sortedSubs.find(s => s.sub_code === prev.sub_code) || null
       })
     } catch (e) {
       console.error(e)

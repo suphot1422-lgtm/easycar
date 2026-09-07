@@ -16,6 +16,14 @@ def _strip(val) -> str:
     return val.strip() if val else ""
 
 
+def as400_sort_key(code: str | None) -> str:
+    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+    if not code:
+        return ""
+    table = str.maketrans("0123456789", "uvwxyz{|}~")
+    return str(code).upper().strip().translate(table)
+
+
 # ─── Main Codes (FMTCDE) ──────────────────────────────────────────────────────
 
 @router.get("/main", summary="รายการรหัสหลักทั้งหมด (BIKCDE)")
@@ -34,7 +42,7 @@ def list_main_codes(
         FROM iszdta."BIKCDE"
         WHERE TRIM("FMTCDE") != ''
         GROUP BY TRIM("FMTCDE")
-        ORDER BY TRIM("FMTCDE")
+        ORDER BY TRANSLATE(UPPER(TRIM("FMTCDE")), '0123456789', 'uvwxyz{|}~') ASC
     """)
     rows = db.execute(sql).fetchall()
 
@@ -95,7 +103,8 @@ def list_sub_codes(
             TRIM("ABBCDE")  AS abbreviation
         FROM iszdta."BIKCDE"
         WHERE {where_sql}
-        ORDER BY TRIM("CIDCDE")
+        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{{|}}~') ASC,
+                 TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{{|}}~') ASC
         LIMIT :limit OFFSET :offset
     """)
     params["limit"] = page_size
@@ -194,7 +203,7 @@ def list_coding_ids(
         FROM iszdta."BIKCDE"
         WHERE TRIM("CIDCDE") != ''
           AND TRIM("CNOCDE") = ''
-        ORDER BY TRIM("CIDCDE")
+        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{|}~') ASC
     """)
     rows = db.execute(sql).fetchall()
 
@@ -215,6 +224,7 @@ def list_coding_ids(
             "status":       _strip(r.status),
         })
 
+    items.sort(key=lambda x: as400_sort_key(x["cid"]))
     return {"total": len(items), "items": items}
 
 
@@ -253,7 +263,7 @@ def list_cid_sub_codes(
             TRIM("ABBCDE")  AS abbreviation
         FROM iszdta."BIKCDE"
         WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") != ''
-        ORDER BY TRIM("CNOCDE")
+        ORDER BY TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{|}~') ASC
         LIMIT :limit OFFSET :offset
     """)
     params["limit"] = page_size
@@ -278,6 +288,7 @@ def list_cid_sub_codes(
                 continue
         items.append(item)
 
+    items.sort(key=lambda x: as400_sort_key(x["code_no"]))
     return {
         "cid":       cid_upper,
         "total":     total,

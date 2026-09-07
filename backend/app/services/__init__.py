@@ -11,6 +11,16 @@ from app.schemas import (
 )
 
 
+# ─────────────────── Helpers ───────────────────
+
+def as400_sort_key(code: str | None) -> str:
+    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+    if not code:
+        return ""
+    table = str.maketrans("0123456789", "uvwxyz{|}~")
+    return str(code).upper().strip().translate(table)
+
+
 # ─────────────────── Main Code Category CRUD ───────────────────
 
 def get_all_main_codes(
@@ -24,7 +34,15 @@ def get_all_main_codes(
             MainCodeCategory.fmt_code == "",
             MainCodeCategory.fmt_code == " "
         )
-    ).order_by(MainCodeCategory.main_code)
+    )
+    # AS/400 EBCDIC sorting: Letters before Numbers
+    stmt = stmt.order_by(
+        func.translate(
+            func.upper(func.trim(MainCodeCategory.main_code)),
+            "0123456789",
+            "uvwxyz{|}~"
+        ).asc()
+    )
     
     if search:
         stmt = stmt.where(
@@ -35,6 +53,7 @@ def get_all_main_codes(
             )
         )
     items = list(db.scalars(stmt).all())
+    items.sort(key=lambda item: as400_sort_key(item.main_code))
     for item in items:
         # Dynamically count sub codes
         sub_count = db.scalar(
@@ -145,10 +164,17 @@ def get_sub_codes(
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total = db.scalar(count_stmt) or 0
 
-    stmt = stmt.order_by(SetupCode.sub_code)
+    stmt = stmt.order_by(
+        func.translate(
+            func.upper(func.trim(SetupCode.sub_code)),
+            "0123456789",
+            "uvwxyz{|}~"
+        ).asc()
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
 
     items = list(db.scalars(stmt).all())
+    items.sort(key=lambda s: as400_sort_key(s.sub_code))
     return total, items
 
 

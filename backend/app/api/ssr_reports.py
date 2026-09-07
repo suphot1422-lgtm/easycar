@@ -42,6 +42,19 @@ def s(v) -> str:
     return str(v).strip() if v is not None else ""
 
 
+def as400_order(col: str) -> str:
+    """Returns SQL expression for AS/400 EBCDIC sorting (Letters before Numbers)."""
+    return f"TRANSLATE(UPPER(TRIM({col})), '0123456789', 'uvwxyz{{|}}~') ASC"
+
+
+def as400_sort_key(code: str | None) -> str:
+    """AS/400 EBCDIC Collation: Letters (A-Z) sort before Numbers (0-9)."""
+    if not code:
+        return ""
+    table = str.maketrans("0123456789", "uvwxyz{|}~")
+    return str(code).upper().strip().translate(table)
+
+
 def make_excel(title: str, headers: list[str], rows: list[list]) -> io.BytesIO:
     """Generic Excel builder — premium styling"""
     wb = openpyxl.Workbook()
@@ -138,7 +151,8 @@ def ssr110(
         FROM iszdta."BIKCDE"
         WHERE 1=1
         {where}
-        ORDER BY "CIDCDE","CNOCDE"
+        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{{|}}~') ASC,
+                 TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if main_code:
@@ -199,7 +213,7 @@ def ssr120(
                "CURCM1","SHPCM1","SPRCM1"
         FROM iszdta."BIKCM1"
         WHERE 1=1 {where}
-        ORDER BY "CNOCM1"
+        ORDER BY TRANSLATE(UPPER(TRIM("CNOCM1")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
@@ -253,7 +267,7 @@ def ssr121(
         FROM iszdta."BIKCM1" c
         LEFT JOIN iszdta."BIKAM3" a ON c."CNOCM1" = a."CNOAM3"
         WHERE 1=1 {where}
-        ORDER BY c."CNOCM1", c."DTLCM1"
+        ORDER BY TRANSLATE(UPPER(TRIM(c."CNOCM1")), '0123456789', 'uvwxyz{{|}}~') ASC, c."DTLCM1"
     """
     conditions, params = [], {}
     if status:
@@ -300,7 +314,8 @@ def ssr130(status: str | None = Query(None), search: str | None = Query(None), d
         FROM iszdta."BIKCDE"
         WHERE "CIDCDE" IN ('IT','IS','IM','IC')
         {where}
-        ORDER BY "CIDCDE","CNOCDE"
+        ORDER BY TRANSLATE(UPPER(TRIM("CIDCDE")), '0123456789', 'uvwxyz{{|}}~') ASC,
+                 TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
@@ -332,7 +347,7 @@ def ssr140(status: str | None = Query(None), search: str | None = Query(None), d
         SELECT "STSVM1", "VNOVM1", "ENMVM1", "TNMVM1", "TA1VM1", "TA2VM1", "TA3VM1", "REGVM1", "AREVM1", "AMPVM1", "ZIPVM1", "VTPVM1"
         FROM iszdta."BIKVM1"
         WHERE 1=1 {where}
-        ORDER BY "VNOVM1"
+        ORDER BY TRANSLATE(UPPER(TRIM("VNOVM1")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
@@ -380,7 +395,7 @@ def ssr141(status: str | None = Query(None), search: str | None = Query(None), d
         FROM iszdta."BIKYM3" ym3
         LEFT JOIN iszdta."BIKVM1" m1 ON ym3."VNOYM3" = m1."VNOVM1"
         WHERE 1=1 {where}
-        ORDER BY ym3."VNOYM3", ym3."ACCYM3"
+        ORDER BY TRANSLATE(UPPER(TRIM(ym3."VNOYM3")), '0123456789', 'uvwxyz{{|}}~') ASC, ym3."ACCYM3"
     """
     conditions, params = [], {}
     if status:
@@ -471,7 +486,7 @@ def ssr160(status: str | None = Query(None), search: str | None = Query(None), d
         FROM iszdta."BIKCDE"
         WHERE "CIDCDE" = 'QS'
         {where}
-        ORDER BY "CNOCDE"
+        ORDER BY TRANSLATE(UPPER(TRIM("CNOCDE")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
@@ -506,7 +521,8 @@ def ssr161(status: str | None = Query(None), search: str | None = Query(None), d
         FROM iszdta."BIKBG2" g
         LEFT JOIN iszdta."BIKCM1" c ON g."CNOBG2" = c."CNOCM1"
         WHERE 1=1 {where}
-        ORDER BY g."CNOBG2", g."PRDBG2"
+        ORDER BY TRANSLATE(UPPER(TRIM(g."CNOBG2")), '0123456789', 'uvwxyz{{|}}~') ASC,
+                 TRANSLATE(UPPER(TRIM(g."PRDBG2")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
@@ -595,7 +611,7 @@ def ssr180(status: str | None = Query(None), search: str | None = Query(None), d
         SELECT "STSSTY","SERSTY","EATSTY","TATSTY","ECUSTY","TCUSTY","CNOSTY","ACCSTY","SNOSTY"
         FROM iszdta."BIKSTY"
         WHERE 1=1 {where}
-        ORDER BY "SERSTY"
+        ORDER BY TRANSLATE(UPPER(TRIM("SERSTY")), '0123456789', 'uvwxyz{{|}}~') ASC
     """
     conditions, params = [], {}
     if status:
