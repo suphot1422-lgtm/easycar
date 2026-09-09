@@ -34,6 +34,13 @@ interface LookupsData {
   vendor_types: CodeItem[]
   customer_types: CodeItem[]
   workplaces: CodeItem[]
+  regions: CodeItem[]
+  areas: CodeItem[]
+  sub_areas: CodeItem[]
+  amphurs: CodeItem[]
+  detailers: CodeItem[]
+  currencies: CodeItem[]
+  contact_persons: CodeItem[]
 }
 
 interface DepartmentAccountRow {
@@ -80,6 +87,7 @@ interface CustomerRow {
   cust_name_en: string
   addr1: string
   addr2: string
+  addr3: string
   region_code: string
   area_code: string
   sub_area_code: string
@@ -88,7 +96,10 @@ interface CustomerRow {
   cust_type_name: string
   detail_code: string
   salesman_code: string
+  contact_person: string
   currency: string
+  ship_to: string
+  shipped_per: string
   start_date: number
   workplace: string
   branch_no: string
@@ -1015,6 +1026,13 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Customer Code Prefix (1 = บุคคลทั่วไป, 2 = นิติบุคคล) for Add mode
+  const [custTypePrefix, setCustTypePrefix] = useState<"1" | "2">("2")
+  const [custNumCode, setCustNumCode] = useState("")
+
+  // Start Date string in D/M/Y format
+  const [startDateStr, setStartDateStr] = useState("")
+
   const [form, setForm] = useState({
     cust_no: "",
     status: "A",
@@ -1022,6 +1040,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     cust_name_en: "",
     addr1: "",
     addr2: "",
+    addr3: "",
     region_code: "",
     area_code: "",
     sub_area_code: "",
@@ -1029,7 +1048,10 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     cust_type: "11",
     detail_code: "",
     salesman_code: "",
-    currency: "THB",
+    contact_person: "",
+    currency: "BHT",
+    ship_to: "",
+    shipped_per: "L",
     start_date: 0,
     workplace: "00",
     branch_no: "00000",
@@ -1053,7 +1075,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     if (!cCode) return
     setLoadingDepts(true)
     try {
-      const res = await fetch(`${API}/api/v1/ssm120/customers/${cCode}/ar-accounts`)
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${encodeURIComponent(cCode)}/ar-accounts`)
       if (res.ok) {
         const data = await res.json()
         setDeptAccounts(data)
@@ -1065,6 +1087,19 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     }
   }, [])
 
+  // Helper date conversions (AS/400 D/M/Y format)
+  const formatDmy = (val: number): string => {
+    if (!val || val === 0) return ""
+    const s = String(val).padStart(6, "0")
+    return `${s.slice(0, 2)}/${s.slice(2, 4)}/${s.slice(4, 6)}`
+  }
+
+  const parseDmy = (str: string): number => {
+    const digits = str.replace(/\D/g, "")
+    if (!digits) return 0
+    return parseInt(digits.slice(0, 6), 10) || 0
+  }
+
   useEffect(() => {
     if (open) {
       setError(null)
@@ -1073,13 +1108,20 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
       setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
 
       if (editTarget) {
+        const cno = editTarget.cust_no || ""
+        const pfx = cno.startsWith("1") ? "1" : "2"
+        setCustTypePrefix(pfx)
+        setCustNumCode(cno.length > 1 ? cno.slice(1) : "")
+        setStartDateStr(formatDmy(editTarget.start_date))
+
         setForm({
-          cust_no: editTarget.cust_no,
+          cust_no: cno,
           status: editTarget.status || "A",
           cust_name_th: editTarget.cust_name_th || "",
           cust_name_en: editTarget.cust_name_en || "",
           addr1: editTarget.addr1 || "",
           addr2: editTarget.addr2 || "",
+          addr3: editTarget.addr3 || "",
           region_code: editTarget.region_code || "",
           area_code: editTarget.area_code || "",
           sub_area_code: editTarget.sub_area_code || "",
@@ -1087,7 +1129,10 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           cust_type: editTarget.cust_type || "11",
           detail_code: editTarget.detail_code || "",
           salesman_code: editTarget.salesman_code || "",
-          currency: editTarget.currency || "THB",
+          contact_person: editTarget.contact_person || editTarget.salesman_code || "",
+          currency: editTarget.currency || "BHT",
+          ship_to: editTarget.ship_to || "",
+          shipped_per: editTarget.shipped_per || "L",
           start_date: editTarget.start_date || 0,
           workplace: editTarget.workplace || "00",
           branch_no: editTarget.branch_no || "00000",
@@ -1095,15 +1140,19 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           ps_code: editTarget.ps_code || "",
           tel: editTarget.tel || "",
         })
-        loadDeptAccounts(editTarget.cust_no)
+        loadDeptAccounts(cno)
       } else {
+        setCustTypePrefix("2")
+        setCustNumCode("")
+        setStartDateStr("")
         setForm({
-          cust_no: "",
+          cust_no: "2",
           status: "A",
           cust_name_th: "",
           cust_name_en: "",
           addr1: "",
           addr2: "",
+          addr3: "",
           region_code: "",
           area_code: "",
           sub_area_code: "",
@@ -1111,7 +1160,10 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           cust_type: "11",
           detail_code: "",
           salesman_code: "",
-          currency: "THB",
+          contact_person: "",
+          currency: "BHT",
+          ship_to: "",
+          shipped_per: "L",
           start_date: 0,
           workplace: "00",
           branch_no: "00000",
@@ -1124,9 +1176,28 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     }
   }, [open, editTarget, loadDeptAccounts])
 
+  const handlePrefixChange = (pfx: "1" | "2") => {
+    setCustTypePrefix(pfx)
+    const full = `${pfx}${custNumCode.trim()}`
+    setForm((prev) => ({ ...prev, cust_no: full }))
+  }
+
+  const handleNumCodeChange = (val: string) => {
+    const clean = val.toUpperCase().replace(/\s/g, "")
+    setCustNumCode(clean)
+    setForm((prev) => ({ ...prev, cust_no: `${custTypePrefix}${clean}` }))
+  }
+
+  const handleStartDateChange = (val: string) => {
+    setStartDateStr(val)
+    const num = parseDmy(val)
+    setForm((prev) => ({ ...prev, start_date: num }))
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.cust_no.trim()) {
+    const targetCode = form.cust_no.trim()
+    if (!targetCode) {
       setError("กรุณากรอกรหัสลูกค้า")
       setActiveTab("general")
       return
@@ -1141,7 +1212,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     setError(null)
     try {
       const url = isEdit
-        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(form.cust_no.trim())}`
+        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(targetCode)}`
         : `${API}/api/v1/ssm120/customers`
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
@@ -1154,7 +1225,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
         throw new Error(err.detail || "บันทึกข้อมูลไม่สำเร็จ")
       }
 
-      onSuccess(form.cust_no.trim())
+      onSuccess(targetCode)
       onOpenChange(false)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
@@ -1165,9 +1236,10 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
 
   const handleSaveDept = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.cust_no.trim()) return
+    const targetCode = form.cust_no.trim()
+    if (!targetCode) return
     try {
-      const res = await fetch(`${API}/api/v1/ssm120/customers/${form.cust_no.trim()}/ar-accounts`, {
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${encodeURIComponent(targetCode)}/ar-accounts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(deptForm),
@@ -1178,23 +1250,24 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
       }
       setEditingDeptAcc(null)
       setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
-      loadDeptAccounts(form.cust_no.trim())
-      onSuccess(form.cust_no.trim())
+      loadDeptAccounts(targetCode)
+      onSuccess(targetCode)
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกแผนก")
     }
   }
 
   const handleDeleteDept = async (accType: string) => {
-    if (!form.cust_no.trim()) return
+    const targetCode = form.cust_no.trim()
+    if (!targetCode) return
     if (!confirm(`ต้องการลบข้อมูลแผนก ${accType} หรือไม่?`)) return
     try {
-      const res = await fetch(`${API}/api/v1/ssm120/customers/${form.cust_no.trim()}/ar-accounts/${accType}`, {
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${encodeURIComponent(targetCode)}/ar-accounts/${encodeURIComponent(accType)}`, {
         method: "DELETE",
       })
       if (!res.ok) throw new Error("ลบข้อมูลแผนกไม่สำเร็จ")
-      loadDeptAccounts(form.cust_no.trim())
-      onSuccess(form.cust_no.trim())
+      loadDeptAccounts(targetCode)
+      onSuccess(targetCode)
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบแผนก")
     }
@@ -1242,7 +1315,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
             </div>
           </div>
 
-          {/* แท็บด้านในของลูกค้า */}
+          {/* แถบ 3 แท็บตามข้อตกลง */}
           <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
@@ -1255,7 +1328,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
               )}
             >
               <Users className="h-3.5 w-3.5" />
-              1. ข้อมูลทั่วไปลูกค้า
+              1. ข้อมูลทั่วไปลูกค้าและการขาย
             </button>
 
             <button
@@ -1295,26 +1368,83 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
             </div>
           )}
 
+          {/* ─────────────────────────────────────────────────
+              TAB 1: ข้อมูลทั่วไปลูกค้าและการขาย
+          ───────────────────────────────────────────────── */}
           {activeTab === "general" && (
-            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              {/* Row 1: ประเภทบุคคล และ รหัสลูกค้า */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-900/60 rounded-md border border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทลูกค้า
+                  </label>
+                  {isEdit ? (
+                    <div className="h-8 flex items-center px-2.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {custTypePrefix === "1" ? "1 — บุคคลทั่วไป" : "2 — นิติบุคคล"}
+                    </div>
+                  ) : (
+                    <div className="flex gap-1 h-8 items-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={custTypePrefix === "1" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", custTypePrefix === "1" && "bg-indigo-600 text-white")}
+                        onClick={() => handlePrefixChange("1")}
+                      >
+                        1 — บุคคลทั่วไป
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={custTypePrefix === "2" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", custTypePrefix === "2" && "bg-indigo-600 text-white")}
+                        onClick={() => handlePrefixChange("2")}
+                      >
+                        2 — นิติบุคคล
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     รหัสลูกค้า
                   </label>
-                  <Input
-                    value={form.cust_no}
-                    disabled={isEdit}
-                    maxLength={7}
-                    onChange={(e) => setForm({ ...form, cust_no: e.target.value.toUpperCase() })}
-                    className={cn(
-                      "h-8 text-xs font-mono",
-                      isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    )}
-                  />
+                  {isEdit ? (
+                    <Input
+                      value={form.cust_no}
+                      disabled
+                      className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono font-bold text-xs rounded">
+                        {custTypePrefix}
+                      </span>
+                      <Input
+                        value={custNumCode}
+                        maxLength={6}
+                        onChange={(e) => handleNumCodeChange(e.target.value)}
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                <div className="md:col-span-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัสรวมที่บันทึก
+                  </label>
+                  <div className="h-8 flex items-center px-2.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                    {form.cust_no || "—"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: ชื่อภาษาไทย & ภาษาอังกฤษ */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     ชื่อลูกค้าภาษาไทย
                   </label>
@@ -1325,24 +1455,25 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     className="h-8 text-xs"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ชื่อลูกค้าภาษาอังกฤษ
-                </label>
-                <Input
-                  value={form.cust_name_en}
-                  maxLength={35}
-                  onChange={(e) => setForm({ ...form, cust_name_en: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    ที่อยู่บรรทัดที่ 1
+                    ชื่อภาษาอังกฤษ
+                  </label>
+                  <Input
+                    value={form.cust_name_en}
+                    maxLength={35}
+                    onChange={(e) => setForm({ ...form, cust_name_en: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: ที่อยู่ 3 บรรทัด */}
+              <div className="space-y-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ภาษาไทย บรรทัดที่ 1
                   </label>
                   <Input
                     value={form.addr1}
@@ -1353,7 +1484,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    ที่อยู่บรรทัดที่ 2
+                    ที่อยู่ภาษาไทย บรรทัดที่ 2
                   </label>
                   <Input
                     value={form.addr2}
@@ -1362,19 +1493,106 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     className="h-8 text-xs"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    ประเภทลูกค้า
+                    ที่อยู่ภาษาไทย บรรทัดที่ 3
+                  </label>
+                  <Input
+                    value={form.addr3}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, addr3: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: ภาค, เขต, แขวง/ย่อย, อำเภอ/จังหวัด */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ภาค
+                  </label>
+                  <select
+                    value={form.region_code}
+                    onChange={(e) => setForm({ ...form, region_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— ไม่ระบุ —</option>
+                    {lookups.regions?.map((r) => (
+                      <option key={r.code} value={r.code}>
+                        {r.code} — {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    เขต
+                  </label>
+                  <select
+                    value={form.area_code}
+                    onChange={(e) => setForm({ ...form, area_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— ไม่ระบุ —</option>
+                    {lookups.areas?.map((a) => (
+                      <option key={a.code} value={a.code}>
+                        {a.code} — {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    แขวง / ย่อย
+                  </label>
+                  <select
+                    value={form.sub_area_code}
+                    onChange={(e) => setForm({ ...form, sub_area_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— ไม่ระบุ —</option>
+                    {lookups.sub_areas?.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.code} — {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    อำเภอ / จังหวัด
+                  </label>
+                  <select
+                    value={form.amphur_code}
+                    onChange={(e) => setForm({ ...form, amphur_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— ไม่ระบุ —</option>
+                    {lookups.amphurs?.map((m) => (
+                      <option key={m.code} value={m.code}>
+                        {m.code} — {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 5: ประเภทลูกหนี้, ผู้แทนจำหน่าย, ผู้ติดต่อ, สกุลเงิน */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทลูกหนี้
                   </label>
                   <select
                     value={form.cust_type}
                     onChange={(e) => setForm({ ...form, cust_type: e.target.value })}
                     className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
                   >
-                    {lookups.customer_types.map((ct) => (
+                    {lookups.customer_types?.map((ct) => (
                       <option key={ct.code} value={ct.code}>
                         {ct.code} — {ct.name}
                       </option>
@@ -1384,24 +1602,99 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
 
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    รหัสพนักงานขาย/เก็บเงิน
+                    ผู้แทนจำหน่าย
                   </label>
-                  <Input
-                    value={form.salesman_code}
-                    maxLength={4}
-                    onChange={(e) => setForm({ ...form, salesman_code: e.target.value })}
-                    className="h-8 text-xs font-mono"
-                  />
+                  <select
+                    value={form.detail_code}
+                    onChange={(e) => setForm({ ...form, detail_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— ไม่ระบุ —</option>
+                    {lookups.detailers?.map((dt) => (
+                      <option key={dt.code} value={dt.code}>
+                        {dt.code} — {dt.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ผู้ติดต่อ / พนักงาน
+                  </label>
+                  {lookups.contact_persons && lookups.contact_persons.length > 0 ? (
+                    <select
+                      value={form.contact_person}
+                      onChange={(e) => setForm({ ...form, contact_person: e.target.value, salesman_code: e.target.value })}
+                      className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="">— ไม่ระบุ —</option>
+                      {lookups.contact_persons.map((cp) => (
+                        <option key={cp.code} value={cp.code}>
+                          {cp.code} — {cp.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      value={form.contact_person}
+                      maxLength={4}
+                      onChange={(e) => setForm({ ...form, contact_person: e.target.value, salesman_code: e.target.value })}
+                      className="h-8 text-xs font-mono"
+                    />
+                  )}
                 </div>
 
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     สกุลเงิน
                   </label>
-                  <Input
+                  <select
                     value={form.currency}
-                    maxLength={3}
-                    onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
+                    onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.currencies && lookups.currencies.length > 0 ? (
+                      lookups.currencies.map((cu) => (
+                        <option key={cu.code} value={cu.code}>
+                          {cu.code} — {cu.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="BHT">BHT — บาท</option>
+                        <option value="USD">USD — ดอลลาร์สหรัฐ</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 6: การจัดส่งทาง & ส่งสินค้าให้ */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    การจัดส่งทาง
+                  </label>
+                  <select
+                    value={form.shipped_per}
+                    onChange={(e) => setForm({ ...form, shipped_per: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="L">L — ทางบก (Land)</option>
+                    <option value="S">S — ทางเรือ (Sea)</option>
+                    <option value="A">A — ทางอากาศ (Air)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ส่งสินค้าให้
+                  </label>
+                  <Input
+                    value={form.ship_to}
+                    maxLength={7}
+                    onChange={(e) => setForm({ ...form, ship_to: e.target.value.toUpperCase() })}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -1409,9 +1702,13 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
             </div>
           )}
 
+          {/* ─────────────────────────────────────────────────
+              TAB 2: ข้อมูลภาษีและสาขา
+          ───────────────────────────────────────────────── */}
           {activeTab === "tax_info" && (
-            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              {/* Row 1: สถานประกอบการ และ สาขาที่ */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     สถานประกอบการ
@@ -1447,11 +1744,19 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     className="h-8 text-xs font-mono"
                   />
                 </div>
+              </div>
 
+              {/* Row 2: เลขผู้เสียภาษี (พร้อมหมายเหตุสีแดงตาม AS/400) & รหัส P.S. */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    เลขประจำตัวผู้เสียภาษี
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      เลขประจำตัวผู้เสียภาษี
+                    </label>
+                    <span className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                      ( เฉพาะลูกค้าศูนย์บริการ )
+                    </span>
+                  </div>
                   <Input
                     value={form.tax_id}
                     maxLength={20}
@@ -1459,9 +1764,39 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     className="h-8 text-xs font-mono"
                   />
                 </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัส P.S.
+                  </label>
+                  <Input
+                    value={form.ps_code}
+                    maxLength={15}
+                    onChange={(e) => setForm({ ...form, ps_code: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Row 3: วันที่เริ่มต้น & เบอร์โทรศัพท์ */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      วันที่เริ่มต้น
+                    </label>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      (D/M/Y)
+                    </span>
+                  </div>
+                  <Input
+                    value={startDateStr}
+                    maxLength={8}
+                    onChange={(e) => handleStartDateChange(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     เบอร์โทรศัพท์
@@ -1473,22 +1808,13 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     className="h-8 text-xs font-mono"
                   />
                 </div>
-
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                    รหัส P.S. Code
-                  </label>
-                  <Input
-                    value={form.ps_code}
-                    maxLength={15}
-                    onChange={(e) => setForm({ ...form, ps_code: e.target.value })}
-                    className="h-8 text-xs font-mono"
-                  />
-                </div>
               </div>
             </div>
           )}
 
+          {/* ─────────────────────────────────────────────────
+              TAB 3: เครดิตเทอมแผนก (x)
+          ───────────────────────────────────────────────── */}
           {activeTab === "dept" && (
             <div className="space-y-4">
               {!isEdit ? (
@@ -1513,7 +1839,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                           <TableHead className="w-24">รหัสแผนก</TableHead>
                           <TableHead>ชื่อแผนก</TableHead>
                           <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
-                          <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
+                          <TableHead className="text-right">วงเงินเครดิต (OD)</TableHead>
                           <TableHead className="text-center w-24">สถานะ</TableHead>
                           <TableHead className="text-center w-24">การดำเนินการ</TableHead>
                         </TableRow>
@@ -1591,6 +1917,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                     </Table>
                   </div>
 
+                  {/* ฟอร์มเพิ่ม/แก้ไขแผนก */}
                   <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -1654,7 +1981,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
 
                       <div>
                         <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                          วงเงินเครดิต (บาท)
+                          วงเงินเครดิต (บาท) (OD)
                         </label>
                         <Input
                           type="number"
@@ -1729,6 +2056,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
   )
 }
 
+
 // ─────────────────────────────────────────────────
 // MAIN PAGE COMPONENT
 // ─────────────────────────────────────────────────
@@ -1739,7 +2067,19 @@ function SSM120Content() {
   const currentTab = searchParams.get("tab") === "vendor" ? "vendor" : "customer"
 
   const [lookups, setLookups] = useState<LookupsData>({
-    departments: [], banks: [], income_types: [], vendor_types: [], customer_types: [], workplaces: []
+    departments: [],
+    banks: [],
+    income_types: [],
+    vendor_types: [],
+    customer_types: [],
+    workplaces: [],
+    regions: [],
+    areas: [],
+    sub_areas: [],
+    amphurs: [],
+    detailers: [],
+    currencies: [],
+    contact_persons: [],
   })
 
   const [loading, setLoading] = useState(true)

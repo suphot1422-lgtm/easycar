@@ -34,6 +34,13 @@ class LookupsResponse(BaseModel):
     vendor_types: list[CodeItem]    # CID = 'VT'
     customer_types: list[CodeItem]  # CID = 'CT'
     workplaces: list[CodeItem]      # CID = 'CQ' (00 - สำนักงานใหญ่, 01 - สาขา)
+    regions: list[CodeItem]         # CID = 'RG' (1 - ในจังหวัดระยอง, 2 - จังหวัดอื่น ๆ)
+    areas: list[CodeItem]           # CID = 'AR' (เขตการซื้อ/ขาย)
+    sub_areas: list[CodeItem]       # CID = 'SA' (11 - ประเทศไทย, 12 - ฮ่องกง, ...)
+    amphurs: list[CodeItem]         # CID = 'AC' (01 - ระยอง, 02 - ชลบุรี, 03 - กทม.)
+    detailers: list[CodeItem]       # CID = 'DT' (1001 - ฝ่ายการตลาด)
+    currencies: list[CodeItem]      # CID = 'CU' (BHT - บาท)
+    contact_persons: list[CodeItem] # CID = 'CP' (1001 - อำนาจ)
 
 
 # ─────────────────────────────────────────────────
@@ -140,11 +147,14 @@ class CustomerRow(BaseModel):
     cust_no: str                    # CNOCM1 (PK, 7 chars)
     status: str = "A"               # STSCM1 (A/I)
     
-    # Main Customer Info
+    # Main Customer Info & Address
     cust_name_th: str = ""          # TNMCM1 (50 chars)
     cust_name_en: str = ""          # ENMCM1 (35 chars)
     addr1: str = ""                 # TA1CM1 (50 chars)
     addr2: str = ""                 # TA2CM1 (50 chars)
+    addr3: str = ""                 # TA2CMX (50 chars from BIKCMX)
+    
+    # Sales & Region
     region_code: str = ""           # REGCM1 (1 char)
     area_code: str = ""             # ARECM1 (1 char)
     sub_area_code: str = ""         # SUBCM1 (1 char)
@@ -153,12 +163,15 @@ class CustomerRow(BaseModel):
     cust_type_name: str = ""        # from BIKCDE CID='CT'
     detail_code: str = ""           # DTLCM1 (4 chars)
     salesman_code: str = ""         # CPSCM1 (4 chars)
-    currency: str = ""              # CURCM1 (3 chars)
+    contact_person: str = ""        # CPSCM1 (4 chars)
+    currency: str = "BHT"           # CURCM1 (3 chars)
+    ship_to: str = ""               # SHPCM1 (7 chars)
+    shipped_per: str = "L"          # SPRCM1 (1 char, L-Land, S-Sea, A-Air)
     start_date: int = 0             # SDTCM1 (numeric)
     
     # Tax & Workplace info (BIKCMX)
-    workplace: str = ""             # CUSCMX (10 chars, e.g. '00')
-    branch_no: str = ""             # BRNCMX (5 chars, e.g. '00000')
+    workplace: str = "00"           # CUSCMX (10 chars, e.g. '00')
+    branch_no: str = "00000"        # BRNCMX (5 chars, e.g. '00000')
     tax_id: str = ""                # TAXCMX (20 chars)
     ps_code: str = ""               # PSCCMX (15 chars)
     tel: str = ""                   # TELCMX (15 chars)
@@ -176,6 +189,7 @@ class CustomerSave(BaseModel):
     cust_name_en: str = Field("", max_length=35)
     addr1: str = Field("", max_length=50)
     addr2: str = Field("", max_length=50)
+    addr3: str = Field("", max_length=50)
     region_code: str = Field("", max_length=1)
     area_code: str = Field("", max_length=1)
     sub_area_code: str = Field("", max_length=1)
@@ -183,7 +197,10 @@ class CustomerSave(BaseModel):
     cust_type: str = Field("", max_length=2)
     detail_code: str = Field("", max_length=4)
     salesman_code: str = Field("", max_length=4)
-    currency: str = Field("", max_length=3)
+    contact_person: str = Field("", max_length=4)
+    currency: str = Field("BHT", max_length=3)
+    ship_to: str = Field("", max_length=7)
+    shipped_per: str = Field("L", max_length=1)
     start_date: int = Field(0)
     
     # Tax info
@@ -206,11 +223,11 @@ class CustomerListResponse(BaseModel):
 # ─────────────────────────────────────────────────
 @router.get("/lookups", response_model=LookupsResponse)
 def get_lookups(db: Session = Depends(get_db)):
-    """Fetch dropdown lookups from BIKCDE for departments, banks, income types, workplaces, etc."""
+    """Fetch dropdown lookups from BIKCDE for departments, banks, income types, workplaces, regions, etc."""
     sql = text('''
         SELECT TRIM("CIDCDE") as cid, TRIM("CNOCDE") as cno, TRIM("TNMCDE") as tnm, COALESCE("VA2CDE", 0.0) as va2
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" IN ('AT', 'BA', 'PT', 'VT', 'CT', 'CQ')
+        WHERE "CIDCDE" IN ('AT', 'BA', 'PT', 'VT', 'CT', 'CQ', 'RG', 'AR', 'SA', 'AC', 'DT', 'CU', 'CP')
           AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
         ORDER BY "CIDCDE", "CNOCDE"
     ''')
@@ -222,6 +239,13 @@ def get_lookups(db: Session = Depends(get_db)):
     vt_map: dict[str, str] = {}
     ct_map: dict[str, str] = {}
     workplace_map: dict[str, str] = {}
+    region_map: dict[str, str] = {}
+    area_map: dict[str, str] = {}
+    sub_area_map: dict[str, str] = {}
+    amphur_map: dict[str, str] = {}
+    detailer_map: dict[str, str] = {}
+    currency_map: dict[str, str] = {}
+    contact_person_map: dict[str, str] = {}
     
     for r in rows:
         cid, cno, tnm = r[0], r[1], r[2] or ""
@@ -238,6 +262,20 @@ def get_lookups(db: Session = Depends(get_db)):
             ct_map[cno] = tnm
         elif cid == 'CQ':
             workplace_map[cno] = tnm
+        elif cid == 'RG':
+            region_map[cno] = tnm
+        elif cid == 'AR':
+            area_map[cno] = tnm
+        elif cid == 'SA':
+            sub_area_map[cno] = tnm
+        elif cid == 'AC':
+            amphur_map[cno] = tnm
+        elif cid == 'DT':
+            detailer_map[cno] = tnm
+        elif cid == 'CU':
+            currency_map[cno] = tnm
+        elif cid == 'CP':
+            contact_person_map[cno] = tnm
             
     return {
         "departments": [CodeItem(code=k, name=v) for k, v in dept_map.items()],
@@ -246,6 +284,13 @@ def get_lookups(db: Session = Depends(get_db)):
         "vendor_types": [CodeItem(code=k, name=v) for k, v in vt_map.items()],
         "customer_types": [CodeItem(code=k, name=v) for k, v in ct_map.items()],
         "workplaces": [CodeItem(code=k, name=v) for k, v in workplace_map.items()],
+        "regions": [CodeItem(code=k, name=v) for k, v in region_map.items()],
+        "areas": [CodeItem(code=k, name=v) for k, v in area_map.items()],
+        "sub_areas": [CodeItem(code=k, name=v) for k, v in sub_area_map.items()],
+        "amphurs": [CodeItem(code=k, name=v) for k, v in amphur_map.items()],
+        "detailers": [CodeItem(code=k, name=v) for k, v in detailer_map.items()],
+        "currencies": [CodeItem(code=k, name=v) for k, v in currency_map.items()],
+        "contact_persons": [CodeItem(code=k, name=v) for k, v in contact_person_map.items()],
     }
 
 
@@ -707,6 +752,7 @@ def _c_to_row(r) -> CustomerRow:
         cust_name_en=(r.ENMCM1 or "").strip(),
         addr1=(r.TA1CM1 or "").strip(),
         addr2=(r.TA2CM1 or "").strip(),
+        addr3=(r.TA2CMX or "").strip() if hasattr(r, "TA2CMX") and r.TA2CMX else "",
         region_code=(r.REGCM1 or "").strip(),
         area_code=(r.ARECM1 or "").strip(),
         sub_area_code=(r.SUBCM1 or "").strip(),
@@ -715,7 +761,10 @@ def _c_to_row(r) -> CustomerRow:
         cust_type_name=(r.CT_NAME or "").strip() if hasattr(r, "CT_NAME") and r.CT_NAME else "",
         detail_code=(r.DTLCM1 or "").strip(),
         salesman_code=(r.CPSCM1 or "").strip(),
-        currency=(r.CURCM1 or "").strip(),
+        contact_person=(r.CPSCM1 or "").strip(),
+        currency=(r.CURCM1 or "BHT").strip() if (r.CURCM1 and r.CURCM1.strip()) else "BHT",
+        ship_to=(r.SHPCM1 or "").strip() if hasattr(r, "SHPCM1") and r.SHPCM1 else "",
+        shipped_per=(r.SPRCM1 or "L").strip() if hasattr(r, "SPRCM1") and r.SPRCM1 else "L",
         start_date=int(r.SDTCM1 or 0),
         workplace=(r.CUSCMX or "00").strip() if hasattr(r, "CUSCMX") and r.CUSCMX else "00",
         branch_no=(r.BRNCMX or "00000").strip() if hasattr(r, "BRNCMX") and r.BRNCMX else "00000",
@@ -767,8 +816,8 @@ def list_customers(
         SELECT 
             c."STSCM1", c."CNOCM1", c."ENMCM1", c."TNMCM1", c."TA1CM1", c."TA2CM1",
             c."REGCM1", c."ARECM1", c."SUBCM1", c."AMPCM1", c."CTPCM1", c."DTLCM1",
-            c."CPSCM1", c."CURCM1", c."SDTCM1",
-            x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
+            c."CPSCM1", c."CURCM1", c."SHPCM1", c."SPRCM1", c."SDTCM1",
+            x."TA2CMX", x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
             ct."TNMCDE" as "CT_NAME",
             (SELECT COUNT(*) FROM iszdta."BIKAM3" a WHERE TRIM(a."CNOAM3") = TRIM(c."CNOCM1")) as "AR_CNT"
         FROM iszdta."BIKCM1" c
@@ -797,8 +846,8 @@ def get_customer(cust_no: str, db: Session = Depends(get_db)):
         SELECT 
             c."STSCM1", c."CNOCM1", c."ENMCM1", c."TNMCM1", c."TA1CM1", c."TA2CM1",
             c."REGCM1", c."ARECM1", c."SUBCM1", c."AMPCM1", c."CTPCM1", c."DTLCM1",
-            c."CPSCM1", c."CURCM1", c."SDTCM1",
-            x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
+            c."CPSCM1", c."CURCM1", c."SHPCM1", c."SPRCM1", c."SDTCM1",
+            x."TA2CMX", x."CUSCMX", x."BRNCMX", x."TAXCMX", x."PSCCMX", x."TELCMX",
             ct."TNMCDE" as "CT_NAME",
             (SELECT COUNT(*) FROM iszdta."BIKAM3" a WHERE TRIM(a."CNOAM3") = TRIM(c."CNOCM1")) as "AR_CNT"
         FROM iszdta."BIKCM1" c
@@ -825,11 +874,11 @@ def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
         INSERT INTO iszdta."BIKCM1"
           ("STSCM1", "CNOCM1", "ENMCM1", "TNMCM1", "TA1CM1", "TA2CM1",
            "REGCM1", "ARECM1", "SUBCM1", "AMPCM1", "CTPCM1", "DTLCM1",
-           "CPSCM1", "CURCM1", "SDTCM1")
+           "CPSCM1", "CURCM1", "SHPCM1", "SPRCM1", "SDTCM1")
         VALUES
           (:sts, :cno, :enm, :tnm, :ta1, :ta2,
            :reg, :are, :sub, :amp, :ctp, :dtl,
-           :cps, :cur, :sdt)
+           :cps, :cur, :shp, :spr, :sdt)
     '''), {
         "sts": body.status, "cno": code.ljust(7),
         "enm": body.cust_name_en.ljust(35), "tnm": body.cust_name_th.ljust(50),
@@ -837,7 +886,10 @@ def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
         "reg": body.region_code.ljust(1), "are": body.area_code.ljust(1),
         "sub": body.sub_area_code.ljust(1), "amp": body.amphur_code.ljust(2),
         "ctp": body.cust_type.ljust(2), "dtl": body.detail_code.ljust(4),
-        "cps": body.salesman_code.ljust(4), "cur": body.currency.ljust(3),
+        "cps": (body.contact_person or body.salesman_code).ljust(4),
+        "cur": (body.currency or "BHT").ljust(3),
+        "shp": (body.ship_to or "").ljust(7),
+        "spr": (body.shipped_per or "L").ljust(1),
         "sdt": body.start_date,
     })
 
@@ -850,7 +902,7 @@ def create_customer(body: CustomerSave, db: Session = Depends(get_db)):
     '''), {
         "sts": body.status, "cno": code.ljust(7),
         "tnm": body.cust_name_th.ljust(50),
-        "ta1": body.addr1.ljust(50), "ta2": body.addr2.ljust(50),
+        "ta1": body.addr1.ljust(50), "ta2": body.addr3.ljust(50),
         "cus": body.workplace.ljust(10), "brn": body.branch_no.ljust(5),
         "tax": body.tax_id.ljust(20), "psc": body.ps_code.ljust(15),
         "tel": body.tel.ljust(15),
@@ -883,6 +935,8 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
             "DTLCM1" = :dtl,
             "CPSCM1" = :cps,
             "CURCM1" = :cur,
+            "SHPCM1" = :shp,
+            "SPRCM1" = :spr,
             "SDTCM1" = :sdt
         WHERE TRIM("CNOCM1") = :code
     '''), {
@@ -898,8 +952,10 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
         "amp": body.amphur_code.ljust(2),
         "ctp": body.cust_type.ljust(2),
         "dtl": body.detail_code.ljust(4),
-        "cps": body.salesman_code.ljust(4),
-        "cur": body.currency.ljust(3),
+        "cps": (body.contact_person or body.salesman_code).ljust(4),
+        "cur": (body.currency or "BHT").ljust(3),
+        "shp": (body.ship_to or "").ljust(7),
+        "spr": (body.shipped_per or "L").ljust(1),
         "sdt": body.start_date,
     })
 
@@ -923,7 +979,7 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
             "sts": body.status,
             "tnm": body.cust_name_th.ljust(50),
             "ta1": body.addr1.ljust(50),
-            "ta2": body.addr2.ljust(50),
+            "ta2": body.addr3.ljust(50),
             "cus": body.workplace.ljust(10),
             "brn": body.branch_no.ljust(5),
             "tax": body.tax_id.ljust(20),
@@ -939,7 +995,7 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
         '''), {
             "sts": body.status, "cno": code.ljust(7),
             "tnm": body.cust_name_th.ljust(50),
-            "ta1": body.addr1.ljust(50), "ta2": body.addr2.ljust(50),
+            "ta1": body.addr1.ljust(50), "ta2": body.addr3.ljust(50),
             "cus": body.workplace.ljust(10), "brn": body.branch_no.ljust(5),
             "tax": body.tax_id.ljust(20), "psc": body.ps_code.ljust(15),
             "tel": body.tel.ljust(15),
@@ -947,6 +1003,7 @@ def update_customer(cust_no: str, body: CustomerSave, db: Session = Depends(get_
 
     db.commit()
     return get_customer(code, db)
+
 
 
 @router.delete("/customers/{cust_no}", status_code=status.HTTP_204_NO_CONTENT)
