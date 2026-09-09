@@ -1,10 +1,10 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense, useMemo } from "react"
+import { useState, useEffect, useCallback, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
-  ArrowLeft, Building2, Users, Layers, Landmark, Receipt, FileText, CheckCircle2, XCircle
+  ArrowLeft, Building2, Users, Layers, Landmark, Receipt, FileText
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -102,321 +102,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const PAGE_SIZE = 18
 
 // ─────────────────────────────────────────────────
-// Vendor Department Accounts Dialog (SSM140 — F1 / SCRN04)
-// ─────────────────────────────────────────────────
-interface VendorApDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  vendor: VendorRow | null
-  departments: CodeItem[]
-  onUpdated: () => void
-}
-
-function VendorApDialog({ open, onOpenChange, vendor, departments, onUpdated }: VendorApDialogProps) {
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [accounts, setAccounts] = useState<DepartmentAccountRow[]>([])
-  const [editAcc, setEditAcc] = useState<string | null>(null)
-  
-  const [form, setForm] = useState({
-    account_type: "9900",
-    credit_term: 0,
-    credit_limit: 0,
-    status: "A",
-  })
-
-  const loadAccounts = useCallback(async () => {
-    if (!vendor) return
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts`)
-      if (!res.ok) throw new Error("ไม่สามารถโหลดข้อมูลเครดิตเทอมแผนกได้")
-      const data = await res.json()
-      setAccounts(data)
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
-    } finally {
-      setLoading(false)
-    }
-  }, [vendor])
-
-  useEffect(() => {
-    if (open && vendor) {
-      loadAccounts()
-      setEditAcc(null)
-      setForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
-    }
-  }, [open, vendor, loadAccounts])
-
-  const handleStartEdit = (acc: DepartmentAccountRow) => {
-    setEditAcc(acc.account_type)
-    setForm({
-      account_type: acc.account_type,
-      credit_term: acc.credit_term,
-      credit_limit: acc.credit_limit,
-      status: acc.status || "A",
-    })
-  }
-
-  const handleCancelEdit = () => {
-    setEditAcc(null)
-    setForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
-  }
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!vendor) return
-    setSaving(true)
-    setError(null)
-    try {
-      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.detail || "บันทึกข้อมูลเครดิตเทอมแผนกไม่สำเร็จ")
-      }
-      handleCancelEdit()
-      await loadAccounts()
-      onUpdated()
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDelete = async (accType: string) => {
-    if (!vendor) return
-    if (!confirm(`ต้องการลบข้อมูลแผนก ${accType} หรือไม่?`)) return
-    try {
-      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts/${accType}`, {
-        method: "DELETE",
-      })
-      if (!res.ok) throw new Error("ลบข้อมูลไม่สำเร็จ")
-      await loadAccounts()
-      onUpdated()
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบ")
-    }
-  }
-
-  if (!vendor) return null
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
-        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Layers className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-                จัดการเครดิตเทอมแยกตามแผนก (F1 — SCRN04)
-              </DialogTitle>
-              <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
-                <span>รหัสผู้ขาย: <strong className="text-slate-800 dark:text-slate-200">{vendor.vendor_code}</strong></span>
-                <span>ชื่อผู้ขาย: <strong className="text-slate-800 dark:text-slate-200">{vendor.thai_name}</strong></span>
-              </div>
-            </div>
-            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200">
-              {accounts.length} แผนกที่ผูกไว้
-            </Badge>
-          </div>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {error && (
-            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
-              {error}
-            </div>
-          )}
-
-          {/* รายการแผนกที่มีอยู่ */}
-          <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-            <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">ตารางแผนกและเครดิตเทอม (BIKYM3)</span>
-              <span className="text-[11px] text-slate-500">กดแก้ไขเพื่อปรับปรุงข้อมูลแต่ละแผนก</span>
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
-                  <TableHead className="w-24">รหัสแผนก</TableHead>
-                  <TableHead>ชื่อแผนก</TableHead>
-                  <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
-                  <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
-                  <TableHead className="text-center w-24">สถานะ</TableHead>
-                  <TableHead className="text-center w-24">การดำเนินการ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
-                      กำลังโหลดข้อมูลแผนก...
-                    </TableCell>
-                  </TableRow>
-                ) : accounts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
-                      ยังไม่มีข้อมูลแผนกสำหรับเจ้าหนี้รายนี้ (ใช้ฟอร์มด้านล่างเพื่อเพิ่มแผนก)
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  accounts.map((acc) => (
-                    <TableRow key={acc.account_type} className={cn("text-xs", editAcc === acc.account_type && "bg-indigo-50/60 dark:bg-indigo-950/40")}>
-                      <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {acc.account_type}
-                      </TableCell>
-                      <TableCell className="text-slate-700 dark:text-slate-300">
-                        {acc.department_name || "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {acc.credit_term} วัน
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {acc.credit_limit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant={acc.status === "A" ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
-                          {acc.status === "A" ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <Button size="icon" variant="ghost" className="h-6 w-6 text-indigo-600" onClick={() => handleStartEdit(acc)}>
-                            <Pencil className="h-3 w-3" />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-6 w-6 text-red-600" onClick={() => handleDelete(acc.account_type)}>
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* ฟอร์มเพิ่ม/แก้ไขแผนก (SCRN04) */}
-          <form onSubmit={handleSave} className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                {editAcc ? `แก้ไขข้อมูลแผนก: ${editAcc}` : "เพิ่มแผนกใหม่ให้กับเจ้าหนี้"}
-              </span>
-              {editAcc && (
-                <Button size="sm" variant="ghost" type="button" className="h-6 text-xs text-slate-500" onClick={handleCancelEdit}>
-                  ยกเลิกการแก้ไข
-                </Button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัสแผนก
-                </label>
-                {editAcc ? (
-                  <Input
-                    value={form.account_type}
-                    disabled
-                    className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                ) : (
-                  <select
-                    value={form.account_type}
-                    onChange={(e) => setForm({ ...form, account_type: e.target.value })}
-                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  >
-                    {departments.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.code} — {d.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  เครดิตเทอม (วัน)
-                </label>
-                <Input
-                  type="number"
-                  value={form.credit_term}
-                  onChange={(e) => setForm({ ...form, credit_term: parseInt(e.target.value, 10) || 0 })}
-                  onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs text-right font-mono"
-                  min={0}
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  วงเงินเครดิต (บาท)
-                </label>
-                <Input
-                  type="number"
-                  value={form.credit_limit}
-                  onChange={(e) => setForm({ ...form, credit_limit: parseFloat(e.target.value) || 0 })}
-                  onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs text-right font-mono"
-                  min={0}
-                  step={100}
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สถานะการใช้งาน
-                </label>
-                <div className="flex gap-1 h-8 items-center">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={form.status === "A" ? "default" : "outline"}
-                    className={cn("h-8 flex-1 text-xs", form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
-                    onClick={() => setForm({ ...form, status: "A" })}
-                  >
-                    Active
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={form.status === "I" ? "default" : "outline"}
-                    className={cn("h-8 flex-1 text-xs", form.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
-                    onClick={() => setForm({ ...form, status: "I" })}
-                  >
-                    Inactive
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={saving} size="sm" className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1">
-                {saving ? "กำลังบันทึก..." : editAcc ? "บันทึกการแก้ไขแผนก" : "เพิ่มแผนก (Enter)"}
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
-          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
-            ปิดหน้าต่าง (F12)
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ─────────────────────────────────────────────────
-// Vendor Main Dialog (SSM140S — SCRN02 ภาพที่ 4)
+// Vendor Modal with 4 Tabs (SCRN02 + SCRN04)
 // ─────────────────────────────────────────────────
 interface VendorDialogProps {
   open: boolean
@@ -424,14 +110,15 @@ interface VendorDialogProps {
   editTarget: VendorRow | null
   lookups: LookupsData
   onSuccess: (savedCode: string) => void
-  onOpenApDialog: (vendor: VendorRow) => void
 }
 
-function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOpenApDialog }: VendorDialogProps) {
+function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: VendorDialogProps) {
   const isEdit = !!editTarget
+  const [activeTab, setActiveTab] = useState<"cheque" | "tax_doc" | "banking" | "dept">("cheque")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Main vendor form
   const [form, setForm] = useState({
     vendor_code: "",
     status: "A",
@@ -457,9 +144,40 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
     wht_rate: 0.0,
   })
 
+  // Department accounts (Tab 4)
+  const [deptAccounts, setDeptAccounts] = useState<DepartmentAccountRow[]>([])
+  const [loadingDepts, setLoadingDepts] = useState(false)
+  const [editingDeptAcc, setEditingDeptAcc] = useState<string | null>(null)
+  const [deptForm, setDeptForm] = useState({
+    account_type: "9900",
+    credit_term: 0,
+    credit_limit: 0,
+    status: "A",
+  })
+
+  const loadDeptAccounts = useCallback(async (vCode: string) => {
+    if (!vCode) return
+    setLoadingDepts(true)
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vCode}/ap-accounts`)
+      if (res.ok) {
+        const data = await res.json()
+        setDeptAccounts(data)
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingDepts(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (open) {
       setError(null)
+      setActiveTab("cheque")
+      setEditingDeptAcc(null)
+      setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+
       if (editTarget) {
         setForm({
           vendor_code: editTarget.vendor_code,
@@ -485,6 +203,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
           income_type: editTarget.income_type || "01",
           wht_rate: editTarget.wht_rate || 0.0,
         })
+        loadDeptAccounts(editTarget.vendor_code)
       } else {
         setForm({
           vendor_code: "",
@@ -510,18 +229,21 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
           income_type: "01",
           wht_rate: 0.0,
         })
+        setDeptAccounts([])
       }
     }
-  }, [open, editTarget])
+  }, [open, editTarget, loadDeptAccounts])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.vendor_code.trim()) {
       setError("กรุณากรอกรหัสเจ้าหนี้")
+      setActiveTab("cheque")
       return
     }
     if (!form.thai_name.trim()) {
       setError("กรุณากรอกชื่อเจ้าหนี้ภาษาไทย")
+      setActiveTab("cheque")
       return
     }
 
@@ -551,15 +273,59 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
     }
   }
 
+  // Dept account save in Tab 4
+  const handleSaveDept = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.vendor_code.trim()) return
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${form.vendor_code.trim()}/ap-accounts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(deptForm),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "บันทึกแผนกไม่สำเร็จ")
+      }
+      setEditingDeptAcc(null)
+      setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+      loadDeptAccounts(form.vendor_code.trim())
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกแผนก")
+    }
+  }
+
+  const handleDeleteDept = async (accType: string) => {
+    if (!form.vendor_code.trim()) return
+    if (!confirm(`ต้องการลบข้อมูลแผนก ${accType} หรือไม่?`)) return
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${form.vendor_code.trim()}/ap-accounts/${accType}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("ลบข้อมูลแผนกไม่สำเร็จ")
+      loadDeptAccounts(form.vendor_code.trim())
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบแผนก")
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
         <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Building2 className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              {isEdit ? "แก้ไขข้อมูลเจ้าหนี้ (SSM140 — SCRN02)" : "เพิ่มข้อมูลเจ้าหนี้ใหม่ (SSM140)"}
-            </DialogTitle>
+              <div>
+                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                  {isEdit ? `ข้อมูลเจ้าหนี้: ${form.vendor_code} ${form.thai_name}` : "เพิ่มข้อมูลเจ้าหนี้ใหม่"}
+                </DialogTitle>
+                <p className="text-[11px] text-slate-500">
+                  ระบบบริหารจัดการข้อมูลเจ้าหนี้ พิมพ์เช็ค หนังสือรับรอง ภ.ง.ด. ภาษี บัญชีธนาคาร และเครดิตเทอมแผนก
+                </p>
+              </div>
+            </div>
+
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">สถานะ:</span>
               <div className="flex gap-1">
@@ -584,356 +350,613 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
               </div>
             </div>
           </div>
+
+          {/* 4 แท็บ ด้านในหน้าต่างแก้ไข */}
+          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab("cheque")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "cheque"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Landmark className="h-3.5 w-3.5" />
+              1. ข้อมูลผู้ขายและพิมพ์เช็ค
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("tax_doc")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "tax_doc"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              2. ข้อมูลพิมพ์ ภ.ง.ด.
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("banking")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "banking"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              3. ข้อมูลภาษี, ธนาคาร และหัก ณ ที่จ่าย
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("dept")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "dept"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              4. เครดิตเทอมแผนก ({deptAccounts.length})
+            </button>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
               {error}
             </div>
           )}
 
-          {/* ส่วนที่ 1: ข้อมูลผู้ขายและชื่อพิมพ์เช็ค (Vendor & Cheque Info) */}
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                1. ข้อมูลผู้ขายและชื่อสำหรับพิมพ์เช็ค (Vendor & Cheque Information)
-              </span>
-            </div>
+          {/* แท็บที่ 1: ข้อมูลผู้ขายและชื่อสำหรับพิมพ์เช็ค */}
+          {activeTab === "cheque" && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัสเจ้าหนี้
+                  </label>
+                  <Input
+                    value={form.vendor_code}
+                    disabled={isEdit}
+                    maxLength={5}
+                    onChange={(e) => setForm({ ...form, vendor_code: e.target.value.toUpperCase() })}
+                    className={cn(
+                      "h-8 text-xs font-mono",
+                      isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัสเจ้าหนี้
-                </label>
-                <Input
-                  value={form.vendor_code}
-                  disabled={isEdit}
-                  maxLength={5}
-                  onChange={(e) => setForm({ ...form, vendor_code: e.target.value.toUpperCase() })}
-                  className={cn(
-                    "h-8 text-xs font-mono",
-                    isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
-                />
+                <div className="md:col-span-2">
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ชื่อเจ้าหนี้ภาษาไทย
+                  </label>
+                  <Input
+                    value={form.thai_name}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, thai_name: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
 
-              <div className="md:col-span-2">
+              <div>
                 <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ชื่อเจ้าหนี้ภาษาไทย
+                  ชื่อเจ้าหนี้ (พิมพ์เช็ค)
                 </label>
                 <Input
-                  value={form.thai_name}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, thai_name: e.target.value })}
+                  value={form.cheque_name}
+                  maxLength={35}
+                  onChange={(e) => setForm({ ...form, cheque_name: e.target.value })}
                   className="h-8 text-xs"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                ชื่อเจ้าหนี้ (พิมพ์เช็ค)
-              </label>
-              <Input
-                value={form.cheque_name}
-                maxLength={35}
-                onChange={(e) => setForm({ ...form, cheque_name: e.target.value })}
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 pt-1">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 1
-                </label>
-                <Input
-                  value={form.cheque_addr1}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, cheque_addr1: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 2
-                </label>
-                <Input
-                  value={form.cheque_addr2}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, cheque_addr2: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 3
-                </label>
-                <Input
-                  value={form.cheque_addr3}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, cheque_addr3: e.target.value })}
-                  className="h-8 text-xs"
-                />
+              <div className="grid grid-cols-1 gap-2 pt-1">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 1
+                  </label>
+                  <Input
+                    value={form.cheque_addr1}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, cheque_addr1: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 2
+                  </label>
+                  <Input
+                    value={form.cheque_addr2}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, cheque_addr2: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 3
+                  </label>
+                  <Input
+                    value={form.cheque_addr3}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, cheque_addr3: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* ส่วนที่ 2: ข้อมูลพิมพ์ ภ.ง.ด. (Withholding Tax Certificate Info) */}
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                2. ข้อมูลสำหรับพิมพ์หนังสือรับรองหัก ณ ที่จ่าย ภ.ง.ด. (Withholding Tax Information)
-              </span>
-            </div>
+          {/* แท็บที่ 2: ข้อมูลสำหรับพิมพ์หนังสือรับรองหัก ณ ที่จ่าย ภ.ง.ด. */}
+          {activeTab === "tax_doc" && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    คำนำหน้า
+                  </label>
+                  <Input
+                    value={form.company_prefix}
+                    maxLength={14}
+                    onChange={(e) => setForm({ ...form, company_prefix: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ชื่อบริษัท (พิมพ์ ภ.ง.ด.)
+                  </label>
+                  <Input
+                    value={form.company_name}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  คำนำหน้า
-                </label>
-                <Input
-                  value={form.company_prefix}
-                  maxLength={14}
-                  onChange={(e) => setForm({ ...form, company_prefix: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div className="md:col-span-3">
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ชื่อบริษัท (พิมพ์ ภ.ง.ด.)
-                </label>
-                <Input
-                  value={form.company_name}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, company_name: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 pt-1">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 1
-                </label>
-                <Input
-                  value={form.tax_addr1}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, tax_addr1: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 2
-                </label>
-                <Input
-                  value={form.tax_addr2}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, tax_addr2: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 3
-                </label>
-                <Input
-                  value={form.tax_addr3}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, tax_addr3: e.target.value })}
-                  className="h-8 text-xs"
-                />
+              <div className="grid grid-cols-1 gap-2 pt-1">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 1
+                  </label>
+                  <Input
+                    value={form.tax_addr1}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, tax_addr1: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 2
+                  </label>
+                  <Input
+                    value={form.tax_addr2}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, tax_addr2: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 3
+                  </label>
+                  <Input
+                    value={form.tax_addr3}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, tax_addr3: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* ส่วนที่ 3: ข้อมูลประเภท, ภาษี, บัญชีธนาคาร (Tax, Banking & WHT) */}
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                3. ข้อมูลภาษี, บัญชีธนาคาร และอัตราภาษีหัก ณ ที่จ่าย (Tax, Banking & Withholding)
-              </span>
-            </div>
+          {/* แท็บที่ 3: ข้อมูลภาษี, บัญชีธนาคาร และหัก ณ ที่จ่าย */}
+          {activeTab === "banking" && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทผู้จำหน่าย
+                  </label>
+                  <select
+                    value={form.vendor_type}
+                    onChange={(e) => setForm({ ...form, vendor_type: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.vendor_types.map((vt) => (
+                      <option key={vt.code} value={vt.code}>
+                        {vt.code} — {vt.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ประเภทผู้จำหน่าย
-                </label>
-                <select
-                  value={form.vendor_type}
-                  onChange={(e) => setForm({ ...form, vendor_type: e.target.value })}
-                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
-                >
-                  {lookups.vendor_types.map((vt) => (
-                    <option key={vt.code} value={vt.code}>
-                      {vt.code} — {vt.name}
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัสไปรษณีย์
+                  </label>
+                  <Input
+                    value={form.zip_code}
+                    maxLength={5}
+                    onChange={(e) => setForm({ ...form, zip_code: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    สถานประกอบการ
+                  </label>
+                  <Input
+                    value={form.workplace}
+                    maxLength={2}
+                    onChange={(e) => setForm({ ...form, workplace: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    สาขาที่
+                  </label>
+                  <Input
+                    value={form.branch_no}
+                    maxLength={5}
+                    onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัสไปรษณีย์
-                </label>
-                <Input
-                  value={form.zip_code}
-                  maxLength={5}
-                  onChange={(e) => setForm({ ...form, zip_code: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    เลขประจำตัวผู้เสียภาษี (Tax No.)
+                  </label>
+                  <Input
+                    value={form.tax_no}
+                    maxLength={13}
+                    onChange={(e) => setForm({ ...form, tax_no: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ธนาคาร
+                  </label>
+                  <select
+                    value={form.bank_code}
+                    onChange={(e) => setForm({ ...form, bank_code: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">— เลือกธนาคาร —</option>
+                    {lookups.banks.map((b) => (
+                      <option key={b.code} value={b.code}>
+                        {b.code} — {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    เลขที่บัญชีธนาคาร
+                  </label>
+                  <Input
+                    value={form.bank_no}
+                    maxLength={15}
+                    onChange={(e) => setForm({ ...form, bank_no: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สถานประกอบการ
-                </label>
-                <Input
-                  value={form.workplace}
-                  maxLength={2}
-                  onChange={(e) => setForm({ ...form, workplace: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ผู้รับผิดชอบค่าธรรมเนียม
+                  </label>
+                  <select
+                    value={form.beneficiary_charge}
+                    onChange={(e) => setForm({ ...form, beneficiary_charge: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="N">N — ไม่รับผิดชอบ</option>
+                    <option value="Y">Y — รับผิดชอบ</option>
+                  </select>
+                </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สาขาที่
-                </label>
-                <Input
-                  value={form.branch_no}
-                  maxLength={5}
-                  onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทเงินได้ ภ.ง.ด.
+                  </label>
+                  <select
+                    value={form.income_type}
+                    onChange={(e) => setForm({ ...form, income_type: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.income_types.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  เลขประจำตัวผู้เสียภาษี (Tax No.)
-                </label>
-                <Input
-                  value={form.tax_no}
-                  maxLength={13}
-                  onChange={(e) => setForm({ ...form, tax_no: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ธนาคาร
-                </label>
-                <select
-                  value={form.bank_code}
-                  onChange={(e) => setForm({ ...form, bank_code: e.target.value })}
-                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
-                >
-                  <option value="">— เลือกธนาคาร —</option>
-                  {lookups.banks.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  เลขที่บัญชีธนาคาร
-                </label>
-                <Input
-                  value={form.bank_no}
-                  maxLength={15}
-                  onChange={(e) => setForm({ ...form, bank_no: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ผู้รับผิดชอบค่าธรรมเนียม
-                </label>
-                <select
-                  value={form.beneficiary_charge}
-                  onChange={(e) => setForm({ ...form, beneficiary_charge: e.target.value })}
-                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
-                >
-                  <option value="N">N — ไม่รับผิดชอบ</option>
-                  <option value="Y">Y — รับผิดชอบ</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ประเภทเงินได้ ภ.ง.ด.
-                </label>
-                <select
-                  value={form.income_type}
-                  onChange={(e) => setForm({ ...form, income_type: e.target.value })}
-                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
-                >
-                  {lookups.income_types.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.code} — {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  อัตราภาษีหัก ณ ที่จ่าย (%)
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={form.wht_rate}
-                  onChange={(e) => setForm({ ...form, wht_rate: parseFloat(e.target.value) || 0.0 })}
-                  onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right"
-                />
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    อัตราภาษีหัก ณ ที่จ่าย (%)
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={form.wht_rate}
+                    onChange={(e) => setForm({ ...form, wht_rate: parseFloat(e.target.value) || 0.0 })}
+                    onFocus={(e) => e.target.select()}
+                    className="h-8 text-xs font-mono text-right"
+                  />
+                </div>
               </div>
             </div>
-          </div>
-        </form>
+          )}
 
-        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center sm:justify-between">
-          <div>
-            {isEdit && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs text-indigo-700 dark:text-indigo-300 border-indigo-200 hover:bg-indigo-50 gap-1.5"
-                onClick={() => editTarget && onOpenApDialog(editTarget)}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                เครดิตเทอมแผนก (F1)
-              </Button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
-              ยกเลิก (F12)
-            </Button>
-            <Button size="sm" disabled={saving} className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white" onClick={handleSubmit}>
-              {saving ? "กำลังบันทึก..." : "บันทึก (Enter)"}
-            </Button>
-          </div>
+          {/* แท็บที่ 4: เครดิตเทอมแผนก (F1 / SCRN04 จาก BIKYM3) */}
+          {activeTab === "dept" && (
+            <div className="space-y-4">
+              {!isEdit ? (
+                <div className="p-8 text-center bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 text-xs">
+                  กรุณาบันทึกข้อมูลหลักของเจ้าหนี้ก่อน จึงจะสามารถกำหนดเครดิตเทอมแยกตามแผนกได้
+                </div>
+              ) : (
+                <>
+                  {/* ตารางแผนกที่มีอยู่ */}
+                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        ตารางแผนกและเครดิตเทอม (BIKYM3)
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        ผูกแล้ว {deptAccounts.length} แผนก
+                      </span>
+                    </div>
+
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
+                          <TableHead className="w-24">รหัสแผนก</TableHead>
+                          <TableHead>ชื่อแผนก</TableHead>
+                          <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
+                          <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
+                          <TableHead className="text-center w-24">สถานะ</TableHead>
+                          <TableHead className="text-center w-24">การดำเนินการ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingDepts ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                              กำลังโหลดข้อมูลแผนก...
+                            </TableCell>
+                          </TableRow>
+                        ) : deptAccounts.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                              ยังไม่มีข้อมูลแผนกสำหรับเจ้าหนี้รายนี้ (สามารถเพิ่มแผนกได้ที่ฟอร์มด้านล่าง)
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          deptAccounts.map((acc) => (
+                            <TableRow
+                              key={acc.account_type}
+                              className={cn("text-xs", editingDeptAcc === acc.account_type && "bg-indigo-50/60 dark:bg-indigo-950/40")}
+                            >
+                              <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                {acc.account_type}
+                              </TableCell>
+                              <TableCell className="text-slate-700 dark:text-slate-300">
+                                {acc.department_name || "—"}
+                              </TableCell>
+                              <TableCell className="text-right font-mono">
+                                {acc.credit_term} วัน
+                              </TableCell>
+                              <TableCell className="text-right font-mono">
+                                {acc.credit_limit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Badge variant={acc.status === "A" ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
+                                  {acc.status === "A" ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <div className="flex items-center justify-center gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    type="button"
+                                    className="h-6 w-6 text-indigo-600"
+                                    onClick={() => {
+                                      setEditingDeptAcc(acc.account_type)
+                                      setDeptForm({
+                                        account_type: acc.account_type,
+                                        credit_term: acc.credit_term,
+                                        credit_limit: acc.credit_limit,
+                                        status: acc.status || "A",
+                                      })
+                                    }}
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    type="button"
+                                    className="h-6 w-6 text-red-600"
+                                    onClick={() => handleDeleteDept(acc.account_type)}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* ฟอร์มเพิ่ม/แก้ไขแผนก */}
+                  <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        {editingDeptAcc ? `แก้ไขข้อมูลแผนก: ${editingDeptAcc}` : "เพิ่มแผนกใหม่ให้กับเจ้าหนี้"}
+                      </span>
+                      {editingDeptAcc && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          className="h-6 text-xs text-slate-500"
+                          onClick={() => {
+                            setEditingDeptAcc(null)
+                            setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+                          }}
+                        >
+                          ยกเลิกการแก้ไขแผนก
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          รหัสแผนก
+                        </label>
+                        {editingDeptAcc ? (
+                          <Input
+                            value={deptForm.account_type}
+                            disabled
+                            className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          />
+                        ) : (
+                          <select
+                            value={deptForm.account_type}
+                            onChange={(e) => setDeptForm({ ...deptForm, account_type: e.target.value })}
+                            className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                          >
+                            {lookups.departments.map((d) => (
+                              <option key={d.code} value={d.code}>
+                                {d.code} — {d.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          เครดิตเทอม (วัน)
+                        </label>
+                        <Input
+                          type="number"
+                          value={deptForm.credit_term}
+                          onChange={(e) => setDeptForm({ ...deptForm, credit_term: parseInt(e.target.value, 10) || 0 })}
+                          onFocus={(e) => e.target.select()}
+                          className="h-8 text-xs text-right font-mono"
+                          min={0}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          วงเงินเครดิต (บาท)
+                        </label>
+                        <Input
+                          type="number"
+                          value={deptForm.credit_limit}
+                          onChange={(e) => setDeptForm({ ...deptForm, credit_limit: parseFloat(e.target.value) || 0 })}
+                          onFocus={(e) => e.target.select()}
+                          className="h-8 text-xs text-right font-mono"
+                          min={0}
+                          step={100}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          สถานะแผนก
+                        </label>
+                        <div className="flex gap-1 h-8 items-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={deptForm.status === "A" ? "default" : "outline"}
+                            className={cn("h-8 flex-1 text-xs", deptForm.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                            onClick={() => setDeptForm({ ...deptForm, status: "A" })}
+                          >
+                            Active
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={deptForm.status === "I" ? "default" : "outline"}
+                            className={cn("h-8 flex-1 text-xs", deptForm.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                            onClick={() => setDeptForm({ ...deptForm, status: "I" })}
+                          >
+                            Inactive
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSaveDept}
+                        className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                      >
+                        {editingDeptAcc ? "บันทึกการแก้ไขแผนก" : "บันทึกเพิ่มแผนก (Enter)"}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+            ยกเลิก (F12)
+          </Button>
+          <Button
+            size="sm"
+            disabled={saving}
+            className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+            onClick={handleSubmit}
+          >
+            {saving ? "กำลังบันทึก..." : "บันทึกข้อมูลหลัก (Enter)"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -941,7 +964,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOp
 }
 
 // ─────────────────────────────────────────────────
-// Customer Main Dialog (SSM120S — ลูกหนี้)
+// Customer Modal with 3 Tabs (SCRN02 + BIKAM3)
 // ─────────────────────────────────────────────────
 interface CustomerDialogProps {
   open: boolean
@@ -953,6 +976,7 @@ interface CustomerDialogProps {
 
 function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: CustomerDialogProps) {
   const isEdit = !!editTarget
+  const [activeTab, setActiveTab] = useState<"general" | "tax_info" | "dept">("general")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -979,9 +1003,40 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     tel: "",
   })
 
+  // Customer Department accounts (BIKAM3)
+  const [deptAccounts, setDeptAccounts] = useState<DepartmentAccountRow[]>([])
+  const [loadingDepts, setLoadingDepts] = useState(false)
+  const [editingDeptAcc, setEditingDeptAcc] = useState<string | null>(null)
+  const [deptForm, setDeptForm] = useState({
+    account_type: "9900",
+    credit_term: 0,
+    credit_limit: 0,
+    status: "A",
+  })
+
+  const loadDeptAccounts = useCallback(async (cCode: string) => {
+    if (!cCode) return
+    setLoadingDepts(true)
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${cCode}/ar-accounts`)
+      if (res.ok) {
+        const data = await res.json()
+        setDeptAccounts(data)
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingDepts(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (open) {
       setError(null)
+      setActiveTab("general")
+      setEditingDeptAcc(null)
+      setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+
       if (editTarget) {
         setForm({
           cust_no: editTarget.cust_no,
@@ -1005,6 +1060,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           ps_code: editTarget.ps_code || "",
           tel: editTarget.tel || "",
         })
+        loadDeptAccounts(editTarget.cust_no)
       } else {
         setForm({
           cust_no: "",
@@ -1028,18 +1084,21 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           ps_code: "",
           tel: "",
         })
+        setDeptAccounts([])
       }
     }
-  }, [open, editTarget])
+  }, [open, editTarget, loadDeptAccounts])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.cust_no.trim()) {
       setError("กรุณากรอกรหัสลูกค้า")
+      setActiveTab("general")
       return
     }
     if (!form.cust_name_th.trim()) {
       setError("กรุณากรอกชื่อลูกค้าภาษาไทย")
+      setActiveTab("general")
       return
     }
 
@@ -1069,15 +1128,58 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
     }
   }
 
+  const handleSaveDept = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.cust_no.trim()) return
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${form.cust_no.trim()}/ar-accounts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(deptForm),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "บันทึกแผนกไม่สำเร็จ")
+      }
+      setEditingDeptAcc(null)
+      setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+      loadDeptAccounts(form.cust_no.trim())
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกแผนก")
+    }
+  }
+
+  const handleDeleteDept = async (accType: string) => {
+    if (!form.cust_no.trim()) return
+    if (!confirm(`ต้องการลบข้อมูลแผนก ${accType} หรือไม่?`)) return
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/customers/${form.cust_no.trim()}/ar-accounts/${accType}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("ลบข้อมูลแผนกไม่สำเร็จ")
+      loadDeptAccounts(form.cust_no.trim())
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบแผนก")
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
         <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              {isEdit ? "แก้ไขข้อมูลลูกหนี้ (SSM120 — SCRN02)" : "เพิ่มข้อมูลลูกหนี้ใหม่ (SSM120)"}
-            </DialogTitle>
+              <div>
+                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                  {isEdit ? `ข้อมูลลูกค้า: ${form.cust_no} ${form.cust_name_th}` : "เพิ่มข้อมูลลูกค้าใหม่"}
+                </DialogTitle>
+                <p className="text-[11px] text-slate-500">
+                  ระบบบริหารจัดการข้อมูลลูกค้า ภาษี สาขา และเครดิตเทอมแยกตามแผนก
+                </p>
+              </div>
+            </div>
+
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">สถานะ:</span>
               <div className="flex gap-1">
@@ -1102,214 +1204,475 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
               </div>
             </div>
           </div>
+
+          {/* แท็บด้านในของลูกค้า */}
+          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab("general")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "general"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Users className="h-3.5 w-3.5" />
+              1. ข้อมูลทั่วไปลูกค้า
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("tax_info")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "tax_info"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              2. ข้อมูลภาษีและสาขา
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("dept")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "dept"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              3. เครดิตเทอมแผนก ({deptAccounts.length})
+            </button>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
               {error}
             </div>
           )}
 
-          {/* ข้อมูลลูกค้า */}
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                1. ข้อมูลทั่วไปลูกค้า (Customer Information)
-              </span>
-            </div>
+          {activeTab === "general" && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัสลูกค้า
+                  </label>
+                  <Input
+                    value={form.cust_no}
+                    disabled={isEdit}
+                    maxLength={7}
+                    onChange={(e) => setForm({ ...form, cust_no: e.target.value.toUpperCase() })}
+                    className={cn(
+                      "h-8 text-xs font-mono",
+                      isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัสลูกค้า
-                </label>
-                <Input
-                  value={form.cust_no}
-                  disabled={isEdit}
-                  maxLength={7}
-                  onChange={(e) => setForm({ ...form, cust_no: e.target.value.toUpperCase() })}
-                  className={cn(
-                    "h-8 text-xs font-mono",
-                    isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
-                />
+                <div className="md:col-span-2">
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ชื่อลูกค้าภาษาไทย
+                  </label>
+                  <Input
+                    value={form.cust_name_th}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, cust_name_th: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
 
-              <div className="md:col-span-2">
+              <div>
                 <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ชื่อลูกค้าภาษาไทย
+                  ชื่อลูกค้าภาษาอังกฤษ
                 </label>
                 <Input
-                  value={form.cust_name_th}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, cust_name_th: e.target.value })}
+                  value={form.cust_name_en}
+                  maxLength={35}
+                  onChange={(e) => setForm({ ...form, cust_name_en: e.target.value })}
                   className="h-8 text-xs"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                ชื่อลูกค้าภาษาอังกฤษ
-              </label>
-              <Input
-                value={form.cust_name_en}
-                maxLength={35}
-                onChange={(e) => setForm({ ...form, cust_name_en: e.target.value })}
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่บรรทัดที่ 1
-                </label>
-                <Input
-                  value={form.addr1}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, addr1: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ที่อยู่บรรทัดที่ 2
-                </label>
-                <Input
-                  value={form.addr2}
-                  maxLength={50}
-                  onChange={(e) => setForm({ ...form, addr2: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  ประเภทลูกค้า
-                </label>
-                <select
-                  value={form.cust_type}
-                  onChange={(e) => setForm({ ...form, cust_type: e.target.value })}
-                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
-                >
-                  {lookups.customer_types.map((ct) => (
-                    <option key={ct.code} value={ct.code}>
-                      {ct.code} — {ct.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่บรรทัดที่ 1
+                  </label>
+                  <Input
+                    value={form.addr1}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, addr1: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ที่อยู่บรรทัดที่ 2
+                  </label>
+                  <Input
+                    value={form.addr2}
+                    maxLength={50}
+                    onChange={(e) => setForm({ ...form, addr2: e.target.value })}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัสพนักงานขาย/เก็บเงิน
-                </label>
-                <Input
-                  value={form.salesman_code}
-                  maxLength={4}
-                  onChange={(e) => setForm({ ...form, salesman_code: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    ประเภทลูกค้า
+                  </label>
+                  <select
+                    value={form.cust_type}
+                    onChange={(e) => setForm({ ...form, cust_type: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.customer_types.map((ct) => (
+                      <option key={ct.code} value={ct.code}>
+                        {ct.code} — {ct.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สกุลเงิน
-                </label>
-                <Input
-                  value={form.currency}
-                  maxLength={3}
-                  onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
-                  className="h-8 text-xs font-mono"
-                />
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัสพนักงานขาย/เก็บเงิน
+                  </label>
+                  <Input
+                    value={form.salesman_code}
+                    maxLength={4}
+                    onChange={(e) => setForm({ ...form, salesman_code: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    สกุลเงิน
+                  </label>
+                  <Input
+                    value={form.currency}
+                    maxLength={3}
+                    onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* ข้อมูลภาษีและสาขา (BIKCMX) */}
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                2. ข้อมูลภาษีและสาขา (Tax & Branch Information)
-              </span>
-            </div>
+          {activeTab === "tax_info" && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    สถานประกอบการ
+                  </label>
+                  <Input
+                    value={form.workplace}
+                    maxLength={10}
+                    onChange={(e) => setForm({ ...form, workplace: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สถานประกอบการ
-                </label>
-                <Input
-                  value={form.workplace}
-                  maxLength={10}
-                  onChange={(e) => setForm({ ...form, workplace: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    สาขาที่
+                  </label>
+                  <Input
+                    value={form.branch_no}
+                    maxLength={5}
+                    onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    เลขประจำตัวผู้เสียภาษี
+                  </label>
+                  <Input
+                    value={form.tax_id}
+                    maxLength={20}
+                    onChange={(e) => setForm({ ...form, tax_id: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  สาขาที่
-                </label>
-                <Input
-                  value={form.branch_no}
-                  maxLength={5}
-                  onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    เบอร์โทรศัพท์
+                  </label>
+                  <Input
+                    value={form.tel}
+                    maxLength={15}
+                    onChange={(e) => setForm({ ...form, tel: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  เลขประจำตัวผู้เสียภาษี
-                </label>
-                <Input
-                  value={form.tax_id}
-                  maxLength={20}
-                  onChange={(e) => setForm({ ...form, tax_id: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  เบอร์โทรศัพท์
-                </label>
-                <Input
-                  value={form.tel}
-                  maxLength={15}
-                  onChange={(e) => setForm({ ...form, tel: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                  รหัส P.S. Code
-                </label>
-                <Input
-                  value={form.ps_code}
-                  maxLength={15}
-                  onChange={(e) => setForm({ ...form, ps_code: e.target.value })}
-                  className="h-8 text-xs font-mono"
-                />
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                    รหัส P.S. Code
+                  </label>
+                  <Input
+                    value={form.ps_code}
+                    maxLength={15}
+                    onChange={(e) => setForm({ ...form, ps_code: e.target.value })}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
               </div>
             </div>
-          </div>
-        </form>
+          )}
+
+          {activeTab === "dept" && (
+            <div className="space-y-4">
+              {!isEdit ? (
+                <div className="p-8 text-center bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 text-xs">
+                  กรุณาบันทึกข้อมูลหลักของลูกหนี้ก่อน จึงจะสามารถกำหนดเครดิตเทอมแยกตามแผนกได้
+                </div>
+              ) : (
+                <>
+                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        ตารางแผนกและเครดิตเทอมลูกค้า (BIKAM3)
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        ผูกแล้ว {deptAccounts.length} แผนก
+                      </span>
+                    </div>
+
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
+                          <TableHead className="w-24">รหัสแผนก</TableHead>
+                          <TableHead>ชื่อแผนก</TableHead>
+                          <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
+                          <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
+                          <TableHead className="text-center w-24">สถานะ</TableHead>
+                          <TableHead className="text-center w-24">การดำเนินการ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingDepts ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                              กำลังโหลดข้อมูลแผนก...
+                            </TableCell>
+                          </TableRow>
+                        ) : deptAccounts.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                              ยังไม่มีข้อมูลแผนกสำหรับลูกหนี้รายนี้ (สามารถเพิ่มแผนกได้ที่ฟอร์มด้านล่าง)
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          deptAccounts.map((acc) => (
+                            <TableRow
+                              key={acc.account_type}
+                              className={cn("text-xs", editingDeptAcc === acc.account_type && "bg-indigo-50/60 dark:bg-indigo-950/40")}
+                            >
+                              <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                {acc.account_type}
+                              </TableCell>
+                              <TableCell className="text-slate-700 dark:text-slate-300">
+                                {acc.department_name || "—"}
+                              </TableCell>
+                              <TableCell className="text-right font-mono">
+                                {acc.credit_term} วัน
+                              </TableCell>
+                              <TableCell className="text-right font-mono">
+                                {acc.credit_limit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Badge variant={acc.status === "A" ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
+                                  {acc.status === "A" ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <div className="flex items-center justify-center gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    type="button"
+                                    className="h-6 w-6 text-indigo-600"
+                                    onClick={() => {
+                                      setEditingDeptAcc(acc.account_type)
+                                      setDeptForm({
+                                        account_type: acc.account_type,
+                                        credit_term: acc.credit_term,
+                                        credit_limit: acc.credit_limit,
+                                        status: acc.status || "A",
+                                      })
+                                    }}
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    type="button"
+                                    className="h-6 w-6 text-red-600"
+                                    onClick={() => handleDeleteDept(acc.account_type)}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        {editingDeptAcc ? `แก้ไขข้อมูลแผนก: ${editingDeptAcc}` : "เพิ่มแผนกใหม่ให้กับลูกหนี้"}
+                      </span>
+                      {editingDeptAcc && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          className="h-6 text-xs text-slate-500"
+                          onClick={() => {
+                            setEditingDeptAcc(null)
+                            setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+                          }}
+                        >
+                          ยกเลิกการแก้ไขแผนก
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          รหัสแผนก
+                        </label>
+                        {editingDeptAcc ? (
+                          <Input
+                            value={deptForm.account_type}
+                            disabled
+                            className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          />
+                        ) : (
+                          <select
+                            value={deptForm.account_type}
+                            onChange={(e) => setDeptForm({ ...deptForm, account_type: e.target.value })}
+                            className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                          >
+                            {lookups.departments.map((d) => (
+                              <option key={d.code} value={d.code}>
+                                {d.code} — {d.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          เครดิตเทอม (วัน)
+                        </label>
+                        <Input
+                          type="number"
+                          value={deptForm.credit_term}
+                          onChange={(e) => setDeptForm({ ...deptForm, credit_term: parseInt(e.target.value, 10) || 0 })}
+                          onFocus={(e) => e.target.select()}
+                          className="h-8 text-xs text-right font-mono"
+                          min={0}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          วงเงินเครดิต (บาท)
+                        </label>
+                        <Input
+                          type="number"
+                          value={deptForm.credit_limit}
+                          onChange={(e) => setDeptForm({ ...deptForm, credit_limit: parseFloat(e.target.value) || 0 })}
+                          onFocus={(e) => e.target.select()}
+                          className="h-8 text-xs text-right font-mono"
+                          min={0}
+                          step={100}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          สถานะแผนก
+                        </label>
+                        <div className="flex gap-1 h-8 items-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={deptForm.status === "A" ? "default" : "outline"}
+                            className={cn("h-8 flex-1 text-xs", deptForm.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                            onClick={() => setDeptForm({ ...deptForm, status: "A" })}
+                          >
+                            Active
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={deptForm.status === "I" ? "default" : "outline"}
+                            className={cn("h-8 flex-1 text-xs", deptForm.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                            onClick={() => setDeptForm({ ...deptForm, status: "I" })}
+                          >
+                            Inactive
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSaveDept}
+                        className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                      >
+                        {editingDeptAcc ? "บันทึกการแก้ไขแผนก" : "บันทึกเพิ่มแผนก (Enter)"}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก (F12)
           </Button>
-          <Button size="sm" disabled={saving} className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white" onClick={handleSubmit}>
-            {saving ? "กำลังบันทึก..." : "บันทึก (Enter)"}
+          <Button
+            size="sm"
+            disabled={saving}
+            className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+            onClick={handleSubmit}
+          >
+            {saving ? "กำลังบันทึก..." : "บันทึกข้อมูลหลัก (Enter)"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1326,30 +1689,24 @@ function SSM120Content() {
 
   const currentTab = searchParams.get("tab") === "vendor" ? "vendor" : "customer"
 
-  // Lookups data
   const [lookups, setLookups] = useState<LookupsData>({
     departments: [], banks: [], income_types: [], vendor_types: [], customer_types: []
   })
 
-  // Data states
   const [loading, setLoading] = useState(true)
   const [customers, setCustomers] = useState<CustomerRow[]>([])
   const [vendors, setVendors] = useState<VendorRow[]>([])
   const [total, setTotal] = useState(0)
 
-  // Filters
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("ALL")
   const [page, setPage] = useState(1)
 
-  // Modals & Target rows
   const [customerModalOpen, setCustomerModalOpen] = useState(false)
   const [vendorModalOpen, setVendorModalOpen] = useState(false)
-  const [vendorApModalOpen, setVendorApModalOpen] = useState(false)
 
   const [editCustomer, setEditCustomer] = useState<CustomerRow | null>(null)
   const [editVendor, setEditVendor] = useState<VendorRow | null>(null)
-  const [selectedApVendor, setSelectedApVendor] = useState<VendorRow | null>(null)
 
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
 
@@ -1407,7 +1764,6 @@ function SSM120Content() {
 
   const totalPages = Math.ceil(total / PAGE_SIZE) || 1
 
-  // Handle Action buttons
   const handleAdd = () => {
     if (currentTab === "customer") {
       setEditCustomer(null)
@@ -1428,11 +1784,6 @@ function SSM120Content() {
     }
   }
 
-  const handleOpenApAccounts = (vendor: VendorRow) => {
-    setSelectedApVendor(vendor)
-    setVendorApModalOpen(true)
-  }
-
   const handleDelete = async (code: string) => {
     if (!confirm(`ยืนยันการลบรหัส ${code} หรือไม่?`)) return
     try {
@@ -1441,8 +1792,7 @@ function SSM120Content() {
         : `${API}/api/v1/ssm120/vendors/${encodeURIComponent(code)}`
       const res = await fetch(url, { method: "DELETE" })
       if (!res.ok) throw new Error("ลบข้อมูลไม่สำเร็จ")
-      
-      // Auto adjust page if last item on page is deleted
+
       if (currentTab === "customer" && customers.length === 1 && page > 1) {
         setPage(page - 1)
       } else if (currentTab === "vendor" && vendors.length === 1 && page > 1) {
@@ -1460,28 +1810,10 @@ function SSM120Content() {
     fetchData()
   }
 
-  // Hotkeys
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1" && currentTab === "vendor") {
-        e.preventDefault()
-        // If a row is selected or we have vendors, open AP modal for that vendor
-        if (selectedCode) {
-          const v = vendors.find((x) => x.vendor_code === selectedCode)
-          if (v) handleOpenApAccounts(v)
-        } else if (vendors.length > 0) {
-          handleOpenApAccounts(vendors[0])
-        }
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [currentTab, selectedCode, vendors])
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
       {/* ─────────────────────────────────────────────────
-          TOP HEADER & NAVIGATION
+          TOP HEADER & NAVIGATION (CLEAN & ALIGNED)
       ───────────────────────────────────────────────── */}
       <header className="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1499,53 +1831,48 @@ function SSM120Content() {
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
 
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                  {currentTab === "customer" ? "SSM120" : "SSM140"}
-                </span>
-                <h1 className="text-base font-bold text-slate-800 dark:text-white">
-                  {currentTab === "customer"
-                    ? "ปรับปรุงรหัสและรายละเอียดลูกหนี้ (Customer Master & A/R Info)"
-                    : "ปรับปรุงรหัสและรายละเอียดเจ้าหนี้ (Vendor Master & A/P Info)"}
-                </h1>
-              </div>
+              <h1 className="text-base font-bold text-slate-800 dark:text-white">
+                {currentTab === "customer"
+                  ? "ปรับปรุงรหัสและรายละเอียดลูกหนี้"
+                  : "ปรับปรุงรหัสและรายละเอียดเจ้าหนี้"}
+              </h1>
               <p className="text-[11px] text-slate-500">
                 {currentTab === "customer"
-                  ? "ตาราง AS/400: iszdta.BIKCM1 (ลูกหนี้) + iszdta.BIKCMX (ภาษี/สาขา) + iszdta.BIKAM3 (แผนก A/R)"
-                  : "ตาราง AS/400: iszdta.BIKVM1 (ผู้ขาย) + iszdta.BIKVM3 (ภาษี/ธนาคาร) + iszdta.BIKVMP (ภ.ง.ด.) + iszdta.BIKYM3 (แผนก A/P)"}
+                  ? "จัดการข้อมูลหลักลูกหนี้ ที่อยู่ เลขประจำตัวผู้เสียภาษี และเครดิตเทอมแผนก"
+                  : "จัดการข้อมูลหลักเจ้าหนี้ ชื่อพิมพ์เช็ค หนังสือรับรอง ภ.ง.ด. ภาษี บัญชีธนาคาร และเครดิตเทอมแผนก"}
               </p>
             </div>
           </div>
 
-          {/* 2 แท็บ (Tabs) สลับระหว่าง ลูกหนี้ (SSM120) และ เจ้าหนี้ (SSM140) */}
+          {/* ปุ่มสลับแท็บ ลูกหนี้ / เจ้าหนี้ (วางตำแหน่งตรงกันเป๊ะ และตัดรหัส SSM ออกตามคำสั่ง) */}
           <div className="flex items-center gap-2">
             <div className="bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg flex items-center border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => handleTabChange("customer")}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
                   currentTab === "customer"
                     ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
                 <Users className="h-3.5 w-3.5" />
-                ลูกหนี้ (SSM120)
+                ลูกหนี้
               </button>
 
               <button
                 type="button"
                 onClick={() => handleTabChange("vendor")}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
                   currentTab === "vendor"
                     ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
                 <Building2 className="h-3.5 w-3.5" />
-                เจ้าหนี้ (SSM140)
+                เจ้าหนี้
               </button>
             </div>
 
@@ -1599,6 +1926,7 @@ function SSM120Content() {
           </div>
 
           <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span className="hidden sm:inline-block text-slate-400">ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล</span>
             <span>ทั้งหมด <strong>{total}</strong> รายการ</span>
             <Button
               variant="outline"
@@ -1615,7 +1943,7 @@ function SSM120Content() {
       </header>
 
       {/* ─────────────────────────────────────────────────
-          MAIN TABLE CONTENT (FLEX-1 INTERNAL SCROLL)
+          MAIN TABLE CONTENT (DOUBLE CLICK SUPPORT)
       ───────────────────────────────────────────────── */}
       <main className="flex-1 overflow-hidden p-3 flex flex-col">
         <div className="flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
@@ -1623,27 +1951,26 @@ function SSM120Content() {
             <Table>
               <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
                 <TableRow className="text-xs">
-                  <TableHead className="w-20 font-bold">รหัสผู้ขาย</TableHead>
-                  <TableHead className="w-56 font-bold">ชื่อผู้ขายภาษาไทย</TableHead>
-                  <TableHead className="w-48 font-bold">ชื่อสั่งจ่ายเช็ค</TableHead>
-                  <TableHead className="w-36 font-bold">เลขผู้เสียภาษี</TableHead>
-                  <TableHead className="w-20 font-bold">สาขา</TableHead>
-                  <TableHead className="w-36 font-bold">ธนาคาร / เลขบัญชี</TableHead>
-                  <TableHead className="w-32 text-center font-bold">เครดิตแผนก (F1)</TableHead>
-                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-28 text-center font-bold">การดำเนินการ</TableHead>
+                  <TableHead className="w-24 font-bold">รหัสผู้ขาย</TableHead>
+                  <TableHead className="w-64 font-bold">ชื่อผู้ขายภาษาไทย</TableHead>
+                  <TableHead className="w-56 font-bold">ชื่อสั่งจ่ายเช็ค</TableHead>
+                  <TableHead className="w-40 font-bold">เลขผู้เสียภาษี</TableHead>
+                  <TableHead className="w-24 font-bold">สาขา</TableHead>
+                  <TableHead className="w-44 font-bold">ธนาคาร / เลขบัญชี</TableHead>
+                  <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 text-center font-bold">การดำเนินการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
                       กำลังโหลดข้อมูลเจ้าหนี้...
                     </TableCell>
                   </TableRow>
                 ) : vendors.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
                       ไม่พบข้อมูลเจ้าหนี้ตามเงื่อนไขที่กำหนด
                     </TableCell>
                   </TableRow>
@@ -1654,10 +1981,12 @@ function SSM120Content() {
                       <TableRow
                         key={v.vendor_code}
                         onClick={() => setSelectedCode(v.vendor_code)}
+                        onDoubleClick={() => handleEdit(v)}
                         className={cn(
-                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors",
+                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors select-none",
                           isSelected && "bg-indigo-50 dark:bg-indigo-950/50 border-l-4 border-l-indigo-600 font-medium"
                         )}
+                        title="ดับเบิลคลิกเพื่อแก้ไขข้อมูล"
                       >
                         <TableCell className="font-mono font-bold text-slate-900 dark:text-white">
                           {v.vendor_code}
@@ -1678,21 +2007,6 @@ function SSM120Content() {
                           {v.bank_code ? `${v.bank_code} (${v.bank_no || "—"})` : "—"}
                         </TableCell>
                         <TableCell className="text-center">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleOpenApAccounts(v)
-                            }}
-                            className="h-6 px-2 text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 rounded"
-                          >
-                            <Layers className="h-3 w-3 mr-1" />
-                            {v.ap_accounts_count > 0 ? `${v.ap_accounts_count} แผนก` : "ตั้งค่า F1"}
-                          </Button>
-                        </TableCell>
-                        <TableCell className="text-center">
                           <Badge
                             variant={v.status === "A" ? "default" : "secondary"}
                             className={cn("text-[10px] px-1.5 py-0", v.status === "A" && "bg-emerald-600 text-white")}
@@ -1707,7 +2021,7 @@ function SSM120Content() {
                               variant="ghost"
                               className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
                               onClick={() => handleEdit(v)}
-                              title="แก้ไขข้อมูล (Enter)"
+                              title="แก้ไขข้อมูล (ดับเบิลคลิกที่แถวได้)"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
@@ -1734,12 +2048,12 @@ function SSM120Content() {
                 <TableRow className="text-xs">
                   <TableHead className="w-24 font-bold">รหัสลูกค้า</TableHead>
                   <TableHead className="w-64 font-bold">ชื่อลูกค้าภาษาไทย</TableHead>
-                  <TableHead className="w-48 font-bold">ชื่อภาษาอังกฤษ</TableHead>
+                  <TableHead className="w-56 font-bold">ชื่อภาษาอังกฤษ</TableHead>
                   <TableHead className="w-40 font-bold">เลขผู้เสียภาษี</TableHead>
                   <TableHead className="w-24 font-bold">สาขาที่</TableHead>
-                  <TableHead className="w-32 font-bold">ประเภทลูกค้า</TableHead>
-                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-28 text-center font-bold">การดำเนินการ</TableHead>
+                  <TableHead className="w-36 font-bold">ประเภทลูกค้า</TableHead>
+                  <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 text-center font-bold">การดำเนินการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1762,10 +2076,12 @@ function SSM120Content() {
                       <TableRow
                         key={c.cust_no}
                         onClick={() => setSelectedCode(c.cust_no)}
+                        onDoubleClick={() => handleEdit(c)}
                         className={cn(
-                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors",
+                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors select-none",
                           isSelected && "bg-indigo-50 dark:bg-indigo-950/50 border-l-4 border-l-indigo-600 font-medium"
                         )}
+                        title="ดับเบิลคลิกเพื่อแก้ไขข้อมูล"
                       >
                         <TableCell className="font-mono font-bold text-slate-900 dark:text-white">
                           {c.cust_no}
@@ -1800,7 +2116,7 @@ function SSM120Content() {
                               variant="ghost"
                               className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
                               onClick={() => handleEdit(c)}
-                              title="แก้ไขข้อมูล (Enter)"
+                              title="แก้ไขข้อมูล (ดับเบิลคลิกที่แถวได้)"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
@@ -1833,11 +2149,6 @@ function SSM120Content() {
           <span>
             แสดงหน้า <strong>{page}</strong> จากทั้งหมด <strong>{totalPages}</strong> หน้า (ทั้งหมด {total} รายการ)
           </span>
-          {currentTab === "vendor" && (
-            <span className="hidden md:inline-block text-slate-400">
-              • กด <strong>F1</strong> เพื่อเปิดหน้าต่างเครดิตเทอมแผนกทันที
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -1870,7 +2181,7 @@ function SSM120Content() {
       </footer>
 
       {/* ─────────────────────────────────────────────────
-          DIALOGS
+          DIALOGS (4 TABS INSIDE VENDOR / 3 TABS IN CUST)
       ───────────────────────────────────────────────── */}
       <VendorDialog
         open={vendorModalOpen}
@@ -1878,15 +2189,6 @@ function SSM120Content() {
         editTarget={editVendor}
         lookups={lookups}
         onSuccess={handleSaveSuccess}
-        onOpenApDialog={handleOpenApAccounts}
-      />
-
-      <VendorApDialog
-        open={vendorApModalOpen}
-        onOpenChange={setVendorApModalOpen}
-        vendor={selectedApVendor}
-        departments={lookups.departments}
-        onUpdated={fetchData}
       />
 
       <CustomerDialog
