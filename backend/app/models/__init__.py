@@ -1514,9 +1514,10 @@ class SetupApLedger(Base):
     __tablename__ = "BIKYM3"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    vend_no:    Mapped[str] = mapped_column("CNOYM3", String(5), primary_key=True)
+    vend_no:    Mapped[str] = mapped_column("VNOYM3", String(5), primary_key=True)
     acc_type:   Mapped[str] = mapped_column("ACCYM3", String(4), primary_key=True)
 
+    cno_legacy: Mapped[str | None] = mapped_column("CNOYM3", String(5), nullable=True)
     dep_code:   Mapped[str | None] = mapped_column("DEPYM3", String(2))
     reg_code:   Mapped[str | None] = mapped_column("REGYM3", String(1))
     area_code:  Mapped[str | None] = mapped_column("AREYM3", String(1))

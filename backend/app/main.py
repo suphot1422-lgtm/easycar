@@ -49,6 +49,18 @@ async def lifespan(app: FastAPI):
     """Create tables and verify schemas on startup"""
     with engine.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS iszdta"))
+        # Fix BIKYM3 CNOYM3 constraint if present
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns 
+                    WHERE table_schema = 'iszdta' AND table_name = 'BIKYM3' AND column_name = 'CNOYM3'
+                ) THEN
+                    ALTER TABLE iszdta."BIKYM3" ALTER COLUMN "CNOYM3" DROP NOT NULL;
+                END IF;
+            END $$;
+        """))
         
     # Import all models to ensure they register in metadata
     import app.models

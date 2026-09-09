@@ -100,6 +100,15 @@ def _seed_table(engine: Engine, table: str) -> None:
         except Exception:
             pass
 
+        # Check actual columns in DB table
+        try:
+            db_cols = {row[0].upper() for row in conn.execute(text(f"""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'iszdta' AND table_name = '{table}'
+            """)).fetchall()}
+        except Exception:
+            db_cols = set()
+
     # Load CSV and insert
     with open(csv_file, encoding="utf-8", errors="replace") as f:
         reader = csv.DictReader(f)
@@ -108,8 +117,14 @@ def _seed_table(engine: Engine, table: str) -> None:
     if not rows:
         return
 
-    insert_cols = ", ".join(f'"{c}"' for c in col_names)
-    placeholders = ", ".join(f":{c}" for c in col_names)
+    # Filter insert columns to only those that exist in the DB table
+    target_cols = [c for c in col_names if c.upper() in db_cols] if db_cols else col_names
+    has_cno_in_bikym3 = table == "BIKYM3" and "CNOYM3" in db_cols and "CNOYM3" not in target_cols
+    if has_cno_in_bikym3:
+        target_cols.append("CNOYM3")
+
+    insert_cols = ", ".join(f'"{c}"' for c in target_cols)
+    placeholders = ", ".join(f":{c}" for c in target_cols)
     insert_sql = (
         f'INSERT INTO iszdta."{table}" ({insert_cols}) VALUES ({placeholders})'
     )
@@ -135,6 +150,8 @@ def _seed_table(engine: Engine, table: str) -> None:
                     record[col] = None
             else:
                 record[col] = val
+        if has_cno_in_bikym3:
+            record["CNOYM3"] = record.get("VNOYM3")
         batch.append(record)
 
     # Insert in chunks of 500

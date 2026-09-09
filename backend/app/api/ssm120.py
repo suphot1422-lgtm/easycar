@@ -607,58 +607,93 @@ def save_vendor_ap_account(vendor_code: str, body: DepartmentAccountSave, db: Se
     code = vendor_code.strip()
     acc = body.account_type.strip()
     
-    # Check if vendor exists
-    v = db.execute(text('SELECT "STSVM1", "REGVM1", "AREVM1", "SUBVM1", "AMPVM1", "VTPVM1", "CPSVM1" FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code'), {"code": code}).fetchone()
-    if not v:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลเจ้าหนี้รหัส {code}")
+    try:
+        # Check if vendor exists
+        v = db.execute(text('SELECT "STSVM1", "REGVM1", "AREVM1", "SUBVM1", "AMPVM1", "VTPVM1", "CPSVM1" FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code'), {"code": code}).fetchone()
+        if not v:
+            raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลเจ้าหนี้รหัส {code}")
 
-    chk = db.execute(text('''
-        SELECT 1 FROM iszdta."BIKYM3" WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
-    '''), {"code": code, "acc": acc}).fetchone()
+        chk = db.execute(text('''
+            SELECT 1 FROM iszdta."BIKYM3" WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
+        '''), {"code": code, "acc": acc}).fetchone()
 
-    if chk:
-        db.execute(text('''
-            UPDATE iszdta."BIKYM3"
-            SET "STSYM3" = :sts, "CRTYM3" = :crt, "CRLYM3" = :crl
-            WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
-        '''), {"code": code, "acc": acc, "sts": body.status, "crt": body.credit_term, "crl": body.credit_limit})
-    else:
-        db.execute(text('''
-            INSERT INTO iszdta."BIKYM3"
-              ("STSYM3", "VNOYM3", "ACCYM3", "CRTYM3", "CRLYM3", "REGYM3", "AREYM3", "SUBYM3", "AMPYM3", "VTPYM3", "CPSYM3")
-            VALUES
-              (:sts, :vno, :acc, :crt, :crl, :reg, :are, :sub, :amp, :vtp, :cps)
-        '''), {
-            "sts": body.status, "vno": code.ljust(5), "acc": acc.ljust(4),
-            "crt": body.credit_term, "crl": body.credit_limit,
-            "reg": v.REGVM1 or " ", "are": v.AREVM1 or " ", "sub": v.SUBVM1 or " ",
-            "amp": v.AMPVM1 or "  ", "vtp": v.VTPVM1 or "  ", "cps": v.CPSVM1 or "    ",
-        })
-    db.commit()
+        if chk:
+            db.execute(text('''
+                UPDATE iszdta."BIKYM3"
+                SET "STSYM3" = :sts, "CRTYM3" = :crt, "CRLYM3" = :crl
+                WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
+            '''), {"code": code, "acc": acc, "sts": body.status, "crt": body.credit_term, "crl": body.credit_limit})
+        else:
+            # Check if CNOYM3 exists in BIKYM3 table
+            has_cno = db.execute(text('''
+                SELECT 1 FROM information_schema.columns 
+                WHERE table_schema = 'iszdta' AND table_name = 'BIKYM3' AND column_name = 'CNOYM3'
+            ''')).fetchone()
 
-    dept_name = db.execute(text('''
-        SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'AT' AND TRIM("CNOCDE") = :acc LIMIT 1
-    '''), {"acc": acc}).scalar() or ""
+            if has_cno:
+                db.execute(text('''
+                    INSERT INTO iszdta."BIKYM3"
+                      ("STSYM3", "VNOYM3", "CNOYM3", "ACCYM3", "CRTYM3", "CRLYM3", "REGYM3", "AREYM3", "SUBYM3", "AMPYM3", "VTPYM3", "CPSYM3")
+                    VALUES
+                      (:sts, :vno, :cno, :acc, :crt, :crl, :reg, :are, :sub, :amp, :vtp, :cps)
+                '''), {
+                    "sts": body.status, "vno": code.ljust(5), "cno": code.ljust(5), "acc": acc.ljust(4),
+                    "crt": body.credit_term, "crl": body.credit_limit,
+                    "reg": getattr(v, "REGVM1", " ") or " ", "are": getattr(v, "AREVM1", " ") or " ", "sub": getattr(v, "SUBVM1", " ") or " ",
+                    "amp": getattr(v, "AMPVM1", "  ") or "  ", "vtp": getattr(v, "VTPVM1", "  ") or "  ", "cps": getattr(v, "CPSVM1", "    ") or "    ",
+                })
+            else:
+                db.execute(text('''
+                    INSERT INTO iszdta."BIKYM3"
+                      ("STSYM3", "VNOYM3", "ACCYM3", "CRTYM3", "CRLYM3", "REGYM3", "AREYM3", "SUBYM3", "AMPYM3", "VTPYM3", "CPSYM3")
+                    VALUES
+                      (:sts, :vno, :acc, :crt, :crl, :reg, :are, :sub, :amp, :vtp, :cps)
+                '''), {
+                    "sts": body.status, "vno": code.ljust(5), "acc": acc.ljust(4),
+                    "crt": body.credit_term, "crl": body.credit_limit,
+                    "reg": getattr(v, "REGVM1", " ") or " ", "are": getattr(v, "AREVM1", " ") or " ", "sub": getattr(v, "SUBVM1", " ") or " ",
+                    "amp": getattr(v, "AMPVM1", "  ") or "  ", "vtp": getattr(v, "VTPVM1", "  ") or "  ", "cps": getattr(v, "CPSVM1", "    ") or "    ",
+                })
+        db.commit()
 
-    return DepartmentAccountRow(
-        account_type=acc,
-        department_name=dept_name,
-        credit_term=body.credit_term,
-        credit_limit=body.credit_limit,
-        status=body.status,
-    )
+        dept_name = db.execute(text('''
+            SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'AT' AND TRIM("CNOCDE") = :acc LIMIT 1
+        '''), {"acc": acc}).scalar() or ""
+
+        return DepartmentAccountRow(
+            account_type=acc,
+            department_name=dept_name,
+            credit_term=body.credit_term,
+            credit_limit=body.credit_limit,
+            status=body.status,
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการบันทึกแผนก: {str(e)}")
 
 
 @router.delete("/vendors/{vendor_code}/ap-accounts/{account_type}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_vendor_ap_account(vendor_code: str, account_type: str, db: Session = Depends(get_db)):
     code = vendor_code.strip()
     acc = account_type.strip()
-    result = db.execute(text('''
-        DELETE FROM iszdta."BIKYM3" WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
-    '''), {"code": code, "acc": acc})
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลแผนกของเจ้าหนี้นี้")
-    db.commit()
+    try:
+        result = db.execute(text('''
+            DELETE FROM iszdta."BIKYM3" WHERE TRIM("VNOYM3") = :code AND TRIM("ACCYM3") = :acc
+        '''), {"code": code, "acc": acc})
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="ไม่พบข้อมูลแผนกของเจ้าหนี้นี้")
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการลบแผนก: {str(e)}")
 
 
 # ─────────────────────────────────────────────────
@@ -957,55 +992,68 @@ def list_customer_ar_accounts(cust_no: str, db: Session = Depends(get_db)):
 def save_customer_ar_account(cust_no: str, body: DepartmentAccountSave, db: Session = Depends(get_db)):
     code = cust_no.strip()
     acc = body.account_type.strip()
-    
-    c = db.execute(text('SELECT "STSCM1", "REGCM1", "ARECM1", "SUBCM1", "AMPCM1", "CTPCM1", "DTLCM1" FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :code'), {"code": code}).fetchone()
-    if not c:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกหนี้รหัส {code}")
+    try:
+        c = db.execute(text('SELECT "STSCM1", "REGCM1", "ARECM1", "SUBCM1", "AMPCM1", "CTPCM1", "DTLCM1" FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :code'), {"code": code}).fetchone()
+        if not c:
+            raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกหนี้รหัส {code}")
 
-    chk = db.execute(text('''
-        SELECT 1 FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
-    '''), {"code": code, "acc": acc}).fetchone()
+        chk = db.execute(text('''
+            SELECT 1 FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
+        '''), {"code": code, "acc": acc}).fetchone()
 
-    if chk:
-        db.execute(text('''
-            UPDATE iszdta."BIKAM3"
-            SET "STSAM3" = :sts, "CRTAM3" = :crt, "CRLAM3" = :crl
-            WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
-        '''), {"code": code, "acc": acc, "sts": body.status, "crt": body.credit_term, "crl": body.credit_limit})
-    else:
-        db.execute(text('''
-            INSERT INTO iszdta."BIKAM3"
-              ("STSAM3", "CNOAM3", "ACCAM3", "CRTAM3", "CRLAM3", "REGAM3", "AREAM3", "SUBAM3", "AMPAM3", "CTPAM3", "DTLAM3")
-            VALUES
-              (:sts, :cno, :acc, :crt, :crl, :reg, :are, :sub, :amp, :ctp, :dtl)
-        '''), {
-            "sts": body.status, "cno": code.ljust(7), "acc": acc.ljust(4),
-            "crt": body.credit_term, "crl": body.credit_limit,
-            "reg": c.REGCM1 or " ", "are": c.ARECM1 or " ", "sub": c.SUBCM1 or " ",
-            "amp": c.AMPCM1 or "  ", "ctp": c.CTPCM1 or "  ", "dtl": c.DTLCM1 or "    ",
-        })
-    db.commit()
+        if chk:
+            db.execute(text('''
+                UPDATE iszdta."BIKAM3"
+                SET "STSAM3" = :sts, "CRTAM3" = :crt, "CRLAM3" = :crl
+                WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
+            '''), {"code": code, "acc": acc, "sts": body.status, "crt": body.credit_term, "crl": body.credit_limit})
+        else:
+            db.execute(text('''
+                INSERT INTO iszdta."BIKAM3"
+                  ("STSAM3", "CNOAM3", "ACCAM3", "CRTAM3", "CRLAM3", "REGAM3", "AREAM3", "SUBAM3", "AMPAM3", "CTPAM3", "DTLAM3")
+                VALUES
+                  (:sts, :cno, :acc, :crt, :crl, :reg, :are, :sub, :amp, :ctp, :dtl)
+            '''), {
+                "sts": body.status, "cno": code.ljust(7), "acc": acc.ljust(4),
+                "crt": body.credit_term, "crl": body.credit_limit,
+                "reg": getattr(c, "REGCM1", " ") or " ", "are": getattr(c, "ARECM1", " ") or " ", "sub": getattr(c, "SUBCM1", " ") or " ",
+                "amp": getattr(c, "AMPCM1", "  ") or "  ", "ctp": getattr(c, "CTPCM1", "  ") or "  ", "dtl": getattr(c, "DTLCM1", "    ") or "    ",
+            })
+        db.commit()
 
-    dept_name = db.execute(text('''
-        SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'AT' AND TRIM("CNOCDE") = :acc LIMIT 1
-    '''), {"acc": acc}).scalar() or ""
+        dept_name = db.execute(text('''
+            SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'AT' AND TRIM("CNOCDE") = :acc LIMIT 1
+        '''), {"acc": acc}).scalar() or ""
 
-    return DepartmentAccountRow(
-        account_type=acc,
-        department_name=dept_name,
-        credit_term=body.credit_term,
-        credit_limit=body.credit_limit,
-        status=body.status,
-    )
+        return DepartmentAccountRow(
+            account_type=acc,
+            department_name=dept_name,
+            credit_term=body.credit_term,
+            credit_limit=body.credit_limit,
+            status=body.status,
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการบันทึกแผนก: {str(e)}")
 
 
 @router.delete("/customers/{cust_no}/ar-accounts/{account_type}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_customer_ar_account(cust_no: str, account_type: str, db: Session = Depends(get_db)):
     code = cust_no.strip()
     acc = account_type.strip()
-    result = db.execute(text('''
-        DELETE FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
-    '''), {"code": code, "acc": acc})
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลแผนกของลูกหนี้นี้")
-    db.commit()
+    try:
+        result = db.execute(text('''
+            DELETE FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :code AND TRIM("ACCAM3") = :acc
+        '''), {"code": code, "acc": acc})
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="ไม่พบข้อมูลแผนกของลูกหนี้นี้")
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการลบแผนก: {str(e)}")
