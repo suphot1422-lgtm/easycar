@@ -68,6 +68,12 @@ class DocNumberUpdate(BaseModel):
     n11: int | None = None; n12: int | None = None
 
 
+class GenerateAllRequest(BaseModel):
+    company: str = Field(..., max_length=2)
+    branch: str = Field("", max_length=2)
+    year: int = Field(..., ge=0, le=99)
+
+
 class DocNumberListResponse(BaseModel):
     items: list[DocNumberRow]
     total: int
@@ -96,6 +102,155 @@ def _row_to_dict(row) -> dict:
 
 
 # ─────────────────────────────────────────────────
+# GET /api/v1/ssm111/meta/companies-branches — รหัสบริษัทและสาขาจาก BIKCDE
+# ─────────────────────────────────────────────────
+
+@router.get("/meta/companies-branches")
+def get_companies_and_branches(db: Session = Depends(get_db)):
+    """
+    ดึงข้อมูลรหัสบริษัท (CIDCDE='CM') และรหัสสาขา (CIDCDE='BN') จาก BIKCDE
+    เพื่อใช้ใน Dropdown ตัวกรองด้านบนและ Dialog ฟังก์ชัน F10
+    """
+    comp_rows = db.execute(text('''
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'CM' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+    ''')).fetchall()
+
+    branch_rows = db.execute(text('''
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'BN' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+    ''')).fetchall()
+
+    branches = []
+    for r in branch_rows:
+        full_code = r.code or ""
+        comp_code = full_code[:2] if len(full_code) >= 2 else ""
+        brn_code = full_code[2:] if len(full_code) > 2 else full_code
+        branches.append({
+            "full_code": full_code,
+            "company_code": comp_code,
+            "branch_code": brn_code,
+            "name": r.name or ""
+        })
+
+    return {
+        "companies": [{"code": r.code, "name": r.name or ""} for r in comp_rows],
+        "branches": branches
+    }
+
+
+# ─────────────────────────────────────────────────
+# POST /api/v1/ssm111/generate-all — Function F10: All Document Code
+# ─────────────────────────────────────────────────
+
+@router.post("/generate-all")
+def generate_all_doc_numbers(body: GenerateAllRequest, db: Session = Depends(get_db)):
+    """
+    Function F10 — All Document Code (ตาม Routine WRTNB1 และ BATNB1 ใน SSM111 RPGLE)
+    1. อ่านรหัสเอกสารทั้งหมดจาก BIKCDE (CIDCDE = 'DC')
+    2. วนลูปสร้างรายการเริ่มต้นใน BIKNB1 เฉพาะรายการที่ยังไม่มี (010000 - 120000, STSNB1='A')
+    3. สร้างรายการ BAT (BATNB1: DCDNB1='BAT', BRNNB1='', N01..N12=0, STSNB1='A')
+    """
+    cmp = body.company.strip()
+    brn = body.branch.strip()
+    yr = body.year
+
+    if not cmp:
+        raise HTTPException(400, "กรุณาระบุรหัสบริษัท")
+
+    # 1. ดึงรหัสเอกสารทั้งหมดจาก BIKCDE (CIDCDE = 'DC')
+    dc_codes = db.execute(text('''
+        SELECT TRIM("CNOCDE") as doc_code, TRIM("TNMCDE") as doc_name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'DC' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+    ''')).fetchall()
+
+    if not dc_codes:
+        raise HTTPException(404, "ไม่พบรหัสเอกสาร (หมวด DC) ในตาราง BIKCDE")
+
+    # ตรวจสอบรายการที่มีอยู่แล้ว
+    existing = db.execute(text('''
+        SELECT TRIM("DCDNB1") as doc_code
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp AND TRIM("BRNNB1") = :brn AND "YARNB1" = :yr
+    '''), {"cmp": cmp, "brn": brn, "yr": yr}).fetchall()
+    existing_set = {r.doc_code for r in existing}
+
+    inserted_count = 0
+    skipped_count = 0
+
+    # 2. Routine WRTNB1: บันทึกรหัส DC แต่ละตัว
+    for row in dc_codes:
+        dcd = row.doc_code
+        if dcd in existing_set:
+            skipped_count += 1
+            continue
+
+        db.execute(text('''
+            INSERT INTO iszdta."BIKNB1"
+              ("STSNB1","CMPNB1","BRNNB1","DCDNB1","YARNB1",
+               "N01NB1","N02NB1","N03NB1","N04NB1","N05NB1","N06NB1",
+               "N07NB1","N08NB1","N09NB1","N10NB1","N11NB1","N12NB1")
+            VALUES
+              ('A', :cmp, :brn, :dcd, :yr,
+               10000, 20000, 30000, 40000, 50000, 60000,
+               70000, 80000, 90000, 100000, 110000, 120000)
+        '''), {
+            "cmp": cmp.ljust(2),
+            "brn": brn.ljust(2),
+            "dcd": dcd.ljust(3),
+            "yr": yr
+        })
+        inserted_count += 1
+        existing_set.add(dcd)
+
+    # 3. Routine BATNB1: บันทึกรายการ BAT (สาขาว่าง, เลขที่ 0 ทั้งหมด)
+    bat_exists = db.execute(text('''
+        SELECT 1 FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp AND (TRIM("BRNNB1") = '' OR "BRNNB1" IS NULL) AND TRIM("DCDNB1") = 'BAT' AND "YARNB1" = :yr
+    '''), {"cmp": cmp, "yr": yr}).fetchone()
+
+    bat_created = False
+    if not bat_exists:
+        db.execute(text('''
+            INSERT INTO iszdta."BIKNB1"
+              ("STSNB1","CMPNB1","BRNNB1","DCDNB1","YARNB1",
+               "N01NB1","N02NB1","N03NB1","N04NB1","N05NB1","N06NB1",
+               "N07NB1","N08NB1","N09NB1","N10NB1","N11NB1","N12NB1")
+            VALUES
+              ('A', :cmp, '  ', 'BAT', :yr,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0)
+        '''), {
+            "cmp": cmp.ljust(2),
+            "yr": yr
+        })
+        bat_created = True
+        inserted_count += 1
+
+    db.commit()
+
+    return {
+        "message": f"ประมวลผล F10 สำเร็จ สร้างรายการใหม่ {inserted_count} รายการ (ข้ามรายการที่มีอยู่แล้ว {skipped_count} รายการ)",
+        "inserted_count": inserted_count,
+        "skipped_count": skipped_count,
+        "total_dc_codes": len(dc_codes),
+        "bat_created": bat_created,
+        "company": cmp,
+        "branch": brn,
+        "year": yr
+    }
+
+
+# ─────────────────────────────────────────────────
 # GET /api/v1/ssm111 — รายการทั้งหมด (Subfile)
 # ─────────────────────────────────────────────────
 
@@ -103,6 +258,7 @@ def _row_to_dict(row) -> dict:
 def list_doc_numbers(
     search: str | None = Query(None),
     company: str | None = Query(None),
+    branch: str | None = Query(None),
     year: int | None = Query(None),
     status: str | None = Query(None),
     page: int = Query(1, ge=1),
@@ -111,21 +267,27 @@ def list_doc_numbers(
 ):
     """
     ดึงรายการ Running Numbers ทั้งหมด (BIKNB1 Subfile)
-    Filter: search (doc_code/company), company, year, status
+    Filter: search (doc_code/company/branch), company (CMPNB1), branch (BRNNB1), year (YARNB1), status (STSNB1)
     """
     where_parts = ["1=1"]
     params: dict[str, Any] = {}
 
-    if search:
+    if isinstance(search, str) and search.strip():
         where_parts.append("(TRIM(\"DCDNB1\") ILIKE :search OR TRIM(\"CMPNB1\") ILIKE :search OR TRIM(\"BRNNB1\") ILIKE :search)")
-        params["search"] = f"%{search}%"
-    if company:
+        params["search"] = f"%{search.strip()}%"
+    if isinstance(company, str) and company.strip():
         where_parts.append("TRIM(\"CMPNB1\") = :company")
         params["company"] = company.strip()
-    if year is not None:
+    if isinstance(branch, str) and branch.strip():
+        if branch.strip() == "-" or branch.strip() == "EMPTY":
+            where_parts.append("(TRIM(\"BRNNB1\") = '' OR \"BRNNB1\" IS NULL)")
+        else:
+            where_parts.append("TRIM(\"BRNNB1\") = :branch")
+            params["branch"] = branch.strip()
+    if isinstance(year, int):
         where_parts.append("\"YARNB1\" = :year")
         params["year"] = year
-    if status:
+    if isinstance(status, str) and status.strip():
         where_parts.append("TRIM(\"STSNB1\") = :status")
         params["status"] = status.strip()
 
@@ -141,7 +303,14 @@ def list_doc_numbers(
                "N07NB1","N08NB1","N09NB1","N10NB1","N11NB1","N12NB1"
         FROM iszdta."BIKNB1"
         WHERE {where_sql}
-        ORDER BY "CMPNB1","BRNNB1","DCDNB1","YARNB1"
+        ORDER BY 
+          (CASE WHEN TRIM("CMPNB1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+          (CASE WHEN TRIM("CMPNB1") ~ '^[0-9]+$' THEN LPAD(TRIM("CMPNB1"), 10, '0') ELSE TRIM("CMPNB1") END) ASC,
+          (CASE WHEN TRIM("BRNNB1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+          (CASE WHEN TRIM("BRNNB1") ~ '^[0-9]+$' THEN LPAD(TRIM("BRNNB1"), 10, '0') ELSE TRIM("BRNNB1") END) ASC,
+          (CASE WHEN TRIM("DCDNB1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+          (CASE WHEN TRIM("DCDNB1") ~ '^[0-9]+$' THEN LPAD(TRIM("DCDNB1"), 10, '0') ELSE TRIM("DCDNB1") END) ASC,
+          "YARNB1" ASC
         LIMIT :limit OFFSET :offset
     ''')
     rows = db.execute(data_sql, {**params, "limit": page_size, "offset": offset}).fetchall()
