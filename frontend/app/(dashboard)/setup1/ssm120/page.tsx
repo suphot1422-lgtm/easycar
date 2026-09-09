@@ -302,6 +302,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
       setEditingDeptAcc(null)
       setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
       loadDeptAccounts(form.vendor_code.trim())
+      onSuccess(form.vendor_code.trim())
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกแผนก")
     }
@@ -316,6 +317,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
       })
       if (!res.ok) throw new Error("ลบข้อมูลแผนกไม่สำเร็จ")
       loadDeptAccounts(form.vendor_code.trim())
+      onSuccess(form.vendor_code.trim())
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบแผนก")
     }
@@ -1177,6 +1179,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
       setEditingDeptAcc(null)
       setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
       loadDeptAccounts(form.cust_no.trim())
+      onSuccess(form.cust_no.trim())
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกแผนก")
     }
@@ -1191,6 +1194,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
       })
       if (!res.ok) throw new Error("ลบข้อมูลแผนกไม่สำเร็จ")
       loadDeptAccounts(form.cust_no.trim())
+      onSuccess(form.cust_no.trim())
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบแผนก")
     }
