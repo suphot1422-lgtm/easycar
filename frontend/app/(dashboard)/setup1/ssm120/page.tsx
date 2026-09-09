@@ -1,8 +1,11 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, Suspense, useMemo } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, ArrowLeft, Building2, Users } from "lucide-react"
+import {
+  Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
+  ArrowLeft, Building2, Users, Layers, Landmark, Receipt, FileText, CheckCircle2, XCircle
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -11,45 +14,81 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { cn } from "@/lib/utils"
 
 // ─────────────────────────────────────────────────
-// Types — ตรงตาม schema AS/400 (BIKCM1 & BIKVM1)
+// Types
 // ─────────────────────────────────────────────────
-interface CustomerRow {
-  status: string          // STSCM1 (A/I)
-  cust_no: string         // CNOCM1 (PK, 7 chars)
-  cust_name_th: string    // TNMCM1 (50 chars)
-  cust_name_en: string    // ENMCM1 (35 chars)
-  addr1: string           // TA1CM1 (50 chars)
-  addr2: string           // TA2CM1 (50 chars)
-  region_code: string     // REGCM1 (1 char)
-  area_code: string       // ARECM1 (1 char)
-  sub_area_code: string   // SUBCM1 (1 char)
-  amphur_code: string     // AMPCM1 (2 chars)
-  cust_type: string       // CTPCM1 (2 chars)
-  detail_code: string     // DTLCM1 (4 chars)
-  salesman_code: string   // CPSCM1 (4 chars)
-  currency: string        // CURCM1 (3 chars)
-  ship_to: string         // SHPCM1 (7 chars)
-  special_price: string   // SPRCM1 (1 char)
-  start_date: number      // SDTCM1 (numeric YYMMDD)
+interface CodeItem {
+  code: string
+  name: string
+}
+
+interface LookupsData {
+  departments: CodeItem[]
+  banks: CodeItem[]
+  income_types: CodeItem[]
+  vendor_types: CodeItem[]
+  customer_types: CodeItem[]
+}
+
+interface DepartmentAccountRow {
+  account_type: string
+  department_name: string
+  credit_term: number
+  credit_limit: number
+  status: string
 }
 
 interface VendorRow {
-  status: string          // STSVM1 (A/I)
-  vendor_code: string     // VNOVM1 (PK, 5 chars)
-  thai_name: string       // TNMVM1 (50 chars)
-  eng_name: string        // ENMVM1 (35 chars)
-  addr1: string           // TA1VM1 (50 chars)
-  addr2: string           // TA2VM1 (50 chars)
-  addr3: string           // TA3VM1 (50 chars)
-  region: string          // REGVM1 (1 char)
-  area: string            // AREVM1 (1 char)
-  sub_area: string        // SUBVM1 (1 char)
-  amphur: string          // AMPVM1 (2 chars)
-  zip_code: string        // ZIPVM1 (5 chars)
-  vendor_type: string     // VTPVM1 (2 chars)
-  order_type: string      // OTPVM1 (1 char)
-  contact_code: string    // CPSVM1 (4 chars)
-  start_date: number      // SDTVM1 (numeric YYMMDD)
+  vendor_code: string
+  status: string
+  thai_name: string
+  cheque_name: string
+  cheque_addr1: string
+  cheque_addr2: string
+  cheque_addr3: string
+  company_prefix: string
+  company_name: string
+  tax_addr1: string
+  tax_addr2: string
+  tax_addr3: string
+  vendor_type: string
+  vendor_type_name: string
+  zip_code: string
+  workplace: string
+  branch_no: string
+  tax_no: string
+  bank_code: string
+  bank_name: string
+  bank_no: string
+  beneficiary_charge: string
+  income_type: string
+  income_type_name: string
+  wht_rate: number
+  ap_accounts_count: number
+}
+
+interface CustomerRow {
+  cust_no: string
+  status: string
+  cust_name_th: string
+  cust_name_en: string
+  addr1: string
+  addr2: string
+  region_code: string
+  area_code: string
+  sub_area_code: string
+  amphur_code: string
+  cust_type: string
+  cust_type_name: string
+  detail_code: string
+  salesman_code: string
+  currency: string
+  start_date: number
+  workplace: string
+  branch_no: string
+  tax_id: string
+  ps_code: string
+  tel: string
+  ar_accounts_count: number
 }
 
 interface ListResponse<T> {
@@ -62,282 +101,414 @@ interface ListResponse<T> {
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const PAGE_SIZE = 18
 
-function formatDateAS400(val?: number) {
-  if (!val || val === 0) return "—"
-  const s = String(val).padStart(6, "0")
-  return `${s.slice(0, 2)}/${s.slice(2, 4)}/${s.slice(4, 6)}`
-}
-
 // ─────────────────────────────────────────────────
-// Customer Dialog (SSM120S — ลูกหนี้)
+// Vendor Department Accounts Dialog (SSM140 — F1 / SCRN04)
 // ─────────────────────────────────────────────────
-interface CustomerDialogProps {
+interface VendorApDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  editTarget: CustomerRow | null
-  onSuccess: (savedCode: string) => void
+  vendor: VendorRow | null
+  departments: CodeItem[]
+  onUpdated: () => void
 }
 
-function CustomerDialog({ open, onOpenChange, editTarget, onSuccess }: CustomerDialogProps) {
-  const isEdit = !!editTarget
+function VendorApDialog({ open, onOpenChange, vendor, departments, onUpdated }: VendorApDialogProps) {
+  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [form, setForm] = useState<CustomerRow>({
-    status: "A", cust_no: "", cust_name_th: "", cust_name_en: "",
-    addr1: "", addr2: "", region_code: "", area_code: "", sub_area_code: "",
-    amphur_code: "", cust_type: "12", detail_code: "", salesman_code: "",
-    currency: "THB", ship_to: "", special_price: "", start_date: 0
+  const [accounts, setAccounts] = useState<DepartmentAccountRow[]>([])
+  const [editAcc, setEditAcc] = useState<string | null>(null)
+  
+  const [form, setForm] = useState({
+    account_type: "9900",
+    credit_term: 0,
+    credit_limit: 0,
+    status: "A",
   })
 
-  useEffect(() => {
-    if (open) {
-      setError(null)
-      if (editTarget) {
-        setForm({ ...editTarget })
-      } else {
-        setForm({
-          status: "A", cust_no: "", cust_name_th: "", cust_name_en: "",
-          addr1: "", addr2: "", region_code: "", area_code: "", sub_area_code: "",
-          amphur_code: "", cust_type: "12", detail_code: "", salesman_code: "",
-          currency: "THB", ship_to: "", special_price: "", start_date: 0
-        })
-      }
+  const loadAccounts = useCallback(async () => {
+    if (!vendor) return
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts`)
+      if (!res.ok) throw new Error("ไม่สามารถโหลดข้อมูลเครดิตเทอมแผนกได้")
+      const data = await res.json()
+      setAccounts(data)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล")
+    } finally {
+      setLoading(false)
     }
-  }, [open, editTarget])
+  }, [vendor])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (open && vendor) {
+      loadAccounts()
+      setEditAcc(null)
+      setForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+    }
+  }, [open, vendor, loadAccounts])
+
+  const handleStartEdit = (acc: DepartmentAccountRow) => {
+    setEditAcc(acc.account_type)
+    setForm({
+      account_type: acc.account_type,
+      credit_term: acc.credit_term,
+      credit_limit: acc.credit_limit,
+      status: acc.status || "A",
+    })
+  }
+
+  const handleCancelEdit = () => {
+    setEditAcc(null)
+    setForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.cust_no?.trim()) return setError("กรุณาระบุรหัสลูกหนี้")
-    if (!form.cust_name_th?.trim()) return setError("กรุณาระบุชื่อลูกหนี้ภาษาไทย")
-
+    if (!vendor) return
     setSaving(true)
     setError(null)
     try {
-      const url = isEdit
-        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(form.cust_no.trim())}`
-        : `${API}/api/v1/ssm120/customers`
-      const resp = await fetch(url, {
-        method: isEdit ? "PUT" : "POST",
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form)
+        body: JSON.stringify(form),
       })
-      if (!resp.ok) {
-        const d = await resp.json().catch(() => ({}))
-        throw new Error(d.detail || `Error ${resp.status}`)
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "บันทึกข้อมูลเครดิตเทอมแผนกไม่สำเร็จ")
       }
-      onSuccess(form.cust_no.trim())
-    } catch (err: any) {
-      setError(err.message)
+      handleCancelEdit()
+      await loadAccounts()
+      onUpdated()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
     } finally {
       setSaving(false)
     }
   }
 
+  const handleDelete = async (accType: string) => {
+    if (!vendor) return
+    if (!confirm(`ต้องการลบข้อมูลแผนก ${accType} หรือไม่?`)) return
+    try {
+      const res = await fetch(`${API}/api/v1/ssm120/vendors/${vendor.vendor_code}/ap-accounts/${accType}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("ลบข้อมูลไม่สำเร็จ")
+      await loadAccounts()
+      onUpdated()
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบ")
+    }
+  }
+
+  if (!vendor) return null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-sm font-bold flex items-center gap-2">
-            <Users className="h-4 w-4 text-primary" />
-            {isEdit ? "แก้ไขข้อมูลลูกหนี้ (SSM120 — SCRN02)" : "เพิ่มลูกหนี้ใหม่ (SSM120 — SCRN02)"}
-          </DialogTitle>
-          <p className="text-[10px] text-muted-foreground">
-            ตาราง AS/400 iszdta.BIKCM1 (Maintain Customer Name & A/R Information)
-          </p>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Layers className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                จัดการเครดิตเทอมแยกตามแผนก (F1 — SCRN04)
+              </DialogTitle>
+              <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
+                <span>รหัสผู้ขาย: <strong className="text-slate-800 dark:text-slate-200">{vendor.vendor_code}</strong></span>
+                <span>ชื่อผู้ขาย: <strong className="text-slate-800 dark:text-slate-200">{vendor.thai_name}</strong></span>
+              </div>
+            </div>
+            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200">
+              {accounts.length} แผนกที่ผูกไว้
+            </Badge>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-          <div className="grid grid-cols-4 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">รหัสลูกหนี้</label>
-              <Input
-                value={form.cust_no}
-                onChange={e => setForm(f => ({ ...f, cust_no: e.target.value.trim() }))}
-                disabled={isEdit}
-                maxLength={7}
-                autoFocus={!isEdit}
-                className={cn(
-                  "font-mono h-8 text-sm",
-                  isEdit && "disabled:opacity-100 disabled:bg-muted/40 disabled:text-red-700 dark:disabled:text-red-400 disabled:font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <label className="text-[11px] font-semibold">ชื่อลูกค้าภาษาไทย</label>
-              <Input
-                value={form.cust_name_th}
-                onChange={e => setForm(f => ({ ...f, cust_name_th: e.target.value }))}
-                maxLength={50}
-                className="h-8 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">สถานะ</label>
-              <div className="flex items-center gap-1 h-8">
-                {(["A", "I"] as const).map(s => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setForm(f => ({ ...f, status: s }))}
-                    className={cn("flex-1 h-7 rounded border text-[10px] font-bold transition-colors",
-                      form.status === s
-                        ? s === "A" ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-400"
-                                    : "bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-400"
-                        : "bg-muted text-muted-foreground border-border hover:bg-accent"
-                    )}
-                  >
-                    {s === "A" ? "Active" : "Inactive"}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">ชื่อลูกค้าภาษาอังกฤษ</label>
-              <Input
-                value={form.cust_name_en}
-                onChange={e => setForm(f => ({ ...f, cust_name_en: e.target.value }))}
-                maxLength={35}
-                className="h-8 text-xs font-mono"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold">ประเภทลูกค้า</label>
-                <Input
-                  value={form.cust_type}
-                  onChange={e => setForm(f => ({ ...f, cust_type: e.target.value.slice(0, 2) }))}
-                  maxLength={2}
-                  className="h-8 text-xs font-mono text-center"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold">พนักงานขาย</label>
-                <Input
-                  value={form.salesman_code}
-                  onChange={e => setForm(f => ({ ...f, salesman_code: e.target.value.slice(0, 4) }))}
-                  maxLength={4}
-                  className="h-8 text-xs font-mono text-center"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold">ที่อยู่บรรทัดที่ 1</label>
-            <Input
-              value={form.addr1}
-              onChange={e => setForm(f => ({ ...f, addr1: e.target.value }))}
-              maxLength={50}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold">ที่อยู่บรรทัดที่ 2</label>
-            <Input
-              value={form.addr2}
-              onChange={e => setForm(f => ({ ...f, addr2: e.target.value }))}
-              maxLength={50}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-4 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">อำเภอ/จังหวัด</label>
-              <Input
-                value={form.amphur_code}
-                onChange={e => setForm(f => ({ ...f, amphur_code: e.target.value.slice(0, 2) }))}
-                maxLength={2}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">สกุลเงิน</label>
-              <Input
-                value={form.currency}
-                onChange={e => setForm(f => ({ ...f, currency: e.target.value.slice(0, 3) }))}
-                maxLength={3}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">Ship To Customer</label>
-              <Input
-                value={form.ship_to}
-                onChange={e => setForm(f => ({ ...f, ship_to: e.target.value.slice(0, 7) }))}
-                maxLength={7}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">วันที่เริ่มต้น (YYMMDD)</label>
-              <Input
-                type="number"
-                value={form.start_date}
-                onChange={e => setForm(f => ({ ...f, start_date: parseInt(e.target.value) || 0 }))}
-                onFocus={e => e.target.select()}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-          </div>
-
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {error && (
-            <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive">
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
               {error}
             </div>
           )}
 
-          <DialogFooter className="gap-2 pt-2">
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)} disabled={saving}>
-              ยกเลิก (F12)
-            </Button>
-            <Button type="submit" size="sm" className="h-7 text-xs" disabled={saving}>
-              {saving && <RefreshCw className="h-3 w-3 animate-spin mr-1" />}
-              บันทึก
-            </Button>
-          </DialogFooter>
-        </form>
+          {/* รายการแผนกที่มีอยู่ */}
+          <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+            <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">ตารางแผนกและเครดิตเทอม (BIKYM3)</span>
+              <span className="text-[11px] text-slate-500">กดแก้ไขเพื่อปรับปรุงข้อมูลแต่ละแผนก</span>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
+                  <TableHead className="w-24">รหัสแผนก</TableHead>
+                  <TableHead>ชื่อแผนก</TableHead>
+                  <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
+                  <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
+                  <TableHead className="text-center w-24">สถานะ</TableHead>
+                  <TableHead className="text-center w-24">การดำเนินการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                      กำลังโหลดข้อมูลแผนก...
+                    </TableCell>
+                  </TableRow>
+                ) : accounts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
+                      ยังไม่มีข้อมูลแผนกสำหรับเจ้าหนี้รายนี้ (ใช้ฟอร์มด้านล่างเพื่อเพิ่มแผนก)
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  accounts.map((acc) => (
+                    <TableRow key={acc.account_type} className={cn("text-xs", editAcc === acc.account_type && "bg-indigo-50/60 dark:bg-indigo-950/40")}>
+                      <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {acc.account_type}
+                      </TableCell>
+                      <TableCell className="text-slate-700 dark:text-slate-300">
+                        {acc.department_name || "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono">
+                        {acc.credit_term} วัน
+                      </TableCell>
+                      <TableCell className="text-right font-mono">
+                        {acc.credit_limit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant={acc.status === "A" ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
+                          {acc.status === "A" ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button size="icon" variant="ghost" className="h-6 w-6 text-indigo-600" onClick={() => handleStartEdit(acc)}>
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-6 w-6 text-red-600" onClick={() => handleDelete(acc.account_type)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* ฟอร์มเพิ่ม/แก้ไขแผนก (SCRN04) */}
+          <form onSubmit={handleSave} className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                {editAcc ? `แก้ไขข้อมูลแผนก: ${editAcc}` : "เพิ่มแผนกใหม่ให้กับเจ้าหนี้"}
+              </span>
+              {editAcc && (
+                <Button size="sm" variant="ghost" type="button" className="h-6 text-xs text-slate-500" onClick={handleCancelEdit}>
+                  ยกเลิกการแก้ไข
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัสแผนก
+                </label>
+                {editAcc ? (
+                  <Input
+                    value={form.account_type}
+                    disabled
+                    className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
+                ) : (
+                  <select
+                    value={form.account_type}
+                    onChange={(e) => setForm({ ...form, account_type: e.target.value })}
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} — {d.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  เครดิตเทอม (วัน)
+                </label>
+                <Input
+                  type="number"
+                  value={form.credit_term}
+                  onChange={(e) => setForm({ ...form, credit_term: parseInt(e.target.value, 10) || 0 })}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 text-xs text-right font-mono"
+                  min={0}
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  วงเงินเครดิต (บาท)
+                </label>
+                <Input
+                  type="number"
+                  value={form.credit_limit}
+                  onChange={(e) => setForm({ ...form, credit_limit: parseFloat(e.target.value) || 0 })}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 text-xs text-right font-mono"
+                  min={0}
+                  step={100}
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สถานะการใช้งาน
+                </label>
+                <div className="flex gap-1 h-8 items-center">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={form.status === "A" ? "default" : "outline"}
+                    className={cn("h-8 flex-1 text-xs", form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                    onClick={() => setForm({ ...form, status: "A" })}
+                  >
+                    Active
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={form.status === "I" ? "default" : "outline"}
+                    className={cn("h-8 flex-1 text-xs", form.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                    onClick={() => setForm({ ...form, status: "I" })}
+                  >
+                    Inactive
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button type="submit" disabled={saving} size="sm" className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1">
+                {saving ? "กำลังบันทึก..." : editAcc ? "บันทึกการแก้ไขแผนก" : "เพิ่มแผนก (Enter)"}
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+            ปิดหน้าต่าง (F12)
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
 // ─────────────────────────────────────────────────
-// Vendor Dialog (SSM140S — เจ้าหนี้)
+// Vendor Main Dialog (SSM140S — SCRN02 ภาพที่ 4)
 // ─────────────────────────────────────────────────
 interface VendorDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editTarget: VendorRow | null
+  lookups: LookupsData
   onSuccess: (savedCode: string) => void
+  onOpenApDialog: (vendor: VendorRow) => void
 }
 
-function VendorDialog({ open, onOpenChange, editTarget, onSuccess }: VendorDialogProps) {
+function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess, onOpenApDialog }: VendorDialogProps) {
   const isEdit = !!editTarget
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [form, setForm] = useState<VendorRow>({
-    status: "A", vendor_code: "", thai_name: "", eng_name: "",
-    addr1: "", addr2: "", addr3: "", region: "", area: "", sub_area: "",
-    amphur: "00", zip_code: "", vendor_type: "01", order_type: "P",
-    contact_code: "", start_date: 0
+
+  const [form, setForm] = useState({
+    vendor_code: "",
+    status: "A",
+    thai_name: "",
+    cheque_name: "",
+    cheque_addr1: "",
+    cheque_addr2: "",
+    cheque_addr3: "",
+    company_prefix: "",
+    company_name: "",
+    tax_addr1: "",
+    tax_addr2: "",
+    tax_addr3: "",
+    vendor_type: "01",
+    zip_code: "",
+    workplace: "00",
+    branch_no: "00000",
+    tax_no: "",
+    bank_code: "",
+    bank_no: "",
+    beneficiary_charge: "N",
+    income_type: "01",
+    wht_rate: 0.0,
   })
 
   useEffect(() => {
     if (open) {
       setError(null)
       if (editTarget) {
-        setForm({ ...editTarget })
+        setForm({
+          vendor_code: editTarget.vendor_code,
+          status: editTarget.status || "A",
+          thai_name: editTarget.thai_name || "",
+          cheque_name: editTarget.cheque_name || "",
+          cheque_addr1: editTarget.cheque_addr1 || "",
+          cheque_addr2: editTarget.cheque_addr2 || "",
+          cheque_addr3: editTarget.cheque_addr3 || "",
+          company_prefix: editTarget.company_prefix || "",
+          company_name: editTarget.company_name || "",
+          tax_addr1: editTarget.tax_addr1 || "",
+          tax_addr2: editTarget.tax_addr2 || "",
+          tax_addr3: editTarget.tax_addr3 || "",
+          vendor_type: editTarget.vendor_type || "01",
+          zip_code: editTarget.zip_code || "",
+          workplace: editTarget.workplace || "00",
+          branch_no: editTarget.branch_no || "00000",
+          tax_no: editTarget.tax_no || "",
+          bank_code: editTarget.bank_code || "",
+          bank_no: editTarget.bank_no || "",
+          beneficiary_charge: editTarget.beneficiary_charge || "N",
+          income_type: editTarget.income_type || "01",
+          wht_rate: editTarget.wht_rate || 0.0,
+        })
       } else {
         setForm({
-          status: "A", vendor_code: "", thai_name: "", eng_name: "",
-          addr1: "", addr2: "", addr3: "", region: "", area: "", sub_area: "",
-          amphur: "00", zip_code: "", vendor_type: "01", order_type: "P",
-          contact_code: "", start_date: 0
+          vendor_code: "",
+          status: "A",
+          thai_name: "",
+          cheque_name: "",
+          cheque_addr1: "",
+          cheque_addr2: "",
+          cheque_addr3: "",
+          company_prefix: "",
+          company_name: "",
+          tax_addr1: "",
+          tax_addr2: "",
+          tax_addr3: "",
+          vendor_type: "01",
+          zip_code: "",
+          workplace: "00",
+          branch_no: "00000",
+          tax_no: "",
+          bank_code: "",
+          bank_no: "",
+          beneficiary_charge: "N",
+          income_type: "01",
+          wht_rate: 0.0,
         })
       }
     }
@@ -345,8 +516,14 @@ function VendorDialog({ open, onOpenChange, editTarget, onSuccess }: VendorDialo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.vendor_code?.trim()) return setError("กรุณาระบุรหัสเจ้าหนี้")
-    if (!form.thai_name?.trim()) return setError("กรุณาระบุชื่อเจ้าหนี้ภาษาไทย")
+    if (!form.vendor_code.trim()) {
+      setError("กรุณากรอกรหัสเจ้าหนี้")
+      return
+    }
+    if (!form.thai_name.trim()) {
+      setError("กรุณากรอกชื่อเจ้าหนี้ภาษาไทย")
+      return
+    }
 
     setSaving(true)
     setError(null)
@@ -354,18 +531,21 @@ function VendorDialog({ open, onOpenChange, editTarget, onSuccess }: VendorDialo
       const url = isEdit
         ? `${API}/api/v1/ssm120/vendors/${encodeURIComponent(form.vendor_code.trim())}`
         : `${API}/api/v1/ssm120/vendors`
-      const resp = await fetch(url, {
+      const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form)
+        body: JSON.stringify(form),
       })
-      if (!resp.ok) {
-        const d = await resp.json().catch(() => ({}))
-        throw new Error(d.detail || `Error ${resp.status}`)
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "บันทึกข้อมูลไม่สำเร็จ")
       }
+
       onSuccess(form.vendor_code.trim())
-    } catch (err: any) {
-      setError(err.message)
+      onOpenChange(false)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
     } finally {
       setSaving(false)
     }
@@ -373,711 +553,1348 @@ function VendorDialog({ open, onOpenChange, editTarget, onSuccess }: VendorDialo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-sm font-bold flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary" />
-            {isEdit ? "แก้ไขข้อมูลเจ้าหนี้ (SSM140 — SCRN02)" : "เพิ่มเจ้าหนี้ใหม่ (SSM140 — SCRN02)"}
-          </DialogTitle>
-          <p className="text-[10px] text-muted-foreground">
-            ตาราง AS/400 iszdta.BIKVM1 (Maintain Vendor Name & A/P Information)
-          </p>
+      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              {isEdit ? "แก้ไขข้อมูลเจ้าหนี้ (SSM140 — SCRN02)" : "เพิ่มข้อมูลเจ้าหนี้ใหม่ (SSM140)"}
+            </DialogTitle>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">สถานะ:</span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "A" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "A" })}
+                >
+                  Active
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "I" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "I" })}
+                >
+                  Inactive
+                </Button>
+              </div>
+            </div>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-          <div className="grid grid-cols-4 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">รหัสเจ้าหนี้</label>
-              <Input
-                value={form.vendor_code}
-                onChange={e => setForm(f => ({ ...f, vendor_code: e.target.value.trim() }))}
-                disabled={isEdit}
-                maxLength={5}
-                autoFocus={!isEdit}
-                className={cn(
-                  "font-mono h-8 text-sm",
-                  isEdit && "disabled:opacity-100 disabled:bg-muted/40 disabled:text-red-700 dark:disabled:text-red-400 disabled:font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <label className="text-[11px] font-semibold">ชื่อเจ้าหนี้ภาษาไทย</label>
-              <Input
-                value={form.thai_name}
-                onChange={e => setForm(f => ({ ...f, thai_name: e.target.value }))}
-                maxLength={50}
-                className="h-8 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">สถานะ</label>
-              <div className="flex items-center gap-1 h-8">
-                {(["A", "I"] as const).map(s => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setForm(f => ({ ...f, status: s }))}
-                    className={cn("flex-1 h-7 rounded border text-[10px] font-bold transition-colors",
-                      form.status === s
-                        ? s === "A" ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-400"
-                                    : "bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-400"
-                        : "bg-muted text-muted-foreground border-border hover:bg-accent"
-                    )}
-                  >
-                    {s === "A" ? "Active" : "Inactive"}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">ชื่อเจ้าหนี้ภาษาอังกฤษ</label>
-              <Input
-                value={form.eng_name}
-                onChange={e => setForm(f => ({ ...f, eng_name: e.target.value }))}
-                maxLength={35}
-                className="h-8 text-xs font-mono"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold">ประเภทผู้จำหน่าย</label>
-                <Input
-                  value={form.vendor_type}
-                  onChange={e => setForm(f => ({ ...f, vendor_type: e.target.value.slice(0, 2) }))}
-                  maxLength={2}
-                  className="h-8 text-xs font-mono text-center"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold">Order Type</label>
-                <Input
-                  value={form.order_type}
-                  onChange={e => setForm(f => ({ ...f, order_type: e.target.value.slice(0, 1).toUpperCase() }))}
-                  maxLength={1}
-                  className="h-8 text-xs font-mono text-center"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold">ที่อยู่บรรทัดที่ 1</label>
-            <Input
-              value={form.addr1}
-              onChange={e => setForm(f => ({ ...f, addr1: e.target.value }))}
-              maxLength={50}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold">ที่อยู่บรรทัดที่ 2</label>
-            <Input
-              value={form.addr2}
-              onChange={e => setForm(f => ({ ...f, addr2: e.target.value }))}
-              maxLength={50}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-4 gap-2">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">อำเภอ/จังหวัด</label>
-              <Input
-                value={form.amphur}
-                onChange={e => setForm(f => ({ ...f, amphur: e.target.value.slice(0, 2) }))}
-                maxLength={2}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">รหัสไปรษณีย์</label>
-              <Input
-                value={form.zip_code}
-                onChange={e => setForm(f => ({ ...f, zip_code: e.target.value.slice(0, 5) }))}
-                maxLength={5}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">ผู้ติดต่อ</label>
-              <Input
-                value={form.contact_code}
-                onChange={e => setForm(f => ({ ...f, contact_code: e.target.value.slice(0, 4) }))}
-                maxLength={4}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold">วันที่เริ่มต้น (YYMMDD)</label>
-              <Input
-                type="number"
-                value={form.start_date}
-                onChange={e => setForm(f => ({ ...f, start_date: parseInt(e.target.value) || 0 }))}
-                onFocus={e => e.target.select()}
-                className="h-8 text-xs font-mono text-center"
-              />
-            </div>
-          </div>
-
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
           {error && (
-            <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive">
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
               {error}
             </div>
           )}
 
-          <DialogFooter className="gap-2 pt-2">
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => onOpenChange(false)} disabled={saving}>
+          {/* ส่วนที่ 1: ข้อมูลผู้ขายและชื่อพิมพ์เช็ค (Vendor & Cheque Info) */}
+          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                1. ข้อมูลผู้ขายและชื่อสำหรับพิมพ์เช็ค (Vendor & Cheque Information)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัสเจ้าหนี้
+                </label>
+                <Input
+                  value={form.vendor_code}
+                  disabled={isEdit}
+                  maxLength={5}
+                  onChange={(e) => setForm({ ...form, vendor_code: e.target.value.toUpperCase() })}
+                  className={cn(
+                    "h-8 text-xs font-mono",
+                    isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ชื่อเจ้าหนี้ภาษาไทย
+                </label>
+                <Input
+                  value={form.thai_name}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, thai_name: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                ชื่อเจ้าหนี้ (พิมพ์เช็ค)
+              </label>
+              <Input
+                value={form.cheque_name}
+                maxLength={35}
+                onChange={(e) => setForm({ ...form, cheque_name: e.target.value })}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 pt-1">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 1
+                </label>
+                <Input
+                  value={form.cheque_addr1}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, cheque_addr1: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 2
+                </label>
+                <Input
+                  value={form.cheque_addr2}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, cheque_addr2: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์เช็ค) บรรทัดที่ 3
+                </label>
+                <Input
+                  value={form.cheque_addr3}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, cheque_addr3: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ส่วนที่ 2: ข้อมูลพิมพ์ ภ.ง.ด. (Withholding Tax Certificate Info) */}
+          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                2. ข้อมูลสำหรับพิมพ์หนังสือรับรองหัก ณ ที่จ่าย ภ.ง.ด. (Withholding Tax Information)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  คำนำหน้า
+                </label>
+                <Input
+                  value={form.company_prefix}
+                  maxLength={14}
+                  onChange={(e) => setForm({ ...form, company_prefix: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ชื่อบริษัท (พิมพ์ ภ.ง.ด.)
+                </label>
+                <Input
+                  value={form.company_name}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 pt-1">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 1
+                </label>
+                <Input
+                  value={form.tax_addr1}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, tax_addr1: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 2
+                </label>
+                <Input
+                  value={form.tax_addr2}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, tax_addr2: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่ (พิมพ์ ภ.ง.ด.) บรรทัดที่ 3
+                </label>
+                <Input
+                  value={form.tax_addr3}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, tax_addr3: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ส่วนที่ 3: ข้อมูลประเภท, ภาษี, บัญชีธนาคาร (Tax, Banking & WHT) */}
+          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                3. ข้อมูลภาษี, บัญชีธนาคาร และอัตราภาษีหัก ณ ที่จ่าย (Tax, Banking & Withholding)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ประเภทผู้จำหน่าย
+                </label>
+                <select
+                  value={form.vendor_type}
+                  onChange={(e) => setForm({ ...form, vendor_type: e.target.value })}
+                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                >
+                  {lookups.vendor_types.map((vt) => (
+                    <option key={vt.code} value={vt.code}>
+                      {vt.code} — {vt.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัสไปรษณีย์
+                </label>
+                <Input
+                  value={form.zip_code}
+                  maxLength={5}
+                  onChange={(e) => setForm({ ...form, zip_code: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สถานประกอบการ
+                </label>
+                <Input
+                  value={form.workplace}
+                  maxLength={2}
+                  onChange={(e) => setForm({ ...form, workplace: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สาขาที่
+                </label>
+                <Input
+                  value={form.branch_no}
+                  maxLength={5}
+                  onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  เลขประจำตัวผู้เสียภาษี (Tax No.)
+                </label>
+                <Input
+                  value={form.tax_no}
+                  maxLength={13}
+                  onChange={(e) => setForm({ ...form, tax_no: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ธนาคาร
+                </label>
+                <select
+                  value={form.bank_code}
+                  onChange={(e) => setForm({ ...form, bank_code: e.target.value })}
+                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="">— เลือกธนาคาร —</option>
+                  {lookups.banks.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {b.code} — {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  เลขที่บัญชีธนาคาร
+                </label>
+                <Input
+                  value={form.bank_no}
+                  maxLength={15}
+                  onChange={(e) => setForm({ ...form, bank_no: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ผู้รับผิดชอบค่าธรรมเนียม
+                </label>
+                <select
+                  value={form.beneficiary_charge}
+                  onChange={(e) => setForm({ ...form, beneficiary_charge: e.target.value })}
+                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="N">N — ไม่รับผิดชอบ</option>
+                  <option value="Y">Y — รับผิดชอบ</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ประเภทเงินได้ ภ.ง.ด.
+                </label>
+                <select
+                  value={form.income_type}
+                  onChange={(e) => setForm({ ...form, income_type: e.target.value })}
+                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                >
+                  {lookups.income_types.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  อัตราภาษีหัก ณ ที่จ่าย (%)
+                </label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={form.wht_rate}
+                  onChange={(e) => setForm({ ...form, wht_rate: parseFloat(e.target.value) || 0.0 })}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 text-xs font-mono text-right"
+                />
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center sm:justify-between">
+          <div>
+            {isEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs text-indigo-700 dark:text-indigo-300 border-indigo-200 hover:bg-indigo-50 gap-1.5"
+                onClick={() => editTarget && onOpenApDialog(editTarget)}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                เครดิตเทอมแผนก (F1)
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
               ยกเลิก (F12)
             </Button>
-            <Button type="submit" size="sm" className="h-7 text-xs" disabled={saving}>
-              {saving && <RefreshCw className="h-3 w-3 animate-spin mr-1" />}
-              บันทึก
+            <Button size="sm" disabled={saving} className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white" onClick={handleSubmit}>
+              {saving ? "กำลังบันทึก..." : "บันทึก (Enter)"}
             </Button>
-          </DialogFooter>
-        </form>
+          </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
 // ─────────────────────────────────────────────────
-// SSM120 Main Component with Tabs
+// Customer Main Dialog (SSM120S — ลูกหนี้)
+// ─────────────────────────────────────────────────
+interface CustomerDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  editTarget: CustomerRow | null
+  lookups: LookupsData
+  onSuccess: (savedCode: string) => void
+}
+
+function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: CustomerDialogProps) {
+  const isEdit = !!editTarget
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [form, setForm] = useState({
+    cust_no: "",
+    status: "A",
+    cust_name_th: "",
+    cust_name_en: "",
+    addr1: "",
+    addr2: "",
+    region_code: "",
+    area_code: "",
+    sub_area_code: "",
+    amphur_code: "",
+    cust_type: "11",
+    detail_code: "",
+    salesman_code: "",
+    currency: "THB",
+    start_date: 0,
+    workplace: "00",
+    branch_no: "00000",
+    tax_id: "",
+    ps_code: "",
+    tel: "",
+  })
+
+  useEffect(() => {
+    if (open) {
+      setError(null)
+      if (editTarget) {
+        setForm({
+          cust_no: editTarget.cust_no,
+          status: editTarget.status || "A",
+          cust_name_th: editTarget.cust_name_th || "",
+          cust_name_en: editTarget.cust_name_en || "",
+          addr1: editTarget.addr1 || "",
+          addr2: editTarget.addr2 || "",
+          region_code: editTarget.region_code || "",
+          area_code: editTarget.area_code || "",
+          sub_area_code: editTarget.sub_area_code || "",
+          amphur_code: editTarget.amphur_code || "",
+          cust_type: editTarget.cust_type || "11",
+          detail_code: editTarget.detail_code || "",
+          salesman_code: editTarget.salesman_code || "",
+          currency: editTarget.currency || "THB",
+          start_date: editTarget.start_date || 0,
+          workplace: editTarget.workplace || "00",
+          branch_no: editTarget.branch_no || "00000",
+          tax_id: editTarget.tax_id || "",
+          ps_code: editTarget.ps_code || "",
+          tel: editTarget.tel || "",
+        })
+      } else {
+        setForm({
+          cust_no: "",
+          status: "A",
+          cust_name_th: "",
+          cust_name_en: "",
+          addr1: "",
+          addr2: "",
+          region_code: "",
+          area_code: "",
+          sub_area_code: "",
+          amphur_code: "",
+          cust_type: "11",
+          detail_code: "",
+          salesman_code: "",
+          currency: "THB",
+          start_date: 0,
+          workplace: "00",
+          branch_no: "00000",
+          tax_id: "",
+          ps_code: "",
+          tel: "",
+        })
+      }
+    }
+  }, [open, editTarget])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form.cust_no.trim()) {
+      setError("กรุณากรอกรหัสลูกค้า")
+      return
+    }
+    if (!form.cust_name_th.trim()) {
+      setError("กรุณากรอกชื่อลูกค้าภาษาไทย")
+      return
+    }
+
+    setSaving(true)
+    setError(null)
+    try {
+      const url = isEdit
+        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(form.cust_no.trim())}`
+        : `${API}/api/v1/ssm120/customers`
+      const res = await fetch(url, {
+        method: isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      })
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || "บันทึกข้อมูลไม่สำเร็จ")
+      }
+
+      onSuccess(form.cust_no.trim())
+      onOpenChange(false)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              {isEdit ? "แก้ไขข้อมูลลูกหนี้ (SSM120 — SCRN02)" : "เพิ่มข้อมูลลูกหนี้ใหม่ (SSM120)"}
+            </DialogTitle>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">สถานะ:</span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "A" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "A" })}
+                >
+                  Active
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "I" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "I" })}
+                >
+                  Inactive
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
+          {error && (
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
+              {error}
+            </div>
+          )}
+
+          {/* ข้อมูลลูกค้า */}
+          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                1. ข้อมูลทั่วไปลูกค้า (Customer Information)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัสลูกค้า
+                </label>
+                <Input
+                  value={form.cust_no}
+                  disabled={isEdit}
+                  maxLength={7}
+                  onChange={(e) => setForm({ ...form, cust_no: e.target.value.toUpperCase() })}
+                  className={cn(
+                    "h-8 text-xs font-mono",
+                    isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ชื่อลูกค้าภาษาไทย
+                </label>
+                <Input
+                  value={form.cust_name_th}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, cust_name_th: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                ชื่อลูกค้าภาษาอังกฤษ
+              </label>
+              <Input
+                value={form.cust_name_en}
+                maxLength={35}
+                onChange={(e) => setForm({ ...form, cust_name_en: e.target.value })}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่บรรทัดที่ 1
+                </label>
+                <Input
+                  value={form.addr1}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, addr1: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ที่อยู่บรรทัดที่ 2
+                </label>
+                <Input
+                  value={form.addr2}
+                  maxLength={50}
+                  onChange={(e) => setForm({ ...form, addr2: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  ประเภทลูกค้า
+                </label>
+                <select
+                  value={form.cust_type}
+                  onChange={(e) => setForm({ ...form, cust_type: e.target.value })}
+                  className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                >
+                  {lookups.customer_types.map((ct) => (
+                    <option key={ct.code} value={ct.code}>
+                      {ct.code} — {ct.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัสพนักงานขาย/เก็บเงิน
+                </label>
+                <Input
+                  value={form.salesman_code}
+                  maxLength={4}
+                  onChange={(e) => setForm({ ...form, salesman_code: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สกุลเงิน
+                </label>
+                <Input
+                  value={form.currency}
+                  maxLength={3}
+                  onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ข้อมูลภาษีและสาขา (BIKCMX) */}
+          <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                2. ข้อมูลภาษีและสาขา (Tax & Branch Information)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สถานประกอบการ
+                </label>
+                <Input
+                  value={form.workplace}
+                  maxLength={10}
+                  onChange={(e) => setForm({ ...form, workplace: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  สาขาที่
+                </label>
+                <Input
+                  value={form.branch_no}
+                  maxLength={5}
+                  onChange={(e) => setForm({ ...form, branch_no: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  เลขประจำตัวผู้เสียภาษี
+                </label>
+                <Input
+                  value={form.tax_id}
+                  maxLength={20}
+                  onChange={(e) => setForm({ ...form, tax_id: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  เบอร์โทรศัพท์
+                </label>
+                <Input
+                  value={form.tel}
+                  maxLength={15}
+                  onChange={(e) => setForm({ ...form, tel: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                  รหัส P.S. Code
+                </label>
+                <Input
+                  value={form.ps_code}
+                  maxLength={15}
+                  onChange={(e) => setForm({ ...form, ps_code: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
+            ยกเลิก (F12)
+          </Button>
+          <Button size="sm" disabled={saving} className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white" onClick={handleSubmit}>
+            {saving ? "กำลังบันทึก..." : "บันทึก (Enter)"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ─────────────────────────────────────────────────
+// MAIN PAGE COMPONENT
 // ─────────────────────────────────────────────────
 function SSM120Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const tabParam = searchParams.get("tab")
-  const [tab, setTab] = useState<"customer" | "vendor">(tabParam === "vendor" ? "vendor" : "customer")
+  const currentTab = searchParams.get("tab") === "vendor" ? "vendor" : "customer"
 
-  const [customerItems, setCustomerItems] = useState<CustomerRow[]>([])
-  const [customerTotal, setCustomerTotal] = useState(0)
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerRow | null>(null)
+  // Lookups data
+  const [lookups, setLookups] = useState<LookupsData>({
+    departments: [], banks: [], income_types: [], vendor_types: [], customer_types: []
+  })
 
-  const [vendorItems, setVendorItems] = useState<VendorRow[]>([])
-  const [vendorTotal, setVendorTotal] = useState(0)
-  const [selectedVendor, setSelectedVendor] = useState<VendorRow | null>(null)
-
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState("")
+  // Data states
   const [loading, setLoading] = useState(true)
+  const [customers, setCustomers] = useState<CustomerRow[]>([])
+  const [vendors, setVendors] = useState<VendorRow[]>([])
+  const [total, setTotal] = useState(0)
 
-  const [custDialogOpen, setCustDialogOpen] = useState(false)
-  const [custEditTarget, setCustEditTarget] = useState<CustomerRow | null>(null)
+  // Filters
+  const [search, setSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState<string>("ALL")
+  const [page, setPage] = useState(1)
 
-  const [vendDialogOpen, setVendDialogOpen] = useState(false)
-  const [vendEditTarget, setVendEditTarget] = useState<VendorRow | null>(null)
+  // Modals & Target rows
+  const [customerModalOpen, setCustomerModalOpen] = useState(false)
+  const [vendorModalOpen, setVendorModalOpen] = useState(false)
+  const [vendorApModalOpen, setVendorApModalOpen] = useState(false)
 
-  const [deleting, setDeleting] = useState(false)
+  const [editCustomer, setEditCustomer] = useState<CustomerRow | null>(null)
+  const [editVendor, setEditVendor] = useState<VendorRow | null>(null)
+  const [selectedApVendor, setSelectedApVendor] = useState<VendorRow | null>(null)
 
-  // Sync tab with URL
+  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+
+  // Load Lookups once
   useEffect(() => {
-    if (tabParam === "vendor" && tab !== "vendor") {
-      setTab("vendor")
-      setPage(1)
-      setSearch("")
-    } else if (tabParam === "customer" && tab !== "customer") {
-      setTab("customer")
-      setPage(1)
-      setSearch("")
-    }
-  }, [tabParam])
+    fetch(`${API}/api/v1/ssm120/lookups`)
+      .then((res) => res.json())
+      .then((data) => setLookups(data))
+      .catch(() => {})
+  }, [])
 
-  const switchTab = (newTab: "customer" | "vendor") => {
-    setTab(newTab)
+  // Switch tab helper
+  const handleTabChange = (newTab: "customer" | "vendor") => {
     setPage(1)
     setSearch("")
-    setStatusFilter("")
+    setStatusFilter("ALL")
+    setSelectedCode(null)
     router.replace(`/setup1/ssm120?tab=${newTab}`)
   }
 
-  // Load Data
-  const loadData = useCallback(async (targetCode?: string) => {
+  // Fetch data
+  const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      const params = new URLSearchParams({
+      const qParams = new URLSearchParams({
         page: String(page),
-        page_size: String(PAGE_SIZE)
+        page_size: String(PAGE_SIZE),
       })
-      if (search.trim()) params.set("search", search.trim())
-      if (statusFilter) params.set("status", statusFilter)
+      if (search.trim()) qParams.set("search", search.trim())
+      if (statusFilter !== "ALL") qParams.set("status", statusFilter)
 
-      if (tab === "customer") {
-        const resp = await fetch(`${API}/api/v1/ssm120/customers?${params}`)
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-        const data: ListResponse<CustomerRow> = await resp.json()
-        setCustomerItems(data.items)
-        setCustomerTotal(data.total)
-        setSelectedCustomer(prev => {
-          const codeToFind = targetCode || prev?.cust_no
-          if (!codeToFind) return null
-          return data.items.find(c => c.cust_no === codeToFind) || null
-        })
+      if (currentTab === "customer") {
+        const res = await fetch(`${API}/api/v1/ssm120/customers?${qParams.toString()}`)
+        if (!res.ok) throw new Error("โหลดข้อมูลลูกค้าไม่สำเร็จ")
+        const data: ListResponse<CustomerRow> = await res.json()
+        setCustomers(data.items)
+        setTotal(data.total)
       } else {
-        const resp = await fetch(`${API}/api/v1/ssm120/vendors?${params}`)
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-        const data: ListResponse<VendorRow> = await resp.json()
-        setVendorItems(data.items)
-        setVendorTotal(data.total)
-        setSelectedVendor(prev => {
-          const codeToFind = targetCode || prev?.vendor_code
-          if (!codeToFind) return null
-          return data.items.find(v => v.vendor_code === codeToFind) || null
-        })
+        const res = await fetch(`${API}/api/v1/ssm120/vendors?${qParams.toString()}`)
+        if (!res.ok) throw new Error("โหลดข้อมูลเจ้าหนี้ไม่สำเร็จ")
+        const data: ListResponse<VendorRow> = await res.json()
+        setVendors(data.items)
+        setTotal(data.total)
       }
-    } catch (e) {
-      console.error(e)
+    } catch (err) {
+      console.error(err)
     } finally {
       setLoading(false)
     }
-  }, [tab, page, search, statusFilter])
-
-  // Reset page to 1 ONLY on search or filter change (Rule 7)
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
+  }, [currentTab, page, search, statusFilter])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    fetchData()
+  }, [fetchData])
 
-  // Keyboard Shortcuts (F1, F3, F5, F12)
+  const totalPages = Math.ceil(total / PAGE_SIZE) || 1
+
+  // Handle Action buttons
+  const handleAdd = () => {
+    if (currentTab === "customer") {
+      setEditCustomer(null)
+      setCustomerModalOpen(true)
+    } else {
+      setEditVendor(null)
+      setVendorModalOpen(true)
+    }
+  }
+
+  const handleEdit = (item: CustomerRow | VendorRow) => {
+    if (currentTab === "customer") {
+      setEditCustomer(item as CustomerRow)
+      setCustomerModalOpen(true)
+    } else {
+      setEditVendor(item as VendorRow)
+      setVendorModalOpen(true)
+    }
+  }
+
+  const handleOpenApAccounts = (vendor: VendorRow) => {
+    setSelectedApVendor(vendor)
+    setVendorApModalOpen(true)
+  }
+
+  const handleDelete = async (code: string) => {
+    if (!confirm(`ยืนยันการลบรหัส ${code} หรือไม่?`)) return
+    try {
+      const url = currentTab === "customer"
+        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(code)}`
+        : `${API}/api/v1/ssm120/vendors/${encodeURIComponent(code)}`
+      const res = await fetch(url, { method: "DELETE" })
+      if (!res.ok) throw new Error("ลบข้อมูลไม่สำเร็จ")
+      
+      // Auto adjust page if last item on page is deleted
+      if (currentTab === "customer" && customers.length === 1 && page > 1) {
+        setPage(page - 1)
+      } else if (currentTab === "vendor" && vendors.length === 1 && page > 1) {
+        setPage(page - 1)
+      } else {
+        fetchData()
+      }
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบ")
+    }
+  }
+
+  const handleSaveSuccess = (savedCode: string) => {
+    setSelectedCode(savedCode)
+    fetchData()
+  }
+
+  // Hotkeys
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") {
+      if (e.key === "F1" && currentTab === "vendor") {
         e.preventDefault()
-        if (tab === "customer") {
-          setCustEditTarget(null)
-          setCustDialogOpen(true)
-        } else {
-          setVendEditTarget(null)
-          setVendDialogOpen(true)
+        // If a row is selected or we have vendors, open AP modal for that vendor
+        if (selectedCode) {
+          const v = vendors.find((x) => x.vendor_code === selectedCode)
+          if (v) handleOpenApAccounts(v)
+        } else if (vendors.length > 0) {
+          handleOpenApAccounts(vendors[0])
         }
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/setup1")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (tab === "customer" && selectedCustomer) {
-          setCustEditTarget(selectedCustomer)
-          setCustDialogOpen(true)
-        } else if (tab === "vendor" && selectedVendor) {
-          setVendEditTarget(selectedVendor)
-          setVendDialogOpen(true)
-        } else {
-          loadData()
-        }
-      } else if (e.key === "F12") {
-        e.preventDefault()
-        setCustDialogOpen(false)
-        setVendDialogOpen(false)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [tab, selectedCustomer, selectedVendor, router, loadData])
-
-  const handleDelete = async () => {
-    if (tab === "customer") {
-      if (!selectedCustomer) return
-      if (!confirm(`ยืนยันการลบลูกหนี้รหัส "${selectedCustomer.cust_no}" — ${selectedCustomer.cust_name_th}?`)) return
-      setDeleting(true)
-      try {
-        await fetch(`${API}/api/v1/ssm120/customers/${encodeURIComponent(selectedCustomer.cust_no)}`, { method: "DELETE" })
-        setSelectedCustomer(null)
-        if (page > 1 && customerItems.length === 1) {
-          setPage(p => p - 1)
-        } else {
-          await loadData()
-        }
-      } catch (e: any) {
-        alert(e.message)
-      } finally {
-        setDeleting(false)
-      }
-    } else {
-      if (!selectedVendor) return
-      if (!confirm(`ยืนยันการลบเจ้าหนี้รหัส "${selectedVendor.vendor_code}" — ${selectedVendor.thai_name}?`)) return
-      setDeleting(true)
-      try {
-        await fetch(`${API}/api/v1/ssm120/vendors/${encodeURIComponent(selectedVendor.vendor_code)}`, { method: "DELETE" })
-        setSelectedVendor(null)
-        if (page > 1 && vendorItems.length === 1) {
-          setPage(p => p - 1)
-        } else {
-          await loadData()
-        }
-      } catch (e: any) {
-        alert(e.message)
-      } finally {
-        setDeleting(false)
-      }
-    }
-  }
-
-  const total = tab === "customer" ? customerTotal : vendorTotal
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const itemsCount = tab === "customer" ? customerItems.length : vendorItems.length
+  }, [currentTab, selectedCode, vendors])
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden">
-
-      {/* Header — Screen-fit Compact (shrink-0) */}
-      <div className="border-b bg-card px-4 py-2 shrink-0">
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
+      {/* ─────────────────────────────────────────────────
+          TOP HEADER & NAVIGATION
+      ───────────────────────────────────────────────── */}
+      <header className="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Program Code & Title (Dynamic according to Tab) */}
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-foreground tracking-wide font-mono">
-              {tab === "customer" ? "SSM120" : "SSM140"}
-            </span>
-            <div className="h-4 w-px bg-border" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/setup1")}
+              className="h-8 px-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              กลับ
+            </Button>
+
+            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
+
             <div>
-              <span className="text-xs font-semibold text-foreground">
-                {tab === "customer"
-                  ? "กำหนดรหัสและชื่อของลูกหนี้"
-                  : "กำหนดรหัสและชื่อของเจ้าหนี้"}
-              </span>
-              <span className="text-[10px] text-muted-foreground hidden sm:inline ml-2">
-                {tab === "customer"
-                  ? "(Maintain Customer Name & A/R Info)"
-                  : "(Maintain Vendor Name & A/P Info)"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                  {currentTab === "customer" ? "SSM120" : "SSM140"}
+                </span>
+                <h1 className="text-base font-bold text-slate-800 dark:text-white">
+                  {currentTab === "customer"
+                    ? "ปรับปรุงรหัสและรายละเอียดลูกหนี้ (Customer Master & A/R Info)"
+                    : "ปรับปรุงรหัสและรายละเอียดเจ้าหนี้ (Vendor Master & A/P Info)"}
+                </h1>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {currentTab === "customer"
+                  ? "ตาราง AS/400: iszdta.BIKCM1 (ลูกหนี้) + iszdta.BIKCMX (ภาษี/สาขา) + iszdta.BIKAM3 (แผนก A/R)"
+                  : "ตาราง AS/400: iszdta.BIKVM1 (ผู้ขาย) + iszdta.BIKVM3 (ภาษี/ธนาคาร) + iszdta.BIKVMP (ภ.ง.ด.) + iszdta.BIKYM3 (แผนก A/P)"}
+              </p>
             </div>
           </div>
 
-          {/* Tab Selector Buttons */}
-          <div className="flex items-center border rounded-md overflow-hidden bg-muted/30 p-0.5 text-xs">
-            <button
-              onClick={() => switchTab("customer")}
-              className={cn(
-                "px-3 py-1 rounded-sm font-semibold transition-all flex items-center gap-1.5",
-                tab === "customer"
-                  ? "bg-background text-primary shadow-sm font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Users className="h-3.5 w-3.5" />
-              ลูกหนี้ (SSM120)
-              <Badge variant={tab === "customer" ? "outline" : "secondary"} className="text-[9px] px-1 py-0 h-4">
-                {customerTotal.toLocaleString()}
-              </Badge>
-            </button>
-
-            <button
-              onClick={() => switchTab("vendor")}
-              className={cn(
-                "px-3 py-1 rounded-sm font-semibold transition-all flex items-center gap-1.5",
-                tab === "vendor"
-                  ? "bg-background text-primary shadow-sm font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              เจ้าหนี้ (SSM140)
-              <Badge variant={tab === "vendor" ? "outline" : "secondary"} className="text-[9px] px-1 py-0 h-4">
-                {vendorTotal.toLocaleString()}
-              </Badge>
-            </button>
-          </div>
-
-          {/* Search Box & Controls */}
+          {/* 2 แท็บ (Tabs) สลับระหว่าง ลูกหนี้ (SSM120) และ เจ้าหนี้ (SSM140) */}
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder={tab === "customer" ? "ค้นหารหัส, ชื่อลูกหนี้..." : "ค้นหารหัส, ชื่อเจ้าหนี้..."}
-                className="pl-8 h-7 text-xs w-48"
-              />
+            <div className="bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg flex items-center border border-slate-200 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => handleTabChange("customer")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  currentTab === "customer"
+                    ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Users className="h-3.5 w-3.5" />
+                ลูกหนี้ (SSM120)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleTabChange("vendor")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  currentTab === "vendor"
+                    ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                เจ้าหนี้ (SSM140)
+              </button>
             </div>
 
             <Button
-              variant="ghost"
+              size="sm"
+              onClick={handleAdd}
+              className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {currentTab === "customer" ? "เพิ่มลูกหนี้" : "เพิ่มเจ้าหนี้"}
+            </Button>
+          </div>
+        </div>
+
+        {/* Search & Filter Toolbar */}
+        <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-1 max-w-md">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder={currentTab === "customer" ? "ค้นหารหัส, ชื่อลูกค้า, เลขผู้เสียภาษี..." : "ค้นหารหัสผู้ขาย, ชื่อเช็ค, เลขผู้เสียภาษี..."}
+                className="h-8 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              />
+            </div>
+
+            <div className="flex gap-1">
+              {(["ALL", "A", "I"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(st)
+                    setPage(1)
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 text-xs rounded font-medium border transition-colors",
+                    statusFilter === st
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100"
+                  )}
+                >
+                  {st === "ALL" ? "ทั้งหมด" : st === "A" ? "Active" : "Inactive"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span>ทั้งหมด <strong>{total}</strong> รายการ</span>
+            <Button
+              variant="outline"
               size="icon"
-              className="h-7 w-7"
-              onClick={() => loadData()}
+              onClick={fetchData}
+              disabled={loading}
+              className="h-8 w-8 text-slate-600"
+              title="รีเฟรชข้อมูล"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Metrics Banner */}
-      <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between text-xs shrink-0">
-        <span className="text-[11px] text-muted-foreground font-mono">
-          ตาราง AS/400: {tab === "customer" ? "iszdta.BIKCM1 (Customer Master)" : "iszdta.BIKVM1 (Vendor Master)"}
-        </span>
-        <span className="text-[11px] text-muted-foreground">
-          จำนวนข้อมูลทั้งหมด: <b className="text-foreground">{total.toLocaleString()}</b> รายการ
-        </span>
-      </div>
-
-      {/* Subfile Table — Full Width Screen-Fit */}
-      <div className="flex-1 min-h-0 overflow-auto">
-        <Table className="min-w-full">
-          <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10 border-b">
-            {tab === "customer" ? (
-              <TableRow className="border-b hover:bg-transparent">
-                <TableHead className="w-6 px-1 text-[10px] text-center"></TableHead>
-                <TableHead className="w-20 font-semibold text-[11px]">รหัสลูกหนี้</TableHead>
-                <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
-                <TableHead className="font-semibold text-[11px]">ชื่อลูกค้าภาษาไทย</TableHead>
-                <TableHead className="font-semibold text-[11px]">ชื่อลูกค้าภาษาอังกฤษ</TableHead>
-                <TableHead className="w-16 text-center font-semibold text-[11px]">ประเภท</TableHead>
-                <TableHead className="font-semibold text-[11px]">ที่อยู่ (Address)</TableHead>
-                <TableHead className="w-20 text-center font-semibold text-[11px]">อำเภอ</TableHead>
-                <TableHead className="w-20 text-center font-semibold text-[11px]">พนักงานขาย</TableHead>
-                <TableHead className="w-24 text-center font-semibold text-[11px]">วันเริ่มต้น</TableHead>
-              </TableRow>
-            ) : (
-              <TableRow className="border-b hover:bg-transparent">
-                <TableHead className="w-6 px-1 text-[10px] text-center"></TableHead>
-                <TableHead className="w-20 font-semibold text-[11px]">รหัสเจ้าหนี้</TableHead>
-                <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
-                <TableHead className="font-semibold text-[11px]">ชื่อเจ้าหนี้ภาษาไทย</TableHead>
-                <TableHead className="font-semibold text-[11px]">ชื่อเจ้าหนี้ภาษาอังกฤษ</TableHead>
-                <TableHead className="w-16 text-center font-semibold text-[11px]">ประเภท</TableHead>
-                <TableHead className="font-semibold text-[11px]">ที่อยู่ (Address)</TableHead>
-                <TableHead className="w-16 text-center font-semibold text-[11px]">อำเภอ</TableHead>
-                <TableHead className="w-20 text-center font-semibold text-[11px]">ไปรษณีย์</TableHead>
-                <TableHead className="w-24 text-center font-semibold text-[11px]">วันเริ่มต้น</TableHead>
-              </TableRow>
-            )}
-          </TableHeader>
-
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={10} className="h-40 text-center">
-                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                    <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-                    <span className="text-xs">กำลังโหลดข้อมูล...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : itemsCount === 0 ? (
-              <TableRow>
-                <TableCell colSpan={10} className="h-40 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูล{search ? ` "${search}"` : ""}
-                </TableCell>
-              </TableRow>
-            ) : tab === "customer" ? (
-              customerItems.map(c => {
-                const isSelected = selectedCustomer?.cust_no === c.cust_no
-                return (
-                  <TableRow
-                    key={c.cust_no}
-                    onClick={() => setSelectedCustomer(c)}
-                    onDoubleClick={() => {
-                      setSelectedCustomer(c)
-                      setCustEditTarget(c)
-                      setCustDialogOpen(true)
-                    }}
-                    className={cn(
-                      "cursor-pointer transition-colors border-b text-xs",
-                      isSelected
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                        : "hover:bg-muted/40",
-                      c.status !== "A" && !isSelected && "opacity-60"
-                    )}
-                  >
-                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
-                      {isSelected ? "▶" : ""}
+      {/* ─────────────────────────────────────────────────
+          MAIN TABLE CONTENT (FLEX-1 INTERNAL SCROLL)
+      ───────────────────────────────────────────────── */}
+      <main className="flex-1 overflow-hidden p-3 flex flex-col">
+        <div className="flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          {currentTab === "vendor" ? (
+            <Table>
+              <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+                <TableRow className="text-xs">
+                  <TableHead className="w-20 font-bold">รหัสผู้ขาย</TableHead>
+                  <TableHead className="w-56 font-bold">ชื่อผู้ขายภาษาไทย</TableHead>
+                  <TableHead className="w-48 font-bold">ชื่อสั่งจ่ายเช็ค</TableHead>
+                  <TableHead className="w-36 font-bold">เลขผู้เสียภาษี</TableHead>
+                  <TableHead className="w-20 font-bold">สาขา</TableHead>
+                  <TableHead className="w-36 font-bold">ธนาคาร / เลขบัญชี</TableHead>
+                  <TableHead className="w-32 text-center font-bold">เครดิตแผนก (F1)</TableHead>
+                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-28 text-center font-bold">การดำเนินการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                      กำลังโหลดข้อมูลเจ้าหนี้...
                     </TableCell>
-                    <TableCell className={cn("font-mono font-bold text-xs py-1.5", isSelected ? "text-primary-foreground" : "text-primary")}>
-                      {c.cust_no}
-                    </TableCell>
-                    <TableCell className="text-center py-1">
-                      <Badge
-                        variant={c.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
-                        className={cn("text-[9px] px-1 py-0 h-4", isSelected ? "border-primary-foreground/40 text-primary-foreground" : "")}
-                      >
-                        {c.status === "A" ? "Active" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="py-1.5 font-medium">{c.cust_name_th}</TableCell>
-                    <TableCell className="py-1.5 font-mono text-[11px] opacity-90">{c.cust_name_en || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{c.cust_type || "—"}</TableCell>
-                    <TableCell className="py-1.5 truncate max-w-xs">{c.addr1} {c.addr2}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{c.amphur_code || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{c.salesman_code || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{formatDateAS400(c.start_date)}</TableCell>
                   </TableRow>
-                )
-              })
-            ) : (
-              vendorItems.map(v => {
-                const isSelected = selectedVendor?.vendor_code === v.vendor_code
-                return (
-                  <TableRow
-                    key={v.vendor_code}
-                    onClick={() => setSelectedVendor(v)}
-                    onDoubleClick={() => {
-                      setSelectedVendor(v)
-                      setVendEditTarget(v)
-                      setVendDialogOpen(true)
-                    }}
-                    className={cn(
-                      "cursor-pointer transition-colors border-b text-xs",
-                      isSelected
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                        : "hover:bg-muted/40",
-                      v.status !== "A" && !isSelected && "opacity-60"
-                    )}
-                  >
-                    <TableCell className="text-center text-[11px] py-1 px-1 font-mono text-muted-foreground">
-                      {isSelected ? "▶" : ""}
+                ) : vendors.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                      ไม่พบข้อมูลเจ้าหนี้ตามเงื่อนไขที่กำหนด
                     </TableCell>
-                    <TableCell className={cn("font-mono font-bold text-xs py-1.5", isSelected ? "text-primary-foreground" : "text-primary")}>
-                      {v.vendor_code}
-                    </TableCell>
-                    <TableCell className="text-center py-1">
-                      <Badge
-                        variant={v.status === "A" ? (isSelected ? "outline" : "active") : "inactive"}
-                        className={cn("text-[9px] px-1 py-0 h-4", isSelected ? "border-primary-foreground/40 text-primary-foreground" : "")}
-                      >
-                        {v.status === "A" ? "Active" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="py-1.5 font-medium">{v.thai_name}</TableCell>
-                    <TableCell className="py-1.5 font-mono text-[11px] opacity-90">{v.eng_name || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{v.vendor_type || "—"}</TableCell>
-                    <TableCell className="py-1.5 truncate max-w-xs">{v.addr1} {v.addr2}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{v.amphur || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{v.zip_code || "—"}</TableCell>
-                    <TableCell className="text-center font-mono text-[11px] py-1">{formatDateAS400(v.start_date)}</TableCell>
                   </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                ) : (
+                  vendors.map((v) => {
+                    const isSelected = selectedCode === v.vendor_code
+                    return (
+                      <TableRow
+                        key={v.vendor_code}
+                        onClick={() => setSelectedCode(v.vendor_code)}
+                        className={cn(
+                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors",
+                          isSelected && "bg-indigo-50 dark:bg-indigo-950/50 border-l-4 border-l-indigo-600 font-medium"
+                        )}
+                      >
+                        <TableCell className="font-mono font-bold text-slate-900 dark:text-white">
+                          {v.vendor_code}
+                        </TableCell>
+                        <TableCell className="text-slate-800 dark:text-slate-200">
+                          {v.thai_name || "—"}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
+                          {v.cheque_name || "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-700 dark:text-slate-300">
+                          {v.tax_no || "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-600 dark:text-slate-400">
+                          {v.branch_no || "00000"}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
+                          {v.bank_code ? `${v.bank_code} (${v.bank_no || "—"})` : "—"}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenApAccounts(v)
+                            }}
+                            className="h-6 px-2 text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 rounded"
+                          >
+                            <Layers className="h-3 w-3 mr-1" />
+                            {v.ap_accounts_count > 0 ? `${v.ap_accounts_count} แผนก` : "ตั้งค่า F1"}
+                          </Button>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant={v.status === "A" ? "default" : "secondary"}
+                            className={cn("text-[10px] px-1.5 py-0", v.status === "A" && "bg-emerald-600 text-white")}
+                          >
+                            {v.status === "A" ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                              onClick={() => handleEdit(v)}
+                              title="แก้ไขข้อมูล (Enter)"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-red-600 hover:text-red-800 hover:bg-red-50"
+                              onClick={() => handleDelete(v.vendor_code)}
+                              title="ลบข้อมูล"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          ) : (
+            <Table>
+              <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+                <TableRow className="text-xs">
+                  <TableHead className="w-24 font-bold">รหัสลูกค้า</TableHead>
+                  <TableHead className="w-64 font-bold">ชื่อลูกค้าภาษาไทย</TableHead>
+                  <TableHead className="w-48 font-bold">ชื่อภาษาอังกฤษ</TableHead>
+                  <TableHead className="w-40 font-bold">เลขผู้เสียภาษี</TableHead>
+                  <TableHead className="w-24 font-bold">สาขาที่</TableHead>
+                  <TableHead className="w-32 font-bold">ประเภทลูกค้า</TableHead>
+                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-28 text-center font-bold">การดำเนินการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                      กำลังโหลดข้อมูลลูกหนี้...
+                    </TableCell>
+                  </TableRow>
+                ) : customers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                      ไม่พบข้อมูลลูกหนี้ตามเงื่อนไขที่กำหนด
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  customers.map((c) => {
+                    const isSelected = selectedCode === c.cust_no
+                    return (
+                      <TableRow
+                        key={c.cust_no}
+                        onClick={() => setSelectedCode(c.cust_no)}
+                        className={cn(
+                          "text-xs hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition-colors",
+                          isSelected && "bg-indigo-50 dark:bg-indigo-950/50 border-l-4 border-l-indigo-600 font-medium"
+                        )}
+                      >
+                        <TableCell className="font-mono font-bold text-slate-900 dark:text-white">
+                          {c.cust_no}
+                        </TableCell>
+                        <TableCell className="text-slate-800 dark:text-slate-200">
+                          {c.cust_name_th || "—"}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
+                          {c.cust_name_en || "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-700 dark:text-slate-300">
+                          {c.tax_id || "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-600 dark:text-slate-400">
+                          {c.branch_no || "00000"}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
+                          {c.cust_type_name ? `${c.cust_type} — ${c.cust_type_name}` : c.cust_type || "—"}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant={c.status === "A" ? "default" : "secondary"}
+                            className={cn("text-[10px] px-1.5 py-0", c.status === "A" && "bg-emerald-600 text-white")}
+                          >
+                            {c.status === "A" ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                              onClick={() => handleEdit(c)}
+                              title="แก้ไขข้อมูล (Enter)"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-red-600 hover:text-red-800 hover:bg-red-50"
+                              onClick={() => handleDelete(c.cust_no)}
+                              title="ลบข้อมูล"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </main>
 
-      {/* Footer — Pinned Action Bar & Pagination (Rule 7) */}
-      <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination Bar */}
-        <div className="flex items-center justify-between px-3 py-1 border-b border-border/40">
-          <span className="text-[10px] text-muted-foreground">
-            แสดง {itemsCount} จาก {total.toLocaleString()} รายการ
+      {/* ─────────────────────────────────────────────────
+          BOTTOM PINNED PAGINATION & ACTION BAR (RULE 7)
+      ───────────────────────────────────────────────── */}
+      <footer className="flex-none bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between text-xs text-slate-500 shadow-sm">
+        <div className="flex items-center gap-2">
+          <span>
+            แสดงหน้า <strong>{page}</strong> จากทั้งหมด <strong>{totalPages}</strong> หน้า (ทั้งหมด {total} รายการ)
           </span>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-5 w-5"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-              >
-                <ChevronLeft className="h-3 w-3" />
-              </Button>
-              <span className="text-[10px] text-muted-foreground px-1 font-mono">{page} / {totalPages}</span>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-5 w-5"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-              >
-                <ChevronRight className="h-3 w-3" />
-              </Button>
-            </div>
+          {currentTab === "vendor" && (
+            <span className="hidden md:inline-block text-slate-400">
+              • กด <strong>F1</strong> เพื่อเปิดหน้าต่างเครดิตเทอมแผนกทันที
+            </span>
           )}
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => {
-              if (tab === "customer") {
-                setCustEditTarget(null)
-                setCustDialogOpen(true)
-              } else {
-                setVendEditTarget(null)
-                setVendDialogOpen(true)
-              }
-            }}
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+            className="h-7 px-2.5 text-xs"
           >
-            <Plus className="h-3 w-3 mr-1" />
-            เพิ่ม (F1)
+            <ChevronLeft className="h-3.5 w-3.5 mr-1" />
+            ก่อนหน้า
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px]"
-            disabled={tab === "customer" ? !selectedCustomer : !selectedVendor}
-            onClick={() => {
-              if (tab === "customer" && selectedCustomer) {
-                setCustEditTarget(selectedCustomer)
-                setCustDialogOpen(true)
-              } else if (tab === "vendor" && selectedVendor) {
-                setVendEditTarget(selectedVendor)
-                setVendDialogOpen(true)
-              }
-            }}
-          >
-            <Pencil className="h-3 w-3 mr-1" />
-            แก้ไข (F5)
-          </Button>
+          <span className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
+            {page} / {totalPages}
+          </span>
 
           <Button
-            variant="outline"
             size="sm"
-            className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-            disabled={(tab === "customer" ? !selectedCustomer : !selectedVendor) || deleting}
-            onClick={handleDelete}
-          >
-            {deleting ? <RefreshCw className="h-3 w-3 animate-spin mr-1" /> : <Trash2 className="h-3 w-3 mr-1" />}
-            ลบ
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
             variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => router.push("/setup1")}
+            disabled={page >= totalPages}
+            onClick={() => setPage(page + 1)}
+            className="h-7 px-2.5 text-xs"
           >
-            <ArrowLeft className="h-3 w-3 mr-1" />
-            ออก (F3)
+            ถัดไป
+            <ChevronRight className="h-3.5 w-3.5 ml-1" />
           </Button>
         </div>
-      </div>
+      </footer>
 
-      {/* Customer Dialog */}
-      <CustomerDialog
-        open={custDialogOpen}
-        onOpenChange={setCustDialogOpen}
-        editTarget={custEditTarget}
-        onSuccess={async (code) => {
-          setCustDialogOpen(false)
-          // รักษาระดับหน้าเดิมและแถวเดิม (Rule 7)
-          await loadData(code)
-        }}
+      {/* ─────────────────────────────────────────────────
+          DIALOGS
+      ───────────────────────────────────────────────── */}
+      <VendorDialog
+        open={vendorModalOpen}
+        onOpenChange={setVendorModalOpen}
+        editTarget={editVendor}
+        lookups={lookups}
+        onSuccess={handleSaveSuccess}
+        onOpenApDialog={handleOpenApAccounts}
       />
 
-      {/* Vendor Dialog */}
-      <VendorDialog
-        open={vendDialogOpen}
-        onOpenChange={setVendDialogOpen}
-        editTarget={vendEditTarget}
-        onSuccess={async (code) => {
-          setVendDialogOpen(false)
-          // รักษาระดับหน้าเดิมและแถวเดิม (Rule 7)
-          await loadData(code)
-        }}
+      <VendorApDialog
+        open={vendorApModalOpen}
+        onOpenChange={setVendorApModalOpen}
+        vendor={selectedApVendor}
+        departments={lookups.departments}
+        onUpdated={fetchData}
+      />
+
+      <CustomerDialog
+        open={customerModalOpen}
+        onOpenChange={setCustomerModalOpen}
+        editTarget={editCustomer}
+        lookups={lookups}
+        onSuccess={handleSaveSuccess}
       />
     </div>
   )
@@ -1085,11 +1902,7 @@ function SSM120Content() {
 
 export default function SSM120Page() {
   return (
-    <Suspense fallback={
-      <div className="flex h-full items-center justify-center">
-        <RefreshCw className="h-5 w-5 animate-spin text-primary" />
-      </div>
-    }>
+    <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">กำลังโหลดระบบ...</div>}>
       <SSM120Content />
     </Suspense>
   )
