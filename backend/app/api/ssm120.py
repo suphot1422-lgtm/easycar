@@ -22,12 +22,18 @@ class CodeItem(BaseModel):
     code: str
     name: str
 
+class IncomeTypeItem(BaseModel):
+    code: str
+    name: str
+    tax_rate: float = 0.0
+
 class LookupsResponse(BaseModel):
     departments: list[CodeItem]     # CID = 'AT'
     banks: list[CodeItem]           # CID = 'BA'
-    income_types: list[CodeItem]    # CID = 'PT'
+    income_types: list[IncomeTypeItem] # CID = 'PT' (with VA2CDE Value-2 tax rate)
     vendor_types: list[CodeItem]    # CID = 'VT'
     customer_types: list[CodeItem]  # CID = 'CT'
+    workplaces: list[CodeItem]      # CID = 'CQ' (00 - สำนักงานใหญ่, 01 - สาขา)
 
 
 # ─────────────────────────────────────────────────
@@ -200,11 +206,11 @@ class CustomerListResponse(BaseModel):
 # ─────────────────────────────────────────────────
 @router.get("/lookups", response_model=LookupsResponse)
 def get_lookups(db: Session = Depends(get_db)):
-    """Fetch dropdown lookups from BIKCDE for departments, banks, income types, etc."""
+    """Fetch dropdown lookups from BIKCDE for departments, banks, income types, workplaces, etc."""
     sql = text('''
-        SELECT TRIM("CIDCDE") as cid, TRIM("CNOCDE") as cno, TRIM("TNMCDE") as tnm
+        SELECT TRIM("CIDCDE") as cid, TRIM("CNOCDE") as cno, TRIM("TNMCDE") as tnm, COALESCE("VA2CDE", 0.0) as va2
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" IN ('AT', 'BA', 'PT', 'VT', 'CT')
+        WHERE "CIDCDE" IN ('AT', 'BA', 'PT', 'VT', 'CT', 'CQ')
           AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
         ORDER BY "CIDCDE", "CNOCDE"
     ''')
@@ -212,29 +218,34 @@ def get_lookups(db: Session = Depends(get_db)):
     
     dept_map: dict[str, str] = {}
     bank_map: dict[str, str] = {}
-    income_map: dict[str, str] = {}
+    income_map: dict[str, tuple[str, float]] = {}
     vt_map: dict[str, str] = {}
     ct_map: dict[str, str] = {}
+    workplace_map: dict[str, str] = {}
     
     for r in rows:
         cid, cno, tnm = r[0], r[1], r[2] or ""
+        va2 = float(r[3] or 0.0)
         if cid == 'AT':
             dept_map[cno] = tnm
         elif cid == 'BA':
             bank_map[cno] = tnm
         elif cid == 'PT':
-            income_map[cno] = tnm
+            income_map[cno] = (tnm, va2)
         elif cid == 'VT':
             vt_map[cno] = tnm
         elif cid == 'CT':
             ct_map[cno] = tnm
+        elif cid == 'CQ':
+            workplace_map[cno] = tnm
             
     return {
         "departments": [CodeItem(code=k, name=v) for k, v in dept_map.items()],
         "banks": [CodeItem(code=k, name=v) for k, v in bank_map.items()],
-        "income_types": [CodeItem(code=k, name=v) for k, v in income_map.items()],
+        "income_types": [IncomeTypeItem(code=k, name=v[0], tax_rate=v[1]) for k, v in income_map.items()],
         "vendor_types": [CodeItem(code=k, name=v) for k, v in vt_map.items()],
         "customer_types": [CodeItem(code=k, name=v) for k, v in ct_map.items()],
+        "workplaces": [CodeItem(code=k, name=v) for k, v in workplace_map.items()],
     }
 
 
@@ -243,6 +254,10 @@ def get_lookups(db: Session = Depends(get_db)):
 # ─────────────────────────────────────────────────
 def _v_to_row(r) -> VendorRow:
     # r has columns from BIKVM1, BIKVM3, BIKVMP, lookups
+    raw_vpc = float(r.VPCVM3) if hasattr(r, "VPCVM3") and r.VPCVM3 is not None else 0.0
+    pt_rate = float(r.PT_RATE) if hasattr(r, "PT_RATE") and r.PT_RATE is not None else 0.0
+    rate = raw_vpc if raw_vpc > 0 else pt_rate
+
     return VendorRow(
         vendor_code=(r.VNOVM1 or "").strip(),
         status=(r.STSVM1 or "A").strip(),
@@ -268,7 +283,7 @@ def _v_to_row(r) -> VendorRow:
         beneficiary_charge=(r.BNFVM3 or "N").strip() if hasattr(r, "BNFVM3") and r.BNFVM3 else "N",
         income_type=(r.TPIVM3 or "").strip() if hasattr(r, "TPIVM3") and r.TPIVM3 else "",
         income_type_name=(r.PT_NAME or "").strip() if hasattr(r, "PT_NAME") and r.PT_NAME else "",
-        wht_rate=float(r.VPCVM3 or 0.0) if hasattr(r, "VPCVM3") and r.VPCVM3 is not None else 0.0,
+        wht_rate=rate,
         ap_accounts_count=int(r.AP_CNT or 0) if hasattr(r, "AP_CNT") and r.AP_CNT else 0,
     )
 
@@ -322,6 +337,7 @@ def list_vendors(
             vt."TNMCDE" as "VT_NAME",
             ba."TNMCDE" as "BA_NAME",
             pt."TNMCDE" as "PT_NAME",
+            pt."VA2CDE" as "PT_RATE",
             (SELECT COUNT(*) FROM iszdta."BIKYM3" y WHERE TRIM(y."VNOYM3") = TRIM(v."VNOVM1")) as "AP_CNT"
         FROM iszdta."BIKVM1" v
         LEFT JOIN iszdta."BIKVMP" p ON TRIM(p."VNOVM1") = TRIM(v."VNOVM1")
@@ -360,6 +376,7 @@ def get_vendor(vendor_code: str, db: Session = Depends(get_db)):
             vt."TNMCDE" as "VT_NAME",
             ba."TNMCDE" as "BA_NAME",
             pt."TNMCDE" as "PT_NAME",
+            pt."VA2CDE" as "PT_RATE",
             (SELECT COUNT(*) FROM iszdta."BIKYM3" y WHERE TRIM(y."VNOYM3") = TRIM(v."VNOVM1")) as "AP_CNT"
         FROM iszdta."BIKVM1" v
         LEFT JOIN iszdta."BIKVMP" p ON TRIM(p."VNOVM1") = TRIM(v."VNOVM1")

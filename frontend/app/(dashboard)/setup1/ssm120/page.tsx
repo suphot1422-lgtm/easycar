@@ -21,12 +21,19 @@ interface CodeItem {
   name: string
 }
 
+interface IncomeTypeItem {
+  code: string
+  name: string
+  tax_rate: number
+}
+
 interface LookupsData {
   departments: CodeItem[]
   banks: CodeItem[]
-  income_types: CodeItem[]
+  income_types: IncomeTypeItem[]
   vendor_types: CodeItem[]
   customer_types: CodeItem[]
+  workplaces: CodeItem[]
 }
 
 interface DepartmentAccountRow {
@@ -179,6 +186,10 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
       setDeptForm({ account_type: "9900", credit_term: 0, credit_limit: 0, status: "A" })
 
       if (editTarget) {
+        const initIncome = editTarget.income_type || ""
+        const foundIncome = lookups.income_types.find((p) => p.code === initIncome)
+        const initWht = editTarget.wht_rate > 0 ? editTarget.wht_rate : (foundIncome ? foundIncome.tax_rate : 0.0)
+
         setForm({
           vendor_code: editTarget.vendor_code,
           status: editTarget.status || "A",
@@ -200,11 +211,12 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
           bank_code: editTarget.bank_code || "",
           bank_no: editTarget.bank_no || "",
           beneficiary_charge: editTarget.beneficiary_charge || "N",
-          income_type: editTarget.income_type || "01",
-          wht_rate: editTarget.wht_rate || 0.0,
+          income_type: initIncome,
+          wht_rate: initWht,
         })
         loadDeptAccounts(editTarget.vendor_code)
       } else {
+        const defaultIncome = lookups.income_types.find((p) => p.code === "01")
         setForm({
           vendor_code: "",
           status: "A",
@@ -227,12 +239,12 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
           bank_no: "",
           beneficiary_charge: "N",
           income_type: "01",
-          wht_rate: 0.0,
+          wht_rate: defaultIncome ? defaultIncome.tax_rate : 3.0,
         })
         setDeptAccounts([])
       }
     }
-  }, [open, editTarget, loadDeptAccounts])
+  }, [open, editTarget, lookups, loadDeptAccounts])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -604,12 +616,24 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     สถานประกอบการ
                   </label>
-                  <Input
+                  <select
                     value={form.workplace}
-                    maxLength={2}
                     onChange={(e) => setForm({ ...form, workplace: e.target.value })}
-                    className="h-8 text-xs font-mono"
-                  />
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.workplaces && lookups.workplaces.length > 0 ? (
+                      lookups.workplaces.map((w) => (
+                        <option key={w.code} value={w.code}>
+                          {w.code} — {w.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="00">00 — สำนักงานใหญ่</option>
+                        <option value="01">01 — สาขา</option>
+                      </>
+                    )}
+                  </select>
                 </div>
 
                 <div>
@@ -690,9 +714,18 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                   </label>
                   <select
                     value={form.income_type}
-                    onChange={(e) => setForm({ ...form, income_type: e.target.value })}
+                    onChange={(e) => {
+                      const selectedCode = e.target.value
+                      const found = lookups.income_types.find((p) => p.code === selectedCode)
+                      setForm((prev) => ({
+                        ...prev,
+                        income_type: selectedCode,
+                        wht_rate: found ? found.tax_rate : prev.wht_rate,
+                      }))
+                    }}
                     className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
                   >
+                    <option value="">— เลือกประเภทเงินได้ —</option>
                     {lookups.income_types.map((p) => (
                       <option key={p.code} value={p.code}>
                         {p.code} — {p.name}
@@ -1379,12 +1412,24 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                     สถานประกอบการ
                   </label>
-                  <Input
+                  <select
                     value={form.workplace}
-                    maxLength={10}
                     onChange={(e) => setForm({ ...form, workplace: e.target.value })}
-                    className="h-8 text-xs font-mono"
-                  />
+                    className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                  >
+                    {lookups.workplaces && lookups.workplaces.length > 0 ? (
+                      lookups.workplaces.map((w) => (
+                        <option key={w.code} value={w.code}>
+                          {w.code} — {w.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="00">00 — สำนักงานใหญ่</option>
+                        <option value="01">01 — สาขา</option>
+                      </>
+                    )}
+                  </select>
                 </div>
 
                 <div>
@@ -1690,7 +1735,7 @@ function SSM120Content() {
   const currentTab = searchParams.get("tab") === "vendor" ? "vendor" : "customer"
 
   const [lookups, setLookups] = useState<LookupsData>({
-    departments: [], banks: [], income_types: [], vendor_types: [], customer_types: []
+    departments: [], banks: [], income_types: [], vendor_types: [], customer_types: [], workplaces: []
   })
 
   const [loading, setLoading] = useState(true)
