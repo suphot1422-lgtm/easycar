@@ -249,12 +249,13 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
     if_map = {r[0]: r[1] for r in if_rows}
 
     # Insurers
-    cust_codes = [int(p.insurance_code) for p in items if p.insurance_code and int(p.insurance_code) > 0]
+    cust_codes = [str(int(p.insurance_code)) for p in items if p.insurance_code and int(p.insurance_code) > 0]
     cust_map = {}
     if cust_codes:
         c_rows = db.execute(text("""
-            SELECT "CNOCM1", TRIM("TNMCM1") FROM iszdta."BIKCM1"
-            WHERE "CNOCM1" = ANY(:c_codes)
+            SELECT TRIM("CNOCM1"), TRIM("TNMCM1") FROM iszdta."BIKCM1"
+            WHERE TRIM("CNOCM1") = ANY(:c_codes)
+               OR LPAD(TRIM("CNOCM1"), 7, '0') = ANY(:c_codes)
         """), {"c_codes": cust_codes}).all()
         cust_map = {r[0]: r[1] for r in c_rows}
 
@@ -270,8 +271,8 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
         d["brand_name"] = bd_map.get(brd, "")
         d["series_name"] = if_map.get(series_lookup_key, if_map.get(srs, ""))
         
-        ins_code = int(p.insurance_code or 0)
-        d["cust_name"] = cust_map.get(ins_code, "")
+        ins_code_str = str(int(p.insurance_code or 0))
+        d["cust_name"] = cust_map.get(ins_code_str, "")
         results.append(d)
     return results
 
@@ -309,9 +310,10 @@ def get_lookups(db: Session = Depends(get_db)):
     """)).mappings().all()
 
     insurers = db.execute(text("""
-        SELECT "CNOCM1" as code, TRIM("TNMCM1") as name
+        SELECT TRIM("CNOCM1") as code, TRIM("TNMCM1") as name
         FROM iszdta."BIKCM1"
-        WHERE "CNOCM1" > 0 AND "TNMCM1" IS NOT NULL AND TRIM("TNMCM1") != ''
+        WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != '' AND TRIM("CNOCM1") != '0'
+          AND "TNMCM1" IS NOT NULL AND TRIM("TNMCM1") != ''
         ORDER BY "CNOCM1" ASC
         LIMIT 200
     """)).mappings().all()
