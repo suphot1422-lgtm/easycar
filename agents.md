@@ -37,7 +37,18 @@
 - 🚫 **ห้ามใส่ Placeholder ตัวอย่างในช่อง Input**: ห้ามใส่ `placeholder="เช่น 01, BN01"`, `placeholder="เช่น 30001"`, หรือข้อความจำลองในช่อง Input เด็ดขาด เพื่อป้องกันผู้ใช้สับสนว่ามีข้อมูลกรอกอยู่แล้วแล้วมองข้ามไป ให้ปล่อยช่อง Input เป็นช่องว่างสะอาด
 - 🔢 **ช่องตัวเลข (Numeric / Decimal)**: ให้ใส่ค่าเริ่มต้นเป็นค่าจริงในช่อง เช่น `0` หรือ `0.0000` (เป็น real value ในช่อง ไม่ใช่ placeholder สีเทาหลอกตา) เพื่อให้ผู้ใช้ทราบรูปแบบตัวเลข/ทศนิยมที่ถูกต้อง และเมื่อคลิกหรือ Focus เข้าไปในช่อง ให้ทำ Select All ไฮไลต์ตัวเลขทั้งหมดทันที (`onFocus={(e) => e.target.select()}`) เพื่อให้ผู้ใช้พิมพ์ตัวเลขใหม่ทับได้ทันทีโดยไม่ต้องกดลบ
 - 🔴 **ฟิลด์ที่แก้ไขไม่ได้ (Locked / Read-only / Primary Key ในโหมดแก้ไข)**: ต้องแสดงด้วยตัวอักษรสีแดงเข้ม (`text-red-700 dark:text-red-400 font-bold`) เสมอ ห้ามใช้สีเทาจาง (สำหรับ disabled input บน WebKit/Safari/Chrome ต้องใส่ `[&:disabled]:[-webkit-text-fill-color:currentColor]` เพื่อป้องกันบราวเซอร์ override สี) เพื่อให้ผู้ใช้มองเห็นรหัสชัดเจนและทราบทันทีว่าฟิลด์นี้ล็อกไว้แก้ไขไม่ได้
-- 🟢 **มาตรฐานฟิลด์สถานะ (Status Field / Active-Inactive Toggle)**: ฟอร์มเพิ่ม/แก้ไขข้อมูลหลักและข้อมูลย่อยที่มีสถานะตามต้นฉบับ AS/400 (เช่น `STSCDE`) ต้องมีปุ่มสลับสถานะ `Active` / `Inactive` ครบถ้วนเสมอ ห้ามตกหล่น และในหน้าตารางต้องแสดง Badge สถานะตรงตามค่าจริง
+- 🟢 **มาตรฐานฟิลด์สถานะ (Status Field / Active-Inactive Toggle)**: ฟอร์มเพิ่ม/แก้ไขข้อมูลหลักและข้อมูลย่อยที่มีสถานะตามต้นฉบับ AS/400 (เช่น `STSCDE`, `STSVM1`, `STSCM1`, `STSAM3`) ต้องมีปุ่มสลับสถานะ `Active` / `Inactive` ครบถ้วนเสมอ ห้ามตกหล่น และในหน้าตารางต้องแสดง Badge สถานะตรงตามค่าจริง
+- ⚡ **การดึงข้อมูลสัมพันธ์อัตโนมัติจาก BIKCDE / Secondary Values (`VA1CDE`, `VA2CDE`)**:
+  - เมื่อผู้ใช้เลือก Dropdown ที่มีข้อมูลตัวเลขหรือข้อความสัมพันธ์ใน `BIKCDE` (เช่น ประเภทเงินได้ ภ.ง.ด. `PT` ที่มีอัตราภาษีใน `VA2CDE`, รหัสเงื่อนไขการค้า, หรืออัตราส่วนลด)
+  - **ระบบต้องดึงค่า Value-2 / Value-1 มาใส่ในช่องที่เกี่ยวข้องให้อัตโนมัติทันที** เมื่อผู้ใช้เปลี่ยนตัวเลือก โดยไม่ต้องให้ผู้ใช้พิมพ์เองซ้ำซ้อน (แต่ยังคงเปิดให้ผู้ใช้พิมพ์แก้ไขทับได้หากมีกรณีพิเศษ)
+- 👤 **มาตรฐานโครงสร้างรหัสหลักและประเภทย่อย (Code Prefix & Classification — AS/400 Standard)**:
+  - กรณีที่รหัสใน AS/400 มีการแบ่งกลุ่มที่ตัวอักษรนำหน้า เช่น รหัสลูกค้า (`CNOCM1` 7 หลัก: ตัวแรก `1 = บุคคลทั่วไป`, `2 = นิติบุคคล` ตามด้วยเลขรหัส 6 หลัก)
+  - **ในโหมดเพิ่ม**: ฟอร์มต้องมีปุ่มสลับประเภท `1 — บุคคลทั่วไป` / `2 — นิติบุคคล` ควบคู่กับช่องกรอกรหัส 6 หลัก และระบบจะรวมเป็น 7 ตัวอักษรให้อัตโนมัติ
+  - **ในโหมดแก้ไข**: แสดงรหัส 7 หลักแบบล็อกสีแดงเข้ม (`text-red-700 dark:text-red-400 font-bold`) พร้อม Badge แสดงประเภท `บุคคลทั่วไป` หรือ `นิติบุคคล` ให้ผู้ใช้มองเห็นชัดเจน
+- 📅 **มาตรฐานฟิลด์วันที่ตัวเลขของ AS/400 (Numeric Date Handling & D/M/Y Format)**:
+  - ฟิลด์วันที่ใน AS/400 ส่วนใหญ่จัดเก็บเป็นตัวเลข (Numeric/Decimal เช่น `SDTCM1`, `DATEDM1` ในรูปแบบ `DDMMYY` หรือ `YYMMDD`)
+  - **บนหน้าจอ (UI)**: ต้องแสดงผลและรับค่าในรูปแบบ **`(D/M/Y)`** เสมอ (เช่น `14/01/24` หรือ `14/01/2024`) พร้อมกำกับ `(D/M/Y)`
+  - **Data Mapping**: ต้องมีฟังก์ชัน helper แปลงตัวเลข AS/400 กลับเป็นข้อความ `DD/MM/YY` และแปลงข้อความวันที่กลับเป็นตัวเลขก่อนส่งบันทึกเข้า PostgreSQL เพื่อป้องกัน Format ผิดพลาด
 
 ### 6. มาตรฐานการเรียงลำดับข้อมูล (Collation / Sorting Rules — AS/400 EBCDIC Standard)
 - 🔤 **ตัวอักษร (A-Z) ต้องขึ้นก่อนตัวเลข (0-9) ทั้งหมดเสมอ**: เนื่องจากระบบจำลองและอ้างอิงจาก IBM AS/400 ซึ่งใช้ชุดอักขระ EBCDIC (ตัวอักษร A-Z มีค่าน้อยกว่าตัวเลข 0-9) แตกต่างจาก ASCII/Unicode ทั่วไป
@@ -48,7 +59,18 @@
   - **Backend / Database (PostgreSQL)**: ในคำสั่ง SQL ต้องใช้การจัดเรียงที่ให้ตัวอักษรมาก่อนตัวเลข และตัวเลขเรียงตามค่าจริง เช่น:
     `ORDER BY (CASE WHEN TRIM(code) ~ '^[0-9]' THEN 2 ELSE 1 END), (CASE WHEN TRIM(code) ~ '^[0-9]+$' THEN LPAD(TRIM(code), 10, '0') ELSE TRIM(code) END) ASC`
     ห้ามใช้ `ORDER BY code ASC` แบบ ASCII ปกติเด็ดขาด
-  - **Frontend (Next.js / TypeScript)**: เมื่อมีการ sort หรือ filter ฝั่ง Client-side ให้ใช้ helper `as400SortCompare` เพื่อรักษาลำดับตัวอักษรก่อนตัวเลข และตัวเลขเรียงตามค่าจริงเสมอ
+  - **Frontend (Next.js / TypeScript)**: เมื่อมีการ sort หรือ filter ฝั่ง Client-side ให้ใช้ helper `as400SortCompare` เพื่อรักษาลำดับตัวอักษรก่อนตัวเลข และตัวเลขเรียงตามค่าจริงเสมอ เช่น:
+    ```typescript
+    export function as400SortCompare(a: string, b: string): number {
+      const cleanA = (a || "").trim()
+      const cleanB = (b || "").trim()
+      const aIsDigit = /^[0-9]/.test(cleanA)
+      const bIsDigit = /^[0-9]/.test(cleanB)
+      if (!aIsDigit && bIsDigit) return -1
+      if (aIsDigit && !bIsDigit) return 1
+      return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: "base" })
+    }
+    ```
 
 ### 7. มาตรฐานการทำงานของ Pagination และการรักษาตำแหน่งข้อมูล (Pagination & State Retention Standard)
 - 📌 **เมื่อแก้ไขข้อมูล (Edit Mode)**:
@@ -63,6 +85,27 @@
 - ⚙️ **การเขียน Code (Data Flow)**:
   - ห้ามผูก `setPage(1)` ไว้ใน `useEffect` ที่มี `data` หรือฟังก์ชันดึงข้อมูลเป็น dependency เพราะจะทำให้ทุกครั้งที่รีเฟรชข้อมูลหน้าจะเด้งกลับหน้า 1
   - สำหรับ Client-side pagination ให้ใช้ `useMemo` ในการกรองข้อมูล และจัดการ `page` ตามเงื่อนไขด้านบนเสมอ
+
+### 8. มาตรฐานการออกแบบโมดอลฟอร์มข้อมูลหลักแบบแบ่งแท็บ (Tabbed Modal Architecture for Master Data)
+- 🏛️ **ยึดหน้าจอ SSM120 (ลูกหนี้ 3 แท็บ) และ SSM140 (เจ้าหนี้ 4 แท็บ) เป็น Gold Standard**:
+  - เมื่อหน้าจอข้อมูลหลักมีฟิลด์ข้อมูลจำนวนมาก ให้จัดกลุ่มฟิลด์ตามตรรกะ AS/400 ให้กระชับ เป็นธรรมชาติ และไม่ซอยย่อยเกินจำเป็น
+  - **ตัวอย่างการจัดกลุ่มตามระบบต้นแบบ**:
+    - **Customer Master (SSM120 — มาตรฐาน 3 แท็บ)**:
+      1. `1. ข้อมูลทั่วไปลูกค้าและการขาย`: ข้อมูลรหัส, ประเภทบุคคล (1/2), ชื่อไทย-อังกฤษ, ที่อยู่ 3 บรรทัด (`TA1CM1`, `TA2CM1`, `TA2CMX`), ภาค/เขต/แขวง/อำเภอ (`RG`, `AR`, `SA`, `AC`), ผู้แทนจำหน่าย, ผู้ติดต่อ, สกุลเงิน, การจัดส่งทาง (`SPRCM1`: L/S/A), ส่งสินค้าให้ (`SHPCM1`)
+      2. `2. ข้อมูลภาษีและสาขา`: สถานประกอบการ (`CQ`: 00-สำนักงานใหญ่), สาขาที่ (5 หลัก), เลขประจำตัวผู้เสียภาษี พร้อมข้อความสีแดงกำกับ `( เฉพาะลูกค้าศูนย์บริการ )` ตาม AS/400 DSPF, รหัส P.S., วันที่เริ่มต้น `(D/M/Y)`, เบอร์โทรศัพท์
+      3. `3. เครดิตเทอมแผนก (x)`: ตารางรายการแผนกที่ผูกไว้ (`BIKAM3`) พร้อมวงเงินเครดิต `(OD)` และฟอร์มเพิ่ม/แก้ไขแผนก
+    - **Vendor Master (SSM140 — มาตรฐาน 4 แท็บ)**:
+      1. `1. ข้อมูลผู้ขายและชื่อสำหรับพิมพ์เช็ค`
+      2. `2. ข้อมูลสำหรับพิมพ์หนังสือรับรองหัก ณ ที่จ่าย ภ.ง.ด.`
+      3. `3. ข้อมูลภาษี, บัญชีธนาคาร และอัตราภาษีหัก ณ ที่จ่าย`
+      4. `4. เครดิตเทอมแผนก (x)`
+- 🏷️ **Sub-table Item Count Badge บนหัวแท็บ**:
+  - แท็บที่มีข้อมูลตารางลูกผูกอยู่ (Sub-table เช่น แผนกและเครดิตเทอม `BIKAM3` / `BIKYM3`) ต้องแสดง Badge จำนวนรายการจริงบนปุ่มแท็บเสมอ เช่น `3. เครดิตเทอมแผนก (5)` เพื่อให้ผู้ใช้ทราบทันทีว่ามีข้อมูลกี่รายการโดยไม่ต้องคลิกเข้าไปดู
+- 📋 **การจัดการรายการย่อยในแท็บ Sub-table**:
+  - ด้านบนเป็นตารางแสดงรายการย่อยพร้อมปุ่มแก้ไข (ไอคอนดินสอ) และปุ่มลบ (ไอคอนถังขยะสีแดง)
+  - เมื่อคลิกแก้ไขรายการใด ให้ไฮไลต์แถวนั้นและดึงข้อมูลลงมาในฟอร์มด้านล่าง พร้อมเปลี่ยนปุ่มเป็น "บันทึกการแก้ไข" และมีปุ่ม "ยกเลิก"
+  - ช่องตัวเลขวงเงิน/เครดิตเทอมต้องเป็นตัวเลขจริง (ไม่ใช่ placeholder) และทำ `onFocus={(e) => e.target.select()}`
+  - มีปุ่มสลับสถานะ `Active` / `Inactive` ครบถ้วน
 
 ---
 
@@ -228,11 +271,21 @@ A    CF01(01 'SEARCH NAME')  = F1 key = ปุ่มในหน้าจอ
 
 ## Tech Stack & Environment
 
-- **Frontend:** Next.js 15+ (App Router), TypeScript, Tailwind CSS, Shadcn/ui
+- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn/ui
 - **Backend:** Python 3.12+, FastAPI, SQLAlchemy 2.0+, Alembic
-- **Database:** PostgreSQL 16+ (schema `iszdta`)
+- **Database:** PostgreSQL 16+ (schema `iszdta` บน `72.61.148.36:5432/opsoft_db`)
 - **Reporting:** Pandas, OpenPyXL (Excel), ReportLab (PDF)
-- **Package Managers:** `bun` (Frontend), `poetry` (Backend)
+- **Package Managers:** `npm` (Frontend — อ้างอิง `package-lock.json`), `poetry` (Backend)
+
+### 🌐 สภาพแวดล้อมระบบจริง (Production & Cloud Infrastructure)
+- **URL ระบบจริง**: `https://opensoft.aimar.cloud`
+- **Coolify Host**: `72.61.148.36` (Application ID: `9`)
+- **Database**: PostgreSQL `72.61.148.36:5432/opsoft_db` (schema `iszdta`)
+- **Docker Containers**: `opensoft-frontend-...` (Port 3000), `opensoft-backend-...` (Port 8000)
+- **การทดสอบก่อนส่งมอบ**:
+  - Frontend: รัน `npm run build` ในโฟลเดอร์ `frontend/` เพื่อตรวจ TypeScript & Turbopack
+  - Backend: รัน `poetry run python -c "import app.api.xxx"` ในโฟลเดอร์ `backend/`
+- **การ Deploy**: Push โค้ดขึ้น branch `main` แล้ว Trigger deployment บน Coolify ผ่าน Artisan command
 
 ---
 
