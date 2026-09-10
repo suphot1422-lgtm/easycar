@@ -1,7 +1,11 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Tag, Box, Info, Settings, ShieldAlert, DollarSign } from "lucide-react"
+import { useRouter } from "next/navigation"
+import {
+  Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
+  Tag, Box, Info, Settings, ShieldAlert, DollarSign, Layers
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -15,7 +19,7 @@ import {
 import { cn } from "@/lib/utils"
 
 // ─────────────────────────────────────────────────
-// Types (ตรงตาม iszdta.setup_products)
+// Types (ตรงตาม iszdta.setup_products / BIKPM1)
 // ─────────────────────────────────────────────────
 interface ProductRow {
   company: string
@@ -24,49 +28,49 @@ interface ProductRow {
   thai_name_line2: string
   eng_name_line1: string
   eng_name_line2: string
-  
+
   unit_name_th1: string
   unit_name_th2: string
   unit_name_th3: string
   unit_name_en1: string
   unit_name_en2: string
   unit_name_en3: string
-  
+
   conv_qty1: number
   conv_qty2: number
-  
+
   std_cost1: number
   std_cost2: number
   std_cost3: number
-  
+
   avg_cost1: number
   avg_cost2: number
   avg_cost3: number
-  
+
   price1: number
   price2: number
   price3: number
-  
+
   crit_stock1: number
   crit_stock2: number
   crit_stock3: number
   def_whs: string
-  
+
   pct_commission: number
   discount_code: string
   bom_level: number
   cal_depreciation: string
   depreciation_years: number
-  
+
   item_class: string
   sub_item_class: string
   item_series: string
   acc_code: string
-  
+
   lot_process: string
   lot_calculation_method: string
   update_stock: string
-  
+
   frame_format: string
   model_group: string
   item_type: string // V=Vehicle, S=Spare part
@@ -88,7 +92,7 @@ function rowKey(r: ProductRow) {
 }
 
 // ─────────────────────────────────────────────────
-// Form Dialog — เพิ่ม/แก้ไข สินค้า/วัตถุดิบ
+// Form Dialog — 4 Tabs Architecture (AS/400 Standard)
 // ─────────────────────────────────────────────────
 interface SSM130DialogProps {
   open: boolean
@@ -98,7 +102,7 @@ interface SSM130DialogProps {
   defaultType: string
 }
 
-const EMPTY_FORM: Omit<ProductRow, ""> = {
+const EMPTY_FORM: ProductRow = {
   company: "99",
   item_no: "",
   thai_name_line1: "",
@@ -144,8 +148,11 @@ const EMPTY_FORM: Omit<ProductRow, ""> = {
   status: "A",
 }
 
+type TabKey = "general" | "units" | "pricing" | "control"
+
 function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }: SSM130DialogProps) {
   const [form, setForm] = useState<ProductRow>({ ...EMPTY_FORM })
+  const [activeTab, setActiveTab] = useState<TabKey>("general")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isEdit = !!editTarget
@@ -153,6 +160,7 @@ function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }
   useEffect(() => {
     if (open) {
       setError(null)
+      setActiveTab("general")
       if (editTarget) {
         setForm({ ...editTarget })
       } else {
@@ -161,18 +169,13 @@ function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }
     }
   }, [open, editTarget, defaultType])
 
-  const setStr = (field: keyof ProductRow) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setForm(f => ({ ...f, [field]: e.target.value }))
-  }
-
-  const setNum = (field: keyof ProductRow) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm(f => ({ ...f, [field]: Number(e.target.value) || 0 }))
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.item_no.trim()) return setError("กรุณาระบุรหัสสินค้า (Item No)")
-    setSaving(true); setError(null)
+    if (!form.thai_name_line1.trim()) return setError("กรุณาระบุชื่อสินค้าภาษาไทย")
+
+    setSaving(true)
+    setError(null)
     try {
       const url = isEdit
         ? `${API}/api/v1/ssm130/products/${encodeURIComponent(form.company)}/${encodeURIComponent(form.item_no)}`
@@ -188,8 +191,8 @@ function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }
       }
       onSuccess()
       onOpenChange(false)
-    } catch (err: any) {
-      setError(err.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
     } finally {
       setSaving(false)
     }
@@ -197,204 +200,624 @@ function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <Tag className="h-5 w-5 text-primary" />
-            {isEdit ? "แก้ไขรหัสและรายละเอียดสินค้า" : "เพิ่มสินค้าใหม่"} (SSM130 - AS/400)
-          </DialogTitle>
+      <DialogContent className="max-w-4xl max-h-[88vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Tag className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              <div>
+                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                  {isEdit ? `ข้อมูลสินค้า: ${form.item_no} ${form.thai_name_line1}` : "เพิ่มข้อมูลสินค้า/วัตถุดิบใหม่"}
+                </DialogTitle>
+                <p className="text-[11px] text-slate-500">
+                  ระบบจัดการรายละเอียดสินค้า หน่วยนับ ราคาขาย ต้นทุนมาตรฐาน และการควบคุมสต็อก (SSM130)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">สถานะ:</span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "A" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "A" })}
+                >
+                  Active
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={form.status === "I" ? "default" : "outline"}
+                  className={cn("h-7 px-3 text-xs", form.status === "I" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                  onClick={() => setForm({ ...form, status: "I" })}
+                >
+                  Inactive
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 แท็บ ด้านในหน้าต่างแก้ไขตามมาตรฐาน AS/400 SCRN03 */}
+          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab("general")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "general"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Info className="h-3.5 w-3.5" />
+              1. ข้อมูลทั่วไปและชื่อสินค้า
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("units")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "units"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Box className="h-3.5 w-3.5" />
+              2. หน่วยนับและการแปลงหน่วย
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("pricing")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "pricing"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <DollarSign className="h-3.5 w-3.5" />
+              3. ราคาขายและต้นทุน
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("control")}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+                activeTab === "control"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+              )}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              4. หมวดหมู่และการควบคุมสต็อก
+            </button>
+          </div>
         </DialogHeader>
 
-        {error && (
-          <div className="p-3 bg-red-50 text-red-600 rounded text-xs border border-red-200">
-            {error}
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {error && (
+              <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded text-xs">
+                {error}
+              </div>
+            )}
 
-        <form onSubmit={handleSubmit} className="space-y-6 text-xs">
-          {/* Section 1: ข้อมูลพื้นฐาน */}
-          <div className="space-y-3">
-            <h4 className="font-semibold text-primary border-b pb-1 flex items-center gap-1.5">
-              <Info className="h-4 w-4" /> ข้อมูลทั่วไป (General Info)
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">บริษัท (Company)</label>
-                <Input value={form.company} onChange={setStr("company")} disabled={isEdit} required className="h-8 font-mono" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">รหัสสินค้า/รหัสรถ (Item No)</label>
-                <Input value={form.item_no} onChange={setStr("item_no")} disabled={isEdit} required className="h-8 font-mono uppercase" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ประเภทสินค้า</label>
-                <select value={form.item_type} onChange={setStr("item_type")} disabled className="w-full h-8 px-2 rounded border bg-muted">
-                  <option value="S">สินค้า/อะไหล่/วัตถุดิบ (S)</option>
-                  <option value="V">ยานพาหนะ/รถยนต์ (V)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">สถานะ</label>
-                <select value={form.status} onChange={setStr("status")} className="w-full h-8 px-2 rounded border">
-                  <option value="A">Active</option>
-                  <option value="I">Inactive</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">ชื่อภาษาไทย บรรทัด 1 (Thai Name 1)</label>
-                <Input value={form.thai_name_line1} onChange={setStr("thai_name_line1")} required className="h-8" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ชื่อภาษาไทย บรรทัด 2 (Thai Name 2)</label>
-                <Input value={form.thai_name_line2} onChange={setStr("thai_name_line2")} className="h-8" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ชื่อภาษาอังกฤษ บรรทัด 1 (English Name 1)</label>
-                <Input value={form.eng_name_line1} onChange={setStr("eng_name_line1")} className="h-8" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ชื่อภาษาอังกฤษ บรรทัด 2 (English Name 2)</label>
-                <Input value={form.eng_name_line2} onChange={setStr("eng_name_line2")} className="h-8" />
-              </div>
-            </div>
-          </div>
-
-          {/* Section 2: คลังสินค้าและหน่วยนับ */}
-          <div className="space-y-3">
-            <h4 className="font-semibold text-primary border-b pb-1 flex items-center gap-1.5">
-              <Box className="h-4 w-4" /> หน่วยนับและการแปลงหน่วย (Units & Packing)
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">หน่วยนับไทย 1</label>
-                <Input value={form.unit_name_th1} onChange={setStr("unit_name_th1")} className="h-8" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">หน่วยนับไทย 2</label>
-                <Input value={form.unit_name_th2} onChange={setStr("unit_name_th2")} className="h-8" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">หน่วยนับอังกฤษ 1</label>
-                <Input value={form.unit_name_en1} onChange={setStr("unit_name_en1")} className="h-8 font-mono" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">หน่วยนับอังกฤษ 2</label>
-                <Input value={form.unit_name_en2} onChange={setStr("unit_name_en2")} className="h-8 font-mono" />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">สัดส่วนแปลงหน่วย 1 เป็น 2 (Conversion Ratio)</label>
-                <Input type="number" step="any" value={form.conv_qty1} onChange={setNum("conv_qty1")} className="h-8 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">คลังเริ่มต้น (Default Warehouse)</label>
-                <Input value={form.def_whs} onChange={setStr("def_whs")} maxLength={3} className="h-8 font-mono uppercase" />
-              </div>
-              {form.item_type === "V" && (
-                <div>
-                  <label className="block text-muted-foreground mb-1">รูปแบบตัวถังรถ (Frame Format)</label>
-                  <Input value={form.frame_format} onChange={setStr("frame_format")} className="h-8 font-mono" />
+            {/* แท็บที่ 1: ข้อมูลทั่วไปและชื่อสินค้า */}
+            {activeTab === "general" && (
+              <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      บริษัท
+                    </label>
+                    <Input
+                      value={form.company}
+                      disabled
+                      className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รหัสสินค้า
+                    </label>
+                    <Input
+                      value={form.item_no}
+                      disabled={isEdit}
+                      maxLength={20}
+                      onChange={(e) => setForm({ ...form, item_no: e.target.value.toUpperCase() })}
+                      className={cn(
+                        "h-8 text-xs font-mono uppercase",
+                        isEdit && "font-bold text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ประเภทสินค้า
+                    </label>
+                    <select
+                      value={form.item_type}
+                      onChange={(e) => setForm({ ...form, item_type: e.target.value })}
+                      className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="S">สินค้า / อะไหล่ / วัตถุดิบ (S)</option>
+                      <option value="V">ยานพาหนะ / รถยนต์ (V)</option>
+                    </select>
+                  </div>
                 </div>
-              )}
-            </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ชื่อสินค้าภาษาไทย บรรทัด 1
+                    </label>
+                    <Input
+                      value={form.thai_name_line1}
+                      maxLength={40}
+                      onChange={(e) => setForm({ ...form, thai_name_line1: e.target.value })}
+                      className="h-8 text-xs"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ชื่อสินค้าภาษาไทย บรรทัด 2
+                    </label>
+                    <Input
+                      value={form.thai_name_line2}
+                      maxLength={40}
+                      onChange={(e) => setForm({ ...form, thai_name_line2: e.target.value })}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ชื่อสินค้าภาษาอังกฤษ บรรทัด 1
+                    </label>
+                    <Input
+                      value={form.eng_name_line1}
+                      maxLength={40}
+                      onChange={(e) => setForm({ ...form, eng_name_line1: e.target.value })}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ชื่อสินค้าภาษาอังกฤษ บรรทัด 2
+                    </label>
+                    <Input
+                      value={form.eng_name_line2}
+                      maxLength={40}
+                      onChange={(e) => setForm({ ...form, eng_name_line2: e.target.value })}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      คลังสินค้าเริ่มต้น
+                    </label>
+                    <Input
+                      value={form.def_whs}
+                      maxLength={3}
+                      onChange={(e) => setForm({ ...form, def_whs: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รหัสย่อ
+                    </label>
+                    <Input
+                      value={form.acc_code}
+                      maxLength={6}
+                      onChange={(e) => setForm({ ...form, acc_code: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รหัสประกัน / ผู้ขายอ้างอิง
+                    </label>
+                    <Input
+                      value={form.discount_code}
+                      maxLength={7}
+                      onChange={(e) => setForm({ ...form, discount_code: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* แท็บที่ 2: หน่วยนับและการแปลงหน่วย */}
+            {activeTab === "units" && (
+              <div className="space-y-3">
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-100 dark:border-slate-800">
+                    หน่วยนับหลัก (ระดับ 1)
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        หน่วยนับภาษาไทย (ระดับ 1)
+                      </label>
+                      <Input
+                        value={form.unit_name_th1}
+                        maxLength={10}
+                        onChange={(e) => setForm({ ...form, unit_name_th1: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        หน่วยนับภาษาอังกฤษ (ระดับ 1)
+                      </label>
+                      <Input
+                        value={form.unit_name_en1}
+                        maxLength={10}
+                        onChange={(e) => setForm({ ...form, unit_name_en1: e.target.value.toUpperCase() })}
+                        className="h-8 text-xs font-mono uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-100 dark:border-slate-800">
+                    อัตราส่วนการแปลงหน่วย (ระดับ 1 เป็น ระดับ 2)
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        สัดส่วนแปลงหน่วย 1 เป็น 2
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.conv_qty1}
+                        onChange={(e) => setForm({ ...form, conv_qty1: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        หน่วยนับภาษาไทย (ระดับ 2)
+                      </label>
+                      <Input
+                        value={form.unit_name_th2}
+                        maxLength={10}
+                        onChange={(e) => setForm({ ...form, unit_name_th2: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        หน่วยนับภาษาอังกฤษ (ระดับ 2)
+                      </label>
+                      <Input
+                        value={form.unit_name_en2}
+                        maxLength={10}
+                        onChange={(e) => setForm({ ...form, unit_name_en2: e.target.value.toUpperCase() })}
+                        className="h-8 text-xs font-mono uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* แท็บที่ 3: ราคาขายและต้นทุน */}
+            {activeTab === "pricing" && (
+              <div className="space-y-3">
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-100 dark:border-slate-800">
+                    ราคาและต้นทุน (หน่วยนับระดับ 1)
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ราคาขายมาตรฐาน ระดับ 1
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.price1}
+                        onChange={(e) => setForm({ ...form, price1: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ต้นทุนมาตรฐาน ระดับ 1
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.std_cost1}
+                        onChange={(e) => setForm({ ...form, std_cost1: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ต้นทุนเฉลี่ย ระดับ 1
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.avg_cost1}
+                        onChange={(e) => setForm({ ...form, avg_cost1: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-100 dark:border-slate-800">
+                    ราคาและต้นทุน (หน่วยนับระดับ 2)
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ราคาขายมาตรฐาน ระดับ 2
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.price2}
+                        onChange={(e) => setForm({ ...form, price2: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ต้นทุนมาตรฐาน ระดับ 2
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.std_cost2}
+                        onChange={(e) => setForm({ ...form, std_cost2: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        ต้นทุนเฉลี่ย ระดับ 2
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.avg_cost2}
+                        onChange={(e) => setForm({ ...form, avg_cost2: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        เปอร์เซ็นต์คอมมิชชั่น (%)
+                      </label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.pct_commission}
+                        onChange={(e) => setForm({ ...form, pct_commission: parseFloat(e.target.value) || 0 })}
+                        onFocus={(e) => e.target.select()}
+                        className="h-8 text-xs font-mono text-right"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                        รหัสส่วนลด
+                      </label>
+                      <Input
+                        value={form.discount_code}
+                        maxLength={3}
+                        onChange={(e) => setForm({ ...form, discount_code: e.target.value.toUpperCase() })}
+                        className="h-8 text-xs font-mono uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* แท็บที่ 4: หมวดหมู่และการควบคุมสต็อก */}
+            {activeTab === "control" && (
+              <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      หมวดสินค้า
+                    </label>
+                    <Input
+                      value={form.item_class}
+                      maxLength={2}
+                      onChange={(e) => setForm({ ...form, item_class: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      หมวดย่อย
+                    </label>
+                    <Input
+                      value={form.sub_item_class}
+                      maxLength={2}
+                      onChange={(e) => setForm({ ...form, sub_item_class: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รหัสกลุ่มรุ่น / ซีรีส์
+                    </label>
+                    <Input
+                      value={form.item_series}
+                      maxLength={3}
+                      onChange={(e) => setForm({ ...form, item_series: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ปรับปรุงยอดสต็อก
+                    </label>
+                    <div className="flex gap-1 h-8 items-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.update_stock === "Y" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.update_stock === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
+                        onClick={() => setForm({ ...form, update_stock: "Y" })}
+                      >
+                        ใช่ (Y)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.update_stock === "N" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.update_stock === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                        onClick={() => setForm({ ...form, update_stock: "N" })}
+                      >
+                        ไม่ใช่ (N)
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      ควบคุมตามล็อตสินค้า
+                    </label>
+                    <div className="flex gap-1 h-8 items-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.lot_process === "Y" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.lot_process === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
+                        onClick={() => setForm({ ...form, lot_process: "Y" })}
+                      >
+                        คุมล็อต (Y)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.lot_process === "N" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.lot_process === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                        onClick={() => setForm({ ...form, lot_process: "N" })}
+                      >
+                        ไม่คุม (N)
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      คำนวณค่าเสื่อมราคา
+                    </label>
+                    <div className="flex gap-1 h-8 items-center">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.cal_depreciation === "Y" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
+                        onClick={() => setForm({ ...form, cal_depreciation: "Y" })}
+                      >
+                        คิดค่าเสื่อม (Y)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={form.cal_depreciation === "N" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                        onClick={() => setForm({ ...form, cal_depreciation: "N" })}
+                      >
+                        ไม่คิด (N)
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      อายุการใช้งาน (ปี)
+                    </label>
+                    <Input
+                      type="number"
+                      value={form.depreciation_years}
+                      onChange={(e) => setForm({ ...form, depreciation_years: parseInt(e.target.value, 10) || 0 })}
+                      onFocus={(e) => e.target.select()}
+                      className="h-8 text-xs font-mono text-right"
+                    />
+                  </div>
+
+                  {form.item_type === "V" && (
+                    <>
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          รูปแบบตัวถังรถยนต์
+                        </label>
+                        <Input
+                          value={form.frame_format}
+                          onChange={(e) => setForm({ ...form, frame_format: e.target.value.toUpperCase() })}
+                          className="h-8 text-xs font-mono uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                          กลุ่มรุ่นรถยนต์
+                        </label>
+                        <Input
+                          value={form.model_group}
+                          onChange={(e) => setForm({ ...form, model_group: e.target.value.toUpperCase() })}
+                          className="h-8 text-xs font-mono uppercase"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Section 3: ต้นทุนและราคา */}
-          <div className="space-y-3">
-            <h4 className="font-semibold text-primary border-b pb-1 flex items-center gap-1.5">
-              <DollarSign className="h-4 w-4" /> ต้นทุนและราคา (Costing & Pricing)
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">ต้นทุนมาตรฐาน 1 (Std Cost 1)</label>
-                <Input type="number" step="any" value={form.std_cost1} onChange={setNum("std_cost1")} className="h-8 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ต้นทุนเฉลี่ย 1 (Avg Cost 1)</label>
-                <Input type="number" step="any" value={form.avg_cost1} onChange={setNum("avg_cost1")} className="h-8 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ราคาขาย 1 (Price 1)</label>
-                <Input type="number" step="any" value={form.price1} onChange={setNum("price1")} className="h-8 font-mono text-right" />
-              </div>
-
-              <div>
-                <label className="block text-muted-foreground mb-1">ต้นทุนมาตรฐาน 2 (Std Cost 2)</label>
-                <Input type="number" step="any" value={form.std_cost2} onChange={setNum("std_cost2")} className="h-8 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ต้นทุนเฉลี่ย 2 (Avg Cost 2)</label>
-                <Input type="number" step="any" value={form.avg_cost2} onChange={setNum("avg_cost2")} className="h-8 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ราคาขาย 2 (Price 2)</label>
-                <Input type="number" step="any" value={form.price2} onChange={setNum("price2")} className="h-8 font-mono text-right" />
-              </div>
-            </div>
-          </div>
-
-          {/* Section 4: การจัดกลุ่มและการคำนวณ */}
-          <div className="space-y-3">
-            <h4 className="font-semibold text-primary border-b pb-1 flex items-center gap-1.5">
-              <Settings className="h-4 w-4" /> ตัวเลือกและการจัดกลุ่ม (Classifications & Settings)
-            </h4>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">หมวดสินค้า (Item Class)</label>
-                <Input value={form.item_class} onChange={setStr("item_class")} maxLength={2} className="h-8 font-mono uppercase" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">หมวดย่อย (Sub Item Class)</label>
-                <Input value={form.sub_item_class} onChange={setStr("sub_item_class")} maxLength={2} className="h-8 font-mono uppercase" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">รหัสกลุ่มรุ่น/ซีรีส์ (Series)</label>
-                <Input value={form.item_series} onChange={setStr("item_series")} maxLength={3} className="h-8 font-mono uppercase" />
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">รหัสส่วนลด (Discount Code)</label>
-                <Input value={form.discount_code} onChange={setStr("discount_code")} maxLength={3} className="h-8 font-mono uppercase" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-muted-foreground mb-1">คิดสต็อกคงคลัง</label>
-                <select value={form.update_stock} onChange={setStr("update_stock")} className="w-full h-8 px-2 rounded border">
-                  <option value="Y">ใช่ (Update Stock)</option>
-                  <option value="N">ไม่ใช่ (No Stock)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">ควบคุมล็อตสินค้า</label>
-                <select value={form.lot_process} onChange={setStr("lot_process")} className="w-full h-8 px-2 rounded border">
-                  <option value="Y">คุมล็อต (Lot Process)</option>
-                  <option value="N">ไม่คุม (No Lot)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">คิดค่าเสื่อมราคา</label>
-                <select value={form.cal_depreciation} onChange={setStr("cal_depreciation")} className="w-full h-8 px-2 rounded border">
-                  <option value="Y">คิดค่าเสื่อม (Deprec.)</option>
-                  <option value="N">ไม่คิด (No Deprec.)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-muted-foreground mb-1">อายุการใช้งาน (ปี)</label>
-                <Input type="number" value={form.depreciation_years} onChange={setNum("depreciation_years")} className="h-8 font-mono text-right" />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="pt-4 border-t flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+            <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
               ยกเลิก (F12)
             </Button>
-            <Button type="submit" size="sm" disabled={saving}>
-              {saving ? "กำลังบันทึก..." : "ยืนยันการบันทึก"}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={saving}
+              className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {saving ? "กำลังบันทึก..." : "บันทึกข้อมูลหลัก (Enter)"}
             </Button>
           </DialogFooter>
         </form>
@@ -407,6 +830,7 @@ function SSM130Dialog({ open, onOpenChange, editTarget, onSuccess, defaultType }
 // SSM130 Main Page
 // ─────────────────────────────────────────────────
 export default function SSM130Page() {
+  const router = useRouter()
   const [tab, setTab] = useState<string>("S") // S = Spare Parts, V = Vehicles
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -417,7 +841,7 @@ export default function SSM130Page() {
   const [selectedRow, setSelectedRow] = useState<ProductRow | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<ProductRow | null>(null)
-  
+
   // ลบข้อมูลสินค้า
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -431,7 +855,7 @@ export default function SSM130Page() {
         item_type: tab,
       })
       if (search) params.set("search", search)
-      
+
       const r = await fetch(`${API}/api/v1/ssm130/products?${params}`)
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const d: ProductListResponse = await r.json()
@@ -465,9 +889,10 @@ export default function SSM130Page() {
     setDialogOpen(true)
   }
 
-  const handleEdit = () => {
-    if (!selectedRow) return
-    setEditTarget(selectedRow)
+  const handleEdit = (target?: ProductRow) => {
+    const row = target || selectedRow
+    if (!row) return
+    setEditTarget(row)
     setDialogOpen(true)
   }
 
@@ -491,7 +916,7 @@ export default function SSM130Page() {
     }
   }
 
-  // คีย์ลัดแบบ AS/400 (F1=เพิ่ม, F5=แก้ไข, F12/Esc=ยกเลิก)
+  // คีย์ลัดแบบ AS/400 (F1=เพิ่ม, F5=แก้ไข, F3=ออก, F12/Esc=ยกเลิก)
   useEffect(() => {
     const handleKeys = (e: KeyboardEvent) => {
       if (e.key === "F1") {
@@ -500,139 +925,176 @@ export default function SSM130Page() {
       } else if (e.key === "F5") {
         e.preventDefault()
         if (selectedRow) handleEdit()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        if (dialogOpen || deleteOpen) {
+          setDialogOpen(false)
+          setDeleteOpen(false)
+        } else {
+          router.push("/setup1")
+        }
       }
     }
     window.addEventListener("keydown", handleKeys)
     return () => window.removeEventListener("keydown", handleKeys)
-  }, [selectedRow])
+  }, [selectedRow, dialogOpen, deleteOpen, router])
 
   const maxPages = Math.ceil(total / PAGE_SIZE) || 1
 
   return (
-    <div className="flex flex-col h-full bg-background text-foreground text-xs space-y-4 overflow-hidden">
-      {/* Header Panel */}
-      <div className="flex items-center justify-between border-b pb-2 bg-white/60 backdrop-blur-md sticky top-0 z-10">
-        <div>
-          <h1 className="text-sm font-bold flex items-center gap-1.5 text-slate-800">
-            <Tag className="h-4 w-4 text-primary" />
-            SSM130 — กำหนดรหัสและรายละเอียดสินค้า/วัตถุดิบ
-          </h1>
-          <p className="text-[10px] text-muted-foreground">
-            จัดการและปรับปรุงฐานข้อมูล Product Master consolidated (BIKPM1 + BIKACC) ใน schema iszdta
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadProducts()} disabled={loading} className="h-7 text-xs">
-            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            โหลดข้อมูลใหม่
-          </Button>
-          <Button size="sm" onClick={handleAdd} className="h-7 text-xs">
-            <Plus className="h-3 w-3 mr-1" />
-            เพิ่มข้อมูล (F1)
-          </Button>
-        </div>
-      </div>
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
+      {/* ─────────────────────────────────────────────────
+          TOP HEADER PANEL (CLEAN & ALIGNED)
+      ───────────────────────────────────────────────── */}
+      <header className="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div>
+              <h1 className="text-base font-bold text-slate-800 dark:text-white">
+                ปรับปรุงรหัสและรายละเอียดสินค้า/วัตถุดิบ (SSM130)
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                จัดการและปรับปรุงฐานข้อมูลสินค้า รถยนต์ อะไหล่ และวัตถุดิบ (BIKPM1 / BIKACC)
+              </p>
+            </div>
+          </div>
 
-      {/* Tabs Menu - white background cleaner style */}
-      <div className="flex border-b border-muted">
-        <button
-          onClick={() => handleTabChange("S")}
-          className={cn(
-            "px-4 py-2 font-medium border-b-2 text-xs transition-colors",
-            tab === "S"
-              ? "border-primary text-primary font-bold bg-slate-50/50"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          )}
-        >
-          สินค้า & อะไหล่สำรอง (Spare Parts)
-        </button>
-        <button
-          onClick={() => handleTabChange("V")}
-          className={cn(
-            "px-4 py-2 font-medium border-b-2 text-xs transition-colors",
-            tab === "V"
-              ? "border-primary text-primary font-bold bg-slate-50/50"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          )}
-        >
-          รถยนต์ / ยานพาหนะ (Vehicles)
-        </button>
-      </div>
-
-      {/* Search & Actions Bar */}
-      <div className="flex flex-col sm:flex-row gap-2 justify-between items-center bg-white/50 p-2 border rounded-lg">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="ค้นหารหัส / ชื่อสินค้าภาษาไทย / ภาษาอังกฤษ..."
-            value={search}
-            onChange={handleSearchChange}
-            className="pl-8 h-8 text-xs font-mono"
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadProducts()}
+              disabled={loading}
+              className="h-8 text-xs gap-1.5"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              โหลดข้อมูลใหม่
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleAdd}
+              className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              เพิ่มสินค้า (F1)
+            </Button>
+          </div>
         </div>
 
-        {/* Action Panel */}
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!selectedRow}
-            onClick={handleEdit}
-            className="h-7 text-xs border-muted-foreground/30"
+        {/* หมวดหมู่ สินค้า/อะไหล่ vs รถยนต์/ยานพาหนะ */}
+        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleTabChange("S")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+              tab === "S"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+            )}
           >
-            <Pencil className="h-3 w-3 mr-1" />
-            แก้ไข (F5)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!selectedRow}
-            onClick={() => setDeleteOpen(true)}
-            className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+            <Box className="h-3.5 w-3.5" />
+            สินค้า & อะไหล่สำรอง (Spare Parts)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange("V")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all",
+              tab === "V"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+            )}
           >
-            <Trash2 className="h-3 w-3 mr-1" />
-            ลบรายการ
-          </Button>
+            <Tag className="h-3.5 w-3.5" />
+            รถยนต์ & ยานพาหนะ (Vehicles)
+          </button>
         </div>
-      </div>
+      </header>
 
-      {/* Main Table Screen Layout */}
-      <div className="flex-1 border rounded-lg overflow-hidden bg-white/70 shadow-sm flex flex-col min-h-[300px]">
-        <div className="flex-1 overflow-y-auto">
+      {/* ─────────────────────────────────────────────────
+          MAIN CONTENT AREA
+      ───────────────────────────────────────────────── */}
+      <main className="flex-1 overflow-hidden p-3 flex flex-col space-y-2.5">
+        {/* Search & Actions Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="relative w-72">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              type="search"
+              placeholder="ค้นหารหัส, ชื่อสินค้าภาษาไทย, ภาษาอังกฤษ..."
+              value={search}
+              onChange={handleSearchChange}
+              className="pl-8 h-8 text-xs"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-block text-xs text-slate-400">
+              ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedRow}
+                onClick={() => handleEdit()}
+                className="h-8 text-xs"
+              >
+                <Pencil className="h-3.5 w-3.5 mr-1 text-slate-600" />
+                แก้ไข (F5)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedRow}
+                onClick={() => setDeleteOpen(true)}
+                className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 border-red-200 dark:border-red-900"
+              >
+                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                ลบรายการ
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
           <Table>
-            <TableHeader className="sticky top-0 bg-slate-100/90 backdrop-blur-sm z-10">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-16">สถานะ</TableHead>
-                <TableHead className="w-40">รหัสสินค้า</TableHead>
-                <TableHead className="w-64">ชื่อสินค้าไทย</TableHead>
-                <TableHead className="w-64">ชื่อสินค้าอังกฤษ</TableHead>
-                <TableHead className="w-20">คลัง</TableHead>
-                <TableHead className="w-24">หน่วยนับ</TableHead>
+            <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+              <TableRow className="text-xs">
+                <TableHead className="w-20 font-bold text-center">สถานะ</TableHead>
+                <TableHead className="w-36 font-bold">รหัสสินค้า</TableHead>
+                <TableHead className="w-64 font-bold">ชื่อสินค้าไทย</TableHead>
+                <TableHead className="w-56 font-bold">ชื่อสินค้าอังกฤษ</TableHead>
+                <TableHead className="w-20 font-bold text-center">คลัง</TableHead>
+                <TableHead className="w-24 font-bold text-center">หน่วยนับ</TableHead>
                 {tab === "S" ? (
                   <>
-                    <TableHead className="text-right">ต้นทุนเฉลี่ย</TableHead>
-                    <TableHead className="text-right">ราคาขาย</TableHead>
+                    <TableHead className="w-32 text-right font-bold">ต้นทุนเฉลี่ย</TableHead>
+                    <TableHead className="w-32 text-right font-bold">ราคาขาย</TableHead>
                   </>
                 ) : (
                   <>
-                    <TableHead className="w-48">รูปแบบตัวถังรถ (Frame Format)</TableHead>
-                    <TableHead className="text-right">ราคาขาย</TableHead>
+                    <TableHead className="w-48 font-bold">รูปแบบตัวถังรถ</TableHead>
+                    <TableHead className="w-32 text-right font-bold">ราคาขาย</TableHead>
                   </>
                 )}
+                <TableHead className="w-20 text-center font-bold">การดำเนินการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                  <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
                     กำลังเรียกข้อมูลสินค้าจากฐานข้อมูล...
                   </TableCell>
                 </TableRow>
               ) : products.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-10 text-muted-foreground font-mono">
+                  <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500 font-mono">
                     -- ไม่พบข้อมูลสินค้าตรงตามที่ระบุในฐานข้อมูล --
                   </TableCell>
                 </TableRow>
@@ -644,42 +1106,88 @@ export default function SSM130Page() {
                     <TableRow
                       key={key}
                       onClick={() => setSelectedRow(r)}
+                      onDoubleClick={() => handleEdit(r)}
                       className={cn(
-                        "cursor-pointer transition-colors border-b",
-                        isSelected ? "bg-primary/10 hover:bg-primary/15 font-semibold" : "hover:bg-slate-50/50"
+                        "cursor-pointer transition-colors border-b text-xs",
+                        isSelected
+                          ? "bg-indigo-50/70 dark:bg-indigo-950/40 font-semibold"
+                          : "hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
                       )}
                     >
-                      <TableCell>
-                        <Badge variant={r.status === "A" ? "active" : "inactive"} className="px-1.5 py-0.5">
+                      <TableCell className="text-center">
+                        <Badge
+                          variant={r.status === "A" ? "default" : "secondary"}
+                          className={cn(
+                            "text-[10px] px-1.5 py-0",
+                            r.status === "A" ? "bg-emerald-600" : "bg-slate-400"
+                          )}
+                        >
                           {r.status === "A" ? "Active" : "Inactive"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-primary font-bold">{r.item_no}</TableCell>
-                      <TableCell className="truncate max-w-[200px]" title={r.thai_name_line1}>
-                        {r.thai_name_line1 || "—"}
+                      <TableCell className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                        {r.item_no}
                       </TableCell>
-                      <TableCell className="truncate max-w-[200px] text-muted-foreground font-mono" title={r.eng_name_line1}>
+                      <TableCell className="font-medium text-slate-800 dark:text-slate-200">
+                        {r.thai_name_line1}
+                      </TableCell>
+                      <TableCell className="text-slate-500 font-mono">
                         {r.eng_name_line1 || "—"}
                       </TableCell>
-                      <TableCell className="font-mono uppercase">{r.def_whs || "—"}</TableCell>
-                      <TableCell>{r.unit_name_th1 || r.unit_name_en1 || "—"}</TableCell>
+                      <TableCell className="font-mono text-center uppercase">
+                        {r.def_whs || "—"}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {r.unit_name_th1 || r.unit_name_en1 || "—"}
+                      </TableCell>
                       {tab === "S" ? (
                         <>
                           <TableCell className="font-mono text-right">
                             {r.avg_cost1.toLocaleString("th-TH", { minimumFractionDigits: 2 })}
                           </TableCell>
-                          <TableCell className="font-mono text-right font-semibold text-slate-800">
+                          <TableCell className="font-mono text-right font-semibold text-slate-800 dark:text-slate-100">
                             {r.price1.toLocaleString("th-TH", { minimumFractionDigits: 2 })}
                           </TableCell>
                         </>
                       ) : (
                         <>
-                          <TableCell className="font-mono text-slate-700">{r.frame_format || "—"}</TableCell>
-                          <TableCell className="font-mono text-right font-semibold text-primary">
+                          <TableCell className="font-mono text-slate-700 dark:text-slate-300">
+                            {r.frame_format || "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-right font-semibold text-indigo-600 dark:text-indigo-400">
                             {r.price1.toLocaleString("th-TH", { minimumFractionDigits: 2 })}
                           </TableCell>
                         </>
                       )}
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-indigo-600"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleEdit(r)
+                            }}
+                            title="แก้ไขข้อมูล"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-red-600"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedRow(r)
+                              setDeleteOpen(true)
+                            }}
+                            title="ลบข้อมูล"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   )
                 })
@@ -687,36 +1195,60 @@ export default function SSM130Page() {
             </TableBody>
           </Table>
         </div>
+      </main>
 
-        {/* Pagination Footer */}
-        <div className="p-3 bg-slate-50/60 border-t flex items-center justify-between z-10">
-          <p className="text-[10px] text-muted-foreground">
-            ทั้งหมด <b>{total.toLocaleString()}</b> รายการ | หน้า {page} จาก {maxPages}
-          </p>
-          <div className="flex gap-1">
+      {/* ─────────────────────────────────────────────────
+          BOTTOM PINNED PAGINATION & ACTION BAR (AS/400 STANDARD)
+      ───────────────────────────────────────────────── */}
+      <footer className="flex-none bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between text-xs text-slate-500 shadow-sm">
+        <div className="flex items-center gap-4">
+          <span>
+            แสดงหน้า <strong>{page}</strong> จากทั้งหมด <strong>{maxPages}</strong> หน้า (ทั้งหมด {total.toLocaleString()} รายการ)
+          </span>
+
+          <div className="flex items-center gap-1.5">
             <Button
-              variant="outline"
               size="sm"
+              variant="outline"
               disabled={page <= 1 || loading}
               onClick={() => setPage(p => p - 1)}
-              className="h-7 w-7 p-0"
+              className="h-7 px-2.5 text-xs"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5 mr-1" />
+              ก่อนหน้า
             </Button>
+
+            <span className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
+              {page} / {maxPages}
+            </span>
+
             <Button
-              variant="outline"
               size="sm"
+              variant="outline"
               disabled={page >= maxPages || loading}
               onClick={() => setPage(p => p + 1)}
-              className="h-7 w-7 p-0"
+              className="h-7 px-2.5 text-xs"
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              ถัดไป
+              <ChevronRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </div>
         </div>
-      </div>
 
-      {/* Edit Form Dialog component */}
+        {/* F3=ออก วางตำแหน่งมุมล่างขวาสุดเสมอตามมาตรฐาน AS/400 (SSM110 Blueprint) */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => router.push("/setup1")}
+          >
+            ออก (F3)
+          </Button>
+        </div>
+      </footer>
+
+      {/* Edit Form Dialog component (4 Tabs Architecture) */}
       <SSM130Dialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
@@ -735,10 +1267,10 @@ export default function SSM130Page() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2 text-xs py-3">
-            <p className="text-slate-600">คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลสินค้านี้ออกจากระบบ?</p>
+            <p className="text-slate-600 dark:text-slate-400">คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลสินค้านี้ออกจากระบบ?</p>
             {selectedRow && (
-              <div className="bg-slate-50 p-2.5 rounded border font-mono">
-                <p><b>รหัสสินค้า:</b> <span className="text-rose-600">{selectedRow.item_no}</span></p>
+              <div className="bg-slate-50 dark:bg-slate-900 p-2.5 rounded border border-slate-200 dark:border-slate-800 font-mono">
+                <p><b>รหัสสินค้า:</b> <span className="text-rose-600 font-bold">{selectedRow.item_no}</span></p>
                 <p><b>ชื่อสินค้า:</b> {selectedRow.thai_name_line1}</p>
                 <p><b>ประเภท:</b> {selectedRow.item_type === "V" ? "ยานพาหนะ" : "สินค้า/อะไหล่"}</p>
               </div>
@@ -746,7 +1278,9 @@ export default function SSM130Page() {
             <p className="text-red-500 font-semibold mt-2">⚠️ การกระทำนี้ไม่สามารถย้อนคืนได้ ข้อมูลใน PostgreSQL schema iszdta จะถูกลบออกถาวร</p>
           </div>
           <DialogFooter className="flex justify-end gap-2 border-t pt-3">
-            <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>ยกเลิก</Button>
+            <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
+              ยกเลิก
+            </Button>
             <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
               {deleting ? "กำลังลบ..." : "ยืนยันการลบข้อมูล"}
             </Button>
