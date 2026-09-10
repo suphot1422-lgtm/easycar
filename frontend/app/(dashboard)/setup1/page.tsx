@@ -52,15 +52,15 @@ const menuItems: SetupMenuItem[] = [
   },
   {
     no: 3,
-    label: "ปรับปรุงรหัสและรายละเอียดลูกหนี้/เจ้าหนี้",
-    labelEn: "Customers & Vendors Setup",
+    label: "กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้",
+    labelEn: "Vendors & Customers Master",
     code: "SSM120",
     href: "/setup1/ssm120",
     icon: <Users className="h-5 w-5" />,
     color: "text-emerald-500",
     bgColor: "bg-emerald-500/10 border-emerald-500/20",
     status: "active",
-    description: "ข้อมูลรายละเอียดลูกหนี้ และข้อมูลผู้ขาย/เจ้าหนี้การค้า"
+    description: "ข้อมูลรายละเอียดผู้ขาย/เจ้าหนี้การค้า และข้อมูลลูกหนี้"
   },
   {
     no: 4,

@@ -57,17 +57,10 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-1-item-3",
-            "label": "กำหนดรหัสและชื่อของลูกหนี้",
-            "fullLabel": "กำหนดรหัสและชื่อของลูกหนี้ (SSM120C)",
+            "label": "กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้",
+            "fullLabel": "กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ (SSM120C)",
             "code": "SSM120C",
-            "href": "/setup1/ssm120?tab=customer"
-          },
-          {
-            "id": "setup-cat-1-item-4",
-            "label": "กำหนดรหัสและชื่อของเจ้าหนี้",
-            "fullLabel": "กำหนดรหัสและชื่อของเจ้าหนี้ (SSM120C)",
-            "code": "SSM120C",
-            "href": "/setup1/ssm120?tab=vendor"
+            "href": "/setup1/ssm120"
           },
           {
             "id": "setup-cat-1-item-5",

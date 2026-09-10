@@ -198,12 +198,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "บันทึกข้อมูล",
-    "title": "กำหนดรหัสและชื่อของลูกหนี้",
-    "fullTitle": "กำหนดรหัสและชื่อของลูกหนี้ (SSM120C)",
+    "title": "กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้",
+    "fullTitle": "กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ (SSM120C)",
     "type": "DSPF",
     "as400Table": "iszdta.SSM120S",
     "sourceMember": "SETSRC_members\\SSM120S.src",
-    "description": "โปรแกรม กำหนดรหัสและชื่อของลูกหนี้ ตาม Blueprint AS/400 (SSM120C)",
+    "description": "โปรแกรม กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ ตาม Blueprint AS/400 (SSM120C)",
     "columns": [
         {
             "key": "status",

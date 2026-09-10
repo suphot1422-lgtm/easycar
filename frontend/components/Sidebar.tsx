@@ -76,6 +76,7 @@ export function Sidebar() {
     if (pathname !== hPath) return false
 
     if (!hQuery) {
+      if (hPath === "/setup1/ssm120") return true
       return Array.from(searchParams.keys()).length === 0
     }
 

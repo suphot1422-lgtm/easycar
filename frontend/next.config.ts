@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/setup1/ssm110c", destination: "/setup1/ssm110", permanent: false },
       { source: "/setup1/ssm111c", destination: "/setup1/ssm111", permanent: false },
-      { source: "/setup1/ssm120c", destination: "/setup1/ssm120?tab=customer", permanent: false },
+      { source: "/setup1/ssm120c", destination: "/setup1/ssm120", permanent: false },
       { source: "/setup1/ssm130c", destination: "/setup1/ssm130", permanent: false },
       { source: "/setup1/ssm160c", destination: "/setup1/ssm160", permanent: false },
       { source: "/setup1/ssm170c", destination: "/setup1/ssm170", permanent: false },

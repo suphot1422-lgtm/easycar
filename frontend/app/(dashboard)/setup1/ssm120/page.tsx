@@ -2064,7 +2064,7 @@ function SSM120Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const currentTab = searchParams.get("tab") === "vendor" ? "vendor" : "customer"
+  const currentTab = searchParams.get("tab") === "customer" ? "customer" : "vendor"
 
   const [lookups, setLookups] = useState<LookupsData>({
     departments: [],
@@ -2233,23 +2233,9 @@ function SSM120Content() {
             </div>
           </div>
 
-          {/* ปุ่มสลับแท็บ ลูกหนี้ / เจ้าหนี้ (วางตำแหน่งตรงกันเป๊ะ และตัดรหัส SSM ออกตามคำสั่ง) */}
+          {/* ปุ่มสลับแท็บ เจ้าหนี้ / ลูกหนี้ (เรียงเจ้าหนี้มาก่อนลูกหนี้ตามคำสั่ง) */}
           <div className="flex items-center gap-2">
             <div className="bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg flex items-center border border-slate-200 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => handleTabChange("customer")}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
-                  currentTab === "customer"
-                    ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <Users className="h-3.5 w-3.5" />
-                ลูกหนี้
-              </button>
-
               <button
                 type="button"
                 onClick={() => handleTabChange("vendor")}
@@ -2262,6 +2248,20 @@ function SSM120Content() {
               >
                 <Building2 className="h-3.5 w-3.5" />
                 เจ้าหนี้
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleTabChange("customer")}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 w-28 py-1.5 text-xs font-semibold rounded-md transition-all",
+                  currentTab === "customer"
+                    ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Users className="h-3.5 w-3.5" />
+                ลูกหนี้
               </button>
             </div>
 
