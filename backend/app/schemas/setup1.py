@@ -133,18 +133,35 @@ class SetupCustomerSalesTargetListResponse(BaseModel):
 
 # ── SSM170: Opening Inventory ─────────────────────────────────────────────────
 
+# ── SSM170: Opening Inventory ─────────────────────────────────────────────────
+
 class SetupOpeningInventoryBase(BaseModel):
     company: str = Field(..., max_length=20)
-    branch: str = Field(..., max_length=20)
-    year: int = Field(...)
+    branch: str = Field("01", max_length=20)
+    year: int = Field(2568)
     whs_code: str = Field(..., max_length=5, description="รหัสคลังสินค้า")
     item_no: str = Field(..., max_length=20, description="รหัสสินค้า")
+    color_code: Optional[str] = Field("", max_length=4, description="รหัสสี (COL#)")
+    color_name: Optional[str] = Field(None, max_length=50, description="ชื่อสี")
+    frame_no: Optional[str] = Field("", max_length=20, description="หมายเลขตัวถัง (CSS#)")
+    engine_no: Optional[str] = Field(None, max_length=20, description="หมายเลขเครื่องยนต์ (ENG#)")
+    lot_no: Optional[int] = Field(0, description="เลขที่ Lot")
     item_name: Optional[str] = Field(None, max_length=200, description="ชื่อสินค้า")
-    unit: Optional[str] = Field(None, max_length=10, description="หน่วย")
-    qty: float = Field(0.0, ge=0, description="จำนวนยกมา")
-    unit_cost: float = Field(0.0, ge=0, description="ต้นทุนต่อหน่วย")
-    total_amt: float = Field(0.0, ge=0, description="มูลค่ารวม")
+    unit: Optional[str] = Field(None, max_length=10, description="หน่วยนับขั้น 1")
+    unit2: Optional[str] = Field(None, max_length=10, description="หน่วยนับขั้น 2")
+    qty: float = Field(0.0, description="จำนวนยกมา")
+    qty1: Optional[float] = Field(0.0, description="จำนวนระดับ 1")
+    qty2: Optional[float] = Field(0.0, description="จำนวนระดับ 2")
+    unit_cost: float = Field(0.0, description="ต้นทุนต่อหน่วย")
+    cost1: Optional[float] = Field(0.0, description="ต้นทุนรวมระดับ 1")
+    cost2: Optional[float] = Field(0.0, description="ต้นทุนรวมระดับ 2")
+    total_amt: float = Field(0.0, description="มูลค่ารวม")
     status: str = Field("A", pattern="^[AI]$")
+
+    @field_validator("item_no", "whs_code", "color_code", "frame_no", mode="before")
+    @classmethod
+    def strip_inventory_str(cls, v):
+        return v.strip() if isinstance(v, str) else v
 
 
 class SetupOpeningInventoryCreate(SetupOpeningInventoryBase):
@@ -154,9 +171,14 @@ class SetupOpeningInventoryCreate(SetupOpeningInventoryBase):
 class SetupOpeningInventoryUpdate(BaseModel):
     item_name: Optional[str] = Field(None, max_length=200)
     unit: Optional[str] = Field(None, max_length=10)
-    qty: Optional[float] = Field(None, ge=0)
-    unit_cost: Optional[float] = Field(None, ge=0)
-    total_amt: Optional[float] = Field(None, ge=0)
+    unit2: Optional[str] = Field(None, max_length=10)
+    qty: Optional[float] = None
+    qty1: Optional[float] = None
+    qty2: Optional[float] = None
+    unit_cost: Optional[float] = None
+    cost1: Optional[float] = None
+    cost2: Optional[float] = None
+    total_amt: Optional[float] = None
     status: Optional[str] = Field(None, pattern="^[AI]$")
 
 
@@ -182,16 +204,17 @@ class SetupOpeningInventoryListResponse(BaseModel):
 class SetupFrameNumberBase(BaseModel):
     frame_no: str = Field(..., max_length=20, description="หมายเลขตัวถัง/Serial (SERSTY)")
     status: Optional[str] = Field("A", max_length=1, description="สถานะ A/I (STSSTY)")
-    model_name: Optional[str] = Field(None, max_length=30, description="ชื่อรุ่น (อังกฤษ) EATSTY")
-    model_name_th: Optional[str] = Field(None, max_length=40, description="ชื่อรุ่น (ไทย) TATSTY")
-    cust_name: Optional[str] = Field(None, max_length=30, description="ชื่อลูกค้า (อังกฤษ) ECUSTY")
-    cust_name_th: Optional[str] = Field(None, max_length=40, description="ชื่อลูกค้า (ไทย) TCUSTY")
-    cust_no: Optional[str] = Field(None, max_length=7, description="รหัสลูกค้า CNOSTY")
-    acc_code: Optional[str] = Field(None, max_length=4, description="รหัสบัญชี ACCSTY")
-    reg_plate: Optional[str] = Field(None, max_length=20, description="ทะเบียนรถ SNOSTY")
+    engine_no: Optional[str] = Field(None, max_length=20, description="หมายเลขเครื่องยนต์ (SNOSTY)")
+    cust_no: Optional[str] = Field(None, max_length=7, description="รหัสลูกค้า (CNOSTY)")
+    cust_name: Optional[str] = Field(None, max_length=30, description="ชื่อลูกค้าอังกฤษ (ECUSTY)")
+    cust_name_th: Optional[str] = Field(None, max_length=40, description="ชื่อลูกค้าไทย (TCUSTY)")
+    acc_code: Optional[str] = Field(None, max_length=4, description="ประเภทบัญชี (ACCSTY)")
+    model_name: Optional[str] = Field(None, max_length=30, description="คำอธิบายอังกฤษ (EATSTY)")
+    model_name_th: Optional[str] = Field(None, max_length=40, description="คำอธิบายไทย (TATSTY)")
+    reg_plate: Optional[str] = Field(None, max_length=20, description="ทะเบียนรถ (backward compatible)")
 
     @field_validator("frame_no", "model_name", "model_name_th", "cust_name", "cust_name_th",
-                     "cust_no", "acc_code", "reg_plate", mode="before")
+                     "cust_no", "acc_code", "engine_no", "reg_plate", mode="before")
     @classmethod
     def strip_str(cls, v):
         return v.strip() if isinstance(v, str) else v
@@ -208,18 +231,17 @@ class SetupFrameNumberUpdate(BaseModel):
     cust_name_th: Optional[str] = Field(None, max_length=40)
     cust_no: Optional[str] = Field(None, max_length=7)
     acc_code: Optional[str] = Field(None, max_length=4)
+    engine_no: Optional[str] = Field(None, max_length=20)
     reg_plate: Optional[str] = Field(None, max_length=20)
     status: Optional[str] = Field(None, max_length=1)
 
 
 class SetupFrameNumberResponse(SetupFrameNumberBase):
-    # Synthetic fields from model properties
     company: Optional[str] = None
     branch: Optional[str] = None
     item_no: Optional[str] = None
     color_code: Optional[str] = None
     color_name: Optional[str] = None
-    engine_no: Optional[str] = None
     year_model: Optional[str] = None
     receive_date: Optional[datetime] = None
     allocated: Optional[str] = None
@@ -244,9 +266,16 @@ class SetupArOutstandingBase(BaseModel):
     company: str = Field(..., max_length=20)
     branch: str = Field(..., max_length=20)
     cust_no: str = Field(..., max_length=10, description="รหัสลูกค้า")
-    # AS/400 BIKAM1.DNOAM1 เป็น CHAR(30) — ขยาย max_length และ strip trailing spaces
     doc_no: str = Field(..., max_length=30, description="เลขที่เอกสาร")
     cust_name: Optional[str] = Field(None, max_length=200, description="ชื่อลูกค้า")
+    cust_type: Optional[str] = Field("1", max_length=1, description="ประเภทลูกค้า 1=ทั่วไป 2=นิติบุคคล 3=ต่างประเทศ")
+    period: Optional[str] = Field(None, max_length=5, description="งวดบัญชี YY/MM")
+    dep_code: Optional[str] = Field(None, max_length=4, description="รหัสแผนก")
+    dep_name: Optional[str] = Field(None, max_length=50, description="ชื่อแผนก")
+    ship_no: Optional[str] = Field(None, max_length=7, description="ส่งสินค้าให้ (Ship To)")
+    ship_name: Optional[str] = Field(None, max_length=100, description="ชื่อผู้รับสินค้า")
+    sales_order: Optional[int] = Field(0, description="เลขที่ใบสั่งขาย")
+    serial_no: Optional[str] = Field(None, max_length=20, description="หมายเลขเครื่อง/คัน")
     doc_date: Optional[datetime] = Field(None, description="วันที่เอกสาร")
     due_date: Optional[datetime] = Field(None, description="วันครบกำหนด")
     doc_type: Optional[str] = Field(None, max_length=5, description="ประเภทเอกสาร")
@@ -254,6 +283,8 @@ class SetupArOutstandingBase(BaseModel):
     paid_amt: float = Field(0.0, description="ยอดชำระแล้ว")
     balance: float = Field(0.0, description="ยอดค้างชำระ")
     currency: Optional[str] = Field("THB", max_length=3)
+    exchange_rate: Optional[float] = Field(1.0, description="อัตราแลกเปลี่ยน")
+    amt_cy: Optional[float] = Field(0.0, description="ยอดเงินตราต่างประเทศ")
     status: str = Field("A", pattern="^[AI]$")
 
     @field_validator("doc_no", mode="before")
@@ -268,6 +299,12 @@ class SetupArOutstandingCreate(SetupArOutstandingBase):
 
 class SetupArOutstandingUpdate(BaseModel):
     cust_name: Optional[str] = Field(None, max_length=200)
+    cust_type: Optional[str] = Field(None, max_length=1)
+    period: Optional[str] = Field(None, max_length=5)
+    dep_code: Optional[str] = Field(None, max_length=4)
+    ship_no: Optional[str] = Field(None, max_length=7)
+    sales_order: Optional[int] = None
+    serial_no: Optional[str] = Field(None, max_length=20)
     doc_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     doc_type: Optional[str] = Field(None, max_length=5)
@@ -275,7 +312,10 @@ class SetupArOutstandingUpdate(BaseModel):
     paid_amt: Optional[float] = None
     balance: Optional[float] = None
     currency: Optional[str] = Field(None, max_length=3)
+    exchange_rate: Optional[float] = None
+    amt_cy: Optional[float] = None
     status: Optional[str] = Field(None, pattern="^[AI]$")
+
 
 
 class SetupArOutstandingResponse(SetupArOutstandingBase):

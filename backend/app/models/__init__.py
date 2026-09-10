@@ -922,71 +922,136 @@ class SetupCustomerSalesTarget(Base):
                                        self.amt09, self.amt10, self.amt11, self.amt12])))
 
 
-# ── SSM170: Opening Inventory → AS/400 BIKKB3 ────────────────────────────────
+# ── SSM170: Opening Inventory / Stock On-Hand → AS/400 BIKIM1 ─────────────────
 class SetupOpeningInventory(Base):
     """
-    SSM170 — Opening stock quantity/value.
-    AS/400 source: BIKKB3 in iszdta schema (ISZDTA1 migrated).
-    Columns: STSKB3,CMPKB3,BRNKB3,YARKB3,DCDKB3,SEQKB3,TWHKB3,ITNKB3,QO1KB3,UC1KB3,AMTKB3,DESKB3
+    SSM170 — Maintain Stock On-Hand Master File.
+    AS/400 source: BIKIM1 (Stock Master) in iszdta schema (ISZDTA1 migrated).
+    Columns: STSIM1, ITNIM1, COLIM1, SERIM1, CMPIM1, WHSIM1, QT1IM1, QT2IM1, CT1IM1, CT2IM1
     """
-    __tablename__ = "BIKKB3"
+    __tablename__ = "BIKIM1"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    # Composite PK — company+branch+year+doc_code+seq uniquely identifies each record
-    company:   Mapped[str] = mapped_column("CMPKB3", String(2), primary_key=True)
-    branch:    Mapped[str] = mapped_column("BRNKB3", String(2), primary_key=True)
-    year:      Mapped[int] = mapped_column("YARKB3", Integer,   primary_key=True)
-    doc_code:  Mapped[str] = mapped_column("DCDKB3", String(3), primary_key=True)
-    seq:       Mapped[int] = mapped_column("SEQKB3", Integer,   primary_key=True)
+    company:    Mapped[str] = mapped_column("CMPIM1", String(2), primary_key=True)
+    whs_code:   Mapped[str] = mapped_column("WHSIM1", String(3), primary_key=True)
+    item_no:    Mapped[str] = mapped_column("ITNIM1", String(20), primary_key=True, index=True)
+    color_code: Mapped[str] = mapped_column("COLIM1", String(4), primary_key=True, default="")
+    frame_no:   Mapped[str] = mapped_column("SERIM1", String(20), primary_key=True, default="")
 
-    whs_code:  Mapped[str | None] = mapped_column("TWHKB3", String(3))
-    item_no:   Mapped[str | None] = mapped_column("ITNKB3", String(20), index=True)
-    lot_no:    Mapped[str | None] = mapped_column("SERKB3", String(20))   # serial/lot
-    item_name: Mapped[str | None] = mapped_column("DESKB3", String(85))
-    qty:       Mapped[float]      = mapped_column("QO1KB3", Numeric(7),     default=0)
-    unit_cost: Mapped[float]      = mapped_column("UC1KB3", Numeric(11, 2), default=0)
-    total_amt: Mapped[float]      = mapped_column("AMTKB3", Numeric(9, 2),  default=0)
-    status:    Mapped[str]        = mapped_column("STSKB3", String(1), default="A", index=True)
+    status:     Mapped[str]   = mapped_column("STSIM1", String(1), default="A", index=True)
+    qty1:       Mapped[float] = mapped_column("QT1IM1", Numeric(7, 0), default=0)
+    qty2:       Mapped[float] = mapped_column("QT2IM1", Numeric(4, 0), default=0)
+    cost1:      Mapped[float] = mapped_column("CT1IM1", Numeric(11, 2), default=0.0)
+    cost2:      Mapped[float] = mapped_column("CT2IM1", Numeric(11, 2), default=0.0)
+
+    # Synthetic / Compatibility properties
+    @property
+    def branch(self) -> str:
+        return "01"
 
     @property
-    def unit(self) -> str:
-        return ""  # BIKKB3 has no unit column; join BIKMAS if needed later
+    def year(self) -> int:
+        return 2568
+
+    @property
+    def qty(self) -> float:
+        return float(self.qty1 or 0)
+
+    @property
+    def total_amt(self) -> float:
+        return float(self.cost1 or 0)
+
+    @property
+    def unit_cost(self) -> float:
+        if self.qty1 and float(self.qty1) > 0:
+            return float(self.cost1 or 0) / float(self.qty1)
+        return float(self.cost1 or 0)
+
+    @property
+    def item_name(self) -> str | None:
+        return getattr(self, "_item_name", None)
+
+    @item_name.setter
+    def item_name(self, val: str | None) -> None:
+        self._item_name = val
+
+    @property
+    def unit(self) -> str | None:
+        return getattr(self, "_unit", None)
+
+    @unit.setter
+    def unit(self, val: str | None) -> None:
+        self._unit = val
+
+    @property
+    def unit2(self) -> str | None:
+        return getattr(self, "_unit2", None)
+
+    @unit2.setter
+    def unit2(self, val: str | None) -> None:
+        self._unit2 = val
+
+    @property
+    def color_name(self) -> str | None:
+        return getattr(self, "_color_name", None)
+
+    @color_name.setter
+    def color_name(self, val: str | None) -> None:
+        self._color_name = val
+
+    @property
+    def engine_no(self) -> str | None:
+        return getattr(self, "_engine_no", None)
+
+    @engine_no.setter
+    def engine_no(self, val: str | None) -> None:
+        self._engine_no = val
+
+    @property
+    def lot_no(self) -> int | None:
+        return getattr(self, "_lot_no", 0)
+
+    @lot_no.setter
+    def lot_no(self, val: int | None) -> None:
+        self._lot_no = val
 
 
 # ── SSM180: Frame Number Registry → AS/400 BIKSTY ───────────────────────────
 class SetupFrameNumber(Base):
     """
-    SSM180 — Frame No. (Chassis/Serial) registry.
+    SSM180 — Maintain Frame No. Fixed Information.
     AS/400 source: BIKSTY in iszdta schema (ISZDTA1 migrated).
     Columns: STSSTY, SERSTY, EATSTY, TATSTY, ECUSTY, TCUSTY, CNOSTY, ACCSTY, SNOSTY
     """
     __tablename__ = "BIKSTY"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    # BIKSTY has no single unique key — use SERSTY (serial/frame no) as PK
-    frame_no:   Mapped[str] = mapped_column("SERSTY", String(20), primary_key=True, index=True, comment="Serial/Frame number (SERSTY)")
-
-    status:     Mapped[str | None] = mapped_column("STSSTY", String(1), default="A", index=True, comment="Status A/I (STSSTY)")
-    model_name: Mapped[str | None] = mapped_column("EATSTY", String(30), comment="English model/attribute (EATSTY)")
+    frame_no:      Mapped[str] = mapped_column("SERSTY", String(20), primary_key=True, index=True, comment="Frame number (SERSTY)")
+    status:        Mapped[str | None] = mapped_column("STSSTY", String(1), default="A", index=True, comment="Status A/I (STSSTY)")
+    engine_no:     Mapped[str | None] = mapped_column("SNOSTY", String(20), comment="Engine number (SNOSTY)")
+    cust_no:       Mapped[str | None] = mapped_column("CNOSTY", String(7), index=True, comment="Customer number (CNOSTY)")
+    acc_code:      Mapped[str | None] = mapped_column("ACCSTY", String(4), comment="Account code (ACCSTY)")
+    model_name:    Mapped[str | None] = mapped_column("EATSTY", String(30), comment="English model/attribute (EATSTY)")
     model_name_th: Mapped[str | None] = mapped_column("TATSTY", String(40), comment="Thai model/attribute (TATSTY)")
-    cust_name:  Mapped[str | None] = mapped_column("ECUSTY", String(30), comment="English customer name (ECUSTY)")
-    cust_name_th: Mapped[str | None] = mapped_column("TCUSTY", String(40), comment="Thai customer name (TCUSTY)")
-    cust_no:    Mapped[str | None] = mapped_column("CNOSTY", String(7), index=True, comment="Customer number (CNOSTY)")
-    acc_code:   Mapped[str | None] = mapped_column("ACCSTY", String(4), comment="Account code (ACCSTY)")
-    reg_plate:  Mapped[str | None] = mapped_column("SNOSTY", String(20), comment="Registration plate (SNOSTY)")
+    cust_name:     Mapped[str | None] = mapped_column("ECUSTY", String(30), comment="English customer name (ECUSTY)")
+    cust_name_th:  Mapped[str | None] = mapped_column("TCUSTY", String(40), comment="Thai customer name (TCUSTY)")
 
-    # Synthetic properties for API compatibility
+    # Synthetic properties for backward compatibility
     @property
     def company(self) -> str:
         return "99"
 
     @property
     def branch(self) -> str:
-        return "9901"
+        return "01"
+
+    @property
+    def reg_plate(self) -> str | None:
+        return self.engine_no
 
     @property
     def item_no(self) -> str | None:
-        return None  # BIKSTY has no item_no — join BIKMAS if needed
+        return None
 
     @property
     def color_code(self) -> str | None:
@@ -994,10 +1059,6 @@ class SetupFrameNumber(Base):
 
     @property
     def color_name(self) -> str | None:
-        return None
-
-    @property
-    def engine_no(self) -> str | None:
         return None
 
     @property
@@ -1016,21 +1077,6 @@ class SetupFrameNumber(Base):
     def sold(self) -> str:
         return "N"
 
-    @property
-    def created_by(self) -> str:
-        return "SYSTEM"
-
-    @property
-    def created_date(self) -> None:
-        return None
-
-    @property
-    def modified_by(self) -> str:
-        return "SYSTEM"
-
-    @property
-    def modified_date(self) -> None:
-        return None
 
 
 # ── SSM200: AR Outstanding → AS/400 BIKAM1 ──────────────────────────────────────────────
@@ -1081,10 +1127,13 @@ class SetupArOutstanding(Base):
     note:       Mapped[str | None] = mapped_column("NTEAM1", String(8))
     note_type:  Mapped[str | None] = mapped_column("NTYAM1", String(1))
     abb_code:   Mapped[str | None] = mapped_column("ABBAM1", String(3))
-    serial_no:  Mapped[str | None] = mapped_column("SERAM1", String(20))
-    ship_no:    Mapped[str | None] = mapped_column("SHPAM1", String(7))
-    cert_no:    Mapped[int | None] = mapped_column("CRTAM1", Integer)
-    inv_no:     Mapped[int | None] = mapped_column("INVAM1", Integer)
+    serial_no:     Mapped[str | None] = mapped_column("SERAM1", String(20))
+    ship_no:       Mapped[str | None] = mapped_column("SHPAM1", String(7))
+    cert_no:       Mapped[int | None] = mapped_column("CRTAM1", Integer)
+    inv_no:        Mapped[int | None] = mapped_column("INVAM1", Integer)
+    cust_type:     Mapped[str | None] = mapped_column("ITPAM1", String(1), default="1")
+    exchange_rate: Mapped[float]      = mapped_column("CYRAM1", Numeric(7, 4), default=1.0)
+    sales_order:   Mapped[int | None] = mapped_column("ORDAM1", Integer, default=0)
 
     @property
     def paid_amt(self) -> float:
@@ -1113,6 +1162,36 @@ class SetupArOutstanding(Base):
         else:
             yy = val.year % 100
             self.due_date_n = yy * 10000 + val.month * 100 + val.day
+
+    @property
+    def cust_name(self) -> str | None:
+        return getattr(self, "_cust_name", None)
+
+    @cust_name.setter
+    def cust_name(self, val: str | None) -> None:
+        self._cust_name = val
+
+    @property
+    def dep_name(self) -> str | None:
+        return getattr(self, "_dep_name", None)
+
+    @dep_name.setter
+    def dep_name(self, val: str | None) -> None:
+        self._dep_name = val
+
+    @property
+    def period(self) -> str | None:
+        if self.year_as400 is not None:
+            try:
+                return f"{int(self.year_as400):02d}/01"
+            except (ValueError, TypeError):
+                return str(self.year_as400)
+        return None
+
+    @property
+    def amt_cy(self) -> float:
+        return float(self.adj_amt or 0)
+
 
 
 # ── SSM210: AR Payment → AS/400 BIKAM2 ──────────────────────────────────────────────

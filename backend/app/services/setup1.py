@@ -7,7 +7,7 @@ SSM250 (Input Tax Outstanding)
 from __future__ import annotations
 from decimal import Decimal
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, or_, cast, String
+from sqlalchemy import select, func, or_, cast, String, case, text
 from app.models import (
     SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
     SetupArOutstanding, SetupArPayment, ArReceipt,
@@ -44,15 +44,35 @@ def get_all_sales_targets(
         stmt = stmt.where(SetupSalesTarget.company == company)
     if branch:
         stmt = stmt.where(SetupSalesTarget.branch == branch)
-    # NOTE: BIKBG1 has no year column; year filter skipped
     if search:
         stmt = stmt.where(
             SetupSalesTarget.product_type.ilike(f"%{search}%")
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(SetupSalesTarget.company, SetupSalesTarget.product_type)
+    # AS/400 EBCDIC Collation (letters before digits)
+    stmt = stmt.order_by(
+        SetupSalesTarget.company,
+        case((SetupSalesTarget.product_type.op("~")("^[0-9]"), 2), else_=1),
+        SetupSalesTarget.product_type.asc(),
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
-    return total, list(db.scalars(stmt).all())
+    items = list(db.scalars(stmt).all())
+
+    # Enrich product names from BIKPM1 if not set
+    if items:
+        p_types = [i.product_type.strip() for i in items if i.product_type]
+        if p_types:
+            pm1_rows = db.execute(
+                text('SELECT TRIM("ITNPM1"), "TN1PM1" FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") IN :nos'),
+                {"nos": tuple(p_types)},
+            ).fetchall()
+            pm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in pm1_rows}
+            for itm in items:
+                k = (itm.product_type or "").strip()
+                if k in pm1_map and not itm.description:
+                    itm.description = pm1_map[k]
+
+    return total, items
 
 
 def get_sales_target(db: Session, company: str, branch: str, year: int, product_type: str) -> SetupSalesTarget | None:
@@ -107,7 +127,6 @@ def get_all_customer_sales_targets(
         stmt = stmt.where(SetupCustomerSalesTarget.company == company)
     if branch:
         stmt = stmt.where(SetupCustomerSalesTarget.branch == branch)
-    # Year filter skipped since BIKBG2 has no year column (virtual 2568)
     if search:
         stmt = stmt.where(
             or_(
@@ -116,9 +135,32 @@ def get_all_customer_sales_targets(
             )
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(SetupCustomerSalesTarget.company, SetupCustomerSalesTarget.product_type, SetupCustomerSalesTarget.customer_no)
+    # AS/400 EBCDIC Collation
+    stmt = stmt.order_by(
+        SetupCustomerSalesTarget.company,
+        case((SetupCustomerSalesTarget.product_type.op("~")("^[0-9]"), 2), else_=1),
+        SetupCustomerSalesTarget.product_type.asc(),
+        case((SetupCustomerSalesTarget.customer_no.op("~")("^[0-9]"), 2), else_=1),
+        SetupCustomerSalesTarget.customer_no.asc(),
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
-    return total, list(db.scalars(stmt).all())
+    items = list(db.scalars(stmt).all())
+
+    # Enrich customer names from BIKCM1 if not set
+    if items:
+        c_nos = [i.customer_no.strip() for i in items if i.customer_no]
+        if c_nos:
+            cm1_rows = db.execute(
+                text('SELECT TRIM("CNOCM1"), "TNMCM1" FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") IN :nos'),
+                {"nos": tuple(c_nos)},
+            ).fetchall()
+            cm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in cm1_rows}
+            for itm in items:
+                k = (itm.customer_no or "").strip()
+                if k in cm1_map and not itm.description:
+                    itm.description = cm1_map[k]
+
+    return total, items
 
 
 def get_customer_sales_target(db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str) -> SetupCustomerSalesTarget | None:
@@ -158,7 +200,7 @@ def delete_customer_sales_target(db: Session, company: str, branch: str, year: i
 
 
 
-# ── SSM170: Opening Inventory ─────────────────────────────────────────────────
+# ── SSM170: Opening Inventory / Stock On-Hand (AS/400 BIKIM1) ─────────────────
 
 def get_all_opening_inventory(
     db: Session,
@@ -173,33 +215,73 @@ def get_all_opening_inventory(
     stmt = select(SetupOpeningInventory)
     if company:
         stmt = stmt.where(SetupOpeningInventory.company == company)
-    if branch:
-        stmt = stmt.where(SetupOpeningInventory.branch == branch)
-    if year:
-        stmt = stmt.where(SetupOpeningInventory.year == year)
     if whs_code:
         stmt = stmt.where(SetupOpeningInventory.whs_code == whs_code)
     if search:
         stmt = stmt.where(
             or_(
                 SetupOpeningInventory.item_no.ilike(f"%{search}%"),
-                SetupOpeningInventory.item_name.ilike(f"%{search}%"),
+                SetupOpeningInventory.whs_code.ilike(f"%{search}%"),
+                SetupOpeningInventory.frame_no.ilike(f"%{search}%"),
             )
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(SetupOpeningInventory.item_no)
+    # AS/400 EBCDIC Collation
+    stmt = stmt.order_by(
+        case((SetupOpeningInventory.item_no.op("~")("^[0-9]"), 2), else_=1),
+        SetupOpeningInventory.item_no.asc(),
+        SetupOpeningInventory.whs_code.asc(),
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
-    return total, list(db.scalars(stmt).all())
+    items = list(db.scalars(stmt).all())
+
+    # Enrich item names and units from BIKPM1
+    if items:
+        item_nos = [i.item_no.strip() for i in items if i.item_no]
+        if item_nos:
+            pm1_rows = db.execute(
+                text('SELECT TRIM("ITNPM1"), "TN1PM1", "UT1PM1", "UT2PM1" FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") IN :nos'),
+                {"nos": tuple(item_nos)},
+            ).fetchall()
+            pm1_map = {r[0]: (r[1].strip() if r[1] else "", r[2].strip() if r[2] else "", r[3].strip() if r[3] else "") for r in pm1_rows}
+            for itm in items:
+                k = (itm.item_no or "").strip()
+                if k in pm1_map:
+                    itm.item_name = pm1_map[k][0]
+                    itm.unit = pm1_map[k][1]
+                    itm.unit2 = pm1_map[k][2]
+
+    return total, items
 
 
 def get_opening_inventory(
     db: Session, company: str, branch: str, year: int, whs_code: str, item_no: str
 ) -> SetupOpeningInventory | None:
-    return db.get(SetupOpeningInventory, (company, branch, year, whs_code, item_no))
+    return db.scalars(
+        select(SetupOpeningInventory)
+        .where(
+            SetupOpeningInventory.company == company,
+            SetupOpeningInventory.whs_code == whs_code,
+            SetupOpeningInventory.item_no == item_no,
+        )
+    ).first()
 
 
 def create_opening_inventory(db: Session, data: SetupOpeningInventoryCreate, user: str = "SYSTEM") -> SetupOpeningInventory:
-    obj = SetupOpeningInventory(**data.model_dump(), created_by=user)
+    qty1_val = data.qty1 if (data.qty1 and data.qty1 > 0) else data.qty
+    cost1_val = data.cost1 if (data.cost1 and data.cost1 > 0) else (data.total_amt or (data.unit_cost * qty1_val))
+    obj = SetupOpeningInventory(
+        company=data.company,
+        whs_code=data.whs_code,
+        item_no=data.item_no,
+        color_code=data.color_code or "",
+        frame_no=data.frame_no or "",
+        status=data.status or "A",
+        qty1=qty1_val,
+        qty2=data.qty2 or 0,
+        cost1=cost1_val,
+        cost2=data.cost2 or 0,
+    )
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -210,12 +292,26 @@ def update_opening_inventory(
     db: Session, company: str, branch: str, year: int, whs_code: str, item_no: str,
     data: SetupOpeningInventoryUpdate, user: str = "SYSTEM"
 ) -> SetupOpeningInventory | None:
-    obj = db.get(SetupOpeningInventory, (company, branch, year, whs_code, item_no))
+    obj = get_opening_inventory(db, company, branch, year, whs_code, item_no)
     if not obj:
         return None
-    for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
-    obj.modified_by = user
+    d = data.model_dump(exclude_unset=True)
+    if "status" in d and d["status"]:
+        obj.status = d["status"]
+    if "qty1" in d and d["qty1"] is not None:
+        obj.qty1 = d["qty1"]
+    elif "qty" in d and d["qty"] is not None:
+        obj.qty1 = d["qty"]
+    if "qty2" in d and d["qty2"] is not None:
+        obj.qty2 = d["qty2"]
+    if "cost1" in d and d["cost1"] is not None:
+        obj.cost1 = d["cost1"]
+    elif "total_amt" in d and d["total_amt"] is not None:
+        obj.cost1 = d["total_amt"]
+    elif "unit_cost" in d and d["unit_cost"] is not None:
+        obj.cost1 = float(d["unit_cost"]) * float(obj.qty1 or 1)
+    if "cost2" in d and d["cost2"] is not None:
+        obj.cost2 = d["cost2"]
     db.commit()
     db.refresh(obj)
     return obj
@@ -224,7 +320,7 @@ def update_opening_inventory(
 def delete_opening_inventory(
     db: Session, company: str, branch: str, year: int, whs_code: str, item_no: str
 ) -> bool:
-    obj = db.get(SetupOpeningInventory, (company, branch, year, whs_code, item_no))
+    obj = get_opening_inventory(db, company, branch, year, whs_code, item_no)
     if not obj:
         return False
     db.delete(obj)
@@ -236,54 +332,52 @@ def delete_opening_inventory(
 
 def get_all_frame_numbers(
     db: Session,
-    company: str | None = None,   # synthetic; no column in BIKSTY
-    branch: str | None = None,    # synthetic; no column in BIKSTY
-    allocated: str | None = None, # synthetic; always 'N'
-    sold: str | None = None,      # synthetic; always 'N'
+    company: str | None = None,
+    branch: str | None = None,
+    allocated: str | None = None,
+    sold: str | None = None,
     search: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> tuple[int, list[SetupFrameNumber]]:
     stmt = select(SetupFrameNumber)
-    # company/branch/allocated/sold are synthetic properties — skip filter
     if search:
         stmt = stmt.where(
             or_(
                 SetupFrameNumber.frame_no.ilike(f"%{search}%"),
+                SetupFrameNumber.engine_no.ilike(f"%{search}%"),
                 SetupFrameNumber.model_name.ilike(f"%{search}%"),
                 SetupFrameNumber.model_name_th.ilike(f"%{search}%"),
                 SetupFrameNumber.cust_no.ilike(f"%{search}%"),
                 SetupFrameNumber.cust_name.ilike(f"%{search}%"),
                 SetupFrameNumber.cust_name_th.ilike(f"%{search}%"),
-                SetupFrameNumber.reg_plate.ilike(f"%{search}%"),
             )
         )
-    if db.scalar(select(func.count()).select_from(SetupFrameNumber)) is not None:
-        total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    else:
-        total = 0
-    stmt = stmt.order_by(SetupFrameNumber.frame_no)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    # AS/400 EBCDIC Collation
+    stmt = stmt.order_by(
+        case((SetupFrameNumber.frame_no.op("~")("^[0-9]"), 2), else_=1),
+        SetupFrameNumber.frame_no.asc(),
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     return total, list(db.scalars(stmt).all())
 
 
 def get_frame_number(db: Session, company: str, branch: str, frame_no: str) -> SetupFrameNumber | None:
-    # BIKSTY PK = frame_no only (SERSTY)
     return db.get(SetupFrameNumber, frame_no)
 
 
 def create_frame_number(db: Session, data: SetupFrameNumberCreate, user: str = "SYSTEM") -> SetupFrameNumber:
-    # Only map actual BIKSTY columns; skip synthetic fields
     obj = SetupFrameNumber(
         frame_no=data.frame_no,
-        status=data.status,
+        status=data.status or "A",
+        engine_no=data.engine_no or data.reg_plate,
         model_name=data.model_name,
         model_name_th=data.model_name_th,
         cust_name=data.cust_name,
         cust_name_th=data.cust_name_th,
         cust_no=data.cust_no,
         acc_code=data.acc_code,
-        reg_plate=data.reg_plate,
     )
     db.add(obj)
     db.commit()
@@ -295,21 +389,35 @@ def update_frame_number(
     db: Session, company: str, branch: str, frame_no: str,
     data: SetupFrameNumberUpdate, user: str = "SYSTEM"
 ) -> SetupFrameNumber | None:
-    obj = db.get(SetupFrameNumber, frame_no)  # PK = frame_no only
+    obj = db.get(SetupFrameNumber, frame_no)
     if not obj:
         return None
-    for key, value in data.model_dump(exclude_unset=True).items():
-        if hasattr(SetupFrameNumber, key) and not isinstance(
-            getattr(SetupFrameNumber, key, None), property
-        ):
-            setattr(obj, key, value)
+    d = data.model_dump(exclude_unset=True)
+    if "engine_no" in d:
+        obj.engine_no = d["engine_no"]
+    elif "reg_plate" in d and d["reg_plate"]:
+        obj.engine_no = d["reg_plate"]
+    if "status" in d and d["status"]:
+        obj.status = d["status"]
+    if "model_name" in d:
+        obj.model_name = d["model_name"]
+    if "model_name_th" in d:
+        obj.model_name_th = d["model_name_th"]
+    if "cust_name" in d:
+        obj.cust_name = d["cust_name"]
+    if "cust_name_th" in d:
+        obj.cust_name_th = d["cust_name_th"]
+    if "cust_no" in d:
+        obj.cust_no = d["cust_no"]
+    if "acc_code" in d:
+        obj.acc_code = d["acc_code"]
     db.commit()
     db.refresh(obj)
     return obj
 
 
 def delete_frame_number(db: Session, company: str, branch: str, frame_no: str) -> bool:
-    obj = db.get(SetupFrameNumber, frame_no)  # PK = frame_no only
+    obj = db.get(SetupFrameNumber, frame_no)
     if not obj:
         return False
     db.delete(obj)
@@ -317,7 +425,7 @@ def delete_frame_number(db: Session, company: str, branch: str, frame_no: str) -
     return True
 
 
-# ── SSM200: AR Outstanding ────────────────────────────────────────────────────
+# ── SSM200: AR Outstanding (AS/400 BIKAM1) ────────────────────────────────────
 
 def get_all_ar_outstanding(
     db: Session,
@@ -335,15 +443,37 @@ def get_all_ar_outstanding(
     if search:
         stmt = stmt.where(
             or_(
-                # cust_name is a property; filter on actual columns only
                 SetupArOutstanding.cust_no.ilike(f"%{search}%"),
                 SetupArOutstanding.doc_no.ilike(f"%{search}%"),
+                SetupArOutstanding.dep_code.ilike(f"%{search}%"),
             )
         )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(SetupArOutstanding.cust_no, SetupArOutstanding.doc_no)
+    # AS/400 EBCDIC Collation
+    stmt = stmt.order_by(
+        case((SetupArOutstanding.cust_no.op("~")("^[0-9]"), 2), else_=1),
+        SetupArOutstanding.cust_no.asc(),
+        case((SetupArOutstanding.doc_no.op("~")("^[0-9]"), 2), else_=1),
+        SetupArOutstanding.doc_no.asc(),
+    )
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
-    return total, list(db.scalars(stmt).all())
+    items = list(db.scalars(stmt).all())
+
+    # Enrich customer name from BIKCM1
+    if items:
+        cust_nos = [i.cust_no.strip() for i in items if i.cust_no]
+        if cust_nos:
+            cm1_rows = db.execute(
+                text('SELECT TRIM("CNOCM1"), "TNMCM1" FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") IN :nos'),
+                {"nos": tuple(cust_nos)},
+            ).fetchall()
+            cm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in cm1_rows}
+            for itm in items:
+                k = (itm.cust_no or "").strip()
+                if k in cm1_map:
+                    itm.cust_name = cm1_map[k]
+
+    return total, items
 
 
 def get_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc_no: str) -> SetupArOutstanding | None:
@@ -353,13 +483,33 @@ def get_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc
             SetupArOutstanding.company == company,
             SetupArOutstanding.branch == branch,
             SetupArOutstanding.cust_no == cust_no,
-            SetupArOutstanding.doc_no == doc_no
+            SetupArOutstanding.doc_no == doc_no,
         )
     ).first()
 
 
 def create_ar_outstanding(db: Session, data: SetupArOutstandingCreate, user: str = "SYSTEM") -> SetupArOutstanding:
-    obj = SetupArOutstanding(**data.model_dump(), created_by=user)
+    obj = SetupArOutstanding(
+        company=data.company,
+        branch=data.branch,
+        year_as400=26,
+        cust_no=data.cust_no,
+        doc_type=data.doc_type or "125",
+        doc_no=data.doc_no,
+        seq=0,
+        status=data.status or "A",
+        orig_amt=data.orig_amt or 0,
+        balance=data.balance or 0,
+        currency=data.currency or "THB",
+        exchange_rate=data.exchange_rate or 1.0,
+        cust_type=data.cust_type or "1",
+        dep_code=data.dep_code,
+        ship_no=data.ship_no,
+        sales_order=data.sales_order or 0,
+        serial_no=data.serial_no,
+        doc_date_n=int(data.doc_date.strftime("%d%m%y")) if data.doc_date else None,
+        due_date_n=int(data.due_date.strftime("%d%m%y")) if data.due_date else None,
+    )
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -373,9 +523,14 @@ def update_ar_outstanding(
     obj = get_ar_outstanding(db, company, branch, cust_no, doc_no)
     if not obj:
         return None
-    for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
-    obj.modified_by = user
+    d = data.model_dump(exclude_unset=True)
+    for key, value in d.items():
+        if hasattr(obj, key):
+            setattr(obj, key, value)
+    if "doc_date" in d and d["doc_date"]:
+        obj.doc_date_n = int(d["doc_date"].strftime("%d%m%y"))
+    if "due_date" in d and d["due_date"]:
+        obj.due_date_n = int(d["due_date"].strftime("%d%m%y"))
     db.commit()
     db.refresh(obj)
     return obj
