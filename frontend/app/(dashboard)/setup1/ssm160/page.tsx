@@ -279,6 +279,15 @@ export default function SSM160Page() {
           openEdit()
         }
       }
+      // F3 = Exit
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (dialogOpen) {
+          setDialogOpen(false)
+        } else {
+          router.push("/setup1")
+        }
+      }
       // F12 = Back or Cancel
       if (e.key === "F12") {
         e.preventDefault()
@@ -299,19 +308,22 @@ export default function SSM160Page() {
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden space-y-2 pb-1">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 shrink-0">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3 w-3" /> หน้าหลัก
-        </Link>
-        <span className="text-muted-foreground/30">/</span>
-        <Link href="/setup1" className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">ระบบควบคุมค่าระบบ (Setup1)</Link>
-        <span className="text-muted-foreground/30">/</span>
-        <span className="text-[11px] font-medium text-foreground">เป้าหมายขาย (SSM160)</span>
+    <div className="flex flex-col h-[calc(100vh-theme(spacing.16))] bg-background overflow-hidden space-y-2 pb-1">
+      {/* Header Panel */}
+      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/20 shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-bold text-foreground tracking-wide">SSM160</span>
+          <div className="h-4 w-px bg-border" />
+          <span className="text-xs font-semibold text-foreground">
+            {activeTab === "product" ? "กำหนดเป้าหมายขายสินค้า (BIKBG1)" : "กำหนดเป้าหมายยอดขายรายลูกค้า (BIKBG2)"}
+          </span>
+          <span className="text-[10px] text-muted-foreground hidden sm:inline">
+            (Maintain Sales Target Master)
+          </span>
+        </div>
       </div>
 
-      <div className="flex gap-2 shrink-0">
+      <div className="flex gap-2 px-3 py-1.5 bg-muted/10 border-b shrink-0">
         <button
           onClick={() => handleTabChange("product")}
           className={cn(
@@ -483,7 +495,7 @@ export default function SSM160Page() {
           </div>
 
           {/* Bottom Action Footer & Pagination */}
-          <div className="flex items-center justify-between pt-2 border-t">
+          <div className="flex items-center justify-between pt-2 border-t shrink-0">
             {/* AS400 Standard Footer Keys */}
             <div className="flex items-center gap-1.5">
               <Button
@@ -511,30 +523,33 @@ export default function SSM160Page() {
               >
                 ลบเป้าหมาย
               </Button>
+            </div>
+
+            {/* Right: Pagination + ออก (F3) pinned to far right */}
+            <div className="flex items-center gap-3">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground mr-2">
+                    แสดง {Math.min((page - 1) * PAGE_SIZE + 1, total)}–{Math.min(page * PAGE_SIZE, total)} จาก {total}
+                  </span>
+                  <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="text-xs px-2 font-medium">{page} / {totalPages}</span>
+                  <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs"
+                className="h-7 text-xs font-medium text-slate-700 dark:text-slate-200"
                 onClick={() => router.push("/setup1")}
               >
                 ออก (F3)
               </Button>
             </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] text-muted-foreground mr-2">
-                  แสดง {Math.min((page - 1) * PAGE_SIZE + 1, total)}–{Math.min(page * PAGE_SIZE, total)} จาก {total}
-                </span>
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <span className="text-xs px-2 font-medium">{page} / {totalPages}</span>
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>

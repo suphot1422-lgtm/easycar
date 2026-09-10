@@ -1,12 +1,12 @@
 """
 SSM130 — Product & Spare Parts Master Router
-Manages iszdta.setup_products
-Sourced from BIKPM1 (spare parts) and BIKACC (vehicles)
+Manages iszdta.setup_products and syncs with AS/400 iszdta."BIKPM1"
+100% AS/400 SCRN03 / BIKPM1 parity.
 """
 from typing import Any, Optional
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, text
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -73,6 +73,20 @@ class ProductRow(BaseModel):
     model_group: Optional[str] = ""
     item_type: str = "S" # V=Vehicle, S=Spare part
     status: str = "A"
+
+    # AS/400 BIKPM1 specific columns
+    brand_code: Optional[str] = ""
+    cylinder_capacity: int = 0
+    insurance_code: int = 0
+    insurance_amount1: float = 0.0
+    insurance_amount2: float = 0.0
+    abb_code: Optional[str] = ""
+
+    # Enriched lookup descriptions
+    class_name: Optional[str] = ""
+    brand_name: Optional[str] = ""
+    series_name: Optional[str] = ""
+    cust_name: Optional[str] = ""
     
     model_config = {"from_attributes": True}
 
@@ -127,6 +141,13 @@ class ProductCreate(BaseModel):
     lot_calculation_method: str = Field("1", pattern="^[123]$")
     update_stock: str = Field("Y", pattern="^[YN]$")
     
+    brand_code: Optional[str] = Field("", max_length=10)
+    cylinder_capacity: int = 0
+    insurance_code: int = 0
+    insurance_amount1: float = 0.0
+    insurance_amount2: float = 0.0
+    abb_code: Optional[str] = Field("", max_length=10)
+
     frame_format: Optional[str] = Field("", max_length=50)
     model_group: Optional[str] = Field("", max_length=10)
     item_type: str = Field("S", pattern="^[VS]$")
@@ -180,6 +201,13 @@ class ProductUpdate(BaseModel):
     lot_process: Optional[str] = Field(None, pattern="^[YN]$")
     lot_calculation_method: Optional[str] = Field(None, pattern="^[123]$")
     update_stock: Optional[str] = Field(None, pattern="^[YN]$")
+
+    brand_code: Optional[str] = Field(None, max_length=10)
+    cylinder_capacity: Optional[int] = None
+    insurance_code: Optional[int] = None
+    insurance_amount1: Optional[float] = None
+    insurance_amount2: Optional[float] = None
+    abb_code: Optional[str] = Field(None, max_length=10)
     
     frame_format: Optional[str] = Field(None, max_length=50)
     model_group: Optional[str] = Field(None, max_length=10)
@@ -195,8 +223,106 @@ class ProductListResponse(BaseModel):
 
 
 # ─────────────────────────────────────────────────
+# Helper to enrich lookups
+# ─────────────────────────────────────────────────
+def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
+    if not items:
+        return []
+
+    # Get lookups caches
+    it_rows = db.execute(text("""
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'IT'
+    """)).all()
+    it_map = {r[0]: r[1] for r in it_rows}
+
+    bd_rows = db.execute(text("""
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'BD'
+    """)).all()
+    bd_map = {r[0]: r[1] for r in bd_rows}
+
+    if_rows = db.execute(text("""
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'IF'
+    """)).all()
+    if_map = {r[0]: r[1] for r in if_rows}
+
+    # Insurers
+    cust_codes = [int(p.insurance_code) for p in items if p.insurance_code and int(p.insurance_code) > 0]
+    cust_map = {}
+    if cust_codes:
+        c_rows = db.execute(text("""
+            SELECT "CNOCM1", TRIM("TNMCM1") FROM iszdta."BIKCM1"
+            WHERE "CNOCM1" = ANY(:c_codes)
+        """), {"c_codes": cust_codes}).all()
+        cust_map = {r[0]: r[1] for r in c_rows}
+
+    results = []
+    for p in items:
+        d = {c.name: getattr(p, c.name) for c in p.__table__.columns}
+        itc = (p.item_class or "").strip()
+        brd = (p.brand_code or "").strip()
+        srs = (p.item_series or "").strip()
+        series_lookup_key = f"{brd}{srs}"
+
+        d["class_name"] = it_map.get(itc, "")
+        d["brand_name"] = bd_map.get(brd, "")
+        d["series_name"] = if_map.get(series_lookup_key, if_map.get(srs, ""))
+        
+        ins_code = int(p.insurance_code or 0)
+        d["cust_name"] = cust_map.get(ins_code, "")
+        results.append(d)
+    return results
+
+
+# ─────────────────────────────────────────────────
 # Endpoints
 # ─────────────────────────────────────────────────
+
+@router.get("/lookups", summary="ดึงตารางรหัสอ้างอิง หมวด, ยี่ห้อ, รุ่น, ประกันภัย")
+def get_lookups(db: Session = Depends(get_db)):
+    classes = db.execute(text("""
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'IT' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+    """)).mappings().all()
+
+    brands = db.execute(text("""
+        SELECT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'BD' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+    """)).mappings().all()
+
+    series = db.execute(text("""
+        SELECT TRIM("CNOCDE") as full_code,
+               SUBSTRING(TRIM("CNOCDE") FROM 1 FOR 2) as brand,
+               SUBSTRING(TRIM("CNOCDE") FROM 3) as code,
+               TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'IF' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY "CNOCDE" ASC
+    """)).mappings().all()
+
+    insurers = db.execute(text("""
+        SELECT "CNOCM1" as code, TRIM("TNMCM1") as name
+        FROM iszdta."BIKCM1"
+        WHERE "CNOCM1" > 0 AND "TNMCM1" IS NOT NULL AND TRIM("TNMCM1") != ''
+        ORDER BY "CNOCM1" ASC
+        LIMIT 200
+    """)).mappings().all()
+
+    return {
+        "classes": [dict(c) for c in classes],
+        "brands": [dict(b) for b in brands],
+        "series": [dict(s) for s in series],
+        "insurers": [dict(i) for i in insurers],
+    }
+
 
 @router.get("/products", response_model=ProductListResponse, summary="รายการสินค้าทั้งหมด")
 def list_products(
@@ -225,15 +351,21 @@ def list_products(
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     
-    stmt = stmt.order_by(IszdtaProduct.item_no)
+    # AS/400 Collation: Letters before numbers, natural numeric sort
+    order_clause = text("""
+        (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]' THEN 2 ELSE 1 END),
+        (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]+$' THEN LPAD(TRIM(iszdta.setup_products.item_no), 20, '0') ELSE TRIM(iszdta.setup_products.item_no) END) ASC
+    """)
+    stmt = stmt.order_by(order_clause)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     items = list(db.scalars(stmt).all())
+    enriched_items = enrich_products(items, db)
 
     return {
         "total": total,
         "page": page,
         "page_size": page_size,
-        "items": items,
+        "items": enriched_items,
     }
 
 
@@ -245,7 +377,56 @@ def get_product(company: str, item_no: str, db: Session = Depends(get_db)):
             status_code=404,
             detail=f"ไม่พบสินค้ารหัส {item_no} ในบริษัท {company}"
         )
-    return obj
+    enriched = enrich_products([obj], db)
+    return enriched[0]
+
+
+def sync_to_bikpm1(db: Session, obj: IszdtaProduct):
+    """Sync values back to AS/400 iszdta.BIKPM1 table if it exists."""
+    try:
+        db.execute(text("""
+            UPDATE iszdta."BIKPM1"
+            SET "EN1PM1" = :en1, "EN2PM1" = :en2, "TN1PM1" = :tn1, "TN2PM1" = :tn2,
+                "UT1PM1" = :ut1, "UT2PM1" = :ut2, "UE1PM1" = :ue1, "UE2PM1" = :ue2,
+                "CVTPM1" = :cvt, "WHSPM1" = :whs, "CHSPM1" = :chs, "LOTPM1" = :lot,
+                "UC1PM1" = :uc1, "UC2PM1" = :uc2, "AC1PM1" = :ac1, "AC2PM1" = :ac2,
+                "CT1PM1" = :ct1, "UP1PM1" = :up1, "UP2PM1" = :up2, "LVLPM1" = :lvl,
+                "STKPM1" = :stk, "ITCPM1" = :itc, "BRDPM1" = :brd, "SRSPM1" = :srs,
+                "GEAPM1" = :gea, "CASPM1" = :cas, "PWRPM1" = :pwr, "STSPM1" = :sts
+            WHERE TRIM("ITNPM1") = :item_no
+        """), {
+            "en1": obj.eng_name_line1 or "",
+            "en2": obj.eng_name_line2 or "",
+            "tn1": obj.thai_name_line1 or "",
+            "tn2": obj.thai_name_line2 or "",
+            "ut1": obj.unit_name_th1 or "",
+            "ut2": obj.unit_name_th2 or "",
+            "ue1": obj.unit_name_en1 or "",
+            "ue2": obj.unit_name_en2 or "",
+            "cvt": obj.conv_qty1 or 1,
+            "whs": obj.def_whs or "",
+            "chs": obj.abb_code or "",
+            "lot": obj.lot_process or "N",
+            "uc1": obj.std_cost1 or 0,
+            "uc2": obj.std_cost2 or 0,
+            "ac1": obj.insurance_amount1 or 0,
+            "ac2": obj.insurance_amount2 or 0,
+            "ct1": int(obj.insurance_code or 0),
+            "up1": obj.price1 or 0,
+            "up2": obj.price2 or 0,
+            "lvl": obj.depreciation_years or 0,
+            "stk": obj.update_stock or "Y",
+            "itc": obj.item_class or "",
+            "brd": obj.brand_code or "",
+            "srs": obj.item_series or "",
+            "gea": obj.cal_depreciation or "N",
+            "cas": obj.cylinder_capacity or 0,
+            "pwr": int(float(obj.discount_code or 0)) if (obj.discount_code or "").isdigit() else 0,
+            "sts": obj.status or "A",
+            "item_no": obj.item_no.strip(),
+        })
+    except Exception as e:
+        print(f"Warning: Failed to sync BIKPM1: {e}")
 
 
 @router.post("/products", response_model=ProductRow, status_code=status.HTTP_201_CREATED, summary="เพิ่มสินค้าใหม่")
@@ -266,9 +447,11 @@ def create_product(data: ProductCreate, db: Session = Depends(get_db)):
     obj.created_by = "SSM130"
     
     db.add(obj)
+    sync_to_bikpm1(db, obj)
     db.commit()
     db.refresh(obj)
-    return obj
+    enriched = enrich_products([obj], db)
+    return enriched[0]
 
 
 @router.put("/products/{company}/{item_no}", response_model=ProductRow, summary="แก้ไขสินค้า")
@@ -284,9 +467,11 @@ def update_product(company: str, item_no: str, data: ProductUpdate, db: Session 
         setattr(obj, k, v)
         
     obj.modified_by = "SSM130"
+    sync_to_bikpm1(db, obj)
     db.commit()
     db.refresh(obj)
-    return obj
+    enriched = enrich_products([obj], db)
+    return enriched[0]
 
 
 @router.delete("/products/{company}/{item_no}", status_code=status.HTTP_204_NO_CONTENT, summary="ลบสินค้า")

@@ -154,15 +154,19 @@ export default function SSM170Page() {
   const grandTotal = items.reduce((s, i) => s + i.total_amt, 0)
 
   return (
-    <div className="flex flex-col h-full bg-background overflow-hidden space-y-2 pb-1">
-      <div className="flex items-center gap-2 shrink-0">
-        <Link href="/dashboard" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-3.5 w-3.5" /> หน้าหลัก
-        </Link>
-        <span className="text-muted-foreground/40">/</span>
-        <Link href="/setup1" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Setup1</Link>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="text-xs font-medium">กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง</span>
+    <div className="flex flex-col h-[calc(100vh-theme(spacing.16))] bg-background overflow-hidden space-y-2 pb-1">
+      {/* Header Panel */}
+      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/20 shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-bold text-foreground tracking-wide">SSM170</span>
+          <div className="h-4 w-px bg-border" />
+          <span className="text-xs font-semibold text-foreground">
+            กำหนดมูลค่าเริ่มต้นของสินค้าคงคลัง
+          </span>
+          <span className="text-[10px] text-muted-foreground hidden sm:inline">
+            (Maintain Opening Inventory Values)
+          </span>
+        </div>
       </div>
 
       <Card className="border-none shadow-sm flex-1 flex flex-col overflow-hidden">
@@ -270,19 +274,27 @@ export default function SSM170Page() {
               <Button size="sm" variant="outline" className="h-7 text-[10px] font-semibold text-rose-600 border-rose-200" onClick={() => { if (selected) setDeleteTarget(selected) }} disabled={!selected}>
                 ลบข้อมูล
               </Button>
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+            </div>
+
+            {/* Right: Pagination + ออก (F3) pinned to far right */}
+            <div className="flex items-center gap-3">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground mr-1">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total}</span>
+                  <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                  <span className="text-xs px-1.5 font-medium">{page}/{totalPages}</span>
+                  <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs font-medium text-slate-700 dark:text-slate-200"
+                onClick={() => router.push("/setup1")}
+              >
                 ออก (F3)
               </Button>
             </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] text-muted-foreground mr-1">แสดง {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} จาก {total}</span>
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                <span className="text-xs px-1.5 font-medium">{page}/{totalPages}</span>
-                <Button variant="outline" size="icon" className="h-7 w-7" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>

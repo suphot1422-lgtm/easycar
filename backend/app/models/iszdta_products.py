@@ -83,6 +83,14 @@ class IszdtaProduct(Base):
     lot_calculation_method: Mapped[str] = mapped_column(String(1), default="1")
     update_stock: Mapped[str] = mapped_column(String(1), default="Y")
 
+    # AS/400 BIKPM1 specific fields
+    brand_code: Mapped[str | None] = mapped_column(String(10), default="")
+    cylinder_capacity: Mapped[int] = mapped_column(Integer, default=0)
+    insurance_code: Mapped[int] = mapped_column(Integer, default=0)
+    insurance_amount1: Mapped[float] = mapped_column(Float, default=0.0)
+    insurance_amount2: Mapped[float] = mapped_column(Float, default=0.0)
+    abb_code: Mapped[str | None] = mapped_column(String(10), default="")
+
     # Extra columns for AS/400 mapping
     frame_format: Mapped[str | None] = mapped_column(String(50), comment="Frame format for vehicles")
     model_group: Mapped[str | None] = mapped_column(String(10), comment="Model group for spare parts")
