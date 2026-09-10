@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
-  ArrowLeft, Building2, Users, Layers, Landmark, Receipt, FileText
+  Building2, Users, Layers, Landmark, Receipt, FileText
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -337,7 +337,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
-        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Building2 className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
@@ -776,8 +776,8 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
               ) : (
                 <>
                   {/* ตารางแผนกที่มีอยู่ */}
-                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm flex flex-col">
+                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         ตารางแผนกและเครดิตเทอม (BIKYM3)
                       </span>
@@ -786,18 +786,19 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                       </span>
                     </div>
 
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
-                          <TableHead className="w-24">รหัสแผนก</TableHead>
-                          <TableHead>ชื่อแผนก</TableHead>
-                          <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
-                          <TableHead className="text-right">วงเงินเครดิต (บาท)</TableHead>
-                          <TableHead className="text-center w-24">สถานะ</TableHead>
-                          <TableHead className="text-center w-24">การดำเนินการ</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                    <div className="max-h-[190px] overflow-y-auto">
+                      <Table>
+                        <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-sm">
+                          <TableRow className="bg-slate-100 dark:bg-slate-800 text-xs">
+                            <TableHead className="w-24 font-bold">รหัสแผนก</TableHead>
+                            <TableHead className="font-bold">ชื่อแผนก</TableHead>
+                            <TableHead className="text-right font-bold">เครดิตเทอม (วัน)</TableHead>
+                            <TableHead className="text-right font-bold">วงเงินเครดิต (บาท)</TableHead>
+                            <TableHead className="text-center w-24 font-bold">สถานะ</TableHead>
+                            <TableHead className="text-center w-24 font-bold">การดำเนินการ</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                         {loadingDepts ? (
                           <TableRow>
                             <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-500">
@@ -868,10 +869,11 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                         )}
                       </TableBody>
                     </Table>
+                    </div>
                   </div>
 
                   {/* ฟอร์มเพิ่ม/แก้ไขแผนก */}
-                  <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <div className="bg-white dark:bg-slate-950 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         {editingDeptAcc ? `แก้ไขข้อมูลแผนก: ${editingDeptAcc}` : "เพิ่มแผนกใหม่ให้กับเจ้าหนี้"}
@@ -991,7 +993,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
           )}
         </div>
 
-        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก (F12)
           </Button>
@@ -1276,7 +1278,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
-        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+        <DialogHeader className="p-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
@@ -1823,8 +1825,8 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                 </div>
               ) : (
                 <>
-                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm flex flex-col">
+                    <div className="px-3 py-2 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         ตารางแผนกและเครดิตเทอมลูกค้า (BIKAM3)
                       </span>
@@ -1833,17 +1835,18 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                       </span>
                     </div>
 
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-slate-50 dark:bg-slate-900/50 text-xs">
-                          <TableHead className="w-24">รหัสแผนก</TableHead>
-                          <TableHead>ชื่อแผนก</TableHead>
-                          <TableHead className="text-right">เครดิตเทอม (วัน)</TableHead>
-                          <TableHead className="text-right">วงเงินเครดิต (OD)</TableHead>
-                          <TableHead className="text-center w-24">สถานะ</TableHead>
-                          <TableHead className="text-center w-24">การดำเนินการ</TableHead>
-                        </TableRow>
-                      </TableHeader>
+                    <div className="max-h-[190px] overflow-y-auto">
+                      <Table>
+                        <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-sm">
+                          <TableRow className="bg-slate-100 dark:bg-slate-800 text-xs">
+                            <TableHead className="w-24 font-bold">รหัสแผนก</TableHead>
+                            <TableHead className="font-bold">ชื่อแผนก</TableHead>
+                            <TableHead className="text-right font-bold">เครดิตเทอม (วัน)</TableHead>
+                            <TableHead className="text-right font-bold">วงเงินเครดิต (OD)</TableHead>
+                            <TableHead className="text-center w-24 font-bold">สถานะ</TableHead>
+                            <TableHead className="text-center w-24 font-bold">การดำเนินการ</TableHead>
+                          </TableRow>
+                        </TableHeader>
                       <TableBody>
                         {loadingDepts ? (
                           <TableRow>
@@ -1915,10 +1918,11 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
                         )}
                       </TableBody>
                     </Table>
+                    </div>
                   </div>
 
                   {/* ฟอร์มเพิ่ม/แก้ไขแผนก */}
-                  <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                  <div className="bg-white dark:bg-slate-950 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         {editingDeptAcc ? `แก้ไขข้อมูลแผนก: ${editingDeptAcc}` : "เพิ่มแผนกใหม่ให้กับลูกหนี้"}
@@ -2038,7 +2042,7 @@ function CustomerDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: 
           )}
         </div>
 
-        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <DialogFooter className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onOpenChange(false)}>
             ยกเลิก (F12)
           </Button>
@@ -2115,6 +2119,23 @@ function SSM120Content() {
     setSelectedCode(null)
     router.replace(`/setup1/ssm120?tab=${newTab}`)
   }
+
+  // F3 keyboard shortcut to exit program (AS/400 Standard)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (customerModalOpen || vendorModalOpen) {
+          setCustomerModalOpen(false)
+          setVendorModalOpen(false)
+        } else {
+          router.push("/setup1")
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [customerModalOpen, vendorModalOpen, router])
 
   // Fetch data
   const fetchData = useCallback(async () => {
@@ -2207,18 +2228,6 @@ function SSM120Content() {
       <header className="flex-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/setup1")}
-              className="h-8 px-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              กลับ
-            </Button>
-
-            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
-
             <div>
               <h1 className="text-base font-bold text-slate-800 dark:text-white">
                 {currentTab === "customer"
@@ -2534,37 +2543,49 @@ function SSM120Content() {
           BOTTOM PINNED PAGINATION & ACTION BAR (RULE 7)
       ───────────────────────────────────────────────── */}
       <footer className="flex-none bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between text-xs text-slate-500 shadow-sm">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
           <span>
             แสดงหน้า <strong>{page}</strong> จากทั้งหมด <strong>{totalPages}</strong> หน้า (ทั้งหมด {total} รายการ)
           </span>
+
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+              className="h-7 px-2.5 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 mr-1" />
+              ก่อนหน้า
+            </Button>
+
+            <span className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
+              {page} / {totalPages}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => setPage(page + 1)}
+              className="h-7 px-2.5 text-xs"
+            >
+              ถัดไป
+              <ChevronRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          </div>
         </div>
 
+        {/* F3=ออก วางตำแหน่งมุมล่างขวาสุดเสมอตามมาตรฐาน AS/400 (SSM110 Blueprint) */}
         <div className="flex items-center gap-2">
           <Button
-            size="sm"
             variant="outline"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            className="h-7 px-2.5 text-xs"
-          >
-            <ChevronLeft className="h-3.5 w-3.5 mr-1" />
-            ก่อนหน้า
-          </Button>
-
-          <span className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
-            {page} / {totalPages}
-          </span>
-
-          <Button
             size="sm"
-            variant="outline"
-            disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
-            className="h-7 px-2.5 text-xs"
+            className="h-7 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => router.push("/setup1")}
           >
-            ถัดไป
-            <ChevronRight className="h-3.5 w-3.5 ml-1" />
+            ออก (F3)
           </Button>
         </div>
       </footer>
