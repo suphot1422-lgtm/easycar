@@ -2194,26 +2194,6 @@ function SSM120Content() {
     }
   }
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`ยืนยันการลบรหัส ${code} หรือไม่?`)) return
-    try {
-      const url = currentTab === "customer"
-        ? `${API}/api/v1/ssm120/customers/${encodeURIComponent(code)}`
-        : `${API}/api/v1/ssm120/vendors/${encodeURIComponent(code)}`
-      const res = await fetch(url, { method: "DELETE" })
-      if (!res.ok) throw new Error("ลบข้อมูลไม่สำเร็จ")
-
-      if (currentTab === "customer" && customers.length === 1 && page > 1) {
-        setPage(page - 1)
-      } else if (currentTab === "vendor" && vendors.length === 1 && page > 1) {
-        setPage(page - 1)
-      } else {
-        fetchData()
-      }
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบ")
-    }
-  }
 
   const handleSaveSuccess = (savedCode: string) => {
     setSelectedCode(savedCode)
@@ -2356,19 +2336,18 @@ function SSM120Content() {
                   <TableHead className="w-24 font-bold">สาขา</TableHead>
                   <TableHead className="w-44 font-bold">ธนาคาร / เลขบัญชี</TableHead>
                   <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center font-bold">การดำเนินการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
                       กำลังโหลดข้อมูลเจ้าหนี้...
                     </TableCell>
                   </TableRow>
                 ) : vendors.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
                       ไม่พบข้อมูลเจ้าหนี้ตามเงื่อนไขที่กำหนด
                     </TableCell>
                   </TableRow>
@@ -2412,28 +2391,6 @@ function SSM120Content() {
                             {v.status === "A" ? "Active" : "Inactive"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
-                              onClick={() => handleEdit(v)}
-                              title="แก้ไขข้อมูล (ดับเบิลคลิกที่แถวได้)"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-red-600 hover:text-red-800 hover:bg-red-50"
-                              onClick={() => handleDelete(v.vendor_code)}
-                              title="ลบข้อมูล"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -2451,19 +2408,18 @@ function SSM120Content() {
                   <TableHead className="w-24 font-bold">สาขาที่</TableHead>
                   <TableHead className="w-36 font-bold">ประเภทลูกค้า</TableHead>
                   <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center font-bold">การดำเนินการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
                       กำลังโหลดข้อมูลลูกหนี้...
                     </TableCell>
                   </TableRow>
                 ) : customers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                    <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
                       ไม่พบข้อมูลลูกหนี้ตามเงื่อนไขที่กำหนด
                     </TableCell>
                   </TableRow>
@@ -2506,28 +2462,6 @@ function SSM120Content() {
                           >
                             {c.status === "A" ? "Active" : "Inactive"}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
-                              onClick={() => handleEdit(c)}
-                              title="แก้ไขข้อมูล (ดับเบิลคลิกที่แถวได้)"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-red-600 hover:text-red-800 hover:bg-red-50"
-                              onClick={() => handleDelete(c.cust_no)}
-                              title="ลบข้อมูล"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
                         </TableCell>
                       </TableRow>
                     )

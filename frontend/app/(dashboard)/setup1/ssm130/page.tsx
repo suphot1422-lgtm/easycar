@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil, Trash2,
-  Tag, Box, Info, Settings, ShieldAlert, DollarSign, Layers
+  Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil,
+  Tag, Box, Info, Settings, DollarSign, Layers
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -842,9 +842,6 @@ export default function SSM130Page() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<ProductRow | null>(null)
 
-  // ลบข้อมูลสินค้า
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [deleting, setDeleting] = useState(false)
 
   const loadProducts = useCallback(async () => {
     setLoading(true)
@@ -896,26 +893,6 @@ export default function SSM130Page() {
     setDialogOpen(true)
   }
 
-  const handleDelete = async () => {
-    if (!selectedRow) return
-    setDeleting(true)
-    try {
-      const resp = await fetch(
-        `${API}/api/v1/ssm130/products/${encodeURIComponent(selectedRow.company)}/${encodeURIComponent(selectedRow.item_no)}`,
-        { method: "DELETE" }
-      )
-      if (!resp.ok) throw new Error("Delete failed")
-      setSelectedRow(null)
-      loadProducts()
-      setDeleteOpen(false)
-    } catch (e) {
-      console.error(e)
-      alert("เกิดข้อผิดพลาดในการลบข้อมูล")
-    } finally {
-      setDeleting(false)
-    }
-  }
-
   // คีย์ลัดแบบ AS/400 (F1=เพิ่ม, F5=แก้ไข, F3=ออก, F12/Esc=ยกเลิก)
   useEffect(() => {
     const handleKeys = (e: KeyboardEvent) => {
@@ -927,9 +904,8 @@ export default function SSM130Page() {
         if (selectedRow) handleEdit()
       } else if (e.key === "F3") {
         e.preventDefault()
-        if (dialogOpen || deleteOpen) {
+        if (dialogOpen) {
           setDialogOpen(false)
-          setDeleteOpen(false)
         } else {
           router.push("/setup1")
         }
@@ -937,7 +913,7 @@ export default function SSM130Page() {
     }
     window.addEventListener("keydown", handleKeys)
     return () => window.removeEventListener("keydown", handleKeys)
-  }, [selectedRow, dialogOpen, deleteOpen, router])
+  }, [selectedRow, dialogOpen, router])
 
   const maxPages = Math.ceil(total / PAGE_SIZE) || 1
 
@@ -1045,16 +1021,6 @@ export default function SSM130Page() {
                 <Pencil className="h-3.5 w-3.5 mr-1 text-slate-600" />
                 แก้ไข (F5)
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedRow}
-                onClick={() => setDeleteOpen(true)}
-                className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 border-red-200 dark:border-red-900"
-              >
-                <Trash2 className="h-3.5 w-3.5 mr-1" />
-                ลบรายการ
-              </Button>
             </div>
           </div>
         </div>
@@ -1081,20 +1047,19 @@ export default function SSM130Page() {
                     <TableHead className="w-32 text-right font-bold">ราคาขาย</TableHead>
                   </>
                 )}
-                <TableHead className="w-20 text-center font-bold">การดำเนินการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
+                  <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
                     <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
                     กำลังเรียกข้อมูลสินค้าจากฐานข้อมูล...
                   </TableCell>
                 </TableRow>
               ) : products.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500 font-mono">
+                  <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500 font-mono">
                     -- ไม่พบข้อมูลสินค้าตรงตามที่ระบุในฐานข้อมูล --
                   </TableCell>
                 </TableRow>
@@ -1159,35 +1124,6 @@ export default function SSM130Page() {
                           </TableCell>
                         </>
                       )}
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6 text-indigo-600"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleEdit(r)
-                            }}
-                            title="แก้ไขข้อมูล"
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6 text-red-600"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedRow(r)
-                              setDeleteOpen(true)
-                            }}
-                            title="ลบข้อมูล"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </TableCell>
                     </TableRow>
                   )
                 })
@@ -1257,36 +1193,6 @@ export default function SSM130Page() {
         onSuccess={loadProducts}
       />
 
-      {/* Delete Confirmation Alert Dialog */}
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="max-w-md p-6">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-600 font-bold text-sm">
-              <ShieldAlert className="h-5 w-5" />
-              ยืนยันการลบข้อมูลสินค้า
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 text-xs py-3">
-            <p className="text-slate-600 dark:text-slate-400">คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลสินค้านี้ออกจากระบบ?</p>
-            {selectedRow && (
-              <div className="bg-slate-50 dark:bg-slate-900 p-2.5 rounded border border-slate-200 dark:border-slate-800 font-mono">
-                <p><b>รหัสสินค้า:</b> <span className="text-rose-600 font-bold">{selectedRow.item_no}</span></p>
-                <p><b>ชื่อสินค้า:</b> {selectedRow.thai_name_line1}</p>
-                <p><b>ประเภท:</b> {selectedRow.item_type === "V" ? "ยานพาหนะ" : "สินค้า/อะไหล่"}</p>
-              </div>
-            )}
-            <p className="text-red-500 font-semibold mt-2">⚠️ การกระทำนี้ไม่สามารถย้อนคืนได้ ข้อมูลใน PostgreSQL schema iszdta จะถูกลบออกถาวร</p>
-          </div>
-          <DialogFooter className="flex justify-end gap-2 border-t pt-3">
-            <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
-              ยกเลิก
-            </Button>
-            <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
-              {deleting ? "กำลังลบ..." : "ยืนยันการลบข้อมูล"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
