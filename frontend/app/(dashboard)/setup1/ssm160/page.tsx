@@ -228,15 +228,15 @@ function SearchableLookupInput({
       </div>
 
       {open && !disabled && (
-        <div className="absolute left-0 top-full mt-1 w-80 max-w-[90vw] z-50 rounded-md border bg-popover text-popover-foreground shadow-lg overflow-hidden animate-in fade-in-50 zoom-in-95">
-          <div className="max-h-56 overflow-y-auto p-1 divide-y divide-border/40 text-xs">
+        <div className="absolute left-0 top-full mt-1 w-80 sm:w-96 max-w-[90vw] z-[100] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95">
+          <div className="max-h-60 overflow-y-auto p-1 divide-y divide-slate-100 dark:divide-slate-800 text-xs bg-white dark:bg-slate-900">
             {loading && items.length === 0 ? (
-              <div className="flex items-center justify-center p-3 text-muted-foreground text-xs">
-                <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
+              <div className="flex items-center justify-center p-3 text-slate-500 text-xs">
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-2 text-purple-600" />
                 กำลังค้นหา...
               </div>
             ) : items.length === 0 ? (
-              <div className="p-3 text-center text-muted-foreground text-xs">
+              <div className="p-3 text-center text-slate-500 text-xs">
                 ไม่พบข้อมูล
               </div>
             ) : (
@@ -249,16 +249,18 @@ function SearchableLookupInput({
                     onClick={() => handleSelect(item)}
                     className={cn(
                       "w-full text-left px-2.5 py-1.5 flex flex-col gap-0.5 rounded transition-colors",
-                      isFocused ? "bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200" : "hover:bg-muted/50"
+                      isFocused
+                        ? "bg-purple-100 dark:bg-purple-950/80 text-purple-900 dark:text-purple-100"
+                        : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-100"
                     )}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-xs text-foreground">
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                         {item.code}
                       </span>
                     </div>
                     {item.name && (
-                      <span className="text-[11px] text-muted-foreground truncate">
+                      <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                         {item.name}
                       </span>
                     )}

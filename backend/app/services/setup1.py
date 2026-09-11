@@ -178,46 +178,74 @@ def get_all_customer_sales_targets(
 
 
 def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
-    """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name)."""
+    """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name) with relevance priority."""
     query_sql = '''
         SELECT TRIM("ITNPM1") AS code, TRIM(COALESCE("TN1PM1", '')) AS name
         FROM iszdta."BIKPM1"
     '''
     params: dict = {}
     if search and search.strip():
+        s = search.strip()
         query_sql += '''
             WHERE "ITNPM1" ILIKE :s OR "TN1PM1" ILIKE :s
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("ITNPM1")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("ITNPM1")) LIKE UPPER(:prefix) THEN 2
+                    WHEN UPPER(TRIM("ITNPM1")) LIKE UPPER(:s) THEN 3
+                    WHEN UPPER(TRIM(COALESCE("TN1PM1", ''))) LIKE UPPER(:prefix) THEN 4
+                    ELSE 5
+                END),
+                (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]+$' THEN LPAD(TRIM("ITNPM1"), 20, '0') ELSE TRIM("ITNPM1") END) ASC
         '''
-        params["s"] = f"%{search.strip()}%"
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]+$' THEN LPAD(TRIM("ITNPM1"), 20, '0') ELSE TRIM("ITNPM1") END) ASC
+        '''
 
-    query_sql += '''
-        ORDER BY (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-                 (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]+$' THEN LPAD(TRIM("ITNPM1"), 10, '0') ELSE TRIM("ITNPM1") END) ASC
-        LIMIT :limit
-    '''
+    query_sql += ' LIMIT :limit'
     params["limit"] = limit
     rows = db.execute(text(query_sql), params).fetchall()
     return [{"code": r[0], "name": r[1]} for r in rows]
 
 
 def lookup_customers(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
-    """Fast autocomplete search for customers from BIKCM1 (Customer No + Customer Name)."""
+    """Fast autocomplete search for customers from BIKCM1 (Customer No + Customer Name) with relevance priority."""
     query_sql = '''
         SELECT TRIM("CNOCM1") AS code, TRIM(COALESCE("TNMCM1", '')) AS name
         FROM iszdta."BIKCM1"
     '''
     params: dict = {}
     if search and search.strip():
+        s = search.strip()
         query_sql += '''
             WHERE "CNOCM1" ILIKE :s OR "TNMCM1" ILIKE :s
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("CNOCM1")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("CNOCM1")) LIKE UPPER(:prefix) THEN 2
+                    WHEN UPPER(TRIM("CNOCM1")) LIKE UPPER(:s) THEN 3
+                    WHEN UPPER(TRIM(COALESCE("TNMCM1", ''))) LIKE UPPER(:prefix) THEN 4
+                    ELSE 5
+                END),
+                (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 20, '0') ELSE TRIM("CNOCM1") END) ASC
         '''
-        params["s"] = f"%{search.strip()}%"
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 20, '0') ELSE TRIM("CNOCM1") END) ASC
+        '''
 
-    query_sql += '''
-        ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-                 (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 10, '0') ELSE TRIM("CNOCM1") END) ASC
-        LIMIT :limit
-    '''
+    query_sql += ' LIMIT :limit'
     params["limit"] = limit
     rows = db.execute(text(query_sql), params).fetchall()
     return [{"code": r[0], "name": r[1]} for r in rows]
