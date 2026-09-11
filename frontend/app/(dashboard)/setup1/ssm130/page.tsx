@@ -193,32 +193,52 @@ function SSM130Dialog({
     const file = e.target.files?.[0]
     if (!file) return
 
+    if (file.size > 5 * 1024 * 1024) {
+      setError("ขนาดรูปภาพต้องไม่เกิน 5 MB")
+      return
+    }
+
     setUploadingImage(true)
     setError(null)
     try {
-      const formData = new FormData()
-      formData.append("file", file)
-      formData.append("item_no", form.item_no || "PROD")
-
-      const res = await fetch(`${API}/api/v1/ssm130/upload-image`, {
-        method: "POST",
-        body: formData,
-      })
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}))
-        throw new Error(d.detail || "อัปโหลดรูปภาพไม่สำเร็จ")
+      const reader = new FileReader()
+      reader.onload = async () => {
+        try {
+          const base64Data = reader.result as string
+          const res = await fetch(`${API}/api/v1/ssm130/upload-image`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              item_no: form.item_no || "PROD",
+              filename: file.name,
+              data_base64: base64Data,
+            }),
+          })
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}))
+            throw new Error(d.detail || "อัปโหลดรูปภาพไม่สำเร็จ")
+          }
+          const data = await res.json()
+          if (data.image_url) {
+            setForm(prev => ({ ...prev, image_url: data.image_url }))
+          }
+        } catch (err: unknown) {
+          setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ")
+        } finally {
+          setUploadingImage(false)
+          if (fileInputRef.current) {
+            fileInputRef.current.value = ""
+          }
+        }
       }
-      const data = await res.json()
-      if (data.image_url) {
-        setForm(prev => ({ ...prev, image_url: data.image_url }))
+      reader.onerror = () => {
+        setError("ไม่สามารถอ่านไฟล์รูปภาพได้")
+        setUploadingImage(false)
       }
+      reader.readAsDataURL(file)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ")
-    } finally {
       setUploadingImage(false)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
     }
   }
 

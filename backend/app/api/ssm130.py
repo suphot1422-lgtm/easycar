@@ -6,9 +6,10 @@ Manages iszdta.setup_products and syncs with AS/400 iszdta."BIKPM1"
 import os
 import shutil
 import uuid
+import base64
 from typing import Any, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select, func, or_, text
 from sqlalchemy.orm import Session
@@ -578,29 +579,47 @@ def delete_product(company: str, item_no: str, db: Session = Depends(get_db)):
     db.commit()
 
 
+class ImageUploadRequest(BaseModel):
+    item_no: Optional[str] = ""
+    filename: Optional[str] = "image.jpg"
+    data_base64: str
+
+
 @router.post("/upload-image", summary="อัปโหลดรูปภาพสินค้า")
-async def upload_product_image(
-    file: UploadFile = File(...),
-    item_no: Optional[str] = Form(None)
-):
+async def upload_product_image(payload: ImageUploadRequest):
     """
-    รับไฟล์รูปภาพสินค้า (.jpg, .jpeg, .png, .webp) แล้วบันทึกลงใน uploads/products/
+    รับไฟล์รูปภาพสินค้าในรูปแบบ Base64 แล้วบันทึกลงใน uploads/products/
     ส่งกลับ relative URL สำหรับนำไปจัดเก็บในฟิลด์ image_url
     """
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
+    ext = os.path.splitext(payload.filename or "")[1].lower()
+    if not ext or ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
+        ext = ".jpg"
+
+    data_str = payload.data_base64 or ""
+    if "," in data_str:
+        header, data_str = data_str.split(",", 1)
+        if "image/png" in header:
+            ext = ".png"
+        elif "image/webp" in header:
+            ext = ".webp"
+        elif "image/jpeg" in header or "image/jpg" in header:
+            ext = ".jpg"
+
+    try:
+        file_bytes = base64.b64decode(data_str)
+    except Exception:
         raise HTTPException(
             status_code=400,
-            detail="รูปแบบไฟล์ไม่ถูกต้อง รองรับเฉพาะ .jpg, .jpeg, .png, .webp"
+            detail="รูปแบบข้อมูลรูปภาพไม่ถูกต้อง (Base64 decode error)"
         )
 
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    clean_code = (item_no or "prod").strip().replace("/", "_").replace("\\", "_").replace(" ", "_")
+    clean_code = (payload.item_no or "prod").strip().replace("/", "_").replace("\\", "_").replace(" ", "_")
     safe_filename = f"{clean_code}_{uuid.uuid4().hex[:8]}{ext}"
     file_path = os.path.join(UPLOAD_DIR, safe_filename)
 
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    with open(file_path, "wb") as f:
+        f.write(file_bytes)
 
     image_url = f"/api/v1/ssm130/images/{safe_filename}"
     return {
