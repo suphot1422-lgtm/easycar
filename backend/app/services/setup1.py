@@ -178,9 +178,19 @@ def get_all_customer_sales_targets(
 
 
 def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
-    """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name) with relevance priority."""
+    """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name + Units + Costs) with relevance priority."""
     query_sql = '''
-        SELECT TRIM("ITNPM1") AS code, TRIM(COALESCE("TN1PM1", '')) AS name
+        SELECT 
+            TRIM("ITNPM1") AS code, 
+            TRIM(COALESCE("TN1PM1", '')) AS name,
+            TRIM(COALESCE("UT1PM1", '')) AS unit,
+            TRIM(COALESCE("UT2PM1", '')) AS unit2,
+            COALESCE("UC1PM1", 0) AS uc1,
+            COALESCE("UC2PM1", 0) AS uc2,
+            COALESCE("AC1PM1", 0) AS ac1,
+            COALESCE("AC2PM1", 0) AS ac2,
+            COALESCE("UP1PM1", 0) AS up1,
+            COALESCE("UP2PM1", 0) AS up2
         FROM iszdta."BIKPM1"
     '''
     params: dict = {}
@@ -207,6 +217,157 @@ def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> 
             ORDER BY (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
                      (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]+$' THEN LPAD(TRIM("ITNPM1"), 20, '0') ELSE TRIM("ITNPM1") END) ASC
         '''
+
+    query_sql += ' LIMIT :limit'
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    results = []
+    for r in rows:
+        c1 = float(r[4]) if float(r[4]) > 0 else float(r[6])
+        c2 = float(r[5]) if float(r[5]) > 0 else float(r[7])
+        results.append({
+            "code": r[0],
+            "name": r[1],
+            "unit": r[2],
+            "unit2": r[3],
+            "cost1": c1,
+            "cost2": c2,
+            "price1": float(r[8]),
+            "price2": float(r[9]),
+        })
+    return results
+
+
+def lookup_companies(db: Session, search: str | None = None, limit: int = 50) -> list[dict]:
+    """Lookup companies from BIKCDE where CIDCDE = 'CM'."""
+    query_sql = '''
+        SELECT TRIM("CNOCDE") AS code, TRIM(COALESCE("TNMCDE", '')) AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'CM' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+    '''
+    params: dict = {}
+    if search and search.strip():
+        s = search.strip()
+        query_sql += '''
+            AND ("CNOCDE" ILIKE :s OR "TNMCDE" ILIKE :s)
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("CNOCDE")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("CNOCDE")) LIKE UPPER(:prefix) THEN 2
+                    ELSE 3
+                END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+    query_sql += ' LIMIT :limit'
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
+
+
+def lookup_warehouses(db: Session, search: str | None = None, limit: int = 50) -> list[dict]:
+    """Lookup warehouses from BIKCDE where CIDCDE = 'WH'."""
+    query_sql = '''
+        SELECT TRIM("CNOCDE") AS code, TRIM(COALESCE("TNMCDE", '')) AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'WH' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+    '''
+    params: dict = {}
+    if search and search.strip():
+        s = search.strip()
+        query_sql += '''
+            AND ("CNOCDE" ILIKE :s OR "TNMCDE" ILIKE :s)
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("CNOCDE")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("CNOCDE")) LIKE UPPER(:prefix) THEN 2
+                    ELSE 3
+                END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+    query_sql += ' LIMIT :limit'
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
+
+
+def lookup_colors(db: Session, search: str | None = None, limit: int = 50) -> list[dict]:
+    """Lookup colors from BIKCDE where CIDCDE = 'IC'."""
+    query_sql = '''
+        SELECT TRIM("CNOCDE") AS code, TRIM(COALESCE("TNMCDE", '')) AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'IC' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+    '''
+    params: dict = {}
+    if search and search.strip():
+        s = search.strip()
+        query_sql += '''
+            AND ("CNOCDE" ILIKE :s OR "TNMCDE" ILIKE :s)
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("CNOCDE")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("CNOCDE")) LIKE UPPER(:prefix) THEN 2
+                    ELSE 3
+                END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCDE"), 10, '0') ELSE TRIM("CNOCDE") END) ASC
+        '''
+    query_sql += ' LIMIT :limit'
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
+
+
+def lookup_chassis(db: Session, search: str | None = None, limit: int = 50) -> list[dict]:
+    """Lookup chassis/frame numbers from BIKSTY (SERSTY + TCUSTY)."""
+    query_sql = '''
+        SELECT TRIM("SERSTY") AS code, TRIM(COALESCE("TCUSTY", '')) AS name
+        FROM iszdta."BIKSTY"
+        WHERE "SERSTY" IS NOT NULL AND TRIM("SERSTY") != ''
+    '''
+    params: dict = {}
+    if search and search.strip():
+        s = search.strip()
+        query_sql += '''
+            AND ("SERSTY" ILIKE :s OR "TCUSTY" ILIKE :s)
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("SERSTY")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("SERSTY")) LIKE UPPER(:prefix) THEN 2
+                    ELSE 3
+                END),
+                "SERSTY" ASC
+        '''
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += ' ORDER BY "SERSTY" ASC'
 
     query_sql += ' LIMIT :limit'
     params["limit"] = limit

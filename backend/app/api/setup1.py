@@ -32,12 +32,33 @@ from app.services.setup1 import (
     get_all_reserved_chassis, withdraw_chassis_reservation,
     get_ap_outstanding_list, create_ap_payment,
     lookup_products, lookup_customers,
+    lookup_companies, lookup_warehouses, lookup_colors, lookup_chassis,
 )
 
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
 
 
-# ── SSM160: Autocomplete Lookups (BIKPM1 & BIKCM1) ────────────────────────────
+# ── Fast Autocomplete Lookups (BIKPM1, BIKCM1, BIKCDE, BIKSTY) ────────────────
+
+@router.get("/lookup/companies", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อบริษัท (BIKCDE CM)")
+def search_companies(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อบริษัท"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_companies(db, search=search, limit=limit)
+    return {"items": items}
+
+
+@router.get("/lookup/warehouses", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อคลังสินค้า (BIKCDE WH)")
+def search_warehouses(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อคลังสินค้า"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_warehouses(db, search=search, limit=limit)
+    return {"items": items}
+
 
 @router.get("/lookup/products", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อสินค้า (BIKPM1)")
 def search_products(
@@ -46,6 +67,26 @@ def search_products(
     db: Session = Depends(get_db),
 ):
     items = lookup_products(db, search=search, limit=limit)
+    return {"items": items}
+
+
+@router.get("/lookup/colors", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อสี (BIKCDE IC)")
+def search_colors(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อสี"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_colors(db, search=search, limit=limit)
+    return {"items": items}
+
+
+@router.get("/lookup/chassis", response_model=SetupLookupListResponse, summary="ค้นหาหมายเลขตัวถัง (BIKSTY SERSTY)")
+def search_chassis(
+    search: str | None = Query(None, description="ค้นหาหมายเลขตัวถัง"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_chassis(db, search=search, limit=limit)
     return {"items": items}
 
 

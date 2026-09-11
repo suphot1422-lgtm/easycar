@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Warehouse, Plus, Search, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
+import { Warehouse, Plus, Search, ChevronLeft, ChevronRight, X, Save, Loader2, ChevronDown } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,6 +13,209 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
+// ── Searchable Lookup Combobox Component ─────────────────────────────────────
+
+interface LookupItem {
+  code: string
+  name: string
+  unit?: string | null
+  unit2?: string | null
+  cost1?: number | null
+  cost2?: number | null
+  price1?: number | null
+  price2?: number | null
+}
+
+interface SearchableLookupInputProps {
+  value: string
+  onChange: (value: string) => void
+  onSelect: (item: LookupItem) => void
+  lookupUrl: string
+  disabled?: boolean
+  maxLength?: number
+  className?: string
+  dropdownWidth?: string
+}
+
+function SearchableLookupInput({
+  value,
+  onChange,
+  onSelect,
+  lookupUrl,
+  disabled = false,
+  maxLength,
+  className,
+  dropdownWidth = "w-80 sm:w-96",
+}: SearchableLookupInputProps) {
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<LookupItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [focusedIndex, setFocusedIndex] = useState(-1)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const timerRef = useRef<NodeJS.Timeout | null>(null)
+
+  const fetchOptions = useCallback(async (query: string) => {
+    setLoading(true)
+    try {
+      const base = lookupUrl.startsWith("http") ? lookupUrl : `${API}${lookupUrl.startsWith("/") ? "" : "/"}${lookupUrl}`
+      const url = new URL(base)
+      if (query.trim()) {
+        url.searchParams.set("search", query.trim())
+      }
+      url.searchParams.set("limit", "30")
+      const res = await fetch(url.toString())
+      if (res.ok) {
+        const data = await res.json()
+        setItems(data.items || [])
+      }
+    } catch {
+      setItems([])
+    } finally {
+      setLoading(false)
+    }
+  }, [lookupUrl])
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value
+    onChange(val)
+    if (!open) setOpen(true)
+    setFocusedIndex(-1)
+
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      fetchOptions(val)
+    }, 150)
+  }
+
+  const handleSelect = (item: LookupItem) => {
+    onChange(item.code)
+    onSelect(item)
+    setOpen(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return
+    if (e.key === "ArrowDown") {
+      e.preventDefault()
+      if (!open) {
+        setOpen(true)
+        fetchOptions(value)
+      } else {
+        setFocusedIndex(i => (i < items.length - 1 ? i + 1 : 0))
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault()
+      setFocusedIndex(i => (i > 0 ? i - 1 : items.length - 1))
+    } else if (e.key === "Enter") {
+      if (open && focusedIndex >= 0 && items[focusedIndex]) {
+        e.preventDefault()
+        handleSelect(items[focusedIndex])
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div ref={wrapperRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <Input
+          ref={inputRef}
+          value={value}
+          onChange={handleInputChange}
+          onFocus={() => {
+            if (!disabled) {
+              setOpen(true)
+              fetchOptions("")
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          maxLength={maxLength}
+          className={cn(
+            "h-7 text-xs font-mono pr-6",
+            disabled && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
+            className
+          )}
+        />
+        {!disabled && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              const nextOpen = !open
+              setOpen(nextOpen)
+              if (nextOpen) {
+                fetchOptions("")
+              }
+              inputRef.current?.focus()
+            }}
+            className="absolute right-1 text-muted-foreground hover:text-foreground p-0.5"
+          >
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-600" /> : <ChevronDown className="h-3.5 w-3.5 text-slate-400" />}
+          </button>
+        )}
+      </div>
+
+      {open && !disabled && (
+        <div className={cn("absolute left-0 top-full mt-1 max-w-[90vw] z-[100] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-95", dropdownWidth)}>
+          <div className="max-h-60 overflow-y-auto p-1 divide-y divide-slate-100 dark:divide-slate-800 text-xs bg-white dark:bg-slate-900">
+            {loading && items.length === 0 ? (
+              <div className="flex items-center justify-center p-3 text-slate-500 text-xs">
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-2 text-orange-600" />
+                กำลังค้นหา...
+              </div>
+            ) : items.length === 0 ? (
+              <div className="p-3 text-center text-slate-500 text-xs">
+                ไม่พบข้อมูล
+              </div>
+            ) : (
+              items.map((item, idx) => (
+                <button
+                  key={`${item.code}-${idx}`}
+                  type="button"
+                  onClick={() => handleSelect(item)}
+                  className={cn(
+                    "w-full text-left px-2.5 py-1.5 rounded transition-colors flex items-center justify-between gap-2 hover:bg-orange-50 dark:hover:bg-slate-800",
+                    focusedIndex === idx && "bg-orange-100 dark:bg-slate-800"
+                  )}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
+                      {item.code}
+                    </span>
+                    {item.name && (
+                      <span className="text-slate-600 dark:text-slate-300 text-xs truncate">
+                        - {item.name}
+                      </span>
+                    )}
+                  </div>
+                  {item.unit && (
+                    <span className="shrink-0 text-[10px] text-muted-foreground bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                      {item.unit}
+                    </span>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 interface OpeningInventory {
   company: string
@@ -102,24 +305,98 @@ export default function SSM170Page() {
     fetchData()
   }, [fetchData])
 
+  const [unitCost1, setUnitCost1] = useState(0)
+  const [unitCost2, setUnitCost2] = useState(0)
+
   const openAdd = () => {
     setEditTarget(null)
     setForm(emptyForm())
+    setUnitCost1(0)
+    setUnitCost2(0)
     setError("")
     setDialogOpen(true)
   }
 
   const openEdit = (t: OpeningInventory) => {
     setEditTarget(t)
+    const q1 = t.qty1 ?? t.qty ?? 0
+    const c1 = t.cost1 ?? t.total_amt ?? 0
+    const q2 = t.qty2 ?? 0
+    const c2 = t.cost2 ?? 0
     setForm({
       ...t,
-      qty1: t.qty1 ?? t.qty ?? 0,
-      cost1: t.cost1 ?? t.total_amt ?? 0,
-      qty2: t.qty2 ?? 0,
-      cost2: t.cost2 ?? 0,
+      qty1: q1,
+      cost1: c1,
+      qty2: q2,
+      cost2: c2,
     })
+    const u1 = q1 > 0 && c1 > 0 ? c1 / q1 : (t.unit_cost ?? 0)
+    const u2 = q2 > 0 && c2 > 0 ? c2 / q2 : 0
+    setUnitCost1(u1)
+    setUnitCost2(u2)
+    if (t.item_no) {
+      fetch(`${API}/api/v1/setup1/lookup/products?search=${encodeURIComponent(t.item_no.trim())}&limit=5`)
+        .then(r => r.json())
+        .then(data => {
+          const match = data.items?.find((p: LookupItem) => p.code.trim().toUpperCase() === t.item_no.trim().toUpperCase())
+          if (match) {
+            if (match.cost1) setUnitCost1(match.cost1)
+            if (match.cost2) setUnitCost2(match.cost2)
+            setForm(prev => ({
+              ...prev,
+              item_name: prev.item_name || match.name,
+              unit: prev.unit || match.unit,
+              unit2: prev.unit2 || match.unit2,
+            }))
+          }
+        })
+        .catch(() => {})
+    }
     setError("")
     setDialogOpen(true)
+  }
+
+  const handleProductSelect = (item: LookupItem) => {
+    setForm(prev => {
+      const updated: Partial<OpeningInventory> = {
+        ...prev,
+        item_no: item.code,
+        item_name: item.name || prev.item_name || "",
+        unit: item.unit || prev.unit || "",
+        unit2: item.unit2 || prev.unit2 || "",
+      }
+      const c1 = item.cost1 || 0
+      const c2 = item.cost2 || 0
+      setUnitCost1(c1)
+      setUnitCost2(c2)
+      if (c1 > 0 && (updated.qty1 ?? 0) > 0) {
+        updated.cost1 = Number(((updated.qty1 ?? 0) * c1).toFixed(2))
+      }
+      if (c2 > 0 && (updated.qty2 ?? 0) > 0) {
+        updated.cost2 = Number(((updated.qty2 ?? 0) * c2).toFixed(2))
+      }
+      return updated
+    })
+  }
+
+  const handleQty1Change = (val: number) => {
+    setForm(prev => {
+      const updated = { ...prev, qty1: val }
+      if (unitCost1 > 0) {
+        updated.cost1 = Number((val * unitCost1).toFixed(2))
+      }
+      return updated
+    })
+  }
+
+  const handleQty2Change = (val: number) => {
+    setForm(prev => {
+      const updated = { ...prev, qty2: val }
+      if (unitCost2 > 0) {
+        updated.cost2 = Number((val * unitCost2).toFixed(2))
+      }
+      return updated
+    })
   }
 
   // Keyboard Shortcuts Listener (F1, F3, F12)
@@ -371,32 +648,38 @@ export default function SSM170Page() {
             <div className="grid grid-cols-4 gap-3 text-xs">
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">บริษัท</Label>
-                <Input
-                  className={cn("h-7 text-xs font-mono", editTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                <SearchableLookupInput
                   value={form.company || ""}
-                  onChange={e => setF("company", e.target.value)}
+                  onChange={val => setF("company", val)}
+                  onSelect={item => setF("company", item.code)}
+                  lookupUrl={`${API}/api/v1/setup1/lookup/companies`}
                   disabled={!!editTarget}
                   maxLength={2}
+                  dropdownWidth="w-80 sm:w-96"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">รหัสคลังสินค้า</Label>
-                <Input
-                  className={cn("h-7 text-xs font-mono", editTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                <SearchableLookupInput
                   value={form.whs_code || ""}
-                  onChange={e => setF("whs_code", e.target.value)}
+                  onChange={val => setF("whs_code", val)}
+                  onSelect={item => setF("whs_code", item.code)}
+                  lookupUrl={`${API}/api/v1/setup1/lookup/warehouses`}
                   disabled={!!editTarget}
-                  maxLength={2}
+                  maxLength={4}
+                  dropdownWidth="w-72 sm:w-80"
                 />
               </div>
               <div className="space-y-1 col-span-2">
                 <Label className="text-[10px] font-semibold text-muted-foreground">รหัสสินค้า</Label>
-                <Input
-                  className={cn("h-7 text-xs font-mono", editTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                <SearchableLookupInput
                   value={form.item_no || ""}
-                  onChange={e => setF("item_no", e.target.value)}
+                  onChange={val => setF("item_no", val)}
+                  onSelect={handleProductSelect}
+                  lookupUrl={`${API}/api/v1/setup1/lookup/products`}
                   disabled={!!editTarget}
-                  maxLength={15}
+                  maxLength={20}
+                  dropdownWidth="w-80 sm:w-[480px]"
                 />
               </div>
 
@@ -411,29 +694,38 @@ export default function SSM170Page() {
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">รหัสสี</Label>
-                <Input
-                  className={cn("h-7 text-xs font-mono", editTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                <SearchableLookupInput
                   value={form.color_code || ""}
-                  onChange={e => setF("color_code", e.target.value)}
+                  onChange={val => setF("color_code", val)}
+                  onSelect={item => setF("color_code", item.code)}
+                  lookupUrl={`${API}/api/v1/setup1/lookup/colors`}
                   disabled={!!editTarget}
-                  maxLength={2}
+                  maxLength={4}
+                  dropdownWidth="w-72 sm:w-80"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">หมายเลขตัวถัง</Label>
-                <Input
-                  className={cn("h-7 text-xs font-mono", editTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                <SearchableLookupInput
                   value={form.frame_no || ""}
-                  onChange={e => setF("frame_no", e.target.value)}
+                  onChange={val => setF("frame_no", val)}
+                  onSelect={item => setF("frame_no", item.code)}
+                  lookupUrl={`${API}/api/v1/setup1/lookup/chassis`}
                   disabled={!!editTarget}
-                  maxLength={15}
+                  maxLength={30}
+                  dropdownWidth="w-80 sm:w-96"
                 />
               </div>
 
               {/* Level 1 Quantities & Costs */}
               <div className="col-span-4 grid grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border">
-                <div className="col-span-3">
+                <div className="col-span-3 flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">ระดับ 1 (Level-1 Units & Stock)</span>
+                  {unitCost1 > 0 && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                      ต้นทุนต่อหน่วย: {fmtAmt(unitCost1)} บาท
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">หน่วยนับระดับ 1</Label>
@@ -451,7 +743,7 @@ export default function SSM170Page() {
                     type="number"
                     value={form.qty1 ?? 0}
                     onFocus={e => e.target.select()}
-                    onChange={e => setF("qty1", Number(e.target.value) || 0)}
+                    onChange={e => handleQty1Change(Number(e.target.value) || 0)}
                   />
                 </div>
                 <div className="space-y-1">
@@ -469,8 +761,13 @@ export default function SSM170Page() {
 
               {/* Level 2 Quantities & Costs */}
               <div className="col-span-4 grid grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border">
-                <div className="col-span-3">
+                <div className="col-span-3 flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">ระดับ 2 (Level-2 Units & Stock)</span>
+                  {unitCost2 > 0 && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                      ต้นทุนต่อหน่วย: {fmtAmt(unitCost2)} บาท
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">หน่วยนับระดับ 2</Label>
@@ -488,7 +785,7 @@ export default function SSM170Page() {
                     type="number"
                     value={form.qty2 ?? 0}
                     onFocus={e => e.target.select()}
-                    onChange={e => setF("qty2", Number(e.target.value) || 0)}
+                    onChange={e => handleQty2Change(Number(e.target.value) || 0)}
                   />
                 </div>
                 <div className="space-y-1">

@@ -139,6 +139,12 @@ class SetupCustomerSalesTargetListResponse(BaseModel):
 class SetupLookupItem(BaseModel):
     code: str
     name: str
+    unit: str | None = None
+    unit2: str | None = None
+    cost1: float | None = 0.0
+    cost2: float | None = 0.0
+    price1: float | None = 0.0
+    price2: float | None = 0.0
 
 class SetupLookupListResponse(BaseModel):
     items: list[SetupLookupItem]
