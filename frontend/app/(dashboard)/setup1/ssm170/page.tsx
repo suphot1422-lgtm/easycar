@@ -36,6 +36,7 @@ interface SearchableLookupInputProps {
   maxLength?: number
   className?: string
   dropdownWidth?: string
+  formatSelected?: (item: LookupItem) => string
 }
 
 function SearchableLookupInput({
@@ -47,6 +48,7 @@ function SearchableLookupInput({
   maxLength,
   className,
   dropdownWidth = "w-80 sm:w-96",
+  formatSelected,
 }: SearchableLookupInputProps) {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<LookupItem[]>([])
@@ -61,8 +63,9 @@ function SearchableLookupInput({
     try {
       const base = lookupUrl.startsWith("http") ? lookupUrl : `${API}${lookupUrl.startsWith("/") ? "" : "/"}${lookupUrl}`
       const url = new URL(base)
-      if (query.trim()) {
-        url.searchParams.set("search", query.trim())
+      const cleanQuery = query.includes(" - ") ? query.split(" - ")[0].trim() : query.trim()
+      if (cleanQuery) {
+        url.searchParams.set("search", cleanQuery)
       }
       url.searchParams.set("limit", "30")
       const res = await fetch(url.toString())
@@ -100,7 +103,8 @@ function SearchableLookupInput({
   }
 
   const handleSelect = (item: LookupItem) => {
-    onChange(item.code)
+    const display = formatSelected ? formatSelected(item) : item.code
+    onChange(display)
     onSelect(item)
     setOpen(false)
   }
@@ -217,6 +221,56 @@ function SearchableLookupInput({
   )
 }
 
+// ── Formatted Number Input with Commas and 2 Decimals ────────────────────────
+
+function FormattedNumberInput({
+  value,
+  onChange,
+  onFocus,
+  disabled = false,
+  className,
+}: {
+  value: number | undefined
+  onChange: (val: number) => void
+  onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void
+  disabled?: boolean
+  className?: string
+}) {
+  const [isFocused, setIsFocused] = useState(false)
+  const [rawText, setRawText] = useState("")
+
+  const formattedValue = (value ?? 0).toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+  return (
+    <Input
+      type="text"
+      disabled={disabled}
+      className={cn("h-7 text-xs text-right font-mono", className)}
+      value={isFocused ? rawText : formattedValue}
+      onFocus={e => {
+        setIsFocused(true)
+        setRawText(value !== undefined && value !== 0 ? String(value) : "")
+        e.target.select()
+        onFocus?.(e)
+      }}
+      onChange={e => {
+        const textVal = e.target.value.replace(/[^0-9.]/g, "")
+        const parts = textVal.split(".")
+        const cleanVal = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : textVal
+        setRawText(cleanVal)
+        const num = parseFloat(cleanVal)
+        onChange(isNaN(num) ? 0 : num)
+      }}
+      onBlur={() => {
+        setIsFocused(false)
+      }}
+    />
+  )
+}
+
 interface OpeningInventory {
   company: string
   branch: string
@@ -245,7 +299,7 @@ const fmtAmt = (n?: number | null) => (n ?? 0).toLocaleString("th-TH", { minimum
 const fmt = (n?: number | null) => (n ?? 0).toLocaleString("th-TH")
 
 const emptyForm = (): Partial<OpeningInventory> => ({
-  company: "01",
+  company: "01 - บริษัท ระยองอีซูซุเซลส์ จำกัด",
   branch: "01",
   year: 2568,
   whs_code: "",
@@ -323,8 +377,22 @@ export default function SSM170Page() {
     const c1 = t.cost1 ?? t.total_amt ?? 0
     const q2 = t.qty2 ?? 0
     const c2 = t.cost2 ?? 0
+
+    const compMap: Record<string, string> = {
+      "01": "บริษัท ระยองอีซูซุเซลส์ จำกัด",
+      "11": "บริษัท เอ.ที.พร็อพเพอตี้ แลนด์",
+      "77": "บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์",
+      "88": "บัญชีผู้บริหาร",
+      "99": "บ.ระยองอีซูซุเซลส์ จก.",
+    }
+    const cCode = (t.company || "").trim()
+    const compDisplay = cCode ? (compMap[cCode] ? `${cCode} - ${compMap[cCode]}` : cCode) : "01 - บริษัท ระยองอีซูซุเซลส์ จำกัด"
+
     setForm({
       ...t,
+      company: compDisplay,
+      whs_code: t.whs_code ? t.whs_code.trim() : "",
+      color_code: t.color_code ? t.color_code.trim() : "",
       qty1: q1,
       cost1: c1,
       qty2: q2,
@@ -334,6 +402,7 @@ export default function SSM170Page() {
     const u2 = q2 > 0 && c2 > 0 ? c2 / q2 : 0
     setUnitCost1(u1)
     setUnitCost2(u2)
+
     if (t.item_no) {
       fetch(`${API}/api/v1/setup1/lookup/products?search=${encodeURIComponent(t.item_no.trim())}&limit=5`)
         .then(r => r.json())
@@ -348,6 +417,28 @@ export default function SSM170Page() {
               unit: prev.unit || match.unit,
               unit2: prev.unit2 || match.unit2,
             }))
+          }
+        })
+        .catch(() => {})
+    }
+    if (t.whs_code) {
+      fetch(`${API}/api/v1/setup1/lookup/warehouses?search=${encodeURIComponent(t.whs_code.trim())}&limit=5`)
+        .then(r => r.json())
+        .then(data => {
+          const match = data.items?.find((w: LookupItem) => w.code.trim().toUpperCase() === t.whs_code.trim().toUpperCase())
+          if (match && match.name) {
+            setForm(prev => ({ ...prev, whs_code: `${match.code} - ${match.name}` }))
+          }
+        })
+        .catch(() => {})
+    }
+    if (t.color_code) {
+      fetch(`${API}/api/v1/setup1/lookup/colors?search=${encodeURIComponent(t.color_code.trim())}&limit=5`)
+        .then(r => r.json())
+        .then(data => {
+          const match = data.items?.find((c: LookupItem) => c.code.trim().toUpperCase() === t.color_code!.trim().toUpperCase())
+          if (match && match.name) {
+            setForm(prev => ({ ...prev, color_code: `${match.code} - ${match.name}` }))
           }
         })
         .catch(() => {})
@@ -433,13 +524,36 @@ export default function SSM170Page() {
     setSaving(true)
     setError("")
     try {
+      const cleanCompany = (form.company || "").split(" - ")[0].trim()
+      const cleanWhs = (form.whs_code || "").split(" - ")[0].trim()
+      const cleanColor = (form.color_code || "").split(" - ")[0].trim()
+      const cleanFrame = (form.frame_no || "").split(" - ")[0].trim()
+      const cleanItemNo = (form.item_no || "").split(" - ")[0].trim()
+
+      const payload = {
+        ...form,
+        company: cleanCompany,
+        whs_code: cleanWhs,
+        color_code: cleanColor,
+        frame_no: cleanFrame,
+        item_no: cleanItemNo,
+        qty1: Number(form.qty1) || 0,
+        cost1: Number(form.cost1) || 0,
+        qty2: Number(form.qty2) || 0,
+        cost2: Number(form.cost2) || 0,
+      }
+
+      const editComp = editTarget ? (editTarget.company || "").split(" - ")[0].trim() : ""
+      const editWhs = editTarget ? (editTarget.whs_code || "").split(" - ")[0].trim() : ""
+      const editItem = editTarget ? (editTarget.item_no || "").split(" - ")[0].trim() : ""
+
       const url = editTarget
-        ? `${API}/api/v1/setup1/opening-inventory/${editTarget.company}/${editTarget.branch || "01"}/${editTarget.year || 2568}/${editTarget.whs_code}/${editTarget.item_no}`
+        ? `${API}/api/v1/setup1/opening-inventory/${editComp}/${editTarget.branch || "01"}/${editTarget.year || 2568}/${editWhs}/${editItem}`
         : `${API}/api/v1/setup1/opening-inventory`
       const res = await fetch(url, {
         method: editTarget ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       })
       if (!res.ok) {
         const e = await res.json()
@@ -651,10 +765,11 @@ export default function SSM170Page() {
                 <SearchableLookupInput
                   value={form.company || ""}
                   onChange={val => setF("company", val)}
-                  onSelect={item => setF("company", item.code)}
+                  onSelect={item => setF("company", item.name ? `${item.code} - ${item.name}` : item.code)}
+                  formatSelected={item => item.name ? `${item.code} - ${item.name}` : item.code}
                   lookupUrl={`${API}/api/v1/setup1/lookup/companies`}
                   disabled={!!editTarget}
-                  maxLength={2}
+                  maxLength={60}
                   dropdownWidth="w-80 sm:w-96"
                 />
               </div>
@@ -663,10 +778,11 @@ export default function SSM170Page() {
                 <SearchableLookupInput
                   value={form.whs_code || ""}
                   onChange={val => setF("whs_code", val)}
-                  onSelect={item => setF("whs_code", item.code)}
+                  onSelect={item => setF("whs_code", item.name ? `${item.code} - ${item.name}` : item.code)}
+                  formatSelected={item => item.name ? `${item.code} - ${item.name}` : item.code}
                   lookupUrl={`${API}/api/v1/setup1/lookup/warehouses`}
                   disabled={!!editTarget}
-                  maxLength={4}
+                  maxLength={60}
                   dropdownWidth="w-72 sm:w-80"
                 />
               </div>
@@ -697,10 +813,11 @@ export default function SSM170Page() {
                 <SearchableLookupInput
                   value={form.color_code || ""}
                   onChange={val => setF("color_code", val)}
-                  onSelect={item => setF("color_code", item.code)}
+                  onSelect={item => setF("color_code", item.name ? `${item.code} - ${item.name}` : item.code)}
+                  formatSelected={item => item.name ? `${item.code} - ${item.name}` : item.code}
                   lookupUrl={`${API}/api/v1/setup1/lookup/colors`}
                   disabled={!!editTarget}
-                  maxLength={4}
+                  maxLength={60}
                   dropdownWidth="w-72 sm:w-80"
                 />
               </div>
@@ -748,13 +865,9 @@ export default function SSM170Page() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ต้นทุนรวมระดับ 1</Label>
-                  <Input
-                    className="h-7 text-xs text-right font-mono"
-                    type="number"
-                    step={0.01}
-                    value={form.cost1 ?? 0}
-                    onFocus={e => e.target.select()}
-                    onChange={e => setF("cost1", Number(e.target.value) || 0)}
+                  <FormattedNumberInput
+                    value={form.cost1}
+                    onChange={val => setF("cost1", val)}
                   />
                 </div>
               </div>
@@ -790,13 +903,9 @@ export default function SSM170Page() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ต้นทุนรวมระดับ 2</Label>
-                  <Input
-                    className="h-7 text-xs text-right font-mono"
-                    type="number"
-                    step={0.01}
-                    value={form.cost2 ?? 0}
-                    onFocus={e => e.target.select()}
-                    onChange={e => setF("cost2", Number(e.target.value) || 0)}
+                  <FormattedNumberInput
+                    value={form.cost2}
+                    onChange={val => setF("cost2", val)}
                   />
                 </div>
               </div>
