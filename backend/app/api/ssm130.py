@@ -404,11 +404,37 @@ def list_products(
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     
-    # AS/400 Collation: Letters before numbers, natural numeric sort
-    order_clause = text("""
-        (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]' THEN 2 ELSE 1 END),
-        (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]+$' THEN LPAD(TRIM(iszdta.setup_products.item_no), 20, '0') ELSE TRIM(iszdta.setup_products.item_no) END) ASC
-    """)
+    # AS/400 Collation with search relevance priority:
+    # 1. Exact match
+    # 2. Starts with search term
+    # 3. Contains search term (followed by natural AS/400 sorting)
+    if item_no and item_no.strip():
+        clean_code = item_no.strip()
+        order_clause = text("""
+            (CASE 
+                WHEN UPPER(TRIM(iszdta.setup_products.item_no)) = UPPER(:code_param) THEN 1
+                WHEN UPPER(TRIM(iszdta.setup_products.item_no)) LIKE UPPER(:code_param) || '%' THEN 2
+                ELSE 3 
+            END),
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]' THEN 2 ELSE 1 END),
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]+$' THEN LPAD(TRIM(iszdta.setup_products.item_no), 20, '0') ELSE TRIM(iszdta.setup_products.item_no) END) ASC
+        """).bindparams(code_param=clean_code)
+    elif item_name and item_name.strip():
+        clean_name = item_name.strip()
+        order_clause = text("""
+            (CASE 
+                WHEN UPPER(TRIM(iszdta.setup_products.thai_name_line1)) LIKE UPPER(:name_param) || '%' THEN 1
+                WHEN UPPER(TRIM(iszdta.setup_products.eng_name_line1)) LIKE UPPER(:name_param) || '%' THEN 2
+                ELSE 3 
+            END),
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]' THEN 2 ELSE 1 END),
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]+$' THEN LPAD(TRIM(iszdta.setup_products.item_no), 20, '0') ELSE TRIM(iszdta.setup_products.item_no) END) ASC
+        """).bindparams(name_param=clean_name)
+    else:
+        order_clause = text("""
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]' THEN 2 ELSE 1 END),
+            (CASE WHEN TRIM(iszdta.setup_products.item_no) ~ '^[0-9]+$' THEN LPAD(TRIM(iszdta.setup_products.item_no), 20, '0') ELSE TRIM(iszdta.setup_products.item_no) END) ASC
+        """)
     stmt = stmt.order_by(order_clause)
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     items = list(db.scalars(stmt).all())
