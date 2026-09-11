@@ -95,6 +95,7 @@ class IszdtaProduct(Base):
     frame_format: Mapped[str | None] = mapped_column(String(50), comment="Frame format for vehicles")
     model_group: Mapped[str | None] = mapped_column(String(10), comment="Model group for spare parts")
     item_type: Mapped[str | None] = mapped_column(String(1), default="V", comment="V=Vehicle, S=Spare parts")
+    image_url: Mapped[str | None] = mapped_column(String(255), default="", nullable=True, comment="Product image URL")
 
     # Status: A=Active, I=Inactive
     status: Mapped[str] = mapped_column(String(1), default="A", index=True)

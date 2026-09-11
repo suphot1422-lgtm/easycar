@@ -3,9 +3,13 @@ SSM130 — Product & Spare Parts Master Router
 Manages iszdta.setup_products and syncs with AS/400 iszdta."BIKPM1"
 100% AS/400 SCRN03 / BIKPM1 parity.
 """
+import os
+import shutil
+import uuid
 from typing import Any, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from sqlalchemy import select, func, or_, text
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
@@ -14,6 +18,10 @@ from app.database import get_db
 from app.models.iszdta_products import IszdtaProduct
 
 router = APIRouter(prefix="/api/v1/ssm130", tags=["SSM130 — Product Master"])
+
+# Directory to store uploaded product images
+UPLOAD_DIR = os.path.join(os.getcwd(), "uploads", "products")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # ─────────────────────────────────────────────────
 # Schemas
@@ -81,6 +89,7 @@ class ProductRow(BaseModel):
     insurance_amount1: Optional[float] = 0.0
     insurance_amount2: Optional[float] = 0.0
     abb_code: Optional[str] = ""
+    image_url: Optional[str] = ""
 
     # Enriched lookup descriptions
     class_name: Optional[str] = ""
@@ -147,6 +156,7 @@ class ProductCreate(BaseModel):
     insurance_amount1: float = 0.0
     insurance_amount2: float = 0.0
     abb_code: Optional[str] = Field("", max_length=10)
+    image_url: Optional[str] = Field("", max_length=255)
 
     frame_format: Optional[str] = Field("", max_length=50)
     model_group: Optional[str] = Field("", max_length=10)
@@ -208,6 +218,7 @@ class ProductUpdate(BaseModel):
     insurance_amount1: Optional[float] = None
     insurance_amount2: Optional[float] = None
     abb_code: Optional[str] = Field(None, max_length=10)
+    image_url: Optional[str] = Field(None, max_length=255)
     
     frame_format: Optional[str] = Field(None, max_length=50)
     model_group: Optional[str] = Field(None, max_length=10)
@@ -303,6 +314,7 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
         
         ins_code_str = str(int(p.insurance_code or 0))
         d["cust_name"] = cust_map.get(ins_code_str, "")
+        d["image_url"] = getattr(p, "image_url", "") or ""
         results.append(d)
     return results
 
@@ -564,3 +576,48 @@ def delete_product(company: str, item_no: str, db: Session = Depends(get_db)):
         
     db.delete(obj)
     db.commit()
+
+
+@router.post("/upload-image", summary="อัปโหลดรูปภาพสินค้า")
+async def upload_product_image(
+    file: UploadFile = File(...),
+    item_no: Optional[str] = Form(None)
+):
+    """
+    รับไฟล์รูปภาพสินค้า (.jpg, .jpeg, .png, .webp) แล้วบันทึกลงใน uploads/products/
+    ส่งกลับ relative URL สำหรับนำไปจัดเก็บในฟิลด์ image_url
+    """
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
+        raise HTTPException(
+            status_code=400,
+            detail="รูปแบบไฟล์ไม่ถูกต้อง รองรับเฉพาะ .jpg, .jpeg, .png, .webp"
+        )
+
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    clean_code = (item_no or "prod").strip().replace("/", "_").replace("\\", "_").replace(" ", "_")
+    safe_filename = f"{clean_code}_{uuid.uuid4().hex[:8]}{ext}"
+    file_path = os.path.join(UPLOAD_DIR, safe_filename)
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    image_url = f"/api/v1/ssm130/images/{safe_filename}"
+    return {
+        "success": True,
+        "image_url": image_url,
+        "filename": safe_filename,
+    }
+
+
+@router.get("/images/{filename}", summary="ดึงรูปภาพสินค้า")
+async def get_product_image(filename: str):
+    """
+    ดึงไฟล์รูปภาพจาก uploads/products/
+    """
+    safe_filename = os.path.basename(filename)
+    file_path = os.path.join(UPLOAD_DIR, safe_filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="ไม่พบรูปภาพ")
+    return FileResponse(file_path)
+

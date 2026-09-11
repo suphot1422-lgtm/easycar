@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil,
-  Tag, Box, Info, Settings, DollarSign, Layers, Shield, FileText
+  Tag, Box, Info, Settings, DollarSign, Layers, Shield, FileText,
+  Upload, Trash2, Maximize2, Car, Image as ImageIcon
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -78,6 +79,7 @@ interface ProductRow {
   insurance_amount1: number
   insurance_amount2: number
   abb_code: string
+  image_url?: string
 
   frame_format?: string
   model_group?: string
@@ -152,6 +154,7 @@ const EMPTY_FORM: ProductRow = {
   insurance_amount1: 0,
   insurance_amount2: 0,
   abb_code: "",
+  image_url: "",
   item_type: "S",
   status: "A",
 }
@@ -181,8 +184,43 @@ function SSM130Dialog({
   const [form, setForm] = useState<ProductRow>({ ...EMPTY_FORM })
   const [activeTab, setActiveTab] = useState<TabKey>("general")
   const [saving, setSaving] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const isEdit = !!editTarget
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingImage(true)
+    setError(null)
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      formData.append("item_no", form.item_no || "PROD")
+
+      const res = await fetch(`${API}/api/v1/ssm130/upload-image`, {
+        method: "POST",
+        body: formData,
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.detail || "อัปโหลดรูปภาพไม่สำเร็จ")
+      }
+      const data = await res.json()
+      if (data.image_url) {
+        setForm(prev => ({ ...prev, image_url: data.image_url }))
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ")
+    } finally {
+      setUploadingImage(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
+    }
+  }
 
   useEffect(() => {
     if (open) {
@@ -371,8 +409,8 @@ function SSM130Dialog({
             ───────────────────────────────────────────────── */}
             {activeTab === "general" && (
               <div className="bg-slate-50/50 dark:bg-slate-950/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
-                {/* บรรทัดที่ 1: รหัสสินค้า */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* บรรทัดที่ 1: รหัสสินค้า และ รูปภาพประกอบสินค้า */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                       รหัสสินค้า (Item Code)
@@ -388,6 +426,59 @@ function SSM130Dialog({
                       )}
                       required
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รูปภาพประกอบสินค้า (Product Image)
+                    </label>
+                    <div className="flex items-center gap-3">
+                      {form.image_url ? (
+                        <div className="relative w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 shadow-xs">
+                          <img
+                            src={form.image_url}
+                            alt="Preview"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/50 flex items-center justify-center text-slate-400 shrink-0">
+                          <ImageIcon className="h-5 w-5 stroke-[1.5]" />
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          accept="image/png,image/jpeg,image/webp,image/jpg"
+                          className="hidden"
+                          onChange={handleImageUpload}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={uploadingImage}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="h-8 text-xs gap-1 font-medium"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {uploadingImage ? "กำลังอัปโหลด..." : form.image_url ? "เปลี่ยนรูป" : "เลือกรูปภาพ"}
+                        </Button>
+                        {form.image_url && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setForm({ ...form, image_url: "" })}
+                            className="h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1 px-2"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            ลบรูป
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -917,6 +1008,7 @@ export default function SSM130Page() {
   const [selectedRow, setSelectedRow] = useState<ProductRow | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<ProductRow | null>(null)
+  const [zoomImage, setZoomImage] = useState<{ url: string; item_no: string; name: string } | null>(null)
 
   // Load Lookups Once
   useEffect(() => {
@@ -1103,6 +1195,7 @@ export default function SSM130Page() {
           <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
             <TableRow className="border-b hover:bg-transparent">
               <TableHead className="w-8 text-center text-[10px]"></TableHead>
+              <TableHead className="w-12 text-center font-semibold text-[11px]">รูปภาพ</TableHead>
               <TableHead className="w-16 text-center font-semibold text-[11px]">สถานะ</TableHead>
               <TableHead className="w-36 font-semibold text-[11px]">รหัสสินค้า</TableHead>
               <TableHead className="font-semibold text-[11px]">ชื่อสินค้าภาษาไทย</TableHead>
@@ -1117,14 +1210,14 @@ export default function SSM130Page() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-12 text-xs text-muted-foreground">
+                <TableCell colSpan={11} className="text-center py-12 text-xs text-muted-foreground">
                   <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
                   กำลังเรียกข้อมูลสินค้าจากฐานข้อมูล...
                 </TableCell>
               </TableRow>
             ) : products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-12 text-xs text-muted-foreground font-mono">
+                <TableCell colSpan={11} className="text-center py-12 text-xs text-muted-foreground font-mono">
                   -- ไม่พบข้อมูลสินค้าตรงตามที่ระบุในฐานข้อมูล --
                 </TableCell>
               </TableRow>
@@ -1146,6 +1239,41 @@ export default function SSM130Page() {
                   >
                     <TableCell className="text-center font-mono text-[11px] py-1 px-1 text-muted-foreground">
                       {isSelected ? "▶" : ""}
+                    </TableCell>
+                    {/* คอลัมน์รูปภาพด้านหน้าสุด */}
+                    <TableCell className="text-center py-1 px-1">
+                      {r.image_url ? (
+                        <button
+                          type="button"
+                          title="คลิก 1 ครั้งเพื่อขยายดูรูปภาพ"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setZoomImage({
+                              url: r.image_url!,
+                              item_no: r.item_no,
+                              name: `${r.thai_name_line1 || ""} ${r.thai_name_line2 ? `(${r.thai_name_line2})` : ""}`.trim() || r.eng_name_line1 || r.item_no,
+                            })
+                          }}
+                          className="relative group inline-flex items-center justify-center w-8 h-8 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:ring-2 hover:ring-indigo-500 transition-all cursor-zoom-in shadow-xs"
+                        >
+                          <img
+                            src={r.image_url}
+                            alt={r.item_no}
+                            className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+                          />
+                          <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                            <Maximize2 className="h-3 w-3 text-white drop-shadow" />
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="inline-flex w-8 h-8 rounded-md items-center justify-center bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 border border-slate-200/80 dark:border-slate-800">
+                          {tab === "V" ? (
+                            <Car className="h-3.5 w-3.5 stroke-[1.5]" />
+                          ) : (
+                            <Box className="h-3.5 w-3.5 stroke-[1.5]" />
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-center py-1">
                       <Badge
@@ -1276,6 +1404,45 @@ export default function SSM130Page() {
         onSuccess={loadProducts}
         lookups={lookups}
       />
+
+      {/* ─────────────────────────────────────────────────
+          Lightbox Modal ขยายดูรูปภาพขนาดใหญ่
+      ───────────────────────────────────────────────── */}
+      <Dialog open={!!zoomImage} onOpenChange={(open) => !open && setZoomImage(null)}>
+        <DialogContent className="max-w-2xl p-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xl">
+          <DialogHeader className="p-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-row items-center justify-between">
+            <div className="space-y-1">
+              <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <span className="font-mono text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
+                  {zoomImage?.item_no}
+                </span>
+                <span>{zoomImage?.name}</span>
+              </DialogTitle>
+            </div>
+          </DialogHeader>
+          <div className="p-4 flex items-center justify-center bg-slate-950/5 dark:bg-slate-950/50 min-h-[320px]">
+            {zoomImage?.url && (
+              <img
+                src={zoomImage.url}
+                alt={zoomImage.name}
+                className="max-h-[65vh] w-auto max-w-full rounded-lg object-contain shadow-md border border-slate-200 dark:border-slate-800"
+              />
+            )}
+          </div>
+          <div className="p-3 bg-muted/20 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs text-muted-foreground">
+            <span>กดปุ่ม Esc หรือคลิกด้านนอกเพื่อปิดรูปภาพ</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setZoomImage(null)}
+              className="h-7 text-xs"
+            >
+              ปิดหน้าต่าง
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
