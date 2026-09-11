@@ -161,7 +161,7 @@ class ProductCreate(BaseModel):
 
     frame_format: Optional[str] = Field("", max_length=50)
     model_group: Optional[str] = Field("", max_length=10)
-    item_type: str = Field("S", pattern="^[VS]$")
+    item_type: str = Field("S", pattern="^[VSX]$")
     status: str = Field("A", pattern="^[AI]$")
 
 
@@ -223,7 +223,7 @@ class ProductUpdate(BaseModel):
     
     frame_format: Optional[str] = Field(None, max_length=50)
     model_group: Optional[str] = Field(None, max_length=10)
-    item_type: Optional[str] = Field(None, pattern="^[VS]$")
+    item_type: Optional[str] = Field(None, pattern="^[VSX]$")
     status: Optional[str] = Field(None, pattern="^[AI]$")
 
 
@@ -411,7 +411,24 @@ def list_products(
             )
         )
     if item_type:
-        stmt = stmt.where(IszdtaProduct.item_type == item_type.strip().upper())
+        it = item_type.strip().upper()
+        if it == "X":
+            stmt = stmt.where(
+                or_(
+                    IszdtaProduct.item_type == "X",
+                    func.trim(IszdtaProduct.item_class) == "X"
+                )
+            )
+        elif it == "S":
+            stmt = stmt.where(
+                IszdtaProduct.item_type == "S",
+                or_(
+                    IszdtaProduct.item_class.is_(None),
+                    func.trim(IszdtaProduct.item_class) != "X"
+                )
+            )
+        else:
+            stmt = stmt.where(IszdtaProduct.item_type == it)
     if status:
         stmt = stmt.where(IszdtaProduct.status == status.strip().upper())
 

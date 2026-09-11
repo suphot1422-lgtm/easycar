@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ChevronLeft, ChevronRight, Plus, Pencil,
   Tag, Box, Info, Settings, DollarSign, Layers, Shield, FileText,
-  Upload, Trash2, Maximize2, Car, Image as ImageIcon
+  Upload, Trash2, Maximize2, Car, Image as ImageIcon, Building2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -249,7 +249,11 @@ function SSM130Dialog({
       if (editTarget) {
         setForm({ ...editTarget })
       } else {
-        setForm({ ...EMPTY_FORM, item_type: defaultType })
+        setForm({
+          ...EMPTY_FORM,
+          item_type: defaultType,
+          item_class: defaultType === "X" ? "X" : defaultType === "V" ? "1" : "0",
+        })
       }
     }
   }, [open, editTarget, defaultType])
@@ -1177,7 +1181,7 @@ export default function SSM130Page() {
         </div>
       </div>
 
-      {/* Tabs Switcher V / S */}
+      {/* Tabs Switcher V / S / X */}
       <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/10 border-b shrink-0">
         <button
           type="button"
@@ -1204,6 +1208,19 @@ export default function SSM130Page() {
         >
           <Box className="h-3.5 w-3.5" />
           สินค้า & ชิ้นส่วนอะไหล่ (Spare Parts)
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange("X")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded transition-all",
+            tab === "X"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "bg-background text-muted-foreground hover:text-foreground border"
+          )}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          สินทรัพย์ถาวร (Fixed Assets)
         </button>
       </div>
 
@@ -1289,6 +1306,8 @@ export default function SSM130Page() {
                         <div className="inline-flex w-8 h-8 rounded-md items-center justify-center bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 border border-slate-200/80 dark:border-slate-800">
                           {tab === "V" ? (
                             <Car className="h-3.5 w-3.5 stroke-[1.5]" />
+                          ) : tab === "X" ? (
+                            <Building2 className="h-3.5 w-3.5 stroke-[1.5]" />
                           ) : (
                             <Box className="h-3.5 w-3.5 stroke-[1.5]" />
                           )}
