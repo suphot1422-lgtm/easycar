@@ -361,6 +361,7 @@ def list_products(
     search: str | None = Query(None, description="ค้นหารหัส/ชื่อสินค้า"),
     item_no: str | None = Query(None, description="ค้นหารหัสสินค้า"),
     item_name: str | None = Query(None, description="ค้นหาชื่อสินค้า"),
+    company: str | None = Query("99", description="รหัสบริษัท (ค่าเริ่มต้น 99)"),
     item_type: str | None = Query(None, description="V=Vehicle, S=Spare parts"),
     status: str | None = Query(None, description="A=Active, I=Inactive"),
     page: int = Query(1, ge=1),
@@ -368,6 +369,9 @@ def list_products(
     db: Session = Depends(get_db),
 ):
     stmt = select(IszdtaProduct)
+
+    if company and company.strip():
+        stmt = stmt.where(IszdtaProduct.company == company.strip())
 
     if item_no and item_no.strip():
         code_term = f"%{item_no.strip()}%"

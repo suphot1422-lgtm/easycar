@@ -921,6 +921,7 @@ export default function SSM130Page() {
     setLoading(true)
     try {
       const params = new URLSearchParams({
+        company: "99",
         page: String(page),
         page_size: String(PAGE_SIZE),
         item_type: tab,
