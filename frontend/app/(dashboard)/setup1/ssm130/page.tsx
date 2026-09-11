@@ -890,7 +890,8 @@ function SSM130Dialog({
 export default function SSM130Page() {
   const router = useRouter()
   const [tab, setTab] = useState<string>("S") // S = Spare Parts, V = Vehicles
-  const [search, setSearch] = useState("")
+  const [searchCode, setSearchCode] = useState("")
+  const [searchName, setSearchName] = useState("")
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [products, setProducts] = useState<ProductRow[]>([])
@@ -924,7 +925,8 @@ export default function SSM130Page() {
         page_size: String(PAGE_SIZE),
         item_type: tab,
       })
-      if (search) params.set("search", search)
+      if (searchCode.trim()) params.set("item_no", searchCode.trim())
+      if (searchName.trim()) params.set("item_name", searchName.trim())
 
       const r = await fetch(`${API}/api/v1/ssm130/products?${params}`)
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
@@ -936,22 +938,28 @@ export default function SSM130Page() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, tab])
+  }, [page, searchCode, searchName, tab])
 
   useEffect(() => {
     loadProducts()
     setSelectedRow(null)
   }, [loadProducts])
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearch(e.target.value)
+  const handleSearchCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchCode(e.target.value)
+    setPage(1)
+  }
+
+  const handleSearchNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchName(e.target.value)
     setPage(1)
   }
 
   const handleTabChange = (newTab: string) => {
     setTab(newTab)
     setPage(1)
-    setSearch("")
+    setSearchCode("")
+    setSearchName("")
   }
 
   const handleAdd = () => {
@@ -1008,17 +1016,30 @@ export default function SSM130Page() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* ค้นหา */}
-          <div className="relative w-64">
+          {/* ค้นหารหัสสินค้า */}
+          <div className="relative w-36 sm:w-44">
             <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="search"
-              placeholder="ค้นหารหัส, ชื่อสินค้า..."
-              value={search}
-              onChange={handleSearchChange}
+              placeholder="ค้นหารหัสสินค้า..."
+              value={searchCode}
+              onChange={handleSearchCodeChange}
               className="pl-8 h-7 text-xs"
             />
           </div>
+
+          {/* ค้นหาชื่อสินค้า */}
+          <div className="relative w-44 sm:w-56">
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="ค้นหาชื่อสินค้า..."
+              value={searchName}
+              onChange={handleSearchNameChange}
+              className="pl-8 h-7 text-xs"
+            />
+          </div>
+
           <Button
             variant="ghost"
             size="sm"
@@ -1168,7 +1189,8 @@ export default function SSM130Page() {
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/50">
           <span className="text-[10px] text-muted-foreground">
             แสดง {products.length} จาก {total.toLocaleString()} รายการ
-            {search && ` (ค้นหา: "${search}")`}
+            {searchCode && ` (รหัส: "${searchCode}")`}
+            {searchName && ` (ชื่อ: "${searchName}")`}
             <span className="ml-2 text-slate-400 hidden sm:inline">(ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)</span>
           </span>
           {maxPages > 1 && (

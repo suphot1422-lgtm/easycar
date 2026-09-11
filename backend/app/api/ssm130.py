@@ -34,52 +34,52 @@ class ProductRow(BaseModel):
     unit_name_en2: Optional[str] = ""
     unit_name_en3: Optional[str] = ""
     
-    conv_qty1: float = 1.0
-    conv_qty2: float = 1.0
+    conv_qty1: Optional[float] = 1.0
+    conv_qty2: Optional[float] = 1.0
     
-    std_cost1: float = 0.0
-    std_cost2: float = 0.0
-    std_cost3: float = 0.0
+    std_cost1: Optional[float] = 0.0
+    std_cost2: Optional[float] = 0.0
+    std_cost3: Optional[float] = 0.0
     
-    avg_cost1: float = 0.0
-    avg_cost2: float = 0.0
-    avg_cost3: float = 0.0
+    avg_cost1: Optional[float] = 0.0
+    avg_cost2: Optional[float] = 0.0
+    avg_cost3: Optional[float] = 0.0
     
-    price1: float = 0.0
-    price2: float = 0.0
-    price3: float = 0.0
+    price1: Optional[float] = 0.0
+    price2: Optional[float] = 0.0
+    price3: Optional[float] = 0.0
     
-    crit_stock1: int = 0
-    crit_stock2: int = 0
-    crit_stock3: int = 0
+    crit_stock1: Optional[int] = 0
+    crit_stock2: Optional[int] = 0
+    crit_stock3: Optional[int] = 0
     def_whs: Optional[str] = ""
     
-    pct_commission: float = 0.0
+    pct_commission: Optional[float] = 0.0
     discount_code: Optional[str] = ""
-    bom_level: int = 0
-    cal_depreciation: str = "N"
-    depreciation_years: int = 0
+    bom_level: Optional[int] = 0
+    cal_depreciation: Optional[str] = "N"
+    depreciation_years: Optional[int] = 0
     
     item_class: Optional[str] = ""
     sub_item_class: Optional[str] = ""
     item_series: Optional[str] = ""
     acc_code: Optional[str] = ""
     
-    lot_process: str = "N"
-    lot_calculation_method: str = "1"
-    update_stock: str = "Y"
+    lot_process: Optional[str] = "N"
+    lot_calculation_method: Optional[str] = "1"
+    update_stock: Optional[str] = "Y"
     
     frame_format: Optional[str] = ""
     model_group: Optional[str] = ""
-    item_type: str = "S" # V=Vehicle, S=Spare part
-    status: str = "A"
+    item_type: Optional[str] = "S" # V=Vehicle, S=Spare part
+    status: Optional[str] = "A"
 
     # AS/400 BIKPM1 specific columns
     brand_code: Optional[str] = ""
-    cylinder_capacity: int = 0
-    insurance_code: int = 0
-    insurance_amount1: float = 0.0
-    insurance_amount2: float = 0.0
+    cylinder_capacity: Optional[int] = 0
+    insurance_code: Optional[int] = 0
+    insurance_amount1: Optional[float] = 0.0
+    insurance_amount2: Optional[float] = 0.0
     abb_code: Optional[str] = ""
 
     # Enriched lookup descriptions
@@ -249,7 +249,13 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
     if_map = {r[0]: r[1] for r in if_rows}
 
     # Insurers
-    cust_codes = [str(int(p.insurance_code)) for p in items if p.insurance_code and int(p.insurance_code) > 0]
+    cust_codes = []
+    for p in items:
+        try:
+            if p.insurance_code and int(float(p.insurance_code)) > 0:
+                cust_codes.append(str(int(float(p.insurance_code))))
+        except (ValueError, TypeError):
+            pass
     cust_map = {}
     if cust_codes:
         c_rows = db.execute(text("""
@@ -262,6 +268,30 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
     results = []
     for p in items:
         d = {c.name: getattr(p, c.name) for c in p.__table__.columns}
+        d["conv_qty1"] = float(p.conv_qty1 or 1.0)
+        d["conv_qty2"] = float(p.conv_qty2 or 1.0)
+        d["std_cost1"] = float(p.std_cost1 or 0.0)
+        d["std_cost2"] = float(p.std_cost2 or 0.0)
+        d["std_cost3"] = float(p.std_cost3 or 0.0)
+        d["avg_cost1"] = float(p.avg_cost1 or 0.0)
+        d["avg_cost2"] = float(p.avg_cost2 or 0.0)
+        d["avg_cost3"] = float(p.avg_cost3 or 0.0)
+        d["price1"] = float(p.price1 or 0.0)
+        d["price2"] = float(p.price2 or 0.0)
+        d["price3"] = float(p.price3 or 0.0)
+        d["crit_stock1"] = int(p.crit_stock1 or 0)
+        d["crit_stock2"] = int(p.crit_stock2 or 0)
+        d["crit_stock3"] = int(p.crit_stock3 or 0)
+        d["cylinder_capacity"] = int(p.cylinder_capacity or 0)
+        d["insurance_code"] = int(p.insurance_code or 0)
+        d["insurance_amount1"] = float(p.insurance_amount1 or 0.0)
+        d["insurance_amount2"] = float(p.insurance_amount2 or 0.0)
+        d["pct_commission"] = float(p.pct_commission or 0.0)
+        d["bom_level"] = int(p.bom_level or 0)
+        d["depreciation_years"] = int(p.depreciation_years or 0)
+        d["item_type"] = p.item_type or "S"
+        d["status"] = p.status or "A"
+
         itc = (p.item_class or "").strip()
         brd = (p.brand_code or "").strip()
         srs = (p.item_series or "").strip()
@@ -329,6 +359,8 @@ def get_lookups(db: Session = Depends(get_db)):
 @router.get("/products", response_model=ProductListResponse, summary="รายการสินค้าทั้งหมด")
 def list_products(
     search: str | None = Query(None, description="ค้นหารหัส/ชื่อสินค้า"),
+    item_no: str | None = Query(None, description="ค้นหารหัสสินค้า"),
+    item_name: str | None = Query(None, description="ค้นหาชื่อสินค้า"),
     item_type: str | None = Query(None, description="V=Vehicle, S=Spare parts"),
     status: str | None = Query(None, description="A=Active, I=Inactive"),
     page: int = Query(1, ge=1),
@@ -337,13 +369,28 @@ def list_products(
 ):
     stmt = select(IszdtaProduct)
 
-    if search:
+    if item_no and item_no.strip():
+        code_term = f"%{item_no.strip()}%"
+        stmt = stmt.where(IszdtaProduct.item_no.ilike(code_term))
+    if item_name and item_name.strip():
+        name_term = f"%{item_name.strip()}%"
+        stmt = stmt.where(
+            or_(
+                IszdtaProduct.thai_name_line1.ilike(name_term),
+                IszdtaProduct.thai_name_line2.ilike(name_term),
+                IszdtaProduct.eng_name_line1.ilike(name_term),
+                IszdtaProduct.eng_name_line2.ilike(name_term),
+            )
+        )
+    if search and search.strip() and not item_no and not item_name:
         search_term = f"%{search.strip()}%"
         stmt = stmt.where(
             or_(
                 IszdtaProduct.item_no.ilike(search_term),
                 IszdtaProduct.thai_name_line1.ilike(search_term),
+                IszdtaProduct.thai_name_line2.ilike(search_term),
                 IszdtaProduct.eng_name_line1.ilike(search_term),
+                IszdtaProduct.eng_name_line2.ilike(search_term),
             )
         )
     if item_type:
