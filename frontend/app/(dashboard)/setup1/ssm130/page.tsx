@@ -371,6 +371,7 @@ function SSM130Dialog({
             ───────────────────────────────────────────────── */}
             {activeTab === "general" && (
               <div className="bg-slate-50/50 dark:bg-slate-950/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
+                {/* บรรทัดที่ 1: รหัสสินค้า */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
@@ -388,30 +389,9 @@ function SSM130Dialog({
                       required
                     />
                   </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                      คลังสินค้าเริ่มต้น (Default Warehouse)
-                    </label>
-                    <Input
-                      value={form.def_whs}
-                      maxLength={3}
-                      onChange={(e) => setForm({ ...form, def_whs: e.target.value.toUpperCase() })}
-                      className="h-8 text-xs font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                      รหัสย่อสินค้า (Abb.Code)
-                    </label>
-                    <Input
-                      value={form.abb_code}
-                      maxLength={6}
-                      onChange={(e) => setForm({ ...form, abb_code: e.target.value.toUpperCase() })}
-                      className="h-8 text-xs font-mono uppercase"
-                    />
-                  </div>
                 </div>
 
+                {/* บรรทัดที่ 2 & 3: ชื่อภาษาอังกฤษ และ ชื่อภาษาไทย */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
@@ -455,6 +435,32 @@ function SSM130Dialog({
                       maxLength={40}
                       onChange={(e) => setForm({ ...form, thai_name_line2: e.target.value })}
                       className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* บรรทัดที่ 4 (บรรทัดสุดท้าย): คลังสินค้าเริ่มต้น และ รหัสย่อสินค้า */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      คลังสินค้าเริ่มต้น (Default Warehouse)
+                    </label>
+                    <Input
+                      value={form.def_whs}
+                      maxLength={3}
+                      onChange={(e) => setForm({ ...form, def_whs: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      รหัสย่อสินค้า (Abb.Code)
+                    </label>
+                    <Input
+                      value={form.abb_code}
+                      maxLength={6}
+                      onChange={(e) => setForm({ ...form, abb_code: e.target.value.toUpperCase() })}
+                      className="h-8 text-xs font-mono uppercase"
                     />
                   </div>
                 </div>
@@ -742,7 +748,8 @@ function SSM130Dialog({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                {/* บรรทัดที่ 2: กระบอกสูบ (ซีซี) คู่กับ รหัสส่วนลด */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
                       กระบอกสูบ (ซีซี) (Cylinder Capacity)
@@ -767,42 +774,30 @@ function SSM130Dialog({
                       className="h-8 text-xs font-mono text-right"
                     />
                   </div>
-
-                  <div>
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                      จำนวนปีคิดค่าเสื่อม (Depreciate/Year)
-                    </label>
-                    <Input
-                      type="number"
-                      value={form.depreciation_years}
-                      onChange={(e) => setForm({ ...form, depreciation_years: parseInt(e.target.value, 10) || 0 })}
-                      onFocus={(e) => e.target.select()}
-                      className="h-8 text-xs font-mono text-right"
-                    />
-                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                {/* บรรทัดที่ 3: ปรับปรุงยอดสต็อก (Update Stock) คู่กับ คำนวณ Lot (Lot Calculate) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                      คิดค่าเสื่อมราคา (Calculate Depre.)
+                      ปรับปรุงยอดสต็อก (Update Stock)
                     </label>
                     <div className="flex gap-1 h-8 items-center">
                       <Button
                         type="button"
                         size="sm"
-                        variant={form.cal_depreciation === "Y" ? "default" : "outline"}
-                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
-                        onClick={() => setForm({ ...form, cal_depreciation: "Y" })}
+                        variant={form.update_stock === "Y" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.update_stock === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
+                        onClick={() => setForm({ ...form, update_stock: "Y" })}
                       >
                         ใช่ (Y)
                       </Button>
                       <Button
                         type="button"
                         size="sm"
-                        variant={form.cal_depreciation === "N" ? "default" : "outline"}
-                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
-                        onClick={() => setForm({ ...form, cal_depreciation: "N" })}
+                        variant={form.update_stock === "N" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.update_stock === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                        onClick={() => setForm({ ...form, update_stock: "N" })}
                       >
                         ไม่ใช่ (N)
                       </Button>
@@ -834,31 +829,47 @@ function SSM130Dialog({
                       </Button>
                     </div>
                   </div>
+                </div>
 
+                {/* บรรทัดที่ 4: คิดค่าเสื่อมราคา (Calculate Depre.) คู่กับ จำนวนปีคิดค่าเสื่อม (Depreciate/Year) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <div>
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
-                      ปรับปรุงยอดสต็อก (Update Stock)
+                      คิดค่าเสื่อมราคา (Calculate Depre.)
                     </label>
                     <div className="flex gap-1 h-8 items-center">
                       <Button
                         type="button"
                         size="sm"
-                        variant={form.update_stock === "Y" ? "default" : "outline"}
-                        className={cn("h-8 flex-1 text-xs", form.update_stock === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
-                        onClick={() => setForm({ ...form, update_stock: "Y" })}
+                        variant={form.cal_depreciation === "Y" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "Y" && "bg-indigo-600 hover:bg-indigo-700 text-white")}
+                        onClick={() => setForm({ ...form, cal_depreciation: "Y" })}
                       >
                         ใช่ (Y)
                       </Button>
                       <Button
                         type="button"
                         size="sm"
-                        variant={form.update_stock === "N" ? "default" : "outline"}
-                        className={cn("h-8 flex-1 text-xs", form.update_stock === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
-                        onClick={() => setForm({ ...form, update_stock: "N" })}
+                        variant={form.cal_depreciation === "N" ? "default" : "outline"}
+                        className={cn("h-8 flex-1 text-xs", form.cal_depreciation === "N" && "bg-slate-600 hover:bg-slate-700 text-white")}
+                        onClick={() => setForm({ ...form, cal_depreciation: "N" })}
                       >
                         ไม่ใช่ (N)
                       </Button>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block mb-1">
+                      จำนวนปีคิดค่าเสื่อม (Depreciate/Year)
+                    </label>
+                    <Input
+                      type="number"
+                      value={form.depreciation_years}
+                      onChange={(e) => setForm({ ...form, depreciation_years: parseInt(e.target.value, 10) || 0 })}
+                      onFocus={(e) => e.target.select()}
+                      className="h-8 text-xs font-mono text-right"
+                    />
                   </div>
                 </div>
               </div>
@@ -889,7 +900,7 @@ function SSM130Dialog({
 // ─────────────────────────────────────────────────
 export default function SSM130Page() {
   const router = useRouter()
-  const [tab, setTab] = useState<string>("S") // S = Spare Parts, V = Vehicles
+  const [tab, setTab] = useState<string>("V") // V = Vehicles, S = Spare Parts
   const [searchCode, setSearchCode] = useState("")
   const [searchName, setSearchName] = useState("")
   const [page, setPage] = useState(1)
@@ -1054,21 +1065,8 @@ export default function SSM130Page() {
         </div>
       </div>
 
-      {/* Tabs Switcher S / V */}
+      {/* Tabs Switcher V / S */}
       <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/10 border-b shrink-0">
-        <button
-          type="button"
-          onClick={() => handleTabChange("S")}
-          className={cn(
-            "flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded transition-all",
-            tab === "S"
-              ? "bg-indigo-600 text-white shadow-sm"
-              : "bg-background text-muted-foreground hover:text-foreground border"
-          )}
-        >
-          <Box className="h-3.5 w-3.5" />
-          สินค้า & ชิ้นส่วนอะไหล่ (Spare Parts)
-        </button>
         <button
           type="button"
           onClick={() => handleTabChange("V")}
@@ -1081,6 +1079,19 @@ export default function SSM130Page() {
         >
           <Tag className="h-3.5 w-3.5" />
           รถยนต์ & ยานพาหนะ (Vehicles)
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange("S")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded transition-all",
+            tab === "S"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "bg-background text-muted-foreground hover:text-foreground border"
+          )}
+        >
+          <Box className="h-3.5 w-3.5" />
+          สินค้า & ชิ้นส่วนอะไหล่ (Spare Parts)
         </button>
       </div>
 
