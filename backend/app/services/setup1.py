@@ -58,7 +58,7 @@ def get_all_sales_targets(
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     items = list(db.scalars(stmt).all())
 
-    # Enrich product names from BIKPM1 if not set
+    # Enrich product names from BIKPM1
     if items:
         p_types = [i.product_type.strip() for i in items if i.product_type]
         if p_types:
@@ -69,8 +69,10 @@ def get_all_sales_targets(
             pm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in pm1_rows}
             for itm in items:
                 k = (itm.product_type or "").strip()
-                if k in pm1_map and not itm.description:
-                    itm.description = pm1_map[k]
+                p_name = pm1_map.get(k, "")
+                itm.product_name = p_name
+                if not itm.description:
+                    itm.description = p_name
 
     return total, items
 
@@ -146,21 +148,79 @@ def get_all_customer_sales_targets(
     stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     items = list(db.scalars(stmt).all())
 
-    # Enrich customer names from BIKCM1 if not set
+    # Enrich customer names from BIKCM1 and product names from BIKPM1
     if items:
         c_nos = [i.customer_no.strip() for i in items if i.customer_no]
+        p_types = [i.product_type.strip() for i in items if i.product_type]
+        cm1_map = {}
+        pm1_map = {}
         if c_nos:
             cm1_rows = db.execute(
                 text('SELECT TRIM("CNOCM1"), "TNMCM1" FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") IN :nos'),
                 {"nos": tuple(c_nos)},
             ).fetchall()
             cm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in cm1_rows}
-            for itm in items:
-                k = (itm.customer_no or "").strip()
-                if k in cm1_map and not itm.description:
-                    itm.description = cm1_map[k]
+        if p_types:
+            pm1_rows = db.execute(
+                text('SELECT TRIM("ITNPM1"), "TN1PM1" FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") IN :nos'),
+                {"nos": tuple(p_types)},
+            ).fetchall()
+            pm1_map = {r[0]: (r[1].strip() if r[1] else "") for r in pm1_rows}
+        for itm in items:
+            c_key = (itm.customer_no or "").strip()
+            p_key = (itm.product_type or "").strip()
+            itm.customer_name = cm1_map.get(c_key, "")
+            itm.product_name = pm1_map.get(p_key, "")
+            if not itm.description:
+                itm.description = itm.customer_name
 
     return total, items
+
+
+def lookup_products(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
+    """Fast autocomplete search for products from BIKPM1 (Item No + Thai Name)."""
+    query_sql = '''
+        SELECT TRIM("ITNPM1") AS code, TRIM(COALESCE("TN1PM1", '')) AS name
+        FROM iszdta."BIKPM1"
+    '''
+    params: dict = {}
+    if search and search.strip():
+        query_sql += '''
+            WHERE "ITNPM1" ILIKE :s OR "TN1PM1" ILIKE :s
+        '''
+        params["s"] = f"%{search.strip()}%"
+
+    query_sql += '''
+        ORDER BY (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("ITNPM1") ~ '^[0-9]+$' THEN LPAD(TRIM("ITNPM1"), 10, '0') ELSE TRIM("ITNPM1") END) ASC
+        LIMIT :limit
+    '''
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
+
+
+def lookup_customers(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
+    """Fast autocomplete search for customers from BIKCM1 (Customer No + Customer Name)."""
+    query_sql = '''
+        SELECT TRIM("CNOCM1") AS code, TRIM(COALESCE("TNMCM1", '')) AS name
+        FROM iszdta."BIKCM1"
+    '''
+    params: dict = {}
+    if search and search.strip():
+        query_sql += '''
+            WHERE "CNOCM1" ILIKE :s OR "TNMCM1" ILIKE :s
+        '''
+        params["s"] = f"%{search.strip()}%"
+
+    query_sql += '''
+        ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                 (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 10, '0') ELSE TRIM("CNOCM1") END) ASC
+        LIMIT :limit
+    '''
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
 
 
 def get_customer_sales_target(db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str) -> SetupCustomerSalesTarget | None:

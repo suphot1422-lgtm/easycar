@@ -812,6 +812,14 @@ class SetupSalesTarget(Base):
         self._description_val = value
 
     @property
+    def product_name(self) -> str | None:
+        return getattr(self, "_product_name_val", None)
+
+    @product_name.setter
+    def product_name(self, value: str | None) -> None:
+        self._product_name_val = value
+
+    @property
     def target_qty(self) -> float:
         return float(sum(filter(None, [self.qty01, self.qty02, self.qty03, self.qty04,
                                        self.qty05, self.qty06, self.qty07, self.qty08,
@@ -908,6 +916,22 @@ class SetupCustomerSalesTarget(Base):
     @description.setter
     def description(self, value: str | None) -> None:
         self._description_val = value
+
+    @property
+    def customer_name(self) -> str | None:
+        return getattr(self, "_customer_name_val", None)
+
+    @customer_name.setter
+    def customer_name(self, value: str | None) -> None:
+        self._customer_name_val = value
+
+    @property
+    def product_name(self) -> str | None:
+        return getattr(self, "_product_name_val", None)
+
+    @product_name.setter
+    def product_name(self, value: str | None) -> None:
+        self._product_name_val = value
 
     @property
     def target_qty(self) -> float:

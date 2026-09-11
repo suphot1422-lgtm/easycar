@@ -55,6 +55,7 @@ class SetupSalesTargetUpdate(BaseModel):
 
 class SetupSalesTargetResponse(SetupSalesTargetBase):
     # No pattern — Response allows any value (AS/400 migration may have non-standard status)
+    product_name: Optional[str] = None
     status: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
@@ -116,6 +117,8 @@ class SetupCustomerSalesTargetUpdate(BaseModel):
 
 
 class SetupCustomerSalesTargetResponse(SetupCustomerSalesTargetBase):
+    customer_name: Optional[str] = None
+    product_name: Optional[str] = None
     status: Optional[str] = None
     created_by: Optional[str] = None
     created_date: Optional[datetime] = None
@@ -129,6 +132,16 @@ class SetupCustomerSalesTargetListResponse(BaseModel):
     page: int
     page_size: int
     items: list[SetupCustomerSalesTargetResponse]
+
+
+# ── SSM160: Fast Lookup Schemas ───────────────────────────────────────────────
+
+class SetupLookupItem(BaseModel):
+    code: str
+    name: str
+
+class SetupLookupListResponse(BaseModel):
+    items: list[SetupLookupItem]
 
 
 # ── SSM170: Opening Inventory ─────────────────────────────────────────────────

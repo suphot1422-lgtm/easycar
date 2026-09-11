@@ -19,6 +19,7 @@ from app.schemas.setup1 import (
     SetupInputTaxOutstandingCreate, SetupInputTaxOutstandingUpdate, SetupInputTaxOutstandingResponse, SetupInputTaxOutstandingListResponse,
     SetupReservationSearchResponse, SetupReservationSearchListResponse,
     ApOutstandingResponse, ApOutstandingListResponse, ApPaymentCreateRequest, ApPaymentResponse,
+    SetupLookupListResponse,
 )
 from app.services.setup1 import (
     get_all_sales_targets, get_sales_target, create_sales_target, update_sales_target, delete_sales_target,
@@ -30,9 +31,32 @@ from app.services.setup1 import (
     get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
     get_all_reserved_chassis, withdraw_chassis_reservation,
     get_ap_outstanding_list, create_ap_payment,
+    lookup_products, lookup_customers,
 )
 
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
+
+
+# ── SSM160: Autocomplete Lookups (BIKPM1 & BIKCM1) ────────────────────────────
+
+@router.get("/lookup/products", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อสินค้า (BIKPM1)")
+def search_products(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อสินค้า"),
+    limit: int = Query(30, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_products(db, search=search, limit=limit)
+    return {"items": items}
+
+
+@router.get("/lookup/customers", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อลูกค้า (BIKCM1)")
+def search_customers(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อลูกค้า"),
+    limit: int = Query(30, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_customers(db, search=search, limit=limit)
+    return {"items": items}
 
 
 # ── SSM160: Sales Targets ────────────────────────────────────────────────────

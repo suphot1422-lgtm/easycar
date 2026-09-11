@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Target, Plus, Search, ChevronLeft, ChevronRight, X, Save, Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +19,7 @@ interface ProductTarget {
   branch: string
   year: number
   product_type: string
+  product_name?: string | null
   description: string | null
   qty01: number; qty02: number; qty03: number; qty04: number
   qty05: number; qty06: number; qty07: number; qty08: number
@@ -34,7 +35,9 @@ interface CustomerTarget {
   branch: string
   year: number
   product_type: string
+  product_name?: string | null
   customer_no: string
+  customer_name?: string | null
   description: string | null
   qty01: number; qty02: number; qty03: number; qty04: number
   qty05: number; qty06: number; qty07: number; qty08: number
@@ -43,6 +46,11 @@ interface CustomerTarget {
   amt05: number; amt06: number; amt07: number; amt08: number
   amt09: number; amt10: number; amt11: number; amt12: number
   status: string
+}
+
+interface CustomerFormState extends Partial<CustomerTarget> {
+  customer_name?: string
+  product_name?: string
 }
 
 const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
@@ -56,8 +64,8 @@ const emptyProductForm = (): Partial<ProductTarget> => ({
   status: "A",
 })
 
-const emptyCustomerForm = (): Partial<CustomerTarget> => ({
-  company: "99", branch: "01", year: 2568, product_type: "", customer_no: "", description: "",
+const emptyCustomerForm = (): CustomerFormState => ({
+  company: "99", branch: "01", year: 2568, product_type: "", customer_no: "", customer_name: "", product_name: "", description: "",
   qty01: 0, qty02: 0, qty03: 0, qty04: 0, qty05: 0, qty06: 0,
   qty07: 0, qty08: 0, qty09: 0, qty10: 0, qty11: 0, qty12: 0,
   amt01: 0, amt02: 0, amt03: 0, amt04: 0, amt05: 0, amt06: 0,
@@ -73,6 +81,199 @@ const sumQty = (t: any) =>
 
 const sumAmt = (t: any) =>
   [t?.amt01, t?.amt02, t?.amt03, t?.amt04, t?.amt05, t?.amt06, t?.amt07, t?.amt08, t?.amt09, t?.amt10, t?.amt11, t?.amt12].reduce((a, b) => (a || 0) + (b || 0), 0)
+
+// ── Searchable Lookup Combobox Component ─────────────────────────────────────
+
+interface LookupItem {
+  code: string
+  name: string
+}
+
+interface SearchableLookupInputProps {
+  value: string
+  onChange: (value: string) => void
+  onSelect: (item: LookupItem) => void
+  lookupUrl: string
+  disabled?: boolean
+  maxLength?: number
+  className?: string
+}
+
+function SearchableLookupInput({
+  value,
+  onChange,
+  onSelect,
+  lookupUrl,
+  disabled = false,
+  maxLength,
+  className,
+}: SearchableLookupInputProps) {
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<LookupItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [focusedIndex, setFocusedIndex] = useState(-1)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const timerRef = useRef<NodeJS.Timeout | null>(null)
+
+  const fetchOptions = useCallback(async (query: string) => {
+    setLoading(true)
+    try {
+      const url = new URL(lookupUrl)
+      if (query.trim()) {
+        url.searchParams.set("search", query.trim())
+      }
+      url.searchParams.set("limit", "25")
+      const res = await fetch(url.toString())
+      if (res.ok) {
+        const data = await res.json()
+        setItems(data.items || [])
+      }
+    } catch {
+      setItems([])
+    } finally {
+      setLoading(false)
+    }
+  }, [lookupUrl])
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value
+    onChange(val)
+    if (!open) setOpen(true)
+    setFocusedIndex(-1)
+
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      fetchOptions(val)
+    }, 150)
+  }
+
+  const handleSelect = (item: LookupItem) => {
+    onChange(item.code)
+    onSelect(item)
+    setOpen(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return
+    if (e.key === "ArrowDown") {
+      e.preventDefault()
+      if (!open) {
+        setOpen(true)
+        fetchOptions(value)
+      } else {
+        setFocusedIndex(i => (i < items.length - 1 ? i + 1 : 0))
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault()
+      setFocusedIndex(i => (i > 0 ? i - 1 : items.length - 1))
+    } else if (e.key === "Enter") {
+      if (open && focusedIndex >= 0 && items[focusedIndex]) {
+        e.preventDefault()
+        handleSelect(items[focusedIndex])
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div ref={wrapperRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <Input
+          ref={inputRef}
+          value={value}
+          onChange={handleInputChange}
+          onFocus={() => {
+            if (!disabled) {
+              setOpen(true)
+              fetchOptions(value)
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          maxLength={maxLength}
+          className={cn(
+            "h-7 text-xs font-mono pr-6",
+            disabled && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
+            className
+          )}
+        />
+        {!disabled && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              setOpen(prev => !prev)
+              if (!open) {
+                fetchOptions(value)
+              }
+              inputRef.current?.focus()
+            }}
+            className="absolute right-1 text-muted-foreground hover:text-foreground p-0.5"
+          >
+            {loading ? <Loader2 className="h-3 w-3 animate-spin text-purple-600" /> : <Search className="h-3 w-3" />}
+          </button>
+        )}
+      </div>
+
+      {open && !disabled && (
+        <div className="absolute left-0 top-full mt-1 w-80 max-w-[90vw] z-50 rounded-md border bg-popover text-popover-foreground shadow-lg overflow-hidden animate-in fade-in-50 zoom-in-95">
+          <div className="max-h-56 overflow-y-auto p-1 divide-y divide-border/40 text-xs">
+            {loading && items.length === 0 ? (
+              <div className="flex items-center justify-center p-3 text-muted-foreground text-xs">
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
+                กำลังค้นหา...
+              </div>
+            ) : items.length === 0 ? (
+              <div className="p-3 text-center text-muted-foreground text-xs">
+                ไม่พบข้อมูล
+              </div>
+            ) : (
+              items.map((item, idx) => {
+                const isFocused = idx === focusedIndex
+                return (
+                  <button
+                    key={`${item.code}-${idx}`}
+                    type="button"
+                    onClick={() => handleSelect(item)}
+                    className={cn(
+                      "w-full text-left px-2.5 py-1.5 flex flex-col gap-0.5 rounded transition-colors",
+                      isFocused ? "bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200" : "hover:bg-muted/50"
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-xs text-foreground">
+                        {item.code}
+                      </span>
+                    </div>
+                    {item.name && (
+                      <span className="text-[11px] text-muted-foreground truncate">
+                        {item.name}
+                      </span>
+                    )}
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Main Page Component ──────────────────────────────────────────────────────
 
 export default function SSM160Page() {
   const router = useRouter()
@@ -99,7 +300,7 @@ export default function SSM160Page() {
 
   // Form states
   const [productForm, setProductForm] = useState<Partial<ProductTarget>>(emptyProductForm())
-  const [customerForm, setCustomerForm] = useState<Partial<CustomerTarget>>(emptyCustomerForm())
+  const [customerForm, setCustomerForm] = useState<CustomerFormState>(emptyCustomerForm())
   const [error, setError] = useState("")
 
   const PAGE_SIZE = 12
@@ -161,14 +362,21 @@ export default function SSM160Page() {
   const openEditProduct = useCallback((target: ProductTarget) => {
     setError("")
     setEditProductTarget(target)
-    setProductForm({ ...target })
+    setProductForm({
+      ...target,
+      description: target.description || target.product_name || "",
+    })
     setDialogOpen(true)
   }, [])
 
   const openEditCustomer = useCallback((target: CustomerTarget) => {
     setError("")
     setEditCustomerTarget(target)
-    setCustomerForm({ ...target })
+    setCustomerForm({
+      ...target,
+      customer_name: target.customer_name || target.description || "",
+      product_name: target.product_name || "",
+    })
     setDialogOpen(true)
   }, [])
 
@@ -204,7 +412,7 @@ export default function SSM160Page() {
   }, [dialogOpen, openAdd, router])
 
   const setProductF = (k: keyof ProductTarget, v: any) => setProductForm(f => ({ ...f, [k]: v }))
-  const setCustomerF = (k: keyof CustomerTarget, v: any) => setCustomerForm(f => ({ ...f, [k]: v }))
+  const setCustomerF = (k: keyof CustomerFormState, v: any) => setCustomerForm(f => ({ ...f, [k]: v }))
 
   // Save handler
   const handleSave = async () => {
@@ -230,10 +438,14 @@ export default function SSM160Page() {
           ? `${API}/api/v1/setup1/customer-sales-targets/${editCustomerTarget.company}/${editCustomerTarget.branch}/${editCustomerTarget.year}/${editCustomerTarget.product_type}/${editCustomerTarget.customer_no}`
           : `${API}/api/v1/setup1/customer-sales-targets`
         const method = editCustomerTarget ? "PUT" : "POST"
+        const payload = {
+          ...customerForm,
+          description: customerForm.customer_name || customerForm.description || "",
+        }
         const res = await fetch(url, {
           method,
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(customerForm),
+          body: JSON.stringify(payload),
         })
         if (!res.ok) {
           const err = await res.json()
@@ -340,7 +552,7 @@ export default function SSM160Page() {
                     <TableHead className="font-semibold text-foreground w-24">บ./สาขา</TableHead>
                     <TableHead className="font-semibold text-foreground w-20">ปี พ.ศ.</TableHead>
                     <TableHead className="font-semibold text-foreground w-40">รหัสประเภทสินค้า/รุ่น</TableHead>
-                    <TableHead className="font-semibold text-foreground">คำอธิบาย</TableHead>
+                    <TableHead className="font-semibold text-foreground">ชื่อสินค้า</TableHead>
                     <TableHead className="font-semibold text-foreground text-right w-28">รวมเป้า (คัน)</TableHead>
                     <TableHead className="font-semibold text-foreground text-right w-36">รวมเป้า (บาท)</TableHead>
                     <TableHead className="font-semibold text-foreground text-center w-20">สถานะ</TableHead>
@@ -370,7 +582,7 @@ export default function SSM160Page() {
                         <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
                         <TableCell className="font-mono">{t.year}</TableCell>
                         <TableCell className="font-mono font-bold text-slate-800">{t.product_type}</TableCell>
-                        <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300">{t.description || t.product_name || "—"}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmtAmt(sumAmt(t))}</TableCell>
                         <TableCell className="text-center">
@@ -388,11 +600,12 @@ export default function SSM160Page() {
               <Table className="text-xs">
                 <TableHeader className="bg-muted/40 sticky top-0">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-semibold text-foreground w-24">บ./สาขา</TableHead>
+                    <TableHead className="font-semibold text-foreground w-20">บ./สาขา</TableHead>
                     <TableHead className="font-semibold text-foreground w-20">ปี พ.ศ.</TableHead>
-                    <TableHead className="font-semibold text-foreground w-28">รหัสลูกค้า</TableHead>
-                    <TableHead className="font-semibold text-foreground w-36">ประเภทสินค้า/รุ่น</TableHead>
-                    <TableHead className="font-semibold text-foreground">คำอธิบาย</TableHead>
+                    <TableHead className="font-semibold text-foreground w-24">รหัสลูกค้า</TableHead>
+                    <TableHead className="font-semibold text-foreground min-w-[150px]">ชื่อลูกค้า</TableHead>
+                    <TableHead className="font-semibold text-foreground w-32">ประเภทสินค้า/รุ่น</TableHead>
+                    <TableHead className="font-semibold text-foreground min-w-[150px]">ชื่อสินค้า</TableHead>
                     <TableHead className="font-semibold text-foreground text-right w-28">รวมเป้า (คัน)</TableHead>
                     <TableHead className="font-semibold text-foreground text-right w-36">รวมเป้า (บาท)</TableHead>
                     <TableHead className="font-semibold text-foreground text-center w-20">สถานะ</TableHead>
@@ -400,11 +613,11 @@ export default function SSM160Page() {
                 </TableHeader>
                 <TableBody>
                   {loading ? (
-                    <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin inline mr-2" />กำลังโหลด...
                     </TableCell></TableRow>
                   ) : customerItems.length === 0 ? (
-                    <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">ไม่พบข้อมูล</TableCell></TableRow>
                   ) : customerItems.map((t, idx) => {
                     const isSelected = selectedCustomer?.company === t.company && selectedCustomer?.branch === t.branch && selectedCustomer?.product_type === t.product_type && selectedCustomer?.customer_no === t.customer_no
                     return (
@@ -422,8 +635,13 @@ export default function SSM160Page() {
                         <TableCell className="font-mono font-medium">{t.company}/{t.branch}</TableCell>
                         <TableCell className="font-mono">{t.year}</TableCell>
                         <TableCell className="font-mono font-bold text-slate-800">{t.customer_no}</TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300 truncate max-w-[200px]" title={t.customer_name || t.description || ""}>
+                          {t.customer_name || t.description || "—"}
+                        </TableCell>
                         <TableCell className="font-mono">{t.product_type}</TableCell>
-                        <TableCell className="text-muted-foreground">{t.description || "—"}</TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300 truncate max-w-[200px]" title={t.product_name || ""}>
+                          {t.product_name || "—"}
+                        </TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmt(sumQty(t))}</TableCell>
                         <TableCell className="text-right font-mono font-semibold">{fmtAmt(sumAmt(t))}</TableCell>
                         <TableCell className="text-center">
@@ -440,12 +658,14 @@ export default function SSM160Page() {
             )}
           </div>
 
-          {/* Bottom Action Footer & Pagination */}
-          <div className="flex items-center justify-between p-2.5 border-t shrink-0 bg-muted/5">
-            <div className="flex items-center gap-1.5">
+          {/* Table Footer with Pagination & Exit Button */}
+          <div className="p-3 border-t bg-muted/10 shrink-0 flex justify-between items-center">
+            {/* Left: เพิ่มข้อมูล (F1) button */}
+            <div>
               <Button
+                variant="outline"
                 size="sm"
-                className="h-7 text-[11px] font-semibold bg-purple-600 hover:bg-purple-700 text-white"
+                className="h-7 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white"
                 onClick={openAdd}
               >
                 <Plus className="mr-1 h-3 w-3" />เพิ่มข้อมูล (F1)
@@ -508,8 +728,8 @@ export default function SSM160Page() {
             )}
 
             {activeTab === "product" ? (
-              <div className="grid grid-cols-4 gap-3 text-xs">
-                <div className="space-y-1">
+              <div className="grid grid-cols-12 gap-3 text-xs">
+                <div className="space-y-1 col-span-3">
                   <Label className="text-[10px] font-semibold text-muted-foreground">บริษัท</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editProductTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -519,7 +739,7 @@ export default function SSM160Page() {
                     maxLength={2}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-3">
                   <Label className="text-[10px] font-semibold text-muted-foreground">สาขา</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editProductTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -529,7 +749,7 @@ export default function SSM160Page() {
                     maxLength={2}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-3">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ปี พ.ศ.</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editProductTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -539,26 +759,30 @@ export default function SSM160Page() {
                     disabled={!!editProductTarget}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-3">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ประเภทสินค้า/รุ่น</Label>
-                  <Input
-                    className={cn("h-7 text-xs font-mono", editProductTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                  <SearchableLookupInput
                     value={productForm.product_type || ""}
-                    onChange={e => setProductF("product_type", e.target.value)}
+                    onChange={val => setProductF("product_type", val)}
+                    onSelect={item => {
+                      setProductF("product_type", item.code)
+                      setProductF("description", item.name)
+                    }}
+                    lookupUrl={`${API}/api/v1/setup1/lookup/products`}
                     disabled={!!editProductTarget}
-                    maxLength={15}
+                    maxLength={20}
                   />
                 </div>
-                <div className="space-y-1 col-span-2">
-                  <Label className="text-[10px] font-semibold text-muted-foreground">คำอธิบาย</Label>
+                <div className="space-y-1 col-span-8">
+                  <Label className="text-[10px] font-semibold text-muted-foreground">ชื่อสินค้า</Label>
                   <Input
                     className="h-7 text-xs"
                     value={productForm.description || ""}
                     onChange={e => setProductF("description", e.target.value)}
-                    maxLength={50}
+                    maxLength={100}
                   />
                 </div>
-                <div className="space-y-1 col-span-2">
+                <div className="space-y-1 col-span-4">
                   <Label className="text-[10px] font-semibold text-muted-foreground">สถานะ</Label>
                   <div className="flex gap-2">
                     <button
@@ -589,8 +813,8 @@ export default function SSM160Page() {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-5 gap-2.5 text-xs">
-                <div className="space-y-1">
+              <div className="grid grid-cols-12 gap-3 text-xs">
+                <div className="space-y-1 col-span-2">
                   <Label className="text-[10px] font-semibold text-muted-foreground">บริษัท</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editCustomerTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -600,7 +824,7 @@ export default function SSM160Page() {
                     maxLength={2}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-2">
                   <Label className="text-[10px] font-semibold text-muted-foreground">สาขา</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editCustomerTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -610,7 +834,7 @@ export default function SSM160Page() {
                     maxLength={2}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-2">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ปี พ.ศ.</Label>
                   <Input
                     className={cn("h-7 text-xs font-mono", editCustomerTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
@@ -620,36 +844,53 @@ export default function SSM160Page() {
                     disabled={!!editCustomerTarget}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-3">
                   <Label className="text-[10px] font-semibold text-muted-foreground">รหัสลูกค้า</Label>
-                  <Input
-                    className={cn("h-7 text-xs font-mono", editCustomerTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                  <SearchableLookupInput
                     value={customerForm.customer_no || ""}
-                    onChange={e => setCustomerF("customer_no", e.target.value)}
+                    onChange={val => setCustomerF("customer_no", val)}
+                    onSelect={item => {
+                      setCustomerF("customer_no", item.code)
+                      setCustomerF("customer_name", item.name)
+                    }}
+                    lookupUrl={`${API}/api/v1/setup1/lookup/customers`}
                     disabled={!!editCustomerTarget}
-                    maxLength={8}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-semibold text-muted-foreground">ประเภทสินค้า/รุ่น</Label>
-                  <Input
-                    className={cn("h-7 text-xs font-mono", editCustomerTarget && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
-                    value={customerForm.product_type || ""}
-                    onChange={e => setCustomerF("product_type", e.target.value)}
-                    disabled={!!editCustomerTarget}
-                    maxLength={15}
+                    maxLength={7}
                   />
                 </div>
                 <div className="space-y-1 col-span-3">
-                  <Label className="text-[10px] font-semibold text-muted-foreground">คำอธิบาย</Label>
-                  <Input
-                    className="h-7 text-xs"
-                    value={customerForm.description || ""}
-                    onChange={e => setCustomerF("description", e.target.value)}
-                    maxLength={50}
+                  <Label className="text-[10px] font-semibold text-muted-foreground">ประเภทสินค้า/รุ่น</Label>
+                  <SearchableLookupInput
+                    value={customerForm.product_type || ""}
+                    onChange={val => setCustomerF("product_type", val)}
+                    onSelect={item => {
+                      setCustomerF("product_type", item.code)
+                      setCustomerF("product_name", item.name)
+                    }}
+                    lookupUrl={`${API}/api/v1/setup1/lookup/products`}
+                    disabled={!!editCustomerTarget}
+                    maxLength={20}
                   />
                 </div>
-                <div className="space-y-1 col-span-2">
+                <div className="space-y-1 col-span-4">
+                  <Label className="text-[10px] font-semibold text-muted-foreground">ชื่อลูกค้า</Label>
+                  <Input
+                    className="h-7 text-xs"
+                    value={customerForm.customer_name || ""}
+                    onChange={e => setCustomerF("customer_name", e.target.value)}
+                    maxLength={100}
+                  />
+                </div>
+                <div className="space-y-1 col-span-4">
+                  <Label className="text-[10px] font-semibold text-muted-foreground">ชื่อสินค้า</Label>
+                  <Input
+                    className="h-7 text-xs"
+                    value={customerForm.product_name || ""}
+                    onChange={e => setCustomerF("product_name", e.target.value)}
+                    maxLength={100}
+                  />
+                </div>
+                <div className="space-y-1 col-span-4">
                   <Label className="text-[10px] font-semibold text-muted-foreground">สถานะ</Label>
                   <div className="flex gap-2">
                     <button
