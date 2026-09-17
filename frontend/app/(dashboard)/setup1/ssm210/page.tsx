@@ -48,7 +48,7 @@ const fmtDateCell = (d: string | null) => {
 }
 
 type ScreenStep = "type-select" | "filter" | "main"
-type FormStep = "input" | "adjust" | "confirm"
+type FormStep = "input" | "adjust"
 
 const PAGE_SIZE = 10
 
@@ -218,46 +218,6 @@ export default function SSM210Page() {
     return null
   }
 
-  const confirmAdjustment = () => {
-    let targetRow = selectedRow
-    if (!targetRow && referRecNo.trim()) {
-      targetRow = resolveReferRec(referRecNo)
-    }
-    if (!targetRow) {
-      setSaveError("กรุณาระบุ Refer Record No. ให้ถูกต้อง (หรือคลิกเลือกแถวในตาราง)")
-      referRecNoRef.current?.focus()
-      return
-    }
-
-    let amtStr = adjAmt.trim()
-    if (!amtStr) {
-      const curBal = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
-      const defAmt = Math.min(curBal, Math.abs(targetRow.balance))
-      amtStr = fmtAmt(defAmt)
-      setAdjAmt(amtStr)
-    }
-
-    const amt = parseFloat(amtStr.replace(/,/g, ""))
-    if (isNaN(amt) || amt <= 0) {
-      setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
-      adjRef.current?.focus()
-      return
-    }
-    const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
-    if (amt > curBalLeft + 0.005) {
-      setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
-      adjRef.current?.focus()
-      return
-    }
-    if (amt > Math.abs(targetRow.balance) + 0.005) {
-      setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
-      adjRef.current?.focus()
-      return
-    }
-    setSaveError("")
-    setFormStep("confirm")
-  }
-
   const handleAdjustEnter = async () => {
     if (document.activeElement === referRecNoRef.current) {
       // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
@@ -268,49 +228,56 @@ export default function SSM210Page() {
       } else {
         setSaveError("Invalid Refer Record No.")
       }
-    } else if (formStep === "confirm") {
-      await handleSave()
     } else {
-      confirmAdjustment()
+      // กด Enter ที่ช่อง Adjust Amount หรือกดคลิกปุ่มบันทึก → บันทึกตัดยอดและวนลูปทันที
+      await handleSave()
     }
   }
 
   const handleSave = async () => {
+    let targetRow = selectedRow
+    if (!targetRow && referRecNo.trim()) {
+      targetRow = resolveReferRec(referRecNo)
+    }
+    if (!targetRow) {
+      setSaveError("กรุณาเลือกรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุ Refer Record No. หรือคลิกแถวในตาราง)")
+      referRecNoRef.current?.focus()
+      return
+    }
+
+    const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+    let payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
+    if (payAmt <= 0) {
+      payAmt = Math.min(curBalLeft, Math.abs(targetRow.balance))
+      setAdjAmt(fmtAmt(payAmt))
+    }
+    if (payAmt <= 0) {
+      setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
+      adjRef.current?.focus()
+      return
+    }
+
+    if (payAmt > curBalLeft + 0.005) {
+      setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
+      adjRef.current?.focus()
+      return
+    }
+    if (payAmt > Math.abs(targetRow.balance) + 0.005) {
+      setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
+      adjRef.current?.focus()
+      return
+    }
+
     setSaving(true)
     setSaveError("")
     setSuccessMsg("")
     try {
-      let targetRow = selectedRow
-      if (!targetRow && referRecNo.trim()) {
-        targetRow = resolveReferRec(referRecNo)
-      }
-      if (!targetRow) {
-        setSaveError("กรุณาเลือกรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุ Refer Record No. หรือคลิกแถวในตาราง)")
-        referRecNoRef.current?.focus()
-        setSaving(false)
-        return
-      }
-
       // แปลง dateStr (DD/MM/YY หรือ DDMMYY) → ISO date YYYY-MM-DD
       const parsed = parseAS400Date(dateStr)
       const dd = parsed ? String(parsed.day).padStart(2, "0") : "01"
       const mm = parsed ? String(parsed.month).padStart(2, "0") : "01"
       const fullYear = parsed ? parsed.year : 2026
       const payDate = `${fullYear}-${mm}-${dd}`
-
-      const payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
-      if (payAmt <= 0) {
-        setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
-        setSaving(false)
-        return
-      }
-
-      const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
-      if (payAmt > curBalLeft + 0.005) {
-        setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
-        setSaving(false)
-        return
-      }
 
       // ── Payload ถูกต้องตาม AS/400 Business Logic ──
       // WRTAM2 ต้องการ RDCAM2/RDNAM2/RSQAM2 = ประเภท/เลขที่/ลำดับใบกำกับภาษี (จาก BIKAM1)
@@ -393,10 +360,9 @@ export default function SSM210Page() {
     setSelectedRow(t)
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    if (formStep === "adjust" || formStep === "confirm") {
+    if (formStep === "adjust") {
       const curBal = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
       setAdjAmt(fmtAmt(Math.min(curBal, Math.abs(t.balance))))
-      setFormStep("adjust")
       setTimeout(() => adjRef.current?.focus(), 100)
     }
   }
@@ -451,10 +417,7 @@ export default function SSM210Page() {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") {
           e.preventDefault()
-          if (formStep === "confirm") {
-            setFormStep("adjust")
-            setTimeout(() => adjRef.current?.focus(), 50)
-          } else if (formStep === "adjust") {
+          if (formStep === "adjust") {
             setFormStep("input")
             setTimeout(() => docNoRef.current?.focus(), 50)
           } else {
@@ -467,13 +430,7 @@ export default function SSM210Page() {
         }
         if (e.key === "F1") {
           e.preventDefault()
-          if (formStep === "confirm" || formStep === "adjust") handleSave()
-        }
-        if (e.key === "Enter") {
-          if (formStep === "confirm" && document.activeElement?.tagName !== "INPUT") {
-            e.preventDefault()
-            handleSave()
-          }
+          if (formStep === "adjust") handleSave()
         }
       }
     }
@@ -871,12 +828,7 @@ export default function SSM210Page() {
               <span className="text-right font-semibold font-mono">Refer Record No.</span>
               <Input
                 ref={referRecNoRef}
-                className={cn(
-                  "h-7 text-xs font-mono",
-                  formStep === "confirm"
-                    ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    : "border-primary ring-1 ring-primary bg-primary/5"
-                )}
+                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={referRecNo}
                 onChange={e => {
                   const val = e.target.value
@@ -886,7 +838,6 @@ export default function SSM210Page() {
                   resolveReferRec(val)
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-                disabled={formStep === "confirm"}
                 maxLength={3}
               />
               <div className="flex items-center gap-2 text-xs">
@@ -908,12 +859,7 @@ export default function SSM210Page() {
               <span className="text-right font-semibold font-mono">Adjust Amount</span>
               <Input
                 ref={adjRef}
-                className={cn(
-                  "h-7 text-xs text-right font-mono",
-                  formStep === "confirm"
-                    ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    : "border-primary ring-1 ring-primary bg-primary/5"
-                )}
+                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={adjAmt}
                 onChange={e => { setAdjAmt(e.target.value); setSaveError(""); setSuccessMsg("") }}
                 onFocus={(e) => e.target.select()}
@@ -924,7 +870,6 @@ export default function SSM210Page() {
                   }
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-                disabled={formStep === "confirm"}
               />
               <div className="flex items-center gap-2 text-xs">
                 {selectedRow && (
@@ -937,13 +882,6 @@ export default function SSM210Page() {
                 )}
               </div>
             </>
-          )}
-
-          {/* Prompt Banner when in Confirm Step (ตรงกับ AS/400 SCRN04 Image 2) */}
-          {formStep === "confirm" && (
-            <div className="col-span-3 py-1.5 px-4 text-center font-bold font-mono text-xs text-primary bg-primary/10 rounded border border-primary/30 animate-pulse my-1">
-              Press Enter to Record A/R Detail Data (กด Enter หรือคลิกปุ่มบันทึกเพื่อตัดยอด)
-            </div>
           )}
 
         </div>
@@ -959,14 +897,6 @@ export default function SSM210Page() {
               onClick={validateAndProceed}
             >
               Enter — Edit Input Data
-            </Button>
-          ) : formStep === "adjust" ? (
-            <Button
-              size="sm"
-              className="h-6 text-[10px] px-3"
-              onClick={confirmAdjustment}
-            >
-              ยืนยันยอดตัด (Enter)
             </Button>
           ) : (
             <Button
@@ -986,13 +916,7 @@ export default function SSM210Page() {
             variant="outline"
             size="sm"
             className="h-6 text-[10px] px-3"
-            onClick={() => {
-              if (formStep === "adjust" || formStep === "confirm") {
-                resetForm()
-              } else {
-                resetForm()
-              }
-            }}
+            onClick={resetForm}
           >
             Cancel Document Bal. Left (F4)
           </Button>
@@ -1002,10 +926,7 @@ export default function SSM210Page() {
             size="sm"
             className="h-6 text-[10px] px-3"
             onClick={() => {
-              if (formStep === "confirm") {
-                setFormStep("adjust")
-                setTimeout(() => adjRef.current?.focus(), 50)
-              } else if (formStep === "adjust") {
+              if (formStep === "adjust") {
                 setFormStep("input")
                 setTimeout(() => docNoRef.current?.focus(), 50)
               } else {
@@ -1013,7 +934,7 @@ export default function SSM210Page() {
               }
             }}
           >
-            {formStep === "confirm" ? "แก้ไขยอดตัด (F12)" : formStep === "adjust" ? "แก้ไขหัวเอกสาร (F12)" : "กลับตั้งค่า (F12)"}
+            {formStep === "adjust" ? "แก้ไขหัวเอกสาร (F12)" : "กลับตั้งค่า (F12)"}
           </Button>
 
           <div className="flex-1" />
