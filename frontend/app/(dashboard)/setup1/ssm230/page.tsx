@@ -832,277 +832,289 @@ export default function SSM230Page() {
       {/* ── AS/400 Green Divider Line (ตรงตามภาพ AS/400 Image 2) ── */}
       <div className="h-0.5 bg-emerald-600/70 w-full shrink-0" />
 
-      {/* ── Bottom Form (SCRN02 & SCRN03 — 8 Fields Triple-Checked with AS/400) ── */}
-      <div className="border-t bg-card shrink-0 px-8 py-3.5 overflow-y-auto max-h-[320px]">
+      {/* ── Bottom Form (SCRN02 & SCRN03 — 2-Column Compact Layout ไม่ล้นจอ) ── */}
+      <div className="border-t bg-card shrink-0 px-6 py-2.5">
         {saveError && (
-          <div className="flex items-center gap-2 text-[11px] text-rose-600 mb-2 bg-rose-50 border border-rose-200 rounded px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-[11px] text-rose-600 mb-1.5 bg-rose-50 border border-rose-200 rounded px-2.5 py-1">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{saveError}</span>
           </div>
         )}
         {successMsg && (
-          <div className="flex items-center gap-2 text-[11px] text-emerald-600 mb-2 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5">
+          <div className="flex items-center gap-2 text-[11px] text-emerald-600 mb-1.5 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-[200px_160px_1fr] gap-x-4 gap-y-1.5 items-center text-[11px]">
+        {/* ── 2 Columns: เอกสาร (ซ้าย) & เช็ค/ธนาคาร (ขวา) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1 text-[11px]">
 
-          {/* 1. Enter Document No. (DNOA#2 - 6 digits) */}
-          <span className="text-right font-semibold">
-            {formStep === "input" ? "กรอก " : ""}เลขที่เอกสาร :
-          </span>
-          <Input
-            ref={docNoRef}
-            className={cn(
-              "h-7 text-xs font-mono",
-              formStep === "input"
-                ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={docNo}
-            onChange={e => setDocNo(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                if (docAmt.trim()) validateAndProceed()
-                else amountRef.current?.focus()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={6}
-          />
-          <div className="text-[10px] text-muted-foreground">
-            {formStep === "input" && "(เลขที่เอกสาร 6 หลัก)"}
-          </div>
-
-          {/* 2. Date (DMY) (IDTA#2) */}
-          <span className="text-right font-semibold">วันที่เอกสาร (วัน/เดือน/ปี) :</span>
-          <AS400DatePicker
-            ref={dateRef}
-            inputClassName={cn(
-              "h-7 text-xs font-mono",
-              formStep === "input"
-                ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={dateStr}
-            onChange={val => setDateStr(val)}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                if (docAmt.trim()) validateAndProceed()
-                else amountRef.current?.focus()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={8}
-          />
-          <div className="text-[10px] text-muted-foreground font-mono">
-            {formStep === "input" && "(วว/ดด/ปป เช่น 17/09/26)"}
-          </div>
-
-          {/* 3. Document Amount (AMTA#2) */}
-          <span className="text-right font-semibold">จำนวนเงินเอกสาร :</span>
-          <Input
-            ref={amountRef}
-            className={cn(
-              "h-7 text-xs text-right font-mono",
-              formStep === "input"
-                ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={docAmt}
-            onChange={e => setDocAmt(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            onBlur={() => {
-              if (docAmt.trim()) {
-                const val = parseFloat(docAmt.replace(/,/g, ""))
-                if (!isNaN(val)) setDocAmt(fmtAmt(val))
-              }
-            }}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                validateAndProceed()
-              }
-            }}
-            disabled={formStep !== "input"}
-          />
-          <div className="text-[10px] text-muted-foreground">
-            {formStep === "input" && (
-              <span className="text-primary font-medium">
-                ★ สำหรับเงินสด (วิธีชำระ 1): กรอก 3 ช่องนี้แล้วกด Enter ครั้งเดียวได้ทันที
+          {/* ════ ฝั่งซ้าย: ข้อมูลเอกสารหลัก ════ */}
+          <div className="space-y-1">
+            {/* 1. เลขที่เอกสาร */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">
+                {formStep === "input" ? "กรอก " : ""}เลขที่เอกสาร :
               </span>
-            )}
-          </div>
-
-          {/* 4. Payment Type (PTP# - 1 char: 1-Cash, 2-Draft, 3-Cheque) */}
-          <span className="text-right font-semibold">วิธีชำระ :</span>
-          <Input
-            ref={payTypeRef}
-            className={cn(
-              "h-7 text-xs text-center font-mono w-16",
-              formStep === "input"
-                ? "border-primary/60 bg-background"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={payType}
-            onChange={e => {
-              const val = e.target.value.slice(-1)
-              if (["1", "2", "3", ""].includes(val)) setPayType(val || "1")
-            }}
-            onFocus={(e) => e.target.select()}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                if (payType === "1") validateAndProceed()
-                else pinTypeRef.current?.focus()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={1}
-          />
-          <div className="text-[10px] text-muted-foreground">
-            (1-เงินสด, 2-ดราฟต์, 3-เช็ค)
-          </div>
-
-          {/* 5. Payin Type (PINTP# - 1 char: L-Local, U-Upcountry) */}
-          <span className="text-right font-semibold">ประเภทการชำระ :</span>
-          <Input
-            ref={pinTypeRef}
-            className={cn(
-              "h-7 text-xs text-center font-mono w-16",
-              formStep === "input"
-                ? "border-primary/60 bg-background"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={pinType}
-            onChange={e => {
-              const val = e.target.value.toUpperCase().slice(-1)
-              if (["L", "U", ""].includes(val)) setPinType(val || "L")
-            }}
-            onFocus={(e) => e.target.select()}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                bankCodeRef.current?.focus()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={1}
-          />
-          <div className="text-[10px] text-muted-foreground">
-            (L-ในเขต/ท้องถิ่น, U-ต่างจังหวัด)
-          </div>
-
-          {/* 6. Bank Code (BKCD# - 3 chars) */}
-          <span className="text-right font-semibold">รหัสธนาคาร :</span>
-          <div className="flex items-center gap-2">
-            <Input
-              ref={bankCodeRef}
-              className={cn(
-                "h-7 text-xs font-mono w-20 uppercase",
-                formStep === "input"
-                  ? "border-primary/60 bg-background"
-                  : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-              )}
-              value={bankCode}
-              onChange={e => {
-                const val = e.target.value.toUpperCase()
-                setBankCode(val)
-                if (val && payType === "1") setPayType("3")
-              }}
-              onKeyDown={e => {
-                if (e.key === "Enter" && formStep === "input") {
-                  chequeNoRef.current?.focus()
-                }
-              }}
-              disabled={formStep !== "input"}
-              maxLength={3}
-            />
-            {bankName && (
-              <span className="text-[11px] font-sans text-foreground font-medium truncate max-w-[200px]">
-                {bankName}
+              <Input
+                ref={docNoRef}
+                className={cn(
+                  "h-7 text-xs font-mono",
+                  formStep === "input"
+                    ? "border-primary ring-1 ring-primary bg-primary/5"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={docNo}
+                onChange={e => setDocNo(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    if (docAmt.trim()) validateAndProceed()
+                    else amountRef.current?.focus()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={6}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                {formStep === "input" && "(6 หลัก)"}
               </span>
-            )}
-          </div>
-          <div className="text-[10px] text-muted-foreground">
-            (รหัสธนาคาร 3 หลัก เช่น CBR, CSB)
+            </div>
+
+            {/* 2. วันที่เอกสาร */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">วันที่เอกสาร :</span>
+              <AS400DatePicker
+                ref={dateRef}
+                inputClassName={cn(
+                  "h-7 text-xs font-mono",
+                  formStep === "input"
+                    ? "border-primary ring-1 ring-primary bg-primary/5"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={dateStr}
+                onChange={val => setDateStr(val)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    if (docAmt.trim()) validateAndProceed()
+                    else amountRef.current?.focus()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={8}
+              />
+              <span className="text-[10px] text-muted-foreground font-mono">
+                {formStep === "input" && "(วว/ดด/ปป)"}
+              </span>
+            </div>
+
+            {/* 3. จำนวนเงินเอกสาร */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">จำนวนเงินเอกสาร :</span>
+              <Input
+                ref={amountRef}
+                className={cn(
+                  "h-7 text-xs text-right font-mono",
+                  formStep === "input"
+                    ? "border-primary ring-1 ring-primary bg-primary/5"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={docAmt}
+                onChange={e => setDocAmt(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={() => {
+                  if (docAmt.trim()) {
+                    const val = parseFloat(docAmt.replace(/,/g, ""))
+                    if (!isNaN(val)) setDocAmt(fmtAmt(val))
+                  }
+                }}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    validateAndProceed()
+                  }
+                }}
+                disabled={formStep !== "input"}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                {formStep === "input" && "(กด Enter ได้ทันที)"}
+              </span>
+            </div>
+
+            {/* 4. วิธีชำระ */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">วิธีชำระ :</span>
+              <Input
+                ref={payTypeRef}
+                className={cn(
+                  "h-7 text-xs text-center font-mono w-16",
+                  formStep === "input"
+                    ? "border-primary/60 bg-background"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={payType}
+                onChange={e => {
+                  const val = e.target.value.slice(-1)
+                  if (["1", "2", "3", ""].includes(val)) setPayType(val || "1")
+                }}
+                onFocus={(e) => e.target.select()}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    if (payType === "1") validateAndProceed()
+                    else pinTypeRef.current?.focus()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={1}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                (1-เงินสด, 2-ดราฟต์, 3-เช็ค)
+              </span>
+            </div>
           </div>
 
-          {/* 7. Cheque No. (CQNO# - 8 chars) */}
-          <span className="text-right font-semibold">เลขที่เช็ค :</span>
-          <Input
-            ref={chequeNoRef}
-            className={cn(
-              "h-7 text-xs font-mono w-32",
-              formStep === "input"
-                ? "border-primary/60 bg-background"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={chequeNo}
-            onChange={e => {
-              const val = e.target.value
-              setChequeNo(val)
-              if (val && payType === "1") setPayType("3")
-            }}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                chequeDateRef.current?.focus()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={8}
-          />
-          <div className="text-[10px] text-muted-foreground">
-            (เลขที่เช็ค 8 หลัก)
-          </div>
+          {/* ════ ฝั่งขวา: ข้อมูลเช็คและธนาคาร ════ */}
+          <div className="space-y-1">
+            {/* 5. ประเภทการชำระ */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">ประเภทการชำระ :</span>
+              <Input
+                ref={pinTypeRef}
+                className={cn(
+                  "h-7 text-xs text-center font-mono w-16",
+                  formStep === "input"
+                    ? "border-primary/60 bg-background"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={pinType}
+                onChange={e => {
+                  const val = e.target.value.toUpperCase().slice(-1)
+                  if (["L", "U", ""].includes(val)) setPinType(val || "L")
+                }}
+                onFocus={(e) => e.target.select()}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    bankCodeRef.current?.focus()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={1}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                (L-ในเขต, U-ต่างจังหวัด)
+              </span>
+            </div>
 
-          {/* 8. Cheque Date (CQDTE#) */}
-          <span className="text-right font-semibold">วันที่เช็ค (วัน/เดือน/ปี) :</span>
-          <AS400DatePicker
-            ref={chequeDateRef}
-            inputClassName={cn(
-              "h-7 text-xs font-mono w-32",
-              formStep === "input"
-                ? "border-primary/60 bg-background"
-                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-            )}
-            value={chequeDateStr}
-            onChange={val => {
-              setChequeDateStr(val)
-              if (val && payType === "1") setPayType("3")
-            }}
-            onKeyDown={e => {
-              if (e.key === "Enter" && formStep === "input") {
-                validateAndProceed()
-              }
-            }}
-            disabled={formStep !== "input"}
-            maxLength={8}
-          />
-          <div className="text-[10px] text-muted-foreground font-mono">
-            (วันที่เช็ค วว/ดด/ปป)
-          </div>
-
-          {/* ════════ SCRN03: Adjustment Fields (เปิดเมื่อเข้าสู่ขั้นตอนตัดยอด) ════════ */}
-          {formStep === "adjust" && (
-            <>
-              <div className="col-span-3 h-px bg-border/80 my-1" />
-
-              {/* Document Balance Left (AMTA@3) */}
-              <span className="text-right font-semibold text-amber-600">ยอดเงินเอกสารคงเหลือ :</span>
-              <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-amber-600 text-sm">
-                  {fmtAmt(docBalance - curAdjVal)}
-                </span>
+            {/* 6. รหัสธนาคาร */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">รหัสธนาคาร :</span>
+              <div className="flex items-center gap-2">
+                <Input
+                  ref={bankCodeRef}
+                  className={cn(
+                    "h-7 text-xs font-mono w-20 uppercase",
+                    formStep === "input"
+                      ? "border-primary/60 bg-background"
+                      : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                  value={bankCode}
+                  onChange={e => {
+                    const val = e.target.value.toUpperCase()
+                    setBankCode(val)
+                    if (val && payType === "1") setPayType("3")
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" && formStep === "input") {
+                      chequeNoRef.current?.focus()
+                    }
+                  }}
+                  disabled={formStep !== "input"}
+                  maxLength={3}
+                />
               </div>
-              <div className="text-[10px] text-muted-foreground">
-                (ยอดเงินเอกสารคงเหลือสำหรับตัดรอบนี้)
-              </div>
+              <span className="text-[10px] text-muted-foreground truncate">
+                {bankName ? bankName : "(เช่น CBR, CSB)"}
+              </span>
+            </div>
 
-              {/* Refer Record No. (RCN#3) */}
-              <span className="text-right font-semibold">อ้างอิงลำดับที่ :</span>
+            {/* 7. เลขที่เช็ค */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">เลขที่เช็ค :</span>
+              <Input
+                ref={chequeNoRef}
+                className={cn(
+                  "h-7 text-xs font-mono w-28",
+                  formStep === "input"
+                    ? "border-primary/60 bg-background"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={chequeNo}
+                onChange={e => {
+                  const val = e.target.value
+                  setChequeNo(val)
+                  if (val && payType === "1") setPayType("3")
+                }}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    chequeDateRef.current?.focus()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={8}
+              />
+              <span className="text-[10px] text-muted-foreground">
+                (เลขที่เช็ค 8 หลัก)
+              </span>
+            </div>
+
+            {/* 8. วันที่เช็ค */}
+            <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
+              <span className="text-right font-semibold">วันที่เช็ค :</span>
+              <AS400DatePicker
+                ref={chequeDateRef}
+                inputClassName={cn(
+                  "h-7 text-xs font-mono w-28",
+                  formStep === "input"
+                    ? "border-primary/60 bg-background"
+                    : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+                value={chequeDateStr}
+                onChange={val => {
+                  setChequeDateStr(val)
+                  if (val && payType === "1") setPayType("3")
+                }}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && formStep === "input") {
+                    validateAndProceed()
+                  }
+                }}
+                disabled={formStep !== "input"}
+                maxLength={8}
+              />
+              <span className="text-[10px] text-muted-foreground font-mono">
+                (วว/ดด/ปป)
+              </span>
+            </div>
+          </div>
+
+        </div>
+
+        {/* ════════ SCRN03: แถบตัดยอดแนวนอน (เปิดเมื่อเข้าสู่ขั้นตอนตัดยอด) ════════ */}
+        {formStep === "adjust" && (
+          <div className="mt-2.5 pt-2 border-t border-amber-500/30 bg-amber-500/5 rounded-md px-3 py-1.5 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+            {/* กล่อง 1: ยอดเงินเอกสารคงเหลือ */}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-amber-700 dark:text-amber-400">ยอดเงินคงเหลือ :</span>
+              <span className="font-mono font-bold text-amber-600 text-sm bg-background border px-2 py-0.5 rounded shadow-xs">
+                {fmtAmt(docBalance - curAdjVal)}
+              </span>
+            </div>
+
+            {/* กล่อง 2: อ้างอิงลำดับที่ */}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold">อ้างอิงลำดับที่ :</span>
               <Input
                 ref={referRecNoRef}
-                className="h-7 text-xs font-mono w-24 border-primary ring-1 ring-primary bg-primary/5 font-bold"
+                className="h-7 text-xs font-mono w-16 text-center border-primary ring-1 ring-primary bg-background font-bold"
                 value={referRecNo}
                 onChange={e => {
                   const v = e.target.value
@@ -1112,28 +1124,14 @@ export default function SSM230Page() {
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
                 maxLength={3}
               />
-              <div className="flex items-center gap-4 text-[10px]">
-                {selectedRow ? (
-                  <>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
-                      <span className="font-bold font-mono text-rose-600">{fmtAmt(curBalBefore)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">ยอดหนี้ยกไปหลังตัด :</span>
-                      <span className="font-bold font-mono text-emerald-600">{fmtAmt(curBalAfter)}</span>
-                    </div>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">ระบุลำดับ เช่น 001 หรือคลิกเลือกแถวในตาราง</span>
-                )}
-              </div>
+            </div>
 
-              {/* Adjust Amount (ADJA#3) */}
-              <span className="text-right font-semibold">จำนวนเงินตัดยอด :</span>
+            {/* กล่อง 3: จำนวนเงินตัดยอด */}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold">จำนวนเงินตัดยอด :</span>
               <Input
                 ref={adjRef}
-                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 font-bold text-foreground"
+                className="h-7 text-xs text-right font-mono w-28 border-primary ring-1 ring-primary bg-background font-bold text-foreground"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
                 onFocus={(e) => e.target.select()}
@@ -1145,13 +1143,28 @@ export default function SSM230Page() {
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
               />
-              <div className="text-[10px] text-muted-foreground">
-                กด Enter หรือคลิกปุ่มเพื่อบันทึกตัดยอดเข้าแฟ้มหลักทันที
-              </div>
-            </>
-          )}
+            </div>
 
-        </div>
+            {/* กล่อง 4: ยอดก่อนตัด / หลังตัด */}
+            {selectedRow ? (
+              <div className="flex items-center gap-3 font-mono text-[10px] bg-background border rounded px-2 py-1">
+                <div className="flex items-center gap-1">
+                  <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
+                  <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
+                </div>
+                <div className="h-3 w-px bg-border" />
+                <div className="flex items-center gap-1">
+                  <span className="text-muted-foreground">ยกไปหลังตัด :</span>
+                  <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
+                </div>
+              </div>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">
+                (ระบุลำดับ หรือคลิกเลือกแถวในตารางด้านบน)
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Footer: AS/400 Function Keys (ตรงตาม Image 2 เป๊ะ) ── */}
