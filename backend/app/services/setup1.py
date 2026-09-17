@@ -682,6 +682,8 @@ def get_all_ar_outstanding(
     branch: str | None = None,
     year: int | None = None,
     doc_type: str | None = None,
+    min_balance: float | None = None,
+    non_zero_balance: bool = False,
     search: str | None = None,
     page: int = 1,
     page_size: int = 50,
@@ -695,7 +697,15 @@ def get_all_ar_outstanding(
         y = year % 100 if year > 99 else year
         stmt = stmt.where(SetupArOutstanding.year_as400 == y)
     if doc_type:
-        stmt = stmt.where(SetupArOutstanding.doc_type == doc_type)
+        if "," in doc_type:
+            types = [t.strip() for t in doc_type.split(",") if t.strip()]
+            stmt = stmt.where(SetupArOutstanding.doc_type.in_(types))
+        else:
+            stmt = stmt.where(SetupArOutstanding.doc_type == doc_type)
+    if non_zero_balance:
+        stmt = stmt.where(SetupArOutstanding.balance != 0)
+    elif min_balance is not None:
+        stmt = stmt.where(SetupArOutstanding.balance > min_balance)
     if search:
         stmt = stmt.where(
             or_(

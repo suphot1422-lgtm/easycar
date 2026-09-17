@@ -104,21 +104,22 @@ export default function SSM210Page() {
         page_size: String(PAGE_SIZE),
         company: filterCompany,
         branch: filterBranch,
+        doc_type: "112,115,125,127",
+        non_zero_balance: "true",
       })
       if (filterCust) params.set("search", filterCust)
+      if (filterYear) params.set("year", filterYear)
       const res = await fetch(`${API}/api/v1/setup1/ar-outstanding?${params}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      // กรอง balance > 0 ที่ฝั่ง client (ตรงกับ AS/400: BALAM1 IFLE 1 → GOTO skip)
-      const filtered = (data.items as ArOutstanding[]).filter(i => i.balance > 1)
-      setItems(filtered)
+      setItems(data.items as ArOutstanding[])
       setTotal(data.total)
     } catch {
       setSaveError("โหลดข้อมูลล้มเหลว")
     } finally {
       setLoading(false)
     }
-  }, [screenStep, page, filterCompany, filterBranch, filterCust])
+  }, [screenStep, page, filterCompany, filterBranch, filterCust, filterYear])
 
   useEffect(() => { fetchData() }, [fetchData])
 
@@ -554,7 +555,7 @@ export default function SSM210Page() {
                     <td className={cn("px-2 font-mono", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {rcNo}
                     </td>
-                    <td className="px-1 text-center font-mono">{t.doc_type || "—"}</td>
+                    <td className="px-1 text-center font-mono font-bold text-primary">{t.doc_type || "—"}</td>
                     <td className="px-1 text-center font-mono">
                       {t.year_as400 ? String(t.year_as400).slice(-2) : "—"}
                     </td>
@@ -566,7 +567,7 @@ export default function SSM210Page() {
                     <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.orig_amt)}
                     </td>
-                    <td className={cn("px-2 text-right font-mono", isSelected ? "text-primary-foreground" : "text-amber-600")}>
+                    <td className={cn("px-2 text-right font-mono font-semibold", isSelected ? "text-primary-foreground" : t.balance < 0 ? "text-rose-600 font-bold" : "text-amber-600")}>
                       {fmtAmt(t.balance)}
                     </td>
                   </tr>
@@ -580,7 +581,7 @@ export default function SSM210Page() {
       {/* ── Divider + Pagination (AS/400 style separator) ── */}
       <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
         <span className="text-[9px] text-muted-foreground font-mono">
-          แสดง {items.length} จาก {total.toLocaleString()} รายการ (ยอดค้างชำระ &gt; 0)
+          แสดง {items.length} จาก {total.toLocaleString()} รายการ (ประเภท 112, 115, 125, 127 — ยอดคงเหลือ ≠ 0)
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
