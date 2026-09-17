@@ -13,12 +13,12 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
 // AS/400 A/R Detail Record Types (ตาม DSPF SSM210)
 const DOC_TYPES = [
-  { code: "01", label: "Debit Note Adjust Unit Price" },
-  { code: "02", label: "Debit Note Adjust A/R Amount" },
-  { code: "03", label: "Debit Note Adjust C/N Goods Return" },
+  { code: "01", label: "ใบเพิ่มหนี้ปรับปรุงราคาต่อหน่วย" },
+  { code: "02", label: "ใบเพิ่มหนี้ปรับปรุงยอดลูกหนี้" },
+  { code: "03", label: "ใบเพิ่มหนี้ปรับปรุงใบลดหนี้รับคืนสินค้า" },
   { code: "04", label: "รับเงินจากการขาย" },
-  { code: "05", label: "Credit Note Adjust A/R Amount" },
-  { code: "06", label: "Credit Note Goods Return" },
+  { code: "05", label: "ใบลดหนี้ปรับปรุงยอดลูกหนี้" },
+  { code: "06", label: "ใบลดหนี้รับคืนสินค้า" },
 ]
 
 // ── SSM210 แสดงข้อมูลจาก BIKAM1 (ใบหนี้ค้างชำระ) ──
@@ -157,25 +157,25 @@ export default function SSM210Page() {
     setSaveError("")
     setSuccessMsg("")
     if (!docNo.trim()) {
-      setSaveError("กรุณาระบุ Document No.")
+      setSaveError("กรุณาระบุเลขที่เอกสาร")
       docNoRef.current?.focus()
       return
     }
     const cleanDate = dateStr.trim()
     const parsed = parseAS400Date(cleanDate)
     if (!parsed || parsed.day < 1 || parsed.day > 31 || parsed.month < 1 || parsed.month > 12) {
-      setSaveError("รูปแบบ Date (DMY) ไม่ถูกต้อง (วัน 01-31, เดือน 01-12, ปี 2 หลัก เช่น 17/09/26)")
+      setSaveError("รูปแบบวันที่ (วัน/เดือน/ปี) ไม่ถูกต้อง (วัน 01-31, เดือน 01-12, ปี 2 หลัก เช่น 17/09/26)")
       dateRef.current?.focus()
       return
     }
     if (!docAmt.trim()) {
-      setSaveError("กรุณาระบุ Document Amount")
+      setSaveError("กรุณาระบุจำนวนเงินเอกสาร")
       amountRef.current?.focus()
       return
     }
     const amt = parseFloat(docAmt.replace(/,/g, ""))
     if (isNaN(amt) || amt <= 0) {
-      setSaveError("Document Amount ต้องเป็นตัวเลขมากกว่า 0")
+      setSaveError("จำนวนเงินเอกสารต้องเป็นตัวเลขมากกว่า 0")
       amountRef.current?.focus()
       return
     }
@@ -226,7 +226,7 @@ export default function SSM210Page() {
         setSaveError("")
         setTimeout(() => adjRef.current?.focus(), 50)
       } else {
-        setSaveError("Invalid Refer Record No.")
+        setSaveError("ไม่พบลำดับรายการที่ระบุ (ลำดับแถวไม่ถูกต้อง)")
       }
     } else {
       // กด Enter ที่ช่อง Adjust Amount หรือกดคลิกปุ่มบันทึก → บันทึกตัดยอดและวนลูปทันที
@@ -240,7 +240,7 @@ export default function SSM210Page() {
       targetRow = resolveReferRec(referRecNo)
     }
     if (!targetRow) {
-      setSaveError("กรุณาเลือกรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุ Refer Record No. หรือคลิกแถวในตาราง)")
+      setSaveError("กรุณาเลือกรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุอ้างอิงลำดับที่ หรือคลิกเลือกแถวในตาราง)")
       referRecNoRef.current?.focus()
       return
     }
@@ -252,18 +252,18 @@ export default function SSM210Page() {
       setAdjAmt(fmtAmt(payAmt))
     }
     if (payAmt <= 0) {
-      setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
+      setSaveError("จำนวนเงินตัดยอดต้องเป็นตัวเลขมากกว่า 0")
       adjRef.current?.focus()
       return
     }
 
     if (payAmt > curBalLeft + 0.005) {
-      setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
+      setSaveError(`จำนวนเงินตัดยอด (${fmtAmt(payAmt)}) เกินยอดเงินเอกสารคงเหลือ (${fmtAmt(curBalLeft)})`)
       adjRef.current?.focus()
       return
     }
     if (payAmt > Math.abs(targetRow.balance) + 0.005) {
-      setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
+      setSaveError(`จำนวนเงินตัดยอด (${fmtAmt(payAmt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
       adjRef.current?.focus()
       return
     }
@@ -341,7 +341,7 @@ export default function SSM210Page() {
         setAdjAmt("")
         setSelectedRow(null)
         setFormStep("adjust")
-        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ยอดคงเหลือเอกสารคือ ${fmtAmt(newBalLeft)} (ระบุ Refer Record No. เพื่อตัดยอดรายการถัดไป)`)
+        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ยอดคงเหลือเอกสารคือ ${fmtAmt(newBalLeft)} (ระบุอ้างอิงลำดับที่เพื่อตัดยอดรายการถัดไป)`)
         setTimeout(() => referRecNoRef.current?.focus(), 100)
       } else {
         // ยอดเงินเอกสารถูกตัดหมดพอดี (0.00): เสร็จสิ้นการตัดยอดเอกสารนี้ รีเซ็ตเพื่อรอเอกสารใบใหม่ (RPG STS 02)
@@ -450,7 +450,7 @@ export default function SSM210Page() {
         <div className="w-[640px] max-w-full border border-border rounded-lg bg-card shadow-lg overflow-hidden flex flex-col">
           {/* Title bar */}
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between shrink-0">
-            <span className="text-xs font-semibold text-muted-foreground">Post A/R Detail Record To Master File</span>
+            <span className="text-xs font-semibold text-muted-foreground">บันทึกรายละเอียดลูกหนี้เข้าแฟ้มหลัก</span>
             <span className="text-xs font-bold text-primary font-mono">SSM210</span>
           </div>
 
@@ -458,7 +458,7 @@ export default function SSM210Page() {
             {/* Doc type list */}
             <div>
               <div className="flex items-baseline justify-between mb-4">
-                <span className="text-sm font-bold text-foreground">A/R Detail Record Description :</span>
+                <span className="text-sm font-bold text-foreground">คำอธิบายประเภทรายการบันทึกลูกหนี้ :</span>
                 <span className="text-[11px] text-muted-foreground font-normal">
                   (ดับเบิลคลิกที่รายการเพื่อเข้าสู่หน้าถัดไป)
                 </span>
@@ -512,7 +512,7 @@ export default function SSM210Page() {
                 disabled={!selectedDocType}
                 onClick={handleTypeEnter}
               >
-                Process (Enter)
+                ดำเนินการต่อ (Enter)
               </Button>
               <Button
                 variant="outline"
@@ -539,9 +539,9 @@ export default function SSM210Page() {
           {/* Title */}
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold">Post A/R Detail Record To Master File</div>
+              <div className="text-xs font-bold">บันทึกรายละเอียดลูกหนี้เข้าแฟ้มหลัก</div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Document&nbsp;
+                ประเภทเอกสาร&nbsp;
                 <span className="text-primary font-semibold">{selectedDocType?.code}</span>
                 &nbsp;{selectedDocType?.label}
               </div>
@@ -552,11 +552,11 @@ export default function SSM210Page() {
           <div className="p-8 space-y-4">
             {/* Filter fields — ตาม AS/400 layout */}
             {[
-              { label: "Enter  Company Code", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
-              { label: "Branch Code", hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
-              { label: "Customer Code", hint: "(Blank For All)", value: filterCust, ref: undefined, onChange: setFilterCust, maxLen: 7 },
-              { label: "Year / Invoice", hint: "(Blank — All)", value: filterYear, ref: undefined, onChange: setFilterYear, maxLen: 2 },
-              { label: "Department Code", hint: "(Blank Fo All)", value: filterDept, ref: undefined, onChange: setFilterDept, maxLen: 3 },
+              { label: "รหัสบริษัท", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
+              { label: "รหัสสาขา", hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
+              { label: "รหัสลูกค้า", hint: "(เว้นว่าง = ทั้งหมด)", value: filterCust, ref: undefined, onChange: setFilterCust, maxLen: 7 },
+              { label: "ปี / เลขที่ใบกำกับภาษี", hint: "(เว้นว่าง = ทั้งหมด)", value: filterYear, ref: undefined, onChange: setFilterYear, maxLen: 2 },
+              { label: "รหัสแผนก", hint: "(เว้นว่าง = ทั้งหมด)", value: filterDept, ref: undefined, onChange: setFilterDept, maxLen: 3 },
             ].map(({ label, hint, value, ref, onChange, maxLen }) => (
               <div key={label} className="flex items-center gap-4">
                 <span className="text-sm w-44 text-right shrink-0">{label}</span>
@@ -574,7 +574,7 @@ export default function SSM210Page() {
 
             <div className="flex gap-3 pt-2">
               <Button className="flex-1 h-8 text-xs" onClick={handleFilterEnter}>
-                Enter — Accept And Continue To Process
+                ตกลงและดำเนินการต่อ (Enter)
               </Button>
             </div>
 
@@ -607,11 +607,11 @@ export default function SSM210Page() {
             <div className="h-3 w-px bg-border" />
             <span className="text-xs font-semibold">บันทึก/แก้ไข การชำระยอดค้างชำระลูกหนี้</span>
             <span className="text-[10px] text-muted-foreground hidden lg:inline">
-              (Post A/R Detail Record To Master File)
+              (บันทึกรายละเอียดลูกหนี้เข้าแฟ้มหลัก)
             </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
-            <span>Company: <strong className="text-foreground">{filterCompany}</strong></span>
+            <span>บริษัท: <strong className="text-foreground">{filterCompany}</strong></span>
             <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
             {filterCust && <span>ลูกค้า: <strong className="text-foreground">{filterCust}</strong></span>}
             <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-primary/30 text-primary">
@@ -633,7 +633,7 @@ export default function SSM210Page() {
               <th className="font-semibold px-1 text-center w-14">ประเภท</th>
               <th className="font-semibold px-1 text-center w-8">ปี</th>
               <th className="font-semibold px-2 text-left w-32">เลขที่ใบกำกับภาษี</th>
-              <th className="font-semibold px-1 text-center w-20">วันที่ Invoice</th>
+              <th className="font-semibold px-1 text-center w-20">วันที่ใบกำกับภาษี</th>
               <th className="font-semibold px-1 text-left w-24">รหัสลูกค้า</th>
               <th className="font-semibold px-2 text-right w-32">ยอดเงิน</th>
               <th className="font-semibold px-2 text-right w-28">ยอดคงเหลือ</th>
@@ -733,7 +733,7 @@ export default function SSM210Page() {
         <div className="grid grid-cols-[180px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
 
           {/* Row 1: Document No. */}
-          <span className="text-right font-semibold font-mono">Document No.</span>
+          <span className="text-right font-semibold">เลขที่เอกสาร</span>
           <Input
             ref={docNoRef}
             className={cn(
@@ -757,8 +757,8 @@ export default function SSM210Page() {
           <div className="flex items-center gap-4" />
 
           {/* Row 2: Date (DMY) */}
-          <span className="text-right font-semibold font-mono">
-            <span className="block">Date (DMY)</span>
+          <span className="text-right font-semibold">
+            <span className="block">วันที่ (วัน/เดือน/ปี)</span>
           </span>
           <AS400DatePicker
             ref={dateRef}
@@ -782,7 +782,7 @@ export default function SSM210Page() {
           <div className="flex items-center gap-4" />
 
           {/* Row 3: Document Amount */}
-          <span className="text-right font-semibold font-mono">Document Amount</span>
+          <span className="text-right font-semibold">จำนวนเงินเอกสาร</span>
           <Input
             ref={amountRef}
             className={cn(
@@ -812,7 +812,7 @@ export default function SSM210Page() {
           {/* Row 4: Document Balance Left */}
           {formStep !== "input" && (
             <>
-              <span className="text-right font-semibold font-mono text-muted-foreground">Document Balance Left</span>
+              <span className="text-right font-semibold text-muted-foreground">ยอดเงินเอกสารคงเหลือ</span>
               <div className="h-7 flex items-center">
                 <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
                   {fmtAmt(docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0))}
@@ -825,7 +825,7 @@ export default function SSM210Page() {
           {/* Row 5: Refer Record No. */}
           {formStep !== "input" && (
             <>
-              <span className="text-right font-semibold font-mono">Refer Record No.</span>
+              <span className="text-right font-semibold">อ้างอิงลำดับที่</span>
               <Input
                 ref={referRecNoRef}
                 className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
@@ -843,7 +843,7 @@ export default function SSM210Page() {
               <div className="flex items-center gap-2 text-xs">
                 {selectedRow && (
                   <>
-                    <span className="text-muted-foreground font-mono text-[11px]">Sales Invoice Befor Balance :</span>
+                    <span className="text-muted-foreground text-[11px]">ยอดหนี้ก่อนตัด :</span>
                     <span className="font-mono font-bold text-foreground">
                       {fmtAmt(selectedRow.balance)}
                     </span>
@@ -856,7 +856,7 @@ export default function SSM210Page() {
           {/* Row 6: Adjust Amount + Sales Invoice After Balance ด้านข้าง */}
           {formStep !== "input" && (
             <>
-              <span className="text-right font-semibold font-mono">Adjust Amount</span>
+              <span className="text-right font-semibold">จำนวนเงินตัดยอด</span>
               <Input
                 ref={adjRef}
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
@@ -874,7 +874,7 @@ export default function SSM210Page() {
               <div className="flex items-center gap-2 text-xs">
                 {selectedRow && (
                   <>
-                    <span className="text-muted-foreground font-mono text-[11px]">Sales Invoice After Balance :</span>
+                    <span className="text-muted-foreground text-[11px]">ยอดหนี้ยกไปหลังตัด :</span>
                     <span className="font-mono font-bold text-foreground">
                       {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
                     </span>
@@ -896,7 +896,7 @@ export default function SSM210Page() {
               className="h-6 text-[10px] px-3"
               onClick={validateAndProceed}
             >
-              Enter — Edit Input Data
+              ป้อนข้อมูลตัดยอด (Enter)
             </Button>
           ) : (
             <Button
@@ -918,7 +918,7 @@ export default function SSM210Page() {
             className="h-6 text-[10px] px-3"
             onClick={resetForm}
           >
-            Cancel Document Bal. Left (F4)
+            ยกเลิกยอดเงินคงเหลือ (F4)
           </Button>
 
           <Button
