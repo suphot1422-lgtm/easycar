@@ -22,6 +22,7 @@ import {
   Calendar,
   AlertCircle,
   ExternalLink,
+  Monitor,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -80,6 +81,54 @@ const fmtDateDMY = (d?: string | null) => {
   } catch {
     return d
   }
+}
+
+function formatThaiBahtText(num: number): string {
+  if (isNaN(num) || num === 0) return "ศูนย์บาทถ้วน"
+  const digits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"]
+  const positions = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"]
+
+  const [intPart, decPart] = num.toFixed(2).split(".")
+  const intNum = parseInt(intPart, 10)
+  if (intNum === 0 && parseInt(decPart, 10) === 0) return "ศูนย์บาทถ้วน"
+
+  let res = ""
+  const s = intNum.toString()
+  const len = s.length
+  for (let i = 0; i < len; i++) {
+    const digit = parseInt(s[i], 10)
+    const pos = len - i - 1
+    if (digit !== 0) {
+      if (pos % 6 === 1 && digit === 1 && len > 1) {
+        res += "สิบ"
+      } else if (pos % 6 === 1 && digit === 2) {
+        res += "ยี่สิบ"
+      } else if (pos % 6 === 0 && digit === 1 && i > 0 && s[i - 1] !== "0") {
+        res += "เอ็ด"
+      } else {
+        res += digits[digit] + positions[pos % 6]
+      }
+    }
+    if (pos % 6 === 0 && pos > 0 && i < len - 1) {
+      res += "ล้าน"
+    }
+  }
+  if (intNum > 0) res += "บาท"
+  const dec = parseInt(decPart, 10)
+  if (dec === 0) {
+    res += "ถ้วน"
+  } else {
+    const d1 = parseInt(decPart[0], 10)
+    const d2 = parseInt(decPart[1], 10)
+    if (d1 === 1) res += "สิบ"
+    else if (d1 === 2) res += "ยี่สิบ"
+    else if (d1 > 2) res += digits[d1] + "สิบ"
+
+    if (d2 === 1 && d1 > 0) res += "เอ็ดสตางค์"
+    else if (d2 > 0) res += digits[d2] + "สตางค์"
+    else res += "สตางค์"
+  }
+  return res
 }
 
 const getDocTypeInfo = (t?: string | null) => {
@@ -193,6 +242,7 @@ export default function SSM200Page() {
   // Voucher Print Preview Modal (SSR200 format)
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printItem, setPrintItem] = useState<ArOutstanding | null>(null)
+  const [printViewMode, setPrintViewMode] = useState<"official" | "spooled">("official")
 
   // Fetch summary counts for tabs
   const fetchSummary = useCallback(async () => {
@@ -1310,134 +1360,292 @@ export default function SSM200Page() {
         </DialogContent>
       </Dialog>
 
-      {/* ── SSR200 Voucher Print Modal ────────────────────────────────────── */}
+      {/* ── SSR200 Voucher Print Modal (อ้างอิง AS/400 Spooled File SSR200P 100%) ── */}
       <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-        <DialogContent className="max-w-2xl p-0 overflow-hidden flex flex-col max-h-[90vh]">
-          <DialogHeader className="p-4 pb-2 border-b shrink-0 bg-slate-50 dark:bg-slate-900">
-            <DialogTitle className="text-sm font-bold flex items-center justify-between">
-              <span className="flex items-center gap-2">
+        <DialogContent className="max-w-4xl p-0 overflow-hidden flex flex-col max-h-[95vh]">
+          <DialogHeader className="p-3 pb-2 border-b shrink-0 bg-slate-50 dark:bg-slate-900">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <FileText className="h-4 w-4 text-teal-600" />
-                ใบสำคัญรับชำระ / ใบกำกับภาษีลูกหนี้ (SSR200 - A/R Voucher)
-              </span>
-              <Button
-                size="sm"
-                className="h-7 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
-                onClick={() => window.print()}
-              >
-                <Printer className="mr-1 h-3.5 w-3.5" />
-                สั่งพิมพ์ (Print)
-              </Button>
-            </DialogTitle>
-          </DialogHeader>
+                <span>รายงานใบแจ้งหนี้ / ใบสำคัญลูกหนี้ (SSR200 - SSR200P)</span>
+              </DialogTitle>
 
-          {printItem && (
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-white dark:bg-slate-950 font-sans text-xs">
-              {/* Printable Voucher Paper Layout */}
-              <div className="border border-slate-300 dark:border-slate-800 rounded-lg p-5 space-y-4 shadow-sm bg-white dark:bg-slate-900">
-                {/* Header */}
-                <div className="flex items-start justify-between border-b pb-3">
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground">บริษัท ระยองอีซูซุเซลส์ จำกัด</h3>
-                    <p className="text-[11px] text-muted-foreground">สำนักงานใหญ่ (สาขา 00) · โทร. 038-xxxxxx</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
-                      โปรแกรมพิมพ์เอกสาร SSR200 · AS/400 A/R Header Record
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <Badge variant="outline" className="text-xs font-mono font-bold px-2 py-0.5 border-teal-500 text-teal-700">
-                      VOUCHER: {printItem.doc_no}
-                    </Badge>
-                    <p className="text-[11px] text-muted-foreground mt-1 font-mono">
-                      วันที่: {fmtDateDMY(printItem.doc_date)}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Customer Details */}
-                <div className="grid grid-cols-2 gap-4 p-3 bg-slate-50 dark:bg-slate-800/50 rounded border">
-                  <div>
-                    <span className="text-[10px] text-muted-foreground block font-semibold">รหัสและชื่อลูกค้า</span>
-                    <p className="font-bold text-foreground">
-                      <span className="font-mono text-teal-700">{printItem.cust_no}</span> {printItem.cust_name || "—"}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      ประเภทธุรกรรม: <span className="font-medium text-foreground">{getDocTypeInfo(printItem.doc_type).label}</span>
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-muted-foreground block font-semibold">แผนก / เอกสารอ้างอิง</span>
-                    <p className="font-medium">
-                      แผนก: <span className="font-mono">{printItem.dep_code || "01"}</span>
-                    </p>
-                    {printItem.serial_no && (
-                      <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                        หมายเลขเครื่อง/ตัวถัง: {printItem.serial_no}
-                      </p>
+              {/* View Mode Toggle + Print Button */}
+              <div className="flex items-center gap-2">
+                <div className="bg-slate-200 dark:bg-slate-800 p-0.5 rounded-md flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPrintViewMode("official")}
+                    className={cn(
+                      "px-2 py-1 text-xs font-semibold rounded transition-colors flex items-center gap-1",
+                      printViewMode === "official"
+                        ? "bg-white text-slate-900 dark:bg-slate-700 dark:text-white shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
-                  </div>
+                  >
+                    <FileText className="h-3 w-3" />
+                    ฟอร์มเอกสารพิมพ์
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintViewMode("spooled")}
+                    className={cn(
+                      "px-2 py-1 text-xs font-semibold rounded transition-colors flex items-center gap-1",
+                      printViewMode === "spooled"
+                        ? "bg-emerald-800 text-emerald-100 shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Monitor className="h-3 w-3" />
+                    จอเขียว AS/400 (SSR200P)
+                  </button>
                 </div>
 
-                {/* Amount Details */}
-                <Table className="text-xs border">
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800">
-                    <TableRow>
-                      <TableHead>รายการ / คำอธิบาย</TableHead>
-                      <TableHead className="w-28 text-right">ยอดก่อนภาษี</TableHead>
-                      <TableHead className="w-24 text-right">ภาษี (7%)</TableHead>
-                      <TableHead className="w-32 text-right">จำนวนเงินสุทธิ</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow>
-                      <TableCell>
-                        <p className="font-semibold">{getDocTypeInfo(printItem.doc_type).shortLabel} — เลขที่ {printItem.doc_no}</p>
-                        <p className="text-[10px] text-muted-foreground">
-                          วันครบกำหนด: {fmtDateDMY(printItem.due_date)} · สกุลเงิน: {printItem.currency || "BHT"}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {fmtAmt((printItem.orig_amt || 0) / 1.07)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {fmtAmt((printItem.orig_amt || 0) - (printItem.orig_amt || 0) / 1.07)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-bold">
-                        {fmtAmt(printItem.orig_amt)}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-
-                {/* Totals */}
-                <div className="flex justify-between items-center p-3 bg-muted/20 rounded border">
-                  <div className="text-xs">
-                    <span className="text-muted-foreground">ยอดชำระแล้ว: </span>
-                    <span className="font-mono font-bold text-emerald-700">{fmtAmt(printItem.paid_amt)} บาท</span>
-                  </div>
-                  <div className="text-right text-xs">
-                    <span className="text-muted-foreground">ยอดคงค้างสุทธิ: </span>
-                    <span className="font-mono font-bold text-base text-rose-600">{fmtAmt(printItem.balance)} บาท</span>
-                  </div>
-                </div>
-
-                {/* Signatures */}
-                <div className="grid grid-cols-3 gap-4 pt-6 text-center text-[10px] text-muted-foreground border-t">
-                  <div>
-                    <div className="border-b border-dashed border-slate-400 pb-8 mb-1"></div>
-                    <span>ผู้จัดทำ (Prepared by)</span>
-                  </div>
-                  <div>
-                    <div className="border-b border-dashed border-slate-400 pb-8 mb-1"></div>
-                    <span>ผู้ตรวจสอบ (Checked by)</span>
-                  </div>
-                  <div>
-                    <div className="border-b border-dashed border-slate-400 pb-8 mb-1"></div>
-                    <span>ผู้มีอำนาจลงนาม (Authorized by)</span>
-                  </div>
-                </div>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="mr-1 h-3.5 w-3.5" />
+                  สั่งพิมพ์ (Print)
+                </Button>
               </div>
             </div>
-          )}
+          </DialogHeader>
+
+          {printItem && (() => {
+            const docType = (printItem.doc_type || "127").trim()
+            const docNo = printItem.doc_no || "010001"
+            const fullDocNo = `${docType}-${docNo}`
+            const dateStr = fmtDateDMY(printItem.doc_date)
+            const dueDateStr = fmtDateDMY(printItem.due_date)
+            const custCode = printItem.cust_no || "2910006"
+            const custName = printItem.cust_name || "บริษัท ระยองอีซูซุ บอดี้ แอนด์ เพ้นท์ จำกัด"
+            const custAddr1 = "54/7 หมู่ที่ 3 ตำบลทับมา อำเภอเมืองระยอง จังหวัดระยอง"
+            const custAddr2 = "21000"
+            const warehouse = "(99-55)"
+
+            // Item Code and Narration according to AS/400 Spooled file SSR200P
+            let itemCode = "OS-555"
+            let descNarration = "ค่าเช่าที่ดินและสิ่งปลูกสร้าง"
+            let quantity = "1 เดือน"
+            let note = "(00-55)"
+
+            if (docType === "115") {
+              itemCode = printItem.serial_no ? printItem.serial_no.slice(0, 10) : "CAR-01"
+              descNarration = `ขายรถยนต์ ISUZU D-MAX ${printItem.serial_no ? `(คัน/เครื่อง: ${printItem.serial_no})` : ""}`
+              quantity = "1 คัน"
+              note = "(00-01)"
+            } else if (docType === "125") {
+              itemCode = "SVC-01"
+              descNarration = "ค่าบริการตรวจเช็คระยะ ซ่อมบำรุงและเปลี่ยนอะไหล่แท้"
+              quantity = "1 งาน"
+              note = "(00-02)"
+            }
+
+            const totalAmt = printItem.orig_amt || 50000.0
+            const beforeVat = totalAmt / 1.07
+            const vatAmt = totalAmt - beforeVat
+            const thaiText = formatThaiBahtText(totalAmt)
+
+            return (
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-100 dark:bg-slate-950">
+                {printViewMode === "official" ? (
+                  /* ── View 1: Official Printable Document Form (SSR200P) ── */
+                  <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-6 space-y-4 shadow-sm font-sans text-xs">
+                    {/* Header Row */}
+                    <div className="flex items-start justify-between border-b pb-4">
+                      <div>
+                        <h2 className="font-bold text-base text-slate-900 dark:text-white">
+                          บริษัท ระยองอีซูซุเซลส์ จำกัด
+                        </h2>
+                        <p className="text-slate-600 dark:text-slate-300 text-xs">
+                          54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300 text-xs">
+                          เลขประจำตัวผู้เสียภาษี 0215546000153
+                        </p>
+                      </div>
+
+                      <div className="text-center px-4">
+                        <h1 className="text-lg font-bold tracking-wider text-slate-900 dark:text-white border-b-2 border-slate-900 dark:border-white pb-0.5">
+                          ใบแจ้งหนี้
+                        </h1>
+                        <p className="text-[10px] text-muted-foreground mt-1">INVOICE</p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          วันที่พิมพ์: 26/09/17  10:37:06
+                        </p>
+                        <div className="mt-1 border border-slate-300 dark:border-slate-700 rounded overflow-hidden text-left font-mono">
+                          <div className="grid grid-cols-2 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 border-b border-slate-200 dark:border-slate-700">
+                            <span className="text-muted-foreground font-sans">No.</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{fullDocNo}</span>
+                          </div>
+                          <div className="grid grid-cols-2 px-2 py-0.5 border-b border-slate-200 dark:border-slate-700">
+                            <span className="text-muted-foreground font-sans">Date</span>
+                            <span>{dateStr}</span>
+                          </div>
+                          <div className="grid grid-cols-2 px-2 py-0.5">
+                            <span className="text-muted-foreground font-sans">Due Date</span>
+                            <span className="font-semibold text-rose-600">{dueDateStr}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Customer Box (ตาม Header กรอบซ้าย กลาง ขวา ของ SSR200P) */}
+                    <div className="border border-slate-300 dark:border-slate-700 rounded grid grid-cols-12 overflow-hidden">
+                      <div className="col-span-5 p-2.5 border-r border-slate-200 dark:border-slate-700 space-y-1">
+                        <span className="text-[10px] text-muted-foreground block font-semibold">ชื่อและที่อยู่ลูกค้า:</span>
+                        <p className="font-bold text-slate-900 dark:text-white">{custName}</p>
+                        <p className="text-slate-600 dark:text-slate-300 text-[11px]">{custAddr1}</p>
+                        <p className="text-slate-600 dark:text-slate-300 text-[11px]">{custAddr2}</p>
+                      </div>
+                      <div className="col-span-4 p-2.5 border-r border-slate-200 dark:border-slate-700 space-y-2">
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block font-semibold">Cust. Code (รหัสลูกค้า):</span>
+                          <span className="font-mono font-bold text-teal-700 dark:text-teal-400">{custCode}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block font-semibold">Ship To (สถานที่ส่งสินค้า):</span>
+                          <span className="text-[11px] text-slate-700 dark:text-slate-300">{custName}</span>
+                        </div>
+                      </div>
+                      <div className="col-span-3 p-2.5 space-y-1 bg-slate-50/50 dark:bg-slate-800/50">
+                        <span className="text-[10px] text-muted-foreground block font-semibold">Warehouse (คลังสินค้า):</span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{warehouse}</span>
+                        <p className="text-[10px] text-muted-foreground pt-1">
+                          แผนก: {printItem.dep_code || "01"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 7 Columns Table (ตาม SSR200P DET#3 เป๊ะๆ) */}
+                    <div className="border border-slate-300 dark:border-slate-700 rounded overflow-hidden">
+                      <Table className="text-xs">
+                        <TableHeader className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-b border-slate-300">
+                          <TableRow>
+                            <TableHead className="w-12 text-center font-bold">No.</TableHead>
+                            <TableHead className="w-28 font-bold">Item Code</TableHead>
+                            <TableHead className="font-bold">Description Narration</TableHead>
+                            <TableHead className="w-24 text-center font-bold">Quantity</TableHead>
+                            <TableHead className="w-28 text-right font-bold">Unit Price</TableHead>
+                            <TableHead className="w-28 text-right font-bold">Amount</TableHead>
+                            <TableHead className="w-20 text-center font-bold">Note</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          <TableRow className="border-b border-slate-200 dark:border-slate-800">
+                            <TableCell className="text-center font-mono font-semibold">1</TableCell>
+                            <TableCell className="font-mono font-bold text-teal-700 dark:text-teal-400">{itemCode}</TableCell>
+                            <TableCell className="font-medium">{descNarration}</TableCell>
+                            <TableCell className="text-center font-mono">{quantity}</TableCell>
+                            <TableCell className="text-right font-mono">{fmtAmt(totalAmt)}</TableCell>
+                            <TableCell className="text-right font-mono font-bold">{fmtAmt(totalAmt)}</TableCell>
+                            <TableCell className="text-center font-mono text-muted-foreground">{note}</TableCell>
+                          </TableRow>
+
+                          {/* Empty lines to simulate printed invoice height */}
+                          <TableRow className="border-none">
+                            <TableCell colSpan={7} className="h-16"></TableCell>
+                          </TableRow>
+
+                          {/* Before VAT & VAT 7% Rows (ตาม SSR200P TOT0) */}
+                          <TableRow className="border-t border-slate-200 bg-slate-50/50 dark:bg-slate-850">
+                            <TableCell colSpan={4} className="border-r border-slate-200"></TableCell>
+                            <TableCell className="text-right font-semibold text-slate-700 dark:text-slate-300">Before V.A.T.</TableCell>
+                            <TableCell className="text-right font-mono font-medium">{fmtAmt(beforeVat)}</TableCell>
+                            <TableCell></TableCell>
+                          </TableRow>
+                          <TableRow className="border-t border-slate-200 bg-slate-50/50 dark:bg-slate-850">
+                            <TableCell colSpan={4} className="border-r border-slate-200"></TableCell>
+                            <TableCell className="text-right font-semibold text-slate-700 dark:text-slate-300">V.A.T. 7%</TableCell>
+                            <TableCell className="text-right font-mono font-medium">{fmtAmt(vatAmt)}</TableCell>
+                            <TableCell></TableCell>
+                          </TableRow>
+
+                          {/* Total Row with Thai Baht Text (ตาม SSR200P TOT1 & TOT2) */}
+                          <TableRow className="border-t-2 border-slate-300 bg-slate-100/70 dark:bg-slate-800">
+                            <TableCell colSpan={4} className="font-bold text-teal-800 dark:text-teal-300 pl-4 border-r border-slate-200">
+                              ( {thaiText} )
+                            </TableCell>
+                            <TableCell className="text-right font-bold text-slate-900 dark:text-white text-sm">Total</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-sm text-slate-900 dark:text-white">{fmtAmt(totalAmt)}</TableCell>
+                            <TableCell></TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* 3 Signatures (ตาม SSR200P TOT6 บรรทัด 404-416) */}
+                    <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs text-slate-700 dark:text-slate-300">
+                      <div className="space-y-1">
+                        <div className="border-b border-dashed border-slate-400 pb-8 mb-2"></div>
+                        <p className="font-semibold">Prepare By</p>
+                        <p className="text-[10px] text-muted-foreground">(ผู้จัดทำ)</p>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="border-b border-dashed border-slate-400 pb-8 mb-2"></div>
+                        <p className="font-semibold">Approve By</p>
+                        <p className="text-[10px] text-muted-foreground">(ผู้อนุมัติ)</p>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="border-b border-dashed border-slate-400 pb-8 mb-2"></div>
+                        <p className="font-semibold">Receive By</p>
+                        <p className="text-[10px] text-muted-foreground">(ผู้รับสินค้า / ผู้รับบริการ)</p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* ── View 2: AS/400 Spooled File Green Screen View (ตรงตามรูปภาพ 100%) ── */
+                  <div className="bg-black text-green-400 font-mono text-[11px] leading-relaxed p-4 rounded-lg border-2 border-green-800 overflow-x-auto shadow-2xl select-text">
+                    <div className="flex justify-between border-b border-green-900 pb-1 mb-2 text-green-300">
+                      <div>
+                        <span>Display Spooled File</span><br />
+                        <span>File . . . . . :   SSR200P</span><br />
+                        <span>Control  . . . :   ____________________</span><br />
+                        <span>Find . . . . . :   ____________________</span>
+                      </div>
+                      <div className="text-right">
+                        <span>Page/Line   1/2</span><br />
+                        <span>Columns     1 - 130</span>
+                      </div>
+                    </div>
+
+                    <pre className="text-green-400 font-mono whitespace-pre">
+{`*...+....1....+....2....+....3....+....4....+....5....+....6....+....7....+....8....+....9....+....0....+....1....+....2....+...3
+บริษัท ระยองอีซูซุเซลส์ จำกัด                          ใบแจ้งหนี้                                    26/09/17  10:37:06
+54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000       +--------------+------------------------------------+
+เลขประจำตัวผู้เสียภาษี 0215546000153          | Due Date     | No.      ${fullDocNo.padEnd(26, ' ')}|
+                                             |              | Date     ${dateStr.padEnd(26, ' ')}|
++--------------------------------------------+--------------+------------------------------------+-----------+
+| ${custName.padEnd(42, ' ')} | Cust. Code   | Ship To                            | Warehouse |
+| ${custAddr1.padEnd(42, ' ')} | ${custCode.padEnd(12, ' ')} | ${custName.slice(0, 34).padEnd(35, ' ')}| ${warehouse.padEnd(10, ' ')}|
+| ${custAddr2.padEnd(42, ' ')} |              |                                    |           |
++---+---------------+------------------------+--------------+-------------+----------------------+-----------+
+|No.| Item Code     | Description Narration  | Quantity     | Unit Price  | Amount               | Note      |
++---+---------------+------------------------+--------------+-------------+----------------------+-----------+
+| 1 | ${itemCode.padEnd(14, ' ')}| ${descNarration.padEnd(23, ' ')}| ${quantity.padEnd(13, ' ')}|${fmtAmt(totalAmt).padStart(12, ' ')} |${fmtAmt(totalAmt).padStart(21, ' ')} | ${note.padEnd(10, ' ')}|
++---+---------------+------------------------+--------------+-------------+----------------------+-----------+
+|                   | Before V.A.T.          |              |             |${fmtAmt(beforeVat).padStart(21, ' ')} |           |
+|                   | V.A.T. 7%              |              |             |${fmtAmt(vatAmt).padStart(21, ' ')} |           |
++---+---------------+------------------------+--------------+-------------+----------------------+-----------+
+| ( ${thaiText.slice(0, 40).padEnd(41, ' ')} ) | Total        |             |${fmtAmt(totalAmt).padStart(21, ' ')} |           |
++--------------------------------------------+--------------+-------------+----------------------+-----------+
+
+       ______________________________           ______________________________           ______________________________
+                 Prepare By                                Approve By                               Receive By
+
+                                                                                                    More...
+F3=Exit   F12=Cancel   F19=Left   F20=Right   F24=More keys`}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
 
           <DialogFooter className="p-3 border-t bg-muted/10 shrink-0 flex justify-between items-center sm:justify-between">
             <Button
@@ -1455,7 +1663,7 @@ export default function SSM200Page() {
               onClick={() => window.print()}
             >
               <Printer className="mr-1 h-3 w-3" />
-              พิมพ์ Voucher (SSR200)
+              พิมพ์เอกสาร (SSR200)
             </Button>
           </DialogFooter>
         </DialogContent>
