@@ -68,10 +68,8 @@ export default function SSM230Page() {
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
 
   // ─── Step 1: Doc Type Selection ──────────────────────────────
-  const [typeInput, setTypeInput] = useState("")
-  const [typeError, setTypeError] = useState("")
   const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[0] | null>(null)
-  const typeInputRef = useRef<HTMLInputElement>(null)
+  const [typeError, setTypeError] = useState("")
 
   // ─── Step 2: Filter ──────────────────────────────────────────
   const [filterCompany, setFilterCompany] = useState("99")
@@ -137,7 +135,6 @@ export default function SSM230Page() {
 
   // ─── Focus Management ─────────────────────────────────────────
   useEffect(() => {
-    if (screenStep === "type-select") setTimeout(() => typeInputRef.current?.focus(), 100)
     if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
     if (screenStep === "main") setTimeout(() => docNoRef.current?.focus(), 100)
   }, [screenStep])
@@ -151,14 +148,11 @@ export default function SSM230Page() {
 
   // ─── Step 1 Handler ───────────────────────────────────────────
   const handleTypeEnter = () => {
-    const code = typeInput.trim().padStart(2, "0")
-    const found = DOC_TYPES.find(t => t.code === code)
-    if (found) {
-      setSelectedDocType(found)
+    if (selectedDocType) {
       setTypeError("")
       setScreenStep("filter")
     } else {
-      setTypeError("กรุณากรอกตัวเลข 01 — 06")
+      setTypeError("กรุณาเลือกรายการที่ต้องการ")
     }
   }
 
@@ -301,6 +295,31 @@ export default function SSM230Page() {
     const handle = (e: KeyboardEvent) => {
       if (screenStep === "type-select") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "Enter") {
+          e.preventDefault()
+          if (selectedDocType) {
+            setTypeError("")
+            setScreenStep("filter")
+          } else {
+            setTypeError("กรุณาเลือกรายการที่ต้องการ")
+          }
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault()
+          setSelectedDocType(prev => {
+            const idx = DOC_TYPES.findIndex(t => t.code === prev?.code)
+            return DOC_TYPES[idx < DOC_TYPES.length - 1 ? idx + 1 : 0]
+          })
+          setTypeError("")
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault()
+          setSelectedDocType(prev => {
+            const idx = DOC_TYPES.findIndex(t => t.code === prev?.code)
+            return DOC_TYPES[idx > 0 ? idx - 1 : DOC_TYPES.length - 1]
+          })
+          setTypeError("")
+        }
       } else if (screenStep === "filter") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
@@ -313,7 +332,7 @@ export default function SSM230Page() {
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep])
+  }, [screenStep, selectedDocType])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
@@ -322,68 +341,80 @@ export default function SSM230Page() {
   // ════════════════════════════════════════════════════════════
   if (screenStep === "type-select") {
     return (
-      <div className="flex flex-col h-full bg-background items-center justify-center">
-        <div className="w-[640px] border border-border rounded-lg bg-card shadow-lg overflow-hidden">
+      <div className="flex flex-col h-full bg-background items-center justify-center p-4">
+        <div className="w-[640px] max-w-full border border-border rounded-lg bg-card shadow-lg overflow-hidden flex flex-col">
           {/* Title bar */}
-          <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
+          <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between shrink-0">
             <span className="text-xs font-semibold text-muted-foreground">Post A/P Detail Record To Master File</span>
-            <span className="text-xs font-bold text-primary">SSM230</span>
+            <span className="text-xs font-bold text-primary font-mono">SSM230</span>
           </div>
 
           <div className="p-8 space-y-6">
             {/* Doc type list */}
             <div>
-              <div className="text-sm font-bold mb-4">A/P Detail Record Description :</div>
-              <div className="space-y-1.5 font-mono text-[13px] pl-6">
-                {DOC_TYPES.map(t => (
-                  <div
-                    key={t.code}
-                    onClick={() => { setTypeInput(t.code); setTypeError("") }}
-                    onDoubleClick={() => {
-                      setTypeInput(t.code)
-                      setSelectedDocType(t)
-                      setTypeError("")
-                      setScreenStep("filter")
-                    }}
-                    className={cn(
-                      "flex gap-3 cursor-pointer px-2 py-0.5 rounded transition-colors select-none",
-                      typeInput.padStart(2, "0") === t.code
-                        ? "bg-primary text-primary-foreground"
-                        : "hover:bg-muted"
-                    )}
-                  >
-                    <span className="w-4">{t.code}</span>
-                    <span>—</span>
-                    <span>{t.label}</span>
-                  </div>
-                ))}
+              <div className="flex items-baseline justify-between mb-4">
+                <span className="text-sm font-bold text-foreground">A/P Detail Record Description :</span>
+                <span className="text-[11px] text-muted-foreground font-normal">
+                  (ดับเบิลคลิกที่รายการเพื่อเข้าสู่หน้าถัดไป)
+                </span>
+              </div>
+              <div className="space-y-1.5 font-mono text-[13px]">
+                {DOC_TYPES.map(t => {
+                  const isSelected = selectedDocType?.code === t.code
+                  return (
+                    <div
+                      key={t.code}
+                      onClick={() => {
+                        setSelectedDocType(t)
+                        setTypeError("")
+                      }}
+                      onDoubleClick={() => {
+                        setSelectedDocType(t)
+                        setTypeError("")
+                        setScreenStep("filter")
+                      }}
+                      className={cn(
+                        "flex items-center gap-3 cursor-pointer px-3 py-2 rounded-md transition-colors select-none border",
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary font-semibold shadow-sm"
+                          : "border-transparent hover:bg-muted/70 text-foreground"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "w-7 text-center font-mono font-bold text-xs px-1.5 py-0.5 rounded",
+                          isSelected
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {t.code}
+                      </span>
+                      <span className="text-muted-foreground/60">—</span>
+                      <span className="text-xs sm:text-sm font-sans">{t.label}</span>
+                    </div>
+                  )
+                })}
               </div>
             </div>
 
-            {/* Input */}
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-semibold whitespace-nowrap">Enter  Number of A/P Detail</span>
-              <Input
-                ref={typeInputRef}
-                className="w-20 h-8 font-mono text-center text-sm"
-                maxLength={2}
-                value={typeInput}
-                onChange={e => { setTypeInput(e.target.value); setTypeError("") }}
-                onKeyDown={e => e.key === "Enter" && handleTypeEnter()}
-              />
-              <Button size="sm" className="h-8 text-xs" onClick={handleTypeEnter}>
-                Enter
-              </Button>
-            </div>
-
-            {typeError && <p className="text-[11px] text-rose-500">{typeError}</p>}
+            {typeError && <p className="text-[11px] text-rose-500 font-medium">{typeError}</p>}
 
             {/* Function keys */}
-            <div className="border-t pt-4 flex items-center gap-2">
-              <Button className="h-7 text-xs" onClick={handleTypeEnter}>
+            <div className="border-t pt-4 flex items-center justify-between">
+              <Button
+                className="h-8 text-xs px-4"
+                disabled={!selectedDocType}
+                onClick={handleTypeEnter}
+              >
                 Process (Enter)
               </Button>
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs px-4"
+                onClick={() => router.push("/setup1")}
+              >
                 ออก (F3)
               </Button>
             </div>
