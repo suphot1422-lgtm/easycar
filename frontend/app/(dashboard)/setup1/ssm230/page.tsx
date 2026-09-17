@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { RefreshCw, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,14 +11,14 @@ import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
-// AS/400 A/P Detail Record Types (ตาม DSPF SSM230)
+// AS/400 A/P Detail Record Types (ตาม DSPF SSM230 — ภาษาไทย 100%)
 const DOC_TYPES = [
-  { code: "01", label: "Debit Note Adjust Unit Price",       docCode: "131" },
-  { code: "02", label: "Debit Note Adjust A/P Amount",       docCode: "132" },
-  { code: "03", label: "Debit Note Adjust C/N Goods Return", docCode: "133" },
-  { code: "04", label: "Payment Tax Invoice",                docCode: "171" },
-  { code: "05", label: "Credit Note Adjust A/P Amount",      docCode: "152" },
-  { code: "06", label: "Credit Note Adjust Goods Return",    docCode: "153" },
+  { code: "01", label: "ใบเพิ่มหนี้ปรับปรุงราคาต่อหน่วย",       docCode: "131" },
+  { code: "02", label: "ใบเพิ่มหนี้ปรับปรุงยอดเจ้าหนี้",       docCode: "132" },
+  { code: "03", label: "ใบเพิ่มหนี้ปรับปรุงใบลดหนี้รับคืนสินค้า", docCode: "133" },
+  { code: "04", label: "ชำระเงินตามใบกำกับภาษี",            docCode: "171" },
+  { code: "05", label: "ใบลดหนี้ปรับปรุงยอดเจ้าหนี้",          docCode: "152" },
+  { code: "06", label: "ใบลดหนี้รับคืนสินค้า",                docCode: "153" },
 ]
 
 // ── AP Outstanding row (BIKYM1) ──────────────────────────────
@@ -48,17 +48,23 @@ const fmtDateCell = (d: string | null) => {
   return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
 }
 
+const getTodayAS400Date = () => {
+  const now = new Date()
+  const d = String(now.getDate()).padStart(2, "0")
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const y = String(now.getFullYear()).slice(-2)
+  return `${d}/${m}/${y}`
+}
+
 const toDateN = (dmy: string): number | null => {
-  const parts = dmy.replace(/-/g, "/").split("/")
-  if (parts.length !== 3) return null
-  const [d, m, y] = parts.map(Number)
-  const yy = y > 99 ? y - 2000 : y
-  if (isNaN(d) || isNaN(m) || isNaN(yy)) return null
-  return yy * 10000 + m * 100 + d
+  const parsed = parseAS400Date(dmy)
+  if (!parsed) return null
+  const yy = parsed.year > 99 ? parsed.year % 100 : parsed.year
+  return yy * 10000 + parsed.month * 100 + parsed.day
 }
 
 type ScreenStep = "type-select" | "filter" | "main"
-type FormStep = "docno" | "date" | "amount" | "refno" | "adjust"
+type FormStep = "input" | "adjust"
 
 const PAGE_SIZE = 10
 
@@ -69,7 +75,7 @@ export default function SSM230Page() {
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
 
   // ─── Step 1: Doc Type Selection ──────────────────────────────
-  const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[0] | null>(null)
+  const [selectedDocType, setSelectedDocType] = useState<typeof DOC_TYPES[0] | null>(DOC_TYPES[3])
   const [typeError, setTypeError] = useState("")
 
   // ─── Step 2: Filter ──────────────────────────────────────────
@@ -86,10 +92,12 @@ export default function SSM230Page() {
   const [selectedRow, setSelectedRow] = useState<ApOutstanding | null>(null)
 
   // ─── Step 3: Main — Bottom Form ──────────────────────────────
-  const [formStep, setFormStep] = useState<FormStep>("docno")
+  // formStep: "input" (ทั้ง 3 ช่องพร้อมกรอกและกด Enter ครั้งเดียว) | "adjust" (ตัดยอดวนลูป)
+  const [formStep, setFormStep] = useState<FormStep>("input")
   const [docNo, setDocNo] = useState("")
   const [dateStr, setDateStr] = useState("")
   const [docAmt, setDocAmt] = useState("")
+  const [docBalance, setDocBalance] = useState(0)
   const [referRecNo, setReferRecNo] = useState("")
   const [adjAmt, setAdjAmt] = useState("")
   const [payType, setPayType] = useState("1")     // 1=Cash 2=Draft 3=Cheque
@@ -99,14 +107,19 @@ export default function SSM230Page() {
   const [chequeDateStr, setChequeDateStr] = useState("")
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
+  const [successMsg, setSuccessMsg] = useState("")
   const [seqCounter, setSeqCounter] = useState(1)
-  const [docBalance, setDocBalance] = useState(0)
 
   const docNoRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
   const referRecNoRef = useRef<HTMLInputElement>(null)
   const adjRef = useRef<HTMLInputElement>(null)
+
+  // วันที่เริ่มต้นเป็นวันที่ปัจจุบันตามรูปแบบ AS/400 (DD/MM/YY)
+  useEffect(() => {
+    setDateStr(getTodayAS400Date())
+  }, [])
 
   // ─── Fetch Data จาก BIKYM1 (ap-outstanding) ──────────────────
   const fetchData = useCallback(async () => {
@@ -137,15 +150,11 @@ export default function SSM230Page() {
   // ─── Focus Management ─────────────────────────────────────────
   useEffect(() => {
     if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
-    if (screenStep === "main") setTimeout(() => docNoRef.current?.focus(), 100)
-  }, [screenStep])
-
-  useEffect(() => {
-    if (formStep === "date") setTimeout(() => dateRef.current?.focus(), 50)
-    if (formStep === "amount") setTimeout(() => amountRef.current?.focus(), 50)
-    if (formStep === "refno") setTimeout(() => referRecNoRef.current?.focus(), 50)
-    if (formStep === "adjust") setTimeout(() => adjRef.current?.focus(), 50)
-  }, [formStep])
+    if (screenStep === "main") {
+      if (formStep === "input") setTimeout(() => docNoRef.current?.focus(), 100)
+      else if (formStep === "adjust") setTimeout(() => referRecNoRef.current?.focus(), 100)
+    }
+  }, [screenStep, formStep])
 
   // ─── Step 1 Handler ───────────────────────────────────────────
   const handleTypeEnter = () => {
@@ -160,8 +169,76 @@ export default function SSM230Page() {
   // ─── Step 2 Handler ───────────────────────────────────────────
   const handleFilterEnter = () => {
     setScreenStep("main")
-    setFormStep("docno")
+    setFormStep("input")
     setSaveError("")
+    setSuccessMsg("")
+    setTimeout(() => docNoRef.current?.focus(), 100)
+  }
+
+  // ─── Enter ครั้งเดียวสำหรับ 3 ช่องแรก (เลขที่เอกสาร, วันที่, จำนวนเงิน) ──
+  const validateAndProceed = () => {
+    setSaveError("")
+    setSuccessMsg("")
+    if (!docNo.trim()) {
+      setSaveError("กรุณาระบุเลขที่เอกสาร")
+      docNoRef.current?.focus()
+      return
+    }
+    const cleanDate = dateStr.trim()
+    const parsed = parseAS400Date(cleanDate)
+    if (!parsed || parsed.day < 1 || parsed.day > 31 || parsed.month < 1 || parsed.month > 12) {
+      setSaveError("รูปแบบวันที่ (วัน/เดือน/ปี) ไม่ถูกต้อง (เช่น 17/09/26)")
+      dateRef.current?.focus()
+      return
+    }
+    if (!docAmt.trim()) {
+      setSaveError("กรุณาระบุจำนวนเงินเอกสาร")
+      amountRef.current?.focus()
+      return
+    }
+    const amt = parseFloat(docAmt.replace(/,/g, ""))
+    if (isNaN(amt) || amt <= 0) {
+      setSaveError("จำนวนเงินเอกสารต้องเป็นตัวเลขมากกว่า 0")
+      amountRef.current?.focus()
+      return
+    }
+
+    setDocAmt(fmtAmt(amt))
+    setDocBalance(amt)
+    setFormStep("adjust")
+    setSeqCounter(1)
+
+    // ตรวจสอบว่ามี invoice ในตารางที่ตรงกับ docNo หรือไม่
+    const matched = items.find(
+      i => i.doc_no.trim() === docNo.trim() || i.doc_no.trim().endsWith(docNo.trim())
+    )
+    if (matched) {
+      setSelectedRow(matched)
+      const rcNo = String(items.indexOf(matched) + 1 + (page - 1) * PAGE_SIZE).padStart(3, "0")
+      setReferRecNo(rcNo)
+      setAdjAmt(fmtAmt(Math.min(amt, Math.abs(matched.balance))))
+      setTimeout(() => adjRef.current?.focus(), 100)
+    } else {
+      setSelectedRow(null)
+      setReferRecNo("")
+      setAdjAmt("")
+      setTimeout(() => referRecNoRef.current?.focus(), 100)
+    }
+  }
+
+  // ค้นหาแถวจากอ้างอิงลำดับที่
+  const resolveReferRec = (val: string): ApOutstanding | null => {
+    const num = parseInt(val, 10)
+    if (!isNaN(num) && num > 0) {
+      const idx = num - 1 - (page - 1) * PAGE_SIZE
+      if (idx >= 0 && idx < items.length) {
+        const matched = items[idx]
+        setSelectedRow(matched)
+        setAdjAmt(fmtAmt(Math.min(docBalance, Math.abs(matched.balance))))
+        return matched
+      }
+    }
+    return null
   }
 
   // ─── Row Click → เลือก Invoice ───────────────────────────────
@@ -169,83 +246,90 @@ export default function SSM230Page() {
     setSelectedRow(t)
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    if (formStep === "adjust" || formStep === "refno") {
-      setAdjAmt(fmtAmt(Math.min(docBalance, t.balance)))
+    if (formStep === "adjust") {
+      setAdjAmt(fmtAmt(Math.min(docBalance, Math.abs(t.balance))))
       setTimeout(() => adjRef.current?.focus(), 100)
-      setFormStep("adjust")
     }
   }
 
-  // ─── Bottom Form Handlers ────────────────────────────────────
-  const handleFormEnter = async () => {
-    if (formStep === "docno") {
-      if (!docNo.trim()) return
-      setFormStep("date")
-    } else if (formStep === "date") {
-      const parsed = parseAS400Date(dateStr)
-      if (!parsed) return
-      setFormStep("amount")
-    } else if (formStep === "amount") {
-      if (!docAmt.trim()) return
-      const amt = parseFloat(docAmt.replace(/,/g, ""))
-      if (isNaN(amt) || amt <= 0) return
-      setDocAmt(fmtAmt(amt))
-      setDocBalance(amt)
-      setFormStep("refno")
-      setSeqCounter(1)
-      setTimeout(() => referRecNoRef.current?.focus(), 50)
-    } else if (formStep === "refno") {
-      if (document.activeElement === referRecNoRef.current) {
-        const idx = parseInt(referRecNo) - 1 - (page - 1) * PAGE_SIZE
-        if (idx >= 0 && idx < items.length) {
-          const matched = items[idx]
-          setSelectedRow(matched)
-          setAdjAmt(fmtAmt(Math.min(docBalance, matched.balance)))
-          setTimeout(() => adjRef.current?.focus(), 50)
-          setFormStep("adjust")
-        } else {
-          setSaveError("Invalid Refer Record No.")
-        }
+  // ─── จัดการ Enter ในขั้นตอนตัดยอด (Adjust Mode) ────────────────
+  const handleAdjustEnter = async () => {
+    if (document.activeElement === referRecNoRef.current) {
+      const matched = resolveReferRec(referRecNo)
+      if (matched) {
+        setSaveError("")
+        setTimeout(() => adjRef.current?.focus(), 50)
+      } else {
+        setSaveError("ไม่พบลำดับรายการที่ระบุ (ลำดับแถวไม่ถูกต้อง)")
       }
-    } else if (formStep === "adjust") {
+    } else {
       await handleSave()
     }
   }
 
+  // ─── บันทึกตัดยอดและวนลูปตัดยอด ─────────────────────────────────
   const handleSave = async () => {
-    if (!selectedRow) return
+    let targetRow = selectedRow
+    if (!targetRow && referRecNo.trim()) {
+      targetRow = resolveReferRec(referRecNo)
+    }
+    if (!targetRow) {
+      setSaveError("กรุณาเลือกลำดับรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุอ้างอิงลำดับที่ หรือคลิกเลือกแถวในตาราง)")
+      referRecNoRef.current?.focus()
+      return
+    }
+
+    let payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
+    if (payAmt <= 0) {
+      payAmt = Math.min(docBalance, Math.abs(targetRow.balance))
+      setAdjAmt(fmtAmt(payAmt))
+    }
+    if (payAmt <= 0) {
+      setSaveError("จำนวนเงินตัดยอดต้องเป็นตัวเลขมากกว่า 0")
+      adjRef.current?.focus()
+      return
+    }
+
+    if (payAmt > docBalance + 0.005) {
+      setSaveError(`จำนวนเงินตัดยอด (${fmtAmt(payAmt)}) เกินยอดเงินเอกสารคงเหลือ (${fmtAmt(docBalance)})`)
+      adjRef.current?.focus()
+      return
+    }
+    if (payAmt > Math.abs(targetRow.balance) + 0.005) {
+      setSaveError(`จำนวนเงินตัดยอด (${fmtAmt(payAmt)}) เกินยอดคงเหลือของใบกำกับ (${fmtAmt(targetRow.balance)})`)
+      adjRef.current?.focus()
+      return
+    }
+
     setSaving(true)
     setSaveError("")
+    setSuccessMsg("")
     try {
-      const adjAmtVal = parseFloat(adjAmt.replace(/,/g, "")) || 0
-      const payDateN = toDateN(
-        dateStr.length === 6
-          ? `${dateStr.slice(0,2)}/${dateStr.slice(2,4)}/${dateStr.slice(4,6)}`
-          : dateStr
-      )
+      const payDateN = toDateN(dateStr) || 0
       const cheqDateN = chequeDateStr ? toDateN(chequeDateStr) || 0 : 0
       const docTypeCode = selectedDocType?.docCode || "171"
+      const docNoInt = parseInt(docNo.replace(/\D/g, ""), 10) || parseInt(docNo, 10) || 0
 
       const payload = {
-        company: filterCompany,
-        branch: filterBranch,
-        vend_no: filterVend || selectedRow.vend_no,
-        doc_type: docTypeCode,
-        doc_no_n: parseInt(docNo, 10) || 0,
-        pay_date_n: payDateN,
-        pay_amt: parseFloat(docAmt.replace(/,/g, "")),
-        adjust_amt: adjAmtVal,
-        seq: seqCounter,
-        detail_type: selectedDocType?.code || "04",
-        pay_type: payType,
-        pin_type: pinType,
-        bank_code: bankCode || null,
-        cheque_no: chequeNo || null,
-        cheque_date_n: cheqDateN,
-        inv_year_as400: selectedRow.year_as400,
-        inv_doc_type: selectedRow.doc_type,
-        inv_doc_no: selectedRow.doc_no,
-        inv_seq: selectedRow.seq,
+        company:        filterCompany,
+        branch:         filterBranch,
+        vend_no:        targetRow.vend_no || filterVend,
+        doc_type:       docTypeCode,
+        doc_no_n:       docNoInt,
+        pay_date_n:     payDateN,
+        pay_amt:        parseFloat(docAmt.replace(/,/g, "")),
+        adjust_amt:     payAmt,
+        seq:            seqCounter,
+        detail_type:    selectedDocType?.code || "04",
+        pay_type:       payType,
+        pin_type:       pinType,
+        bank_code:      bankCode || null,
+        cheque_no:      chequeNo || null,
+        cheque_date_n:  cheqDateN,
+        inv_year_as400: targetRow.year_as400,
+        inv_doc_type:   targetRow.doc_type,
+        inv_doc_no:     targetRow.doc_no,
+        inv_seq:        targetRow.seq,
       }
 
       const res = await fetch(`${API}/api/v1/setup1/ap-payments`, {
@@ -254,27 +338,34 @@ export default function SSM230Page() {
         body: JSON.stringify(payload),
       })
       if (!res.ok) {
-        const e = await res.json()
-        const msg = typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
-        throw new Error(msg)
+        let errorMsg = "บันทึกล้มเหลว"
+        try {
+          const e = await res.json()
+          errorMsg = typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
+        } catch {
+          const rawText = await res.text().catch(() => "")
+          errorMsg = rawText || `เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ${res.status})`
+        }
+        throw new Error(errorMsg)
       }
 
-      const newBal = docBalance - adjAmtVal
-      setDocBalance(newBal)
-      setSeqCounter(s => s + 1)
-      setSelectedRow(null)
-      setReferRecNo("")
-      setAdjAmt("")
-      setSaveError("")
+      // คำนวณยอดเงินคงเหลือของเอกสาร
+      const newBal = Math.max(0, Math.round((docBalance - payAmt) * 100) / 100)
+      await fetchData()
 
-      if (newBal <= 0) {
-        // จ่ายครบแล้ว — reset form ทั้งหมด
-        resetForm()
-      } else {
-        // ยังเหลือยอด — กลับไปกรอก Refer Record No. ใหม่
-        setFormStep("refno")
-        fetchData()
+      if (newBal > 0.005) {
+        // ยอดเงินเอกสารยังเหลือ: วนลูปตัดยอดรายการถัดไปทันที
+        setDocBalance(newBal)
+        setSeqCounter(s => s + 1)
+        setSelectedRow(null)
+        setReferRecNo("")
+        setAdjAmt("")
+        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ยอดเงินเอกสารคงเหลือ ${fmtAmt(newBal)} (ระบุอ้างอิงลำดับที่เพื่อตัดยอดรายการถัดไป)`)
         setTimeout(() => referRecNoRef.current?.focus(), 100)
+      } else {
+        // ยอดเงินถูกตัดหมดแล้ว: รีเซ็ตฟอร์มกลับสู่โหมดเริ่มต้นเพื่อรอเอกสารใบใหม่
+        resetForm()
+        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ตัดยอดครบถ้วนตามยอดเงินเอกสารเรียบร้อยแล้ว`)
       }
     } catch (e: unknown) {
       setSaveError(e instanceof Error ? e.message : "บันทึกล้มเหลว")
@@ -284,10 +375,18 @@ export default function SSM230Page() {
   }
 
   const resetForm = () => {
-    setDocNo(""); setDateStr(""); setDocAmt(""); setAdjAmt("")
-    setReferRecNo(""); setSelectedRow(null); setDocBalance(0)
-    setSeqCounter(1); setFormStep("docno")
-    setBankCode(""); setChequeNo(""); setChequeDateStr("")
+    setDocNo("")
+    setDateStr(getTodayAS400Date())
+    setDocAmt("")
+    setAdjAmt("")
+    setReferRecNo("")
+    setSelectedRow(null)
+    setDocBalance(0)
+    setSeqCounter(1)
+    setFormStep("input")
+    setBankCode("")
+    setChequeNo("")
+    setChequeDateStr("")
     setTimeout(() => docNoRef.current?.focus(), 50)
     fetchData()
   }
@@ -299,12 +398,7 @@ export default function SSM230Page() {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "Enter") {
           e.preventDefault()
-          if (selectedDocType) {
-            setTypeError("")
-            setScreenStep("filter")
-          } else {
-            setTypeError("กรุณาเลือกรายการที่ต้องการ")
-          }
+          handleTypeEnter()
         }
         if (e.key === "ArrowDown") {
           e.preventDefault()
@@ -329,17 +423,18 @@ export default function SSM230Page() {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
         if (e.key === "F4") { e.preventDefault(); resetForm() }
+        if (e.key === "F1" && formStep === "adjust") { e.preventDefault(); handleSave() }
       }
     }
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, selectedDocType])
+  }, [screenStep, selectedDocType, formStep, docBalance, selectedRow, adjAmt, docNo, dateStr, docAmt, referRecNo])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // ════════════════════════════════════════════════════════════
-  // SCREEN 1 — Doc Type Selection
+  // ภาพที่ 1: SCREEN 1 — เลือกประเภทรายการจ่ายชำระเจ้าหนี้ (Doc Type Selection)
   // ════════════════════════════════════════════════════════════
   if (screenStep === "type-select") {
     return (
@@ -347,7 +442,9 @@ export default function SSM230Page() {
         <div className="w-[640px] max-w-full border border-border rounded-lg bg-card shadow-lg overflow-hidden flex flex-col">
           {/* Title bar */}
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between shrink-0">
-            <span className="text-xs font-semibold text-muted-foreground">Post A/P Detail Record To Master File</span>
+            <span className="text-xs font-semibold text-muted-foreground">
+              บันทึกรายละเอียดการจ่ายชำระเจ้าหนี้เข้าแฟ้มหลัก
+            </span>
             <span className="text-xs font-bold text-primary font-mono">SSM230</span>
           </div>
 
@@ -355,7 +452,7 @@ export default function SSM230Page() {
             {/* Doc type list */}
             <div>
               <div className="flex items-baseline justify-between mb-4">
-                <span className="text-sm font-bold text-foreground">A/P Detail Record Description :</span>
+                <span className="text-sm font-bold text-foreground">คำอธิบายประเภทรายการจ่ายชำระเจ้าหนี้ :</span>
                 <span className="text-[11px] text-muted-foreground font-normal">
                   (ดับเบิลคลิกที่รายการเพื่อเข้าสู่หน้าถัดไป)
                 </span>
@@ -409,7 +506,7 @@ export default function SSM230Page() {
                 disabled={!selectedDocType}
                 onClick={handleTypeEnter}
               >
-                Process (Enter)
+                ดำเนินการต่อ (Enter)
               </Button>
               <Button
                 variant="outline"
@@ -427,7 +524,7 @@ export default function SSM230Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // SCREEN 2 — Filter
+  // ภาพที่ 2: SCREEN 2 — กำหนดเงื่อนไขดึงข้อมูล (Filter)
   // ════════════════════════════════════════════════════════════
   if (screenStep === "filter") {
     return (
@@ -436,24 +533,24 @@ export default function SSM230Page() {
           {/* Title */}
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold">Post A/P Detail Record To Master File</div>
+              <div className="text-xs font-bold">บันทึกรายละเอียดการจ่ายชำระเจ้าหนี้เข้าแฟ้มหลัก</div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Document&nbsp;
+                ประเภทเอกสาร :&nbsp;
                 <span className="text-primary font-semibold">{selectedDocType?.code}</span>
                 &nbsp;{selectedDocType?.label}
               </div>
             </div>
-            <span className="text-xs font-bold text-primary">SSM230</span>
+            <span className="text-xs font-bold text-primary font-mono">SSM230</span>
           </div>
 
           <div className="p-8 space-y-4">
             {[
-              { label: "Enter  Company Code", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
-              { label: "Branch Code",         hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
-              { label: "Vendor Code",         hint: "(Blank For All)", value: filterVend, ref: undefined, onChange: setFilterVend, maxLen: 5 },
+              { label: "รหัสบริษัท", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
+              { label: "รหัสสาขา",   hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
+              { label: "รหัสเจ้าหนี้", hint: "(เว้นว่าง = ทั้งหมด)", value: filterVend, ref: undefined, onChange: setFilterVend, maxLen: 5 },
             ].map(({ label, hint, value, ref, onChange, maxLen }) => (
               <div key={label} className="flex items-center gap-4">
-                <span className="text-sm w-44 text-right shrink-0">{label}</span>
+                <span className="text-sm w-44 text-right shrink-0 font-medium">{label}</span>
                 <Input
                   ref={ref as React.RefObject<HTMLInputElement> | undefined}
                   className="w-36 h-8 text-sm font-mono"
@@ -467,8 +564,8 @@ export default function SSM230Page() {
             ))}
 
             <div className="flex gap-3 pt-2">
-              <Button className="flex-1 h-8 text-xs" onClick={handleFilterEnter}>
-                Enter — Accept And Continue To Process
+              <Button className="flex-1 h-8 text-xs font-medium" onClick={handleFilterEnter}>
+                ตกลงและดำเนินการต่อ (Enter)
               </Button>
             </div>
 
@@ -488,8 +585,12 @@ export default function SSM230Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // SCREEN 3 — Main Split Screen
+  // ภาพที่ 3: SCREEN 3 — ตารางใบหนี้และฟอร์มตัดยอดด้านล่าง (Main Split Screen)
   // ════════════════════════════════════════════════════════════
+  const curBalBefore = selectedRow ? Math.abs(selectedRow.balance) : 0
+  const curAdjVal = parseFloat(adjAmt.replace(/,/g, "")) || 0
+  const curBalAfter = Math.max(0, curBalBefore - curAdjVal)
+
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
 
@@ -497,17 +598,17 @@ export default function SSM230Page() {
       <div className="border-b bg-card px-4 py-1.5 shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold">SSM230</span>
+            <span className="text-xs font-bold font-mono">SSM230</span>
             <div className="h-3 w-px bg-border" />
             <span className="text-xs font-semibold">บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้</span>
             <span className="text-[10px] text-muted-foreground hidden lg:inline">
-              (Post A/P Detail Record To Master File)
+              (บันทึกรายละเอียดการจ่ายชำระเจ้าหนี้เข้าแฟ้มหลัก)
             </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
-            <span>Company: <strong className="text-foreground">{filterCompany}</strong></span>
+            <span>บริษัท: <strong className="text-foreground">{filterCompany}</strong></span>
             <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
-            {filterVend && <span>Vendor: <strong className="text-foreground">{filterVend}</strong></span>}
+            {filterVend && <span>เจ้าหนี้: <strong className="text-foreground">{filterVend}</strong></span>}
             <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-primary/30 text-primary">
               {selectedDocType?.code} — {selectedDocType?.label}
             </Badge>
@@ -524,14 +625,14 @@ export default function SSM230Page() {
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
               <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
-              <th className="font-semibold px-1 text-center w-10">Dept</th>
+              <th className="font-semibold px-1 text-center w-12">รหัสแผนก</th>
               <th className="font-semibold px-1 text-center w-8">ปี</th>
-              <th className="font-semibold px-2 text-left w-40">Tax Invoice Number</th>
-              <th className="font-semibold px-1 text-center w-20">วันที่ Invoice</th>
-              <th className="font-semibold px-1 text-left w-16">Vendor</th>
-              <th className="font-semibold px-1 text-center w-20">Due Date</th>
-              <th className="font-semibold px-2 text-right w-28">Invoice Amt</th>
-              <th className="font-semibold px-2 text-right w-28">Balance</th>
+              <th className="font-semibold px-2 text-left w-40">เลขที่ใบกำกับภาษี</th>
+              <th className="font-semibold px-1 text-center w-24">วันที่ใบกำกับภาษี</th>
+              <th className="font-semibold px-1 text-left w-16">รหัสเจ้าหนี้</th>
+              <th className="font-semibold px-1 text-center w-24">วันครบกำหนด</th>
+              <th className="font-semibold px-2 text-right w-28">จำนวนเงิน</th>
+              <th className="font-semibold px-2 text-right w-28">ยอดคงเหลือ</th>
             </tr>
           </thead>
           <tbody>
@@ -581,7 +682,7 @@ export default function SSM230Page() {
                     <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.orig_amt)}
                     </td>
-                    <td className={cn("px-2 text-right font-mono", isSelected ? "text-primary-foreground" : "text-amber-600")}>
+                    <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-amber-600")}>
                       {fmtAmt(t.balance)}
                     </td>
                   </tr>
@@ -610,54 +711,91 @@ export default function SSM230Page() {
         )}
       </div>
 
-      {/* ── Bottom Inline Form ── */}
+      {/* ── Bottom Inline Form (ฟอร์มตัดยอดด้านล่าง — ภาษาไทย 100% และ Enter ครั้งเดียว) ── */}
       <div className="border-t bg-card shrink-0 px-8 py-3">
         {saveError && (
-          <p className="text-[10px] text-rose-500 mb-2 bg-rose-50 border border-rose-200 rounded px-2 py-1">
-            {saveError}
-          </p>
+          <div className="flex items-center gap-2 text-[11px] text-rose-600 mb-2 bg-rose-50 border border-rose-200 rounded px-2.5 py-1">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{saveError}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="flex items-center gap-2 text-[11px] text-emerald-600 mb-2 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
         )}
 
         <div className="grid grid-cols-[180px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
 
-          {/* Row 1: Document No. */}
-          <span className="text-right font-semibold font-mono">Document No.</span>
+          {/* ช่องที่ 1: เลขที่เอกสาร (Document No.) */}
+          <span className="text-right font-semibold">เลขที่เอกสาร</span>
           <Input
             ref={docNoRef}
             className={cn(
               "h-7 text-xs font-mono",
-              formStep === "docno" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
+              formStep === "input"
+                ? "border-primary ring-1 ring-primary bg-primary/5"
+                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docNo}
             onChange={e => setDocNo(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            disabled={formStep !== "docno"}
+            onKeyDown={e => {
+              if (e.key === "Enter") {
+                if (formStep === "input") {
+                  if (docAmt.trim()) {
+                    validateAndProceed()
+                  } else {
+                    amountRef.current?.focus()
+                  }
+                }
+              }
+            }}
+            disabled={formStep !== "input"}
           />
-          <div />
+          <div className="text-[10px] text-muted-foreground">
+            {formStep === "input" && !docNo && "กรอกเลขที่เอกสาร แล้วกรอกจำนวนเงิน หรือกด Enter"}
+          </div>
 
-          {/* Row 2: Date (DMY) */}
-          <span className="text-right font-semibold font-mono">Date (DMY)</span>
+          {/* ช่องที่ 2: วันที่ (Date DMY) */}
+          <span className="text-right font-semibold">วันที่ (วัน/เดือน/ปี)</span>
           <AS400DatePicker
             ref={dateRef}
             inputClassName={cn(
               "h-7 text-xs font-mono",
-              formStep === "date" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
+              formStep === "input"
+                ? "border-primary ring-1 ring-primary bg-primary/5"
+                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={dateStr}
             onChange={val => setDateStr(val)}
-            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            disabled={formStep !== "date"}
+            onKeyDown={e => {
+              if (e.key === "Enter") {
+                if (formStep === "input") {
+                  if (docAmt.trim()) {
+                    validateAndProceed()
+                  } else {
+                    amountRef.current?.focus()
+                  }
+                }
+              }
+            }}
+            disabled={formStep !== "input"}
             maxLength={8}
           />
-          <div />
+          <div className="text-[10px] text-muted-foreground font-mono">
+            {formStep === "input" && "วว/ดด/ปป (ปี 2 หลัก เช่น 17/09/26)"}
+          </div>
 
-          {/* Row 3: Document Amount */}
-          <span className="text-right font-semibold font-mono">Document Amount</span>
+          {/* ช่องที่ 3: จำนวนเงินเอกสาร (Document Amount) */}
+          <span className="text-right font-semibold">จำนวนเงินเอกสาร</span>
           <Input
             ref={amountRef}
             className={cn(
               "h-7 text-xs text-right font-mono",
-              formStep === "amount" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
+              formStep === "input"
+                ? "border-primary ring-1 ring-primary bg-primary/5"
+                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
@@ -668,58 +806,80 @@ export default function SSM230Page() {
                 if (!isNaN(val)) setDocAmt(fmtAmt(val))
               }
             }}
-            onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-            disabled={formStep !== "amount"}
+            onKeyDown={e => {
+              if (e.key === "Enter") {
+                if (formStep === "input") {
+                  validateAndProceed()
+                }
+              }
+            }}
+            disabled={formStep !== "input"}
           />
-          <div />
+          <div className="text-[10px] text-muted-foreground">
+            {formStep === "input" && (
+              <span className="text-primary font-medium">
+                ★ กรอก 3 ช่องนี้แล้วกด Enter ได้ทันที ระบบจะตรวจสอบพร้อมกันในครั้งเดียว
+              </span>
+            )}
+          </div>
 
-          {/* Row 4: Document Balance Left */}
-          {(formStep === "refno" || formStep === "adjust") && (
-            <>
-              <span className="text-right font-semibold font-mono text-muted-foreground">Document Balance Left</span>
-              <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-amber-600 text-sm">
-                  {fmtAmt(docBalance - (parseFloat(adjAmt.replace(/,/g, "")) || 0))}
-                </span>
-              </div>
-              <div />
-            </>
-          )}
-
-          {/* Row 5: Refer Record No. */}
-          {(formStep === "refno" || formStep === "adjust") && (
-            <>
-              <span className="text-right font-semibold font-mono">Refer Record No.</span>
-              <Input
-                ref={referRecNoRef}
-                className={cn(
-                  "h-7 text-xs font-mono",
-                  formStep === "refno" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
-                )}
-                value={referRecNo}
-                onChange={e => setReferRecNo(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && handleFormEnter()}
-                disabled={formStep !== "refno"}
-                maxLength={3}
-              />
-              <div className="flex items-center gap-3 text-[10px]">
-                {selectedRow && (
-                  <>
-                    <span className="text-muted-foreground font-mono">Invoice Balance:</span>
-                    <span className="font-mono font-bold text-rose-600">{fmtAmt(selectedRow.balance)}</span>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* Row 6: Adjust Amount */}
+          {/* แถวที่ 4: ยอดเงินเอกสารคงเหลือ (Document Balance Left) */}
           {formStep === "adjust" && (
             <>
-              <span className="text-right font-semibold font-mono">Adjust Amount</span>
+              <span className="text-right font-semibold text-muted-foreground">ยอดเงินเอกสารคงเหลือ</span>
+              <div className="h-7 flex items-center">
+                <span className="font-mono font-bold text-amber-600 text-sm">
+                  {fmtAmt(docBalance - curAdjVal)}
+                </span>
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                (ยอดเงินที่ยังเหลือให้ตัดยอดในรอบนี้)
+              </div>
+            </>
+          )}
+
+          {/* แถวที่ 5: อ้างอิงลำดับที่ (Refer Record No.) */}
+          {formStep === "adjust" && (
+            <>
+              <span className="text-right font-semibold">อ้างอิงลำดับที่</span>
+              <Input
+                ref={referRecNoRef}
+                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
+                value={referRecNo}
+                onChange={e => {
+                  const v = e.target.value
+                  setReferRecNo(v)
+                  if (v.trim()) resolveReferRec(v)
+                }}
+                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+                maxLength={3}
+              />
+              <div className="flex items-center gap-4 text-[10px]">
+                {selectedRow ? (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
+                      <span className="font-mono font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-muted-foreground">ยอดหนี้ยกไปหลังตัด :</span>
+                      <span className="font-mono font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">ระบุลำดับ เช่น 001 หรือคลิกเลือกแถวในตารางด้านบน</span>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* แถวที่ 6: จำนวนเงินตัดยอด (Adjust Amount) */}
+          {formStep === "adjust" && (
+            <>
+              <span className="text-right font-semibold">จำนวนเงินตัดยอด</span>
               <Input
                 ref={adjRef}
-                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
+                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 font-bold text-foreground"
                 value={adjAmt}
                 onChange={e => setAdjAmt(e.target.value)}
                 onFocus={(e) => e.target.select()}
@@ -729,9 +889,11 @@ export default function SSM230Page() {
                     if (!isNaN(val)) setAdjAmt(fmtAmt(val))
                   }
                 }}
-                onKeyDown={e => e.key === "Enter" && handleFormEnter()}
+                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
               />
-              <div />
+              <div className="text-[10px] text-muted-foreground">
+                กด Enter หรือคลิกปุ่มบันทึกตัดยอด เพื่อบันทึกเข้าสู่ระบบทันที
+              </div>
             </>
           )}
 
@@ -741,31 +903,45 @@ export default function SSM230Page() {
       {/* ── Footer: Function Keys ── */}
       <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
         <div className="flex items-center gap-2 text-[10px]">
-          <Button
-            size="sm"
-            className="h-6 text-[10px] px-3"
-            onClick={handleFormEnter}
-            disabled={saving}
-          >
-            {saving
-              ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />กำลังบันทึก...</>
-              : `Enter — ${formStep === "adjust" ? "บันทึก (Save)" : "Edit Input Data"}`
-            }
-          </Button>
+          {formStep === "input" ? (
+            <Button
+              size="sm"
+              className="h-7 text-xs px-4 font-medium"
+              onClick={validateAndProceed}
+            >
+              ดำเนินการต่อ (Enter)
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              className="h-7 text-xs px-4 font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  กำลังบันทึก...
+                </>
+              ) : (
+                "บันทึกตัดยอด (Enter / F1)"
+              )}
+            </Button>
+          )}
 
           <Button
             variant="outline"
             size="sm"
-            className="h-6 text-[10px] px-3"
+            className="h-7 text-xs px-3"
             onClick={resetForm}
           >
-            ยกเลิก (F4)
+            ยกเลิกยอดเงินคงเหลือ (F4)
           </Button>
 
           <Button
             variant="outline"
             size="sm"
-            className="h-6 text-[10px] px-3"
+            className="h-7 text-xs px-3"
             onClick={() => setScreenStep("filter")}
           >
             กลับตั้งค่า (F12)
@@ -776,7 +952,7 @@ export default function SSM230Page() {
           <Button
             variant="outline"
             size="sm"
-            className="h-6 text-[10px] px-3"
+            className="h-7 text-xs px-3"
             onClick={() => router.push("/setup1")}
           >
             ออก (F3)
