@@ -6,6 +6,7 @@ import { RefreshCw, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -158,15 +159,9 @@ export default function SSM210Page() {
       return
     }
     const cleanDate = dateStr.trim()
-    if (!cleanDate || cleanDate.length !== 6) {
-      setSaveError("กรุณาระบุ Date (DMY) ให้ครบ 6 หลัก (DDMMYY)")
-      dateRef.current?.focus()
-      return
-    }
-    const dd = parseInt(cleanDate.slice(0, 2), 10)
-    const mm = parseInt(cleanDate.slice(2, 4), 10)
-    if (isNaN(dd) || dd < 1 || dd > 31 || isNaN(mm) || mm < 1 || mm > 12) {
-      setSaveError("รูปแบบ Date (DMY) ไม่ถูกต้อง (วัน 01-31, เดือน 01-12)")
+    const parsed = parseAS400Date(cleanDate)
+    if (!parsed || parsed.day < 1 || parsed.day > 31 || parsed.month < 1 || parsed.month > 12) {
+      setSaveError("รูปแบบ Date (DMY) ไม่ถูกต้อง (วัน 01-31, เดือน 01-12, ปี 2 หลัก เช่น 17/09/26)")
       dateRef.current?.focus()
       return
     }
@@ -224,11 +219,11 @@ export default function SSM210Page() {
     setSaving(true)
     setSaveError("")
     try {
-      // แปลง dateStr DDMMYY → ISO date YYYY-MM-DD
-      const dd = dateStr.slice(0, 2)
-      const mm = dateStr.slice(2, 4)
-      const yy = dateStr.slice(4, 6)
-      const fullYear = parseInt(yy) + 2000
+      // แปลง dateStr (DD/MM/YY หรือ DDMMYY) → ISO date YYYY-MM-DD
+      const parsed = parseAS400Date(dateStr)
+      const dd = parsed ? String(parsed.day).padStart(2, "0") : "01"
+      const mm = parsed ? String(parsed.month).padStart(2, "0") : "01"
+      const fullYear = parsed ? parsed.year : 2026
       const payDate = `${fullYear}-${mm}-${dd}`
 
       const payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
@@ -668,16 +663,16 @@ export default function SSM210Page() {
           <span className="text-right font-semibold font-mono">
             <span className="block">Date (DMY)</span>
           </span>
-          <Input
+          <AS400DatePicker
             ref={dateRef}
-            className={cn(
+            inputClassName={cn(
               "h-7 text-xs font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
                 : "bg-muted/40 font-bold text-muted-foreground"
             )}
             value={dateStr}
-            onChange={e => { setDateStr(e.target.value); setSaveError("") }}
+            onChange={val => { setDateStr(val); setSaveError("") }}
             onKeyDown={e => {
               if (e.key === "Enter") {
                 if (!docAmt.trim()) amountRef.current?.focus()
@@ -685,7 +680,7 @@ export default function SSM210Page() {
               }
             }}
             disabled={formStep === "adjust"}
-            maxLength={6}
+            maxLength={8}
           />
           <div className="flex items-center gap-4" />
 

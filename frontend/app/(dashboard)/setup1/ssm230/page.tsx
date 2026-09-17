@@ -6,6 +6,7 @@ import { RefreshCw, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -181,7 +182,8 @@ export default function SSM230Page() {
       if (!docNo.trim()) return
       setFormStep("date")
     } else if (formStep === "date") {
-      if (!dateStr.trim() || dateStr.length !== 6) return
+      const parsed = parseAS400Date(dateStr)
+      if (!parsed) return
       setFormStep("amount")
     } else if (formStep === "amount") {
       if (!docAmt.trim()) return
@@ -635,17 +637,17 @@ export default function SSM230Page() {
 
           {/* Row 2: Date (DMY) */}
           <span className="text-right font-semibold font-mono">Date (DMY)</span>
-          <Input
+          <AS400DatePicker
             ref={dateRef}
-            className={cn(
+            inputClassName={cn(
               "h-7 text-xs font-mono",
               formStep === "date" ? "border-primary ring-1 ring-primary bg-primary/5" : "bg-muted/30"
             )}
             value={dateStr}
-            onChange={e => setDateStr(e.target.value)}
+            onChange={val => setDateStr(val)}
             onKeyDown={e => e.key === "Enter" && handleFormEnter()}
             disabled={formStep !== "date"}
-            maxLength={6}
+            maxLength={8}
           />
           <div />
 
