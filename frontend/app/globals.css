@@ -156,7 +156,7 @@ body {
     margin: 10mm;
   }
 
-  /* 1. Hide all application chrome, navigation, buttons, inputs, sidebars, headers */
+  /* 1. Hide all application chrome, navigation, buttons, inputs, sidebars, headers, dialog backdrops */
   aside,
   header,
   nav,
@@ -166,8 +166,28 @@ body {
   input,
   select,
   .f-key-bar,
-  [role="dialog"] > div:not(#printable-area),
+  [data-radix-portal] > div.fixed.inset-0,
   footer {
+    display: none !important;
+  }
+
+  /* When printing from inside a dialog/modal */
+  [role="dialog"] {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  [role="dialog"] > *:not(#printable-area):not(:has(#printable-area)) {
     display: none !important;
   }
 

@@ -23,6 +23,7 @@ import {
   AlertCircle,
   ExternalLink,
   Monitor,
+  FileSpreadsheet,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import {
+  exportReportToExcel,
+  exportSSR200VoucherPDF,
+  exportSSR200VoucherExcel,
+  type SSR200VoucherData,
+} from "@/lib/report-exporter"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -244,6 +251,72 @@ export default function SSM200Page() {
   const [printItem, setPrintItem] = useState<ArOutstanding | null>(null)
   const [printViewMode, setPrintViewMode] = useState<"official" | "spooled">("official")
 
+  // Computed SSR200 Voucher Data for Export & Display
+  const voucherData = useMemo<SSR200VoucherData | null>(() => {
+    if (!printItem) return null
+    const docType = (printItem.doc_type || "127").trim()
+    const docNo = printItem.doc_no || "010001"
+    const fullDocNo = `${docType}-${docNo}`
+    const dateStr = fmtDateDMY(printItem.doc_date)
+    const dueDateStr = fmtDateDMY(printItem.due_date)
+    const custCode = printItem.cust_no || "2910006"
+    const custName = printItem.cust_name || "บริษัท ระยองอีซูซุ บอดี้ แอนด์ เพ้นท์ จำกัด"
+    const custAddr1 = "54/7 หมู่ที่ 3 ตำบลทับมา อำเภอเมืองระยอง จังหวัดระยอง"
+    const custAddr2 = "21000"
+    const warehouse = "(99-55)"
+
+    let itemCode = "OS-555"
+    let descNarration = "ค่าเช่าที่ดินและสิ่งปลูกสร้าง"
+    let quantity = "1 เดือน"
+    let note = "(00-55)"
+
+    if (docType === "115") {
+      itemCode = printItem.serial_no ? printItem.serial_no.slice(0, 10) : "CAR-01"
+      descNarration = `ขายรถยนต์ ISUZU D-MAX ${printItem.serial_no ? `(คัน/เครื่อง: ${printItem.serial_no})` : ""}`
+      quantity = "1 คัน"
+      note = "(00-01)"
+    } else if (docType === "125") {
+      itemCode = "SVC-01"
+      descNarration = "ค่าบริการตรวจเช็คระยะ ซ่อมบำรุงและเปลี่ยนอะไหล่แท้"
+      quantity = "1 งาน"
+      note = "(00-02)"
+    }
+
+    const totalAmt = printItem.orig_amt || 50000.0
+    const beforeVat = totalAmt / 1.07
+    const vatAmt = totalAmt - beforeVat
+    const thaiText = formatThaiBahtText(totalAmt)
+
+    return {
+      companyName: "บริษัท ระยองอีซูซุเซลส์ จำกัด",
+      companyAddress: "54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000",
+      companyTaxId: "0215546000153",
+      docType,
+      docNo,
+      fullDocNo,
+      dateStr,
+      dueDateStr,
+      custCode,
+      custName,
+      custAddr1,
+      custAddr2,
+      shipTo: custName,
+      warehouse,
+      department: printItem.dep_code || "01",
+      itemCode,
+      descNarration,
+      quantity,
+      unitPrice: totalAmt,
+      amount: totalAmt,
+      note,
+      beforeVat,
+      vatAmt,
+      totalAmt,
+      thaiText,
+      viewMode: printViewMode,
+    }
+  }, [printItem, printViewMode])
+
   // Fetch summary counts for tabs
   const fetchSummary = useCallback(async () => {
     try {
@@ -423,7 +496,56 @@ export default function SSM200Page() {
     }
   }
 
-  // Keyboard Shortcuts (F1, F3, F5, F8, F12, Esc)
+  // Export Main Table Data to Excel (.csv with UTF-8 BOM)
+  const handleExportMainTableExcel = useCallback(() => {
+    const tabName =
+      activeTab === "115"
+        ? "ขายรถยนต์"
+        : activeTab === "125"
+        ? "บริการ"
+        : activeTab === "127"
+        ? "รายได้ค่าเช่า"
+        : "ทั้งหมด"
+
+    exportReportToExcel({
+      reportCode: "SSM200",
+      reportTitle: `รายงานยอดค้างชำระลูกหนี้ (A/R Outstanding - ${tabName})`,
+      params: {
+        "ประเภทลูกหนี้": `${activeTab} — ${tabName}`,
+        "คำค้นหา": search || "ทั้งหมด",
+      },
+      headers: [
+        "รหัสลูกค้า",
+        "ชื่อลูกค้า",
+        "ประเภท",
+        "เลขที่เอกสาร",
+        "วันที่เอกสาร",
+        "วันครบกำหนด",
+        "ยอดเดิม",
+        "ชำระแล้ว",
+        "ยอดคงค้าง",
+        "สถานะ",
+      ],
+      rows: items.map(t => [
+        t.cust_no,
+        t.cust_name || "-",
+        t.doc_type || "-",
+        t.doc_no,
+        fmtDateDMY(t.doc_date),
+        fmtDateDMY(t.due_date),
+        t.orig_amt || 0,
+        t.paid_amt || 0,
+        t.balance || 0,
+        t.status === "A" ? "Active" : "Inactive",
+      ]),
+      summary: {
+        "จำนวนรายการ": `${items.length} รายการ`,
+        "ยอดรวมคงค้างทั้งสิ้น": items.reduce((s, i) => s + (i.balance || 0), 0),
+      },
+    })
+  }, [activeTab, search, items])
+
+  // Keyboard Shortcuts (F1, F3, F5, F7, F8, F12, Esc)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F1") {
@@ -445,6 +567,9 @@ export default function SSM200Page() {
         if (!dialogOpen && !printModalOpen) {
           openF5Modal()
         }
+      } else if (e.key === "F7") {
+        e.preventDefault()
+        handleExportMainTableExcel()
       } else if (e.key === "F8") {
         if (f5Open) {
           e.preventDefault()
@@ -465,7 +590,7 @@ export default function SSM200Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [dialogOpen, f5Open, printModalOpen, f5DocNo, router, selected, activeTab, items])
+  }, [dialogOpen, f5Open, printModalOpen, f5DocNo, router, selected, activeTab, items, handleExportMainTableExcel])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
   const grandBalance = items.reduce((s, i) => s + (i.balance || 0), 0)
@@ -780,6 +905,17 @@ export default function SSM200Page() {
               >
                 <Printer className="mr-1 h-3 w-3 text-amber-600" />
                 พิมพ์ซ้ำ/แก้ไข Voucher (F5)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200"
+                onClick={handleExportMainTableExcel}
+                title="ส่งออกข้อมูลยอดค้างชำระลูกหนี้เป็นไฟล์ Excel (.csv)"
+              >
+                <FileSpreadsheet className="mr-1 h-3 w-3 text-emerald-600" />
+                ส่งออก Excel (F7)
               </Button>
 
               {selected && (
@@ -1370,7 +1506,7 @@ export default function SSM200Page() {
                 <span>รายงานใบแจ้งหนี้ / ใบสำคัญลูกหนี้ (SSR200 - SSR200P)</span>
               </DialogTitle>
 
-              {/* View Mode Toggle + Print Button */}
+              {/* View Mode Toggle + Export Excel + Print/PDF Button */}
               <div className="flex items-center gap-2">
                 <div className="bg-slate-200 dark:bg-slate-800 p-0.5 rounded-md flex items-center gap-1">
                   <button
@@ -1403,11 +1539,23 @@ export default function SSM200Page() {
 
                 <Button
                   size="sm"
+                  variant="outline"
+                  className="h-7 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200"
+                  onClick={() => voucherData && exportSSR200VoucherExcel(voucherData)}
+                  title="ส่งออกเอกสารเป็นไฟล์ Excel (.csv)"
+                >
+                  <FileSpreadsheet className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                  ส่งออก Excel
+                </Button>
+
+                <Button
+                  size="sm"
                   className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
-                  onClick={() => window.print()}
+                  onClick={() => voucherData && exportSSR200VoucherPDF(voucherData)}
+                  title="พิมพ์เอกสาร หรือบันทึกเป็นไฟล์ PDF"
                 >
                   <Printer className="mr-1 h-3.5 w-3.5" />
-                  สั่งพิมพ์ (Print)
+                  พิมพ์ / บันทึก PDF
                 </Button>
               </div>
             </div>
@@ -1449,7 +1597,7 @@ export default function SSM200Page() {
             const thaiText = formatThaiBahtText(totalAmt)
 
             return (
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-100 dark:bg-slate-950">
+              <div id="printable-area" className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-100 dark:bg-slate-950">
                 {printViewMode === "official" ? (
                   /* ── View 1: Official Printable Document Form (SSR200P) ── */
                   <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-6 space-y-4 shadow-sm font-sans text-xs">
@@ -1657,14 +1805,27 @@ F3=Exit   F12=Cancel   F19=Left   F20=Right   F24=More keys`}
               <X className="mr-1 h-3 w-3" />
               ปิด (F12)
             </Button>
-            <Button
-              size="sm"
-              className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
-              onClick={() => window.print()}
-            >
-              <Printer className="mr-1 h-3 w-3" />
-              พิมพ์เอกสาร (SSR200)
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200"
+                onClick={() => voucherData && exportSSR200VoucherExcel(voucherData)}
+                title="ส่งออกเอกสารเป็นไฟล์ Excel (.csv)"
+              >
+                <FileSpreadsheet className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                ส่งออก Excel
+              </Button>
+              <Button
+                size="sm"
+                className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
+                onClick={() => voucherData && exportSSR200VoucherPDF(voucherData)}
+                title="พิมพ์เอกสาร หรือบันทึกเป็นไฟล์ PDF"
+              >
+                <Printer className="mr-1 h-3 w-3" />
+                พิมพ์เอกสาร / บันทึก PDF (SSR200)
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
