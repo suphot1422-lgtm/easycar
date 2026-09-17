@@ -1238,7 +1238,9 @@ class SetupArOutstanding(Base):
 
     @property
     def paid_amt(self) -> float:
-        return float((self.orig_amt or 0) - (self.balance or 0))
+        orig = float(self.orig_amt or 0)
+        bal = float(self.balance or 0)
+        return round(orig - bal, 2)
 
     @paid_amt.setter
     def paid_amt(self, val: float) -> None:

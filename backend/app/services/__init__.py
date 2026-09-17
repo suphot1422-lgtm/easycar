@@ -37,9 +37,15 @@ def as400_sort_key(code: str | None):
 def safe_setattr(obj: object, key: str, value: object) -> bool:
     """Safely set attribute on model instance, ignoring read-only properties without setter."""
     cls_attr = getattr(obj.__class__, key, None)
-    if isinstance(cls_attr, property) and cls_attr.fset is None:
-        return False
-    if hasattr(obj, key):
+    if isinstance(cls_attr, property):
+        if cls_attr.fset is None:
+            return False
+        try:
+            setattr(obj, key, value)
+            return True
+        except Exception:
+            return False
+    if hasattr(obj.__class__, key) or key in getattr(obj, "__dict__", {}):
         try:
             setattr(obj, key, value)
             return True
