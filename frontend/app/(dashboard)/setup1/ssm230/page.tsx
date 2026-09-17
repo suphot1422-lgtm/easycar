@@ -965,14 +965,14 @@ export default function SSM230Page() {
           </div>
 
           {/* 5. Payin Type (PINTP# - 1 char: L-Local, U-Upcountry) */}
-          <span className="text-right font-semibold text-muted-foreground">ประเภทการชำระ :</span>
+          <span className="text-right font-semibold">ประเภทการชำระ :</span>
           <Input
             ref={pinTypeRef}
             className={cn(
               "h-7 text-xs text-center font-mono w-16",
-              formStep === "input" && !isCash
+              formStep === "input"
                 ? "border-primary/60 bg-background"
-                : "bg-muted/20 text-muted-foreground/60"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={pinType}
             onChange={e => {
@@ -985,7 +985,7 @@ export default function SSM230Page() {
                 bankCodeRef.current?.focus()
               }
             }}
-            disabled={formStep !== "input" || isCash}
+            disabled={formStep !== "input"}
             maxLength={1}
           />
           <div className="text-[10px] text-muted-foreground">
@@ -993,24 +993,28 @@ export default function SSM230Page() {
           </div>
 
           {/* 6. Bank Code (BKCD# - 3 chars) */}
-          <span className="text-right font-semibold text-muted-foreground">รหัสธนาคาร :</span>
+          <span className="text-right font-semibold">รหัสธนาคาร :</span>
           <div className="flex items-center gap-2">
             <Input
               ref={bankCodeRef}
               className={cn(
                 "h-7 text-xs font-mono w-20 uppercase",
-                formStep === "input" && !isCash
+                formStep === "input"
                   ? "border-primary/60 bg-background"
-                  : "bg-muted/20 text-muted-foreground/60"
+                  : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
               )}
               value={bankCode}
-              onChange={e => setBankCode(e.target.value.toUpperCase())}
+              onChange={e => {
+                const val = e.target.value.toUpperCase()
+                setBankCode(val)
+                if (val && payType === "1") setPayType("3")
+              }}
               onKeyDown={e => {
                 if (e.key === "Enter" && formStep === "input") {
                   chequeNoRef.current?.focus()
                 }
               }}
-              disabled={formStep !== "input" || isCash}
+              disabled={formStep !== "input"}
               maxLength={3}
             />
             {bankName && (
@@ -1020,55 +1024,62 @@ export default function SSM230Page() {
             )}
           </div>
           <div className="text-[10px] text-muted-foreground">
-            {!isCash && "(รหัสธนาคาร 3 หลัก เช่น CBR, CSB)"}
+            (รหัสธนาคาร 3 หลัก เช่น CBR, CSB)
           </div>
 
           {/* 7. Cheque No. (CQNO# - 8 chars) */}
-          <span className="text-right font-semibold text-muted-foreground">เลขที่เช็ค :</span>
+          <span className="text-right font-semibold">เลขที่เช็ค :</span>
           <Input
             ref={chequeNoRef}
             className={cn(
               "h-7 text-xs font-mono w-32",
-              formStep === "input" && !isCash
+              formStep === "input"
                 ? "border-primary/60 bg-background"
-                : "bg-muted/20 text-muted-foreground/60"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={chequeNo}
-            onChange={e => setChequeNo(e.target.value)}
+            onChange={e => {
+              const val = e.target.value
+              setChequeNo(val)
+              if (val && payType === "1") setPayType("3")
+            }}
             onKeyDown={e => {
               if (e.key === "Enter" && formStep === "input") {
                 chequeDateRef.current?.focus()
               }
             }}
-            disabled={formStep !== "input" || isCash}
+            disabled={formStep !== "input"}
             maxLength={8}
           />
           <div className="text-[10px] text-muted-foreground">
-            {!isCash && "(เลขที่เช็ค 8 หลัก)"}
+            (เลขที่เช็ค 8 หลัก)
           </div>
 
           {/* 8. Cheque Date (CQDTE#) */}
-          <span className="text-right font-semibold text-muted-foreground">วันที่เช็ค (วัน/เดือน/ปี) :</span>
+          <span className="text-right font-semibold">วันที่เช็ค (วัน/เดือน/ปี) :</span>
           <AS400DatePicker
             ref={chequeDateRef}
             inputClassName={cn(
               "h-7 text-xs font-mono w-32",
-              formStep === "input" && !isCash
+              formStep === "input"
                 ? "border-primary/60 bg-background"
-                : "bg-muted/20 text-muted-foreground/60"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={chequeDateStr}
-            onChange={val => setChequeDateStr(val)}
+            onChange={val => {
+              setChequeDateStr(val)
+              if (val && payType === "1") setPayType("3")
+            }}
             onKeyDown={e => {
               if (e.key === "Enter" && formStep === "input") {
                 validateAndProceed()
               }
             }}
-            disabled={formStep !== "input" || isCash}
+            disabled={formStep !== "input"}
             maxLength={8}
           />
           <div className="text-[10px] text-muted-foreground font-mono">
-            {!isCash && "(วันที่เช็ค วว/ดด/ปป)"}
+            (วันที่เช็ค วว/ดด/ปป)
           </div>
 
           {/* ════════ SCRN03: Adjustment Fields (เปิดเมื่อเข้าสู่ขั้นตอนตัดยอด) ════════ */}
