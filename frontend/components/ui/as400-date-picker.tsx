@@ -25,7 +25,6 @@ export function parseAS400Date(str: string): AS400DateParts | null {
     const sep = clean.includes("/") ? "/" : "-"
     const parts = clean.split(sep)
     if (parts.length === 3) {
-      // ตรวจสอบว่าเป็น ISO (YYYY-MM-DD) หรือ DMY (DD/MM/YY)
       if (parts[0].length === 4) {
         // YYYY-MM-DD
         const y = parseInt(parts[0], 10)
@@ -117,6 +116,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
     forwardedRef
   ) => {
     const [open, setOpen] = React.useState(false)
+    const [placement, setPlacement] = React.useState<"top" | "bottom">("top")
     const containerRef = React.useRef<HTMLDivElement>(null)
     const internalInputRef = React.useRef<HTMLInputElement>(null)
     const inputRef = (forwardedRef || internalInputRef) as React.RefObject<HTMLInputElement | null>
@@ -142,7 +142,23 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
       }
     }, [value])
 
-    // ปิด Popover เมื่อคลิกด้านนอก
+    // ตรวจสอบตำแหน่งความสูงหน้าจอ ป้องกันปฏิทินหลุดขอบล่างของจอ (Auto Top/Bottom Placement)
+    React.useLayoutEffect(() => {
+      if (!open) return
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect()
+        const spaceBelow = window.innerHeight - rect.bottom
+        const spaceAbove = rect.top
+        // ปฏิทินมีความสูงประมาณ 280px หากพื้นที่ด้านล่างไม่พอ ให้เปิดด้านบน
+        if (spaceBelow < 290 && spaceAbove > spaceBelow) {
+          setPlacement("top")
+        } else {
+          setPlacement("bottom")
+        }
+      }
+    }, [open])
+
+    // ปิด Popover เมื่อคลิกด้านนอก หรือกด Escape
     React.useEffect(() => {
       if (!open) return
       function handleClickOutside(e: MouseEvent) {
@@ -248,41 +264,46 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
           <CalendarIcon className="h-3.5 w-3.5 text-primary" />
         </button>
 
-        {/* Popover ปฏิทิน */}
+        {/* Popover ปฏิทิน: พื้นหลังขาวทึบ 100% ลอยอยู่ด้านบน/ล่างตามพื้นที่จอ ไม่หลุดจอ */}
         {open && (
-          <div className="absolute top-full left-0 z-50 mt-1 w-64 rounded-md border bg-popover p-2 text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95">
+          <div
+            className={cn(
+              "absolute left-0 z-[9999] w-68 rounded-lg border border-slate-300 !bg-white p-3 !text-slate-900 shadow-2xl ring-1 ring-black/10 select-none animate-in fade-in-0 zoom-in-95",
+              placement === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5"
+            )}
+          >
             {/* Calendar Header: เดือน/ปี 2 หลัก */}
-            <div className="flex items-center justify-between pb-2 border-b mb-1">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 mb-2">
               <button
                 type="button"
                 onClick={prevMonth}
-                className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
                 title="เดือนก่อนหน้า"
               >
-                <ChevronLeft className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-4 w-4" />
               </button>
 
-              <div className="text-xs font-semibold font-mono flex items-center gap-1">
-                <span>{THAI_MONTHS[viewMonth]}</span>
-                {/* แสดงปีเป็น 2 หลักตามมาตรฐาน AS/400 พร้อมวงเล็บปี 4 หลัก */}
-                <span className="text-primary font-bold">'{String(viewYear).slice(-2)}</span>
-                <span className="text-[10px] text-muted-foreground">({viewYear})</span>
+              <div className="text-xs font-semibold font-mono flex items-center gap-1.5 text-slate-900">
+                <span className="font-bold text-sm">{THAI_MONTHS[viewMonth]}</span>
+                {/* แสดงปี 2 หลักตามมาตรฐาน AS/400 พร้อมวงเล็บปีเต็ม */}
+                <span className="text-blue-600 font-bold text-sm">'{String(viewYear).slice(-2)}</span>
+                <span className="text-[11px] text-slate-500 font-normal">({viewYear})</span>
               </div>
 
               <button
                 type="button"
                 onClick={nextMonth}
-                className="h-6 w-6 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
                 title="เดือนถัดไป"
               >
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
             {/* Calendar Days Header */}
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-muted-foreground py-1">
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-600 py-1">
               {DAYS_HEADER.map((d, i) => (
-                <div key={d} className={cn(i === 0 ? "text-rose-500 font-bold" : "")}>
+                <div key={d} className={cn(i === 0 ? "text-red-600 font-bold" : "")}>
                   {d}
                 </div>
               ))}
@@ -292,7 +313,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
             <div className="grid grid-cols-7 gap-1 text-center text-xs font-mono">
               {/* ช่องว่างก่อนวันแรกของเดือน */}
               {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-                <div key={`empty-${i}`} className="h-6 w-6" />
+                <div key={`empty-${i}`} className="h-7 w-7" />
               ))}
 
               {/* วันที่ 1 ถึงวันสิ้นเดือน */}
@@ -316,12 +337,12 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
                     type="button"
                     onClick={() => handleSelectDay(dayNum)}
                     className={cn(
-                      "h-6 w-6 mx-auto flex items-center justify-center rounded text-[11px] font-mono transition-colors",
+                      "h-7 w-7 mx-auto flex items-center justify-center rounded-md text-xs font-mono transition-colors font-medium cursor-pointer",
                       isSelected
-                        ? "bg-primary text-primary-foreground font-bold"
+                        ? "bg-blue-600 !text-white font-bold shadow-sm"
                         : isToday
-                        ? "border border-primary text-primary font-bold hover:bg-primary/10"
-                        : "hover:bg-muted text-foreground"
+                        ? "border-2 border-blue-500 text-blue-700 font-bold hover:bg-blue-50"
+                        : "hover:bg-slate-100 text-slate-800"
                     )}
                   >
                     {dayNum}
@@ -331,11 +352,11 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
             </div>
 
             {/* Calendar Footer: ปุ่มเลือกวันนี้ และ ปิด */}
-            <div className="flex items-center justify-between pt-2 border-t mt-2 text-[10px]">
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200 mt-2 text-xs">
               <button
                 type="button"
                 onClick={handleSelectToday}
-                className="px-2 py-0.5 rounded bg-primary/10 text-primary font-medium hover:bg-primary/20 transition-colors"
+                className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
               >
                 วันนี้ ('{String(new Date().getFullYear()).slice(-2)})
               </button>
@@ -343,7 +364,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="px-2 py-0.5 rounded text-muted-foreground hover:bg-muted transition-colors"
+                className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition-colors cursor-pointer"
               >
                 ปิด
               </button>
