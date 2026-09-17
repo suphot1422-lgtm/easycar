@@ -733,34 +733,34 @@ export default function SSM230Page() {
           <thead className="sticky top-0 z-10 font-mono text-[10px]">
             {/* Header Level 1 (AS/400 Grouped Headers) */}
             <tr className="bg-muted/95 border-b text-muted-foreground font-semibold">
-              <th className="px-2 py-1 text-left w-12">Rc</th>
-              <th className="px-2 py-1 text-center w-14">Dept.</th>
+              <th className="px-2 py-1 text-left w-12">ลำดับ</th>
+              <th className="px-2 py-1 text-center w-14">รหัสแผนก</th>
               <th colSpan={2} className="px-2 py-1 text-center border-x border-border/60 bg-muted/70 text-foreground">
-                &lt;==== Tax Invoice =====&gt;
+                &lt;==== ใบกำกับภาษี =====&gt;
               </th>
-              <th className="px-2 py-1 text-center w-20">Vend.</th>
-              <th className="px-2 py-1 text-center w-24">Due</th>
+              <th className="px-2 py-1 text-center w-20">รหัสเจ้าหนี้</th>
+              <th className="px-2 py-1 text-center w-24">วันครบกำหนด</th>
               <th colSpan={2} className="px-2 py-1 text-center border-l border-border/60 bg-muted/70 text-foreground">
-                &lt;== Tax Invoice Voucher ====&gt;
+                &lt;== ใบสำคัญจ่าย/ตัดยอด ====&gt;
               </th>
             </tr>
             {/* Header Level 2 (Column Names) */}
             <tr className="bg-muted/90 border-b text-foreground font-semibold">
-              <th className="px-2 py-1 text-left">No</th>
-              <th className="px-2 py-1 text-center">Code</th>
-              <th className="px-2 py-1 text-left border-l border-border/60">Number</th>
-              <th className="px-2 py-1 text-center border-r border-border/60">Date</th>
-              <th className="px-2 py-1 text-center">Code</th>
-              <th className="px-2 py-1 text-center">Date</th>
-              <th className="px-2 py-1 text-right border-l border-border/60">Amount</th>
-              <th className="px-2 py-1 text-right">Balance</th>
+              <th className="px-2 py-1 text-left">ลำดับ</th>
+              <th className="px-2 py-1 text-center">แผนก</th>
+              <th className="px-2 py-1 text-left border-l border-border/60">เลขที่</th>
+              <th className="px-2 py-1 text-center border-r border-border/60">วันที่</th>
+              <th className="px-2 py-1 text-center">เจ้าหนี้</th>
+              <th className="px-2 py-1 text-center">ครบกำหนด</th>
+              <th className="px-2 py-1 text-right border-l border-border/60">จำนวนเงิน</th>
+              <th className="px-2 py-1 text-right">ยอดคงเหลือ</th>
             </tr>
           </thead>
           <tbody className="font-mono text-[11px]">
             {loading ? (
               <tr>
                 <td colSpan={8} className="h-32 text-center">
-                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground font-sans">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     <span className="text-xs">กำลังโหลดข้อมูล...</span>
                   </div>
@@ -768,7 +768,7 @@ export default function SSM230Page() {
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
+                <td colSpan={8} className="h-32 text-center text-xs text-muted-foreground font-sans">
                   ไม่พบข้อมูลยอดค้างชำระเจ้าหนี้
                 </td>
               </tr>
@@ -813,8 +813,8 @@ export default function SSM230Page() {
 
       {/* ── Divider + Pagination ── */}
       <div className="border-t bg-muted/30 shrink-0 px-3 py-1 flex items-center justify-between text-[10px]">
-        <span className="text-muted-foreground font-mono">
-          Page- Roll Up/Down | แสดง {items.length} จาก {total.toLocaleString()} รายการ
+        <span className="text-muted-foreground">
+          เลื่อนหน้าขึ้น/ลง | แสดง {items.length} จาก {total.toLocaleString()} รายการ
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-1 font-mono text-muted-foreground">
@@ -850,8 +850,8 @@ export default function SSM230Page() {
         <div className="grid grid-cols-[200px_160px_1fr] gap-x-4 gap-y-1.5 items-center text-[11px]">
 
           {/* 1. Enter Document No. (DNOA#2 - 6 digits) */}
-          <span className="text-right font-semibold font-mono">
-            {formStep === "input" ? "Enter  " : ""}Document No. :
+          <span className="text-right font-semibold">
+            {formStep === "input" ? "กรอก " : ""}เลขที่เอกสาร :
           </span>
           <Input
             ref={docNoRef}
@@ -872,12 +872,12 @@ export default function SSM230Page() {
             disabled={formStep !== "input"}
             maxLength={6}
           />
-          <div className="text-[10px] text-muted-foreground font-mono">
+          <div className="text-[10px] text-muted-foreground">
             {formStep === "input" && "(เลขที่เอกสาร 6 หลัก)"}
           </div>
 
           {/* 2. Date (DMY) (IDTA#2) */}
-          <span className="text-right font-semibold font-mono">Date (DMY) :</span>
+          <span className="text-right font-semibold">วันที่เอกสาร (วัน/เดือน/ปี) :</span>
           <AS400DatePicker
             ref={dateRef}
             inputClassName={cn(
@@ -902,7 +902,7 @@ export default function SSM230Page() {
           </div>
 
           {/* 3. Document Amount (AMTA#2) */}
-          <span className="text-right font-semibold font-mono">Document Amount :</span>
+          <span className="text-right font-semibold">จำนวนเงินเอกสาร :</span>
           <Input
             ref={amountRef}
             className={cn(
@@ -930,13 +930,13 @@ export default function SSM230Page() {
           <div className="text-[10px] text-muted-foreground">
             {formStep === "input" && (
               <span className="text-primary font-medium">
-                ★ สำหรับเงินสด (Payment Type 1): กรอก 3 ช่องนี้แล้วกด Enter ครั้งเดียวได้ทันที
+                ★ สำหรับเงินสด (วิธีชำระ 1): กรอก 3 ช่องนี้แล้วกด Enter ครั้งเดียวได้ทันที
               </span>
             )}
           </div>
 
           {/* 4. Payment Type (PTP# - 1 char: 1-Cash, 2-Draft, 3-Cheque) */}
-          <span className="text-right font-semibold font-mono">Payment Type :</span>
+          <span className="text-right font-semibold">วิธีชำระ :</span>
           <Input
             ref={payTypeRef}
             className={cn(
@@ -960,12 +960,12 @@ export default function SSM230Page() {
             disabled={formStep !== "input"}
             maxLength={1}
           />
-          <div className="text-[10px] text-muted-foreground font-mono">
-            (1-Cash, 2-Draft, 3-Cheque)
+          <div className="text-[10px] text-muted-foreground">
+            (1-เงินสด, 2-ดราฟต์, 3-เช็ค)
           </div>
 
           {/* 5. Payin Type (PINTP# - 1 char: L-Local, U-Upcountry) */}
-          <span className="text-right font-semibold font-mono text-muted-foreground">Payin Type :</span>
+          <span className="text-right font-semibold text-muted-foreground">ประเภทการชำระ :</span>
           <Input
             ref={pinTypeRef}
             className={cn(
@@ -988,12 +988,12 @@ export default function SSM230Page() {
             disabled={formStep !== "input" || isCash}
             maxLength={1}
           />
-          <div className="text-[10px] text-muted-foreground font-mono">
-            (L-Local, U-Upcountry)
+          <div className="text-[10px] text-muted-foreground">
+            (L-ในเขต/ท้องถิ่น, U-ต่างจังหวัด)
           </div>
 
           {/* 6. Bank Code (BKCD# - 3 chars) */}
-          <span className="text-right font-semibold font-mono text-muted-foreground">Bank Code :</span>
+          <span className="text-right font-semibold text-muted-foreground">รหัสธนาคาร :</span>
           <div className="flex items-center gap-2">
             <Input
               ref={bankCodeRef}
@@ -1014,17 +1014,17 @@ export default function SSM230Page() {
               maxLength={3}
             />
             {bankName && (
-              <span className="text-[11px] font-mono text-foreground font-medium truncate max-w-[200px]">
+              <span className="text-[11px] font-sans text-foreground font-medium truncate max-w-[200px]">
                 {bankName}
               </span>
             )}
           </div>
-          <div className="text-[10px] text-muted-foreground font-mono">
+          <div className="text-[10px] text-muted-foreground">
             {!isCash && "(รหัสธนาคาร 3 หลัก เช่น CBR, CSB)"}
           </div>
 
           {/* 7. Cheque No. (CQNO# - 8 chars) */}
-          <span className="text-right font-semibold font-mono text-muted-foreground">Cheque No. :</span>
+          <span className="text-right font-semibold text-muted-foreground">เลขที่เช็ค :</span>
           <Input
             ref={chequeNoRef}
             className={cn(
@@ -1043,12 +1043,12 @@ export default function SSM230Page() {
             disabled={formStep !== "input" || isCash}
             maxLength={8}
           />
-          <div className="text-[10px] text-muted-foreground font-mono">
+          <div className="text-[10px] text-muted-foreground">
             {!isCash && "(เลขที่เช็ค 8 หลัก)"}
           </div>
 
           {/* 8. Cheque Date (CQDTE#) */}
-          <span className="text-right font-semibold font-mono text-muted-foreground">Date (Dmy) :</span>
+          <span className="text-right font-semibold text-muted-foreground">วันที่เช็ค (วัน/เดือน/ปี) :</span>
           <AS400DatePicker
             ref={chequeDateRef}
             inputClassName={cn(
@@ -1077,18 +1077,18 @@ export default function SSM230Page() {
               <div className="col-span-3 h-px bg-border/80 my-1" />
 
               {/* Document Balance Left (AMTA@3) */}
-              <span className="text-right font-semibold font-mono text-amber-600">Document Balance Left :</span>
+              <span className="text-right font-semibold text-amber-600">ยอดเงินเอกสารคงเหลือ :</span>
               <div className="h-7 flex items-center">
                 <span className="font-mono font-bold text-amber-600 text-sm">
                   {fmtAmt(docBalance - curAdjVal)}
                 </span>
               </div>
-              <div className="text-[10px] text-muted-foreground font-mono">
+              <div className="text-[10px] text-muted-foreground">
                 (ยอดเงินเอกสารคงเหลือสำหรับตัดรอบนี้)
               </div>
 
               {/* Refer Record No. (RCN#3) */}
-              <span className="text-right font-semibold font-mono">Refer Record No. :</span>
+              <span className="text-right font-semibold">อ้างอิงลำดับที่ :</span>
               <Input
                 ref={referRecNoRef}
                 className="h-7 text-xs font-mono w-24 border-primary ring-1 ring-primary bg-primary/5 font-bold"
@@ -1101,16 +1101,16 @@ export default function SSM230Page() {
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
                 maxLength={3}
               />
-              <div className="flex items-center gap-4 text-[10px] font-mono">
+              <div className="flex items-center gap-4 text-[10px]">
                 {selectedRow ? (
                   <>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">Before Balance :</span>
-                      <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
+                      <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
+                      <span className="font-bold font-mono text-rose-600">{fmtAmt(curBalBefore)}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">After Balance :</span>
-                      <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
+                      <span className="text-muted-foreground">ยอดหนี้ยกไปหลังตัด :</span>
+                      <span className="font-bold font-mono text-emerald-600">{fmtAmt(curBalAfter)}</span>
                     </div>
                   </>
                 ) : (
@@ -1119,7 +1119,7 @@ export default function SSM230Page() {
               </div>
 
               {/* Adjust Amount (ADJA#3) */}
-              <span className="text-right font-semibold font-mono">Adjust Amount :</span>
+              <span className="text-right font-semibold">จำนวนเงินตัดยอด :</span>
               <Input
                 ref={adjRef}
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 font-bold text-foreground"
@@ -1134,8 +1134,8 @@ export default function SSM230Page() {
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
               />
-              <div className="text-[10px] text-muted-foreground font-mono">
-                กด Enter หรือปุ่มบันทึกเพื่อตัดยอดเข้าแฟ้มหลักทันที
+              <div className="text-[10px] text-muted-foreground">
+                กด Enter หรือคลิกปุ่มเพื่อบันทึกตัดยอดเข้าแฟ้มหลักทันที
               </div>
             </>
           )}
@@ -1145,20 +1145,20 @@ export default function SSM230Page() {
 
       {/* ── Footer: AS/400 Function Keys (ตรงตาม Image 2 เป๊ะ) ── */}
       <div className="border-t bg-muted/10 px-4 py-2 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             {formStep === "input" ? (
               <Button
                 size="sm"
-                className="h-7 text-xs px-4 font-mono font-medium"
+                className="h-7 text-xs px-4 font-medium"
                 onClick={validateAndProceed}
               >
-                Press Enter — Edit Input Data
+                กด Enter — บันทึกข้อมูลเอกสาร
               </Button>
             ) : (
               <Button
                 size="sm"
-                className="h-7 text-xs px-4 font-mono font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-7 text-xs px-4 font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={handleSave}
                 disabled={saving}
               >
@@ -1168,7 +1168,7 @@ export default function SSM230Page() {
                     กำลังบันทึก...
                   </>
                 ) : (
-                  "Enter / F1 — Process Advance Amt.Bal"
+                  "Enter / F1 — บันทึกตัดยอด"
                 )}
               </Button>
             )}
@@ -1176,35 +1176,36 @@ export default function SSM230Page() {
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-xs px-3 font-mono"
+              className="h-7 text-xs px-3"
               onClick={resetForm}
             >
-              F4 — Cancel Document No.
+              F4 — ยกเลิกเลขที่เอกสาร
             </Button>
 
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-xs px-3 font-mono"
+              className="h-7 text-xs px-3"
               onClick={() => setScreenStep("filter")}
             >
-              F12 — Return To Company Code
+              F12 — กลับหน้ารหัสบริษัท
             </Button>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-muted-foreground mr-2">Page- Roll Up/Down</span>
+            <span className="text-[11px] text-muted-foreground mr-2">Page- เลื่อนหน้าขึ้น/ลง</span>
             <Button
               variant="outline"
               size="sm"
-              className="h-7 text-xs px-3 font-mono"
+              className="h-7 text-xs px-3"
               onClick={() => router.push("/setup1")}
             >
-              F3 — End Of Job
+              F3 — ออกจากโปรแกรม
             </Button>
           </div>
         </div>
       </div>
+
 
     </div>
   )
