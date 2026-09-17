@@ -13,12 +13,12 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
 // AS/400 A/P Detail Record Types (ตาม DSPF SSM230 — ภาษาไทย 100%)
 const DOC_TYPES = [
-  { code: "01", label: "ใบเพิ่มหนี้ปรับปรุงราคาต่อหน่วย",       docCode: "131" },
-  { code: "02", label: "ใบเพิ่มหนี้ปรับปรุงยอดเจ้าหนี้",       docCode: "132" },
-  { code: "03", label: "ใบเพิ่มหนี้ปรับปรุงใบลดหนี้รับคืนสินค้า", docCode: "133" },
-  { code: "04", label: "ชำระเงินตามใบกำกับภาษี",            docCode: "171" },
-  { code: "05", label: "ใบลดหนี้ปรับปรุงยอดเจ้าหนี้",          docCode: "152" },
-  { code: "06", label: "ใบลดหนี้รับคืนสินค้า",                docCode: "153" },
+  { code: "01", label: "ใบเพิ่มหนี้ปรับปรุงราคาต่อหน่วย",       asLabel: "Debit Note Adjust Unit Price",       docCode: "131" },
+  { code: "02", label: "ใบเพิ่มหนี้ปรับปรุงยอดเจ้าหนี้",       asLabel: "Debit Note Adjust A/P Amount",       docCode: "132" },
+  { code: "03", label: "ใบเพิ่มหนี้ปรับปรุงใบลดหนี้รับคืนสินค้า", asLabel: "Debit Note Adjust C/N Goods Return", docCode: "133" },
+  { code: "04", label: "ชำระเงินตามใบกำกับภาษี",            asLabel: "Payment Tax Invoice",                docCode: "171" },
+  { code: "05", label: "ใบลดหนี้ปรับปรุงยอดเจ้าหนี้",          asLabel: "Credit Note Adjust A/P Amount",      docCode: "152" },
+  { code: "06", label: "ใบลดหนี้รับคืนสินค้า",                asLabel: "Credit Note Adjust Goods Return",    docCode: "153" },
 ]
 
 // ── AP Outstanding row (BIKYM1) ──────────────────────────────
@@ -26,17 +26,22 @@ interface ApOutstanding {
   company: string
   branch: string
   year_as400: number
-  vend_no: string    // VNOYM1
-  doc_type: string   // DCDYM1
-  doc_no: string     // DNOYM1
-  seq: number        // SEQYM1
-  dep_code: string | null
+  vend_no: string    // VNOYM1 (5A)
+  doc_type: string   // DCDYM1 (3A)
+  doc_no: string     // DNOYM1 (15A)
+  seq: number        // SEQYM1 (3Y 0)
+  dep_code: string | null // DEP@ (2A)
   doc_date_n: number | null
   due_date_n: number | null
-  doc_date: string | null
-  due_date: string | null
-  orig_amt: number   // AMTYM1
-  balance: number    // BALYM1
+  doc_date: string | null // DTEIN@
+  due_date: string | null // DTEDU@
+  orig_amt: number   // INVA@ / AMTYM1
+  balance: number    // INVB@ / BALYM1
+}
+
+interface BankItem {
+  code: string
+  name: string
 }
 
 const fmtAmt = (n: number) =>
@@ -80,6 +85,7 @@ export default function SSM230Page() {
 
   // ─── Step 2: Filter ──────────────────────────────────────────
   const [filterCompany, setFilterCompany] = useState("99")
+  const [companyName, setCompanyName] = useState("บ.ระยองอีซูซุเซลส์ จก.")
   const [filterBranch, setFilterBranch] = useState("00")
   const [filterVend, setFilterVend] = useState("")
   const companyRef = useRef<HTMLInputElement>(null)
@@ -91,28 +97,39 @@ export default function SSM230Page() {
   const [loading, setLoading] = useState(false)
   const [selectedRow, setSelectedRow] = useState<ApOutstanding | null>(null)
 
-  // ─── Step 3: Main — Bottom Form ──────────────────────────────
-  // formStep: "input" (ทั้ง 3 ช่องพร้อมกรอกและกด Enter ครั้งเดียว) | "adjust" (ตัดยอดวนลูป)
+  // ─── Step 3: Main — Bottom Form (SCRN02: 8 fields from AS/400) ───
   const [formStep, setFormStep] = useState<FormStep>("input")
   const [docNo, setDocNo] = useState("")
   const [dateStr, setDateStr] = useState("")
   const [docAmt, setDocAmt] = useState("")
+  const [payType, setPayType] = useState("1")         // 1=Cash 2=Draft 3=Cheque
+  const [pinType, setPinType] = useState("L")         // L=Local U=Upcountry
+  const [bankCode, setBankCode] = useState("")
+  const [bankName, setBankName] = useState("")
+  const [chequeNo, setChequeNo] = useState("")
+  const [chequeDateStr, setChequeDateStr] = useState("")
+
+  // ─── Step 3: Main — SCRN03: Adjustment & Loop ────────────────
   const [docBalance, setDocBalance] = useState(0)
   const [referRecNo, setReferRecNo] = useState("")
   const [adjAmt, setAdjAmt] = useState("")
-  const [payType, setPayType] = useState("1")     // 1=Cash 2=Draft 3=Cheque
-  const [pinType, setPinType] = useState("L")     // L=Local U=Upcountry
-  const [bankCode, setBankCode] = useState("")
-  const [chequeNo, setChequeNo] = useState("")
-  const [chequeDateStr, setChequeDateStr] = useState("")
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
   const [successMsg, setSuccessMsg] = useState("")
   const [seqCounter, setSeqCounter] = useState(1)
 
+  // Banks dictionary cache
+  const [banks, setBanks] = useState<BankItem[]>([])
+
   const docNoRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
+  const payTypeRef = useRef<HTMLInputElement>(null)
+  const pinTypeRef = useRef<HTMLInputElement>(null)
+  const bankCodeRef = useRef<HTMLInputElement>(null)
+  const chequeNoRef = useRef<HTMLInputElement>(null)
+  const chequeDateRef = useRef<HTMLInputElement>(null)
+
   const referRecNoRef = useRef<HTMLInputElement>(null)
   const adjRef = useRef<HTMLInputElement>(null)
 
@@ -120,6 +137,45 @@ export default function SSM230Page() {
   useEffect(() => {
     setDateStr(getTodayAS400Date())
   }, [])
+
+  // โหลดรายชื่อธนาคารจาก backend
+  useEffect(() => {
+    fetch(`${API}/api/v1/setup1/lookup/banks?limit=100`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.items) setBanks(data.items)
+      })
+      .catch(() => {})
+  }, [])
+
+  // อัปเดตชื่อธนาคารเมื่อ bankCode เปลี่ยน
+  useEffect(() => {
+    if (!bankCode.trim()) {
+      setBankName("")
+      return
+    }
+    const found = banks.find(b => b.code.trim().toUpperCase() === bankCode.trim().toUpperCase())
+    if (found) {
+      setBankName(found.name)
+    } else {
+      setBankName("")
+    }
+  }, [bankCode, banks])
+
+  // โหลดชื่อบริษัท
+  useEffect(() => {
+    if (!filterCompany.trim()) return
+    fetch(`${API}/api/v1/setup1/lookup/companies?search=${filterCompany.trim()}&limit=1`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.items && data.items.length > 0) {
+          setCompanyName(data.items[0].name)
+        } else if (filterCompany === "99") {
+          setCompanyName("บ.ระยองอีซูซุเซลส์ จก.")
+        }
+      })
+      .catch(() => {})
+  }, [filterCompany])
 
   // ─── Fetch Data จาก BIKYM1 (ap-outstanding) ──────────────────
   const fetchData = useCallback(async () => {
@@ -175,15 +231,19 @@ export default function SSM230Page() {
     setTimeout(() => docNoRef.current?.focus(), 100)
   }
 
-  // ─── Enter ครั้งเดียวสำหรับ 3 ช่องแรก (เลขที่เอกสาร, วันที่, จำนวนเงิน) ──
+  // ─── ตรวจสอบความถูกต้องของ SCRN02 ตาม RPG CHK02 และกด Enter ครั้งเดียว ──
   const validateAndProceed = () => {
     setSaveError("")
     setSuccessMsg("")
+
+    // 1. Document No. (DNOA#2)
     if (!docNo.trim()) {
-      setSaveError("กรุณาระบุเลขที่เอกสาร")
+      setSaveError("กรุณาระบุเลขที่เอกสาร (Document No.)")
       docNoRef.current?.focus()
       return
     }
+
+    // 2. Date DMY (IDTA#2)
     const cleanDate = dateStr.trim()
     const parsed = parseAS400Date(cleanDate)
     if (!parsed || parsed.day < 1 || parsed.day > 31 || parsed.month < 1 || parsed.month > 12) {
@@ -191,8 +251,10 @@ export default function SSM230Page() {
       dateRef.current?.focus()
       return
     }
+
+    // 3. Document Amount (AMTA#2)
     if (!docAmt.trim()) {
-      setSaveError("กรุณาระบุจำนวนเงินเอกสาร")
+      setSaveError("กรุณาระบุจำนวนเงินเอกสาร (Document Amount)")
       amountRef.current?.focus()
       return
     }
@@ -203,12 +265,47 @@ export default function SSM230Page() {
       return
     }
 
+    // 4. Payment Type (PTP#)
+    const pType = payType.trim() || "1"
+    if (!["1", "2", "3"].includes(pType)) {
+      setSaveError("วิธีชำระ (Payment Type) ต้องเป็น 1=Cash, 2=Draft, 3=Cheque")
+      payTypeRef.current?.focus()
+      return
+    }
+
+    // กรณีเป็นเช็คหรือดราฟต์ (2 หรือ 3) ตรวจสอบเงื่อนไขเพิ่มเติมตาม CHK02
+    if (pType === "2" || pType === "3") {
+      const pIn = pinType.trim().toUpperCase() || "L"
+      if (!["L", "U"].includes(pIn)) {
+        setSaveError("ประเภทการชำระ (Payin Type) ต้องเป็น L=Local หรือ U=Upcountry")
+        pinTypeRef.current?.focus()
+        return
+      }
+      if (!bankCode.trim()) {
+        setSaveError("กรุณาระบุรหัสธนาคาร (Bank Code)")
+        bankCodeRef.current?.focus()
+        return
+      }
+      if (!chequeNo.trim()) {
+        setSaveError("กรุณาระบุเลขที่เช็ค (Cheque No.)")
+        chequeNoRef.current?.focus()
+        return
+      }
+      const parsedChequeDate = parseAS400Date(chequeDateStr.trim())
+      if (!parsedChequeDate) {
+        setSaveError("กรุณาระบุวันที่เช็คในรูปแบบที่ถูกต้อง (วัน/เดือน/ปี)")
+        chequeDateRef.current?.focus()
+        return
+      }
+    }
+
+    // ผ่านการตรวจสอบทั้งหมด -> เตรียมเข้าสู่ SCRN03 (ตัดยอด)
     setDocAmt(fmtAmt(amt))
     setDocBalance(amt)
     setFormStep("adjust")
     setSeqCounter(1)
 
-    // ตรวจสอบว่ามี invoice ในตารางที่ตรงกับ docNo หรือไม่
+    // ตรวจหา invoice ที่ตรงกับเลขที่เอกสารในตาราง
     const matched = items.find(
       i => i.doc_no.trim() === docNo.trim() || i.doc_no.trim().endsWith(docNo.trim())
     )
@@ -226,7 +323,7 @@ export default function SSM230Page() {
     }
   }
 
-  // ค้นหาแถวจากอ้างอิงลำดับที่
+  // ค้นหาแถวจากอ้างอิงลำดับที่ (RCN#3)
   const resolveReferRec = (val: string): ApOutstanding | null => {
     const num = parseInt(val, 10)
     if (!isNaN(num) && num > 0) {
@@ -252,7 +349,7 @@ export default function SSM230Page() {
     }
   }
 
-  // ─── จัดการ Enter ในขั้นตอนตัดยอด (Adjust Mode) ────────────────
+  // ─── จัดการ Enter ในขั้นตอนตัดยอด (Adjust Mode — SCRN03) ────────
   const handleAdjustEnter = async () => {
     if (document.activeElement === referRecNoRef.current) {
       const matched = resolveReferRec(referRecNo)
@@ -322,10 +419,10 @@ export default function SSM230Page() {
         seq:            seqCounter,
         detail_type:    selectedDocType?.code || "04",
         pay_type:       payType,
-        pin_type:       pinType,
-        bank_code:      bankCode || null,
-        cheque_no:      chequeNo || null,
-        cheque_date_n:  cheqDateN,
+        pin_type:       payType === "1" ? "" : pinType,
+        bank_code:      payType === "1" ? null : (bankCode || null),
+        cheque_no:      payType === "1" ? null : (chequeNo || null),
+        cheque_date_n:  payType === "1" ? null : cheqDateN,
         inv_year_as400: targetRow.year_as400,
         inv_doc_type:   targetRow.doc_type,
         inv_doc_no:     targetRow.doc_no,
@@ -378,15 +475,18 @@ export default function SSM230Page() {
     setDocNo("")
     setDateStr(getTodayAS400Date())
     setDocAmt("")
+    setPayType("1")
+    setPinType("L")
+    setBankCode("")
+    setBankName("")
+    setChequeNo("")
+    setChequeDateStr("")
     setAdjAmt("")
     setReferRecNo("")
     setSelectedRow(null)
     setDocBalance(0)
     setSeqCounter(1)
     setFormStep("input")
-    setBankCode("")
-    setChequeNo("")
-    setChequeDateStr("")
     setTimeout(() => docNoRef.current?.focus(), 50)
     fetchData()
   }
@@ -429,17 +529,17 @@ export default function SSM230Page() {
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, selectedDocType, formStep, docBalance, selectedRow, adjAmt, docNo, dateStr, docAmt, referRecNo])
+  }, [screenStep, selectedDocType, formStep, docBalance, selectedRow, adjAmt, docNo, dateStr, docAmt, referRecNo, payType, pinType, bankCode, chequeNo, chequeDateStr])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // ════════════════════════════════════════════════════════════
-  // ภาพที่ 1: SCREEN 1 — เลือกประเภทรายการจ่ายชำระเจ้าหนี้ (Doc Type Selection)
+  // ภาพที่ 1: SCREEN 1 — เลือกประเภทรายการ (Doc Type Selection)
   // ════════════════════════════════════════════════════════════
   if (screenStep === "type-select") {
     return (
       <div className="flex flex-col h-full bg-background items-center justify-center p-4">
-        <div className="w-[640px] max-w-full border border-border rounded-lg bg-card shadow-lg overflow-hidden flex flex-col">
+        <div className="w-[660px] max-w-full border border-border rounded-lg bg-card shadow-lg overflow-hidden flex flex-col">
           {/* Title bar */}
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between shrink-0">
             <span className="text-xs font-semibold text-muted-foreground">
@@ -490,7 +590,8 @@ export default function SSM230Page() {
                         {t.code}
                       </span>
                       <span className="text-muted-foreground/60">—</span>
-                      <span className="text-xs sm:text-sm font-sans">{t.label}</span>
+                      <span className="text-xs sm:text-sm font-sans font-medium">{t.label}</span>
+                      <span className="text-[11px] opacity-70 ml-auto font-mono hidden sm:inline">({t.asLabel})</span>
                     </div>
                   )
                 })}
@@ -545,15 +646,15 @@ export default function SSM230Page() {
 
           <div className="p-8 space-y-4">
             {[
-              { label: "รหัสบริษัท", hint: "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
+              { label: "รหัสบริษัท", hint: companyName ? `(${companyName})` : "", value: filterCompany, ref: companyRef, onChange: setFilterCompany, maxLen: 2 },
               { label: "รหัสสาขา",   hint: "", value: filterBranch, ref: undefined, onChange: setFilterBranch, maxLen: 2 },
               { label: "รหัสเจ้าหนี้", hint: "(เว้นว่าง = ทั้งหมด)", value: filterVend, ref: undefined, onChange: setFilterVend, maxLen: 5 },
             ].map(({ label, hint, value, ref, onChange, maxLen }) => (
               <div key={label} className="flex items-center gap-4">
-                <span className="text-sm w-44 text-right shrink-0 font-medium">{label}</span>
+                <span className="text-sm w-36 text-right shrink-0 font-medium">{label}</span>
                 <Input
                   ref={ref as React.RefObject<HTMLInputElement> | undefined}
-                  className="w-36 h-8 text-sm font-mono"
+                  className="w-28 h-8 text-sm font-mono"
                   maxLength={maxLen}
                   value={value}
                   onChange={e => onChange(e.target.value)}
@@ -585,70 +686,90 @@ export default function SSM230Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // ภาพที่ 3: SCREEN 3 — ตารางใบหนี้และฟอร์มตัดยอดด้านล่าง (Main Split Screen)
+  // ภาพที่ 3: SCREEN 3 — หน้าจอหลักตามต้นฉบับ IBM AS/400 (Triple-Check 100%)
   // ════════════════════════════════════════════════════════════
   const curBalBefore = selectedRow ? Math.abs(selectedRow.balance) : 0
   const curAdjVal = parseFloat(adjAmt.replace(/,/g, "")) || 0
   const curBalAfter = Math.max(0, curBalBefore - curAdjVal)
 
-  return (
-    <div className="flex flex-col h-full bg-background overflow-hidden">
+  const isCash = payType.trim() === "1"
 
-      {/* ── Header ── */}
-      <div className="border-b bg-card px-4 py-1.5 shrink-0">
-        <div className="flex items-center justify-between">
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden font-sans">
+
+      {/* ── Top AS/400 Status Bar (ตามหน้าจอ IBM AS/400 Image 2) ── */}
+      <div className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold font-mono">SSM230</span>
+            <span className="font-mono font-bold text-primary">SSM230</span>
             <div className="h-3 w-px bg-border" />
-            <span className="text-xs font-semibold">บันทึก/แก้ไข การชำระยอดค้างชำระเจ้าหนี้</span>
-            <span className="text-[10px] text-muted-foreground hidden lg:inline">
-              (บันทึกรายละเอียดการจ่ายชำระเจ้าหนี้เข้าแฟ้มหลัก)
-            </span>
+            <div className="flex items-center gap-1.5 font-semibold">
+              <span>Company</span>
+              <span className="font-mono text-primary font-bold">{filterCompany}</span>
+              <span>{companyName}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
-            <span>บริษัท: <strong className="text-foreground">{filterCompany}</strong></span>
-            <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
-            {filterVend && <span>เจ้าหนี้: <strong className="text-foreground">{filterVend}</strong></span>}
-            <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-primary/30 text-primary">
-              {selectedDocType?.code} — {selectedDocType?.label}
-            </Badge>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={fetchData}>
-              <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
+          <div className="flex items-center gap-3 text-[11px]">
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">Document</span>
+              <span className="font-mono font-bold text-primary">{selectedDocType?.docCode || "171"}</span>
+              <span className="font-medium text-foreground">{selectedDocType?.label}</span>
+            </div>
+            {filterVend && (
+              <span className="font-mono text-muted-foreground">
+                เจ้าหนี้: <strong className="text-foreground">{filterVend}</strong>
+              </span>
+            )}
+            <Button variant="ghost" size="icon" className="h-6 w-6 ml-1" onClick={fetchData} title="รีเฟรชข้อมูล">
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             </Button>
           </div>
         </div>
       </div>
 
-      {/* ── Table (Top Half) — แสดงใบหนี้ค้างชำระจาก BIKYM1 ── */}
+      {/* ── Table (Top Half) — แสดงใบหนี้ค้างชำระจาก BIKYM1 (ตรงตาม Image 2) ── */}
       <div className="flex-1 overflow-auto min-h-0">
-        <table className="w-full text-[10px] border-collapse">
-          <thead className="sticky top-0 z-10">
-            <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
-              <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
-              <th className="font-semibold px-1 text-center w-12">รหัสแผนก</th>
-              <th className="font-semibold px-1 text-center w-8">ปี</th>
-              <th className="font-semibold px-2 text-left w-40">เลขที่ใบกำกับภาษี</th>
-              <th className="font-semibold px-1 text-center w-24">วันที่ใบกำกับภาษี</th>
-              <th className="font-semibold px-1 text-left w-16">รหัสเจ้าหนี้</th>
-              <th className="font-semibold px-1 text-center w-24">วันครบกำหนด</th>
-              <th className="font-semibold px-2 text-right w-28">จำนวนเงิน</th>
-              <th className="font-semibold px-2 text-right w-28">ยอดคงเหลือ</th>
+        <table className="w-full text-[11px] border-collapse">
+          <thead className="sticky top-0 z-10 font-mono text-[10px]">
+            {/* Header Level 1 (AS/400 Grouped Headers) */}
+            <tr className="bg-muted/95 border-b text-muted-foreground font-semibold">
+              <th className="px-2 py-1 text-left w-12">Rc</th>
+              <th className="px-2 py-1 text-center w-14">Dept.</th>
+              <th colSpan={2} className="px-2 py-1 text-center border-x border-border/60 bg-muted/70 text-foreground">
+                &lt;==== Tax Invoice =====&gt;
+              </th>
+              <th className="px-2 py-1 text-center w-20">Vend.</th>
+              <th className="px-2 py-1 text-center w-24">Due</th>
+              <th colSpan={2} className="px-2 py-1 text-center border-l border-border/60 bg-muted/70 text-foreground">
+                &lt;== Tax Invoice Voucher ====&gt;
+              </th>
+            </tr>
+            {/* Header Level 2 (Column Names) */}
+            <tr className="bg-muted/90 border-b text-foreground font-semibold">
+              <th className="px-2 py-1 text-left">No</th>
+              <th className="px-2 py-1 text-center">Code</th>
+              <th className="px-2 py-1 text-left border-l border-border/60">Number</th>
+              <th className="px-2 py-1 text-center border-r border-border/60">Date</th>
+              <th className="px-2 py-1 text-center">Code</th>
+              <th className="px-2 py-1 text-center">Date</th>
+              <th className="px-2 py-1 text-right border-l border-border/60">Amount</th>
+              <th className="px-2 py-1 text-right">Balance</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="font-mono text-[11px]">
             {loading ? (
               <tr>
-                <td colSpan={9} className="h-32 text-center">
+                <td colSpan={8} className="h-32 text-center">
                   <div className="flex items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span className="text-xs">กำลังโหลด...</span>
+                    <span className="text-xs">กำลังโหลดข้อมูล...</span>
                   </div>
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={9} className="h-32 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูล
+                <td colSpan={8} className="h-32 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูลยอดค้างชำระเจ้าหนี้
                 </td>
               </tr>
             ) : (
@@ -660,29 +781,26 @@ export default function SSM230Page() {
                     key={`${t.company}-${t.branch}-${t.year_as400}-${t.vend_no}-${t.doc_no}-${t.seq}`}
                     onClick={() => handleRowClick(t, idx)}
                     className={cn(
-                      "cursor-pointer border-b h-7 transition-colors",
+                      "cursor-pointer border-b h-7.5 transition-colors select-none",
                       isSelected
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-primary text-primary-foreground font-semibold"
                         : "hover:bg-muted/40"
                     )}
                   >
-                    <td className={cn("px-2 font-mono", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                    <td className={cn("px-2", isSelected ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {rcNo}
                     </td>
-                    <td className="px-1 text-center font-mono">{t.dep_code?.trim() || "—"}</td>
-                    <td className="px-1 text-center font-mono">
-                      {t.year_as400 ? String(t.year_as400).slice(-2) : "—"}
-                    </td>
-                    <td className={cn("px-2 font-mono font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
+                    <td className="px-2 text-center">{t.dep_code?.trim() || "01"}</td>
+                    <td className={cn("px-2 font-medium", isSelected ? "text-primary-foreground" : "text-primary")}>
                       {t.doc_no?.trim() || "—"}
                     </td>
-                    <td className="px-1 text-center font-mono">{fmtDateCell(t.doc_date)}</td>
-                    <td className="px-1 font-mono">{t.vend_no?.trim() || "—"}</td>
-                    <td className="px-1 text-center font-mono">{fmtDateCell(t.due_date)}</td>
-                    <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
+                    <td className="px-2 text-center">{fmtDateCell(t.doc_date)}</td>
+                    <td className="px-2 text-center">{t.vend_no?.trim() || "—"}</td>
+                    <td className="px-2 text-center">{fmtDateCell(t.due_date)}</td>
+                    <td className={cn("px-2 text-right font-semibold", isSelected ? "text-primary-foreground" : "text-emerald-600")}>
                       {fmtAmt(t.orig_amt)}
                     </td>
-                    <td className={cn("px-2 text-right font-mono font-bold", isSelected ? "text-primary-foreground" : "text-amber-600")}>
+                    <td className={cn("px-2 text-right font-bold", isSelected ? "text-primary-foreground" : "text-amber-600")}>
                       {fmtAmt(t.balance)}
                     </td>
                   </tr>
@@ -694,108 +812,104 @@ export default function SSM230Page() {
       </div>
 
       {/* ── Divider + Pagination ── */}
-      <div className="border-t-2 border-border/70 bg-muted/20 shrink-0 px-3 py-0.5 flex items-center justify-between">
-        <span className="text-[9px] text-muted-foreground font-mono">
-          แสดง {items.length} จาก {total.toLocaleString()} รายการ
+      <div className="border-t bg-muted/30 shrink-0 px-3 py-1 flex items-center justify-between text-[10px]">
+        <span className="text-muted-foreground font-mono">
+          Page- Roll Up/Down | แสดง {items.length} จาก {total.toLocaleString()} รายการ
         </span>
         {totalPages > 1 && (
-          <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
-            <Button variant="ghost" size="icon" className="h-4 w-4" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-2.5 w-2.5" />
+          <div className="flex items-center gap-1 font-mono text-muted-foreground">
+            <Button variant="ghost" size="icon" className="h-5 w-5" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+              <ChevronLeft className="h-3 w-3" />
             </Button>
-            <span className="font-mono px-1">{page} / {totalPages}</span>
-            <Button variant="ghost" size="icon" className="h-4 w-4" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              <ChevronRight className="h-2.5 w-2.5" />
+            <span className="px-1.5">{page} / {totalPages}</span>
+            <Button variant="ghost" size="icon" className="h-5 w-5" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
+              <ChevronRight className="h-3 w-3" />
             </Button>
           </div>
         )}
       </div>
 
-      {/* ── Bottom Inline Form (ฟอร์มตัดยอดด้านล่าง — ภาษาไทย 100% และ Enter ครั้งเดียว) ── */}
-      <div className="border-t bg-card shrink-0 px-8 py-3">
+      {/* ── AS/400 Green Divider Line (ตรงตามภาพ AS/400 Image 2) ── */}
+      <div className="h-0.5 bg-emerald-600/70 w-full shrink-0" />
+
+      {/* ── Bottom Form (SCRN02 & SCRN03 — 8 Fields Triple-Checked with AS/400) ── */}
+      <div className="border-t bg-card shrink-0 px-8 py-3.5 overflow-y-auto max-h-[320px]">
         {saveError && (
-          <div className="flex items-center gap-2 text-[11px] text-rose-600 mb-2 bg-rose-50 border border-rose-200 rounded px-2.5 py-1">
+          <div className="flex items-center gap-2 text-[11px] text-rose-600 mb-2 bg-rose-50 border border-rose-200 rounded px-2.5 py-1.5">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{saveError}</span>
           </div>
         )}
         {successMsg && (
-          <div className="flex items-center gap-2 text-[11px] text-emerald-600 mb-2 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1">
+          <div className="flex items-center gap-2 text-[11px] text-emerald-600 mb-2 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-[180px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
+        <div className="grid grid-cols-[200px_160px_1fr] gap-x-4 gap-y-1.5 items-center text-[11px]">
 
-          {/* ช่องที่ 1: เลขที่เอกสาร (Document No.) */}
-          <span className="text-right font-semibold">เลขที่เอกสาร</span>
+          {/* 1. Enter Document No. (DNOA#2 - 6 digits) */}
+          <span className="text-right font-semibold font-mono">
+            {formStep === "input" ? "Enter  " : ""}Document No. :
+          </span>
           <Input
             ref={docNoRef}
             className={cn(
               "h-7 text-xs font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docNo}
             onChange={e => setDocNo(e.target.value)}
             onKeyDown={e => {
-              if (e.key === "Enter") {
-                if (formStep === "input") {
-                  if (docAmt.trim()) {
-                    validateAndProceed()
-                  } else {
-                    amountRef.current?.focus()
-                  }
-                }
+              if (e.key === "Enter" && formStep === "input") {
+                if (docAmt.trim()) validateAndProceed()
+                else amountRef.current?.focus()
               }
             }}
             disabled={formStep !== "input"}
+            maxLength={6}
           />
-          <div className="text-[10px] text-muted-foreground">
-            {formStep === "input" && !docNo && "กรอกเลขที่เอกสาร แล้วกรอกจำนวนเงิน หรือกด Enter"}
+          <div className="text-[10px] text-muted-foreground font-mono">
+            {formStep === "input" && "(เลขที่เอกสาร 6 หลัก)"}
           </div>
 
-          {/* ช่องที่ 2: วันที่ (Date DMY) */}
-          <span className="text-right font-semibold">วันที่ (วัน/เดือน/ปี)</span>
+          {/* 2. Date (DMY) (IDTA#2) */}
+          <span className="text-right font-semibold font-mono">Date (DMY) :</span>
           <AS400DatePicker
             ref={dateRef}
             inputClassName={cn(
               "h-7 text-xs font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={dateStr}
             onChange={val => setDateStr(val)}
             onKeyDown={e => {
-              if (e.key === "Enter") {
-                if (formStep === "input") {
-                  if (docAmt.trim()) {
-                    validateAndProceed()
-                  } else {
-                    amountRef.current?.focus()
-                  }
-                }
+              if (e.key === "Enter" && formStep === "input") {
+                if (docAmt.trim()) validateAndProceed()
+                else amountRef.current?.focus()
               }
             }}
             disabled={formStep !== "input"}
             maxLength={8}
           />
           <div className="text-[10px] text-muted-foreground font-mono">
-            {formStep === "input" && "วว/ดด/ปป (ปี 2 หลัก เช่น 17/09/26)"}
+            {formStep === "input" && "(วว/ดด/ปป เช่น 17/09/26)"}
           </div>
 
-          {/* ช่องที่ 3: จำนวนเงินเอกสาร (Document Amount) */}
-          <span className="text-right font-semibold">จำนวนเงินเอกสาร</span>
+          {/* 3. Document Amount (AMTA#2) */}
+          <span className="text-right font-semibold font-mono">Document Amount :</span>
           <Input
             ref={amountRef}
             className={cn(
               "h-7 text-xs text-right font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5"
-                : "bg-muted/30 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docAmt}
             onChange={e => setDocAmt(e.target.value)}
@@ -807,10 +921,8 @@ export default function SSM230Page() {
               }
             }}
             onKeyDown={e => {
-              if (e.key === "Enter") {
-                if (formStep === "input") {
-                  validateAndProceed()
-                }
+              if (e.key === "Enter" && formStep === "input") {
+                validateAndProceed()
               }
             }}
             disabled={formStep !== "input"}
@@ -818,33 +930,168 @@ export default function SSM230Page() {
           <div className="text-[10px] text-muted-foreground">
             {formStep === "input" && (
               <span className="text-primary font-medium">
-                ★ กรอก 3 ช่องนี้แล้วกด Enter ได้ทันที ระบบจะตรวจสอบพร้อมกันในครั้งเดียว
+                ★ สำหรับเงินสด (Payment Type 1): กรอก 3 ช่องนี้แล้วกด Enter ครั้งเดียวได้ทันที
               </span>
             )}
           </div>
 
-          {/* แถวที่ 4: ยอดเงินเอกสารคงเหลือ (Document Balance Left) */}
+          {/* 4. Payment Type (PTP# - 1 char: 1-Cash, 2-Draft, 3-Cheque) */}
+          <span className="text-right font-semibold font-mono">Payment Type :</span>
+          <Input
+            ref={payTypeRef}
+            className={cn(
+              "h-7 text-xs text-center font-mono w-16",
+              formStep === "input"
+                ? "border-primary/60 bg-background"
+                : "bg-muted/40 text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+            )}
+            value={payType}
+            onChange={e => {
+              const val = e.target.value.slice(-1)
+              if (["1", "2", "3", ""].includes(val)) setPayType(val || "1")
+            }}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={e => {
+              if (e.key === "Enter" && formStep === "input") {
+                if (payType === "1") validateAndProceed()
+                else pinTypeRef.current?.focus()
+              }
+            }}
+            disabled={formStep !== "input"}
+            maxLength={1}
+          />
+          <div className="text-[10px] text-muted-foreground font-mono">
+            (1-Cash, 2-Draft, 3-Cheque)
+          </div>
+
+          {/* 5. Payin Type (PINTP# - 1 char: L-Local, U-Upcountry) */}
+          <span className="text-right font-semibold font-mono text-muted-foreground">Payin Type :</span>
+          <Input
+            ref={pinTypeRef}
+            className={cn(
+              "h-7 text-xs text-center font-mono w-16",
+              formStep === "input" && !isCash
+                ? "border-primary/60 bg-background"
+                : "bg-muted/20 text-muted-foreground/60"
+            )}
+            value={pinType}
+            onChange={e => {
+              const val = e.target.value.toUpperCase().slice(-1)
+              if (["L", "U", ""].includes(val)) setPinType(val || "L")
+            }}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={e => {
+              if (e.key === "Enter" && formStep === "input") {
+                bankCodeRef.current?.focus()
+              }
+            }}
+            disabled={formStep !== "input" || isCash}
+            maxLength={1}
+          />
+          <div className="text-[10px] text-muted-foreground font-mono">
+            (L-Local, U-Upcountry)
+          </div>
+
+          {/* 6. Bank Code (BKCD# - 3 chars) */}
+          <span className="text-right font-semibold font-mono text-muted-foreground">Bank Code :</span>
+          <div className="flex items-center gap-2">
+            <Input
+              ref={bankCodeRef}
+              className={cn(
+                "h-7 text-xs font-mono w-20 uppercase",
+                formStep === "input" && !isCash
+                  ? "border-primary/60 bg-background"
+                  : "bg-muted/20 text-muted-foreground/60"
+              )}
+              value={bankCode}
+              onChange={e => setBankCode(e.target.value.toUpperCase())}
+              onKeyDown={e => {
+                if (e.key === "Enter" && formStep === "input") {
+                  chequeNoRef.current?.focus()
+                }
+              }}
+              disabled={formStep !== "input" || isCash}
+              maxLength={3}
+            />
+            {bankName && (
+              <span className="text-[11px] font-mono text-foreground font-medium truncate max-w-[200px]">
+                {bankName}
+              </span>
+            )}
+          </div>
+          <div className="text-[10px] text-muted-foreground font-mono">
+            {!isCash && "(รหัสธนาคาร 3 หลัก เช่น CBR, CSB)"}
+          </div>
+
+          {/* 7. Cheque No. (CQNO# - 8 chars) */}
+          <span className="text-right font-semibold font-mono text-muted-foreground">Cheque No. :</span>
+          <Input
+            ref={chequeNoRef}
+            className={cn(
+              "h-7 text-xs font-mono w-32",
+              formStep === "input" && !isCash
+                ? "border-primary/60 bg-background"
+                : "bg-muted/20 text-muted-foreground/60"
+            )}
+            value={chequeNo}
+            onChange={e => setChequeNo(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === "Enter" && formStep === "input") {
+                chequeDateRef.current?.focus()
+              }
+            }}
+            disabled={formStep !== "input" || isCash}
+            maxLength={8}
+          />
+          <div className="text-[10px] text-muted-foreground font-mono">
+            {!isCash && "(เลขที่เช็ค 8 หลัก)"}
+          </div>
+
+          {/* 8. Cheque Date (CQDTE#) */}
+          <span className="text-right font-semibold font-mono text-muted-foreground">Date (Dmy) :</span>
+          <AS400DatePicker
+            ref={chequeDateRef}
+            inputClassName={cn(
+              "h-7 text-xs font-mono w-32",
+              formStep === "input" && !isCash
+                ? "border-primary/60 bg-background"
+                : "bg-muted/20 text-muted-foreground/60"
+            )}
+            value={chequeDateStr}
+            onChange={val => setChequeDateStr(val)}
+            onKeyDown={e => {
+              if (e.key === "Enter" && formStep === "input") {
+                validateAndProceed()
+              }
+            }}
+            disabled={formStep !== "input" || isCash}
+            maxLength={8}
+          />
+          <div className="text-[10px] text-muted-foreground font-mono">
+            {!isCash && "(วันที่เช็ค วว/ดด/ปป)"}
+          </div>
+
+          {/* ════════ SCRN03: Adjustment Fields (เปิดเมื่อเข้าสู่ขั้นตอนตัดยอด) ════════ */}
           {formStep === "adjust" && (
             <>
-              <span className="text-right font-semibold text-muted-foreground">ยอดเงินเอกสารคงเหลือ</span>
+              <div className="col-span-3 h-px bg-border/80 my-1" />
+
+              {/* Document Balance Left (AMTA@3) */}
+              <span className="text-right font-semibold font-mono text-amber-600">Document Balance Left :</span>
               <div className="h-7 flex items-center">
                 <span className="font-mono font-bold text-amber-600 text-sm">
                   {fmtAmt(docBalance - curAdjVal)}
                 </span>
               </div>
-              <div className="text-[10px] text-muted-foreground">
-                (ยอดเงินที่ยังเหลือให้ตัดยอดในรอบนี้)
+              <div className="text-[10px] text-muted-foreground font-mono">
+                (ยอดเงินเอกสารคงเหลือสำหรับตัดรอบนี้)
               </div>
-            </>
-          )}
 
-          {/* แถวที่ 5: อ้างอิงลำดับที่ (Refer Record No.) */}
-          {formStep === "adjust" && (
-            <>
-              <span className="text-right font-semibold">อ้างอิงลำดับที่</span>
+              {/* Refer Record No. (RCN#3) */}
+              <span className="text-right font-semibold font-mono">Refer Record No. :</span>
               <Input
                 ref={referRecNoRef}
-                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
+                className="h-7 text-xs font-mono w-24 border-primary ring-1 ring-primary bg-primary/5 font-bold"
                 value={referRecNo}
                 onChange={e => {
                   const v = e.target.value
@@ -854,29 +1101,25 @@ export default function SSM230Page() {
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
                 maxLength={3}
               />
-              <div className="flex items-center gap-4 text-[10px]">
+              <div className="flex items-center gap-4 text-[10px] font-mono">
                 {selectedRow ? (
                   <>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
-                      <span className="font-mono font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
+                      <span className="text-muted-foreground">Before Balance :</span>
+                      <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">ยอดหนี้ยกไปหลังตัด :</span>
-                      <span className="font-mono font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
+                      <span className="text-muted-foreground">After Balance :</span>
+                      <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
                     </div>
                   </>
                 ) : (
-                  <span className="text-muted-foreground">ระบุลำดับ เช่น 001 หรือคลิกเลือกแถวในตารางด้านบน</span>
+                  <span className="text-muted-foreground">ระบุลำดับ เช่น 001 หรือคลิกเลือกแถวในตาราง</span>
                 )}
               </div>
-            </>
-          )}
 
-          {/* แถวที่ 6: จำนวนเงินตัดยอด (Adjust Amount) */}
-          {formStep === "adjust" && (
-            <>
-              <span className="text-right font-semibold">จำนวนเงินตัดยอด</span>
+              {/* Adjust Amount (ADJA#3) */}
+              <span className="text-right font-semibold font-mono">Adjust Amount :</span>
               <Input
                 ref={adjRef}
                 className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 font-bold text-foreground"
@@ -891,8 +1134,8 @@ export default function SSM230Page() {
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
               />
-              <div className="text-[10px] text-muted-foreground">
-                กด Enter หรือคลิกปุ่มบันทึกตัดยอด เพื่อบันทึกเข้าสู่ระบบทันที
+              <div className="text-[10px] text-muted-foreground font-mono">
+                กด Enter หรือปุ่มบันทึกเพื่อตัดยอดเข้าแฟ้มหลักทันที
               </div>
             </>
           )}
@@ -900,63 +1143,66 @@ export default function SSM230Page() {
         </div>
       </div>
 
-      {/* ── Footer: Function Keys ── */}
-      <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
-        <div className="flex items-center gap-2 text-[10px]">
-          {formStep === "input" ? (
+      {/* ── Footer: AS/400 Function Keys (ตรงตาม Image 2 เป๊ะ) ── */}
+      <div className="border-t bg-muted/10 px-4 py-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div className="flex items-center gap-2">
+            {formStep === "input" ? (
+              <Button
+                size="sm"
+                className="h-7 text-xs px-4 font-mono font-medium"
+                onClick={validateAndProceed}
+              >
+                Press Enter — Edit Input Data
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="h-7 text-xs px-4 font-mono font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    กำลังบันทึก...
+                  </>
+                ) : (
+                  "Enter / F1 — Process Advance Amt.Bal"
+                )}
+              </Button>
+            )}
+
             <Button
+              variant="outline"
               size="sm"
-              className="h-7 text-xs px-4 font-medium"
-              onClick={validateAndProceed}
+              className="h-7 text-xs px-3 font-mono"
+              onClick={resetForm}
             >
-              ดำเนินการต่อ (Enter)
+              F4 — Cancel Document No.
             </Button>
-          ) : (
+
             <Button
+              variant="outline"
               size="sm"
-              className="h-7 text-xs px-4 font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={handleSave}
-              disabled={saving}
+              className="h-7 text-xs px-3 font-mono"
+              onClick={() => setScreenStep("filter")}
             >
-              {saving ? (
-                <>
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                  กำลังบันทึก...
-                </>
-              ) : (
-                "บันทึกตัดยอด (Enter / F1)"
-              )}
+              F12 — Return To Company Code
             </Button>
-          )}
+          </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs px-3"
-            onClick={resetForm}
-          >
-            ยกเลิกยอดเงินคงเหลือ (F4)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs px-3"
-            onClick={() => setScreenStep("filter")}
-          >
-            กลับตั้งค่า (F12)
-          </Button>
-
-          <div className="flex-1" />
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs px-3"
-            onClick={() => router.push("/setup1")}
-          >
-            ออก (F3)
-          </Button>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-muted-foreground mr-2">Page- Roll Up/Down</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs px-3 font-mono"
+              onClick={() => router.push("/setup1")}
+            >
+              F3 — End Of Job
+            </Button>
+          </div>
         </div>
       </div>
 

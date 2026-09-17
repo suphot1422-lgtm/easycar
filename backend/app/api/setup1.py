@@ -34,7 +34,7 @@ from app.services.setup1 import (
     get_ap_outstanding_list, create_ap_payment,
     get_ap_outstanding, create_ap_outstanding, update_ap_outstanding, delete_ap_outstanding,
     lookup_products, lookup_customers, lookup_vendors,
-    lookup_companies, lookup_warehouses, lookup_colors, lookup_chassis,
+    lookup_companies, lookup_warehouses, lookup_banks, lookup_colors, lookup_chassis,
 )
 
 router = APIRouter(prefix="/setup1", tags=["Setup1"])
@@ -60,6 +60,17 @@ def search_warehouses(
 ):
     items = lookup_warehouses(db, search=search, limit=limit)
     return {"items": items}
+
+
+@router.get("/lookup/banks", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อธนาคาร (BIKCDE BK)")
+def search_banks(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อธนาคาร"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_banks(db, search=search, limit=limit)
+    return {"items": items}
+
 
 
 @router.get("/lookup/products", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อสินค้า (BIKPM1)")
