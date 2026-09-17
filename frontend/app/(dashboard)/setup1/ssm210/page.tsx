@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { RefreshCw, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -48,7 +48,7 @@ const fmtDateCell = (d: string | null) => {
 }
 
 type ScreenStep = "type-select" | "filter" | "main"
-type FormStep = "input" | "adjust"
+type FormStep = "input" | "adjust" | "confirm"
 
 const PAGE_SIZE = 10
 
@@ -83,9 +83,11 @@ export default function SSM210Page() {
   const [docNo, setDocNo] = useState("")
   const [dateStr, setDateStr] = useState("")
   const [docAmt, setDocAmt] = useState("")
+  const [docBalanceLeft, setDocBalanceLeft] = useState<number | null>(null)
   const [adjAmt, setAdjAmt] = useState("")
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
+  const [successMsg, setSuccessMsg] = useState("")
 
   const docNoRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
@@ -153,6 +155,7 @@ export default function SSM210Page() {
   // ─── Bottom Form Validation & Submit (ตรงกับ AS/400 SCRN02 -> SCRN03) ──
   const validateAndProceed = () => {
     setSaveError("")
+    setSuccessMsg("")
     if (!docNo.trim()) {
       setSaveError("กรุณาระบุ Document No.")
       docNoRef.current?.focus()
@@ -177,6 +180,7 @@ export default function SSM210Page() {
       return
     }
     setDocAmt(fmtAmt(amt))
+    setDocBalanceLeft(amt)
 
     // ค้นหา invoice จาก doc_no ถ้าตรงกับในตาราง
     const matched = items.find(
@@ -189,6 +193,10 @@ export default function SSM210Page() {
       if (!adjAmt.trim()) {
         setAdjAmt(fmtAmt(Math.min(amt, Math.abs(matched.balance))))
       }
+    } else {
+      setSelectedRow(null)
+      setReferRecNo("")
+      setAdjAmt("")
     }
 
     setFormStep("adjust")
@@ -202,10 +210,8 @@ export default function SSM210Page() {
       if (idx >= 0 && idx < items.length) {
         const matched = items[idx]
         setSelectedRow(matched)
-        const amt = parseFloat(docAmt.replace(/,/g, "")) || 0
-        if (!adjAmt.trim()) {
-          setAdjAmt(fmtAmt(Math.min(amt, Math.abs(matched.balance))))
-        }
+        const curBal = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+        setAdjAmt(fmtAmt(Math.min(curBal, Math.abs(matched.balance))))
         return matched
       }
     }
@@ -217,11 +223,42 @@ export default function SSM210Page() {
       // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
       const matched = resolveReferRec(referRecNo)
       if (matched) {
+        setSaveError("")
         setTimeout(() => adjRef.current?.focus(), 50)
       } else {
         setSaveError("Invalid Refer Record No.")
       }
-    } else {
+    } else if (document.activeElement === adjRef.current) {
+      // กด Enter ที่ Adjust Amount → ตรวจสอบความถูกต้องและเข้าสู่หน้ายืนยัน Confirm (ตรงกับ SCRN04)
+      const amt = parseFloat(adjAmt.replace(/,/g, ""))
+      if (isNaN(amt) || amt <= 0) {
+        setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
+        adjRef.current?.focus()
+        return
+      }
+      const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+      if (amt > curBalLeft + 0.005) {
+        setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
+        adjRef.current?.focus()
+        return
+      }
+      let targetRow = selectedRow
+      if (!targetRow && referRecNo.trim()) {
+        targetRow = resolveReferRec(referRecNo)
+      }
+      if (!targetRow) {
+        setSaveError("กรุณาระบุ Refer Record No. ให้ถูกต้อง")
+        referRecNoRef.current?.focus()
+        return
+      }
+      if (amt > Math.abs(targetRow.balance) + 0.005) {
+        setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
+        adjRef.current?.focus()
+        return
+      }
+      setSaveError("")
+      setFormStep("confirm")
+    } else if (formStep === "confirm") {
       await handleSave()
     }
   }
@@ -229,6 +266,7 @@ export default function SSM210Page() {
   const handleSave = async () => {
     setSaving(true)
     setSaveError("")
+    setSuccessMsg("")
     try {
       let targetRow = selectedRow
       if (!targetRow && referRecNo.trim()) {
@@ -249,6 +287,18 @@ export default function SSM210Page() {
       const payDate = `${fullYear}-${mm}-${dd}`
 
       const payAmt = parseFloat(adjAmt.replace(/,/g, "")) || 0
+      if (payAmt <= 0) {
+        setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
+        setSaving(false)
+        return
+      }
+
+      const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+      if (payAmt > curBalLeft + 0.005) {
+        setSaveError(`Adjust Amount (${fmtAmt(payAmt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
+        setSaving(false)
+        return
+      }
 
       // ── Payload ถูกต้องตาม AS/400 Business Logic ──
       // WRTAM2 ต้องการ RDCAM2/RDNAM2/RSQAM2 = ประเภท/เลขที่/ลำดับใบกำกับภาษี (จาก BIKAM1)
@@ -297,8 +347,28 @@ export default function SSM210Page() {
         }
         throw new Error(errorMsg)
       }
-      resetForm()
-      fetchData()
+
+      // คำนวณยอดเงินคงเหลือของเอกสารหลังตัดยอด (ตาม AS/400 RPG SSM210.src บรรทัด 1203-1215)
+      const newBalLeft = Math.max(0, Math.round((curBalLeft - payAmt) * 100) / 100)
+
+      // รีเฟรชตาราง Subfile ใบหนี้ค้างชำระทันที
+      await fetchData()
+
+      if (newBalLeft > 0.005) {
+        // ยอดยังไม่หมด: รักษา Document No., Date, Document Amount ไว้
+        // อัปเดต Document Balance Left และล้าง Refer Record No. / Adjust Amount เพื่อเตรียมตัดยอดรายการถัดไป (RPG STS 03)
+        setDocBalanceLeft(newBalLeft)
+        setReferRecNo("")
+        setAdjAmt("")
+        setSelectedRow(null)
+        setFormStep("adjust")
+        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ยอดคงเหลือเอกสารคือ ${fmtAmt(newBalLeft)} (ระบุ Refer Record No. เพื่อตัดยอดรายการถัดไป)`)
+        setTimeout(() => referRecNoRef.current?.focus(), 100)
+      } else {
+        // ยอดเงินเอกสารถูกตัดหมดพอดี (0.00): เสร็จสิ้นการตัดยอดเอกสารนี้ รีเซ็ตเพื่อรอเอกสารใบใหม่ (RPG STS 02)
+        resetForm()
+        setSuccessMsg(`บันทึกตัดยอด ${fmtAmt(payAmt)} สำเร็จ! ตัดยอดครบถ้วนตามยอดเงินเอกสารเรียบร้อยแล้ว`)
+      }
     } catch (e: unknown) {
       setSaveError(e instanceof Error ? e.message : "บันทึกล้มเหลว")
     } finally {
@@ -311,15 +381,22 @@ export default function SSM210Page() {
     setSelectedRow(t)
     const rcNo = String((page - 1) * PAGE_SIZE + idx + 1).padStart(3, "0")
     setReferRecNo(rcNo)
-    if (formStep === "adjust") {
-      setAdjAmt(fmtAmt(t.balance))
+    if (formStep === "adjust" || formStep === "confirm") {
+      const curBal = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+      setAdjAmt(fmtAmt(Math.min(curBal, Math.abs(t.balance))))
+      setFormStep("adjust")
       setTimeout(() => adjRef.current?.focus(), 100)
     }
   }
 
   const resetForm = () => {
-    setDocNo(""); setDateStr(""); setDocAmt(""); setAdjAmt("")
-    setReferRecNo(""); setSelectedRow(null)
+    setDocNo("")
+    setDateStr("")
+    setDocAmt("")
+    setAdjAmt("")
+    setReferRecNo("")
+    setSelectedRow(null)
+    setDocBalanceLeft(null)
     setSaveError("")
     setFormStep("input")
     setTimeout(() => docNoRef.current?.focus(), 50)
@@ -360,23 +437,38 @@ export default function SSM210Page() {
         if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
       } else if (screenStep === "main") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
-        if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
-        if (e.key === "F4") {
+        if (e.key === "F12") {
           e.preventDefault()
-          if (formStep === "adjust") {
+          if (formStep === "confirm") {
+            setFormStep("adjust")
+            setTimeout(() => adjRef.current?.focus(), 50)
+          } else if (formStep === "adjust") {
             setFormStep("input")
             setTimeout(() => docNoRef.current?.focus(), 50)
           } else {
-            resetForm()
+            setScreenStep("filter")
           }
         }
-        if (e.key === "F1") { e.preventDefault(); if (formStep === "adjust") handleSave() }
+        if (e.key === "F4") {
+          e.preventDefault()
+          resetForm()
+        }
+        if (e.key === "F1") {
+          e.preventDefault()
+          if (formStep === "confirm" || formStep === "adjust") handleSave()
+        }
+        if (e.key === "Enter") {
+          if (formStep === "confirm" && document.activeElement?.tagName !== "INPUT") {
+            e.preventDefault()
+            handleSave()
+          }
+        }
       }
     }
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, formStep, docNo, dateStr, docAmt, adjAmt, selectedDocType])
+  }, [screenStep, formStep, docNo, dateStr, docAmt, docBalanceLeft, adjAmt, selectedDocType, selectedRow, referRecNo])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
@@ -655,10 +747,18 @@ export default function SSM210Page() {
 
       {/* ── Bottom Inline Form (ไม่ใช่ Dialog — อยู่ที่หน้าเดียวกัน) ── */}
       <div className="border-t bg-card shrink-0 px-8 py-3">
+        {successMsg && (
+          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 mb-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded px-2.5 py-1.5 font-medium flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
         {saveError && (
-          <p className="text-[10px] text-rose-500 mb-2 bg-rose-50 border border-rose-200 rounded px-2 py-1">
-            {saveError}
-          </p>
+          <div className="text-[11px] text-rose-700 dark:text-rose-300 mb-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded px-2.5 py-1.5 font-medium flex items-center gap-2">
+            <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+            <span>{saveError}</span>
+          </div>
         )}
 
         <div className="grid grid-cols-[180px_220px_1fr] gap-x-6 gap-y-2 items-center text-[11px]">
@@ -671,10 +771,10 @@ export default function SSM210Page() {
               "h-7 text-xs font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
-                : "bg-muted/40 font-bold text-muted-foreground"
+                : "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docNo}
-            onChange={e => { setDocNo(e.target.value); setSaveError("") }}
+            onChange={e => { setDocNo(e.target.value); setSaveError(""); setSuccessMsg("") }}
             onKeyDown={e => {
               if (e.key === "Enter") {
                 if (!dateStr.trim()) dateRef.current?.focus()
@@ -682,7 +782,7 @@ export default function SSM210Page() {
                 else validateAndProceed()
               }
             }}
-            disabled={formStep === "adjust"}
+            disabled={formStep !== "input"}
             maxLength={6}
           />
           <div className="flex items-center gap-4" />
@@ -697,17 +797,17 @@ export default function SSM210Page() {
               "h-7 text-xs font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
-                : "bg-muted/40 font-bold text-muted-foreground"
+                : "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={dateStr}
-            onChange={val => { setDateStr(val); setSaveError("") }}
+            onChange={val => { setDateStr(val); setSaveError(""); setSuccessMsg("") }}
             onKeyDown={e => {
               if (e.key === "Enter") {
                 if (!docAmt.trim()) amountRef.current?.focus()
                 else validateAndProceed()
               }
             }}
-            disabled={formStep === "adjust"}
+            disabled={formStep !== "input"}
             maxLength={8}
           />
           <div className="flex items-center gap-4" />
@@ -720,10 +820,10 @@ export default function SSM210Page() {
               "h-7 text-xs text-right font-mono",
               formStep === "input"
                 ? "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
-                : "bg-muted/40 font-bold text-muted-foreground"
+                : "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
             )}
             value={docAmt}
-            onChange={e => { setDocAmt(e.target.value); setSaveError("") }}
+            onChange={e => { setDocAmt(e.target.value); setSaveError(""); setSuccessMsg("") }}
             onFocus={(e) => e.target.select()}
             onBlur={() => {
               if (docAmt.trim()) {
@@ -736,17 +836,17 @@ export default function SSM210Page() {
                 validateAndProceed()
               }
             }}
-            disabled={formStep === "adjust"}
+            disabled={formStep !== "input"}
           />
           <div className="flex items-center gap-3 text-[10px]" />
 
           {/* Row 4: Document Balance Left */}
-          {formStep === "adjust" && (
+          {formStep !== "input" && (
             <>
               <span className="text-right font-semibold font-mono text-muted-foreground">Document Balance Left</span>
               <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-amber-600 text-sm">
-                  {fmtAmt(Math.max(0, (parseFloat(docAmt.replace(/,/g,"")) || 0) - (parseFloat(adjAmt.replace(/,/g,"")) || 0)))}
+                <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
+                  {fmtAmt(docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0))}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-[10px]" />
@@ -754,27 +854,33 @@ export default function SSM210Page() {
           )}
 
           {/* Row 5: Refer Record No. */}
-          {formStep === "adjust" && (
+          {formStep !== "input" && (
             <>
               <span className="text-right font-semibold font-mono">Refer Record No.</span>
               <Input
                 ref={referRecNoRef}
-                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
+                className={cn(
+                  "h-7 text-xs font-mono",
+                  formStep === "confirm"
+                    ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    : "border-primary ring-1 ring-primary bg-primary/5"
+                )}
                 value={referRecNo}
                 onChange={e => {
                   const val = e.target.value
                   setReferRecNo(val)
                   setSaveError("")
+                  setSuccessMsg("")
                   resolveReferRec(val)
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+                disabled={formStep === "confirm"}
                 maxLength={3}
               />
               <div className="flex items-center gap-3 text-[10px]">
                 {selectedRow && (
                   <>
                     <span className="text-muted-foreground font-mono">Invoice Balance:</span>
-                    {/* แสดงยอดค้างชำระจริงจาก BIKAM1 */}
                     <span className={cn("font-mono font-bold", selectedRow.balance < 0 ? "text-rose-600" : "text-amber-600")}>
                       {fmtAmt(selectedRow.balance)}
                     </span>
@@ -785,14 +891,19 @@ export default function SSM210Page() {
           )}
 
           {/* Row 6: Adjust Amount */}
-          {formStep === "adjust" && (
+          {formStep !== "input" && (
             <>
               <span className="text-right font-semibold font-mono">Adjust Amount</span>
               <Input
                 ref={adjRef}
-                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
+                className={cn(
+                  "h-7 text-xs text-right font-mono",
+                  formStep === "confirm"
+                    ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    : "border-primary ring-1 ring-primary bg-primary/5"
+                )}
                 value={adjAmt}
-                onChange={e => { setAdjAmt(e.target.value); setSaveError("") }}
+                onChange={e => { setAdjAmt(e.target.value); setSaveError(""); setSuccessMsg("") }}
                 onFocus={(e) => e.target.select()}
                 onBlur={() => {
                   if (adjAmt.trim()) {
@@ -801,9 +912,43 @@ export default function SSM210Page() {
                   }
                 }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+                disabled={formStep === "confirm"}
               />
               <div className="flex items-center gap-3 text-[10px]" />
             </>
+          )}
+
+          {/* Row 7: Sales Invoice Befor Balance (ตามต้นฉบับ AS/400 Image 1 & 2) */}
+          {formStep !== "input" && selectedRow && (
+            <>
+              <span className="text-right font-semibold font-mono text-muted-foreground">Sales Invoice Befor Balance</span>
+              <div className="h-7 flex items-center">
+                <span className="font-mono font-bold text-foreground">
+                  {fmtAmt(selectedRow.balance)}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-[10px]" />
+            </>
+          )}
+
+          {/* Row 8: Sales Invoice After Balance (ตามต้นฉบับ AS/400 Image 1 & 2) */}
+          {formStep !== "input" && selectedRow && (
+            <>
+              <span className="text-right font-semibold font-mono text-muted-foreground">Sales Invoice After Balance</span>
+              <div className="h-7 flex items-center">
+                <span className="font-mono font-bold text-foreground">
+                  {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-[10px]" />
+            </>
+          )}
+
+          {/* Prompt Banner when in Confirm Step (ตรงกับ AS/400 SCRN04 Image 2) */}
+          {formStep === "confirm" && (
+            <div className="col-span-3 py-1.5 px-4 text-center font-bold font-mono text-xs text-primary bg-primary/10 rounded border border-primary/30 animate-pulse my-1">
+              Press Enter to Record A/R Detail Data (กด Enter หรือคลิกปุ่มบันทึกเพื่อตัดยอด)
+            </div>
           )}
 
         </div>
@@ -820,16 +965,24 @@ export default function SSM210Page() {
             >
               Enter — Edit Input Data
             </Button>
-          ) : (
+          ) : formStep === "adjust" ? (
             <Button
               size="sm"
               className="h-6 text-[10px] px-3"
+              onClick={handleAdjustEnter}
+            >
+              ยืนยันยอดตัด (Enter)
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              className="h-6 text-[10px] px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               onClick={handleSave}
               disabled={saving}
             >
               {saving
                 ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />กำลังบันทึก...</>
-                : "บันทึกตัดยอด (F1 / Enter)"
+                : "บันทึกตัดยอด (Enter / F1)"
               }
             </Button>
           )}
@@ -839,24 +992,33 @@ export default function SSM210Page() {
             size="sm"
             className="h-6 text-[10px] px-3"
             onClick={() => {
-              if (formStep === "adjust") {
-                setFormStep("input")
-                setTimeout(() => docNoRef.current?.focus(), 50)
+              if (formStep === "adjust" || formStep === "confirm") {
+                resetForm()
               } else {
                 resetForm()
               }
             }}
           >
-            {formStep === "adjust" ? "แก้ไขหัวเอกสาร (F4)" : "ยกเลิก (F4)"}
+            Cancel Document Bal. Left (F4)
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             className="h-6 text-[10px] px-3"
-            onClick={() => setScreenStep("filter")}
+            onClick={() => {
+              if (formStep === "confirm") {
+                setFormStep("adjust")
+                setTimeout(() => adjRef.current?.focus(), 50)
+              } else if (formStep === "adjust") {
+                setFormStep("input")
+                setTimeout(() => docNoRef.current?.focus(), 50)
+              } else {
+                setScreenStep("filter")
+              }
+            }}
           >
-            กลับตั้งค่า (F12)
+            {formStep === "confirm" ? "แก้ไขยอดตัด (F12)" : formStep === "adjust" ? "แก้ไขหัวเอกสาร (F12)" : "กลับตั้งค่า (F12)"}
           </Button>
 
           <div className="flex-1" />
