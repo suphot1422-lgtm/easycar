@@ -27,6 +27,7 @@ from app.services.setup1 import (
     get_all_opening_inventory, get_opening_inventory, create_opening_inventory, update_opening_inventory, delete_opening_inventory,
     get_all_frame_numbers, get_frame_number, create_frame_number, update_frame_number, delete_frame_number,
     get_all_ar_outstanding, get_ar_outstanding, create_ar_outstanding, update_ar_outstanding, delete_ar_outstanding,
+    get_ar_outstanding_summary,
     get_all_ar_payments, get_ar_payment, create_ar_payment, update_ar_payment, delete_ar_payment,
     get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
     get_all_reserved_chassis, withdraw_chassis_reservation,
@@ -256,16 +257,26 @@ def remove_frame_number(company: str, branch: str, frame_no: str, db: Session = 
 
 # ── SSM200: AR Outstanding ───────────────────────────────────────────────────
 
+@router.get("/ar-outstanding/summary", summary="SSM200 — สรุปยอดค้างชำระตามประเภทเอกสาร/ลูกค้า (115, 125, 127)")
+def ar_outstanding_summary(
+    company: str | None = Query(None),
+    branch: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_ar_outstanding_summary(db, company=company, branch=branch)
+
+
 @router.get("/ar-outstanding", response_model=SetupArOutstandingListResponse, summary="SSM200 — ยอดค้างชำระลูกหนี้ยกมา")
 def list_ar_outstanding(
     company: str | None = Query(None),
     branch: str | None = Query(None),
+    doc_type: str | None = Query(None),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
-    total, items = get_all_ar_outstanding(db, company=company, branch=branch, search=search, page=page, page_size=page_size)
+    total, items = get_all_ar_outstanding(db, company=company, branch=branch, doc_type=doc_type, search=search, page=page, page_size=page_size)
     return {"total": total, "page": page, "page_size": page_size, "items": items}
 
 

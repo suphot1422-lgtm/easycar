@@ -680,6 +680,7 @@ def get_all_ar_outstanding(
     db: Session,
     company: str | None = None,
     branch: str | None = None,
+    doc_type: str | None = None,
     search: str | None = None,
     page: int = 1,
     page_size: int = 50,
@@ -689,6 +690,8 @@ def get_all_ar_outstanding(
         stmt = stmt.where(SetupArOutstanding.company == company)
     if branch:
         stmt = stmt.where(SetupArOutstanding.branch == branch)
+    if doc_type:
+        stmt = stmt.where(SetupArOutstanding.doc_type == doc_type)
     if search:
         stmt = stmt.where(
             or_(
@@ -725,6 +728,39 @@ def get_all_ar_outstanding(
     return total, items
 
 
+def get_ar_outstanding_summary(
+    db: Session,
+    company: str | None = None,
+    branch: str | None = None,
+) -> dict:
+    stmt = select(
+        SetupArOutstanding.doc_type,
+        func.count().label("count"),
+        func.coalesce(func.sum(SetupArOutstanding.balance), 0).label("balance"),
+        func.coalesce(func.sum(SetupArOutstanding.orig_amt), 0).label("orig_amt"),
+    ).group_by(SetupArOutstanding.doc_type)
+    if company:
+        stmt = stmt.where(SetupArOutstanding.company == company)
+    if branch:
+        stmt = stmt.where(SetupArOutstanding.branch == branch)
+    rows = db.execute(stmt).all()
+    by_type: dict = {}
+    total_count = 0
+    total_balance = 0.0
+    for r in rows:
+        dt = (r[0] or "").strip()
+        cnt = int(r[1])
+        bal = float(r[2])
+        orig = float(r[3])
+        by_type[dt] = {"count": cnt, "balance": bal, "orig_amt": orig}
+        total_count += cnt
+        total_balance += bal
+    return {
+        "total": {"count": total_count, "balance": total_balance},
+        "by_type": by_type,
+    }
+
+
 def get_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc_no: str) -> SetupArOutstanding | None:
     return db.scalars(
         select(SetupArOutstanding)
@@ -738,12 +774,23 @@ def get_ar_outstanding(db: Session, company: str, branch: str, cust_no: str, doc
 
 
 def create_ar_outstanding(db: Session, data: SetupArOutstandingCreate, user: str = "SYSTEM") -> SetupArOutstanding:
+    d_type = (data.doc_type or "").strip()
+    if not d_type:
+        if data.cust_type == "1":
+            d_type = "115"
+        elif data.cust_type == "2":
+            d_type = "125"
+        elif data.cust_type == "3":
+            d_type = "127"
+        else:
+            d_type = "125"
+
     obj = SetupArOutstanding(
         company=data.company,
         branch=data.branch,
         year_as400=26,
         cust_no=data.cust_no,
-        doc_type=data.doc_type or "125",
+        doc_type=d_type,
         doc_no=data.doc_no,
         seq=0,
         status=data.status or "A",
