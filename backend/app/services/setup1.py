@@ -434,6 +434,43 @@ def lookup_customers(db: Session, search: str | None = None, limit: int = 30) ->
     return [{"code": r[0], "name": r[1]} for r in rows]
 
 
+def lookup_vendors(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
+    """Fast autocomplete search for vendors from BIKVM1 (Vendor No + Vendor Name) with relevance priority."""
+    query_sql = '''
+        SELECT TRIM("VNOVM1") AS code, TRIM(COALESCE("TNMVM1", '')) AS name
+        FROM iszdta."BIKVM1"
+    '''
+    params: dict = {}
+    if search and search.strip():
+        s = search.strip()
+        query_sql += '''
+            WHERE "VNOVM1" ILIKE :s OR "TNMVM1" ILIKE :s
+            ORDER BY 
+                (CASE 
+                    WHEN UPPER(TRIM("VNOVM1")) = UPPER(:exact) THEN 1
+                    WHEN UPPER(TRIM("VNOVM1")) LIKE UPPER(:prefix) THEN 2
+                    WHEN UPPER(TRIM("VNOVM1")) LIKE UPPER(:s) THEN 3
+                    WHEN UPPER(TRIM(COALESCE("TNMVM1", ''))) LIKE UPPER(:prefix) THEN 4
+                    ELSE 5
+                END),
+                (CASE WHEN TRIM("VNOVM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                (CASE WHEN TRIM("VNOVM1") ~ '^[0-9]+$' THEN LPAD(TRIM("VNOVM1"), 20, '0') ELSE TRIM("VNOVM1") END) ASC
+        '''
+        params["s"] = f"%{s}%"
+        params["exact"] = s
+        params["prefix"] = f"{s}%"
+    else:
+        query_sql += '''
+            ORDER BY (CASE WHEN TRIM("VNOVM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                     (CASE WHEN TRIM("VNOVM1") ~ '^[0-9]+$' THEN LPAD(TRIM("VNOVM1"), 20, '0') ELSE TRIM("VNOVM1") END) ASC
+        '''
+    query_sql += ' LIMIT :limit'
+    params["limit"] = limit
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [{"code": r[0], "name": r[1]} for r in rows]
+
+
+
 def get_customer_sales_target(db: Session, company: str, branch: str, year: int, product_type: str, customer_no: str) -> SetupCustomerSalesTarget | None:
     return db.get(SetupCustomerSalesTarget, (company, branch, product_type, customer_no))
 
@@ -1262,14 +1299,40 @@ def get_ap_outstanding(db: Session, company: str, branch: str, vend_no: str, doc
         .where(
             SetupApOutstanding.company == company,
             SetupApOutstanding.branch == branch,
-            SetupApOutstanding.vend_no == vend_no,
-            SetupApOutstanding.doc_no == doc_no
+            func.trim(SetupApOutstanding.vend_no) == vend_no.strip(),
+            func.trim(SetupApOutstanding.doc_no) == doc_no.strip(),
         )
     ).first()
 
 
 def create_ap_outstanding(db: Session, data: SetupApOutstandingCreate, user: str = "SYSTEM") -> SetupApOutstanding:
-    obj = SetupApOutstanding(**data.model_dump(), created_by=user)
+    d = data.model_dump()
+    d.pop("vend_name", None)
+    if "chassis_no" in d:
+        chassis = d.pop("chassis_no")
+        if chassis:
+            d["serial_no"] = chassis
+    if not d.get("year_as400"):
+        if d.get("doc_date"):
+            d["year_as400"] = d["doc_date"].year % 100
+        else:
+            d["year_as400"] = datetime.now().year % 100
+    if d.get("seq") is None:
+        d["seq"] = 0
+    if d.get("doc_date"):
+        val = d["doc_date"]
+        yy = val.year % 100
+        d["doc_date_n"] = yy * 10000 + val.month * 100 + val.day
+    if d.get("due_date"):
+        val = d["due_date"]
+        yy = val.year % 100
+        d["due_date_n"] = yy * 10000 + val.month * 100 + val.day
+    d["proc_flag"] = "U"
+    d["status"] = d.get("status") or "A"
+    d["currency"] = "THB"
+    d.pop("doc_date", None)
+    d.pop("due_date", None)
+    obj = SetupApOutstanding(**d)
     db.add(obj)
     db.commit()
     db.refresh(obj)
@@ -1284,7 +1347,13 @@ def update_ap_outstanding(
     if not obj:
         return None
     d = data.model_dump(exclude_unset=True)
+    d.pop("vend_name", None)
+    if "chassis_no" in d:
+        chassis = d.pop("chassis_no")
+        obj.serial_no = chassis
     for key, value in d.items():
+        if key in ("doc_date", "due_date"):
+            continue
         safe_setattr(obj, key, value)
     if "doc_date" in d and d["doc_date"]:
         val = d["doc_date"]
@@ -1294,7 +1363,6 @@ def update_ap_outstanding(
         val = d["due_date"]
         yy = val.year % 100
         obj.due_date_n = yy * 10000 + val.month * 100 + val.day
-    obj.modified_by = user
     db.commit()
     db.refresh(obj)
     return obj

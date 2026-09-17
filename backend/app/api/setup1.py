@@ -32,7 +32,8 @@ from app.services.setup1 import (
     get_all_input_tax_outstanding, get_input_tax_outstanding, create_input_tax_outstanding, update_input_tax_outstanding, delete_input_tax_outstanding,
     get_all_reserved_chassis, withdraw_chassis_reservation,
     get_ap_outstanding_list, create_ap_payment,
-    lookup_products, lookup_customers,
+    get_ap_outstanding, create_ap_outstanding, update_ap_outstanding, delete_ap_outstanding,
+    lookup_products, lookup_customers, lookup_vendors,
     lookup_companies, lookup_warehouses, lookup_colors, lookup_chassis,
 )
 
@@ -99,6 +100,17 @@ def search_customers(
 ):
     items = lookup_customers(db, search=search, limit=limit)
     return {"items": items}
+
+
+@router.get("/lookup/vendors", response_model=SetupLookupListResponse, summary="ค้นหารหัสและชื่อเจ้าหนี้ (BIKVM1)")
+def search_vendors(
+    search: str | None = Query(None, description="ค้นหารหัสหรือชื่อเจ้าหนี้"),
+    limit: int = Query(30, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    items = lookup_vendors(db, search=search, limit=limit)
+    return {"items": items}
+
 
 
 # ── SSM160: Sales Targets ────────────────────────────────────────────────────
@@ -398,10 +410,35 @@ def list_ap_outstanding(
                 "due_date":   r.due_date,
                 "orig_amt":   float(r.orig_amt or 0),
                 "balance":    float(r.balance or 0),
+                "po_no":      r.po_no,
+                "chassis_no": r.serial_no.strip() if r.serial_no else "",
+                "vtp_code":   r.vtp_code.strip() if r.vtp_code else "",
             }
             for r in items
         ],
     }
+
+
+@router.post("/ap-outstanding", status_code=status.HTTP_201_CREATED, summary="SSM220 — เพิ่มยอดค้างชำระเจ้าหนี้ (BIKYM1)")
+def add_ap_outstanding(data: SetupApOutstandingCreate, db: Session = Depends(get_db)):
+    existing = get_ap_outstanding(db, data.company, data.branch, data.vend_no, data.doc_no)
+    if existing:
+        raise HTTPException(status_code=409, detail="มีข้อมูลยอดค้างชำระเจ้าหนี้สำหรับเอกสารนี้อยู่แล้ว")
+    return create_ap_outstanding(db, data)
+
+
+@router.put("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", summary="SSM220 — แก้ไขยอดค้างชำระเจ้าหนี้ (BIKYM1)")
+def edit_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, data: SetupApOutstandingUpdate, db: Session = Depends(get_db)):
+    obj = update_ap_outstanding(db, company, branch, vend_no, doc_no, data)
+    if not obj:
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลยอดค้างชำระเจ้าหนี้")
+    return obj
+
+
+@router.delete("/ap-outstanding/{company}/{branch}/{vend_no}/{doc_no}", status_code=status.HTTP_204_NO_CONTENT, summary="SSM220 — ลบยอดค้างชำระเจ้าหนี้ (BIKYM1)")
+def remove_ap_outstanding(company: str, branch: str, vend_no: str, doc_no: str, db: Session = Depends(get_db)):
+    if not delete_ap_outstanding(db, company, branch, vend_no, doc_no):
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลยอดค้างชำระเจ้าหนี้")
 
 
 @router.post("/ap-payments", response_model=ApPaymentResponse, status_code=status.HTTP_201_CREATED,

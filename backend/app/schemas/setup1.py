@@ -697,20 +697,6 @@ class SetupReservationSearchListResponse(BaseModel):
 
 # ── SSM230: AP Outstanding / AP Payment ───────────────────────────────────────
 
-# Stub classes needed by service imports (not full CRUD, just stubs)
-class SetupApOutstandingCreate(BaseModel):
-    model_config = {"from_attributes": True}
-
-class SetupApOutstandingUpdate(BaseModel):
-    model_config = {"from_attributes": True}
-
-class SetupApPaymentCreate(BaseModel):
-    model_config = {"from_attributes": True}
-
-class SetupApPaymentUpdate(BaseModel):
-    model_config = {"from_attributes": True}
-
-
 class ApOutstandingResponse(BaseModel):
     """Response for one AP invoice (BIKYM1 row) — maps to SCRSFL subfile."""
     company:     str
@@ -733,6 +719,9 @@ class ApOutstandingResponse(BaseModel):
 
     orig_amt:    float = 0.0
     balance:     float = 0.0
+    po_no:       Optional[int] = None
+    chassis_no:  Optional[str] = None
+    vtp_code:    Optional[str] = None
 
     model_config = {"from_attributes": True}
 

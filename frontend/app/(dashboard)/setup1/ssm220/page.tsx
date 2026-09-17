@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { RefreshCw, Loader2, ChevronLeft, ChevronRight, Plus, Pencil, Trash2 } from "lucide-react"
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Calendar } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AS400DatePicker, parseAS400Date, formatAS400Date2Digit } from "@/components/ui/as400-date-picker"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -30,23 +31,24 @@ interface ApOutstanding {
   paid_amt?: number
 }
 
-// SCRN02 form data
+// SCRN02 form data — โครงสร้างตาม AS/400 DSPF SSM220S
 interface FormData {
   company: string
   branch: string
-  vend_no: string
-  doc_type: string
-  doc_no: string
-  doc_date: string
-  due_date: string
-  vend_type: string
-  dep_code: string
-  po_no: string
-  chassis_no: string
-  status: string
-  orig_amt: string
-  vat_flag: string
-  vat_amt: string
+  trans_date: string      // TRDT# (วันที่ทำรายการ)
+  status: string          // STS# (A/I)
+  doc_type: string        // TYP# (1=Invoice, 2=Credit Note)
+  doc_no: string          // INV# (เลขที่ใบกำกับภาษี)
+  doc_date: string        // IDT# (วันที่ใบกำกับภาษี — ฟิลด์ตาม AS/400)
+  vend_no: string         // VNO# (รหัสเจ้าหนี้)
+  vend_type: string       // VTYP# (ประเภทเจ้าหนี้)
+  dep_code: string        // DEP# (รหัสแผนก)
+  po_no: string           // PO# (เลขที่ใบสั่งซื้อ P.O.)
+  chassis_no: string      // SNO# (เลขตัวถัง/คัสซี)
+  due_date: string        // DDT# (วันครบกำหนดชำระ)
+  orig_amt: string        // AMT# (จำนวนเงิน)
+  vat_flag: string        // VAT# (ภาษีมูลค่าเพิ่ม Y/N)
+  vat_amt: string         // VATAT# (จำนวนเงินภาษีมูลค่าเพิ่ม)
 }
 
 const fmtAmt = (n: number | undefined | null) =>
@@ -56,26 +58,54 @@ const fmtDate = (d: string | null | undefined) => {
   if (!d) return "—"
   try {
     const dt = new Date(d)
-    return `${dt.getDate()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
+    return `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getFullYear()).slice(-2)}`
   } catch {
     return "—"
   }
 }
 
 const parseDMY = (s: string): string | null => {
-  if (!s || s.length !== 6) return null
-  const dd = s.slice(0, 2), mm = s.slice(2, 4), yy = s.slice(4, 6)
-  const fullYear = parseInt(yy) + 2000
-  return `${fullYear}-${mm}-${dd}`
+  const parsed = parseAS400Date(s)
+  if (!parsed) return null
+  const dd = String(parsed.day).padStart(2, "0")
+  const mm = String(parsed.month).padStart(2, "0")
+  return `${parsed.year}-${mm}-${dd}`
+}
+
+const toDMY = (d: string | null | undefined): string => {
+  if (!d) return ""
+  const parsed = parseAS400Date(d)
+  if (!parsed) return ""
+  return formatAS400Date2Digit(parsed.day, parsed.month, parsed.year)
+}
+
+const getTodayAS400 = () => {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
 }
 
 function emptyForm(company = "99", branch = "00"): FormData {
+  const today = getTodayAS400()
   return {
-    company, branch,
-    vend_no: "", doc_type: "1", doc_no: "",
-    doc_date: "", due_date: "",
-    vend_type: "", dep_code: "", po_no: "", chassis_no: "",
-    status: "A", orig_amt: "", vat_flag: "N", vat_amt: "",
+    company,
+    branch,
+    trans_date: today,
+    status: "A",
+    doc_type: "1",
+    doc_no: "",
+    doc_date: today,
+    vend_no: "",
+    vend_type: "",
+    dep_code: "",
+    po_no: "",
+    chassis_no: "",
+    due_date: "",
+    orig_amt: "",
+    vat_flag: "N",
+    vat_amt: "",
   }
 }
 
@@ -91,32 +121,54 @@ export default function SSM220Page() {
 
   // ─── SCRN01: Filter ─────────────────────────────────────────
   const [filterCompany, setFilterCompany] = useState("99")
-  const [filterBranch, setFilterBranch]   = useState("00")
+  const [filterBranch, setFilterBranch] = useState("00")
   const companyRef = useRef<HTMLInputElement>(null)
-  const branchRef  = useRef<HTMLInputElement>(null)
+  const branchRef = useRef<HTMLInputElement>(null)
 
   // ─── List ───────────────────────────────────────────────────
-  const [items, setItems]         = useState<ApOutstanding[]>([])
-  const [total, setTotal]         = useState(0)
-  const [page, setPage]           = useState(1)
-  const [loading, setLoading]     = useState(false)
-  const [selected, setSelected]   = useState<ApOutstanding | null>(null)
+  const [items, setItems] = useState<ApOutstanding[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [selected, setSelected] = useState<ApOutstanding | null>(null)
   const [listError, setListError] = useState("")
 
   // ─── SCRN02: Form ───────────────────────────────────────────
-  const [form, setForm]           = useState<FormData>(emptyForm())
+  const [form, setForm] = useState<FormData>(emptyForm())
   const [editTarget, setEditTarget] = useState<ApOutstanding | null>(null)
   const [formError, setFormError] = useState("")
-  const [saving, setSaving]       = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [vendorName, setVendorName] = useState("")
 
   // ─── Delete confirm ─────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = useState<ApOutstanding | null>(null)
 
-  // Refs for form fields
+  // Refs for form fields (ตามลำดับ AS/400)
+  const docNoRef = useRef<HTMLInputElement>(null)
+  const docDateRef = useRef<HTMLInputElement>(null)
   const vendRef = useRef<HTMLInputElement>(null)
+  const amtRef = useRef<HTMLInputElement>(null)
+  const vatAmtRef = useRef<HTMLInputElement>(null)
+
+  // ─── Vendor Lookup ──────────────────────────────────────────
+  const fetchVendorName = useCallback(async (code: string) => {
+    if (!code.trim()) {
+      setVendorName("")
+      return
+    }
+    try {
+      const res = await fetch(`${API}/api/v1/setup1/lookup/vendors?search=${encodeURIComponent(code.trim())}&limit=5`)
+      if (res.ok) {
+        const data = await res.json()
+        const found = data.items?.find((v: { code: string; name: string }) => v.code.toUpperCase() === code.trim().toUpperCase())
+        setVendorName(found ? found.name : "")
+      }
+    } catch {
+      setVendorName("")
+    }
+  }, [])
 
   // ─── Fetch Data ─────────────────────────────────────────────
-  // guard ข้างใน: ถ้าไม่ใช่ list step ไม่ fetch
   const fetchData = useCallback(async () => {
     if (screenStep !== "list") return
     setLoading(true)
@@ -146,28 +198,28 @@ export default function SSM220Page() {
   // ─── Focus Management ───────────────────────────────────────
   useEffect(() => {
     if (screenStep === "filter") setTimeout(() => companyRef.current?.focus(), 100)
-    if (screenStep === "form")   setTimeout(() => vendRef.current?.focus(), 100)
+    if (screenStep === "form") setTimeout(() => docNoRef.current?.focus(), 100)
   }, [screenStep])
 
   // ─── Keyboard Handler ───────────────────────────────────────
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      // อย่า intercept ถ้า focus อยู่ใน input/textarea
       const tag = (e.target as HTMLElement)?.tagName
       const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
 
       if (screenStep === "filter") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
       } else if (screenStep === "list") {
-        if (e.key === "F3")  { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
-        if (e.key === "F1")  { e.preventDefault(); openAdd() }
-        if (e.key === "F5")  { e.preventDefault(); if (selected) openEdit(selected) }
+        if (e.key === "F1") { e.preventDefault(); openAdd() }
+        if (e.key === "F5") { e.preventDefault(); if (selected) openEdit(selected) }
       } else if (screenStep === "form") {
-        if (e.key === "F3")  { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("list") }
         if (!inInput && e.key === "Enter") { e.preventDefault(); setScreenStep("confirm") }
       } else if (screenStep === "confirm") {
+        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("form") }
         if (e.key === "Enter") { e.preventDefault(); handleSave() }
       }
@@ -175,12 +227,13 @@ export default function SSM220Page() {
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, selected])
+  }, [screenStep, selected, form])
 
   // ─── Open Add ──────────────────────────────────────────────
   const openAdd = () => {
     setEditTarget(null)
     setForm(emptyForm(filterCompany, filterBranch))
+    setVendorName("")
     setFormError("")
     setScreenStep("form")
   }
@@ -188,45 +241,62 @@ export default function SSM220Page() {
   // ─── Open Edit ─────────────────────────────────────────────
   const openEdit = (t: ApOutstanding) => {
     setEditTarget(t)
-    const toDMY = (d: string | null | undefined) => {
-      if (!d) return ""
-      try {
-        const dt = new Date(d)
-        return `${String(dt.getDate()).padStart(2,"0")}${String(dt.getMonth()+1).padStart(2,"0")}${String(dt.getFullYear()).slice(-2)}`
-      } catch { return "" }
-    }
+    const formDocDate = toDMY(t.doc_date) || getTodayAS400()
+    const formDueDate = toDMY(t.due_date)
+    const baseAmt = fmtAmt(t.orig_amt ?? 0)
     setForm({
-      company: t.company, branch: t.branch,
-      vend_no: (t.vend_no ?? "").trim(),
+      company: t.company,
+      branch: t.branch,
+      trans_date: getTodayAS400(),
+      status: t.status || "A",
       doc_type: t.doc_type === "602" || t.doc_type === "1" ? "1" : "2",
       doc_no: (t.doc_no ?? "").trim(),
-      doc_date: toDMY(t.doc_date),
-      due_date: toDMY(t.due_date),
-      vend_type: t.vtp_code || "",
-      dep_code: t.dep_code || "",
+      doc_date: formDocDate,
+      vend_no: (t.vend_no ?? "").trim(),
+      vend_type: (t.vtp_code ?? "").trim(),
+      dep_code: (t.dep_code ?? "").trim(),
       po_no: t.po_no ? String(t.po_no) : "",
       chassis_no: (t.chassis_no ?? "").trim(),
-      status: t.status || "A",
-      orig_amt: fmtAmt(t.orig_amt ?? 0),
-      vat_flag: "N", vat_amt: "",
+      due_date: formDueDate,
+      orig_amt: baseAmt,
+      vat_flag: "N",
+      vat_amt: "",
     })
+    fetchVendorName(t.vend_no ?? "")
     setFormError("")
     setScreenStep("form")
   }
 
   // ─── Save ──────────────────────────────────────────────────
   const handleSave = async () => {
-    setSaving(true); setFormError("")
+    setSaving(true)
+    setFormError("")
     try {
+      if (!form.doc_no.trim()) {
+        throw new Error("กรุณาระบุเลขที่ใบกำกับภาษี (Tax Invoice No.)")
+      }
+      if (!form.doc_date.trim()) {
+        throw new Error("กรุณาระบุวันที่ใบกำกับภาษี (Date DMY)")
+      }
       const isoDocDate = parseDMY(form.doc_date)
-      const isoDueDate = parseDMY(form.due_date)
+      if (!isoDocDate) {
+        throw new Error("รูปแบบวันที่ใบกำกับภาษีไม่ถูกต้อง (วัน/เดือน/ปี)")
+      }
+      if (!form.vend_no.trim()) {
+        throw new Error("กรุณาระบุรหัสเจ้าหนี้ (Vendor Code)")
+      }
+      const isoDueDate = form.due_date ? parseDMY(form.due_date) : null
       const baseAmt = parseFloat(form.orig_amt.replace(/,/g, "")) || 0
-      const vatAmt  = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
+      if (baseAmt <= 0) {
+        throw new Error("จำนวนเงินต้องเป็นตัวเลขมากกว่า 0")
+      }
+      const vatAmt = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
       const totalAmt = baseAmt + vatAmt
       const docTypeCode = form.doc_type === "1" ? "602" : "251"
 
       const payload: Record<string, unknown> = {
-        company: form.company, branch: form.branch,
+        company: form.company,
+        branch: form.branch,
         vend_no: form.vend_no.trim(),
         doc_no: form.doc_no.trim(),
         doc_type: docTypeCode,
@@ -236,10 +306,10 @@ export default function SSM220Page() {
         balance: editTarget ? undefined : totalAmt,
         paid_amt: editTarget ? undefined : 0,
         status: form.status,
-        dep_code: form.dep_code || null,
-        vtp_code: form.vend_type || null,
+        dep_code: form.dep_code ? form.dep_code.trim() : null,
+        vtp_code: form.vend_type ? form.vend_type.trim() : null,
         po_no: form.po_no ? parseInt(form.po_no) : null,
-        chassis_no: form.chassis_no || null,
+        chassis_no: form.chassis_no ? form.chassis_no.trim() : null,
         currency: "THB",
       }
       Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k])
@@ -254,8 +324,14 @@ export default function SSM220Page() {
         body: JSON.stringify(payload),
       })
       if (!res.ok) {
-        const e = await res.json()
-        throw new Error(typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail))
+        let errText = "บันทึกล้มเหลว"
+        try {
+          const e = await res.json()
+          errText = typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail)
+        } catch {
+          errText = await res.text().catch(() => "บันทึกล้มเหลว")
+        }
+        throw new Error(errText)
       }
       setScreenStep("list")
       fetchData()
@@ -275,7 +351,9 @@ export default function SSM220Page() {
         `${API}/api/v1/setup1/ap-outstanding/${deleteTarget.company}/${deleteTarget.branch}/${encodeURIComponent((deleteTarget.vend_no ?? "").trim())}/${encodeURIComponent((deleteTarget.doc_no ?? "").trim())}`,
         { method: "DELETE" }
       )
-      setDeleteTarget(null); setSelected(null); fetchData()
+      setDeleteTarget(null)
+      setSelected(null)
+      fetchData()
     } catch {
       setListError("ลบข้อมูลล้มเหลว")
     }
@@ -285,7 +363,7 @@ export default function SSM220Page() {
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // ════════════════════════════════════════════════════════════
-  // SCRN01 — Filter
+  // SCRN01 — Filter (บันทึกข้อมูลหัวเอกสารเจ้าหนี้เข้าแฟ้มหลัก)
   // ════════════════════════════════════════════════════════════
   if (screenStep === "filter") {
     return (
@@ -293,15 +371,15 @@ export default function SSM220Page() {
         <div className="w-[600px] border border-border rounded-lg bg-card shadow-lg overflow-hidden">
           <div className="bg-primary/10 border-b px-6 py-3 flex items-center justify-between">
             <div>
-              <div className="text-xs font-bold">Post A/P Header Record To Master File</div>
+              <div className="text-xs font-bold">บันทึกข้อมูลหัวเอกสารเจ้าหนี้เข้าแฟ้มหลัก</div>
               <div className="text-[11px] text-muted-foreground mt-0.5">บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้ยกมา</div>
             </div>
-            <span className="text-xs font-bold text-primary">SSM220</span>
+            <span className="text-xs font-bold text-primary font-mono">SSM220</span>
           </div>
 
           <div className="p-8 space-y-4">
             <div className="flex items-center gap-4">
-              <span className="text-sm w-44 text-right shrink-0">Enter  Company Code</span>
+              <span className="text-sm w-44 text-right shrink-0">รหัสบริษัท</span>
               <Input
                 ref={companyRef}
                 className="w-36 h-8 text-sm font-mono"
@@ -318,7 +396,7 @@ export default function SSM220Page() {
               />
             </div>
             <div className="flex items-center gap-4">
-              <span className="text-sm w-44 text-right shrink-0">Branch Code</span>
+              <span className="text-sm w-44 text-right shrink-0">รหัสสาขา</span>
               <Input
                 ref={branchRef}
                 className="w-36 h-8 text-sm font-mono"
@@ -328,7 +406,6 @@ export default function SSM220Page() {
                 onKeyDown={e => {
                   if (e.key === "Enter") {
                     e.preventDefault()
-                    // เปลี่ยน step → list (fetch จะ trigger จาก useEffect[fetchData])
                     setPage(1)
                     setItems([])
                     setSelected(null)
@@ -351,7 +428,7 @@ export default function SSM220Page() {
                   setScreenStep("list")
                 }}
               >
-                Enter — Accept And Continue To Process
+                ตกลงและดำเนินการต่อ (Enter)
               </Button>
             </div>
 
@@ -367,202 +444,300 @@ export default function SSM220Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // SCRN02 — Form (Add / Edit / Confirm)
+  // SCRN02 — Form (Add / Edit / Confirm) — โครงสร้าง AS/400 แท้ 100%
   // ════════════════════════════════════════════════════════════
   if (screenStep === "form" || screenStep === "confirm") {
-    const baseAmt  = parseFloat(form.orig_amt.replace(/,/g, "")) || 0
-    const vatAmt   = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
+    const baseAmt = parseFloat(form.orig_amt.replace(/,/g, "")) || 0
+    const vatAmt = form.vat_flag === "Y" ? (parseFloat(form.vat_amt.replace(/,/g, "")) || 0) : 0
     const totalAmt = baseAmt + vatAmt
     const isConfirm = screenStep === "confirm"
 
-    const Field = ({
-      label, name, maxLen, disabled = false,
-    }: {
-      label: string; name: keyof FormData; maxLen?: number;
-      disabled?: boolean;
-    }) => (
-      <>
-        <span className="text-right font-semibold font-mono text-[11px]">{label}</span>
-        <Input
-          className={cn("h-7 text-xs font-mono",
-            disabled || isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
-          )}
-          value={form[name]}
-          onChange={e => !isConfirm && setF(name, e.target.value)}
-          onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
-          disabled={disabled || isConfirm}
-          maxLength={maxLen}
-        />
-        <span className="text-[10px] text-muted-foreground font-mono" />
-      </>
-    )
+    const handleVatToggle = (flag: string) => {
+      if (isConfirm) return
+      setF("vat_flag", flag)
+      if (flag === "Y") {
+        if (!form.vat_amt || parseFloat(form.vat_amt) === 0) {
+          const calc = Math.round(baseAmt * 0.07 * 100) / 100
+          setF("vat_amt", fmtAmt(calc))
+        }
+      } else {
+        setF("vat_amt", "0.00")
+      }
+    }
 
     return (
       <div className="flex flex-col h-full bg-background overflow-hidden">
-        {/* Header */}
-        <div className="border-b bg-card px-4 py-1.5 shrink-0">
+        {/* Header แถบบน: ข้อมูลระบบและสถานะตาม AS/400 DSPHDR + SCRN02 */}
+        <div className="border-b bg-card px-4 py-2 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-bold">SSM220</span>
+              <span className="text-xs font-bold font-mono">SSM220</span>
               <div className="h-3 w-px bg-border" />
               <span className="text-xs font-semibold">
-                {editTarget ? "แก้ไข" : "เพิ่ม"}ยอดค้างชำระเจ้าหนี้
+                {editTarget ? "แก้ไข" : "เพิ่ม"}ยอดค้างชำระเจ้าหนี้ (บันทึกข้อมูลหัวเอกสารเจ้าหนี้เข้าแฟ้มหลัก)
               </span>
               {isConfirm && (
                 <Badge variant="outline" className="text-[9px] h-4 border-amber-500/40 text-amber-600">
-                  ยืนยัน — Accept And Continue To Process
+                  ยืนยัน — ตรวจสอบและบันทึกข้อมูล
                 </Badge>
               )}
             </div>
-            <span className="text-[10px] font-mono text-muted-foreground">
-              Co: <strong className="text-foreground">{form.company}</strong>
-              &nbsp;Br: <strong className="text-foreground">{form.branch}</strong>
-            </span>
+            <div className="flex items-center gap-4 text-[11px]">
+              <span>
+                บริษัท: <strong className="font-mono text-foreground">{form.company}</strong>
+                &nbsp;สาขา: <strong className="font-mono text-foreground">{form.branch}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* แถบ Header ย่อย: วันที่ทำรายการ, สถานะ, รหัสเอกสาร (ตามหน้าจอ AS/400 บนขวา) */}
+          <div className="mt-2 pt-2 border-t flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-muted-foreground">วันที่ทำรายการ:</span>
+              <span className="font-mono font-bold text-foreground bg-muted/30 px-2 py-0.5 rounded border">
+                {form.trans_date}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-6">
+              {/* Status Toggle (A / I) */}
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-muted-foreground">สถานะ:</span>
+                <div className="flex gap-1">
+                  {["A", "I"].map(v => (
+                    <Button
+                      key={v}
+                      type="button"
+                      size="sm"
+                      variant={form.status === v ? "default" : "outline"}
+                      className="h-6 text-[10px] px-2.5 font-mono"
+                      onClick={() => !isConfirm && setF("status", v)}
+                      disabled={isConfirm}
+                    >
+                      {v} = {v === "A" ? "ใช้งาน (Active)" : "ไม่ใช้งาน (Inactive)"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Document Type (1 = Invoice, 2 = Credit Note) */}
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-muted-foreground">ประเภทเอกสาร:</span>
+                <div className="flex gap-1">
+                  {[
+                    { v: "1", l: "ใบกำกับภาษี (Invoice)" },
+                    { v: "2", l: "ใบลดหนี้ (Credit Note)" }
+                  ].map(({ v, l }) => (
+                    <Button
+                      key={v}
+                      type="button"
+                      size="sm"
+                      variant={form.doc_type === v ? "default" : "outline"}
+                      className="h-6 text-[10px] px-2.5"
+                      onClick={() => !isConfirm && setF("doc_type", v)}
+                      disabled={isConfirm || !!editTarget}
+                    >
+                      {v} — {l}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Form Fields */}
-        <div className="flex-1 overflow-auto p-6">
+        {/* ฟอร์มกรอกข้อมูลตามลำดับ AS/400 SCRN02 เป๊ะ 100% */}
+        <div className="flex-1 overflow-auto p-6 max-w-4xl">
           {formError && (
-            <p className="text-[10px] text-rose-500 mb-4 bg-rose-50 border border-rose-200 rounded px-3 py-2">
+            <div className="text-[11px] text-rose-700 dark:text-rose-300 mb-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded px-3 py-2 font-medium">
               {formError}
-            </p>
+            </div>
           )}
 
-          <div className="grid grid-cols-[200px_260px_1fr] gap-x-6 gap-y-3 items-center text-[11px]">
-            {/* Vendor No */}
-            <span className="text-right font-semibold font-mono">Vendor No.</span>
+          <div className="grid grid-cols-[220px_280px_1fr] gap-x-6 gap-y-3.5 items-center text-[11px]">
+
+            {/* 1. Tax Invoice No. (เลขที่ใบกำกับภาษี) */}
+            <span className="text-right font-semibold">เลขที่ใบกำกับภาษี</span>
             <Input
-              ref={vendRef}
-              className={cn("h-7 text-xs font-mono",
-                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              ref={docNoRef}
+              className={cn(
+                "h-8 text-xs font-mono",
+                editTarget ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" :
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
               )}
-              value={form.vend_no}
-              onChange={e => !isConfirm && setF("vend_no", e.target.value)}
-              disabled={isConfirm}
+              value={form.doc_no}
+              onChange={e => !isConfirm && setF("doc_no", e.target.value)}
+              disabled={isConfirm || !!editTarget}
+              maxLength={15}
             />
-            <span />
+            <span className="text-[10px] text-muted-foreground" />
 
-            {/* Doc Type */}
-            <span className="text-right font-semibold font-mono">Document Type</span>
-            <div className="flex gap-2 h-7 items-center">
-              {[{ v: "1", l: "Invoice" }, { v: "2", l: "Credit Note" }].map(({ v, l }) => (
-                <Button key={v} type="button" size="sm"
-                  variant={form.doc_type === v ? "default" : "outline"}
-                  className="h-6 text-[10px] px-3"
-                  onClick={() => !isConfirm && setF("doc_type", v)}
-                  disabled={isConfirm}
-                >
-                  {v} = {l}
-                </Button>
-              ))}
-            </div>
-            <span className="text-[10px] text-muted-foreground">602=Invoice / 251=Credit Note</span>
-
-            {/* Tax Invoice No */}
-            <Field label="Tax Invoice No." name="doc_no" />
-
-            {/* Transaction Date */}
-            <span className="text-right font-semibold font-mono">Transaction Date</span>
-            <Input
-              className={cn("h-7 text-xs font-mono",
-                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+            {/* 2. Date (DMY) (วันที่ใบกำกับภาษี) — ฟิลด์ตาม AS/400 ที่หายไป */}
+            <span className="text-right font-semibold">วันที่ใบกำกับภาษี (วัน/เดือน/ปี)</span>
+            <AS400DatePicker
+              ref={docDateRef}
+              inputClassName={cn(
+                "h-8 text-xs font-mono",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
               )}
               value={form.doc_date}
-              onChange={e => !isConfirm && setF("doc_date", e.target.value)}
+              onChange={val => !isConfirm && setF("doc_date", val)}
               disabled={isConfirm}
-              maxLength={6}
+              maxLength={8}
             />
             <span className="text-[10px] text-muted-foreground font-mono">
-              {form.doc_date.length === 6 ? parseDMY(form.doc_date) || "" : "(DD/MM/YY)"}
+              (DD/MM/YY เช่น 17/09/26)
             </span>
 
-            {/* Due Date */}
-            <span className="text-right font-semibold font-mono">Due Date</span>
+            {/* 3. Vendor Code (รหัสเจ้าหนี้) */}
+            <span className="text-right font-semibold">รหัสเจ้าหนี้</span>
             <Input
-              className={cn("h-7 text-xs font-mono",
-                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              ref={vendRef}
+              className={cn(
+                "h-8 text-xs font-mono",
+                editTarget ? "bg-muted/40 font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" :
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
               )}
-              value={form.due_date}
-              onChange={e => !isConfirm && setF("due_date", e.target.value)}
-              disabled={isConfirm}
-              maxLength={6}
+              value={form.vend_no}
+              onChange={e => {
+                if (!isConfirm) {
+                  const val = e.target.value
+                  setF("vend_no", val)
+                  fetchVendorName(val)
+                }
+              }}
+              onBlur={() => fetchVendorName(form.vend_no)}
+              disabled={isConfirm || !!editTarget}
+              maxLength={5}
             />
-            <span className="text-[10px] text-muted-foreground font-mono">
-              {form.due_date.length === 6 ? parseDMY(form.due_date) || "" : "(DD/MM/YY)"}
+            <span className="text-xs font-medium text-foreground truncate">
+              {vendorName && <span className="text-primary font-semibold">{vendorName}</span>}
             </span>
 
-            {/* Vendor Type */}
-            <Field label="Vendor Type" name="vend_type" maxLen={2} />
-
-            {/* Dept Code */}
-            <Field label="Department Code" name="dep_code" maxLen={4} />
-
-            {/* PO No */}
-            <Field label="P.O. Number" name="po_no" />
-
-            {/* Chassis / Frame No */}
-            <Field label="Chassis No. (Frame No.)" name="chassis_no" />
-
-            {/* Status */}
-            <span className="text-right font-semibold font-mono">Status</span>
-            <div className="flex gap-2 h-7 items-center">
-              {["A", "I"].map(v => (
-                <Button key={v} type="button" size="sm"
-                  variant={form.status === v ? "default" : "outline"}
-                  className="h-6 text-[10px] px-3"
-                  onClick={() => !isConfirm && setF("status", v)}
-                  disabled={isConfirm}
-                >
-                  {v} = {v === "A" ? "Active" : "Inactive"}
-                </Button>
-              ))}
-            </div>
-            <span className="text-[10px] text-muted-foreground">A=Active / I=Inactive</span>
-
-            {/* Amount */}
-            <span className="text-right font-semibold font-mono">Outstanding Amount</span>
+            {/* 4. Vendor Type (ประเภทเจ้าหนี้) */}
+            <span className="text-right font-semibold">ประเภทเจ้าหนี้</span>
             <Input
-              className={cn("h-7 text-xs font-mono text-right",
-                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+              className={cn("h-8 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-background")}
+              value={form.vend_type}
+              onChange={e => !isConfirm && setF("vend_type", e.target.value)}
+              disabled={isConfirm}
+              maxLength={2}
+            />
+            <span className="text-[10px] text-muted-foreground" />
+
+            {/* 5. Department Code (รหัสแผนก) */}
+            <span className="text-right font-semibold">รหัสแผนก</span>
+            <Input
+              className={cn("h-8 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-background")}
+              value={form.dep_code}
+              onChange={e => !isConfirm && setF("dep_code", e.target.value)}
+              disabled={isConfirm}
+              maxLength={2}
+            />
+            <span className="text-[10px] text-muted-foreground" />
+
+            {/* 6. P.O. No. (เลขที่ใบสั่งซื้อ P.O.) */}
+            <span className="text-right font-semibold">เลขที่ใบสั่งซื้อ (P.O.)</span>
+            <Input
+              className={cn("h-8 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-background")}
+              value={form.po_no}
+              onChange={e => !isConfirm && setF("po_no", e.target.value.replace(/\D/g, ""))}
+              disabled={isConfirm}
+              maxLength={5}
+            />
+            <span className="text-[10px] text-muted-foreground" />
+
+            {/* 7. Frame No. (เลขตัวถัง / คัสซีรถ) */}
+            <span className="text-right font-semibold">เลขตัวถัง (เลขคัสซี)</span>
+            <Input
+              className={cn("h-8 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-background")}
+              value={form.chassis_no}
+              onChange={e => !isConfirm && setF("chassis_no", e.target.value)}
+              disabled={isConfirm}
+              maxLength={20}
+            />
+            <span className="text-[10px] text-muted-foreground" />
+
+            {/* 8. Due Date (วันครบกำหนดชำระ) */}
+            <span className="text-right font-semibold">วันครบกำหนดชำระ (วัน/เดือน/ปี)</span>
+            <AS400DatePicker
+              inputClassName={cn("h-8 text-xs font-mono", isConfirm ? "bg-muted/30" : "bg-background")}
+              value={form.due_date}
+              onChange={val => !isConfirm && setF("due_date", val)}
+              disabled={isConfirm}
+              maxLength={8}
+            />
+            <span className="text-[10px] text-muted-foreground font-mono">
+              (DD/MM/YY เช่น 31/01/26)
+            </span>
+
+            {/* 9. Amount (จำนวนเงิน) */}
+            <span className="text-right font-semibold">จำนวนเงิน</span>
+            <Input
+              ref={amtRef}
+              className={cn(
+                "h-8 text-xs font-mono text-right",
+                isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
               )}
               value={form.orig_amt}
-              onChange={e => !isConfirm && setF("orig_amt", e.target.value)}
+              onChange={e => {
+                if (!isConfirm) {
+                  setF("orig_amt", e.target.value)
+                  if (form.vat_flag === "Y") {
+                    const b = parseFloat(e.target.value.replace(/,/g, "")) || 0
+                    setF("vat_amt", fmtAmt(Math.round(b * 0.07 * 100) / 100))
+                  }
+                }
+              }}
               onFocus={(e) => e.target.select()}
               onBlur={() => {
                 if (form.orig_amt.trim()) {
                   const val = parseFloat(form.orig_amt.replace(/,/g, ""))
-                  if (!isNaN(val)) setF("orig_amt", fmtAmt(val))
+                  if (!isNaN(val)) {
+                    setF("orig_amt", fmtAmt(val))
+                    if (form.vat_flag === "Y") {
+                      setF("vat_amt", fmtAmt(Math.round(val * 0.07 * 100) / 100))
+                    }
+                  }
                 }
               }}
               disabled={isConfirm}
             />
-            <span className="text-[10px] text-muted-foreground font-mono text-right">
+            <span className="text-[11px] font-mono text-muted-foreground">
               {baseAmt > 0 ? fmtAmt(baseAmt) : ""}
             </span>
 
-            {/* VAT */}
-            <span className="text-right font-semibold font-mono">VAT</span>
-            <div className="flex gap-2 h-7 items-center">
-              {["Y", "N"].map(v => (
-                <Button key={v} type="button" size="sm"
+            {/* 10. V.A.T. (ภาษีมูลค่าเพิ่ม Y/N) */}
+            <span className="text-right font-semibold">ภาษีมูลค่าเพิ่ม</span>
+            <div className="flex gap-2 h-8 items-center">
+              {[
+                { v: "Y", l: "Y = มีภาษีมูลค่าเพิ่ม" },
+                { v: "N", l: "N = ไม่มีภาษีมูลค่าเพิ่ม" }
+              ].map(({ v, l }) => (
+                <Button
+                  key={v}
+                  type="button"
+                  size="sm"
                   variant={form.vat_flag === v ? "default" : "outline"}
-                  className="h-6 text-[10px] px-3"
-                  onClick={() => !isConfirm && setF("vat_flag", v)}
+                  className="h-7 text-xs px-3"
+                  onClick={() => handleVatToggle(v)}
                   disabled={isConfirm}
                 >
-                  {v === "Y" ? "Y = มี VAT" : "N = ไม่มี VAT"}
+                  {l}
                 </Button>
               ))}
             </div>
-            <span />
+            <span className="text-[10px] text-muted-foreground">คำนวณอัตรา 7%</span>
 
+            {/* 11. V.A.T. Amount (จำนวนเงินภาษีมูลค่าเพิ่ม) */}
             {form.vat_flag === "Y" && (
               <>
-                <span className="text-right font-semibold font-mono text-[11px]">VAT Amount</span>
+                <span className="text-right font-semibold">จำนวนเงินภาษีมูลค่าเพิ่ม (7%)</span>
                 <Input
-                  className={cn("h-7 text-xs font-mono text-right",
-                    isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5"
+                  ref={vatAmtRef}
+                  className={cn(
+                    "h-8 text-xs font-mono text-right",
+                    isConfirm ? "bg-muted/30" : "border-primary ring-1 ring-primary bg-primary/5 focus:bg-background"
                   )}
                   value={form.vat_amt}
                   onChange={e => !isConfirm && setF("vat_amt", e.target.value)}
@@ -575,56 +750,69 @@ export default function SSM220Page() {
                   }}
                   disabled={isConfirm}
                 />
-                <span className="text-[10px] text-muted-foreground font-mono text-right">
+                <span className="text-[11px] font-mono text-muted-foreground">
                   {vatAmt > 0 ? fmtAmt(vatAmt) : ""}
                 </span>
               </>
             )}
 
-            {/* Total */}
-            <span className="text-right font-semibold font-mono text-emerald-600">Total Amount</span>
-            <span className="font-mono font-bold text-sm text-emerald-600 text-right">{fmtAmt(totalAmt)}</span>
-            <span />
+            {/* 12. Total Amount (จำนวนเงินรวมสุทธิ) */}
+            <span className="text-right font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+              จำนวนเงินรวมสุทธิ
+            </span>
+            <div className="h-8 flex items-center">
+              <span className="font-mono font-bold text-base text-emerald-700 dark:text-emerald-400">
+                {fmtAmt(totalAmt)}
+              </span>
+            </div>
+            <span className="text-[10px] text-muted-foreground">
+              (จำนวนเงิน + ภาษีมูลค่าเพิ่ม)
+            </span>
+
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="border-t bg-muted/5 px-3 py-2 shrink-0">
+        {/* Footer Function Keys */}
+        <div className="border-t bg-muted/5 px-4 py-2.5 shrink-0">
           <div className="flex items-center gap-2">
             {isConfirm ? (
               <Button
-                size="sm" className="h-6 text-[10px] px-3"
+                size="sm"
+                className="h-7 text-xs px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                 onClick={handleSave}
                 disabled={saving}
               >
-                {saving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : null}
-                Enter — ยืนยันบันทึก
+                {saving ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
+                ยืนยันบันทึกข้อมูล (Enter)
               </Button>
             ) : (
               <Button
-                size="sm" className="h-6 text-[10px] px-3"
+                size="sm"
+                className="h-7 text-xs px-4"
                 onClick={() => setScreenStep("confirm")}
               >
-                Enter — ตรวจสอบข้อมูล
+                ตรวจสอบข้อมูลนำเข้า (Enter)
               </Button>
             )}
 
             <Button
-              variant="outline" size="sm"
-              className="h-6 text-[10px] px-3"
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs px-4"
               onClick={() => isConfirm ? setScreenStep("form") : setScreenStep("list")}
             >
-              {isConfirm ? "แก้ไข (F12)" : "เลือกใหม่ (F12)"}
+              {isConfirm ? "กลับไปแก้ไข (F12)" : "เลือกใหม่ (F12)"}
             </Button>
 
             <div className="flex-1" />
 
             <Button
-              variant="outline" size="sm"
-              className="h-6 text-[10px] px-3"
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs px-4"
               onClick={() => router.push("/setup1")}
             >
-              ออก (F3)
+              ออกจากโปรแกรม (F3)
             </Button>
           </div>
         </div>
@@ -633,7 +821,7 @@ export default function SSM220Page() {
   }
 
   // ════════════════════════════════════════════════════════════
-  // List Screen (Subfile) — guard: only when screenStep === "list"
+  // List Screen (Subfile Table)
   // ════════════════════════════════════════════════════════════
   if (screenStep !== "list") return null
 
@@ -644,16 +832,16 @@ export default function SSM220Page() {
       <div className="border-b bg-card px-4 py-1.5 shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold">SSM220</span>
+            <span className="text-xs font-bold font-mono">SSM220</span>
             <div className="h-3 w-px bg-border" />
             <span className="text-xs font-semibold">บันทึก/แก้ไข ยอดค้างชำระเจ้าหนี้</span>
             <span className="text-[10px] text-muted-foreground hidden lg:inline">
-              (Post A/P Header Record To Master File)
+              (บันทึกข้อมูลหัวเอกสารเจ้าหนี้เข้าแฟ้มหลัก BIKYM1)
             </span>
           </div>
           <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground">
-            <span>Company: <strong className="text-foreground">{filterCompany}</strong></span>
-            <span>Branch: <strong className="text-foreground">{filterBranch}</strong></span>
+            <span>บริษัท: <strong className="text-foreground">{filterCompany}</strong></span>
+            <span>สาขา: <strong className="text-foreground">{filterBranch}</strong></span>
             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={fetchData}>
               <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
             </Button>
@@ -663,9 +851,9 @@ export default function SSM220Page() {
 
       {/* Delete Confirm Banner */}
       {deleteTarget && (
-        <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 shrink-0 flex items-center justify-between">
-          <span className="text-xs text-rose-700">
-            ยืนยันการลบ: เจ้าหนี้ <strong>{(deleteTarget.vend_no ?? "").trim()}</strong> เลขที่ <strong>{(deleteTarget.doc_no ?? "").trim()}</strong> ?
+        <div className="bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800 px-4 py-2 shrink-0 flex items-center justify-between">
+          <span className="text-xs text-rose-700 dark:text-rose-300 font-medium">
+            ยืนยันการลบ: รหัสเจ้าหนี้ <strong>{(deleteTarget.vend_no ?? "").trim()}</strong> เลขที่ใบกำกับ <strong>{(deleteTarget.doc_no ?? "").trim()}</strong> ?
           </span>
           <div className="flex gap-2">
             <Button variant="destructive" size="sm" className="h-6 text-[10px] px-3" onClick={handleDelete}>ยืนยันลบ</Button>
@@ -674,28 +862,28 @@ export default function SSM220Page() {
         </div>
       )}
 
-      {/* Error */}
+      {/* Error Banner */}
       {listError && (
         <div className="px-4 py-1 shrink-0">
           <p className="text-[10px] text-rose-500 bg-rose-50 border border-rose-200 rounded px-2 py-1">{listError}</p>
         </div>
       )}
 
-      {/* Table */}
+      {/* Table (Subfile) — หัวคอลัมน์ภาษาไทยทั้งหมด */}
       <div className="flex-1 overflow-auto min-h-0">
         <table className="w-full text-[10px] border-collapse">
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted/95 backdrop-blur-sm border-b h-7">
               <th className="font-semibold px-2 text-left w-10">ลำดับ</th>
-              <th className="font-semibold px-1 text-left w-20">Vendor</th>
+              <th className="font-semibold px-1 text-left w-20">รหัสเจ้าหนี้</th>
               <th className="font-semibold px-1 text-center w-16">ประเภท</th>
-              <th className="font-semibold px-2 text-left w-44">Tax Invoice No.</th>
-              <th className="font-semibold px-1 text-center w-20">วันที่วางบิล</th>
-              <th className="font-semibold px-1 text-center w-20">Due Date</th>
-              <th className="font-semibold px-1 text-center w-10">Dept</th>
-              <th className="font-semibold px-2 text-right w-28">ยอดเงิน</th>
-              <th className="font-semibold px-2 text-right w-28">คงค้าง</th>
-              <th className="font-semibold px-1 text-center w-12">สถานะ</th>
+              <th className="font-semibold px-2 text-left w-44">เลขที่ใบกำกับภาษี</th>
+              <th className="font-semibold px-1 text-center w-20">วันที่ใบกำกับภาษี</th>
+              <th className="font-semibold px-1 text-center w-20">วันครบกำหนด</th>
+              <th className="font-semibold px-1 text-center w-12">รหัสแผนก</th>
+              <th className="font-semibold px-2 text-right w-28">จำนวนเงิน</th>
+              <th className="font-semibold px-2 text-right w-28">ยอดคงค้าง</th>
+              <th className="font-semibold px-1 text-center w-14">สถานะ</th>
             </tr>
           </thead>
           <tbody>
@@ -717,7 +905,7 @@ export default function SSM220Page() {
             ) : (
               items.map((t, idx) => {
                 const isSel = selected?.doc_no === t.doc_no && selected?.vend_no === t.vend_no
-                const docTypeLabel = (t.doc_type === "602" || t.doc_type === "1") ? "Invoice" : "C/N"
+                const docTypeLabel = (t.doc_type === "602" || t.doc_type === "1") ? "ใบกำกับ" : "ใบลดหนี้"
                 return (
                   <tr
                     key={`${t.company}-${t.branch}-${t.vend_no}-${t.doc_no}-${idx}`}
@@ -761,7 +949,7 @@ export default function SSM220Page() {
                         isSel ? "bg-primary-foreground/10 text-primary-foreground" :
                         t.status === "A" ? "bg-emerald-500/10 text-emerald-600" : "bg-slate-500/10 text-slate-600"
                       )}>
-                        {t.status}
+                        {t.status === "A" ? "ใช้งาน" : "ไม่ใช้งาน"}
                       </Badge>
                     </td>
                   </tr>
@@ -802,21 +990,27 @@ export default function SSM220Page() {
             <Plus className="h-3 w-3 mr-1" />เพิ่ม (F1)
           </Button>
           <Button
-            variant="outline" size="sm" className="h-6 text-[10px] px-3"
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3"
             onClick={() => selected && openEdit(selected)}
             disabled={!selected}
           >
             <Pencil className="h-3 w-3 mr-1" />แก้ไข (F5)
           </Button>
           <Button
-            variant="outline" size="sm" className="h-6 text-[10px] px-3 text-destructive border-destructive/30"
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3 text-destructive border-destructive/30"
             onClick={() => selected && setDeleteTarget(selected)}
             disabled={!selected}
           >
             <Trash2 className="h-3 w-3 mr-1" />ลบ
           </Button>
           <Button
-            variant="outline" size="sm" className="h-6 text-[10px] px-3"
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3"
             onClick={() => setScreenStep("filter")}
           >
             กลับตั้งค่า (F12)
@@ -825,10 +1019,12 @@ export default function SSM220Page() {
           <div className="flex-1" />
 
           <Button
-            variant="outline" size="sm" className="h-6 text-[10px] px-3"
+            variant="outline"
+            size="sm"
+            className="h-6 text-[10px] px-3"
             onClick={() => router.push("/setup1")}
           >
-            ออก (F3)
+            ออกจากโปรแกรม (F3)
           </Button>
         </div>
       </div>
