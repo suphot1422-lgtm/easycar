@@ -680,6 +680,7 @@ def get_all_ar_outstanding(
     db: Session,
     company: str | None = None,
     branch: str | None = None,
+    year: int | None = None,
     doc_type: str | None = None,
     search: str | None = None,
     page: int = 1,
@@ -690,6 +691,9 @@ def get_all_ar_outstanding(
         stmt = stmt.where(SetupArOutstanding.company == company)
     if branch:
         stmt = stmt.where(SetupArOutstanding.branch == branch)
+    if year is not None:
+        y = year % 100 if year > 99 else year
+        stmt = stmt.where(SetupArOutstanding.year_as400 == y)
     if doc_type:
         stmt = stmt.where(SetupArOutstanding.doc_type == doc_type)
     if search:
@@ -732,6 +736,7 @@ def get_ar_outstanding_summary(
     db: Session,
     company: str | None = None,
     branch: str | None = None,
+    year: int | None = None,
 ) -> dict:
     stmt = select(
         SetupArOutstanding.doc_type,
@@ -743,6 +748,9 @@ def get_ar_outstanding_summary(
         stmt = stmt.where(SetupArOutstanding.company == company)
     if branch:
         stmt = stmt.where(SetupArOutstanding.branch == branch)
+    if year is not None:
+        y = year % 100 if year > 99 else year
+        stmt = stmt.where(SetupArOutstanding.year_as400 == y)
     rows = db.execute(stmt).all()
     by_type: dict = {}
     total_count = 0

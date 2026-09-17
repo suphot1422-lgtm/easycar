@@ -235,9 +235,16 @@ export default function SSM200Page() {
   const [selected, setSelected] = useState<ArOutstanding | null>(null)
   const PAGE_SIZE = 12
 
-  // Tab State: '115' | '125' | '127' | 'ALL'
+  // Tab State: '115' | '125' | '127' (strictly 3 tabs per AS/400 Screen 2)
   const [activeTab, setActiveTab] = useState<string>("115")
   const [summary, setSummary] = useState<SummaryData | null>(null)
+
+  // Year Filter: '2026' | '2025' | '2024' | '2023' | 'ALL'
+  const [selectedYear, setSelectedYear] = useState<string>("2026")
+
+  // Amount Inputs with commas & 2 decimals (per AS/400 EDTCDE)
+  const [origAmtStr, setOrigAmtStr] = useState<string>("0.00")
+  const [paidAmtStr, setPaidAmtStr] = useState<string>("0.00")
 
   // F5 (Reprint / Correct Voucher) Modal State
   const [f5Open, setF5Open] = useState(false)
@@ -317,10 +324,12 @@ export default function SSM200Page() {
     }
   }, [printItem, printViewMode])
 
-  // Fetch summary counts for tabs
+  // Fetch summary counts for tabs (supports year filtering)
   const fetchSummary = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/api/v1/setup1/ar-outstanding/summary`)
+      const p = new URLSearchParams()
+      if (selectedYear !== "ALL") p.set("year", selectedYear)
+      const res = await fetch(`${API}/api/v1/setup1/ar-outstanding/summary?${p}`)
       if (res.ok) {
         const data = await res.json()
         setSummary(data)
@@ -328,17 +337,16 @@ export default function SSM200Page() {
     } catch {
       // ignore summary failure
     }
-  }, [])
+  }, [selectedYear])
 
-  // Fetch items filtered by activeTab
+  // Fetch items filtered by activeTab & selectedYear
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
       const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
       if (search) params.set("search", search)
-      if (activeTab !== "ALL") {
-        params.set("doc_type", activeTab)
-      }
+      if (selectedYear !== "ALL") params.set("year", selectedYear)
+      params.set("doc_type", activeTab)
       const res = await fetch(`${API}/api/v1/setup1/ar-outstanding?${params}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
@@ -353,7 +361,7 @@ export default function SSM200Page() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, activeTab])
+  }, [page, search, selectedYear, activeTab])
 
   useEffect(() => {
     fetchData()
@@ -366,8 +374,9 @@ export default function SSM200Page() {
   // Open Add Dialog
   const openAdd = () => {
     setEditTarget(null)
-    const initialDocType = activeTab === "ALL" ? "115" : activeTab
-    setForm(emptyForm(initialDocType))
+    setForm(emptyForm(activeTab))
+    setOrigAmtStr("0.00")
+    setPaidAmtStr("0.00")
     setError("")
     setDialogOpen(true)
   }
@@ -376,6 +385,8 @@ export default function SSM200Page() {
   const openEdit = (t: ArOutstanding) => {
     setEditTarget(t)
     setForm({ ...t })
+    setOrigAmtStr(fmtAmt(t.orig_amt))
+    setPaidAmtStr(fmtAmt(t.paid_amt))
     setError("")
     setDialogOpen(true)
   }
@@ -595,20 +606,15 @@ export default function SSM200Page() {
   const totalPages = Math.ceil(total / PAGE_SIZE)
   const grandBalance = items.reduce((s, i) => s + (i.balance || 0), 0)
 
-  // Tab Badge counts helper
+  // Tab Badge counts helper (strictly 3 tabs for AS/400 Choices 1, 2, 3)
   const tabCounts = useMemo(() => {
     const byType = summary?.by_type || {}
-    const c115 = byType["115"]?.count ?? 0
-    const c125 = byType["125"]?.count ?? 0
-    const c127 = byType["127"]?.count ?? 0
-    const allCount = summary?.total?.count ?? total
     return {
-      "115": c115,
-      "125": c125,
-      "127": c127,
-      ALL: allCount,
+      "115": byType["115"]?.count ?? 0,
+      "125": byType["125"]?.count ?? 0,
+      "127": byType["127"]?.count ?? 0,
     }
-  }, [summary, total])
+  }, [summary])
 
   return (
     <div className="flex flex-col h-[calc(100vh-theme(spacing.16))] bg-background overflow-hidden space-y-2 pb-1">
@@ -639,7 +645,7 @@ export default function SSM200Page() {
 
           <Button
             size="sm"
-            className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
+            className="h-7 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm"
             onClick={openAdd}
           >
             <Plus className="mr-1 h-3.5 w-3.5" />
@@ -649,7 +655,7 @@ export default function SSM200Page() {
       </div>
 
       <Card className="border shadow-sm bg-white dark:bg-slate-900 flex-1 flex flex-col overflow-hidden">
-        {/* Card Header with 3 AS/400 Tabs + Search */}
+        {/* Card Header with Year Selector, 3 AS/400 Tabs + Search */}
         <CardHeader className="p-3 pb-0 border-b shrink-0 space-y-3">
           <div className="flex flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -669,9 +675,29 @@ export default function SSM200Page() {
               </div>
             </div>
 
-            {/* Search & Refresh */}
+            {/* Year Filter + Search & Refresh */}
             <div className="flex items-center gap-2">
-              <div className="relative w-64 sm:w-72">
+              {/* Year Dropdown Selector */}
+              <div className="flex items-center gap-1.5 bg-slate-50/80 dark:bg-slate-800/80 px-2.5 py-1 rounded-md border text-xs shadow-xs">
+                <Calendar className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                <span className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">ปี:</span>
+                <select
+                  value={selectedYear}
+                  onChange={e => {
+                    setSelectedYear(e.target.value)
+                    setPage(1)
+                  }}
+                  className="bg-transparent text-xs font-mono font-bold text-slate-900 dark:text-slate-100 outline-none cursor-pointer"
+                >
+                  <option value="2026">2026 (2569)</option>
+                  <option value="2025">2025 (2568)</option>
+                  <option value="2024">2024 (2567)</option>
+                  <option value="2023">2023 (2566)</option>
+                  <option value="ALL">ทุกปี (All Years)</option>
+                </select>
+              </div>
+
+              <div className="relative w-56 sm:w-64">
                 <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="ค้นหารหัส/ชื่อลูกค้า, เลขที่เอกสาร, แผนก..."
@@ -689,7 +715,7 @@ export default function SSM200Page() {
             </div>
           </div>
 
-          {/* AS/400 3 Choices Tabs (ภาพที่ 2) + ทั้งหมด */}
+          {/* AS/400 3 Choices Tabs (ภาพที่ 2 — strictly 3 tabs, no 'ทั้งหมด') */}
           <div className="flex items-center gap-1.5 border-b pb-1 overflow-x-auto">
             <button
               type="button"
@@ -748,26 +774,6 @@ export default function SSM200Page() {
               <span>127 — รายได้ค่าเช่า</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200 font-bold">
                 {tabCounts["127"]}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("ALL")
-                setPage(1)
-              }}
-              className={cn(
-                "flex items-center gap-2 px-3 py-1.5 rounded-t-md text-xs font-semibold transition-all border-b-2",
-                activeTab === "ALL"
-                  ? "border-slate-800 text-slate-900 bg-slate-100 dark:border-slate-300 dark:text-white dark:bg-slate-800 shadow-sm"
-                  : "border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-50"
-              )}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>ทั้งหมด</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 font-bold">
-                {tabCounts.ALL}
               </span>
             </button>
           </div>
@@ -1003,22 +1009,30 @@ export default function SSM200Page() {
             <div className="p-3 bg-muted/20 rounded-lg border space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <Label className="text-[10px] font-semibold text-muted-foreground">รหัสบริษัท</Label>
-                  <Input
-                    className="h-7 text-xs font-mono text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    value={form.company || "99"}
-                    disabled
-                  />
-                  <span className="text-[9px] text-muted-foreground">บ.ระยองอีซูซุเซลส์ จก.</span>
+                  <Label className="text-[10px] font-semibold text-muted-foreground">รหัสบริษัท (Company)</Label>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <Input
+                      className="w-14 h-7 text-xs font-mono text-center text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-850 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      value={form.company || "99"}
+                      disabled
+                    />
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                      บ. ระยองอีซูซุเซลส์ จก.
+                    </span>
+                  </div>
                 </div>
                 <div>
-                  <Label className="text-[10px] font-semibold text-muted-foreground">รหัสสาขา</Label>
-                  <Input
-                    className="h-7 text-xs font-mono text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    value={form.branch || "00"}
-                    disabled
-                  />
-                  <span className="text-[9px] text-muted-foreground">สำนักงานใหญ่</span>
+                  <Label className="text-[10px] font-semibold text-muted-foreground">รหัสสาขา (Branch)</Label>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <Input
+                      className="w-14 h-7 text-xs font-mono text-center text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-850 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      value={form.branch || "00"}
+                      disabled
+                    />
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                      {form.branch === "01" ? "สาขา 01 (สำนักงานใหญ่)" : "สำนักงานใหญ่"}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Customer Type Selector (1 - ขายรถยนต์, 2 - บริการ, 3 - รายได้ค่าเช่า) */}
@@ -1208,33 +1222,45 @@ export default function SSM200Page() {
                 />
               </div>
 
-              {/* Amounts Section */}
+              {/* Amounts Section with AS/400 Edit Code (Commas & 2 Decimals) */}
               <div className="col-span-4 grid grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border">
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ยอดเดิม (บาท)</Label>
                   <Input
-                    className="h-7 text-xs text-right font-mono font-medium"
-                    type="number"
-                    step={0.01}
-                    value={form.orig_amt ?? 0}
+                    className="h-7 text-xs text-right font-mono font-medium bg-white dark:bg-slate-800"
+                    type="text"
+                    value={origAmtStr}
                     onFocus={e => e.target.select()}
                     onChange={e => {
-                      const v = Number(e.target.value) || 0
-                      setForm(f => ({ ...f, orig_amt: v, balance: v - (f.paid_amt || 0) }))
+                      const raw = e.target.value
+                      setOrigAmtStr(raw)
+                      const num = parseFloat(raw.replace(/,/g, "")) || 0
+                      setForm(f => ({ ...f, orig_amt: num, balance: num - (f.paid_amt || 0) }))
+                    }}
+                    onBlur={() => {
+                      const num = parseFloat(origAmtStr.replace(/,/g, "")) || 0
+                      setOrigAmtStr(fmtAmt(num))
+                      setForm(f => ({ ...f, orig_amt: num, balance: num - (f.paid_amt || 0) }))
                     }}
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] font-semibold text-muted-foreground">ชำระแล้ว (บาท)</Label>
                   <Input
-                    className="h-7 text-xs text-right font-mono font-medium text-emerald-700 dark:text-emerald-400"
-                    type="number"
-                    step={0.01}
-                    value={form.paid_amt ?? 0}
+                    className="h-7 text-xs text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-800"
+                    type="text"
+                    value={paidAmtStr}
                     onFocus={e => e.target.select()}
                     onChange={e => {
-                      const v = Number(e.target.value) || 0
-                      setForm(f => ({ ...f, paid_amt: v, balance: (f.orig_amt || 0) - v }))
+                      const raw = e.target.value
+                      setPaidAmtStr(raw)
+                      const num = parseFloat(raw.replace(/,/g, "")) || 0
+                      setForm(f => ({ ...f, paid_amt: num, balance: (f.orig_amt || 0) - num }))
+                    }}
+                    onBlur={() => {
+                      const num = parseFloat(paidAmtStr.replace(/,/g, "")) || 0
+                      setPaidAmtStr(fmtAmt(num))
+                      setForm(f => ({ ...f, paid_amt: num, balance: (f.orig_amt || 0) - num }))
                     }}
                   />
                 </div>
@@ -1243,11 +1269,11 @@ export default function SSM200Page() {
                     ยอดคงค้าง (คำนวณอัตโนมัติ)
                   </Label>
                   <Input
-                    className="h-7 text-xs text-right font-mono font-bold text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-800"
-                    type="number"
-                    step={0.01}
-                    value={form.balance ?? 0}
+                    className="h-7 text-xs text-right font-mono font-bold text-rose-600 dark:text-rose-400 bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    type="text"
+                    value={fmtAmt(form.balance)}
                     readOnly
+                    disabled
                   />
                 </div>
               </div>
