@@ -1229,13 +1229,18 @@ class SetupArPayment(Base):
     __tablename__ = "BIKAM2"
     __table_args__ = {"schema": "iszdta", "extend_existing": True}
 
-    # Composite PK — PAYMENT document key (matches KAM2 KLIST in SSM210)
-    year_as400:   Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
+    # Composite PK matching PostgreSQL "BIKAM2_pkey" (CMPAM2, BRNAM2, YARAM2, RDCAM2, RDNAM2, RSQAM2)
     company:      Mapped[str] = mapped_column("CMPAM2", String(2),  primary_key=True)
     branch:       Mapped[str] = mapped_column("BRNAM2", String(2),  primary_key=True)
-    pay_doc_type: Mapped[str] = mapped_column("DCDAM2", String(3),  primary_key=True)
-    pay_doc_no_n: Mapped[int] = mapped_column("DNOAM2", Integer,    primary_key=True)
-    seq:          Mapped[int] = mapped_column("SEQAM2", Integer,    primary_key=True)
+    year_as400:   Mapped[int] = mapped_column("YARAM2", Integer,    primary_key=True)
+    inv_doc_type: Mapped[str] = mapped_column("RDCAM2", String(3),  primary_key=True)
+    inv_doc_no:   Mapped[str] = mapped_column("RDNAM2", String(30), primary_key=True)
+    inv_seq:      Mapped[int] = mapped_column("RSQAM2", Integer,    primary_key=True, default=0)
+
+    # Payment Document (DCDAM2, DNOAM2, SEQAM2)
+    pay_doc_type: Mapped[str | None] = mapped_column("DCDAM2", String(3))
+    pay_doc_no_n: Mapped[int | None] = mapped_column("DNOAM2", Integer)
+    seq:          Mapped[int | None] = mapped_column("SEQAM2", Integer, default=0)
 
     # Status & type
     status:       Mapped[str]        = mapped_column("STSAM2", String(1), default="A", index=True)
@@ -1252,11 +1257,6 @@ class SetupArPayment(Base):
     # Financials
     pay_amt:      Mapped[float]      = mapped_column("AMTAM2", Numeric(11, 2), default=0.0)
     adj_amt:      Mapped[float]      = mapped_column("ACYAM2", Numeric(11, 2), default=0.0)
-
-    # Invoice Reference (links back to BIKAM1)
-    inv_doc_type: Mapped[str | None] = mapped_column("RDCAM2", String(3))
-    inv_doc_no:   Mapped[str | None] = mapped_column("RDNAM2", String(30))
-    inv_seq:      Mapped[int | None] = mapped_column("RSQAM2", Integer)
 
     # Classification & routing (copied from BIKAM1)
     dep_code:     Mapped[str | None] = mapped_column("DEPAM2", String(2))

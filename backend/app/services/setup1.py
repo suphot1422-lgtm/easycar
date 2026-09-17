@@ -8,6 +8,8 @@ from __future__ import annotations
 from decimal import Decimal
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_, cast, String, case, text
+from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException, status
 from app.models import (
     SetupSalesTarget, SetupCustomerSalesTarget, SetupOpeningInventory, SetupFrameNumber,
     SetupArOutstanding, SetupArPayment, ArReceipt,
@@ -935,31 +937,41 @@ def create_ar_payment(
     # ตาม AS/400: KAM12 CHAIN RAM12 (KYARAM/KCMPAM/KBRNAM/KDCDAM/KDNOAM/KSEQAM)
     # ใช้ query แทน db.get() เพื่อรับมือ DNOAM1 ที่มี leading space ต่างกัน
     # ─────────────────────────────────────────────────────────────────
+    if not (data.inv_doc_type and data.inv_doc_no):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="กรุณาระบุเอกสารใบกำกับภาษีที่ต้องการตัดยอด (inv_doc_type และ inv_doc_no)"
+        )
+
     invoice: SetupArOutstanding | None = None
-    if (data.inv_company and data.inv_branch and data.inv_year is not None
-            and data.inv_doc_type and data.inv_doc_no):
-        inv_doc_no_stripped = (data.inv_doc_no or "").strip()
+    inv_doc_no_stripped = (data.inv_doc_no or "").strip()
+    invoice = db.scalars(
+        select(SetupArOutstanding).where(
+            SetupArOutstanding.company    == data.company,
+            SetupArOutstanding.branch     == data.branch,
+            SetupArOutstanding.year_as400 == (data.inv_year if data.inv_year is not None else year_as400),
+            SetupArOutstanding.doc_type   == data.inv_doc_type,
+            func.trim(SetupArOutstanding.doc_no) == inv_doc_no_stripped,
+        )
+    ).first()
+
+    # ถ้าหาไม่เจอ และมี inv_cust_no ลองค้นอีกครั้ง
+    if invoice is None and data.inv_cust_no:
         invoice = db.scalars(
             select(SetupArOutstanding).where(
-                SetupArOutstanding.company    == data.inv_company,
-                SetupArOutstanding.branch     == data.inv_branch,
-                SetupArOutstanding.year_as400 == data.inv_year,
+                SetupArOutstanding.company    == data.company,
+                SetupArOutstanding.branch     == data.branch,
+                SetupArOutstanding.cust_no    == data.inv_cust_no,
                 SetupArOutstanding.doc_type   == data.inv_doc_type,
                 func.trim(SetupArOutstanding.doc_no) == inv_doc_no_stripped,
             )
         ).first()
-        # ถ้า cust_no ระบุมา ให้ตรวจสอบเพิ่มเติม
-        if invoice is None and data.inv_cust_no:
-            invoice = db.scalars(
-                select(SetupArOutstanding).where(
-                    SetupArOutstanding.company    == data.inv_company,
-                    SetupArOutstanding.branch     == data.inv_branch,
-                    SetupArOutstanding.year_as400 == data.inv_year,
-                    SetupArOutstanding.cust_no    == data.inv_cust_no,
-                    SetupArOutstanding.doc_type   == data.inv_doc_type,
-                    func.trim(SetupArOutstanding.doc_no) == inv_doc_no_stripped,
-                )
-            ).first()
+
+    if invoice is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"ไม่พบข้อมูลใบกำกับภาษีประเภท {data.inv_doc_type} เลขที่ {data.inv_doc_no} ใน BIKAM1"
+        )
 
     if invoice is not None:
         bal    = Decimal(str(invoice.balance or 0))
@@ -991,14 +1003,17 @@ def create_ar_payment(
     # DNOAM2 = DECIMAL(6,0) — ต้องเป็น numeric
     pay_doc_no_n = int(data.pay_doc_no or 0) if data.pay_doc_no else 0
 
-    # Lookup existing BIKAM2 by composite PK (KAM2 KLIST)
+    # Lookup existing BIKAM2 by composite PK: (CMPAM2, BRNAM2, YARAM2, RDCAM2, RDNAM2, RSQAM2)
+    inv_doc_type_key = (data.inv_doc_type or "").strip()
+    inv_doc_no_key = (data.inv_doc_no or "").ljust(30)[:30]
+    inv_seq_key = data.inv_seq or 0
     am2_pk = (
-        year_as400,
         data.company,
         data.branch,
-        data.pay_doc_type or "",
-        pay_doc_no_n,
-        data.seq or 0,
+        year_as400,
+        inv_doc_type_key,
+        inv_doc_no_key,
+        inv_seq_key,
     )
     existing_am2 = db.get(SetupArPayment, am2_pk)
 
@@ -1059,9 +1074,12 @@ def create_ar_payment(
     else:
         # 51 branch — WRITE (new)
         ar_payment = SetupArPayment(
-            year_as400   = year_as400,
             company      = data.company,
             branch       = data.branch,
+            year_as400   = year_as400,
+            inv_doc_type = inv_doc_type_key,
+            inv_doc_no   = inv_doc_no_key,
+            inv_seq      = inv_seq_key,
             pay_doc_type = data.pay_doc_type or "",
             pay_doc_no_n = pay_doc_no_n,
             seq          = data.seq or 0,
@@ -1154,7 +1172,14 @@ def create_ar_payment(
 
     # STEP 4: UPDAM3 skipped — BIKAM3 accumulated totals ไม่อยู่ใน scope Setup module
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"ไม่สามารถบันทึกได้เนื่องจากข้อมูลซ้ำซ้อน: {e.orig if hasattr(e, 'orig') else str(e)}"
+        )
     db.refresh(ar_payment)
     return ar_payment
 

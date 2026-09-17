@@ -195,10 +195,10 @@ export default function SSM210Page() {
     setTimeout(() => referRecNoRef.current?.focus(), 50)
   }
 
-  const handleAdjustEnter = async () => {
-    if (document.activeElement === referRecNoRef.current) {
-      // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
-      const idx = parseInt(referRecNo) - 1 - (page - 1) * PAGE_SIZE
+  const resolveReferRec = (val: string): ArOutstanding | null => {
+    const num = parseInt(val, 10)
+    if (!isNaN(num) && num > 0) {
+      const idx = num - 1 - (page - 1) * PAGE_SIZE
       if (idx >= 0 && idx < items.length) {
         const matched = items[idx]
         setSelectedRow(matched)
@@ -206,6 +206,17 @@ export default function SSM210Page() {
         if (!adjAmt.trim()) {
           setAdjAmt(fmtAmt(Math.min(amt, Math.abs(matched.balance))))
         }
+        return matched
+      }
+    }
+    return null
+  }
+
+  const handleAdjustEnter = async () => {
+    if (document.activeElement === referRecNoRef.current) {
+      // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
+      const matched = resolveReferRec(referRecNo)
+      if (matched) {
         setTimeout(() => adjRef.current?.focus(), 50)
       } else {
         setSaveError("Invalid Refer Record No.")
@@ -219,6 +230,17 @@ export default function SSM210Page() {
     setSaving(true)
     setSaveError("")
     try {
+      let targetRow = selectedRow
+      if (!targetRow && referRecNo.trim()) {
+        targetRow = resolveReferRec(referRecNo)
+      }
+      if (!targetRow) {
+        setSaveError("กรุณาเลือกรายการใบกำกับภาษีที่ต้องการตัดยอด (ระบุ Refer Record No. หรือคลิกแถวในตาราง)")
+        referRecNoRef.current?.focus()
+        setSaving(false)
+        return
+      }
+
       // แปลง dateStr (DD/MM/YY หรือ DDMMYY) → ISO date YYYY-MM-DD
       const parsed = parseAS400Date(dateStr)
       const dd = parsed ? String(parsed.day).padStart(2, "0") : "01"
@@ -239,19 +261,19 @@ export default function SSM210Page() {
         seq:              0,
         doc_detail_type:  selectedDocType?.code || "04",
         // Customer — ดึงจาก invoice ที่เลือก
-        cust_no:          selectedRow?.cust_no ?? filterCust ?? null,
+        cust_no:          targetRow.cust_no ?? filterCust ?? null,
         // Payment date
         pay_date:         payDate,
         // pay_amt = จำนวนที่ตัดยอด
         pay_amt:          payAmt,
-        // Invoice reference — ส่งข้อมูลจาก BIKAM1 (selectedRow) ให้หลังบ้านหาตัดยอดได้ถูกต้อง
-        inv_company:      selectedRow ? filterCompany : null,
-        inv_branch:       selectedRow ? filterBranch : null,
-        inv_year:         selectedRow?.year_as400 ?? null,
-        inv_cust_no:      selectedRow?.cust_no ?? null,
-        inv_doc_type:     selectedRow?.doc_type ?? null,  // DCDAM1 → RDCAM2
-        inv_doc_no:       selectedRow?.doc_no ?? null,    // DNOAM1 → RDNAM2 (ค่าจริงพร้อมศูนย์นำหน้า)
-        inv_seq:          0,                              // SEQAM1 default 0
+        // Invoice reference — ส่งข้อมูลจาก BIKAM1 (targetRow) ให้หลังบ้านหาตัดยอดได้ถูกต้อง
+        inv_company:      targetRow.company || filterCompany,
+        inv_branch:       targetRow.branch || filterBranch,
+        inv_year:         targetRow.year_as400,
+        inv_cust_no:      targetRow.cust_no,
+        inv_doc_type:     targetRow.doc_type,
+        inv_doc_no:       targetRow.doc_no,
+        inv_seq:          0,
         status:           "A",
       }
 
@@ -261,12 +283,18 @@ export default function SSM210Page() {
         body: JSON.stringify(payload),
       })
       if (!res.ok) {
-        const e = await res.json()
-        const errorMsg = typeof e.detail === "string"
-          ? e.detail
-          : Array.isArray(e.detail)
-            ? e.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.join('.')}: ${d.msg}`).join(", ")
-            : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
+        let errorMsg = "บันทึกล้มเหลว"
+        try {
+          const e = await res.json()
+          errorMsg = typeof e.detail === "string"
+            ? e.detail
+            : Array.isArray(e.detail)
+              ? e.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.join('.')}: ${d.msg}`).join(", ")
+              : JSON.stringify(e.detail) || "บันทึกล้มเหลว"
+        } catch {
+          const rawText = await res.text().catch(() => "")
+          errorMsg = rawText || `เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ${res.status})`
+        }
         throw new Error(errorMsg)
       }
       resetForm()
@@ -733,7 +761,12 @@ export default function SSM210Page() {
                 ref={referRecNoRef}
                 className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
                 value={referRecNo}
-                onChange={e => { setReferRecNo(e.target.value); setSaveError("") }}
+                onChange={e => {
+                  const val = e.target.value
+                  setReferRecNo(val)
+                  setSaveError("")
+                  resolveReferRec(val)
+                }}
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
                 maxLength={3}
               />
