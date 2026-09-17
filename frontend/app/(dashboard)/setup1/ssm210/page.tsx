@@ -218,6 +218,46 @@ export default function SSM210Page() {
     return null
   }
 
+  const confirmAdjustment = () => {
+    let targetRow = selectedRow
+    if (!targetRow && referRecNo.trim()) {
+      targetRow = resolveReferRec(referRecNo)
+    }
+    if (!targetRow) {
+      setSaveError("กรุณาระบุ Refer Record No. ให้ถูกต้อง (หรือคลิกเลือกแถวในตาราง)")
+      referRecNoRef.current?.focus()
+      return
+    }
+
+    let amtStr = adjAmt.trim()
+    if (!amtStr) {
+      const curBal = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+      const defAmt = Math.min(curBal, Math.abs(targetRow.balance))
+      amtStr = fmtAmt(defAmt)
+      setAdjAmt(amtStr)
+    }
+
+    const amt = parseFloat(amtStr.replace(/,/g, ""))
+    if (isNaN(amt) || amt <= 0) {
+      setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
+      adjRef.current?.focus()
+      return
+    }
+    const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
+    if (amt > curBalLeft + 0.005) {
+      setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
+      adjRef.current?.focus()
+      return
+    }
+    if (amt > Math.abs(targetRow.balance) + 0.005) {
+      setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
+      adjRef.current?.focus()
+      return
+    }
+    setSaveError("")
+    setFormStep("confirm")
+  }
+
   const handleAdjustEnter = async () => {
     if (document.activeElement === referRecNoRef.current) {
       // กด Enter ที่ Refer Record No. → เลือก invoice จากหมายเลขแถว
@@ -228,38 +268,10 @@ export default function SSM210Page() {
       } else {
         setSaveError("Invalid Refer Record No.")
       }
-    } else if (document.activeElement === adjRef.current) {
-      // กด Enter ที่ Adjust Amount → ตรวจสอบความถูกต้องและเข้าสู่หน้ายืนยัน Confirm (ตรงกับ SCRN04)
-      const amt = parseFloat(adjAmt.replace(/,/g, ""))
-      if (isNaN(amt) || amt <= 0) {
-        setSaveError("Adjust Amount ต้องเป็นตัวเลขมากกว่า 0")
-        adjRef.current?.focus()
-        return
-      }
-      const curBalLeft = docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0)
-      if (amt > curBalLeft + 0.005) {
-        setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกิน Document Balance Left (${fmtAmt(curBalLeft)})`)
-        adjRef.current?.focus()
-        return
-      }
-      let targetRow = selectedRow
-      if (!targetRow && referRecNo.trim()) {
-        targetRow = resolveReferRec(referRecNo)
-      }
-      if (!targetRow) {
-        setSaveError("กรุณาระบุ Refer Record No. ให้ถูกต้อง")
-        referRecNoRef.current?.focus()
-        return
-      }
-      if (amt > Math.abs(targetRow.balance) + 0.005) {
-        setSaveError(`Adjust Amount (${fmtAmt(amt)}) เกินยอดค้างชำระของใบกำกับ (${fmtAmt(targetRow.balance)})`)
-        adjRef.current?.focus()
-        return
-      }
-      setSaveError("")
-      setFormStep("confirm")
     } else if (formStep === "confirm") {
       await handleSave()
+    } else {
+      confirmAdjustment()
     }
   }
 
@@ -877,11 +889,11 @@ export default function SSM210Page() {
                 disabled={formStep === "confirm"}
                 maxLength={3}
               />
-              <div className="flex items-center gap-3 text-[10px]">
+              <div className="flex items-center gap-2 text-xs">
                 {selectedRow && (
                   <>
-                    <span className="text-muted-foreground font-mono">Invoice Balance:</span>
-                    <span className={cn("font-mono font-bold", selectedRow.balance < 0 ? "text-rose-600" : "text-amber-600")}>
+                    <span className="text-muted-foreground font-mono text-[11px]">Sales Invoice Befor Balance :</span>
+                    <span className="font-mono font-bold text-foreground">
                       {fmtAmt(selectedRow.balance)}
                     </span>
                   </>
@@ -890,7 +902,7 @@ export default function SSM210Page() {
             </>
           )}
 
-          {/* Row 6: Adjust Amount */}
+          {/* Row 6: Adjust Amount + Sales Invoice After Balance ด้านข้าง */}
           {formStep !== "input" && (
             <>
               <span className="text-right font-semibold font-mono">Adjust Amount</span>
@@ -914,33 +926,16 @@ export default function SSM210Page() {
                 onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
                 disabled={formStep === "confirm"}
               />
-              <div className="flex items-center gap-3 text-[10px]" />
-            </>
-          )}
-
-          {/* Row 7: Sales Invoice Befor Balance (ตามต้นฉบับ AS/400 Image 1 & 2) */}
-          {formStep !== "input" && selectedRow && (
-            <>
-              <span className="text-right font-semibold font-mono text-muted-foreground">Sales Invoice Befor Balance</span>
-              <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-foreground">
-                  {fmtAmt(selectedRow.balance)}
-                </span>
+              <div className="flex items-center gap-2 text-xs">
+                {selectedRow && (
+                  <>
+                    <span className="text-muted-foreground font-mono text-[11px]">Sales Invoice After Balance :</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
+                    </span>
+                  </>
+                )}
               </div>
-              <div className="flex items-center gap-3 text-[10px]" />
-            </>
-          )}
-
-          {/* Row 8: Sales Invoice After Balance (ตามต้นฉบับ AS/400 Image 1 & 2) */}
-          {formStep !== "input" && selectedRow && (
-            <>
-              <span className="text-right font-semibold font-mono text-muted-foreground">Sales Invoice After Balance</span>
-              <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-foreground">
-                  {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-[10px]" />
             </>
           )}
 
@@ -969,7 +964,7 @@ export default function SSM210Page() {
             <Button
               size="sm"
               className="h-6 text-[10px] px-3"
-              onClick={handleAdjustEnter}
+              onClick={confirmAdjustment}
             >
               ยืนยันยอดตัด (Enter)
             </Button>
