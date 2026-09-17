@@ -1115,73 +1115,80 @@ export default function SSM230Page() {
 
         </div>
 
-        {/* ════════ SCRN03: แถบตัดยอดแนวนอน (เปิดเมื่อเข้าสู่ขั้นตอนตัดยอด) ════════ */}
-        {formStep === "adjust" && (
-          <div className="mt-2.5 pt-2 border-t border-amber-500/30 bg-amber-500/5 rounded-md px-3 py-1.5 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-            {/* กล่อง 1: ยอดเงินเอกสารคงเหลือ */}
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-amber-700 dark:text-amber-400">ยอดเงินคงเหลือ :</span>
-              <span className="font-mono font-bold text-amber-600 text-sm bg-background border px-2 py-0.5 rounded shadow-xs">
-                {fmtAmt(docBalance - curAdjVal)}
-              </span>
-            </div>
-
-            {/* กล่อง 2: อ้างอิงลำดับที่ */}
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">อ้างอิงลำดับที่ :</span>
-              <Input
-                ref={referRecNoRef}
-                className="h-7 text-xs font-mono w-16 text-center border-primary ring-1 ring-primary bg-background font-bold"
-                value={referRecNo}
-                onChange={e => {
-                  const v = e.target.value
-                  setReferRecNo(v)
-                  if (v.trim()) resolveReferRec(v)
-                }}
-                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-                maxLength={3}
-              />
-            </div>
-
-            {/* กล่อง 3: จำนวนเงินตัดยอด */}
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">จำนวนเงินตัดยอด :</span>
-              <Input
-                ref={adjRef}
-                className="h-7 text-xs text-right font-mono w-28 border-primary ring-1 ring-primary bg-background font-bold text-foreground"
-                value={adjAmt}
-                onChange={e => setAdjAmt(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                onBlur={() => {
-                  if (adjAmt.trim()) {
-                    const val = parseFloat(adjAmt.replace(/,/g, ""))
-                    if (!isNaN(val)) setAdjAmt(fmtAmt(val))
-                  }
-                }}
-                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-              />
-            </div>
-
-            {/* กล่อง 4: ยอดก่อนตัด / หลังตัด */}
-            {selectedRow ? (
-              <div className="flex items-center gap-3 font-mono text-[10px] bg-background border rounded px-2 py-1">
-                <div className="flex items-center gap-1">
-                  <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
-                  <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
-                </div>
-                <div className="h-3 w-px bg-border" />
-                <div className="flex items-center gap-1">
-                  <span className="text-muted-foreground">ยกไปหลังตัด :</span>
-                  <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
-                </div>
-              </div>
-            ) : (
-              <span className="text-[10px] text-muted-foreground">
-                (ระบุลำดับ หรือคลิกเลือกแถวในตารางด้านบน)
-              </span>
-            )}
+        {/* ════════ SCRN03: แถบตัดยอดแนวนอน (จองพื้นที่ความสูงคงที่ตั้งแต่เริ่มต้น เพื่อไม่ให้ตำแหน่งด้านบนขยับหรือกระพริบ) ════════ */}
+        <div
+          className={cn(
+            "mt-2.5 pt-2 border-t rounded-md px-3 py-1.5 flex flex-wrap items-center justify-between gap-3 text-[11px] min-h-[44px]",
+            formStep === "adjust"
+              ? "border-amber-500/30 bg-amber-500/5 opacity-100"
+              : "border-transparent bg-transparent opacity-0 pointer-events-none select-none"
+          )}
+        >
+          {/* กล่อง 1: ยอดเงินเอกสารคงเหลือ */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-amber-700 dark:text-amber-400">ยอดเงินคงเหลือ :</span>
+            <span className="font-mono font-bold text-amber-600 text-sm bg-background border px-2 py-0.5 rounded shadow-xs">
+              {fmtAmt(docBalance - curAdjVal)}
+            </span>
           </div>
-        )}
+
+          {/* กล่อง 2: อ้างอิงลำดับที่ */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold">อ้างอิงลำดับที่ :</span>
+            <Input
+              ref={referRecNoRef}
+              className="h-7 text-xs font-mono w-16 text-center border-primary ring-1 ring-primary bg-background font-bold"
+              value={referRecNo}
+              onChange={e => {
+                const v = e.target.value
+                setReferRecNo(v)
+                if (v.trim()) resolveReferRec(v)
+              }}
+              onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+              maxLength={3}
+              tabIndex={formStep === "adjust" ? 0 : -1}
+            />
+          </div>
+
+          {/* กล่อง 3: จำนวนเงินตัดยอด */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold">จำนวนเงินตัดยอด :</span>
+            <Input
+              ref={adjRef}
+              className="h-7 text-xs text-right font-mono w-28 border-primary ring-1 ring-primary bg-background font-bold text-foreground"
+              value={adjAmt}
+              onChange={e => setAdjAmt(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={() => {
+                if (adjAmt.trim()) {
+                  const val = parseFloat(adjAmt.replace(/,/g, ""))
+                  if (!isNaN(val)) setAdjAmt(fmtAmt(val))
+                }
+              }}
+              onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+              tabIndex={formStep === "adjust" ? 0 : -1}
+            />
+          </div>
+
+          {/* กล่อง 4: ยอดก่อนตัด / หลังตัด */}
+          {selectedRow ? (
+            <div className="flex items-center gap-3 font-mono text-[10px] bg-background border rounded px-2 py-1">
+              <div className="flex items-center gap-1">
+                <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
+                <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
+              </div>
+              <div className="h-3 w-px bg-border" />
+              <div className="flex items-center gap-1">
+                <span className="text-muted-foreground">ยกไปหลังตัด :</span>
+                <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
+              </div>
+            </div>
+          ) : (
+            <span className="text-[10px] text-muted-foreground">
+              (ระบุลำดับ หรือคลิกเลือกแถวในตารางด้านบน)
+            </span>
+          )}
+        </div>
       </div>
 
       {/* ── Footer: AS/400 Function Keys (ตรงตาม Image 2 เป๊ะ) ── */}
