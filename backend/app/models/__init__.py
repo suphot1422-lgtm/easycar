@@ -825,11 +825,19 @@ class SetupSalesTarget(Base):
                                        self.qty05, self.qty06, self.qty07, self.qty08,
                                        self.qty09, self.qty10, self.qty11, self.qty12])))
 
+    @target_qty.setter
+    def target_qty(self, value: float) -> None:
+        pass
+
     @property
     def target_amt(self) -> float:
         return float(sum(filter(None, [self.amt01, self.amt02, self.amt03, self.amt04,
                                        self.amt05, self.amt06, self.amt07, self.amt08,
                                        self.amt09, self.amt10, self.amt11, self.amt12])))
+
+    @target_amt.setter
+    def target_amt(self, value: float) -> None:
+        pass
 
 
 class SetupCustomerSalesTarget(Base):
@@ -939,11 +947,19 @@ class SetupCustomerSalesTarget(Base):
                                        self.qty05, self.qty06, self.qty07, self.qty08,
                                        self.qty09, self.qty10, self.qty11, self.qty12])))
 
+    @target_qty.setter
+    def target_qty(self, value: float) -> None:
+        pass
+
     @property
     def target_amt(self) -> float:
         return float(sum(filter(None, [self.amt01, self.amt02, self.amt03, self.amt04,
                                        self.amt05, self.amt06, self.amt07, self.amt08,
                                        self.amt09, self.amt10, self.amt11, self.amt12])))
+
+    @target_amt.setter
+    def target_amt(self, value: float) -> None:
+        pass
 
 
 # ── SSM170: Opening Inventory / Stock On-Hand → AS/400 BIKIM1 ─────────────────
@@ -971,25 +987,45 @@ class SetupOpeningInventory(Base):
     # Synthetic / Compatibility properties
     @property
     def branch(self) -> str:
-        return "01"
+        return getattr(self, "_branch_val", "01")
+
+    @branch.setter
+    def branch(self, val: str) -> None:
+        self._branch_val = val
 
     @property
     def year(self) -> int:
-        return 2568
+        return getattr(self, "_year_val", 2568)
+
+    @year.setter
+    def year(self, val: int) -> None:
+        self._year_val = val
 
     @property
     def qty(self) -> float:
         return float(self.qty1 or 0)
 
+    @qty.setter
+    def qty(self, val: float) -> None:
+        self.qty1 = val
+
     @property
     def total_amt(self) -> float:
         return float(self.cost1 or 0)
+
+    @total_amt.setter
+    def total_amt(self, val: float) -> None:
+        self.cost1 = val
 
     @property
     def unit_cost(self) -> float:
         if self.qty1 and float(self.qty1) > 0:
             return float(self.cost1 or 0) / float(self.qty1)
         return float(self.cost1 or 0)
+
+    @unit_cost.setter
+    def unit_cost(self, val: float) -> None:
+        pass
 
     @property
     def item_name(self) -> str | None:
@@ -1063,43 +1099,84 @@ class SetupFrameNumber(Base):
     # Synthetic properties for backward compatibility
     @property
     def company(self) -> str:
-        return "99"
+        return getattr(self, "_company_val", "99")
+
+    @company.setter
+    def company(self, val: str) -> None:
+        self._company_val = val
 
     @property
     def branch(self) -> str:
-        return "01"
+        return getattr(self, "_branch_val", "01")
+
+    @branch.setter
+    def branch(self, val: str) -> None:
+        self._branch_val = val
 
     @property
     def reg_plate(self) -> str | None:
         return self.engine_no
 
+    @reg_plate.setter
+    def reg_plate(self, val: str | None) -> None:
+        if val is not None:
+            self.engine_no = val
+
     @property
     def item_no(self) -> str | None:
-        return None
+        return getattr(self, "_item_no_val", None)
+
+    @item_no.setter
+    def item_no(self, val: str | None) -> None:
+        self._item_no_val = val
 
     @property
     def color_code(self) -> str | None:
-        return None
+        return getattr(self, "_color_code_val", None)
+
+    @color_code.setter
+    def color_code(self, val: str | None) -> None:
+        self._color_code_val = val
 
     @property
     def color_name(self) -> str | None:
-        return None
+        return getattr(self, "_color_name_val", None)
+
+    @color_name.setter
+    def color_name(self, val: str | None) -> None:
+        self._color_name_val = val
 
     @property
     def year_model(self) -> str | None:
-        return None
+        return getattr(self, "_year_model_val", None)
+
+    @year_model.setter
+    def year_model(self, val: str | None) -> None:
+        self._year_model_val = val
 
     @property
     def receive_date(self) -> None:
         return None
 
+    @receive_date.setter
+    def receive_date(self, val) -> None:
+        pass
+
     @property
     def allocated(self) -> str:
         return "N"
 
+    @allocated.setter
+    def allocated(self, val: str) -> None:
+        pass
+
     @property
     def sold(self) -> str:
         return "N"
+
+    @sold.setter
+    def sold(self, val: str) -> None:
+        pass
 
 
 
@@ -1163,6 +1240,10 @@ class SetupArOutstanding(Base):
     def paid_amt(self) -> float:
         return float((self.orig_amt or 0) - (self.balance or 0))
 
+    @paid_amt.setter
+    def paid_amt(self, val: float) -> None:
+        pass
+
     @property
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
@@ -1212,9 +1293,17 @@ class SetupArOutstanding(Base):
                 return str(self.year_as400)
         return None
 
+    @period.setter
+    def period(self, val: str | None) -> None:
+        pass
+
     @property
     def amt_cy(self) -> float:
         return float(self.adj_amt or 0)
+
+    @amt_cy.setter
+    def amt_cy(self, val: float) -> None:
+        pass
 
 
 
@@ -1284,17 +1373,33 @@ class SetupArPayment(Base):
         """Composite ID representation for frontend routing."""
         return f"{self.year_as400}-{self.company}-{self.branch}-{self.pay_doc_type}-{self.pay_doc_no_n}-{self.seq}"
 
+    @id.setter
+    def id(self, val: str) -> None:
+        pass
+
     @property
     def created_date(self) -> None:
         return None
+
+    @created_date.setter
+    def created_date(self, val) -> None:
+        pass
 
     @property
     def modified_by(self) -> str:
         return "SYSTEM"
 
+    @modified_by.setter
+    def modified_by(self, val: str) -> None:
+        pass
+
     @property
     def modified_date(self) -> None:
         return None
+
+    @modified_date.setter
+    def modified_date(self, val) -> None:
+        pass
 
 
 # ── SSM210: AR Receipt Master → AS/400 BIKRT2 ────────────────────────────────────────────
@@ -1368,9 +1473,21 @@ class ArReceipt(Base):
     def id(self) -> str:
         return f"{self.company}-{self.year_as400}-{self.pay_doc_type}-{self.pay_doc_no_n}-{self.seq}"
 
+    @id.setter
+    def id(self, val: str) -> None:
+        pass
+
     @property
     def pay_date(self) -> datetime | None:
         return parse_as400_date(self.pay_date_n)
+
+    @pay_date.setter
+    def pay_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.pay_date_n = None
+        else:
+            yy = val.year % 100
+            self.pay_date_n = yy * 10000 + val.month * 100 + val.day
 
 
 # ── SSM250: Input Tax Outstanding → AS/400 BIKIT1 ────────────────────────────
@@ -1403,26 +1520,56 @@ class SetupInputTaxOutstanding(Base):
     def doc_no(self) -> str:
         return str(self.doc_no_n or "")
 
+    @doc_no.setter
+    def doc_no(self, val) -> None:
+        try:
+            self.doc_no_n = int(val)
+        except (ValueError, TypeError):
+            pass
+
     @property
     def vend_name(self) -> str:
-        return ""  # join with BIKCMX if needed
+        return getattr(self, "_vend_name", "")
+
+    @vend_name.setter
+    def vend_name(self, val: str) -> None:
+        self._vend_name = val
 
     @property
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
 
+    @doc_date.setter
+    def doc_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.doc_date_n = None
+        else:
+            yy = val.year % 100
+            self.doc_date_n = yy * 10000 + val.month * 100 + val.day
 
     @property
     def claimed(self) -> str:
-        return "N"
+        return getattr(self, "_claimed_val", "N")
+
+    @claimed.setter
+    def claimed(self, val: str) -> None:
+        self._claimed_val = val
 
     @property
     def claim_date(self):
-        return None
+        return getattr(self, "_claim_date_val", None)
+
+    @claim_date.setter
+    def claim_date(self, val) -> None:
+        self._claim_date_val = val
 
     @property
     def acc_code(self) -> str:
-        return ""
+        return getattr(self, "_acc_code_val", "")
+
+    @acc_code.setter
+    def acc_code(self, val: str) -> None:
+        self._acc_code_val = val
 
 
 # ── SSM230: AP Outstanding (BIKYM1) ────────────────────────────────────────
@@ -1496,9 +1643,25 @@ class SetupApOutstanding(Base):
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
 
+    @doc_date.setter
+    def doc_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.doc_date_n = None
+        else:
+            yy = val.year % 100
+            self.doc_date_n = yy * 10000 + val.month * 100 + val.day
+
     @property
     def due_date(self) -> datetime | None:
         return parse_as400_date(self.due_date_n)
+
+    @due_date.setter
+    def due_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.due_date_n = None
+        else:
+            yy = val.year % 100
+            self.due_date_n = yy * 10000 + val.month * 100 + val.day
 
 
 # ── SSM230: AP Payment Detail (BIKYM2) ────────────────────────────────────
@@ -1553,6 +1716,13 @@ class SetupApPaymentDetail(Base):
     def doc_no(self) -> str:
         return str(self.doc_no_n or "")
 
+    @doc_no.setter
+    def doc_no(self, val) -> None:
+        try:
+            self.doc_no_n = int(val)
+        except (ValueError, TypeError):
+            pass
+
 
 # ── SSM230: AP Payment Summary (BIKST2) ───────────────────────────────────
 class SetupApPaymentSummary(Base):
@@ -1602,9 +1772,24 @@ class SetupApPaymentSummary(Base):
     def doc_no(self) -> str:
         return str(self.doc_no_n or "")
 
+    @doc_no.setter
+    def doc_no(self, val) -> None:
+        try:
+            self.doc_no_n = int(val)
+        except (ValueError, TypeError):
+            pass
+
     @property
     def doc_date(self) -> datetime | None:
         return parse_as400_date(self.doc_date_n)
+
+    @doc_date.setter
+    def doc_date(self, val: datetime | None) -> None:
+        if val is None:
+            self.doc_date_n = None
+        else:
+            yy = val.year % 100
+            self.doc_date_n = yy * 10000 + val.month * 100 + val.day
 
 
 # ── SSM230: AP Ledger Balance (BIKYM3) ────────────────────────────────────

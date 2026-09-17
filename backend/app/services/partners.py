@@ -5,6 +5,7 @@ from app.schemas.partners import (
     SetupVendorCreate, SetupVendorUpdate,
     SetupCustomerCreate, SetupCustomerUpdate
 )
+from app.services.setup1 import safe_setattr
 
 # ─── Setup Vendor Services ────────────────────────────────────
 
@@ -60,7 +61,7 @@ def update_vendor(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -137,7 +138,7 @@ def update_customer(
     dump.pop("company", None)
     branch_val = dump.pop("branch", None)
     for key, value in dump.items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     if branch_val:
         obj.branch_code = branch_val
     obj.modified_by = user

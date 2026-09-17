@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.database import get_db
 from app.models.iszdta_products import IszdtaProduct
+from app.services.setup1 import safe_setattr
 
 router = APIRouter(prefix="/api/v1/ssm130", tags=["SSM130 — Product Master"])
 
@@ -573,7 +574,7 @@ def update_product(company: str, item_no: str, data: ProductUpdate, db: Session 
         )
         
     for k, v in data.model_dump(exclude_unset=True).items():
-        setattr(obj, k, v)
+        safe_setattr(obj, k, v)
         
     obj.modified_by = "SSM130"
     sync_to_bikpm1(db, obj)

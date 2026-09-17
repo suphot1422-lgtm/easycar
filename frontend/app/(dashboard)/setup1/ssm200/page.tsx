@@ -39,6 +39,7 @@ import {
   exportSSR200VoucherExcel,
   type SSR200VoucherData,
 } from "@/lib/report-exporter"
+import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -79,15 +80,31 @@ const fmtAmt = (n?: number | null) =>
 const fmtDateDMY = (d?: string | null) => {
   if (!d) return "—"
   try {
+    const p = parseAS400Date(d)
+    if (p) {
+      return `${String(p.day).padStart(2, "0")}/${String(p.month).padStart(2, "0")}/${p.yy}`
+    }
     const dt = new Date(d)
     if (isNaN(dt.getTime())) return d
     const day = String(dt.getDate()).padStart(2, "0")
     const month = String(dt.getMonth() + 1).padStart(2, "0")
-    const year = dt.getFullYear()
+    const year = String(dt.getFullYear()).slice(-2)
     return `${day}/${month}/${year}`
   } catch {
     return d
   }
+}
+
+function toIsoDate(val?: string | null): string | null {
+  if (!val) return null
+  const p = parseAS400Date(val)
+  if (p) {
+    return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`
+  }
+  if (val.includes("-")) {
+    return val.split("T")[0]
+  }
+  return null
 }
 
 function formatThaiBahtText(num: number): string {
@@ -488,14 +505,26 @@ export default function SSM200Page() {
       const url = editTarget
         ? `${API}/api/v1/setup1/ar-outstanding/${editTarget.company}/${editTarget.branch}/${editTarget.cust_no}/${editTarget.doc_no}`
         : `${API}/api/v1/setup1/ar-outstanding`
+      const payload = {
+        ...form,
+        doc_date: toIsoDate(form.doc_date),
+        due_date: toIsoDate(form.due_date),
+      }
       const res = await fetch(url, {
         method: editTarget ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       })
       if (!res.ok) {
-        const e = await res.json()
-        throw new Error(e.detail || "บันทึกล้มเหลว")
+        let errorMsg = "บันทึกล้มเหลว"
+        try {
+          const e = await res.json()
+          errorMsg = typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail)
+        } catch {
+          const text = await res.text().catch(() => "")
+          errorMsg = text || `เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (HTTP ${res.status})`
+        }
+        throw new Error(errorMsg)
       }
       setDialogOpen(false)
       fetchData()
@@ -1137,11 +1166,10 @@ export default function SSM200Page() {
 
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">วันที่เอกสาร (D/M/Y)</Label>
-                <Input
-                  className="h-7 text-xs font-mono"
-                  type="date"
-                  value={form.doc_date ? form.doc_date.split("T")[0] : ""}
-                  onChange={e => setF("doc_date", e.target.value || null)}
+                <AS400DatePicker
+                  inputClassName="h-7 text-xs font-mono"
+                  value={form.doc_date ? fmtDateDMY(form.doc_date) : ""}
+                  onChange={val => setF("doc_date", val || null)}
                 />
               </div>
 
@@ -1202,11 +1230,10 @@ export default function SSM200Page() {
 
               <div className="space-y-1">
                 <Label className="text-[10px] font-semibold text-muted-foreground">วันครบกำหนด (D/M/Y)</Label>
-                <Input
-                  className="h-7 text-xs font-mono"
-                  type="date"
-                  value={form.due_date ? form.due_date.split("T")[0] : ""}
-                  onChange={e => setF("due_date", e.target.value || null)}
+                <AS400DatePicker
+                  inputClassName="h-7 text-xs font-mono"
+                  value={form.due_date ? fmtDateDMY(form.due_date) : ""}
+                  onChange={val => setF("due_date", val || null)}
                 />
               </div>
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_
 from app.database import get_db
 from app.models.iszdta_vendors import IszdtaVendor
+from app.services.setup1 import safe_setattr
 from pydantic import BaseModel
 from typing import Optional
 
@@ -169,7 +170,7 @@ def update_vendor(vend_no: str, data: VendorUpdate, db: Session = Depends(get_db
     if not obj:
         raise HTTPException(status_code=404, detail="Vendor not found")
     for k, v in data.model_dump(exclude_unset=True).items():
-        setattr(obj, k, v)
+        safe_setattr(obj, k, v)
     db.commit()
     db.refresh(obj)
     return obj

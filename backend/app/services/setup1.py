@@ -30,6 +30,20 @@ from app.schemas.setup1 import (
 )
 
 
+def safe_setattr(obj: object, key: str, value: object) -> bool:
+    """Safely set attribute on model instance, ignoring read-only properties without setter."""
+    cls_attr = getattr(obj.__class__, key, None)
+    if isinstance(cls_attr, property) and cls_attr.fset is None:
+        return False
+    if hasattr(obj, key):
+        try:
+            setattr(obj, key, value)
+            return True
+        except (AttributeError, TypeError):
+            return False
+    return False
+
+
 # ── SSM160: Sales Targets ─────────────────────────────────────────────────────
 
 def get_all_sales_targets(
@@ -99,7 +113,7 @@ def update_sales_target(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -434,7 +448,7 @@ def update_customer_sales_target(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -841,12 +855,15 @@ def update_ar_outstanding(
         return None
     d = data.model_dump(exclude_unset=True)
     for key, value in d.items():
-        if hasattr(obj, key):
-            setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     if "doc_date" in d and d["doc_date"]:
-        obj.doc_date_n = int(d["doc_date"].strftime("%d%m%y"))
+        val = d["doc_date"]
+        yy = val.year % 100
+        obj.doc_date_n = yy * 10000 + val.month * 100 + val.day
     if "due_date" in d and d["due_date"]:
-        obj.due_date_n = int(d["due_date"].strftime("%d%m%y"))
+        val = d["due_date"]
+        yy = val.year % 100
+        obj.due_date_n = yy * 10000 + val.month * 100 + val.day
     db.commit()
     db.refresh(obj)
     return obj
@@ -1069,7 +1086,7 @@ def create_ar_payment(
         existing_am2.adj_amt    = float(amount)
         existing_am2.pay_date_n = pay_date_n
         for k, v in inv_fields.items():
-            setattr(existing_am2, k, v)
+            safe_setattr(existing_am2, k, v)
         ar_payment = existing_am2
     else:
         # 51 branch — WRITE (new)
@@ -1151,7 +1168,7 @@ def create_ar_payment(
         existing_rt2.pay_amt    = float(amount)
         existing_rt2.pay_date_n = pay_date_n
         for k, v in rt2_fields.items():
-            setattr(existing_rt2, k, v)
+            safe_setattr(existing_rt2, k, v)
     else:
         # 51 branch — WRITE (new)
         receipt = ArReceipt(
@@ -1260,8 +1277,17 @@ def update_ap_outstanding(
     obj = get_ap_outstanding(db, company, branch, vend_no, doc_no)
     if not obj:
         return None
-    for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+    d = data.model_dump(exclude_unset=True)
+    for key, value in d.items():
+        safe_setattr(obj, key, value)
+    if "doc_date" in d and d["doc_date"]:
+        val = d["doc_date"]
+        yy = val.year % 100
+        obj.doc_date_n = yy * 10000 + val.month * 100 + val.day
+    if "due_date" in d and d["due_date"]:
+        val = d["due_date"]
+        yy = val.year % 100
+        obj.due_date_n = yy * 10000 + val.month * 100 + val.day
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -1432,7 +1458,7 @@ def create_ap_payment(
         existing_ym2.note         = data.note
         existing_ym2.cqd_date_n   = cheque_date_n
         for k, v in inv_fields.items():
-            setattr(existing_ym2, k, v)
+            safe_setattr(existing_ym2, k, v)
         ap_payment = existing_ym2
     else:
         # Write (new)
@@ -1488,7 +1514,7 @@ def create_ap_payment(
 
     if existing_st2:
         for k, v in st2_fields.items():
-            setattr(existing_st2, k, v)
+            safe_setattr(existing_st2, k, v)
     else:
         st2_header = SetupApPaymentHeader(
             company      = data.company,
@@ -1549,7 +1575,7 @@ def update_ap_payment(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -1621,7 +1647,7 @@ def update_input_tax_outstanding(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -1777,7 +1803,7 @@ def create_ap_payment(
     )
     if existing_ym2:
         for k, v in ym2_data.items():
-            setattr(existing_ym2, k, v)
+            safe_setattr(existing_ym2, k, v)
     else:
         db.add(SetupApPaymentDetail(**ym2_data))
 
@@ -1797,7 +1823,7 @@ def create_ap_payment(
     )
     if existing_st2:
         for k, v in st2_data.items():
-            setattr(existing_st2, k, v)
+            safe_setattr(existing_st2, k, v)
     else:
         db.add(SetupApPaymentSummary(**st2_data))
 

@@ -34,6 +34,20 @@ def as400_sort_key(code: str | None):
     return tuple(key)
 
 
+def safe_setattr(obj: object, key: str, value: object) -> bool:
+    """Safely set attribute on model instance, ignoring read-only properties without setter."""
+    cls_attr = getattr(obj.__class__, key, None)
+    if isinstance(cls_attr, property) and cls_attr.fset is None:
+        return False
+    if hasattr(obj, key):
+        try:
+            setattr(obj, key, value)
+            return True
+        except (AttributeError, TypeError):
+            return False
+    return False
+
+
 # ─────────────────── Main Code Category CRUD ───────────────────
 
 def get_all_main_codes(
@@ -124,7 +138,7 @@ def update_main_code(db: Session, main_code: str, data: MainCodeCategoryUpdate) 
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     db.commit()
     db.refresh(obj)
     return obj
@@ -221,7 +235,7 @@ def update_sub_code(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -343,7 +357,7 @@ def update_doc_number(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     db.commit()
     db.refresh(obj)
     return obj
@@ -436,7 +450,7 @@ def update_red_plate(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
@@ -526,7 +540,7 @@ def update_company_tax(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)

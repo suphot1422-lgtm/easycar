@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, func, or_
 from app.models import SetupProduct
 from app.schemas.products import SetupProductCreate, SetupProductUpdate
+from app.services.setup1 import safe_setattr
 
 def get_all_products(
     db: Session,
@@ -57,7 +58,7 @@ def update_product(
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(obj, key, value)
+        safe_setattr(obj, key, value)
     obj.modified_by = user
     db.commit()
     db.refresh(obj)
