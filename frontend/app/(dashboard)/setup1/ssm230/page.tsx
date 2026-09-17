@@ -471,18 +471,22 @@ export default function SSM230Page() {
     }
   }
 
-  const handleF4 = () => {
-    // F4 ยกเลิกขั้นตอนตัดยอดและกลับสู่โหมดแก้ไขข้อมูลเอกสาร โดยคงตัวเลขและข้อมูลที่เคยกรอกไว้ทั้งหมด ไม่เคลียร์ออก
-    setFormStep("input")
-    setAdjAmt("")
-    setReferRecNo("")
-    setSelectedRow(null)
-    setSaveError("")
-    setSuccessMsg("")
-    setTimeout(() => {
-      docNoRef.current?.focus()
-      docNoRef.current?.select()
-    }, 50)
+  const handleF12Back = () => {
+    // F12 ย้อนกลับ 1 ขั้น โดยไม่ต้องเคลียร์ตัวเลขที่เคยกรอกออก
+    if (formStep === "adjust") {
+      setFormStep("input")
+      setAdjAmt("")
+      setReferRecNo("")
+      setSelectedRow(null)
+      setSaveError("")
+      setSuccessMsg("")
+      setTimeout(() => {
+        docNoRef.current?.focus()
+        docNoRef.current?.select()
+      }, 50)
+    } else {
+      setScreenStep("filter")
+    }
   }
 
   const resetForm = () => {
@@ -535,8 +539,8 @@ export default function SSM230Page() {
         if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
       } else if (screenStep === "main") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
-        if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
-        if (e.key === "F4") { e.preventDefault(); handleF4() }
+        if (e.key === "F12") { e.preventDefault(); handleF12Back() }
+        if (e.key === "F4") { e.preventDefault(); resetForm() }
         if (e.key === "F1" && formStep === "adjust") { e.preventDefault(); handleSave() }
       }
     }
@@ -1214,7 +1218,7 @@ export default function SSM230Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs px-3"
-              onClick={handleF4}
+              onClick={resetForm}
             >
               F4 — ยกเลิกเลขที่เอกสาร
             </Button>
@@ -1223,9 +1227,9 @@ export default function SSM230Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs px-3"
-              onClick={() => setScreenStep("filter")}
+              onClick={handleF12Back}
             >
-              F12 — กลับหน้ารหัสบริษัท
+              {formStep === "adjust" ? "F12 — ย้อนกลับ 1 ขั้น" : "F12 — กลับหน้ารหัสบริษัท"}
             </Button>
           </div>
 
