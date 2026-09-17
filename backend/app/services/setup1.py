@@ -1632,7 +1632,24 @@ def get_all_input_tax_outstanding(
 def get_input_tax_outstanding(
     db: Session, company: str, branch: str, vend_no: str, doc_no: str
 ) -> SetupInputTaxOutstanding | None:
-    return db.get(SetupInputTaxOutstanding, (company, branch, vend_no, doc_no))
+    stmt = select(SetupInputTaxOutstanding).where(
+        SetupInputTaxOutstanding.company == company,
+        SetupInputTaxOutstanding.branch == branch,
+    )
+    if vend_no and vend_no.strip():
+        stmt = stmt.where(SetupInputTaxOutstanding.vend_no == vend_no.strip())
+    clean_doc = doc_no.strip()
+    try:
+        dno_int = int(clean_doc)
+        stmt = stmt.where(
+            or_(
+                SetupInputTaxOutstanding.doc_no_n == dno_int,
+                SetupInputTaxOutstanding.tax_inv_no == clean_doc,
+            )
+        )
+    except ValueError:
+        stmt = stmt.where(SetupInputTaxOutstanding.tax_inv_no == clean_doc)
+    return db.scalar(stmt)
 
 
 def create_input_tax_outstanding(
@@ -1649,7 +1666,7 @@ def update_input_tax_outstanding(
     db: Session, company: str, branch: str, vend_no: str, doc_no: str,
     data: SetupInputTaxOutstandingUpdate, user: str = "SYSTEM"
 ) -> SetupInputTaxOutstanding | None:
-    obj = db.get(SetupInputTaxOutstanding, (company, branch, vend_no, doc_no))
+    obj = get_input_tax_outstanding(db, company, branch, vend_no, doc_no)
     if not obj:
         return None
     for key, value in data.model_dump(exclude_unset=True).items():
@@ -1663,7 +1680,7 @@ def update_input_tax_outstanding(
 def delete_input_tax_outstanding(
     db: Session, company: str, branch: str, vend_no: str, doc_no: str
 ) -> bool:
-    obj = db.get(SetupInputTaxOutstanding, (company, branch, vend_no, doc_no))
+    obj = get_input_tax_outstanding(db, company, branch, vend_no, doc_no)
     if not obj:
         return False
     db.delete(obj)
