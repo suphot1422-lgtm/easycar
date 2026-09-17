@@ -1089,7 +1089,7 @@ def create_ar_payment(
             adj_amt      = float(amount),
             pay_date_n   = pay_date_n,
             cust_no      = inv_fields.get("cust_no") or data.cust_no,
-            **{k: v for k, v in inv_fields.items() if k != "cust_no"},
+            **{k: v for k, v in inv_fields.items() if k not in ("cust_no", "inv_doc_type", "inv_doc_no", "inv_seq")},
         )
         db.add(ar_payment)
 
