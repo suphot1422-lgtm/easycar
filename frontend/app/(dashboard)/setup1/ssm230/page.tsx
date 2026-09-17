@@ -471,6 +471,20 @@ export default function SSM230Page() {
     }
   }
 
+  const handleF4 = () => {
+    // F4 ยกเลิกขั้นตอนตัดยอดและกลับสู่โหมดแก้ไขข้อมูลเอกสาร โดยคงตัวเลขและข้อมูลที่เคยกรอกไว้ทั้งหมด ไม่เคลียร์ออก
+    setFormStep("input")
+    setAdjAmt("")
+    setReferRecNo("")
+    setSelectedRow(null)
+    setSaveError("")
+    setSuccessMsg("")
+    setTimeout(() => {
+      docNoRef.current?.focus()
+      docNoRef.current?.select()
+    }, 50)
+  }
+
   const resetForm = () => {
     setDocNo("")
     setDateStr(getTodayAS400Date())
@@ -522,7 +536,7 @@ export default function SSM230Page() {
       } else if (screenStep === "main") {
         if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("filter") }
-        if (e.key === "F4") { e.preventDefault(); resetForm() }
+        if (e.key === "F4") { e.preventDefault(); handleF4() }
         if (e.key === "F1" && formStep === "adjust") { e.preventDefault(); handleSave() }
       }
     }
@@ -854,9 +868,7 @@ export default function SSM230Page() {
           <div className="space-y-1">
             {/* 1. เลขที่เอกสาร */}
             <div className="grid grid-cols-[130px_160px_1fr] items-center gap-2">
-              <span className="text-right font-semibold">
-                {formStep === "input" ? "กรอก " : ""}เลขที่เอกสาร :
-              </span>
+              <span className="text-right font-semibold">เลขที่เอกสาร :</span>
               <Input
                 ref={docNoRef}
                 className={cn(
@@ -867,6 +879,7 @@ export default function SSM230Page() {
                 )}
                 value={docNo}
                 onChange={e => setDocNo(e.target.value)}
+                onFocus={(e) => e.target.select()}
                 onKeyDown={e => {
                   if (e.key === "Enter" && formStep === "input") {
                     if (docAmt.trim()) validateAndProceed()
@@ -877,7 +890,7 @@ export default function SSM230Page() {
                 maxLength={6}
               />
               <span className="text-[10px] text-muted-foreground">
-                {formStep === "input" && "(6 หลัก)"}
+                (6 หลัก)
               </span>
             </div>
 
@@ -904,7 +917,7 @@ export default function SSM230Page() {
                 maxLength={8}
               />
               <span className="text-[10px] text-muted-foreground font-mono">
-                {formStep === "input" && "(วว/ดด/ปป)"}
+                (วว/ดด/ปป)
               </span>
             </div>
 
@@ -936,7 +949,7 @@ export default function SSM230Page() {
                 disabled={formStep !== "input"}
               />
               <span className="text-[10px] text-muted-foreground">
-                {formStep === "input" && "(กด Enter ได้ทันที)"}
+                (กด Enter ได้ทันที)
               </span>
             </div>
 
@@ -1201,7 +1214,7 @@ export default function SSM230Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs px-3"
-              onClick={resetForm}
+              onClick={handleF4}
             >
               F4 — ยกเลิกเลขที่เอกสาร
             </Button>
