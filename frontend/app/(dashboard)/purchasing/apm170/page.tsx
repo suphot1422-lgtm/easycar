@@ -4,21 +4,16 @@ import React, { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search,
-  Filter,
   RefreshCw,
   Printer,
   Download,
-  Eye,
   ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
   Building2,
-  FileSpreadsheet,
   AlertCircle,
   X,
-  Check,
-  Tag,
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
@@ -26,9 +21,6 @@ import {
   DollarSign,
   UserCheck,
   CheckSquare,
-  Square,
-  BadgeAlert,
-  HelpCircle,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -334,7 +326,7 @@ export default function APM170Page() {
   // Switch to Screen 2 (Confirm Approval)
   const handleProceedToConfirm = () => {
     if (selectedKeys.size === 0) {
-      setErrorMsg("กรุณาเลือกใบกำกับภาษีที่ต้องการอนุมัติอย่างน้อย 1 รายการ (กดที่ช่องเลือก หรือ กดเลือกทั้งหมด)")
+      setErrorMsg("กรุณาเลือกใบกำกับภาษีที่ต้องการอนุมัติอย่างน้อย 1 รายการ")
       return
     }
     setErrorMsg(null)
@@ -504,60 +496,59 @@ export default function APM170Page() {
   }, [currentScreen, selectedKeys, selectedItemsList, approvalDate, approverUser])
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col pb-24">
-      {/* ── Header ── */}
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30 px-4 py-3 shadow-md">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-300 border border-emerald-700/50">
-                  APM170
-                </span>
-                <h1 className="text-base font-bold text-slate-100">
-                  ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย
-                </h1>
-                <span className="text-xs text-slate-400 hidden sm:inline">
-                  (Online Approved Invoice Amount As Request)
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                เลือกและอนุมัติปล่อยใบกำกับภาษีซื้อเพื่อเตรียมทำจ่ายตามอำนาจวงเงิน
-              </p>
-            </div>
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-24">
+      {/* ── Breadcrumb & Header Title ── */}
+      <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-sm">
+        <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-slate-500 text-sm">ระบบจัดซื้อและรับสินค้า</span>
+            <span className="text-slate-400">/</span>
+            <span className="font-bold text-slate-800 dark:text-slate-200 text-base flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              APM170
+            </span>
+            <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
+              ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย
+            </span>
+            <span className="text-xs text-slate-400 hidden lg:inline">
+              (Online Approved Invoice Amount As Request)
+            </span>
+            <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 font-mono">
+              iszdta.BIKYM1
+            </Badge>
+            <Badge className="bg-blue-600 text-white text-xs">
+              DSPF
+            </Badge>
           </div>
 
           {/* Quick Stats Badges */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-950/40 border border-amber-800/40 text-amber-300 text-xs">
-              <Clock className="h-3.5 w-3.5" />
-              <span>รอปล่อยจ่าย:</span>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs shadow-sm">
+              <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+              <span className="font-medium">รอปล่อยจ่าย:</span>
               <strong className="font-bold">{summary.pending_count}</strong>
-              <span className="text-amber-400/70">({formatCurrency(summary.pending_amount)} บ.)</span>
+              <span className="text-amber-700 dark:text-amber-400/80">({formatCurrency(summary.pending_amount)} บ.)</span>
             </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>ปล่อยจ่ายแล้ว:</span>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300 text-xs shadow-sm">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="font-medium">ปล่อยจ่ายแล้ว:</span>
               <strong className="font-bold">{summary.approved_count}</strong>
-              <span className="text-emerald-400/70">({formatCurrency(summary.approved_amount)} บ.)</span>
+              <span className="text-emerald-700 dark:text-emerald-400/80">({formatCurrency(summary.approved_amount)} บ.)</span>
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ── Main Content Area ── */}
-      <main className="max-w-7xl mx-auto w-full px-4 pt-4 flex-1 flex flex-col">
+      <main className="max-w-[1600px] mx-auto w-full px-4 pt-4 flex-1 flex flex-col">
         {/* Error Alert */}
         {errorMsg && (
-          <div className="mb-3 p-3 rounded-lg bg-rose-950/70 border border-rose-800 text-rose-200 text-xs flex items-center justify-between animate-in fade-in">
+          <div className="mb-3 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex items-center justify-between shadow-sm animate-in fade-in">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>{errorMsg}</span>
             </div>
-            <button onClick={() => setErrorMsg(null)} className="text-rose-400 hover:text-rose-100">
+            <button onClick={() => setErrorMsg(null)} className="text-rose-500 hover:text-rose-800">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -565,12 +556,12 @@ export default function APM170Page() {
 
         {/* Success Alert */}
         {successMsg && (
-          <div className="mb-3 p-3 rounded-lg bg-emerald-950/70 border border-emerald-800 text-emerald-200 text-xs flex items-center justify-between animate-in fade-in">
+          <div className="mb-3 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between shadow-sm animate-in fade-in">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{successMsg}</span>
             </div>
-            <button onClick={() => setSuccessMsg(null)} className="text-emerald-400 hover:text-emerald-100">
+            <button onClick={() => setSuccessMsg(null)} className="text-emerald-500 hover:text-emerald-800">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -582,17 +573,17 @@ export default function APM170Page() {
         {currentScreen === "list" && (
           <div className="flex flex-col flex-1 gap-3">
             {/* Filter Bar */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 shadow-md">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 items-end">
                 {/* Company */}
                 <div>
-                  <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 block">
                     บริษัท
                   </label>
                   <select
                     value={companyCode}
                     onChange={(e) => setCompanyCode(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   >
                     <option value="99">99 — อีซูซุระยอง</option>
                     <option value="77">77 — ระยองอีซูซุเซลส์</option>
@@ -603,13 +594,13 @@ export default function APM170Page() {
 
                 {/* Branch */}
                 <div>
-                  <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 block">
                     สาขา
                   </label>
                   <select
                     value={branchCode}
                     onChange={(e) => setBranchCode(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   >
                     <option value="ALL">ทั้งหมดทุกสาขา</option>
                     <option value="00">00 — สำนักงานใหญ่</option>
@@ -619,13 +610,13 @@ export default function APM170Page() {
 
                 {/* Department */}
                 <div>
-                  <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 block">
                     แผนก
                   </label>
                   <select
                     value={deptCode}
                     onChange={(e) => setDeptCode(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   >
                     <option value="ALL">ทั้งหมดทุกแผนก</option>
                     <option value="01">01 — รถยนต์</option>
@@ -638,13 +629,13 @@ export default function APM170Page() {
 
                 {/* Status Toggle */}
                 <div>
-                  <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 block">
                     สถานะการปล่อยจ่าย
                   </label>
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
                   >
                     <option value="PENDING">รอปล่อยจ่าย (Pending)</option>
                     <option value="APPROVED">ปล่อยจ่ายแล้ว (Approved)</option>
@@ -654,7 +645,7 @@ export default function APM170Page() {
 
                 {/* Search Bar */}
                 <div className="lg:col-span-2">
-                  <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 block">
                     ค้นหาทันที
                   </label>
                   <div className="relative">
@@ -662,12 +653,13 @@ export default function APM170Page() {
                     <Input
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-8 bg-slate-950 border-slate-700 text-xs h-8 text-slate-200"
+                      placeholder="ค้นหาเลขที่ใบกำกับ, รหัส/ชื่อผู้ขาย, รหัสค่าใช้จ่าย..."
+                      className="pl-8 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs h-8 text-slate-800 dark:text-slate-200"
                     />
                     {searchTerm && (
                       <button
                         onClick={() => setSearchTerm("")}
-                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-200"
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -677,15 +669,15 @@ export default function APM170Page() {
               </div>
 
               {/* Action Toolbar above table */}
-              <div className="mt-2.5 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={selectAllOnPage}
-                    className="h-7 text-xs border-slate-700 hover:bg-slate-800 text-slate-200 gap-1"
+                    className="h-7 text-xs border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 gap-1"
                   >
-                    <CheckSquare className="h-3.5 w-3.5 text-emerald-400" />
+                    <CheckSquare className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     เลือกทั้งหมดในหน้านี้ (F2)
                   </Button>
                   {selectedKeys.size > 0 && (
@@ -693,14 +685,14 @@ export default function APM170Page() {
                       variant="ghost"
                       size="sm"
                       onClick={clearSelection}
-                      className="h-7 text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                      className="h-7 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       ล้างการเลือก ({selectedKeys.size})
                     </Button>
                   )}
                   {selectedKeys.size > 0 && (
-                    <span className="text-emerald-400 font-semibold flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/60">
-                      <DollarSign className="h-3.5 w-3.5" />
+                    <span className="text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60">
+                      <DollarSign className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       เลือก {selectedKeys.size} รายการ (รวม {formatCurrency(selectedTotalAmount)} บาท)
                     </span>
                   )}
@@ -720,38 +712,38 @@ export default function APM170Page() {
             </div>
 
             {/* Table Container (Rule 12: max-h-[calc(100vh-390px)] min-h-[260px], inner scroll, sticky header) */}
-            <div className="relative rounded-lg border border-slate-800 bg-slate-900/60 shadow-xl max-h-[calc(100vh-390px)] min-h-[260px] overflow-y-auto">
+            <div className="relative rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm max-h-[calc(100vh-390px)] min-h-[260px] overflow-y-auto">
               <Table>
-                <TableHeader className="sticky top-0 z-10 bg-slate-950/95 backdrop-blur border-b border-slate-700 shadow-sm">
-                  <TableRow className="border-slate-800 hover:bg-transparent">
-                    <TableHead className="w-12 text-center text-slate-300 font-semibold text-xs py-2">
+                <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 shadow-sm">
+                  <TableRow className="border-slate-200 dark:border-slate-800 hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       เลือก
                     </TableHead>
-                    <TableHead className="w-14 text-center text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-14 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       สาขา
                     </TableHead>
-                    <TableHead className="w-16 text-center text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-16 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       แผนก
                     </TableHead>
-                    <TableHead className="w-24 text-center text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-24 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       วันที่ใบกำกับ
                     </TableHead>
-                    <TableHead className="w-36 text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-36 text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       เลขที่ใบกำกับภาษี
                     </TableHead>
-                    <TableHead className="text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       ผู้จำหน่าย
                     </TableHead>
-                    <TableHead className="text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       รายการค่าใช้จ่าย
                     </TableHead>
-                    <TableHead className="w-28 text-right text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-28 text-right text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       ยอดเงินใบกำกับ
                     </TableHead>
-                    <TableHead className="w-24 text-center text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-24 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       สถานะ
                     </TableHead>
-                    <TableHead className="w-20 text-center text-slate-300 font-semibold text-xs py-2">
+                    <TableHead className="w-20 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs py-2.5">
                       คำสั่ง
                     </TableHead>
                   </TableRow>
@@ -760,15 +752,15 @@ export default function APM170Page() {
                 <TableBody>
                   {isLoading ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center py-12 text-slate-400">
-                        <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-emerald-400" />
+                      <TableCell colSpan={10} className="text-center py-12 text-slate-500">
+                        <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-emerald-600" />
                         กำลังโหลดข้อมูลใบกำกับภาษี...
                       </TableCell>
                     </TableRow>
                   ) : paginatedItems.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center py-12 text-slate-400">
-                        <FileText className="h-8 w-8 mx-auto mb-2 text-slate-600" />
+                      <TableCell colSpan={10} className="text-center py-12 text-slate-500">
+                        <FileText className="h-8 w-8 mx-auto mb-2 text-slate-400" />
                         ไม่พบรายการใบกำกับภาษีตามเงื่อนไขที่ระบุ
                       </TableCell>
                     </TableRow>
@@ -781,18 +773,18 @@ export default function APM170Page() {
                           onClick={() => {
                             if (!it.is_approved) toggleSelect(it)
                           }}
-                          className={`cursor-pointer transition-colors border-slate-800/60 text-xs ${
+                          className={`cursor-pointer transition-colors border-slate-100 dark:border-slate-800/60 text-xs ${
                             isSelected
-                              ? "bg-emerald-950/40 hover:bg-emerald-950/60"
+                              ? "bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60"
                               : it.is_approved
-                              ? "bg-slate-900/30 hover:bg-slate-900/50 opacity-80"
-                              : "hover:bg-slate-800/50"
+                              ? "bg-slate-50/50 hover:bg-slate-100/50 dark:bg-slate-900/30 dark:hover:bg-slate-900/50 opacity-80"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                           }`}
                         >
                           {/* Checkbox Column */}
                           <TableCell className="text-center py-2">
                             {it.is_approved ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-500 mx-auto" />
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
                             ) : (
                               <input
                                 type="checkbox"
@@ -801,34 +793,34 @@ export default function APM170Page() {
                                   e.stopPropagation()
                                   toggleSelect(it)
                                 }}
-                                className="rounded border-slate-700 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                                className="rounded border-slate-300 dark:border-slate-700 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
                               />
                             )}
                           </TableCell>
 
                           {/* Branch */}
-                          <TableCell className="text-center font-mono text-slate-300 py-2">
+                          <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-2">
                             {it.branch_code}
                           </TableCell>
 
                           {/* Dept */}
-                          <TableCell className="text-center font-mono text-slate-300 py-2">
+                          <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-2">
                             <span title={it.dept_name}>{it.dept_code}</span>
                           </TableCell>
 
                           {/* Invoice Date (DD/MM/YY) */}
-                          <TableCell className="text-center font-mono text-slate-300 py-2">
+                          <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-2">
                             {it.invoice_date_formatted || "-"}
                           </TableCell>
 
                           {/* Invoice No */}
-                          <TableCell className="font-semibold text-slate-100 py-2">
+                          <TableCell className="font-semibold text-slate-900 dark:text-slate-100 py-2 font-mono">
                             {it.invoice_no}
                           </TableCell>
 
                           {/* Vendor Name */}
                           <TableCell className="py-2">
-                            <div className="font-medium text-slate-200 truncate max-w-[200px]" title={it.vendor_name}>
+                            <div className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[200px]" title={it.vendor_name}>
                               {it.vendor_name}
                             </div>
                             <div className="text-[10px] text-slate-400 font-mono">
@@ -838,24 +830,24 @@ export default function APM170Page() {
 
                           {/* Expense Name */}
                           <TableCell className="py-2">
-                            <div className="truncate max-w-[180px] text-slate-300" title={it.expense_name || it.expense_code}>
+                            <div className="truncate max-w-[180px] text-slate-700 dark:text-slate-300" title={it.expense_name || it.expense_code}>
                               {it.expense_name || it.expense_code || "-"}
                             </div>
                           </TableCell>
 
                           {/* Invoice Amount */}
-                          <TableCell className="text-right font-mono font-bold text-slate-100 py-2">
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-2">
                             {formatCurrency(it.invoice_amount)}
                           </TableCell>
 
                           {/* Status Badge */}
                           <TableCell className="text-center py-2">
                             {it.is_approved ? (
-                              <Badge className="bg-emerald-950/80 text-emerald-300 border border-emerald-800 text-[10px] px-1.5 py-0">
+                              <Badge className="bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[10px] px-1.5 py-0">
                                 ปล่อยจ่ายแล้ว
                               </Badge>
                             ) : (
-                              <Badge className="bg-amber-950/80 text-amber-300 border border-amber-800 text-[10px] px-1.5 py-0">
+                              <Badge className="bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[10px] px-1.5 py-0">
                                 รอปล่อยจ่าย
                               </Badge>
                             )}
@@ -871,7 +863,7 @@ export default function APM170Page() {
                                   e.stopPropagation()
                                   handleUnapproveItem(it)
                                 }}
-                                className="h-6 text-[10px] text-rose-400 hover:text-rose-200 hover:bg-rose-950/40 px-2"
+                                className="h-6 text-[10px] text-rose-600 dark:text-rose-400 hover:text-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2"
                               >
                                 ยกเลิก
                               </Button>
@@ -885,8 +877,8 @@ export default function APM170Page() {
                                 }}
                                 className={`h-6 text-[10px] px-2 ${
                                   isSelected
-                                    ? "text-rose-400 hover:text-rose-200 hover:bg-rose-950/40"
-                                    : "text-emerald-400 hover:text-emerald-200 hover:bg-emerald-950/40"
+                                    ? "text-rose-600 dark:text-rose-400 hover:text-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                    : "text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                                 }`}
                               >
                                 {isSelected ? "ไม่เลือก" : "เลือก"}
@@ -902,20 +894,20 @@ export default function APM170Page() {
             </div>
 
             {/* Pagination Controls (Rule 12: Clearly above bottom footer bar) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-xs text-slate-400 bg-slate-900/40 rounded-lg border border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 แสดงแถวที่{" "}
-                <strong className="text-slate-200">
+                <strong className="text-slate-800 dark:text-slate-200 font-bold">
                   {filteredItems.length === 0 ? 0 : (page - 1) * pageSize + 1}
                 </strong>{" "}
                 ถึง{" "}
-                <strong className="text-slate-200">
+                <strong className="text-slate-800 dark:text-slate-200 font-bold">
                   {Math.min(page * pageSize, filteredItems.length)}
                 </strong>{" "}
                 จากทั้งหมด{" "}
-                <strong className="text-slate-200">{filteredItems.length}</strong> รายการ
+                <strong className="text-slate-800 dark:text-slate-200 font-bold">{filteredItems.length}</strong> รายการ
                 {selectedKeys.size > 0 && (
-                  <span className="ml-2 text-emerald-400 font-semibold">
+                  <span className="ml-2 text-emerald-700 dark:text-emerald-400 font-bold">
                     (เลือกแล้ว {selectedKeys.size} รายการ)
                   </span>
                 )}
@@ -927,12 +919,12 @@ export default function APM170Page() {
                   size="sm"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="h-7 px-2 border-slate-700 text-slate-300 disabled:opacity-30"
+                  className="h-7 px-2.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-30"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 mr-1" />
                   ก่อนหน้า
                 </Button>
-                <span className="px-2 text-slate-300 font-mono">
+                <span className="px-2 text-slate-700 dark:text-slate-300 font-mono font-medium">
                   {page} / {totalPages}
                 </span>
                 <Button
@@ -940,7 +932,7 @@ export default function APM170Page() {
                   size="sm"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-7 px-2 border-slate-700 text-slate-300 disabled:opacity-30"
+                  className="h-7 px-2.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-30"
                 >
                   ถัดไป
                   <ChevronRight className="h-3.5 w-3.5 ml-1" />
@@ -961,136 +953,138 @@ export default function APM170Page() {
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentScreen("list")}
-                className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5 text-xs"
+                className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 text-xs shadow-sm"
               >
                 <ArrowLeft className="h-4 w-4" />
                 ย้อนกลับไปเลือกใหม่ (F12)
               </Button>
 
               <div className="text-right">
-                <span className="text-xs text-slate-400">หน้าจอยืนยันตาม AS/400 APM170 CTL04</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  หน้าจอยืนยันตาม AS/400 APM170 CTL04
+                </span>
               </div>
             </div>
 
             {/* Approval Parameters Card */}
-            <div className="bg-slate-900 border border-slate-800 rounded-lg p-4 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Approval Date (RDV#) */}
               <div>
-                <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-emerald-600" />
                   วันที่อนุมัติปล่อยจ่าย (DD/MM/YY)
                 </label>
                 <AS400DatePicker
                   value={approvalDate}
                   onChange={(val) => setApprovalDate(val)}
-                  className="w-full bg-slate-950 border-slate-700 text-slate-100 text-sm font-bold"
+                  className="w-full bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold"
                 />
               </div>
 
               {/* Approver User */}
               <div>
-                <label className="text-xs font-semibold text-slate-300 mb-1.5 block flex items-center gap-1.5">
-                  <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block flex items-center gap-1.5">
+                  <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
                   รหัสผู้อนุมัติ (User ID)
                 </label>
                 <Input
                   value={approverUser}
                   onChange={(e) => setApproverUser(e.target.value.toUpperCase())}
                   maxLength={10}
-                  className="bg-slate-950 border-slate-700 text-slate-100 text-sm font-bold uppercase"
+                  className="bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold uppercase"
                 />
               </div>
 
               {/* Grand Total Highlight */}
-              <div className="bg-emerald-950/30 border border-emerald-700/40 rounded-lg p-3 flex flex-col justify-between">
-                <div className="text-xs text-emerald-300 font-semibold flex items-center justify-between">
+              <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/40 rounded-lg p-3 flex flex-col justify-between shadow-sm">
+                <div className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-between">
                   <span>ยอดเงินรวมที่ต้องการปล่อยจ่าย:</span>
-                  <span className="font-mono font-bold text-sm text-emerald-400">
+                  <span className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400">
                     {selectedItemsList.length} รายการ
                   </span>
                 </div>
-                <div className="text-xl font-bold font-mono text-emerald-300 text-right mt-1">
+                <div className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-300 text-right mt-1">
                   {formatCurrency(selectedTotalAmount)} บาท
                 </div>
-                <div className="text-[11px] text-emerald-400/80 text-right italic truncate">
+                <div className="text-[11px] text-emerald-800/80 dark:text-emerald-400/80 text-right italic truncate">
                   ({thaiBahtText(selectedTotalAmount)})
                 </div>
               </div>
             </div>
 
             {/* Selected Invoices Table */}
-            <div className="rounded-lg border border-slate-800 bg-slate-900/60 shadow-xl overflow-hidden">
-              <div className="p-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-200">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   รายการใบกำกับภาษีที่เลือกเพื่อปล่อยจ่าย ({selectedItemsList.length} รายการ)
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  กดปุ่ม "อนุมัติปล่อยใบกำกับภาษี (F1)" เพื่อบันทึกเข้าสู่ระบบจริง
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  กดปุ่ม "ยืนยันอนุมัติปล่อยใบกำกับภาษี (F1)" เพื่อบันทึกเข้าสู่ระบบจริง
                 </span>
               </div>
 
               <div className="max-h-[360px] overflow-y-auto">
                 <Table>
-                  <TableHeader className="sticky top-0 z-10 bg-slate-950/95 backdrop-blur border-b border-slate-800">
-                    <TableRow className="border-slate-800 hover:bg-transparent">
-                      <TableHead className="w-12 text-center text-slate-300 font-semibold text-xs">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+                    <TableRow className="border-slate-200 dark:border-slate-800 hover:bg-transparent">
+                      <TableHead className="w-12 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         #
                       </TableHead>
-                      <TableHead className="w-28 text-slate-300 font-semibold text-xs">
+                      <TableHead className="w-28 text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         เลขที่ใบกำกับ
                       </TableHead>
-                      <TableHead className="w-24 text-center text-slate-300 font-semibold text-xs">
+                      <TableHead className="w-24 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         วันที่
                       </TableHead>
-                      <TableHead className="text-slate-300 font-semibold text-xs">
+                      <TableHead className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         ผู้จำหน่าย / เจ้าหนี้
                       </TableHead>
-                      <TableHead className="w-20 text-center text-slate-300 font-semibold text-xs">
+                      <TableHead className="w-20 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         แผนก
                       </TableHead>
-                      <TableHead className="text-slate-300 font-semibold text-xs">
+                      <TableHead className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         รายการค่าใช้จ่าย
                       </TableHead>
-                      <TableHead className="w-28 text-right text-slate-300 font-semibold text-xs">
+                      <TableHead className="w-28 text-right text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         ยอดเงิน
                       </TableHead>
-                      <TableHead className="w-16 text-center text-slate-300 font-semibold text-xs">
+                      <TableHead className="w-16 text-center text-slate-700 dark:text-slate-300 font-semibold text-xs">
                         ตัดออก
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {selectedItemsList.map((it, idx) => (
-                      <TableRow key={getItemKey(it)} className="border-slate-800/60 text-xs hover:bg-slate-800/40">
+                      <TableRow key={getItemKey(it)} className="border-slate-100 dark:border-slate-800/60 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <TableCell className="text-center font-mono text-slate-400">
                           {idx + 1}
                         </TableCell>
-                        <TableCell className="font-semibold text-slate-100 font-mono">
+                        <TableCell className="font-semibold text-slate-900 dark:text-slate-100 font-mono">
                           {it.invoice_no}
                         </TableCell>
-                        <TableCell className="text-center font-mono text-slate-300">
+                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">
                           {it.invoice_date_formatted}
                         </TableCell>
-                        <TableCell className="text-slate-200">
+                        <TableCell className="text-slate-800 dark:text-slate-200">
                           <span className="font-medium">{it.vendor_name}</span>
                           <span className="text-[10px] text-slate-400 font-mono ml-1.5">
                             ({it.vendor_code})
                           </span>
                         </TableCell>
-                        <TableCell className="text-center font-mono text-slate-300">
+                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">
                           {it.dept_name || it.dept_code}
                         </TableCell>
-                        <TableCell className="text-slate-300">
+                        <TableCell className="text-slate-700 dark:text-slate-300">
                           {it.expense_name || it.expense_code || "-"}
                         </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-slate-100">
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                           {formatCurrency(it.invoice_amount)}
                         </TableCell>
                         <TableCell className="text-center">
                           <button
                             onClick={() => toggleSelect(it)}
                             title="ตัดรายการนี้ออก"
-                            className="p-1 text-slate-400 hover:text-rose-400 rounded transition-colors"
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -1107,14 +1101,14 @@ export default function APM170Page() {
               <Button
                 variant="outline"
                 onClick={() => setCurrentScreen("list")}
-                className="border-slate-700 text-slate-300 hover:bg-slate-800 text-xs px-4"
+                className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs px-4"
               >
                 ย้อนกลับไปเลือกใหม่ (F12)
               </Button>
               <Button
                 onClick={handleApproveInvoices}
                 disabled={isSubmitting || selectedItemsList.length === 0}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-5 gap-2 shadow-lg disabled:opacity-50"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-5 gap-2 shadow-sm disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -1130,18 +1124,18 @@ export default function APM170Page() {
 
       {/* ── Modal: Print Daily RV Approving Report (APR170) ── */}
       {showReportModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-lg max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95">
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Printer className="h-5 w-5 text-emerald-400" />
-                <h3 className="font-bold text-sm text-slate-100">
+                <Printer className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
                   พิมพ์รายงานการปล่อยใบกำกับภาษีประจำวัน (APR170)
                 </h3>
               </div>
               <button
                 onClick={() => setShowReportModal(false)}
-                className="text-slate-400 hover:text-slate-100 p-1"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1199,12 +1193,12 @@ export default function APM170Page() {
               </div>
             </div>
 
-            <div className="p-3 border-t border-slate-800 bg-slate-950 flex items-center justify-end gap-2">
+            <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-end gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowReportModal(false)}
-                className="text-xs border-slate-700 text-slate-300"
+                className="text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
               >
                 ปิด
               </Button>
@@ -1224,15 +1218,15 @@ export default function APM170Page() {
       {/* ═══════════════════════════════════════════════════════════════
           STICKY BOTTOM FOOTER BAR (Rule 10: F3 Exit pinned to far right)
       ═══════════════════════════════════════════════════════════════ */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t border-slate-800 shadow-2xl px-4 py-2.5">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-lg px-4 py-2.5">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 flex-wrap">
             {currentScreen === "list" ? (
               <>
                 <Button
                   onClick={handleProceedToConfirm}
                   disabled={selectedKeys.size === 0}
-                  className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1 text-xs shadow disabled:opacity-40"
+                  className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1 text-xs shadow-sm disabled:opacity-40"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   ตรวจทานเพื่อปล่อยจ่าย (Enter)
@@ -1242,7 +1236,7 @@ export default function APM170Page() {
                   variant="outline"
                   size="sm"
                   onClick={selectAllOnPage}
-                  className="h-8 border-slate-700 text-slate-300 hover:bg-slate-800 text-xs"
+                  className="h-8 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs"
                 >
                   เลือกทั้งหมด (F2)
                 </Button>
@@ -1251,9 +1245,9 @@ export default function APM170Page() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShowReportModal(true)}
-                  className="h-8 border-slate-700 text-slate-300 hover:bg-slate-800 text-xs gap-1"
+                  className="h-8 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs gap-1"
                 >
-                  <Printer className="h-3.5 w-3.5 text-slate-400" />
+                  <Printer className="h-3.5 w-3.5 text-slate-500" />
                   พิมพ์รายงานประจำวัน (APR170)
                 </Button>
 
@@ -1261,9 +1255,9 @@ export default function APM170Page() {
                   variant="outline"
                   size="sm"
                   onClick={handleExportCSV}
-                  className="h-8 border-slate-700 text-slate-300 hover:bg-slate-800 text-xs gap-1"
+                  className="h-8 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs gap-1"
                 >
-                  <Download className="h-3.5 w-3.5 text-slate-400" />
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
                   ส่งออก Excel (.csv)
                 </Button>
 
@@ -1271,9 +1265,9 @@ export default function APM170Page() {
                   variant="outline"
                   size="sm"
                   onClick={fetchInvoices}
-                  className="h-8 border-slate-700 text-slate-300 hover:bg-slate-800 text-xs gap-1"
+                  className="h-8 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs gap-1"
                 >
-                  <RefreshCw className="h-3.5 w-3.5 text-slate-400" />
+                  <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
                   รีเฟรช (F5)
                 </Button>
               </>
@@ -1282,7 +1276,7 @@ export default function APM170Page() {
                 <Button
                   onClick={handleApproveInvoices}
                   disabled={isSubmitting || selectedItemsList.length === 0}
-                  className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1 text-xs shadow"
+                  className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1 text-xs shadow-sm"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   อนุมัติปล่อยจ่าย (F1)
@@ -1292,7 +1286,7 @@ export default function APM170Page() {
                   variant="outline"
                   size="sm"
                   onClick={() => setCurrentScreen("list")}
-                  className="h-8 border-slate-700 text-slate-300 hover:bg-slate-800 text-xs"
+                  className="h-8 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs"
                 >
                   ย้อนกลับไปเลือกใหม่ (F12)
                 </Button>
@@ -1306,7 +1300,7 @@ export default function APM170Page() {
               variant="destructive"
               size="sm"
               onClick={() => router.push("/purchasing")}
-              className="h-8 bg-rose-700 hover:bg-rose-600 text-white font-semibold text-xs gap-1 shadow"
+              className="h-8 bg-rose-700 hover:bg-rose-600 text-white font-semibold text-xs gap-1 shadow-sm"
             >
               ออก (F3)
             </Button>
