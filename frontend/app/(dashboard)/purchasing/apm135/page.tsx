@@ -160,7 +160,7 @@ export default function APM135Page() {
   const [selectedCar, setSelectedCar] = useState<CarOrderItem | null>(null)
 
   // ─── LIST FILTERS (Screen 1) ────────────────────────────────────────
-  const [filterWarehouse, setFilterWarehouse] = useState<string>("GD1")
+  const [filterWarehouse, setFilterWarehouse] = useState<string>("ALL")
   const [filterStatus, setFilterStatus] = useState<string>("ALL")
   const [filterVendor, setFilterVendor] = useState<string>("ALL")
   const [filterDateFrom, setFilterDateFrom] = useState<string>("")
@@ -497,8 +497,8 @@ export default function APM135Page() {
                 onChange={(e) => { setFilterWarehouse(e.target.value); setPage(1) }}
                 className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold"
               >
+                <option value="ALL">ทั้งหมด (รวมรอรับเข้า GD1)</option>
                 <option value="GD1">GD1 — คลังรถยนต์หลัก</option>
-                <option value="ALL">ทุกคลังสินค้า (All)</option>
               </select>
             </div>
 
