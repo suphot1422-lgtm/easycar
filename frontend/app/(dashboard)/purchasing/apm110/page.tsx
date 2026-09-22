@@ -174,7 +174,7 @@ export default function APM110Page() {
   // ── Fetch Master Lookups ──
   const fetchLookups = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/lookups`)
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/lookups`)
       if (res.ok) {
         const data = await res.json()
         setCompanies(data.companies || [])
@@ -191,7 +191,7 @@ export default function APM110Page() {
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      let url = `${API_BASE}/api/purchasing/apm110/orders?limit=300`
+      let url = `${API_BASE}/api/v1/purchasing/apm110/orders?limit=300`
       if (search.trim()) url += `&search=${encodeURIComponent(search.trim())}`
       if (docFilter !== "ALL") url += `&doc_code=${encodeURIComponent(docFilter)}`
       const res = await fetch(url)
@@ -295,7 +295,7 @@ export default function APM110Page() {
     // Generate next PO Number
     try {
       const res = await fetch(
-        `${API_BASE}/api/purchasing/apm110/next-po-number?company_code=${companyCode}&branch_code=${branchCode}&doc_code=${docCode}&trans_month=${transMonth}`
+        `${API_BASE}/api/v1/purchasing/apm110/next-po-number?company_code=${companyCode}&branch_code=${branchCode}&doc_code=${docCode}&trans_month=${transMonth}`
       )
       if (res.ok) {
         const data = await res.json()
@@ -346,7 +346,7 @@ export default function APM110Page() {
     // Fetch vendor credit terms for this company and dept
     try {
       const res = await fetch(
-        `${API_BASE}/api/purchasing/apm110/vendor-terms?vendor_code=${v.vendor_code}&company_code=${companyCode}&dept_code=${deptCode}`
+        `${API_BASE}/api/v1/purchasing/apm110/vendor-terms?vendor_code=${v.vendor_code}&company_code=${companyCode}&dept_code=${deptCode}`
       )
       if (res.ok) {
         const terms = await res.json()
@@ -360,7 +360,7 @@ export default function APM110Page() {
   const openVendorLookup = async () => {
     setVendorLookupOpen(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?limit=100`)
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/vendors?limit=100`)
       if (res.ok) {
         const data = await res.json()
         setVendorList(data)
@@ -382,7 +382,7 @@ export default function APM110Page() {
   const openProductLookup = async () => {
     setProductLookupOpen(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?limit=100`)
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/products?limit=100`)
       if (res.ok) {
         const data = await res.json()
         setProductList(data)
@@ -486,7 +486,7 @@ export default function APM110Page() {
         net_amount: netTotal,
       }
 
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders`, {
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -513,7 +513,7 @@ export default function APM110Page() {
   // ── View & Print Order ──
   const handleViewOrder = async (orderNo: number) => {
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${orderNo}`)
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/orders/${orderNo}`)
       if (res.ok) {
         const data = await res.json()
         setPrintData(data)
@@ -531,7 +531,7 @@ export default function APM110Page() {
     if (!selectedOrderNo) return
     if (!confirm(`คุณต้องการยกเลิกใบสั่งซื้อ #${selectedOrderNo} ใช่หรือไม่?`)) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${selectedOrderNo}/cancel`, {
+      const res = await fetch(`${API_BASE}/api/v1/purchasing/apm110/orders/${selectedOrderNo}/cancel`, {
         method: "PUT",
       })
       if (res.ok) {

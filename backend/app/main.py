@@ -144,6 +144,7 @@ app.include_router(monthly_router, prefix="/api/v1/monthly", tags=["Monthly Oper
 app.include_router(payroll_router, prefix="/api/v1/payroll", tags=["Payroll & Compensation (PAYSRC)"]) # ✅ PRM110, PRC201
 app.include_router(pmt_router, prefix="/api/v1/pmt", tags=["Promotions & Payments (PMTSRC)"]) # ✅ PMM110, PMM120
 app.include_router(purchasing_router, prefix="/api/v1/purchasing", tags=["Purchasing & Goods Inward (PURSRC)"]) # ✅ PUR210, APM130
+app.include_router(purchasing_router, prefix="/api/purchasing", tags=["Purchasing & Goods Inward Alias"])
 app.include_router(rec_router, prefix="/api/v1/rec", tags=["Receipts Analysis (RECSRC)"]) # ✅ PAQ110, PAR110
 app.include_router(red_router, prefix="/api/v1/red", tags=["Red Plates Management (REDSRC)"]) # ✅ RPM110, RPM210
 app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
