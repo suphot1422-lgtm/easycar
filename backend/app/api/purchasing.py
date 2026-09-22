@@ -2740,9 +2740,9 @@ def list_apm135_car_orders(
             LOWER(TRIM(ot3."SEROT3")) LIKE :search OR
             LOWER(TRIM(ot3."STYOT3")) LIKE :search OR
             LOWER(TRIM(ot3."PRDOT3")) LIKE :search OR
-            LOWER(TRIM(COALESCE(p."TNMPM1", ''))) LIKE :search OR
+            LOWER(TRIM(COALESCE(p."TN1PM1", ''))) LIKE :search OR
             LOWER(TRIM(ot3."VNOOT3")) LIKE :search OR
-            LOWER(TRIM(COALESCE(v."VNMVM1", ''))) LIKE :search
+            LOWER(TRIM(COALESCE(v."TNMVM1", ''))) LIKE :search
         )""")
         params["search"] = s
 
@@ -2778,10 +2778,10 @@ def list_apm135_car_orders(
             ot3."SEQOT3" as seq_no,
             ot3."ODTOT3" as po_date,
             TRIM(ot3."VNOOT3") as vendor_code,
-            TRIM(COALESCE(v."VNMVM1", '')) as vendor_name,
+            TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
             TRIM(ot3."SEROT3") as chassis_no,
             TRIM(ot3."PRDOT3") as model_code,
-            TRIM(COALESCE(p."TNMPM1", p."ITNPM1", '')) as model_name,
+            TRIM(COALESCE(p."TN1PM1", p."ITNPM1", '')) as model_name,
             TRIM(ot3."COLOT3") as color_code,
             TRIM(ot3."STYOT3") as engine_no,
             TRIM(ot3."TWHOT3") as warehouse_code,
@@ -2853,10 +2853,10 @@ def get_apm135_car_order_detail(
             ot3."SEQOT3" as seq_no,
             ot3."ODTOT3" as po_date,
             TRIM(ot3."VNOOT3") as vendor_code,
-            TRIM(COALESCE(v."VNMVM1", '')) as vendor_name,
+            TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
             TRIM(ot3."SEROT3") as chassis_no,
             TRIM(ot3."PRDOT3") as model_code,
-            TRIM(COALESCE(p."TNMPM1", p."ITNPM1", '')) as model_name,
+            TRIM(COALESCE(p."TN1PM1", p."ITNPM1", '')) as model_name,
             TRIM(ot3."COLOT3") as color_code,
             TRIM(ot3."STYOT3") as engine_no,
             TRIM(ot3."TWHOT3") as warehouse_code,
