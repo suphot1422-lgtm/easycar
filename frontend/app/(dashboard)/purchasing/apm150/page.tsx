@@ -352,15 +352,15 @@ export default function APM150Page() {
   const handleExportCsv = () => {
     const headers = [
       "สถานะ",
-      "ประเภท (ATPRT1)",
-      "เลขที่เอกสาร (DNORT1)",
-      "ลำดับ (SEQRT1)",
-      "วันที่ทำรายการ (IDTRT1)",
-      "รหัสเจ้าหนี้ (VNORT1)",
+      "ประเภท",
+      "เลขที่เอกสาร",
+      "ลำดับ",
+      "วันที่ทำรายการ",
+      "รหัสเจ้าหนี้",
       "ชื่อผู้จำหน่าย/เจ้าหนี้",
-      "อ้างถึงเอกสาร (RDNRT1)",
-      "คำอธิบายรายการ (NARRT1)",
-      "ยอดเงินปรับปรุง (AMTRT1)",
+      "อ้างถึงเอกสาร",
+      "คำอธิบายรายการ",
+      "ยอดเงินปรับปรุง",
       "ภาษี 7%",
       "ยอดเงินสุทธิ"
     ]
@@ -578,15 +578,15 @@ export default function APM150Page() {
                     <TableHead className="w-12 text-center font-bold">#</TableHead>
                     <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                     <TableHead className="w-24 text-center font-bold">ประเภท</TableHead>
-                    <TableHead className="w-28 font-bold">เลขที่เอกสาร<div className="text-[10px] text-slate-400 font-normal">DNORT1</div></TableHead>
-                    <TableHead className="w-14 text-center font-bold">ลำดับ<div className="text-[10px] text-slate-400 font-normal">SEQRT1</div></TableHead>
-                    <TableHead className="w-24 text-center font-bold">วันที่ทำรายการ<div className="text-[10px] text-slate-400 font-normal">IDTRT1</div></TableHead>
-                    <TableHead className="w-24 font-bold">รหัสเจ้าหนี้<div className="text-[10px] text-slate-400 font-normal">VNORT1</div></TableHead>
+                    <TableHead className="w-28 font-bold">เลขที่เอกสาร</TableHead>
+                    <TableHead className="w-14 text-center font-bold">ลำดับ</TableHead>
+                    <TableHead className="w-24 text-center font-bold">วันที่ทำรายการ</TableHead>
+                    <TableHead className="w-24 font-bold">รหัสเจ้าหนี้</TableHead>
                     <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย/เจ้าหนี้</TableHead>
-                    <TableHead className="w-36 font-bold">อ้างถึงเอกสาร<div className="text-[10px] text-slate-400 font-normal">RDNRT1</div></TableHead>
-                    <TableHead className="min-w-[200px] font-bold">คำอธิบายรายการ / สาเหตุการปรับปรุง<div className="text-[10px] text-slate-400 font-normal">NARRT1</div></TableHead>
-                    <TableHead className="w-28 text-right font-bold">ยอดเงินปรับปรุง (บาท)<div className="text-[10px] text-slate-400 font-normal">AMTRT1</div></TableHead>
-                    <TableHead className="w-24 text-right font-bold">ภาษี 7%<div className="text-[10px] text-slate-400 font-normal">VPCRT1</div></TableHead>
+                    <TableHead className="w-36 font-bold">อ้างถึงเอกสาร</TableHead>
+                    <TableHead className="min-w-[200px] font-bold">คำอธิบายรายการ / สาเหตุการปรับปรุง</TableHead>
+                    <TableHead className="w-28 text-right font-bold">ยอดเงินปรับปรุง (บาท)</TableHead>
+                    <TableHead className="w-24 text-right font-bold">ภาษี 7%</TableHead>
                     <TableHead className="w-28 text-right font-bold text-slate-900 dark:text-white">ยอดสุทธิ (บาท)</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -852,7 +852,7 @@ export default function APM150Page() {
 
               {/* Document Number */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">เลขที่เอกสาร (DNORT1):</label>
+                <label className="text-slate-500 font-medium block mb-1">เลขที่เอกสาร:</label>
                 <Input
                   disabled
                   value={formDocNo ? String(formDocNo) : "(ระบบออกให้อัตโนมัติ)"}
@@ -864,14 +864,13 @@ export default function APM150Page() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {/* Vendor Code */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">รหัสเจ้าหนี้ (5 หลัก):</label>
+                <label className="text-slate-500 font-medium block mb-1">รหัสเจ้าหนี้:</label>
                 <Input
                   disabled={isEditMode}
                   maxLength={5}
                   value={formVendorCode}
                   onChange={(e) => setFormVendorCode(e.target.value)}
                   onBlur={handleVendorCodeBlur}
-                  placeholder="เช่น 71196"
                   className="h-8 text-xs font-mono"
                 />
               </div>
@@ -911,7 +910,6 @@ export default function APM150Page() {
                   maxLength={15}
                   value={formRefDocNo}
                   onChange={(e) => setFormRefDocNo(e.target.value)}
-                  placeholder="เช่น CS10690107-0277"
                   className="h-8 text-xs font-mono"
                 />
               </div>
@@ -929,7 +927,7 @@ export default function APM150Page() {
 
               {/* Document Code */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">รหัสเอกสาร (DCDRT1):</label>
+                <label className="text-slate-500 font-medium block mb-1">รหัสเอกสาร:</label>
                 <select
                   disabled={isEditMode}
                   value={formDocCode}
@@ -958,13 +956,12 @@ export default function APM150Page() {
 
             {/* Narrative / Description */}
             <div>
-              <label className="text-slate-500 font-medium block mb-1">คำอธิบายรายการ / สาเหตุการปรับปรุง (NARRT1):</label>
+              <label className="text-slate-500 font-medium block mb-1">คำอธิบายรายการ / สาเหตุการปรับปรุง:</label>
               <Input
                 disabled={isEditMode}
                 maxLength={60}
                 value={formNarrative}
                 onChange={(e) => setFormNarrative(e.target.value)}
-                placeholder="ระบุคำอธิบาย หรือเหตุผลในการออกใบเดบิตโน้ต/เครดิตโน้ต"
                 className="h-8 text-xs"
               />
             </div>
