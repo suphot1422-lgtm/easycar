@@ -3342,3 +3342,362 @@ def receive_expense_order(
         "chassis_no": chassis_no,
         "message": f"บันทึกรับค่าบริการ/พ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (ใบรับเลขที่ #{next_receipt_no})"
     }
+
+
+# ─── 11. APM170: ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย (Online Approved Invoice Amount As Request) ───
+
+class APM170ApprovalItem(BaseModel):
+    company_code: str
+    branch_code: str
+    dept_code: Optional[str] = "03"
+    vendor_code: str
+    doc_code: str = "602"
+    invoice_no: str
+    seq_no: int = 0
+    amount: float
+    invoice_date: Optional[str] = None
+
+
+class APM170ApprovalRequest(BaseModel):
+    approved_date: str  # DD/MM/YY e.g. 22/09/26
+    user_id: Optional[str] = "ADMIN"
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+    items: List[APM170ApprovalItem]
+
+
+class APM170UnapprovalRequest(BaseModel):
+    items: List[APM170ApprovalItem]
+
+
+@router.get("/apm170/invoices")
+def list_apm170_invoices(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query("ALL"),
+    dept_code: Optional[str] = Query(None),
+    vendor_code: Optional[str] = Query(None),
+    status: str = Query("ALL", description="ALL, PENDING, APPROVED"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Tax Invoices for Approval / Release for Payment (AS/400 APM170 SFL03 / CTL03 / BIKYM1)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(ym1."CMPYM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(ym1."BRNYM1") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if dept_code and dept_code != "ALL":
+        conditions.append('TRIM(ym1."DEPYM1") = :dept')
+        params["dept"] = dept_code.strip()
+
+    if vendor_code and vendor_code != "ALL":
+        conditions.append('TRIM(ym1."VNOYM1") = :vno')
+        params["vno"] = vendor_code.strip()
+
+    if status == "PENDING":
+        conditions.append('(ym1."AP1YM1" IS NULL OR TRIM(ym1."AP1YM1") = \'\' OR TRIM(ym1."AP1YM1") != \'Y\')')
+    elif status == "APPROVED":
+        conditions.append('TRIM(ym1."AP1YM1") = \'Y\'')
+
+    if date_from:
+        d_from = parse_date_to_yymmdd(date_from)
+        if d_from:
+            conditions.append('ym1."IDTYM1" >= :date_from')
+            params["date_from"] = d_from
+
+    if date_to:
+        d_to = parse_date_to_yymmdd(date_to)
+        if d_to:
+            conditions.append('ym1."IDTYM1" <= :date_to')
+            params["date_to"] = d_to
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append(
+            '(ym1."DNOYM1" ILIKE :search OR ym1."VNOYM1" ILIKE :search OR v."TNMVM1" ILIKE :search OR pt1."PRDPT1" ILIKE :search OR p."TN1PM1" ILIKE :search)'
+        )
+        params["search"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    # 1. Summary aggregations
+    sql_summary = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COUNT(*) FILTER (WHERE ym1."AP1YM1" IS NULL OR TRIM(ym1."AP1YM1") = '' OR TRIM(ym1."AP1YM1") != 'Y') AS pending_count,
+            COUNT(*) FILTER (WHERE TRIM(ym1."AP1YM1") = 'Y') AS approved_count,
+            COALESCE(SUM(ym1."AMTYM1"), 0) AS total_amount,
+            COALESCE(SUM(ym1."AMTYM1") FILTER (WHERE ym1."AP1YM1" IS NULL OR TRIM(ym1."AP1YM1") = '' OR TRIM(ym1."AP1YM1") != 'Y'), 0) AS pending_amount,
+            COALESCE(SUM(ym1."AMTYM1") FILTER (WHERE TRIM(ym1."AP1YM1") = 'Y'), 0) AS approved_amount
+        FROM iszdta."BIKYM1" ym1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ym1."VNOYM1") = TRIM(v."VNOVM1")
+        LEFT JOIN LATERAL (
+            SELECT "PRDPT1"
+            FROM iszdta."BIKPT1"
+            WHERE "CMPPT1" = ym1."CMPYM1" AND "BRNPT1" = ym1."BRNYM1" 
+              AND TRIM("VNOPT1") = TRIM(ym1."VNOYM1") AND TRIM("RNOPT1") = TRIM(ym1."DNOYM1")
+            LIMIT 1
+        ) pt1 ON true
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+    """)
+    sum_row = db.execute(sql_summary, params).mappings().fetchone() or {}
+
+    summary = {
+        "total_count": int(sum_row.get("total_count") or 0),
+        "pending_count": int(sum_row.get("pending_count") or 0),
+        "approved_count": int(sum_row.get("approved_count") or 0),
+        "total_amount": float(sum_row.get("total_amount") or 0),
+        "pending_amount": float(sum_row.get("pending_amount") or 0),
+        "approved_amount": float(sum_row.get("approved_amount") or 0),
+    }
+
+    # 2. Main query
+    sql_main = text(f"""
+        SELECT 
+            TRIM(ym1."CMPYM1") AS company_code,
+            COALESCE(TRIM(cm."TNMCDE"), 'บริษัท ' || TRIM(ym1."CMPYM1")) AS company_name,
+            TRIM(ym1."BRNYM1") AS branch_code,
+            COALESCE(TRIM(bn."TNMCDE"), 'สาขา ' || TRIM(ym1."BRNYM1")) AS branch_name,
+            TRIM(ym1."DEPYM1") AS dept_code,
+            COALESCE(TRIM(dp."TNMCDE"), 'แผนก ' || TRIM(ym1."DEPYM1")) AS dept_name,
+            ym1."YARYM1" AS fiscal_year,
+            TRIM(ym1."VNOYM1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(ym1."VNOYM1")) AS vendor_name,
+            TRIM(ym1."DCDYM1") AS doc_code,
+            TRIM(ym1."DNOYM1") AS invoice_no,
+            ym1."SEQYM1" AS seq_no,
+            ym1."IDTYM1" AS invoice_date,
+            ym1."DDTYM1" AS due_date,
+            COALESCE(ym1."AMTYM1", 0) AS invoice_amount,
+            COALESCE(ym1."BALYM1", 0) AS balance_amount,
+            COALESCE(TRIM(ym1."AP1YM1"), '') AS approval_status,
+            COALESCE(TRIM(pt1."PRDPT1"), '') AS expense_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1"), '') AS expense_name,
+            COALESCE(TRIM(apv."USRAPV"), '') AS approved_by,
+            apv."IDTAPV" AS approved_date
+        FROM iszdta."BIKYM1" ym1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ym1."VNOYM1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" cm ON cm."CIDCDE" = 'CM' AND TRIM(cm."CNOCDE") = TRIM(ym1."CMPYM1")
+        LEFT JOIN iszdta."BIKCDE" bn ON bn."CIDCDE" = 'BN' AND TRIM(bn."CNOCDE") = TRIM(ym1."CMPYM1") || TRIM(ym1."BRNYM1")
+        LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym1."DEPYM1")
+        LEFT JOIN LATERAL (
+            SELECT "PRDPT1"
+            FROM iszdta."BIKPT1"
+            WHERE "CMPPT1" = ym1."CMPYM1" AND "BRNPT1" = ym1."BRNYM1" 
+              AND TRIM("VNOPT1") = TRIM(ym1."VNOYM1") AND TRIM("RNOPT1") = TRIM(ym1."DNOYM1")
+            LIMIT 1
+        ) pt1 ON true
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKAPV" apv ON apv."CMPAPV" = ym1."CMPYM1" AND apv."BRNAPV" = ym1."BRNYM1" 
+              AND TRIM(apv."VNOAPV") = TRIM(ym1."VNOYM1") AND TRIM(apv."DNOAPV") = TRIM(ym1."DNOYM1") 
+              AND apv."SEQAPV" = ym1."SEQYM1"
+        WHERE {where_clause}
+        ORDER BY 
+            (CASE WHEN ym1."AP1YM1" IS NULL OR TRIM(ym1."AP1YM1") = '' OR TRIM(ym1."AP1YM1") != 'Y' THEN 0 ELSE 1 END) ASC,
+            ym1."IDTYM1" DESC,
+            ym1."DNOYM1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    params["limit"] = limit
+    params["offset"] = offset
+
+    rows = db.execute(sql_main, params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        it = dict(r)
+        it["invoice_amount"] = float(it["invoice_amount"])
+        it["balance_amount"] = float(it["balance_amount"])
+        it["is_approved"] = it["approval_status"] == "Y"
+        it["invoice_date_formatted"] = format_yymmdd_to_dmy(it.get("invoice_date"))
+        it["due_date_formatted"] = format_yymmdd_to_dmy(it.get("due_date"))
+        it["approved_date_formatted"] = format_yymmdd_to_dmy(it.get("approved_date"))
+        items.append(it)
+
+    return {
+        "summary": summary,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.post("/apm170/approve")
+def approve_apm170_invoices(req: APM170ApprovalRequest, db: Session = Depends(get_db)):
+    """
+    Approve Tax Invoices for Payment (AS/400 APM170 Routine UPDYM1 / BIKYM1 AP1YM1='Y' / BIKAPV)
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกใบกำกับภาษีที่ต้องการอนุมัติอย่างน้อย 1 รายการ")
+
+    # Date parsing
+    app_date_int = parse_date_to_yymmdd(req.approved_date)
+    if not app_date_int:
+        app_date_int = int(datetime.now().strftime("%y%m%d"))
+
+    current_sys_date = int(datetime.now().strftime("%Y%m%d"))
+    user_id = (req.user_id or "ADMIN").strip().upper()[:10]
+
+    approved_count = 0
+    total_approved_amount = 0.0
+
+    for item in req.items:
+        cmp = item.company_code.strip()
+        brn = item.branch_code.strip()
+        vno = item.vendor_code.strip()
+        dcd = item.doc_code.strip() if item.doc_code else "602"
+        dno = item.invoice_no.strip()
+        seq = item.seq_no
+        dep = (item.dept_code or "03").strip()
+        amt = float(item.amount or 0)
+
+        # 1. Update BIKYM1: set AP1YM1 = 'Y'
+        sql_upd_ym1 = text("""
+            UPDATE iszdta."BIKYM1"
+            SET "AP1YM1" = 'Y'
+            WHERE TRIM("CMPYM1") = :cmp 
+              AND TRIM("BRNYM1") = :brn 
+              AND TRIM("VNOYM1") = :vno 
+              AND TRIM("DNOYM1") = :dno 
+              AND "SEQYM1" = :seq
+        """)
+        db.execute(sql_upd_ym1, {"cmp": cmp, "brn": brn, "vno": vno, "dno": dno, "seq": seq})
+
+        # 2. Check and Insert/Update BIKAPV
+        sql_check_apv = text("""
+            SELECT COUNT(*) FROM iszdta."BIKAPV"
+            WHERE TRIM("CMPAPV") = :cmp 
+              AND TRIM("BRNAPV") = :brn 
+              AND TRIM("VNOAPV") = :vno 
+              AND TRIM("DNOAPV") = :dno 
+              AND "SEQAPV" = :seq
+        """)
+        exists_apv = db.execute(sql_check_apv, {"cmp": cmp, "brn": brn, "vno": vno, "dno": dno, "seq": seq}).scalar() or 0
+
+        if exists_apv > 0:
+            sql_upd_apv = text("""
+                UPDATE iszdta."BIKAPV"
+                SET "STSAPV" = 'A',
+                    "AP1APV" = 'Y',
+                    "IDTAPV" = :idtapv,
+                    "SDTAPV" = :sdtapv,
+                    "USRAPV" = :usr,
+                    "AMTAPV" = :amt,
+                    "DEPAPV" = :dep
+                WHERE TRIM("CMPAPV") = :cmp 
+                  AND TRIM("BRNAPV") = :brn 
+                  AND TRIM("VNOAPV") = :vno 
+                  AND TRIM("DNOAPV") = :dno 
+                  AND "SEQAPV" = :seq
+            """)
+            db.execute(sql_upd_apv, {
+                "idtapv": app_date_int,
+                "sdtapv": current_sys_date,
+                "usr": user_id,
+                "amt": amt,
+                "dep": dep,
+                "cmp": cmp,
+                "brn": brn,
+                "vno": vno,
+                "dno": dno,
+                "seq": seq,
+            })
+        else:
+            sql_ins_apv = text("""
+                INSERT INTO iszdta."BIKAPV" (
+                    "STSAPV", "YARAPV", "CMPAPV", "VNOAPV", "DCDAPV", "DNOAPV", "SEQAPV",
+                    "IDTAPV", "BRNAPV", "DEPAPV", "AMTAPV", "SERAPV", "AP1APV", "APRAPV",
+                    "REJAPV", "USRAPV", "SDTAPV"
+                ) VALUES (
+                    'A', 26, :cmp, :vno, :dcd, :dno, :seq,
+                    :idtapv, :brn, :dep, :amt, '', 'Y', '',
+                    '', :usr, :sdtapv
+                )
+            """)
+            db.execute(sql_ins_apv, {
+                "cmp": cmp,
+                "vno": vno,
+                "dcd": dcd,
+                "dno": dno,
+                "seq": seq,
+                "idtapv": app_date_int,
+                "brn": brn,
+                "dep": dep,
+                "amt": amt,
+                "usr": user_id,
+                "sdtapv": current_sys_date,
+            })
+
+        approved_count += 1
+        total_approved_amount += amt
+
+    db.commit()
+
+    return {
+        "success": True,
+        "approved_count": approved_count,
+        "total_amount": round(total_approved_amount, 2),
+        "approved_date": req.approved_date,
+        "approved_by": user_id,
+        "message": f"อนุมัติปล่อยใบกำกับภาษีเพื่อทำจ่ายสำเร็จ {approved_count} รายการ (ยอดเงินรวม {total_approved_amount:,.2f} บาท)"
+    }
+
+
+@router.post("/apm170/unapprove")
+def unapprove_apm170_invoices(req: APM170UnapprovalRequest, db: Session = Depends(get_db)):
+    """
+    Cancel Approval / Revert Tax Invoices to Pending (AP1YM1='')
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการที่ต้องการยกเลิกการอนุมัติ")
+
+    reverted_count = 0
+    for item in req.items:
+        cmp = item.company_code.strip()
+        brn = item.branch_code.strip()
+        vno = item.vendor_code.strip()
+        dno = item.invoice_no.strip()
+        seq = item.seq_no
+
+        sql_rev_ym1 = text("""
+            UPDATE iszdta."BIKYM1"
+            SET "AP1YM1" = ''
+            WHERE TRIM("CMPYM1") = :cmp 
+              AND TRIM("BRNYM1") = :brn 
+              AND TRIM("VNOYM1") = :vno 
+              AND TRIM("DNOYM1") = :dno 
+              AND "SEQYM1" = :seq
+        """)
+        db.execute(sql_rev_ym1, {"cmp": cmp, "brn": brn, "vno": vno, "dno": dno, "seq": seq})
+
+        sql_del_apv = text("""
+            DELETE FROM iszdta."BIKAPV"
+            WHERE TRIM("CMPAPV") = :cmp 
+              AND TRIM("BRNAPV") = :brn 
+              AND TRIM("VNOAPV") = :vno 
+              AND TRIM("DNOAPV") = :dno 
+              AND "SEQAPV" = :seq
+        """)
+        db.execute(sql_del_apv, {"cmp": cmp, "brn": brn, "vno": vno, "dno": dno, "seq": seq})
+        reverted_count += 1
+
+    db.commit()
+
+    return {
+        "success": True,
+        "reverted_count": reverted_count,
+        "message": f"ยกเลิกการอนุมัติเรียบร้อยแล้ว {reverted_count} รายการ"
+    }
+
