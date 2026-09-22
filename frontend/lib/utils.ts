@@ -104,3 +104,65 @@ export function as400SortKey(str: string | null | undefined): string {
   return key
 }
 
+/**
+ * แปลงจำนวนเงินเป็นตัวหนังสือภาษาไทย (Thai Baht Text)
+ * ตามมาตรฐาน AS/400 (AMTNO$) เช่น "หนึ่งแสนเจ็ดหมื่นบาทถ้วน"
+ */
+export function thaiBahtText(num: number | string | null | undefined): string {
+  if (num === null || num === undefined || num === "") return "ศูนย์บาทถ้วน"
+  const n = typeof num === "string" ? parseFloat(num.replace(/,/g, "")) : num
+  if (isNaN(n) || n === 0) return "ศูนย์บาทถ้วน"
+
+  const thaiDigits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"]
+  const thaiPositions = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"]
+
+  const [intStr, decStr = ""] = Math.abs(n).toFixed(2).split(".")
+
+  function convertGroup(digits: string): string {
+    let res = ""
+    const len = digits.length
+    for (let i = 0; i < len; i++) {
+      const d = parseInt(digits[i], 10)
+      const pos = len - i - 1
+      if (d === 0) continue
+
+      if (pos === 0 && d === 1 && len > 1) {
+        res += "เอ็ด"
+      } else if (pos === 1 && d === 2) {
+        res += "ยี่สิบ"
+      } else if (pos === 1 && d === 1) {
+        res += "สิบ"
+      } else {
+        res += thaiDigits[d] + thaiPositions[pos]
+      }
+    }
+    return res
+  }
+
+  let intText = ""
+  let tempInt = intStr
+  let chunkCount = 0
+  while (tempInt.length > 0) {
+    const chunk = tempInt.slice(-6)
+    tempInt = tempInt.slice(0, -6)
+    const converted = convertGroup(chunk)
+    if (converted) {
+      intText = converted + (chunkCount > 0 ? "ล้าน" : "") + intText
+    }
+    chunkCount++
+  }
+
+  if (!intText) intText = "ศูนย์"
+
+  let decText = ""
+  const decVal = parseInt(decStr.slice(0, 2), 10)
+  if (decVal > 0) {
+    decText = convertGroup(decStr.slice(0, 2)) + "สตางค์"
+  } else {
+    decText = "ถ้วน"
+  }
+
+  const prefix = n < 0 ? "ลบ" : ""
+  return `${prefix}${intText}บาท${decText}`
+}
+
