@@ -292,7 +292,7 @@ def get_purchasing_summary(db: Session = Depends(get_db)):
 # ══════════════════════════════════════════════════════════════════════════════
 
 class APM110ItemSchema(BaseModel):
-    seq_no: int
+    seq_no: int = 1
     item_code: str
     item_name: Optional[str] = ""
     qty1: float = 0.0
@@ -301,6 +301,8 @@ class APM110ItemSchema(BaseModel):
     unit_cost2: float = 0.0
     amount: float = 0.0
     status: str = "A"
+    branch_code: Optional[str] = ""
+    dept_code: Optional[str] = ""
     frame_no: Optional[str] = ""
     engine_no: Optional[str] = ""
     color_code: Optional[str] = ""
@@ -322,16 +324,23 @@ class APM110OrderCreate(BaseModel):
     credit_term: int = 0
     due_date: Optional[str] = ""
     customer_code: Optional[str] = ""
+    customer_name: Optional[str] = ""
+    invoice_no: Optional[str] = ""
+    invoice_date: Optional[str] = ""
     warehouse_code: str = "GD1"
     ship_to_company: str = "99"
     ship_to_branch: str = "00"
     vat_flag: str = "Y"
     currency_code: str = "BHT"
     exchange_rate: float = 1.0
+    area_code: Optional[str] = ""
+    sub_area_code: Optional[str] = ""
+    changwat_code: Optional[str] = ""
     desc1: Optional[str] = ""
     desc2: Optional[str] = ""
     desc3: Optional[str] = ""
     print_lang: str = "1"  # 1 = Thai, 2 = English
+    is_edit: bool = False
     items: List[APM110ItemSchema] = []
     total_amount: float = 0.0
     vat_amount: float = 0.0
@@ -563,34 +572,97 @@ def search_apm110_vendors(
     return [dict(r) for r in rows]
 
 
-@router.get("/apm110/vendor-terms")
-def get_apm110_vendor_terms(
+@router.get("/apm110/vendor-info")
+def get_apm110_vendor_info(
     vendor_code: str = Query(...),
     company_code: str = Query("99"),
     dept_code: str = Query("01"),
     db: Session = Depends(get_db),
 ):
     """
-    Get Vendor Credit Terms for Company + Dept (BIKYM3)
+    Get Detailed Vendor Info for APM110 SCRN02/SCRN03 confirmation:
+    Retrieves Tax ID from BIKVM3, Head/Branch from BIKCDE (CQ), Address from BIKVM1, and Terms from BIKYM3.
     """
-    acc_key = f"{company_code.strip()}{dept_code.strip()}"
+    vno = vendor_code.strip()
     sql = text("""
         SELECT 
-            "CRTYM3" AS credit_term,
-            "CRLYM3" AS credit_limit,
-            TRIM("STSYM3") AS status
+            TRIM(v."VNOVM1") AS vendor_code,
+            TRIM(v."TNMVM1") AS vendor_name_th,
+            TRIM(v."ENMVM1") AS vendor_name_en,
+            TRIM(v."TA1VM1") AS address1,
+            TRIM(v."TA2VM1") AS address2,
+            TRIM(v."AREVM1") AS area_code,
+            TRIM(v."SUBVM1") AS sub_area_code,
+            TRIM(v."AMPVM1") AS changwat_code,
+            TRIM(v."OTPVM1") AS order_type,
+            TRIM(vm3."TAXVM3") AS tax_id,
+            TRIM(vm3."TTXVM3") AS tax_suffix,
+            TRIM(cq."TNMCDE") AS branch_head_name
+        FROM iszdta."BIKVM1" v
+        LEFT JOIN iszdta."BIKVM3" vm3 ON TRIM(vm3."VNOVM3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" cq ON cq."CIDCDE" = 'CQ' AND TRIM(cq."CNOCDE") = TRIM(v."AMPVM1")
+        WHERE TRIM(v."VNOVM1") = :vno
+        LIMIT 1
+    """)
+    row = db.execute(sql, {"vno": vno}).mappings().fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผู้ขายรหัส {vno}")
+
+    d = dict(row)
+    branch_name = d.get("branch_head_name") or ("สำนักงานใหญ่" if d.get("changwat_code") == "00" else "สำนักงานใหญ่")
+    tax_id = d.get("tax_id") or ""
+    full_tax_branch = f"{branch_name} / {tax_id}" if tax_id else branch_name
+
+    # Default department logic from AS/400 (30001, 30014, 74194, 30028 -> 01)
+    default_dept = "01" if vno in ["30001", "30014", "74194", "30028"] else (dept_code or "01")
+
+    # Terms from BIKYM3
+    acc_key = f"{company_code.strip()}{default_dept.strip()}"
+    sql_terms = text("""
+        SELECT "CRTYM3" AS credit_term
         FROM iszdta."BIKYM3"
         WHERE TRIM("VNOYM3") = :vno AND TRIM("ACCYM3") = :acc
         LIMIT 1
     """)
-    row = db.execute(sql, {"vno": vendor_code.strip(), "acc": acc_key}).mappings().fetchone()
-    if row:
-        return {
-            "credit_term": int(row["credit_term"] or 30),
-            "credit_limit": float(row["credit_limit"] or 0),
-            "status": row["status"] or "A",
-        }
-    return {"credit_term": 30, "credit_limit": 0, "status": "A"}
+    term_row = db.execute(sql_terms, {"vno": vno, "acc": acc_key}).mappings().fetchone()
+    credit_term = int(term_row["credit_term"]) if term_row and term_row["credit_term"] else 30
+
+    d["full_tax_branch_line"] = full_tax_branch
+    d["default_dept"] = default_dept
+    d["credit_term"] = credit_term
+    d["order_type"] = d.get("order_type") or "P"
+    return d
+
+
+@router.get("/apm110/customers")
+def search_apm110_customers(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Search Customers for APM110 Customer Code field (BIKCM1)
+    """
+    where_cond = 'WHERE TRIM("CNOCM1") IS NOT NULL AND TRIM("CNOCM1") != \'\''
+    lim = int(limit) if str(type(limit)).find("Query") == -1 else 50
+    params: Dict[str, Any] = {"lim": lim}
+
+    if isinstance(search, str) and search.strip():
+        s = f"%{search.strip()}%"
+        where_cond += ' AND (TRIM("CNOCM1") ILIKE :s OR TRIM("TNMCM1") ILIKE :s)'
+        params["s"] = s
+
+    sql = text(f"""
+        SELECT 
+            TRIM("CNOCM1") AS customer_code,
+            TRIM("TNMCM1") AS customer_name
+        FROM iszdta."BIKCM1"
+        {where_cond}
+        ORDER BY TRIM("CNOCM1") ASC
+        LIMIT :lim
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [dict(r) for r in rows]
 
 
 @router.get("/apm110/products")
@@ -634,8 +706,14 @@ def search_apm110_products(
 
 @router.get("/apm110/orders")
 def list_apm110_orders(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    dept_code: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     doc_code: Optional[str] = Query(None),
+    order_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -643,15 +721,47 @@ def list_apm110_orders(
 ):
     """
     List Purchase Orders for APM110 Main Screen (BIKOT3 + BIKVM1 + BIKOM3 item count)
+    Supports filtering by company, branch, department, date range, search keyword, and order/doc type.
     """
     lim = int(limit) if str(type(limit)).find("Query") == -1 else 100
     off = int(offset) if str(type(offset)).find("Query") == -1 else 0
     conditions = ["1=1"]
     params: Dict[str, Any] = {"lim": lim, "off": off}
 
-    if isinstance(doc_code, str) and doc_code.strip():
+    if isinstance(company_code, str) and company_code.strip() and company_code.strip() != "ALL":
+        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if isinstance(branch_code, str) and branch_code.strip() and branch_code.strip() != "ALL":
+        conditions.append('TRIM(ot3."BRNOT3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if isinstance(dept_code, str) and dept_code.strip() and dept_code.strip() != "ALL":
+        conditions.append('TRIM(ot3."DEPOT3") = :dep')
+        params["dep"] = dept_code.strip()
+
+    if isinstance(date_from, str) and date_from.strip():
+        df_val = parse_dmy_to_yymmdd(date_from.strip())
+        if df_val > 0:
+            conditions.append('ot3."ODTOT3" >= :df')
+            params["df"] = df_val
+
+    if isinstance(date_to, str) and date_to.strip():
+        dt_val = parse_dmy_to_yymmdd(date_to.strip())
+        if dt_val > 0:
+            conditions.append('ot3."ODTOT3" <= :dt')
+            params["dt"] = dt_val
+
+    if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
         conditions.append('TRIM(ot3."DCDOT3") = :dcd')
         params["dcd"] = doc_code.strip()
+
+    if isinstance(order_type, str) and order_type.strip() and order_type.strip() != "ALL":
+        ot_val = order_type.strip().upper()
+        if ot_val == "Y":
+            conditions.append('(TRIM(ot3."DCDOT3") = \'504\' OR TRIM(ot3."ORTOT3") = \'Y\')')
+        elif ot_val == "N":
+            conditions.append('(TRIM(ot3."DCDOT3") != \'504\')')
 
     if isinstance(status, str) and status.strip():
         conditions.append('COALESCE(ot3."STSOT3", \'A\') = :st')
@@ -659,7 +769,7 @@ def list_apm110_orders(
 
     if isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
-        conditions.append('(CAST(ot3."ORDOT3" AS TEXT) ILIKE :s OR TRIM(ot3."VNOOT3") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s OR TRIM(ot3."DEPOT3") ILIKE :s)')
+        conditions.append('(CAST(ot3."ORDOT3" AS TEXT) ILIKE :s OR TRIM(ot3."VNOOT3") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s OR TRIM(ot3."DEPOT3") ILIKE :s OR TRIM(ot3."NO1OT3") ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
@@ -681,6 +791,7 @@ def list_apm110_orders(
             TRIM(ot3."DCDOT3") AS doc_code,
             ot3."ORDOT3" AS order_no,
             ot3."ODTOT3" AS order_date,
+            ot3."SDTOT3" AS delivery_date,
             TRIM(ot3."DEPOT3") AS dept_code,
             TRIM(dp."TNMCDE") AS dept_name,
             TRIM(ot3."VNOOT3") AS vendor_code,
@@ -689,6 +800,9 @@ def list_apm110_orders(
             ot3."CRTOT3" AS credit_term,
             COALESCE(ot3."QO1OT3", 0) AS total_qty,
             COALESCE(ot3."UC1OT3", 0) AS total_amount,
+            TRIM(ot3."RECOT3") AS vat_flag,
+            TRIM(ot3."DS1OT3") AS remark,
+            (SELECT TRIM(om3."PRDOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3" ORDER BY om3."SEQOM3" ASC LIMIT 1) AS first_item_code,
             (SELECT COUNT(*) FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3") AS item_count
         FROM iszdta."BIKOT3" ot3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
@@ -704,11 +818,23 @@ def list_apm110_orders(
     for r in rows:
         d = dict(r)
         d["order_date_formatted"] = format_yymmdd_to_dmy(d.get("order_date"))
+        d["delivery_date_formatted"] = format_yymmdd_to_dmy(d.get("delivery_date"))
         d["total_amount"] = float(d.get("total_amount") or 0.0)
         d["total_qty"] = int(d.get("total_qty") or 0)
         d["item_count"] = int(d.get("item_count") or 0)
+        d["credit_term"] = int(d.get("credit_term") or 0)
         d["vendor_name"] = d.get("vendor_name") or f"Vendor {d.get('vendor_code')}"
         d["dept_name"] = d.get("dept_name") or f"แผนก {d.get('dept_code')}"
+        doc = d.get("doc_code") or ""
+        if doc == "504":
+            d["po_type_name"] = "รถยนต์ (Car)"
+            d["po_type_code"] = "Y"
+        elif doc == "503":
+            d["po_type_name"] = "อะไหล่ (Parts)"
+            d["po_type_code"] = "N"
+        else:
+            d["po_type_name"] = "ทั่วไป (Other)"
+            d["po_type_code"] = "N"
         total_val += d["total_amount"]
         items.append(d)
 
@@ -757,6 +883,33 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
     d_hdr["dept_code"] = (d_hdr.get("DEPOT3") or "").strip()
     d_hdr["vendor_code"] = (d_hdr.get("VNOOT3") or "").strip()
     d_hdr["warehouse_code"] = (d_hdr.get("TWHOT3") or "").strip()
+    d_hdr["area_code"] = (d_hdr.get("AREOT3") or "").strip()
+    d_hdr["sub_area_code"] = (d_hdr.get("SUBOT3") or "").strip()
+    d_hdr["changwat_code"] = (d_hdr.get("AMPOT3") or "").strip()
+    d_hdr["order_type"] = (d_hdr.get("ORTOT3") or "P").strip()
+    d_hdr["credit_term"] = int(d_hdr.get("CRTOT3") or 0)
+    d_hdr["req_no"] = (d_hdr.get("PPOOT3") or "").strip()
+    d_hdr["customer_code"] = (d_hdr.get("CNOOT3") or "").strip()
+    d_hdr["invoice_no"] = (d_hdr.get("LCOT3") or "").strip()
+    d_hdr["invoice_date_formatted"] = format_yymmdd_to_dmy(d_hdr.get("SDTOT3"))
+    d_hdr["ship_to_company"] = (d_hdr.get("STOOT3") or "99").strip()
+    d_hdr["ship_to_branch"] = (d_hdr.get("SBNOT3") or "00").strip()
+    d_hdr["currency_code"] = (d_hdr.get("CYTOT3") or "BHT").strip()
+    d_hdr["exchange_rate"] = float(d_hdr.get("CYROT3") or 1.0)
+    d_hdr["desc1"] = (d_hdr.get("DS1OT3") or "").strip()
+    d_hdr["desc2"] = (d_hdr.get("DS2OT3") or "").strip()
+    d_hdr["desc3"] = (d_hdr.get("DS3OT3") or "").strip()
+    d_hdr["vat_flag"] = (d_hdr.get("RECOT3") or "Y").strip()
+
+    # Look up customer name if CNOOT3 is present
+    cust_code = d_hdr["customer_code"]
+    cust_name = ""
+    if cust_code:
+        sql_c = text('SELECT TRIM("TNMCM1") FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :c LIMIT 1')
+        c_val = db.execute(sql_c, {"c": cust_code}).scalar()
+        if c_val:
+            cust_name = c_val.strip()
+    d_hdr["customer_name"] = cust_name
 
     sql_lines = text("""
         SELECT 
@@ -786,6 +939,8 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             "unit_cost2": float(item.get("UC2OM3") or 0.0),
             "amount": q1 * u1,
             "status": item.get("STSOM3") or "A",
+            "branch_code": (item.get("BRNOM3") or "").strip(),
+            "dept_code": (item.get("DEPOM3") or "").strip(),
             "frame_no": (item.get("STYOM3") or "").strip(),
             "engine_no": (item.get("SEROM3") or "").strip(),
             "color_code": (item.get("COLOM3") or "").strip(),
@@ -801,7 +956,7 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
 @router.post("/apm110/orders")
 def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     """
-    Create Purchase Order Header (BIKOT3) & Line Items (BIKOM3), and update BIKNB1
+    Create or Update Purchase Order Header (BIKOT3) & Line Items (BIKOM3), and update BIKNB1
     """
     # 1. Determine or validate PO Number
     po_num = req.order_no
@@ -815,7 +970,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
         except Exception:
             pass
 
-    if not po_num or po_num <= 0:
+    if not req.is_edit and (not po_num or po_num <= 0):
         # Generate next from BIKNB1
         col_name = f"N{str(month_val).zfill(2)}NB1"
         sql_nb1 = text(f"""
@@ -845,111 +1000,130 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             po_num = int(db.execute(sql_max, {"dcd": req.doc_code.strip()}).scalar() or 90001)
 
     order_date_num = parse_dmy_to_yymmdd(req.order_date)
-
-    # 2. Insert BIKOT3 Header
-    sql_ins_ot3 = text("""
-        INSERT INTO iszdta."BIKOT3" (
-            "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
-            "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "UC1OT3",
-            "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
-            "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
-        ) VALUES (
-            'A', :yar, :cmp, :brn, :dcd, :ord, 1,
-            :odt, :dep, :vno, :crt, :qty, :amt,
-            :cur, :exg, :twh, :sto, :sbn, :ort,
-            'Y', 'ADMIN', :ds1, :ds2, :ds3
-        )
-    """)
+    invoice_date_num = parse_dmy_to_yymmdd(req.invoice_date)
     total_qty = sum(item.qty1 for item in req.items)
-    db.execute(sql_ins_ot3, {
-        "yar": year_val,
-        "cmp": req.company_code.strip(),
-        "brn": req.branch_code.strip(),
-        "dcd": req.doc_code.strip(),
-        "ord": po_num,
-        "odt": order_date_num,
-        "dep": req.dept_code.strip(),
-        "vno": req.vendor_code.strip(),
-        "crt": req.credit_term,
-        "qty": total_qty,
-        "amt": req.total_amount,
-        "cur": req.currency_code.strip(),
-        "exg": req.exchange_rate,
-        "twh": req.warehouse_code.strip(),
-        "sto": req.ship_to_company.strip(),
-        "sbn": req.ship_to_branch.strip(),
-        "ort": req.order_type.strip(),
-        "ds1": req.desc1 or "",
-        "ds2": req.desc2 or "",
-        "ds3": req.desc3 or "",
-    })
 
-    # 3. Insert BIKOM3 Items
+    if req.is_edit and po_num:
+        # Update existing BIKOT3
+        sql_upd_ot3 = text("""
+            UPDATE iszdta."BIKOT3"
+            SET "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
+                "QO1OT3" = :qty, "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
+                "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
+                "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
+                "SDTOT3" = :sdt, "CNOOT3" = :cno, "RECOT3" = :rec,
+                "DS1OT3" = :ds1, "DS2OT3" = :ds2, "DS3OT3" = :ds3
+            WHERE "ORDOT3" = :ord
+        """)
+        db.execute(sql_upd_ot3, {
+            "ord": po_num, "odt": order_date_num, "dep": req.dept_code.strip(),
+            "vno": req.vendor_code.strip(), "crt": req.credit_term, "qty": total_qty,
+            "amt": req.total_amount, "cur": req.currency_code.strip(), "exg": req.exchange_rate,
+            "twh": req.warehouse_code.strip(), "sto": req.ship_to_company.strip(),
+            "sbn": req.ship_to_branch.strip(), "ort": req.order_type.strip(),
+            "are": req.area_code or "", "sub": req.sub_area_code or "",
+            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+            "sdt": invoice_date_num, "cno": req.customer_code or "",
+            "rec": req.vat_flag or "Y",
+            "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
+        })
+        # Delete old lines in BIKOM3 to replace
+        db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": po_num})
+    else:
+        # Insert BIKOT3 Header
+        sql_ins_ot3 = text("""
+            INSERT INTO iszdta."BIKOT3" (
+                "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
+                "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "UC1OT3",
+                "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
+                "AREOT3", "SUBOT3", "AMPOT3", "LCOT3", "SDTOT3", "CNOOT3", "RECOT3",
+                "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
+            ) VALUES (
+                'A', :yar, :cmp, :brn, :dcd, :ord, 1,
+                :odt, :dep, :vno, :crt, :qty, :amt,
+                :cur, :exg, :twh, :sto, :sbn, :ort,
+                :are, :sub, :amp, :lc, :sdt, :cno, :rec,
+                'Y', 'ADMIN', :ds1, :ds2, :ds3
+            )
+        """)
+        db.execute(sql_ins_ot3, {
+            "yar": year_val, "cmp": req.company_code.strip(), "brn": req.branch_code.strip(),
+            "dcd": req.doc_code.strip(), "ord": po_num, "odt": order_date_num,
+            "dep": req.dept_code.strip(), "vno": req.vendor_code.strip(), "crt": req.credit_term,
+            "qty": total_qty, "amt": req.total_amount, "cur": req.currency_code.strip(),
+            "exg": req.exchange_rate, "twh": req.warehouse_code.strip(),
+            "sto": req.ship_to_company.strip(), "sbn": req.ship_to_branch.strip(),
+            "ort": req.order_type.strip(),
+            "are": req.area_code or "", "sub": req.sub_area_code or "",
+            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+            "sdt": invoice_date_num, "cno": req.customer_code or "",
+            "rec": req.vat_flag or "Y",
+            "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
+        })
+
+    # Insert BIKOM3 Items
     sql_ins_om3 = text("""
         INSERT INTO iszdta."BIKOM3" (
             "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
             "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
             "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
-            "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3"
+            "UC2OM3", "CYTOM3", "CYROT3", "TWHOM3", "NTEOM3", "ORTOM3",
+            "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3"
         ) VALUES (
             'A', :yar, :cmp, :brn, :dcd, :ord, :seq,
             :odt, :dep, :vno, :crt, :prc, :prd,
             :col, :sty, :ser, :q1, :q2, :u1,
-            :u2, :cur, :exg, :twh, :nte, :ort
+            :u2, :cur, :exg, :twh, :nte, :ort,
+            :are, :sub, :amp, :lc, :sdt, :cno, :rec
         )
     """)
 
     for idx, item in enumerate(req.items, start=1):
+        item_brn = item.branch_code.strip() if item.branch_code else req.branch_code.strip()
+        item_dep = item.dept_code.strip() if item.dept_code else req.dept_code.strip()
         db.execute(sql_ins_om3, {
-            "yar": year_val,
-            "cmp": req.company_code.strip(),
-            "brn": req.branch_code.strip(),
-            "dcd": req.doc_code.strip(),
-            "ord": po_num,
+            "yar": year_val, "cmp": req.company_code.strip(), "brn": item_brn,
+            "dcd": req.doc_code.strip(), "ord": po_num,
             "seq": item.seq_no if item.seq_no > 0 else idx,
-            "odt": order_date_num,
-            "dep": req.dept_code.strip(),
-            "vno": req.vendor_code.strip(),
-            "crt": req.credit_term,
-            "prc": "P",
-            "prd": item.item_code.strip(),
+            "odt": order_date_num, "dep": item_dep, "vno": req.vendor_code.strip(),
+            "crt": req.credit_term, "prc": "P", "prd": item.item_code.strip(),
             "col": item.color_code.strip() if item.color_code else "",
             "sty": item.frame_no.strip() if item.frame_no else "",
             "ser": item.engine_no.strip() if item.engine_no else "",
-            "q1": item.qty1,
-            "q2": item.qty2,
-            "u1": item.unit_cost1,
-            "u2": item.unit_cost2,
-            "cur": req.currency_code.strip(),
-            "exg": req.exchange_rate,
-            "twh": req.warehouse_code.strip(),
-            "nte": item.note or "",
-            "ort": req.order_type.strip(),
+            "q1": item.qty1, "q2": item.qty2, "u1": item.unit_cost1, "u2": item.unit_cost2,
+            "cur": req.currency_code.strip(), "exg": req.exchange_rate,
+            "twh": req.warehouse_code.strip(), "nte": item.note or "", "ort": req.order_type.strip(),
+            "are": req.area_code or "", "sub": req.sub_area_code or "",
+            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+            "sdt": invoice_date_num, "cno": req.customer_code or "",
+            "rec": req.vat_flag or "Y",
         })
 
-    # 4. Update BIKNB1
-    col_name = f"N{str(month_val).zfill(2)}NB1"
-    sql_upd_nb1 = text(f"""
-        UPDATE iszdta."BIKNB1"
-        SET "{col_name}" = :num
-        WHERE TRIM("CMPNB1") = :cmp
-          AND TRIM("BRNNB1") = :brn
-          AND TRIM("DCDNB1") = :dcd
-          AND "YARNB1" = :yar
-    """)
-    db.execute(sql_upd_nb1, {
-        "num": po_num,
-        "cmp": req.company_code.strip(),
-        "brn": req.branch_code.strip(),
-        "dcd": req.doc_code.strip(),
-        "yar": year_val,
-    })
+    # Update BIKNB1 if new PO
+    if not req.is_edit:
+        col_name = f"N{str(month_val).zfill(2)}NB1"
+        sql_upd_nb1 = text(f"""
+            UPDATE iszdta."BIKNB1"
+            SET "{col_name}" = :num
+            WHERE TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = :dcd
+              AND "YARNB1" = :yar
+        """)
+        db.execute(sql_upd_nb1, {
+            "num": po_num,
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "dcd": req.doc_code.strip(),
+            "yar": year_val,
+        })
 
     db.commit()
 
+    action_msg = "แก้ไข" if req.is_edit else "บันทึก"
     return {
         "success": True,
-        "message": f"บันทึกใบสั่งซื้อ #{po_num} เรียบร้อยแล้ว",
+        "message": f"{action_msg}ใบสั่งซื้อ #{po_num} เรียบร้อยแล้ว",
         "order_no": po_num,
         "total_amount": req.total_amount,
         "item_count": len(req.items),
