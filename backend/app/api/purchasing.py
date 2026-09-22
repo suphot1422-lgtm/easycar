@@ -1181,7 +1181,7 @@ def get_apm120_orders(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db)
 ):
-    return get_apm110_orders(
+    return list_apm110_orders(
         company_code=company_code,
         branch_code=branch_code,
         dept_code=dept_code,
