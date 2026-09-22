@@ -911,40 +911,76 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             cust_name = c_val.strip()
     d_hdr["customer_name"] = cust_name
 
-    sql_lines = text("""
-        SELECT 
-            om3.*,
-            TRIM(p."TN1PM1") AS item_name_th,
-            TRIM(p."EN1PM1") AS item_name_en,
-            TRIM(p."UT1PM1") AS unit_name1,
-            TRIM(p."UT2PM1") AS unit_name2
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om3."PRDOM3") = TRIM(p."ITNPM1")
-        WHERE om3."ORDOM3" = :ord
-        ORDER BY om3."SEQOM3" ASC
-    """)
+    # Check if lines exist in BIKOT3
+    has_ot3 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOT3" WHERE "ORDOT3" = :ord'), {"ord": order_no}).scalar() or 0
+
+    if has_ot3 > 0:
+        sql_lines = text("""
+            SELECT 
+                COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(om3."PRDOM3"), '')) AS item_code,
+                COALESCE(NULLIF(TRIM(ot3."DS1OT3"), ''), NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), NULLIF(TRIM(ot3."DS1OT3"), ''), '') AS item_name,
+                COALESCE(ot3."QO1OT3", om3."QO1OM3", 1) AS qty1,
+                COALESCE(ot3."QO2OT3", om3."QO2OM3", 0) AS qty2,
+                COALESCE(ot3."UC1OT3", om3."UC1OM3", 0) AS unit_cost1,
+                COALESCE(ot3."UC2OT3", om3."UC2OM3", 0) AS unit_cost2,
+                COALESCE(NULLIF(TRIM(ot3."STYOT3"), ''), NULLIF(TRIM(om3."STYOM3"), '')) AS frame_no,
+                COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(om3."SEROM3"), '')) AS engine_no,
+                COALESCE(NULLIF(TRIM(ot3."COLOT3"), ''), NULLIF(TRIM(om3."COLOM3"), '')) AS color_code,
+                COALESCE(ot3."SEQOT3", om3."SEQOM3", 1) AS seq_no,
+                COALESCE(ot3."STSOT3", om3."STSOM3", 'A') AS status
+            FROM iszdta."BIKOT3" ot3
+            LEFT JOIN iszdta."BIKOM3" om3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(om3."PRDOM3"), ''))
+            WHERE ot3."ORDOT3" = :ord
+            ORDER BY ot3."SEQOT3" ASC
+        """)
+    else:
+        sql_lines = text("""
+            SELECT 
+                TRIM(om3."PRDOM3") AS item_code,
+                COALESCE(NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
+                COALESCE(om3."QO1OM3", 1) AS qty1,
+                COALESCE(om3."QO2OM3", 0) AS qty2,
+                COALESCE(om3."UC1OM3", 0) AS unit_cost1,
+                COALESCE(om3."UC2OM3", 0) AS unit_cost2,
+                TRIM(om3."STYOM3") AS frame_no,
+                TRIM(om3."SEROM3") AS engine_no,
+                TRIM(om3."COLOM3") AS color_code,
+                COALESCE(om3."SEQOM3", 1) AS seq_no,
+                COALESCE(om3."STSOM3", 'A') AS status
+            FROM iszdta."BIKOM3" om3
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(om3."PRDOM3")
+            WHERE om3."ORDOM3" = :ord
+            ORDER BY om3."SEQOM3" ASC
+        """)
+
     lines_raw = db.execute(sql_lines, {"ord": order_no}).mappings().fetchall()
     lines = []
     for r in lines_raw:
         item = dict(r)
-        q1 = float(item.get("QO1OM3") or 0.0)
-        u1 = float(item.get("UC1OM3") or 0.0)
+        q1 = float(item.get("qty1") or 0.0)
+        q2 = float(item.get("qty2") or 0.0)
+        u1 = float(item.get("unit_cost1") or 0.0)
+        u2 = float(item.get("unit_cost2") or 0.0)
+        amt = round((q1 * u1) + (q2 * u2), 2)
         lines.append({
-            "seq_no": int(item.get("SEQOM3") or 1),
-            "item_code": (item.get("PRDOM3") or "").strip(),
-            "item_name": (item.get("item_name_th") or item.get("item_name_en") or (item.get("PRDOM3") or "")).strip(),
+            "seq_no": int(item.get("seq_no") or 1),
+            "item_code": (item.get("item_code") or "").strip(),
+            "item_name": (item.get("item_name") or "").strip(),
+            "note": (item.get("note") or "").strip(),
+            "color_code": (item.get("color_code") or "").strip(),
+            "frame_no": (item.get("frame_no") or "").strip(),
+            "engine_no": (item.get("engine_no") or "").strip(),
             "qty1": q1,
-            "qty2": float(item.get("QO2OM3") or 0.0),
+            "qty2": q2,
             "unit_cost1": u1,
-            "unit_cost2": float(item.get("UC2OM3") or 0.0),
-            "amount": q1 * u1,
-            "status": item.get("STSOM3") or "A",
-            "branch_code": (item.get("BRNOM3") or "").strip(),
-            "dept_code": (item.get("DEPOM3") or "").strip(),
-            "frame_no": (item.get("STYOM3") or "").strip(),
-            "engine_no": (item.get("SEROM3") or "").strip(),
-            "color_code": (item.get("COLOM3") or "").strip(),
-            "note": (item.get("NTEOM3") or "").strip(),
+            "unit_cost2": u2,
+            "amount": amt,
+            "status": item.get("status") or "A",
+            "branch_code": d_hdr.get("branch_code") or "00",
+            "dept_code": d_hdr.get("dept_code") or "01",
         })
 
     return {

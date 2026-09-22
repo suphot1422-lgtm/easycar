@@ -50,11 +50,16 @@ interface POHeader {
 interface POLineItem {
   seq_no: number
   item_code: string
-  item_name: string
-  qty1: number
-  unit_cost1: number
-  amount: number
+  item_name?: string
+  color_code?: string
   chassis_no?: string
+  engine_no?: string
+  qty1: number
+  qty2?: number
+  unit_cost1: number
+  unit_cost2?: number
+  note?: string
+  amount: number
   status?: string
 }
 
@@ -245,6 +250,40 @@ export default function APM110Page() {
     }
   }, [viewMode, filterCompany, filterBranch, filterDept, filterDocCode])
 
+  // ── Global Keyboard Listener for AS/400 Function Keys (F3, F1, F5, F12) ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (viewMode === "form") {
+          setViewMode("list")
+        } else {
+          router.push("/purchasing")
+        }
+      } else if (e.key === "F12") {
+        if (viewMode === "form") {
+          e.preventDefault()
+          setViewMode("list")
+        }
+      } else if (e.key === "F1") {
+        if (viewMode === "list") {
+          e.preventDefault()
+          handleOpenNewPO()
+        } else if (viewMode === "form" && activeTab === "items") {
+          e.preventDefault()
+          handleOpenProductModal()
+        }
+      } else if (e.key === "F5") {
+        if (viewMode === "list" && selectedOrderNo) {
+          e.preventDefault()
+          handleOpenEditPO(selectedOrderNo)
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [viewMode, activeTab, selectedOrderNo, router])
+
   const handleApplyFilter = () => {
     setPage(1)
     fetchOrders()
@@ -354,16 +393,32 @@ export default function APM110Page() {
         }
 
         // Lines (AS/400 format)
-        const lines: POLineItem[] = (data.lines || []).map((l: any, idx: number) => ({
-          seq_no: idx + 1,
-          item_code: l.item_code,
-          item_name: l.item_name,
-          qty1: l.qty1 || 1,
-          unit_cost1: l.unit_cost1 || 0,
-          amount: l.amount || (l.qty1 * l.unit_cost1),
-          chassis_no: l.frame_no || "",
-          status: l.status || "A",
-        }))
+        const rawLines = data.lines || data.items || []
+        const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
+          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
+          const q2 = Number(l.qty2 || 0)
+          const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : (l.unit_price || 0))
+          const u2 = Number(l.unit_cost2 || 0)
+          const amt = (q1 * u1 + q2 * u2 > 0) ? Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100 : Number(l.amount || 0)
+          const iCode = (l.item_code || l.product_code || "").trim()
+          const iName = (l.item_name || l.product_name || iCode || "สินค้าทั่วไป").trim()
+          const noteVal = (l.note || l.description || "").trim()
+          return {
+            seq_no: Number(l.seq_no || idx + 1),
+            item_code: iCode,
+            item_name: iName,
+            color_code: (l.color_code || "").trim(),
+            chassis_no: (l.frame_no || l.chassis_no || "").trim(),
+            engine_no: (l.engine_no || "").trim(),
+            qty1: q1,
+            qty2: q2,
+            unit_cost1: u1,
+            unit_cost2: u2,
+            note: noteVal,
+            amount: amt,
+            status: l.status || "A",
+          }
+        })
         setLineItems(lines)
 
         // Load vendor info
@@ -400,15 +455,19 @@ export default function APM110Page() {
 
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
-    const nextSeq = lineItems.length + 1
     const newItem: POLineItem = {
-      seq_no: nextSeq,
+      seq_no: lineItems.length + 1,
       item_code: prod.product_code,
-      item_name: prod.name_th,
-      qty1: 1,
-      unit_cost1: prod.cost1 || 0,
-      amount: prod.cost1 || 0,
+      item_name: prod.name_th || prod.name_en || prod.product_code,
+      color_code: "",
       chassis_no: "",
+      engine_no: "",
+      qty1: 1,
+      qty2: 0,
+      unit_cost1: prod.cost1 || 0,
+      unit_cost2: 0,
+      note: prod.name_th || "",
+      amount: prod.cost1 || 0,
       status: "A"
     }
     setLineItems([...lineItems, newItem])
@@ -423,20 +482,24 @@ export default function APM110Page() {
     setLineItems(updated)
   }
 
-  const handleUpdateItemQty = (index: number, newQty: number) => {
+  const handleUpdateItemField = (index: number, field: keyof POLineItem, value: any) => {
     const updated = [...lineItems]
-    const item = updated[index]
-    item.qty1 = newQty
-    item.amount = Math.round(newQty * item.unit_cost1 * 100) / 100
+    const item = { ...updated[index], [field]: value }
+    const q1 = Number(item.qty1 || 0)
+    const q2 = Number(item.qty2 || 0)
+    const u1 = Number(item.unit_cost1 || 0)
+    const u2 = Number(item.unit_cost2 || 0)
+    item.amount = Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100
+    updated[index] = item
     setLineItems(updated)
   }
 
+  const handleUpdateItemQty = (index: number, newQty: number) => {
+    handleUpdateItemField(index, "qty1", newQty)
+  }
+
   const handleUpdateItemPrice = (index: number, newPrice: number) => {
-    const updated = [...lineItems]
-    const item = updated[index]
-    item.unit_cost1 = newPrice
-    item.amount = Math.round(item.qty1 * newPrice * 100) / 100
-    setLineItems(updated)
+    handleUpdateItemField(index, "unit_cost1", newPrice)
   }
 
   // ── Save Order ──
@@ -482,17 +545,20 @@ export default function APM110Page() {
         is_edit: isEditMode,
         existing_order_no: isEditMode && orderNo && orderNo !== "undefined" ? Number(orderNo) : undefined,
         items: lineItems.map((it, idx) => ({
-          seq_no: idx + 1,
+          seq_no: it.seq_no || idx + 1,
           item_code: it.item_code,
-          item_name: it.item_name,
-          qty1: it.qty1,
-          qty2: 0,
-          unit_cost1: it.unit_cost1,
-          unit_cost2: 0,
-          amount: it.amount,
+          item_name: it.item_name || "",
+          qty1: Number(it.qty1 || 0),
+          qty2: Number(it.qty2 || 0),
+          unit_cost1: Number(it.unit_cost1 || 0),
+          unit_cost2: Number(it.unit_cost2 || 0),
+          amount: Number(it.amount || 0),
           branch_code: branchCode,
           dept_code: deptCode,
           frame_no: it.chassis_no || "",
+          engine_no: it.engine_no || "",
+          color_code: it.color_code || "",
+          note: it.note || "",
           status: "A"
         }))
       }
@@ -609,8 +675,11 @@ export default function APM110Page() {
     const t = itemSearchText.trim().toLowerCase()
     return lineItems.filter(it =>
       it.item_code.toLowerCase().includes(t) ||
-      it.item_name.toLowerCase().includes(t) ||
-      (it.chassis_no || "").toLowerCase().includes(t)
+      (it.item_name || "").toLowerCase().includes(t) ||
+      (it.note || "").toLowerCase().includes(t) ||
+      (it.chassis_no || "").toLowerCase().includes(t) ||
+      (it.engine_no || "").toLowerCase().includes(t) ||
+      (it.color_code || "").toLowerCase().includes(t)
     )
   }, [lineItems, itemSearchText])
 
@@ -887,15 +956,15 @@ export default function APM110Page() {
             </div>
 
             {/* Bottom Bar: Action Buttons & Pagination */}
-            <div className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="sticky bottom-0 z-20 bg-slate-50 dark:bg-slate-900 border-t border-slate-300 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-md">
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
                   onClick={handleOpenNewPO}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3 py-1 flex items-center gap-1.5"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-1.5 flex items-center gap-1.5 shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>เพิ่มใบสั่งซื้อ</span>
+                  <span>เพิ่มใบสั่งซื้อ (F1)</span>
                 </Button>
                 <span className="text-slate-500 text-[11px]">
                   (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
@@ -934,10 +1003,10 @@ export default function APM110Page() {
                   size="sm"
                   disabled={!selectedOrderNo}
                   onClick={() => selectedOrderNo && handleOpenEditPO(selectedOrderNo)}
-                  className="text-xs h-7 px-2.5 flex items-center gap-1 border-slate-300"
+                  className="text-xs h-8 px-3 flex items-center gap-1 border-slate-300 font-medium"
                 >
                   <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ดูรายละเอียด / แก้ไข</span>
+                  <span>ดูรายละเอียด/แก้ไข (F5)</span>
                 </Button>
                 <Button
                   variant="outline"
@@ -965,10 +1034,19 @@ export default function APM110Page() {
                       setPrintModalOpen(true)
                     }
                   }}
-                  className="text-xs h-7 px-2.5 flex items-center gap-1 border-slate-300"
+                  className="text-xs h-8 px-3 flex items-center gap-1 border-slate-300"
                 >
                   <Printer className="w-3.5 h-3.5 text-slate-600" />
                   <span>พิมพ์</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push("/purchasing")}
+                  className="text-xs h-8 px-3.5 flex items-center gap-1.5 border-slate-400 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300 font-medium"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>ออก (F3)</span>
                 </Button>
               </div>
             </div>
@@ -1442,28 +1520,30 @@ export default function APM110Page() {
                 </div>
               </div>
 
-              {/* Clean AS/400 Table (Exact 7 Columns matching SCRDA01: No Horizontal Overflow!) */}
+              {/* AS/400 Line Items Table (All 12 Columns matching SCRDA01 / SCRN05, Col 10 = คำอธิบายรายการ) */}
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                     <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableHead className="w-16 text-center">ลำดับ</TableHead>
-                      <TableHead className="w-40 text-center">รหัสสินค้า</TableHead>
-                      <TableHead className="min-w-[260px]">ชื่อสินค้า / รายละเอียด</TableHead>
-                      <TableHead className="w-32 text-right">จำนวนสั่งซื้อ</TableHead>
-                      <TableHead className="w-36 text-right">ราคาต่อหน่วย (บาท)</TableHead>
-                      <TableHead className="w-36 text-right">จำนวนเงิน (บาท)</TableHead>
-                      {poType === "Y" && (
-                        <TableHead className="w-44 text-center">หมายเลขตัวถัง</TableHead>
-                      )}
-                      <TableHead className="w-16 text-center">ลบ</TableHead>
+                      <TableHead className="w-12 text-center">ลำดับ</TableHead>
+                      <TableHead className="w-36 text-center">รหัสสินค้า</TableHead>
+                      <TableHead className="w-16 text-center">รหัสสี</TableHead>
+                      <TableHead className="w-36 text-center">คลัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-36 text-center">เลขเครื่อง</TableHead>
+                      <TableHead className="w-24 text-right">จำนวนสั่งซื้อ (#1)</TableHead>
+                      <TableHead className="w-20 text-right">จำนวน (#2)</TableHead>
+                      <TableHead className="w-28 text-right">ราคาต่อหน่วย (#1)</TableHead>
+                      <TableHead className="w-24 text-right">ราคา (#2)</TableHead>
+                      <TableHead className="min-w-[200px] text-left">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-32 text-right">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-12 text-center">ลบ</TableHead>
                     </TableRow>
                   </TableHeader>
 
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {displayedLineItems.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={poType === "Y" ? 8 : 7} className="text-center py-10 text-slate-500">
+                        <TableCell colSpan={12} className="text-center py-10 text-slate-500">
                           <div className="flex flex-col items-center justify-center gap-2">
                             <span>ยังไม่มีรายการสินค้า</span>
                             <Button
@@ -1480,64 +1560,111 @@ export default function APM110Page() {
                     ) : (
                       displayedLineItems.map((item, index) => (
                         <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
-                          {/* ลำดับ (SEQNO#) */}
-                          <TableCell className="text-center font-mono font-medium">
+                          {/* 1. ลำดับ (SEQNO#) */}
+                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400">
                             {item.seq_no}
                           </TableCell>
 
-                          {/* รหัสสินค้า (PRDCD#) */}
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                            {item.item_code}
+                          {/* 2. รหัสสินค้า (PRDCD#) */}
+                          <TableCell className="text-center font-mono">
+                            <Input
+                              value={item.item_code}
+                              onChange={(e) => handleUpdateItemField(index, "item_code", e.target.value)}
+                              className="h-7 text-xs font-mono font-bold text-center px-2 w-32 bg-white dark:bg-slate-800 text-red-700 dark:text-red-400"
+                            />
                           </TableCell>
 
-                          {/* ชื่อสินค้า (TN1PM1) */}
-                          <TableCell className="font-medium text-slate-900 dark:text-slate-100">
-                            {item.item_name}
+                          {/* 3. รหัสสี (COL#) */}
+                          <TableCell className="text-center font-mono">
+                            <Input
+                              value={item.color_code || ""}
+                              maxLength={4}
+                              onChange={(e) => handleUpdateItemField(index, "color_code", e.target.value)}
+                              className="h-7 text-xs font-mono text-center px-1 w-16 bg-white dark:bg-slate-800"
+                            />
                           </TableCell>
 
-                          {/* จำนวนสั่งซื้อ (QTY1#) */}
+                          {/* 4. คลัสซี / เลขตัวถัง (CSS#) */}
+                          <TableCell className="text-center font-mono">
+                            <Input
+                              value={item.chassis_no || ""}
+                              maxLength={20}
+                              onChange={(e) => handleUpdateItemField(index, "chassis_no", e.target.value)}
+                              className="h-7 text-xs font-mono px-2 w-32 bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* 5. เลขเครื่อง (ENG#) */}
+                          <TableCell className="text-center font-mono">
+                            <Input
+                              value={item.engine_no || ""}
+                              maxLength={20}
+                              onChange={(e) => handleUpdateItemField(index, "engine_no", e.target.value)}
+                              className="h-7 text-xs font-mono px-2 w-36 bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* 6. จำนวนสั่งซื้อ (#1 - QTY1#) */}
                           <TableCell className="text-right font-mono">
                             <Input
                               type="number"
                               value={item.qty1}
-                              onChange={(e) => handleUpdateItemQty(index, Number(e.target.value) || 0)}
+                              onChange={(e) => handleUpdateItemField(index, "qty1", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono px-2 font-bold w-24 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono font-bold px-2 w-20 ml-auto bg-white dark:bg-slate-800"
                             />
                           </TableCell>
 
-                          {/* ราคาต่อหน่วย (UNTC1#) */}
+                          {/* 7. จำนวนสั่งซื้อ (#2 - QTY2#) */}
                           <TableCell className="text-right font-mono">
                             <Input
                               type="number"
-                              value={item.unit_cost1}
-                              onChange={(e) => handleUpdateItemPrice(index, Number(e.target.value) || 0)}
+                              value={item.qty2 || 0}
+                              onChange={(e) => handleUpdateItemField(index, "qty2", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono px-2 font-bold w-28 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono px-1 w-16 ml-auto bg-white dark:bg-slate-800"
                             />
                           </TableCell>
 
-                          {/* จำนวนเงิน (AMT#) */}
+                          {/* 8. ราคาต่อหน่วย (#1 - UNTC1#) */}
+                          <TableCell className="text-right font-mono">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={item.unit_cost1}
+                              onChange={(e) => handleUpdateItemField(index, "unit_cost1", Number(e.target.value) || 0)}
+                              onFocus={(e) => e.target.select()}
+                              className="h-7 text-xs text-right font-mono font-bold px-2 w-28 ml-auto bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* 9. ราคาต่อหน่วย (#2 - UNTC2#) */}
+                          <TableCell className="text-right font-mono">
+                            <Input
+                              type="number"
+                              step="0.001"
+                              value={item.unit_cost2 || 0}
+                              onChange={(e) => handleUpdateItemField(index, "unit_cost2", Number(e.target.value) || 0)}
+                              onFocus={(e) => e.target.select()}
+                              className="h-7 text-xs text-right font-mono px-1 w-24 ml-auto bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* 10. คำอธิบายรายการ (NTE# / DS1OT3) */}
+                          <TableCell className="text-left font-medium">
+                            <Input
+                              value={item.note !== undefined ? item.note : (item.item_name || "")}
+                              onChange={(e) => handleUpdateItemField(index, "note", e.target.value)}
+                              className="h-7 text-xs px-2 min-w-[200px] bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                            />
+                          </TableCell>
+
+                          {/* 11. จำนวนเงิน (AMT#) */}
                           <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                             {formatCurrency(item.amount)}
                           </TableCell>
 
-                          {/* หมายเลขตัวถัง (CSS# - เฉพาะรถยนต์) */}
-                          {poType === "Y" && (
-                            <TableCell className="text-center font-mono">
-                              <Input
-                                value={item.chassis_no || ""}
-                                onChange={(e) => {
-                                  const updated = [...lineItems]
-                                  updated[index].chassis_no = e.target.value
-                                  setLineItems(updated)
-                                }}
-                                className="h-7 text-xs font-mono px-2 text-center bg-white dark:bg-slate-800"
-                              />
-                            </TableCell>
-                          )}
-
-                          {/* ลบ */}
+                          {/* 12. ลบ */}
                           <TableCell className="text-center">
                             <Button
                               type="button"
@@ -1603,8 +1730,8 @@ export default function APM110Page() {
             </div>
           )}
 
-          {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar - Sticky with F3 Exit) */}
+          <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
             <Button
               type="button"
               variant="outline"
@@ -1639,6 +1766,15 @@ export default function APM110Page() {
                 className="text-xs h-8 px-4 border-slate-300 text-slate-600"
               >
                 ยกเลิก
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="border-slate-300 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium h-8 px-4 text-xs"
+              >
+                ออก (F3)
               </Button>
             </div>
           </div>
