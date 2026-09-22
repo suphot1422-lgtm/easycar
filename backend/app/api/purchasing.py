@@ -2664,3 +2664,341 @@ def cancel_apm140_receipt(
     }
 
 
+# ─── APM135: Online Select P/O - Issue R.V.(Car into Warehouse GD1) ───────────
+# Blueprint: IBM AS/400 PURSRC (APM135S, APM135)
+# Tables: iszdta."BIKOT3" (Car Orders), iszdta."BIKOM4" (Receipts), iszdta."BIKVM1", iszdta."BIKPM1"
+
+class APM135ReceiveCarRequest(BaseModel):
+    po_no: int
+    seq_no: int = 1
+    receipt_date: str  # DD/MM/YY or YYMMDD
+    delivery_no: Optional[str] = ""
+    delivery_date: Optional[str] = ""
+    warehouse_code: str = "GD1"
+    department_code: str = "01"
+    notes: Optional[str] = ""
+
+
+@router.get("/apm135/car-orders")
+def list_apm135_car_orders(
+    warehouse: str = Query("ALL", description="Target warehouse e.g. GD1 or ALL"),
+    receipt_status: str = Query("ALL", description="ALL, PENDING, or RECEIVED"),
+    vendor_code: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query("00"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Car Purchase Orders from iszdta."BIKOT3" joined with BIKVM1, BIKPM1, and BIKOM4
+    for APM135: Online Select P/O - Issue R.V.(Car)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(ot3."BRNOT3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if warehouse and warehouse != "ALL":
+        conditions.append('TRIM(ot3."TWHOT3") = :whs')
+        params["whs"] = warehouse.strip()
+
+    if vendor_code and vendor_code != "ALL":
+        conditions.append('TRIM(ot3."VNOOT3") = :vno')
+        params["vno"] = vendor_code.strip()
+
+    if receipt_status == "PENDING":
+        conditions.append('(COALESCE(ot3."QR1OT3", 0) = 0 OR ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") != \'R\')')
+    elif receipt_status == "RECEIVED":
+        conditions.append('(COALESCE(ot3."QR1OT3", 0) > 0 OR TRIM(ot3."RECOT3") = \'R\')')
+
+    if date_from:
+        d_from_int = parse_date_to_yymmdd(date_from)
+        if d_from_int:
+            conditions.append('ot3."ODTOT3" >= :d_from')
+            params["d_from"] = d_from_int
+
+    if date_to:
+        d_to_int = parse_date_to_yymmdd(date_to)
+        if d_to_int:
+            conditions.append('ot3."ODTOT3" <= :d_to')
+            params["d_to"] = d_to_int
+
+    if search:
+        s = f"%{search.strip().lower()}%"
+        conditions.append("""(
+            LOWER(CAST(ot3."ORDOT3" AS TEXT)) LIKE :search OR
+            LOWER(TRIM(ot3."SEROT3")) LIKE :search OR
+            LOWER(TRIM(ot3."STYOT3")) LIKE :search OR
+            LOWER(TRIM(ot3."PRDOT3")) LIKE :search OR
+            LOWER(TRIM(COALESCE(p."TNMPM1", ''))) LIKE :search OR
+            LOWER(TRIM(ot3."VNOOT3")) LIKE :search OR
+            LOWER(TRIM(COALESCE(v."VNMVM1", ''))) LIKE :search
+        )""")
+        params["search"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    # 1. Total counts and aggregations
+    sql_summary = text(f"""
+        SELECT 
+            COUNT(*) as total_cars,
+            COALESCE(SUM(ot3."UC1OT3"), 0) as total_value,
+            COUNT(CASE WHEN COALESCE(ot3."QR1OT3", 0) = 0 OR ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") != 'R' THEN 1 END) as pending_cars,
+            COUNT(CASE WHEN COALESCE(ot3."QR1OT3", 0) > 0 OR TRIM(ot3."RECOT3") = 'R' THEN 1 END) as received_cars
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot3."PRDOT3") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+    """)
+    summary_row = db.execute(sql_summary, params).mappings().fetchone()
+    total_cars = int(summary_row["total_cars"]) if summary_row else 0
+    total_value = float(summary_row["total_value"] if summary_row else 0)
+    pending_cars = int(summary_row["pending_cars"]) if summary_row else 0
+    received_cars = int(summary_row["received_cars"]) if summary_row else 0
+
+    # 2. Main data query
+    sql_data = text(f"""
+        SELECT 
+            ot3."STSOT3" as status,
+            ot3."YAROT3" as fiscal_year,
+            TRIM(ot3."CMPOT3") as company_code,
+            TRIM(ot3."BRNOT3") as branch_code,
+            TRIM(ot3."DEPOT3") as department_code,
+            ot3."ORDOT3" as po_no,
+            ot3."SEQOT3" as seq_no,
+            ot3."ODTOT3" as po_date,
+            TRIM(ot3."VNOOT3") as vendor_code,
+            TRIM(COALESCE(v."VNMVM1", '')) as vendor_name,
+            TRIM(ot3."SEROT3") as chassis_no,
+            TRIM(ot3."PRDOT3") as model_code,
+            TRIM(COALESCE(p."TNMPM1", p."ITNPM1", '')) as model_name,
+            TRIM(ot3."COLOT3") as color_code,
+            TRIM(ot3."STYOT3") as engine_no,
+            TRIM(ot3."TWHOT3") as warehouse_code,
+            COALESCE(ot3."QO1OT3", 1) as ordered_qty,
+            COALESCE(ot3."QR1OT3", 0) as received_qty,
+            COALESCE(ot3."UC1OT3", 0) as unit_cost,
+            TRIM(COALESCE(ot3."LCOT3", '')) as invoice_ref,
+            TRIM(COALESCE(ot3."RECOT3", '')) as receipt_flag,
+            ot3."RDTOT3" as receipt_date,
+            m4."DNOOM4" as receipt_no,
+            m4."DODOM4" as actual_receipt_date
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot3."PRDOT3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = '501' AND m4."RDNOM4" = ot3."ORDOT3" AND m4."RSEOM4" = ot3."SEQOT3"
+        WHERE {where_clause}
+        ORDER BY 
+            (CASE WHEN COALESCE(ot3."QR1OT3", 0) = 0 THEN 0 ELSE 1 END) ASC,
+            ot3."ODTOT3" DESC, 
+            ot3."ORDOT3" DESC, 
+            ot3."SEQOT3" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql_data, params).mappings().fetchall()
+    items = []
+
+    for r in rows:
+        row_dict = dict(r)
+        is_rec = bool(row_dict.get("received_qty", 0) > 0 or row_dict.get("receipt_flag") == "R" or row_dict.get("receipt_no"))
+        row_dict["is_received"] = is_rec
+        row_dict["receipt_status_label"] = "รับเข้า GD1 แล้ว" if is_rec else "ค้างรับเข้า GD1"
+        row_dict["po_date_formatted"] = format_as400_date_2digit(row_dict.get("po_date"))
+        row_dict["receipt_date_formatted"] = format_as400_date_2digit(row_dict.get("actual_receipt_date") or row_dict.get("receipt_date"))
+        row_dict["unit_cost"] = float(row_dict.get("unit_cost") or 0)
+        row_dict["ordered_qty"] = int(row_dict.get("ordered_qty") or 1)
+        row_dict["received_qty"] = int(row_dict.get("received_qty") or 0)
+        items.append(row_dict)
+
+    return {
+        "success": True,
+        "total_cars": total_cars,
+        "total_value": total_value,
+        "pending_cars": pending_cars,
+        "received_cars": received_cars,
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/apm135/car-orders/{po_no}/{seq_no}")
+def get_apm135_car_order_detail(
+    po_no: int,
+    seq_no: int = 1,
+    db: Session = Depends(get_db),
+):
+    """
+    Get single car order detail by PO No and Sequence for APM135
+    """
+    sql = text("""
+        SELECT 
+            ot3."STSOT3" as status,
+            ot3."YAROT3" as fiscal_year,
+            TRIM(ot3."CMPOT3") as company_code,
+            TRIM(ot3."BRNOT3") as branch_code,
+            TRIM(ot3."DEPOT3") as department_code,
+            ot3."ORDOT3" as po_no,
+            ot3."SEQOT3" as seq_no,
+            ot3."ODTOT3" as po_date,
+            TRIM(ot3."VNOOT3") as vendor_code,
+            TRIM(COALESCE(v."VNMVM1", '')) as vendor_name,
+            TRIM(ot3."SEROT3") as chassis_no,
+            TRIM(ot3."PRDOT3") as model_code,
+            TRIM(COALESCE(p."TNMPM1", p."ITNPM1", '')) as model_name,
+            TRIM(ot3."COLOT3") as color_code,
+            TRIM(ot3."STYOT3") as engine_no,
+            TRIM(ot3."TWHOT3") as warehouse_code,
+            COALESCE(ot3."QO1OT3", 1) as ordered_qty,
+            COALESCE(ot3."QR1OT3", 0) as received_qty,
+            COALESCE(ot3."UC1OT3", 0) as unit_cost,
+            TRIM(COALESCE(ot3."LCOT3", '')) as invoice_ref,
+            TRIM(COALESCE(ot3."RECOT3", '')) as receipt_flag,
+            ot3."RDTOT3" as receipt_date,
+            m4."DNOOM4" as receipt_no,
+            m4."DODOM4" as actual_receipt_date
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot3."PRDOT3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = '501' AND m4."RDNOM4" = ot3."ORDOT3" AND m4."RSEOM4" = ot3."SEQOT3"
+        WHERE ot3."ORDOT3" = :po_no AND ot3."SEQOT3" = :seq_no
+    """)
+    row = db.execute(sql, {"po_no": po_no, "seq_no": seq_no}).mappings().fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลรถยนต์ตาม PO #{po_no} ลำดับ {seq_no}")
+
+    res = dict(row)
+    is_rec = bool(res.get("received_qty", 0) > 0 or res.get("receipt_flag") == "R" or res.get("receipt_no"))
+    res["is_received"] = is_rec
+    res["po_date_formatted"] = format_as400_date_2digit(res.get("po_date"))
+    res["receipt_date_formatted"] = format_as400_date_2digit(res.get("actual_receipt_date") or res.get("receipt_date"))
+    res["unit_cost"] = float(res.get("unit_cost") or 0)
+    return {"success": True, "car": res}
+
+
+@router.post("/apm135/receive-car")
+def receive_car_into_gd1(
+    req: APM135ReceiveCarRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Process Goods Receipt for Car into Warehouse GD1 (AS/400 APM135 SCRN03 / BIKOM4)
+    """
+    # 1. Check order
+    sql_check = text("""
+        SELECT * FROM iszdta."BIKOT3"
+        WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no
+    """)
+    order = db.execute(sql_check, {"po_no": req.po_no, "seq_no": req.seq_no}).mappings().fetchone()
+    if not order:
+        raise HTTPException(status_code=404, detail=f"ไม่พบรายการสั่งซื้อ PO #{req.po_no} ลำดับ {req.seq_no}")
+
+    receipt_date_int = parse_date_to_yymmdd(req.receipt_date)
+    if not receipt_date_int:
+        receipt_date_int = int(datetime.now().strftime("%y%m%d"))
+
+    delivery_date_int = parse_date_to_yymmdd(req.delivery_date) if req.delivery_date else receipt_date_int
+
+    # 2. Generate next receipt voucher number DNOOM4 for doc code 611 (Car Receipt)
+    sql_max = text("""
+        SELECT COALESCE(MAX("DNOOM4"), 10000) as max_dno
+        FROM iszdta."BIKOM4"
+        WHERE "DCDOM4" = '611'
+    """)
+    max_dno = db.execute(sql_max).scalar() or 10000
+    next_receipt_no = int(max_dno) + 1
+
+    chassis_no = (order["SEROT3"] or "").strip()
+    model_code = (order["PRDOT3"] or "").strip()
+    color_code = (order["COLOT3"] or "").strip()
+    vendor_code = (order["VNOOT3"] or "").strip()
+    unit_cost = float(order["UC1OT3"] or 0)
+    company_code = (order["CMPOT3"] or "99").strip()
+    branch_code = (order["BRNOT3"] or "00").strip()
+    department_code = (req.department_code or order["DEPOT3"] or "01").strip()
+    warehouse_code = (req.warehouse_code or "GD1").strip()
+
+    # 3. Insert receipt line into iszdta."BIKOM4"
+    sql_insert_m4 = text("""
+        INSERT INTO iszdta."BIKOM4" (
+            "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+            "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
+            "PRDOM4", "COLOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
+            "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
+        ) VALUES (
+            'A', 26, :cmp, :brn, '611', :receipt_no, 1,
+            :dod, :dep, '501', :delivery_no, 1, :ser, :vno,
+            :prd, :col, 1, 1, :uc1, :ac1, :twh,
+            '501', :po_no, :seq_no, :podt, :ddt, 'ADMIN'
+        )
+    """)
+    db.execute(sql_insert_m4, {
+        "cmp": company_code,
+        "brn": branch_code,
+        "receipt_no": next_receipt_no,
+        "dod": receipt_date_int,
+        "dep": department_code,
+        "delivery_no": (req.delivery_no or str(req.po_no))[:15],
+        "ser": chassis_no[:20],
+        "vno": vendor_code[:5],
+        "prd": model_code[:20],
+        "col": color_code[:4],
+        "uc1": unit_cost,
+        "ac1": unit_cost,
+        "twh": warehouse_code[:3],
+        "po_no": req.po_no,
+        "seq_no": req.seq_no,
+        "podt": int(order["ODTOT3"] or receipt_date_int),
+        "ddt": delivery_date_int,
+    })
+
+    # 4. Update iszdta."BIKOT3" received status
+    sql_update_ot3 = text("""
+        UPDATE iszdta."BIKOT3"
+        SET "QR1OT3" = 1,
+            "RECOT3" = 'R',
+            "RDTOT3" = :rdt,
+            "TWHOT3" = :twh
+        WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no
+    """)
+    db.execute(sql_update_ot3, {
+        "rdt": receipt_date_int,
+        "twh": warehouse_code[:3],
+        "po_no": req.po_no,
+        "seq_no": req.seq_no,
+    })
+
+    # 5. Also update iszdta."BIKOM3" received quantity
+    sql_update_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET "QR1OM3" = COALESCE("QR1OM3", 0) + 1
+        WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no
+    """)
+    db.execute(sql_update_om3, {
+        "po_no": req.po_no,
+        "seq_no": req.seq_no,
+    })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": next_receipt_no,
+        "chassis_no": chassis_no,
+        "warehouse": warehouse_code,
+        "message": f"รับรถยนต์เลขตัวถัง {chassis_no} เข้าโกดัง {warehouse_code} เรียบร้อยแล้ว (ใบรับเลขที่ #{next_receipt_no})"
+    }
+
+
+
