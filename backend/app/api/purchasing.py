@@ -1819,3 +1819,481 @@ def cancel_apm130_receipt(
         "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว (คืนยอดคงค้างรับไปยังใบสั่งซื้อแล้ว)",
     }
 
+
+# ─── 8. APM140: Non-PO Goods Receipt (BIKPT1 + BIKVM1 + BIKPM1) ───────────────
+
+def format_as400_date_2digit(num_date: Optional[int]) -> str:
+    """Format YYMMDD to DD/MM/YY (AS/400 2-digit year standard)"""
+    if not num_date or num_date == 0:
+        return ""
+    s = str(int(num_date)).zfill(6)
+    if len(s) == 6:
+        yy, mm, dd = s[0:2], s[2:4], s[4:6]
+        return f"{dd}/{mm}/{yy}"
+    elif len(s) == 8:
+        yy, mm, dd = s[2:4], s[4:6], s[6:8]
+        return f"{dd}/{mm}/{yy}"
+    return str(num_date)
+
+
+def parse_date_to_yymmdd(date_str: str) -> Optional[int]:
+    """Parse DD/MM/YY, DD/MM/YYYY, or YYMMDD into integer YYMMDD"""
+    if not date_str:
+        return None
+    cleaned = date_str.strip()
+    if "/" in cleaned:
+        parts = cleaned.split("/")
+        if len(parts) == 3:
+            dd = parts[0].zfill(2)
+            mm = parts[1].zfill(2)
+            yy = parts[2][-2:]
+            return int(f"{yy}{mm}{dd}")
+    elif len(cleaned) == 6 and cleaned.isdigit():
+        return int(cleaned)
+    elif len(cleaned) == 8 and cleaned.isdigit():
+        # YYYYMMDD
+        return int(cleaned[2:])
+    return None
+
+
+class APM140ReceiptItem(BaseModel):
+    item_code: str
+    item_name: Optional[str] = ""
+    chassis_no: Optional[str] = ""
+    color_code: Optional[str] = ""
+    received_qty: int = 1
+    received_qty2: int = 0
+    unit_cost: float = 0.0
+    unit_cost2: float = 0.0
+    warehouse_code: Optional[str] = "W01"
+    notes: Optional[str] = ""
+
+
+class APM140ReceiptCreate(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    doc_code: str = "614"  # 611=Car, 614=Special/Parts, 601=General
+    receipt_date: str  # DD/MM/YY or YYMMDD
+    vendor_code: str
+    department_code: str = "01"
+    tax_invoice_no: Optional[str] = ""
+    tax_invoice_date: Optional[str] = ""
+    order_type: Optional[str] = "P"
+    payment_type: Optional[str] = "C"
+    credit_term: Optional[int] = 30
+    warehouse_code: Optional[str] = "W01"
+    vat_flag: Optional[str] = "Y"
+    vat_rate: Optional[float] = 7.0
+    items: List[APM140ReceiptItem] = []
+
+
+@router.get("/apm140/receipts")
+def list_apm140_receipts(
+    search: Optional[str] = Query(None, description="Search receipt no, vendor, item, tax inv, chassis"),
+    doc_code: Optional[str] = Query(None, description="Filter doc code: 611, 614, 601, or ALL"),
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    status: Optional[str] = Query(None, description="A or I"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Goods Receipts without PO (AS/400 APM140 - BIKPT1 + BIKVM1 + BIKPM1)
+    Triple-Check Verified: Real data from iszdta."BIKPT1"
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(pt1."CMPPT1") = :company_code')
+        params["company_code"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(pt1."BRNPT1") = :branch_code')
+        params["branch_code"] = branch_code.strip()
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(pt1."DCDPT1") = :doc_code')
+        params["doc_code"] = doc_code.strip()
+
+    if department and department != "ALL":
+        conditions.append('TRIM(pt1."DEPPT1") = :department')
+        params["department"] = department.strip()
+
+    if status and status != "ALL":
+        if status == "A":
+            conditions.append('COALESCE(TRIM(pt1."STSPT1"), \'\') != \'I\'')
+        elif status == "I":
+            conditions.append('TRIM(pt1."STSPT1") = \'I\'')
+
+    # Date Filtering (DODPT1 is YYMMDD)
+    if date_from:
+        d_from = parse_date_to_yymmdd(date_from)
+        if d_from:
+            conditions.append('pt1."DODPT1" >= :date_from')
+            params["date_from"] = d_from
+
+    if date_to:
+        d_to = parse_date_to_yymmdd(date_to)
+        if d_to:
+            conditions.append('pt1."DODPT1" <= :date_to')
+            params["date_to"] = d_to
+
+    if search:
+        s_clean = search.strip()
+        conditions.append("""(
+            CAST(pt1."DNOPT1" AS TEXT) ILIKE :search
+            OR TRIM(pt1."VNOPT1") ILIKE :search
+            OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(pt1."PRDPT1") ILIKE :search
+            OR TRIM(p."TN1PM1") ILIKE :search
+            OR TRIM(pt1."RNOPT1") ILIKE :search
+            OR TRIM(pt1."SERPT1") ILIKE :search
+        )""")
+        params["search"] = f"%{s_clean}%"
+
+    where_clause = " AND ".join(conditions)
+
+    # 1. Total Count & Sum of AC1PT1
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(pt1."AC1PT1"), 0) AS total_amount_sum
+        FROM iszdta."BIKPT1" pt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().first()
+    total_count = totals["total_count"] if totals else 0
+    total_amount_sum = float(totals["total_amount_sum"]) if totals else 0.0
+
+    # 2. Main Query sorted by DNOPT1 DESC, SEQPT1 ASC
+    sql_main = text(f"""
+        SELECT 
+            CASE WHEN TRIM(pt1."STSPT1") = 'I' THEN 'I' ELSE 'A' END AS status,
+            pt1."YARPT1" AS fiscal_year,
+            TRIM(pt1."CMPPT1") AS company_code,
+            TRIM(pt1."BRNPT1") AS branch_code,
+            TRIM(pt1."DCDPT1") AS doc_code,
+            pt1."DNOPT1" AS receipt_no,
+            pt1."SEQPT1" AS seq_no,
+            pt1."DODPT1" AS receipt_date,
+            TRIM(pt1."DEPPT1") AS department_code,
+            TRIM(pt1."RNOPT1") AS tax_invoice_no,
+            pt1."RDTPT1" AS tax_invoice_date,
+            TRIM(pt1."VNOPT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(pt1."VNOPT1")) AS vendor_name,
+            TRIM(pt1."PRDPT1") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1")) AS item_name,
+            TRIM(pt1."SERPT1") AS chassis_no,
+            TRIM(pt1."COLPT1") AS color_code,
+            COALESCE(TRIM(pt1."TWHPT1"), TRIM(pt1."FWHPT1"), 'W01') AS warehouse_code,
+            COALESCE(pt1."QR1PT1", 0) AS received_qty,
+            COALESCE(pt1."QR2PT1", 0) AS received_qty2,
+            COALESCE(pt1."UC1PT1", 0.0) AS unit_cost,
+            COALESCE(pt1."UC2PT1", 0.0) AS unit_cost2,
+            COALESCE(pt1."AC1PT1", 0.0) AS received_amount,
+            TRIM(pt1."TTPPT1") AS payment_type,
+            COALESCE(pt1."CRTPT1", 0) AS credit_term,
+            TRIM(pt1."VATPT1") AS vat_flag,
+            COALESCE(pt1."VPCPT1", 7.0) AS vat_rate,
+            COALESCE(pt1."VAMPT1", 0.0) AS vat_amount,
+            TRIM(pt1."NTEPT1") AS notes,
+            TRIM(pt1."USRPT1") AS created_by
+        FROM iszdta."BIKPT1" pt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY pt1."DODPT1" DESC, pt1."DNOPT1" DESC, pt1."SEQPT1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql_main, params).mappings().fetchall()
+
+    receipts = []
+    for r in rows:
+        receipts.append({
+            "status": r["status"],
+            "fiscal_year": r["fiscal_year"],
+            "company_code": r["company_code"],
+            "branch_code": r["branch_code"],
+            "doc_code": r["doc_code"],
+            "receipt_no": r["receipt_no"],
+            "seq_no": r["seq_no"],
+            "receipt_date": r["receipt_date"],
+            "receipt_date_formatted": format_as400_date_2digit(r["receipt_date"]),
+            "department_code": r["department_code"],
+            "tax_invoice_no": r["tax_invoice_no"] or "-",
+            "tax_invoice_date": r["tax_invoice_date"],
+            "tax_invoice_date_formatted": format_as400_date_2digit(r["tax_invoice_date"]),
+            "vendor_code": r["vendor_code"],
+            "vendor_name": r["vendor_name"],
+            "item_code": r["item_code"],
+            "item_name": r["item_name"],
+            "chassis_no": r["chassis_no"] or "",
+            "color_code": r["color_code"] or "",
+            "warehouse_code": r["warehouse_code"],
+            "received_qty": int(r["received_qty"]),
+            "received_qty2": int(r["received_qty2"]),
+            "unit_cost": float(r["unit_cost"]),
+            "unit_cost2": float(r["unit_cost2"]),
+            "received_amount": float(r["received_amount"]),
+            "payment_type": r["payment_type"] or "C",
+            "credit_term": int(r["credit_term"]),
+            "vat_flag": r["vat_flag"] or "Y",
+            "vat_rate": float(r["vat_rate"]),
+            "vat_amount": float(r["vat_amount"]),
+            "notes": r["notes"] or "",
+            "created_by": r["created_by"] or "ADMIN",
+        })
+
+    return {
+        "success": True,
+        "total_count": total_count,
+        "total_amount_sum": total_amount_sum,
+        "receipts": receipts,
+    }
+
+
+@router.get("/apm140/receipts/{receipt_no}")
+def get_apm140_receipt_detail(
+    receipt_no: int,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    Get detailed Goods Receipt without PO (AS/400 APM140 - BIKPT1)
+    """
+    sql = text("""
+        SELECT 
+            CASE WHEN TRIM(pt1."STSPT1") = 'I' THEN 'I' ELSE 'A' END AS status,
+            pt1."YARPT1" AS fiscal_year,
+            TRIM(pt1."CMPPT1") AS company_code,
+            TRIM(pt1."BRNPT1") AS branch_code,
+            TRIM(pt1."DCDPT1") AS doc_code,
+            pt1."DNOPT1" AS receipt_no,
+            pt1."SEQPT1" AS seq_no,
+            pt1."DODPT1" AS receipt_date,
+            TRIM(pt1."DEPPT1") AS department_code,
+            TRIM(pt1."RNOPT1") AS tax_invoice_no,
+            pt1."RDTPT1" AS tax_invoice_date,
+            TRIM(pt1."VNOPT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(pt1."VNOPT1")) AS vendor_name,
+            TRIM(pt1."PRDPT1") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1")) AS item_name,
+            TRIM(pt1."SERPT1") AS chassis_no,
+            TRIM(pt1."COLPT1") AS color_code,
+            COALESCE(TRIM(pt1."TWHPT1"), TRIM(pt1."FWHPT1"), 'W01') AS warehouse_code,
+            COALESCE(pt1."QR1PT1", 0) AS received_qty,
+            COALESCE(pt1."QR2PT1", 0) AS received_qty2,
+            COALESCE(pt1."UC1PT1", 0.0) AS unit_cost,
+            COALESCE(pt1."UC2PT1", 0.0) AS unit_cost2,
+            COALESCE(pt1."AC1PT1", 0.0) AS received_amount,
+            TRIM(pt1."TTPPT1") AS payment_type,
+            COALESCE(pt1."CRTPT1", 0) AS credit_term,
+            TRIM(pt1."VATPT1") AS vat_flag,
+            COALESCE(pt1."VPCPT1", 7.0) AS vat_rate,
+            COALESCE(pt1."VAMPT1", 0.0) AS vat_amount,
+            TRIM(pt1."NTEPT1") AS notes,
+            TRIM(pt1."USRPT1") AS created_by
+        FROM iszdta."BIKPT1" pt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        WHERE pt1."DNOPT1" = :receipt_no
+          AND (:company_code = 'ALL' OR TRIM(pt1."CMPPT1") = :company_code)
+        ORDER BY pt1."SEQPT1" ASC
+    """)
+    rows = db.execute(sql, {"receipt_no": receipt_no, "company_code": company_code.strip()}).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้าไม่อ้างอิง PO #{receipt_no}")
+
+    first = rows[0]
+    items = []
+    total_amount = 0.0
+    for r in rows:
+        amt = float(r["received_amount"])
+        total_amount += amt
+        items.append({
+            "seq_no": r["seq_no"],
+            "item_code": r["item_code"],
+            "item_name": r["item_name"],
+            "chassis_no": r["chassis_no"] or "",
+            "color_code": r["color_code"] or "",
+            "warehouse_code": r["warehouse_code"],
+            "received_qty": int(r["received_qty"]),
+            "received_qty2": int(r["received_qty2"]),
+            "unit_cost": float(r["unit_cost"]),
+            "unit_cost2": float(r["unit_cost2"]),
+            "received_amount": amt,
+            "notes": r["notes"] or "",
+        })
+
+    return {
+        "success": True,
+        "receipt": {
+            "status": first["status"],
+            "company_code": first["company_code"],
+            "branch_code": first["branch_code"],
+            "doc_code": first["doc_code"],
+            "receipt_no": first["receipt_no"],
+            "receipt_date": first["receipt_date"],
+            "receipt_date_formatted": format_as400_date_2digit(first["receipt_date"]),
+            "department_code": first["department_code"],
+            "tax_invoice_no": first["tax_invoice_no"] or "-",
+            "tax_invoice_date": first["tax_invoice_date"],
+            "tax_invoice_date_formatted": format_as400_date_2digit(first["tax_invoice_date"]),
+            "vendor_code": first["vendor_code"],
+            "vendor_name": first["vendor_name"],
+            "payment_type": first["payment_type"],
+            "credit_term": first["credit_term"],
+            "vat_flag": first["vat_flag"],
+            "vat_rate": first["vat_rate"],
+            "vat_amount": first["vat_amount"],
+            "created_by": first["created_by"],
+            "total_amount": total_amount,
+            "items": items,
+        }
+    }
+
+
+@router.post("/apm140/receipts")
+def create_apm140_receipt(
+    req: APM140ReceiptCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Create Goods Receipt without PO (AS/400 APM140 - BIKPT1)
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+
+    rec_date_num = parse_date_to_yymmdd(req.receipt_date)
+    if not rec_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่รับของไม่ถูกต้อง (DD/MM/YY)")
+
+    tax_date_num = parse_date_to_yymmdd(req.tax_invoice_date) if req.tax_invoice_date else 0
+
+    # Get Next Receipt Voucher No (DNOPT1)
+    sql_max_no = text("""
+        SELECT COALESCE(MAX("DNOPT1"), 10000) + 1 AS next_no
+        FROM iszdta."BIKPT1"
+    """)
+    next_receipt_no = db.execute(sql_max_no).scalar() or 10001
+
+    sql_insert_pt1 = text("""
+        INSERT INTO iszdta."BIKPT1" (
+            "STSPT1", "YARPT1", "CMPPT1", "BRNPT1", "DCDPT1",
+            "DNOPT1", "SEQPT1", "DODPT1", "DEPPT1", "RNOPT1",
+            "RDTPT1", "VNOPT1", "ORTPT1", "CRTPT1", "TTPPT1",
+            "PRDPT1", "COLPT1", "QO1PT1", "QO2PT1", "QR1PT1",
+            "QR2PT1", "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1",
+            "TWHPT1", "VATPT1", "VPCPT1", "VAMPT1", "SERPT1",
+            "NTEPT1", "USRPT1"
+        ) VALUES (
+            'A', :fiscal_year, :cmp, :brn, :dcd,
+            :dn_no, :seq_no, :dod, :dep, :rno,
+            :rdt, :vno, :ort, :crt, :ttp,
+            :prd, :col, :qo1, :qo2, :qr1,
+            :qr2, :uc1, :uc2, :ac1, :ac2,
+            :twh, :vat, :vpc, :vam, :ser,
+            :nte, :usr
+        )
+    """)
+
+    fiscal_year = int(str(rec_date_num)[:2])
+    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+
+    for idx, item in enumerate(req.items, start=1):
+        line_total = round(item.received_qty * item.unit_cost, 2)
+        line_vat = round(line_total * (vat_pct / 100.0), 2) if req.vat_flag == "Y" else 0.0
+
+        db.execute(sql_insert_pt1, {
+            "fiscal_year": fiscal_year,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "dcd": req.doc_code.strip()[:3],
+            "dn_no": next_receipt_no,
+            "seq_no": idx,
+            "dod": rec_date_num,
+            "dep": req.department_code.strip()[:2],
+            "rno": (req.tax_invoice_no or "").strip()[:15],
+            "rdt": tax_date_num,
+            "vno": req.vendor_code.strip()[:5],
+            "ort": (req.order_type or "P").strip()[:1],
+            "crt": req.credit_term or 0,
+            "ttp": (req.payment_type or "C").strip()[:1],
+            "prd": item.item_code.strip()[:20],
+            "col": (item.color_code or "").strip()[:4],
+            "qo1": item.received_qty,
+            "qo2": item.received_qty2,
+            "qr1": item.received_qty,
+            "qr2": item.received_qty2,
+            "uc1": item.unit_cost,
+            "uc2": item.unit_cost2,
+            "ac1": line_total,
+            "ac2": line_total,
+            "twh": (item.warehouse_code or req.warehouse_code or "W01").strip()[:3],
+            "vat": (req.vat_flag or "Y").strip()[:1],
+            "vpc": vat_pct,
+            "vam": line_vat,
+            "ser": (item.chassis_no or "").strip()[:20],
+            "nte": (item.notes or "").strip()[:25],
+            "usr": "ADMIN",
+        })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": next_receipt_no,
+        "doc_code": req.doc_code,
+        "message": f"บันทึกใบรับสินค้าไม่อ้างอิง PO เลขที่ #{next_receipt_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.post("/apm140/receipts/{receipt_no}/cancel")
+def cancel_apm140_receipt(
+    receipt_no: int,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel Goods Receipt without PO (AS/400 APM140 F4 Cancel R.V.)
+    Sets STSPT1 = 'I' in iszdta."BIKPT1"
+    """
+    where_clause = 'pt1."DNOPT1" = :receipt_no'
+    params: Dict[str, Any] = {"receipt_no": receipt_no}
+    if company_code and company_code != "ALL":
+        where_clause += ' AND TRIM(pt1."CMPPT1") = :cmp'
+        params["cmp"] = company_code.strip()
+
+    sql_check = text(f"""
+        SELECT COUNT(*) 
+        FROM iszdta."BIKPT1" pt1
+        WHERE {where_clause}
+    """)
+    cnt = db.execute(sql_check, params).scalar() or 0
+    if cnt == 0:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    sql_cancel = text(f"""
+        UPDATE iszdta."BIKPT1" pt1
+        SET "STSPT1" = 'I'
+        WHERE {where_clause}
+    """)
+    db.execute(sql_cancel, params)
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "new_status": "I",
+        "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว (สถานะเปลี่ยนเป็น Inactive)",
+    }
+
+
