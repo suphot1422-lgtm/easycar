@@ -1,11 +1,11 @@
 "use client"
 
-import React, { useState, useEffect, useMemo, useRef } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, Plus, Eye, Printer, ArrowLeft,
-  ChevronLeft, ChevronRight, Check, X,
-  ShoppingCart, FileText, CheckCircle2, AlertCircle, Building2, User, Trash2, Edit3, Calendar
+  Search, RefreshCw, Plus, ArrowLeft,
+  ChevronLeft, ChevronRight, Check,
+  ShoppingCart, FileText, Building2, Trash2, Edit3, Printer
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,7 +17,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
-import { formatCurrency, as400SortCompare, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, thaiBahtText } from "@/lib/utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 
@@ -49,28 +49,13 @@ interface POHeader {
 
 interface POLineItem {
   seq_no: number
-  pr_type?: string
-  pr_no?: string
-  pr_date?: string
-  ref_req_no?: string
-  chassis_no?: string
-  due_date?: string
   item_code: string
   item_name: string
-  pr_qty_main?: number
-  pr_qty_sub?: number
   qty1: number
-  qty2: number
-  rem_qty_main?: number
-  rem_qty_sub?: number
   unit_cost1: number
-  unit_cost2: number
   amount: number
+  chassis_no?: string
   status?: string
-  branch_code?: string
-  dept_code?: string
-  vat_type?: string
-  remark?: string
 }
 
 interface VendorItem {
@@ -95,17 +80,8 @@ interface ProductItem {
   name_th: string
   name_en?: string
   unit1?: string
-  unit2?: string
   cost1: number
-  cost2: number
   price1: number
-  price2: number
-  default_warehouse?: string
-}
-
-interface CustomerItem {
-  customer_code: string
-  customer_name: string
 }
 
 interface LookupOption {
@@ -131,6 +107,9 @@ export default function APM110Page() {
 
   // ── View Mode: "list" (Screen 1) or "form" (Screen 2) ──
   const [viewMode, setViewMode] = useState<"list" | "form">("list")
+
+  // ── Screen 2 Active Tab: "vendor" (Tab 1) | "items" (Tab 2) ──
+  const [activeTab, setActiveTab] = useState<"vendor" | "items">("vendor")
 
   // ── Screen 1: Filter & Listing State ──
   const [orders, setOrders] = useState<POHeader[]>([])
@@ -186,16 +165,12 @@ export default function APM110Page() {
   const [vatFlag, setVatFlag] = useState<"Y" | "N">("Y")
   const [orderType, setOrderType] = useState("P") // P, T, S, L
   const [reqNo, setReqNo] = useState("")
-  const [customerCode, setCustomerCode] = useState("")
-  const [customerName, setCustomerName] = useState("")
-  const [invoiceNo, setInvoiceNo] = useState("")
-  const [invoiceDate, setInvoiceDate] = useState("")
   const [noteDesc, setNoteDesc] = useState("ตรีเพชรอีซูซุเซลส์ บจก.\n1088 ถนนวิภาวดีรังสิต แขวงจตุจักร\nเขตจตุจักร")
 
-  // Line items
+  // Line items (AS/400 structure: seq_no, item_code, item_name, qty1, unit_cost1, amount, chassis_no)
   const [lineItems, setLineItems] = useState<POLineItem[]>([])
 
-  // Subfile Search bar
+  // Line item search in Tab 2
   const [itemSearchText, setItemSearchText] = useState("")
 
   // Modals
@@ -313,6 +288,7 @@ export default function APM110Page() {
   // ── Open Screen 2 for New PO ──
   const handleOpenNewPO = async () => {
     setIsEditMode(false)
+    setActiveTab("vendor")
     setPoType("N")
     setTxnMonth("09/26")
     setCompanyCode("99")
@@ -324,10 +300,6 @@ export default function APM110Page() {
     setVatFlag("Y")
     setOrderType("P")
     setReqNo("")
-    setCustomerCode("")
-    setCustomerName("")
-    setInvoiceNo("")
-    setInvoiceDate("")
     setShipToBranch("00")
     setWarehouse("W00")
     setLineItems([])
@@ -338,6 +310,8 @@ export default function APM110Page() {
       if (res.ok) {
         const data = await res.json()
         setOrderNo(String(data.next_po_number || ""))
+      } else {
+        setOrderNo("")
       }
     } catch {
       setOrderNo("")
@@ -349,15 +323,16 @@ export default function APM110Page() {
   }
 
   // ── Open Screen 2 for Edit PO ──
-  const handleOpenEditPO = async (targetOrderNo: number) => {
-    if (!targetOrderNo) return
+  const handleOpenEditPO = async (targetOrderNo: number | string) => {
+    if (!targetOrderNo || targetOrderNo === "undefined") return
     setLoading(true)
     try {
       const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${targetOrderNo}`)
       if (res.ok) {
         const data = await res.json()
         setIsEditMode(true)
-        setOrderNo(String(data.order_no))
+        setActiveTab("vendor")
+        setOrderNo(String(data.order_no || targetOrderNo))
         setPoDate(data.order_date_formatted || "22/09/26")
         setCompanyCode(data.company_code || "99")
         setBranchCode(data.branch_code || "00")
@@ -367,10 +342,6 @@ export default function APM110Page() {
         setVatFlag((data.vat_flag || "Y").toUpperCase() === "N" ? "N" : "Y")
         setOrderType(data.order_type || "P")
         setReqNo(data.req_no || "")
-        setCustomerCode(data.customer_code || "")
-        setCustomerName(data.customer_name || "")
-        setInvoiceNo(data.invoice_no || "")
-        setInvoiceDate(data.invoice_date_formatted || "")
         setShipToBranch(data.ship_to_branch || "00")
         setChangwat(data.changwat_code || "00")
         setNoteDesc([data.desc1, data.desc2, data.desc3].filter(Boolean).join("\n"))
@@ -382,26 +353,15 @@ export default function APM110Page() {
           setPoType("N")
         }
 
-        // Lines
+        // Lines (AS/400 format)
         const lines: POLineItem[] = (data.lines || []).map((l: any, idx: number) => ({
           seq_no: idx + 1,
-          pr_type: "PR",
-          pr_no: data.req_no || `PR-${targetOrderNo}`,
-          pr_date: data.order_date_formatted || "22/09/26",
-          ref_req_no: data.req_no || "",
-          chassis_no: l.frame_no || "",
-          due_date: data.order_date_formatted || "22/09/26",
           item_code: l.item_code,
           item_name: l.item_name,
-          pr_qty_main: l.qty1,
-          pr_qty_sub: l.qty2 || 0,
-          qty1: l.qty1,
-          qty2: l.qty2 || 0,
-          rem_qty_main: 0,
-          rem_qty_sub: 0,
-          unit_cost1: l.unit_cost1,
-          unit_cost2: l.unit_cost2 || 0,
+          qty1: l.qty1 || 1,
+          unit_cost1: l.unit_cost1 || 0,
           amount: l.amount || (l.qty1 * l.unit_cost1),
+          chassis_no: l.frame_no || "",
           status: l.status || "A",
         }))
         setLineItems(lines)
@@ -428,7 +388,7 @@ export default function APM110Page() {
     return lineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   }, [lineItems])
 
-  const totalDiscount = 0.00 // standard 0 for now
+  const totalDiscount = 0.00
 
   const netBeforeVat = subTotal - totalDiscount
 
@@ -438,28 +398,17 @@ export default function APM110Page() {
 
   const grandTotal = netBeforeVat + vatAmount
 
-  // ── Add Item to Subfile ──
+  // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
     const nextSeq = lineItems.length + 1
     const newItem: POLineItem = {
       seq_no: nextSeq,
-      pr_type: poType === "Y" ? "รถยนต์" : "ทั่วไป",
-      pr_no: reqNo || `PR-00${nextSeq}`,
-      pr_date: poDate,
-      ref_req_no: reqNo || "",
-      chassis_no: "",
-      due_date: deliveryDueDate || poDate,
       item_code: prod.product_code,
       item_name: prod.name_th,
-      pr_qty_main: 1,
-      pr_qty_sub: 0,
       qty1: 1,
-      qty2: 0,
-      rem_qty_main: 0,
-      rem_qty_sub: 0,
       unit_cost1: prod.cost1 || 0,
-      unit_cost2: prod.cost2 || 0,
       amount: prod.cost1 || 0,
+      chassis_no: "",
       status: "A"
     }
     setLineItems([...lineItems, newItem])
@@ -497,7 +446,7 @@ export default function APM110Page() {
       return
     }
     if (lineItems.length === 0) {
-      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการในแท็บที่ 2")
       return
     }
 
@@ -520,10 +469,10 @@ export default function APM110Page() {
         currency_code: "BHT",
         exchange_rate: 1.0,
         req_no: reqNo,
-        customer_code: customerCode,
-        customer_name: customerName,
-        invoice_no: invoiceNo,
-        invoice_date: invoiceDate,
+        customer_code: "",
+        customer_name: "",
+        invoice_no: "",
+        invoice_date: "",
         area_code: "",
         sub_area_code: "",
         changwat_code: changwat,
@@ -531,15 +480,15 @@ export default function APM110Page() {
         desc2: descLines[1] || "",
         desc3: descLines[2] || "",
         is_edit: isEditMode,
-        existing_order_no: isEditMode && orderNo ? Number(orderNo) : undefined,
+        existing_order_no: isEditMode && orderNo && orderNo !== "undefined" ? Number(orderNo) : undefined,
         items: lineItems.map((it, idx) => ({
           seq_no: idx + 1,
           item_code: it.item_code,
           item_name: it.item_name,
           qty1: it.qty1,
-          qty2: it.qty2 || 0,
+          qty2: 0,
           unit_cost1: it.unit_cost1,
-          unit_cost2: it.unit_cost2 || 0,
+          unit_cost2: 0,
           amount: it.amount,
           branch_code: branchCode,
           dept_code: deptCode,
@@ -590,7 +539,7 @@ export default function APM110Page() {
     }
   }
 
-  // ── Vendor Lookup Modal Logic ──
+  // ── Vendor Lookup Modal ──
   const handleOpenVendorModal = async () => {
     setVendorModalOpen(true)
     setLoadingVendors(true)
@@ -622,7 +571,7 @@ export default function APM110Page() {
     }
   }
 
-  // ── Product Lookup Modal Logic ──
+  // ── Product Lookup Modal ──
   const handleOpenProductModal = async () => {
     setProductModalOpen(true)
     setLoadingProducts(true)
@@ -654,15 +603,14 @@ export default function APM110Page() {
     }
   }
 
-  // Filtered line items by search box in Screen 2
+  // Filtered line items by search box in Tab 2
   const displayedLineItems = useMemo(() => {
     if (!itemSearchText.trim()) return lineItems
     const t = itemSearchText.trim().toLowerCase()
     return lineItems.filter(it =>
       it.item_code.toLowerCase().includes(t) ||
       it.item_name.toLowerCase().includes(t) ||
-      (it.chassis_no || "").toLowerCase().includes(t) ||
-      (it.pr_no || "").toLowerCase().includes(t)
+      (it.chassis_no || "").toLowerCase().includes(t)
     )
   }, [lineItems, itemSearchText])
 
@@ -824,7 +772,7 @@ export default function APM110Page() {
             </div>
           </div>
 
-          {/* Data Table (Columns Matching Image 2) */}
+          {/* Data Table */}
           <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex-1 flex flex-col">
             <div className="overflow-x-auto">
               <Table>
@@ -873,7 +821,6 @@ export default function APM110Page() {
                               : "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                           }`}
                         >
-                          {/* ประเภทใบสั่งซื้อ */}
                           <TableCell className="text-center">
                             <Badge
                               variant="outline"
@@ -887,22 +834,18 @@ export default function APM110Page() {
                             </Badge>
                           </TableCell>
 
-                          {/* เลขที่ใบสั่งซื้อ */}
                           <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
                             {ord.order_no}
                           </TableCell>
 
-                          {/* วันที่ */}
                           <TableCell className="text-center font-mono">
                             {ord.order_date_formatted || "-"}
                           </TableCell>
 
-                          {/* วันครบกำหนดส่ง */}
                           <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400">
                             {ord.delivery_date_formatted || ord.order_date_formatted || "-"}
                           </TableCell>
 
-                          {/* รหัสสินค้า / ผู้จำหน่าย */}
                           <TableCell>
                             <div className="flex flex-col">
                               <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -916,12 +859,10 @@ export default function APM110Page() {
                             </div>
                           </TableCell>
 
-                          {/* เงื่อนไขชำระเงิน */}
                           <TableCell className="text-center font-mono">
                             {ord.credit_term ? `${ord.credit_term} วัน` : "-"}
                           </TableCell>
 
-                          {/* ภาษีมูลค่าเพิ่ม */}
                           <TableCell className="text-center">
                             {ord.vat_flag === "N" ? (
                               <span className="text-slate-400 text-xs">ยกเว้น</span>
@@ -930,12 +871,10 @@ export default function APM110Page() {
                             )}
                           </TableCell>
 
-                          {/* จำนวนเงิน */}
                           <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                             {formatCurrency(ord.total_amount)}
                           </TableCell>
 
-                          {/* หมายเหตุ */}
                           <TableCell className="text-slate-600 dark:text-slate-400 truncate max-w-[240px]">
                             {ord.remark || ord.dept_name || "-"}
                           </TableCell>
@@ -949,7 +888,6 @@ export default function APM110Page() {
 
             {/* Bottom Bar: Action Buttons & Pagination */}
             <div className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-              {/* Left Action: เพิ่มใบสั่งซื้อ */}
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
@@ -964,7 +902,6 @@ export default function APM110Page() {
                 </span>
               </div>
 
-              {/* Middle: Pagination Controls */}
               <div className="flex items-center gap-2">
                 <span className="text-slate-600 dark:text-slate-400 text-xs">
                   หน้า {page} จาก {totalPages} ({orders.length} รายการ)
@@ -991,7 +928,6 @@ export default function APM110Page() {
                 </div>
               </div>
 
-              {/* Right Action: Action Buttons */}
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -1042,7 +978,7 @@ export default function APM110Page() {
 
 
       {/* ========================================================================= */}
-      {/* SCREEN 2: ฟอร์มบันทึก/แก้ไขข้อมูลใบสั่งซื้อ (PO Entry & Detail Form)      */}
+      {/* SCREEN 2: ฟอร์มบันทึก/แก้ไขข้อมูลใบสั่งซื้อ (Tabbed Architecture)         */}
       {/* ========================================================================= */}
       {viewMode === "form" && (
         <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
@@ -1062,7 +998,9 @@ export default function APM110Page() {
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
               <div>
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {isEditMode ? `แก้ไขข้อมูลใบสั่งซื้อ #${orderNo}` : "บันทึกข้อมูลใบสั่งซื้อใหม่ (P.O. Entry)"}
+                  {isEditMode && orderNo && orderNo !== "undefined"
+                    ? `แก้ไขข้อมูลใบสั่งซื้อ #${orderNo}`
+                    : "บันทึกข้อมูลใบสั่งซื้อใหม่ (P.O. Entry)"}
                 </span>
                 <span className="text-xs text-slate-500 ml-2 font-mono">
                   [APM110]
@@ -1151,7 +1089,7 @@ export default function APM110Page() {
               <div className="flex flex-col gap-1">
                 <label className="font-semibold text-slate-700 dark:text-slate-300">เลขที่เอกสาร</label>
                 <Input
-                  value={orderNo ? orderNo : "(รันเลขอัตโนมัติ)"}
+                  value={orderNo && orderNo !== "undefined" ? orderNo : "(รันเลขอัตโนมัติ)"}
                   disabled
                   className="text-xs h-8 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300"
                 />
@@ -1172,443 +1110,501 @@ export default function APM110Page() {
             </div>
           </div>
 
-          {/* Section 2: ข้อมูลตัวแทนจำหน่ายและเงื่อนไขการค้า (3-Column Layout Matching Photo) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-4 text-xs">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          {/* ── TABS NAVIGATION (แท็บตรงกลาง เพื่อแก้ปัญหาจอล้น) ── */}
+          <div className="flex items-center gap-2 border-b border-slate-300 dark:border-slate-700 px-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab("vendor")}
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-md transition-colors border-t border-x ${
+                activeTab === "vendor"
+                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-700 border-b-white dark:border-b-slate-900 shadow-sm"
+                  : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200"
+              }`}
+            >
+              <Building2 className="w-4 h-4" />
+              <span>1. ข้อมูลผู้ขายและเงื่อนไขทางการค้า</span>
+            </button>
 
-              {/* คอลัมน์ซ้าย (ข้อมูลตัวแทนจำหน่าย) - 5 cols */}
-              <div className="md:col-span-5 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
-                <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <span>ข้อมูลตัวแทนจำหน่าย / เจ้าหนี้</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleOpenVendorModal}
-                    className="h-6 text-[11px] px-2 text-blue-600 border-blue-300 hover:bg-blue-50"
-                  >
-                    ค้นหาผู้ขาย (F2)
-                  </Button>
-                </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("items")}
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-md transition-colors border-t border-x ${
+                activeTab === "items"
+                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-700 border-b-white dark:border-b-slate-900 shadow-sm"
+                  : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200"
+              }`}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>2. รายการสินค้าในใบสั่งซื้อ</span>
+              <Badge variant="secondary" className="text-[10px] ml-1 px-1.5 py-0 font-mono">
+                {lineItems.length}
+              </Badge>
+            </button>
+          </div>
 
-                {/* รหัสตัวแทนจำหน่าย */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">รหัสตัวแทนจำหน่าย</span>
-                  <div className="col-span-2 flex gap-1.5">
-                    <Input
-                      value={vendorCode}
-                      onChange={(e) => setVendorCode(e.target.value)}
-                      onBlur={() => handleSelectVendor(vendorCode)}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleSelectVendor(vendorCode) }}
-                      maxLength={10}
-                      className="text-xs h-7 font-mono font-bold bg-white dark:bg-slate-800"
-                    />
+          {/* ── TAB 1 CONTENT: ข้อมูลตัวแทนจำหน่ายและเงื่อนไขทางการค้า ── */}
+          {activeTab === "vendor" && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-b shadow-sm p-4 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+
+                {/* คอลัมน์ซ้าย (ข้อมูลตัวแทนจำหน่าย) - 5 cols */}
+                <div className="md:col-span-5 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <span>ข้อมูลตัวแทนจำหน่าย / เจ้าหนี้</span>
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
-                      onClick={() => handleSelectVendor(vendorCode)}
-                      className="h-7 px-2 text-[11px]"
+                      onClick={handleOpenVendorModal}
+                      className="h-6 text-[11px] px-2 text-blue-600 border-blue-300 hover:bg-blue-50"
                     >
-                      ดึงข้อมูล
+                      ค้นหาผู้ขาย (F2)
+                    </Button>
+                  </div>
+
+                  {/* รหัสตัวแทนจำหน่าย */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">รหัสตัวแทนจำหน่าย</span>
+                    <div className="col-span-2 flex gap-1.5">
+                      <Input
+                        value={vendorCode}
+                        onChange={(e) => setVendorCode(e.target.value)}
+                        onBlur={() => handleSelectVendor(vendorCode)}
+                        onKeyDown={(e) => { if (e.key === "Enter") handleSelectVendor(vendorCode) }}
+                        maxLength={10}
+                        className="text-xs h-7 font-mono font-bold bg-white dark:bg-slate-800"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleSelectVendor(vendorCode)}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        ดึงข้อมูล
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* ชื่อ */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">ชื่อ</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={vendorName}
+                        disabled
+                        className="text-xs h-7 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ที่อยู่ */}
+                  <div className="grid grid-cols-3 items-start gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400 pt-1">ที่อยู่</span>
+                    <div className="col-span-2 flex flex-col gap-1">
+                      <Input
+                        value={vendorAddress1}
+                        onChange={(e) => setVendorAddress1(e.target.value)}
+                        className="text-xs h-7 bg-white dark:bg-slate-800"
+                      />
+                      <Input
+                        value={vendorAddress2}
+                        onChange={(e) => setVendorAddress2(e.target.value)}
+                        className="text-xs h-7 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* สาขา / เลขผู้เสียภาษี */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">สาขา / เลขผู้เสียภาษี</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={taxBranchLine}
+                        disabled
+                        className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* จังหวัด */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">จังหวัด</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={changwat}
+                        onChange={(e) => setChangwat(e.target.value)}
+                        maxLength={2}
+                        className="text-xs h-7 font-mono w-24 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ประเทศ */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">ประเทศ</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        className="text-xs h-7 w-32 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* บุคคลติดต่อ */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={contactPerson}
+                        onChange={(e) => setContactPerson(e.target.value)}
+                        className="text-xs h-7 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* คอลัมน์กลาง (แผนกและเงื่อนไขจัดส่ง) - 4 cols */}
+                <div className="md:col-span-4 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
+                    เงื่อนไขทางการค้าและการจัดส่ง
+                  </div>
+
+                  {/* แผนก */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">แผนก</span>
+                    <div className="col-span-2">
+                      <select
+                        value={deptCode}
+                        onChange={(e) => setDeptCode(e.target.value)}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
+                      >
+                        {departments.map(d => (
+                          <option key={d.code} value={d.code}>{d.code} {d.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* เงื่อนไขชำระเงิน (วัน) */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระเงิน (วัน)</span>
+                    <div className="col-span-2">
+                      <Input
+                        type="number"
+                        value={creditTerm}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 0
+                          setCreditTerm(val)
+                          setDeliveryDueDate(calculateDueDate(poDate, val))
+                        }}
+                        onFocus={(e) => e.target.select()}
+                        className="text-xs h-7 font-mono w-28 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ส่งไปยังสาขา */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</span>
+                    <div className="col-span-2">
+                      <select
+                        value={shipToBranch}
+                        onChange={(e) => setShipToBranch(e.target.value)}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
+                      >
+                        {branches.map(b => (
+                          <option key={b.code} value={b.code}>{b.code} {b.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* คลังสินค้า */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</span>
+                    <div className="col-span-2">
+                      <select
+                        value={warehouse}
+                        onChange={(e) => setWarehouse(e.target.value)}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
+                      >
+                        {warehouses.map(w => (
+                          <option key={w.code} value={w.code}>{w.code} {w.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* วันครบกำหนดส่ง */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</span>
+                    <div className="col-span-2">
+                      <AS400DatePicker
+                        value={deliveryDueDate}
+                        onChange={setDeliveryDueDate}
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ภาษีมูลค่าเพิ่ม */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">ภาษีมูลค่าเพิ่ม</span>
+                    <div className="col-span-2">
+                      <select
+                        value={vatFlag}
+                        onChange={(e) => setVatFlag(e.target.value as "Y" | "N")}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="Y">Y - มีภาษีมูลค่าเพิ่ม (VAT 7%)</option>
+                        <option value="N">N - ยกเว้นภาษีมูลค่าเพิ่ม</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* เลขที่ใบขอซื้อ (Ref) */}
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</span>
+                    <div className="col-span-2">
+                      <Input
+                        value={reqNo}
+                        onChange={(e) => setReqNo(e.target.value)}
+                        className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* คอลัมน์ขวา (หมายเหตุ) - 3 cols */}
+                <div className="md:col-span-3 flex flex-col gap-2">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
+                    หมายเหตุ (Note Description)
+                  </div>
+                  <textarea
+                    value={noteDesc}
+                    onChange={(e) => setNoteDesc(e.target.value)}
+                    rows={9}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded p-2 text-xs font-mono text-slate-900 dark:text-slate-100 resize-none focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                  <div className="pt-2 flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setActiveTab("items")}
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 h-7 flex items-center gap-1"
+                    >
+                      <span>ไปยังแท็บรายการสินค้า</span>
+                      <span>➔</span>
                     </Button>
                   </div>
                 </div>
 
-                {/* ชื่อ */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">ชื่อ</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={vendorName}
-                      disabled
-                      className="text-xs h-7 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
-                    />
-                  </div>
-                </div>
-
-                {/* ที่อยู่ */}
-                <div className="grid grid-cols-3 items-start gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400 pt-1">ที่อยู่</span>
-                  <div className="col-span-2 flex flex-col gap-1">
-                    <Input
-                      value={vendorAddress1}
-                      onChange={(e) => setVendorAddress1(e.target.value)}
-                      className="text-xs h-7 bg-white dark:bg-slate-800"
-                    />
-                    <Input
-                      value={vendorAddress2}
-                      onChange={(e) => setVendorAddress2(e.target.value)}
-                      className="text-xs h-7 bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* สาขา / เลขผู้เสียภาษี */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">สาขา / เลขผู้เสียภาษี</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={taxBranchLine}
-                      disabled
-                      className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* จังหวัด */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">จังหวัด</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={changwat}
-                      onChange={(e) => setChangwat(e.target.value)}
-                      maxLength={2}
-                      className="text-xs h-7 font-mono w-24 bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* ประเทศ */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">ประเทศ</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="text-xs h-7 w-32 bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* บุคคลติดต่อ */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={contactPerson}
-                      onChange={(e) => setContactPerson(e.target.value)}
-                      className="text-xs h-7 bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* คอลัมน์กลาง (แผนกและเงื่อนไขจัดส่ง) - 4 cols */}
-              <div className="md:col-span-4 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
-                <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
-                  เงื่อนไขทางการค้าและการจัดส่ง
-                </div>
-
-                {/* แผนก */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">แผนก</span>
-                  <div className="col-span-2">
-                    <select
-                      value={deptCode}
-                      onChange={(e) => setDeptCode(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      {departments.map(d => (
-                        <option key={d.code} value={d.code}>{d.code} {d.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* เงื่อนไขชำระเงิน (วัน) */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระเงิน (วัน)</span>
-                  <div className="col-span-2">
-                    <Input
-                      type="number"
-                      value={creditTerm}
-                      onChange={(e) => {
-                        const val = Number(e.target.value) || 0
-                        setCreditTerm(val)
-                        setDeliveryDueDate(calculateDueDate(poDate, val))
-                      }}
-                      onFocus={(e) => e.target.select()}
-                      className="text-xs h-7 font-mono w-28 bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* ส่งไปยังสาขา */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</span>
-                  <div className="col-span-2">
-                    <select
-                      value={shipToBranch}
-                      onChange={(e) => setShipToBranch(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      {branches.map(b => (
-                        <option key={b.code} value={b.code}>{b.code} {b.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* คลังสินค้า */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</span>
-                  <div className="col-span-2">
-                    <select
-                      value={warehouse}
-                      onChange={(e) => setWarehouse(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      {warehouses.map(w => (
-                        <option key={w.code} value={w.code}>{w.code} {w.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* วันครบกำหนดส่ง */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</span>
-                  <div className="col-span-2">
-                    <AS400DatePicker
-                      value={deliveryDueDate}
-                      onChange={setDeliveryDueDate}
-                      className="text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* ภาษีมูลค่าเพิ่ม */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">ภาษีมูลค่าเพิ่ม</span>
-                  <div className="col-span-2">
-                    <select
-                      value={vatFlag}
-                      onChange={(e) => setVatFlag(e.target.value as "Y" | "N")}
-                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="Y">Y - มีภาษีมูลค่าเพิ่ม (VAT 7%)</option>
-                      <option value="N">N - ยกเว้นภาษีมูลค่าเพิ่ม</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* เลขที่ใบขอซื้อ (Ref) */}
-                <div className="grid grid-cols-3 items-center gap-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</span>
-                  <div className="col-span-2">
-                    <Input
-                      value={reqNo}
-                      onChange={(e) => setReqNo(e.target.value)}
-                      className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* คอลัมน์ขวา (หมายเหตุ) - 3 cols */}
-              <div className="md:col-span-3 flex flex-col gap-2">
-                <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
-                  หมายเหตุ (Note Description)
-                </div>
-                <textarea
-                  value={noteDesc}
-                  onChange={(e) => setNoteDesc(e.target.value)}
-                  rows={9}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded p-2 text-xs font-mono text-slate-900 dark:text-slate-100 resize-none focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-            </div>
-          </div>
-
-          {/* Section 3: แถบค้นหาและตารางรายการสินค้า (Line Items Subfile Table) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
-            {/* Action & Search Bar above Table */}
-            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200">รายการสินค้าในใบสั่งซื้อ</span>
-                <Badge variant="secondary" className="font-mono text-xs">
-                  {lineItems.length} รายการ
-                </Badge>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
-                  <Input
-                    value={itemSearchText}
-                    onChange={(e) => setItemSearchText(e.target.value)}
-                    className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  type="button"
-                  onClick={handleOpenProductModal}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>เพิ่มรายการสินค้า</span>
-                </Button>
               </div>
             </div>
+          )}
 
-            {/* Subfile Table matching Photo 2: All 17 Columns */}
-            <div className="overflow-x-auto max-h-[380px]">
-              <Table>
-                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 border-b border-slate-300 dark:border-slate-700">
-                  <TableRow className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                    <TableHead className="w-20 text-center">ประเภทใบขอซื้อ</TableHead>
-                    <TableHead className="w-24 text-center">เลขที่ใบขอซื้อ</TableHead>
-                    <TableHead className="w-20 text-center">วันที่</TableHead>
-                    <TableHead className="w-24 text-center">อ้างอิงใบคำขอ</TableHead>
-                    <TableHead className="w-28 text-center">หมายเลขตัวถัง</TableHead>
-                    <TableHead className="w-20 text-center">วันครบกำหนดส่ง</TableHead>
-                    <TableHead className="w-28 text-center">รหัสสินค้า</TableHead>
-                    <TableHead className="min-w-[180px]">อธิบายรายการ</TableHead>
-                    <TableHead className="w-20 text-right">ปริมาณขอซื้อ (หลัก)</TableHead>
-                    <TableHead className="w-20 text-right">ปริมาณขอซื้อ (ย่อย)</TableHead>
-                    <TableHead className="w-24 text-right">ปริมาณสั่งซื้อ (หลัก)</TableHead>
-                    <TableHead className="w-20 text-right">ปริมาณสั่งซื้อ (ย่อย)</TableHead>
-                    <TableHead className="w-20 text-right">คงเหลือ (หลัก)</TableHead>
-                    <TableHead className="w-20 text-right">คงเหลือ (ย่อย)</TableHead>
-                    <TableHead className="w-24 text-right">ราคา/หน่วย (หลัก)</TableHead>
-                    <TableHead className="w-20 text-right">ราคา/หน่วย (ย่อย)</TableHead>
-                    <TableHead className="w-28 text-right">จำนวนเงิน (บาท)</TableHead>
-                    <TableHead className="w-12 text-center">ลบ</TableHead>
-                  </TableRow>
-                </TableHeader>
 
-                <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
-                  {displayedLineItems.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={18} className="text-center py-8 text-slate-500">
-                        ยังไม่มีรายการสินค้า — กรุณากดปุ่ม &quot;+ เพิ่มรายการสินค้า&quot; ด้านบน
-                      </TableCell>
+          {/* ── TAB 2 CONTENT: รายการสินค้าในใบสั่งซื้อ (ตาม AS/400 SCRDA01 / SCRN05) ── */}
+          {activeTab === "items" && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-b shadow-sm overflow-hidden flex flex-col">
+              
+              {/* Action & Search Bar above Table */}
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    ตารางรายการสินค้า (AS/400: iszdta.BIKOM3)
+                  </span>
+                  <Badge variant="secondary" className="font-mono text-xs">
+                    {lineItems.length} รายการ
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
+                    <Input
+                      value={itemSearchText}
+                      onChange={(e) => setItemSearchText(e.target.value)}
+                      className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={handleOpenProductModal}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ เพิ่มรายการสินค้า (BIKPM1)</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Clean AS/400 Table (Exact 7 Columns matching SCRDA01: No Horizontal Overflow!) */}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                    <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                      <TableHead className="w-16 text-center">ลำดับ</TableHead>
+                      <TableHead className="w-40 text-center">รหัสสินค้า</TableHead>
+                      <TableHead className="min-w-[260px]">ชื่อสินค้า / รายละเอียด</TableHead>
+                      <TableHead className="w-32 text-right">จำนวนสั่งซื้อ</TableHead>
+                      <TableHead className="w-36 text-right">ราคาต่อหน่วย (บาท)</TableHead>
+                      <TableHead className="w-36 text-right">จำนวนเงิน (บาท)</TableHead>
+                      {poType === "Y" && (
+                        <TableHead className="w-44 text-center">หมายเลขตัวถัง</TableHead>
+                      )}
+                      <TableHead className="w-16 text-center">ลบ</TableHead>
                     </TableRow>
-                  ) : (
-                    displayedLineItems.map((item, index) => (
-                      <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
-                        <TableCell className="text-center text-[11px]">{item.pr_type || "-"}</TableCell>
-                        <TableCell className="text-center font-mono text-[11px]">{item.pr_no || "-"}</TableCell>
-                        <TableCell className="text-center font-mono text-[11px]">{item.pr_date || poDate}</TableCell>
-                        <TableCell className="text-center font-mono text-[11px]">{item.ref_req_no || "-"}</TableCell>
-                        <TableCell className="text-center font-mono text-[11px]">
-                          <Input
-                            value={item.chassis_no || ""}
-                            onChange={(e) => {
-                              const updated = [...lineItems]
-                              updated[index].chassis_no = e.target.value
-                              setLineItems(updated)
-                            }}
-                            className="h-6 text-[11px] font-mono px-1 text-center"
-                          />
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-[11px]">{item.due_date || deliveryDueDate}</TableCell>
-                        <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                          {item.item_code}
-                        </TableCell>
-                        <TableCell className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                          {item.item_name}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.pr_qty_main || item.qty1}</TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.pr_qty_sub || 0}</TableCell>
-                        <TableCell className="text-right font-mono">
-                          <Input
-                            type="number"
-                            value={item.qty1}
-                            onChange={(e) => handleUpdateItemQty(index, Number(e.target.value) || 0)}
-                            onFocus={(e) => e.target.select()}
-                            className="h-6 text-xs text-right font-mono px-1 font-bold w-20 ml-auto"
-                          />
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.qty2 || 0}</TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.rem_qty_main || 0}</TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.rem_qty_sub || 0}</TableCell>
-                        <TableCell className="text-right font-mono">
-                          <Input
-                            type="number"
-                            value={item.unit_cost1}
-                            onChange={(e) => handleUpdateItemPrice(index, Number(e.target.value) || 0)}
-                            onFocus={(e) => e.target.select()}
-                            className="h-6 text-xs text-right font-mono px-1 font-bold w-24 ml-auto"
-                          />
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-slate-500">{item.unit_cost2 || 0}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                          {formatCurrency(item.amount)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteItem(index)}
-                            className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                  </TableHeader>
+
+                  <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                    {displayedLineItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={poType === "Y" ? 8 : 7} className="text-center py-10 text-slate-500">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span>ยังไม่มีรายการสินค้า</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={handleOpenProductModal}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3"
+                            >
+                              + กดเพื่อเลือกสินค้าจาก BIKPM1
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
+                    ) : (
+                      displayedLineItems.map((item, index) => (
+                        <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                          {/* ลำดับ (SEQNO#) */}
+                          <TableCell className="text-center font-mono font-medium">
+                            {item.seq_no}
+                          </TableCell>
 
-          {/* Section 4: สรุปยอดเงินรวม (Order Totals - ล่างขวาตาม Photo 2) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-4 text-xs">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              {/* Thai Baht text on Left */}
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">จำนวนเงินตัวอักษร:</span>
-                <span className="font-bold text-blue-700 dark:text-blue-300 text-sm">
-                  ( {thaiBahtText(grandTotal)} )
-                </span>
+                          {/* รหัสสินค้า (PRDCD#) */}
+                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
+                            {item.item_code}
+                          </TableCell>
+
+                          {/* ชื่อสินค้า (TN1PM1) */}
+                          <TableCell className="font-medium text-slate-900 dark:text-slate-100">
+                            {item.item_name}
+                          </TableCell>
+
+                          {/* จำนวนสั่งซื้อ (QTY1#) */}
+                          <TableCell className="text-right font-mono">
+                            <Input
+                              type="number"
+                              value={item.qty1}
+                              onChange={(e) => handleUpdateItemQty(index, Number(e.target.value) || 0)}
+                              onFocus={(e) => e.target.select()}
+                              className="h-7 text-xs text-right font-mono px-2 font-bold w-24 ml-auto bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* ราคาต่อหน่วย (UNTC1#) */}
+                          <TableCell className="text-right font-mono">
+                            <Input
+                              type="number"
+                              value={item.unit_cost1}
+                              onChange={(e) => handleUpdateItemPrice(index, Number(e.target.value) || 0)}
+                              onFocus={(e) => e.target.select()}
+                              className="h-7 text-xs text-right font-mono px-2 font-bold w-28 ml-auto bg-white dark:bg-slate-800"
+                            />
+                          </TableCell>
+
+                          {/* จำนวนเงิน (AMT#) */}
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                            {formatCurrency(item.amount)}
+                          </TableCell>
+
+                          {/* หมายเลขตัวถัง (CSS# - เฉพาะรถยนต์) */}
+                          {poType === "Y" && (
+                            <TableCell className="text-center font-mono">
+                              <Input
+                                value={item.chassis_no || ""}
+                                onChange={(e) => {
+                                  const updated = [...lineItems]
+                                  updated[index].chassis_no = e.target.value
+                                  setLineItems(updated)
+                                }}
+                                className="h-7 text-xs font-mono px-2 text-center bg-white dark:bg-slate-800"
+                              />
+                            </TableCell>
+                          )}
+
+                          {/* ลบ */}
+                          <TableCell className="text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteItem(index)}
+                              className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </div>
 
-              {/* 4 Summary Boxes on Right */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 w-full md:w-auto">
-                {/* รวมยอดเงินก่อนลด */}
-                <div className="flex flex-col gap-1 p-2 rounded bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-right">
-                  <span className="text-[11px] text-slate-500">รวมยอดเงินก่อนลด</span>
-                  <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                    {formatCurrency(subTotal)}
-                  </span>
-                </div>
+              {/* Order Totals Summary Card (Below Table) */}
+              <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  {/* Thai Baht text on Left */}
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
+                      ( {thaiBahtText(grandTotal)} )
+                    </span>
+                  </div>
 
-                {/* ส่วนลด */}
-                <div className="flex flex-col gap-1 p-2 rounded bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-right">
-                  <span className="text-[11px] text-slate-500">ส่วนลด</span>
-                  <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                    {formatCurrency(totalDiscount)}
-                  </span>
-                </div>
+                  {/* 4 Summary Boxes on Right */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">รวมยอดเงินก่อนลด</span>
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                        {formatCurrency(subTotal)}
+                      </span>
+                    </div>
 
-                {/* ภาษีมูลค่าเพิ่ม */}
-                <div className="flex flex-col gap-1 p-2 rounded bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-right">
-                  <span className="text-[11px] text-slate-500">ภาษีมูลค่าเพิ่ม (7%)</span>
-                  <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                    {formatCurrency(vatAmount)}
-                  </span>
-                </div>
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">ส่วนลด</span>
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                        {formatCurrency(totalDiscount)}
+                      </span>
+                    </div>
 
-                {/* รวมเงินทั้งสิ้น */}
-                <div className="flex flex-col gap-1 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
-                  <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
-                  <span className="font-mono font-black text-base text-blue-700 dark:text-blue-300">
-                    {formatCurrency(grandTotal)}
-                  </span>
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม (7%)</span>
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                        {formatCurrency(vatAmount)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
+                      <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
+                      <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
+                        {formatCurrency(grandTotal)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
+
             </div>
-          </div>
+          )}
 
           {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar) */}
           <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            {/* Left: กลับหน้าเดิม */}
             <Button
               type="button"
               variant="outline"
@@ -1620,12 +1616,10 @@ export default function APM110Page() {
               <span>กลับหน้าเดิม</span>
             </Button>
 
-            {/* Middle: Audit Info */}
             <div className="text-[11px] text-slate-500 font-mono">
               Entry User : Admin : {poDate} | Edit User : - : -
             </div>
 
-            {/* Right: Save & Cancel */}
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -1758,7 +1752,7 @@ export default function APM110Page() {
 
 
       {/* ========================================================================= */}
-      {/* MODAL: ค้นหาและเลือกสินค้า (Product Search Modal)                        */}
+      {/* MODAL: ค้นหาและเลือกสินค้า (Product Search Modal BIKPM1)                  */}
       {/* ========================================================================= */}
       <Dialog open={productModalOpen} onOpenChange={setProductModalOpen}>
         <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
