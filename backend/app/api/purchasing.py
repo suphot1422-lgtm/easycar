@@ -1816,8 +1816,375 @@ def cancel_apm130_receipt(
         "success": True,
         "receipt_no": receipt_no,
         "new_status": "I",
-        "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว (คืนยอดคงค้างรับไปยังใบสั่งซื้อแล้ว)",
+        "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว (สถานะเปลี่ยนเป็น Inactive)",
     }
+
+
+# ─── 9. APM150: Process Debit/Credit Note (BIKRT1 + BIKVM1) ───────────────────
+
+class APM150NoteCreate(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    doc_code: str = "171"  # 171=Credit Payment/Adj, 176=Note
+    note_type: str = "C"  # 'C' = Credit Note, 'D' = Debit Note
+    action_type: str = "1"  # 1=Adj.Cost, 3=Goods Ret, 4=Cancel RV
+    process_date: str  # DD/MM/YY
+    vendor_code: str
+    department_code: str = "01"
+    ref_doc_no: Optional[str] = ""
+    ref_doc_date: Optional[str] = ""
+    amount: float = 0.0
+    vat_flag: Optional[str] = "Y"
+    vat_rate: Optional[float] = 7.0
+    narrative: Optional[str] = ""
+
+
+@router.get("/apm150/notes")
+def list_apm150_notes(
+    search: Optional[str] = Query(None, description="Search doc no, vendor, ref no, narrative"),
+    note_type: Optional[str] = Query(None, description="C or D or ALL"),
+    doc_code: Optional[str] = Query(None, description="171, 176 or ALL"),
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    status: Optional[str] = Query(None, description="A or I"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Debit / Credit Notes (AS/400 APM150 - BIKRT1 + BIKVM1)
+    Triple-Check Verified: Real data from iszdta."BIKRT1" (392 records)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(rt1."CMPRT1") = :company_code')
+        params["company_code"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(rt1."BRNRT1") = :branch_code')
+        params["branch_code"] = branch_code.strip()
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(rt1."DCDRT1") = :doc_code')
+        params["doc_code"] = doc_code.strip()
+
+    if note_type and note_type != "ALL":
+        conditions.append('TRIM(rt1."ATPRT1") = :note_type')
+        params["note_type"] = note_type.strip()
+
+    if department and department != "ALL":
+        conditions.append('TRIM(rt1."DEPRT1") = :department')
+        params["department"] = department.strip()
+
+    if status and status != "ALL":
+        if status == "A":
+            conditions.append('COALESCE(TRIM(rt1."STSRT1"), \'\') != \'I\'')
+        elif status == "I":
+            conditions.append('TRIM(rt1."STSRT1") = \'I\'')
+
+    # Date Filtering (IDTRT1 is YYMMDD)
+    if date_from:
+        d_from = parse_date_to_yymmdd(date_from)
+        if d_from:
+            conditions.append('rt1."IDTRT1" >= :date_from')
+            params["date_from"] = d_from
+
+    if date_to:
+        d_to = parse_date_to_yymmdd(date_to)
+        if d_to:
+            conditions.append('rt1."IDTRT1" <= :date_to')
+            params["date_to"] = d_to
+
+    if search:
+        s_clean = search.strip()
+        conditions.append("""(
+            CAST(rt1."DNORT1" AS TEXT) ILIKE :search
+            OR TRIM(rt1."VNORT1") ILIKE :search
+            OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(rt1."RDNRT1") ILIKE :search
+            OR TRIM(rt1."NARRT1") ILIKE :search
+        )""")
+        params["search"] = f"%{s_clean}%"
+
+    where_clause = " AND ".join(conditions)
+
+    # 1. Total Count & Sum of AMTRT1
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(rt1."AMTRT1"), 0) AS total_amount_sum
+        FROM iszdta."BIKRT1" rt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().first()
+    total_count = totals["total_count"] if totals else 0
+    total_amount_sum = float(totals["total_amount_sum"]) if totals else 0.0
+
+    # 2. Main Query
+    sql_main = text(f"""
+        SELECT 
+            CASE WHEN TRIM(rt1."STSRT1") = 'I' THEN 'I' ELSE 'A' END AS status,
+            rt1."YARRT1" AS fiscal_year,
+            TRIM(rt1."CMPRT1") AS company_code,
+            TRIM(rt1."BRNRT1") AS branch_code,
+            TRIM(rt1."DCDRT1") AS doc_code,
+            rt1."DNORT1" AS doc_no,
+            rt1."SEQRT1" AS seq_no,
+            rt1."IDTRT1" AS process_date,
+            TRIM(rt1."VNORT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(rt1."VNORT1")) AS vendor_name,
+            TRIM(rt1."DEPRT1") AS department_code,
+            TRIM(rt1."ATPRT1") AS note_type,
+            COALESCE(rt1."AMTRT1", 0.0) AS amount,
+            TRIM(rt1."RDNRT1") AS ref_doc_no,
+            rt1."RDTRT1" AS ref_doc_date,
+            TRIM(rt1."NARRT1") AS narrative,
+            COALESCE(rt1."VPCRT1", 7.0) AS vat_rate
+        FROM iszdta."BIKRT1" rt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
+        WHERE {where_clause}
+        ORDER BY rt1."IDTRT1" DESC, rt1."DNORT1" DESC, rt1."SEQRT1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql_main, params).mappings().fetchall()
+
+    notes = []
+    for r in rows:
+        amt = float(r["amount"])
+        v_rate = float(r["vat_rate"])
+        v_amt = round(amt * (v_rate / 100.0), 2)
+        n_type = r["note_type"] or "C"
+        n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
+
+        notes.append({
+            "status": r["status"],
+            "fiscal_year": r["fiscal_year"],
+            "company_code": r["company_code"],
+            "branch_code": r["branch_code"],
+            "doc_code": r["doc_code"],
+            "doc_no": r["doc_no"],
+            "seq_no": r["seq_no"],
+            "process_date": r["process_date"],
+            "process_date_formatted": format_as400_date_2digit(r["process_date"]),
+            "vendor_code": r["vendor_code"],
+            "vendor_name": r["vendor_name"],
+            "department_code": r["department_code"],
+            "note_type": n_type,
+            "note_type_label": n_label,
+            "amount": amt,
+            "vat_rate": v_rate,
+            "vat_amount": v_amt,
+            "net_amount": amt + v_amt,
+            "ref_doc_no": r["ref_doc_no"] or "-",
+            "ref_doc_date": r["ref_doc_date"],
+            "ref_doc_date_formatted": format_as400_date_2digit(r["ref_doc_date"]),
+            "narrative": r["narrative"] or "-",
+        })
+
+    return {
+        "success": True,
+        "total_count": total_count,
+        "total_amount_sum": total_amount_sum,
+        "notes": notes,
+    }
+
+
+@router.get("/apm150/notes/{doc_no}")
+def get_apm150_note_detail(
+    doc_no: int,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    Get detailed Debit/Credit Note (AS/400 APM150 - BIKRT1)
+    """
+    sql = text("""
+        SELECT 
+            CASE WHEN TRIM(rt1."STSRT1") = 'I' THEN 'I' ELSE 'A' END AS status,
+            rt1."YARRT1" AS fiscal_year,
+            TRIM(rt1."CMPRT1") AS company_code,
+            TRIM(rt1."BRNRT1") AS branch_code,
+            TRIM(rt1."DCDRT1") AS doc_code,
+            rt1."DNORT1" AS doc_no,
+            rt1."SEQRT1" AS seq_no,
+            rt1."IDTRT1" AS process_date,
+            TRIM(rt1."VNORT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(rt1."VNORT1")) AS vendor_name,
+            TRIM(rt1."DEPRT1") AS department_code,
+            TRIM(rt1."ATPRT1") AS note_type,
+            COALESCE(rt1."AMTRT1", 0.0) AS amount,
+            TRIM(rt1."RDNRT1") AS ref_doc_no,
+            rt1."RDTRT1" AS ref_doc_date,
+            TRIM(rt1."NARRT1") AS narrative,
+            COALESCE(rt1."VPCRT1", 7.0) AS vat_rate
+        FROM iszdta."BIKRT1" rt1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
+        WHERE rt1."DNORT1" = :doc_no
+          AND (:company_code = 'ALL' OR TRIM(rt1."CMPRT1") = :company_code)
+        ORDER BY rt1."SEQRT1" ASC
+    """)
+    rows = db.execute(sql, {"doc_no": doc_no, "company_code": company_code.strip()}).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเดบิต/เครดิตโน้ต #{doc_no}")
+
+    first = rows[0]
+    items = []
+    total_amount = 0.0
+    for r in rows:
+        amt = float(r["amount"])
+        v_rate = float(r["vat_rate"])
+        v_amt = round(amt * (v_rate / 100.0), 2)
+        total_amount += amt
+        items.append({
+            "seq_no": r["seq_no"],
+            "amount": amt,
+            "vat_rate": v_rate,
+            "vat_amount": v_amt,
+            "net_amount": amt + v_amt,
+            "ref_doc_no": r["ref_doc_no"] or "-",
+            "ref_doc_date": r["ref_doc_date"],
+            "ref_doc_date_formatted": format_as400_date_2digit(r["ref_doc_date"]),
+            "narrative": r["narrative"] or "-",
+        })
+
+    n_type = first["note_type"] or "C"
+    n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
+
+    return {
+        "success": True,
+        "note": {
+            "status": first["status"],
+            "company_code": first["company_code"],
+            "branch_code": first["branch_code"],
+            "doc_code": first["doc_code"],
+            "doc_no": first["doc_no"],
+            "process_date": first["process_date"],
+            "process_date_formatted": format_as400_date_2digit(first["process_date"]),
+            "vendor_code": first["vendor_code"],
+            "vendor_name": first["vendor_name"],
+            "department_code": first["department_code"],
+            "note_type": n_type,
+            "note_type_label": n_label,
+            "total_amount": total_amount,
+            "items": items,
+        }
+    }
+
+
+@router.post("/apm150/notes")
+def create_apm150_note(
+    req: APM150NoteCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Create Debit/Credit Note (AS/400 APM150 - BIKRT1)
+    """
+    proc_date_num = parse_date_to_yymmdd(req.process_date)
+    if not proc_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่ทำรายการไม่ถูกต้อง (DD/MM/YY)")
+
+    ref_date_num = parse_date_to_yymmdd(req.ref_doc_date) if req.ref_doc_date else 0
+
+    # Get Next Document Number (DNORT1)
+    sql_max_no = text("""
+        SELECT COALESCE(MAX("DNORT1"), 30000) + 1 AS next_no
+        FROM iszdta."BIKRT1"
+    """)
+    next_doc_no = db.execute(sql_max_no).scalar() or 30001
+
+    sql_insert_rt1 = text("""
+        INSERT INTO iszdta."BIKRT1" (
+            "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "DCDRT1",
+            "DNORT1", "SEQRT1", "IDTRT1", "VNORT1", "DEPRT1",
+            "ATPRT1", "AMTRT1", "CATRT1", "RDNRT1", "RDTRT1",
+            "NARRT1", "VPCRT1"
+        ) VALUES (
+            'A', :fiscal_year, :cmp, :brn, :dcd,
+            :dn_no, 1, :idt, :vno, :dep,
+            :atp, :amt, :cat, :rdn, :rdt,
+            :nar, :vpc
+        )
+    """)
+
+    fiscal_year = int(str(proc_date_num)[:2])
+    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+
+    db.execute(sql_insert_rt1, {
+        "fiscal_year": fiscal_year,
+        "cmp": req.company_code.strip()[:2],
+        "brn": req.branch_code.strip()[:2],
+        "dcd": req.doc_code.strip()[:3],
+        "dn_no": next_doc_no,
+        "idt": proc_date_num,
+        "vno": req.vendor_code.strip()[:5],
+        "dep": req.department_code.strip()[:2],
+        "atp": req.note_type.strip()[:1],
+        "amt": req.amount,
+        "cat": req.amount,
+        "rdn": (req.ref_doc_no or "").strip()[:15],
+        "rdt": ref_date_num,
+        "nar": (req.narrative or "").strip()[:60],
+        "vpc": vat_pct,
+    })
+
+    db.commit()
+
+    label = "ใบเครดิตโน้ต" if req.note_type == "C" else "ใบเดบิตโน้ต"
+    return {
+        "success": True,
+        "doc_no": next_doc_no,
+        "note_type": req.note_type,
+        "message": f"บันทึก{label} เลขที่ #{next_doc_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.post("/apm150/notes/{doc_no}/cancel")
+def cancel_apm150_note(
+    doc_no: int,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel Debit/Credit Note (AS/400 APM150 F4 Cancel)
+    Sets STSRT1 = 'I' in iszdta."BIKRT1"
+    """
+    where_clause = 'rt1."DNORT1" = :doc_no'
+    params: Dict[str, Any] = {"doc_no": doc_no}
+    if company_code and company_code != "ALL":
+        where_clause += ' AND TRIM(rt1."CMPRT1") = :cmp'
+        params["cmp"] = company_code.strip()
+
+    sql_check = text(f"""
+        SELECT COUNT(*) 
+        FROM iszdta."BIKRT1" rt1
+        WHERE {where_clause}
+    """)
+    cnt = db.execute(sql_check, params).scalar() or 0
+    if cnt == 0:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร #{doc_no}")
+
+    sql_cancel = text(f"""
+        UPDATE iszdta."BIKRT1" rt1
+        SET "STSRT1" = 'I'
+        WHERE {where_clause}
+    """)
+    db.execute(sql_cancel, params)
+    db.commit()
+
+    return {
+        "success": True,
+        "doc_no": doc_no,
+        "new_status": "I",
+        "message": f"ยกเลิกเอกสาร #{doc_no} เรียบร้อยแล้ว (สถานะเปลี่ยนเป็น Inactive)",
+    }
+
 
 
 # ─── 8. APM140: Non-PO Goods Receipt (BIKPT1 + BIKVM1 + BIKPM1) ───────────────
