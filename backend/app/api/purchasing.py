@@ -1225,3 +1225,597 @@ def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
         "new_status": "I",
         "message": f"ยกเลิกใบสั่งซื้อ #{order_no} เรียบร้อยแล้ว (สถานะ Inactive)"
     }
+
+
+# ─── 7. APM130: Process Delivery Note / Goods Receipt (BIKOM4 + BIKOM3) ────────
+
+class APM130ReceiptItem(BaseModel):
+    seq_no: int = 1
+    po_no: int
+    po_seq_no: int = 1
+    item_code: str
+    item_name: Optional[str] = ""
+    chassis_no: Optional[str] = ""
+    engine_no: Optional[str] = ""
+    color_code: Optional[str] = ""
+    order_qty: int = 1
+    already_received_qty: int = 0
+    balance_qty: int = 1
+    received_qty: int = 1
+    unit_cost: float = 0.0
+    discount_pct: float = 0.0
+    adjusted_amount: float = 0.0
+    warehouse_code: str = "GD1"
+    branch_code: Optional[str] = "00"
+    dept_code: Optional[str] = "01"
+    note: Optional[str] = ""
+
+
+class APM130ReceiptCreate(BaseModel):
+    doc_code: str = "611"  # 611 = Car, 601 = Other
+    fiscal_period: str = "09/26"
+    company_code: str = "99"
+    branch_code: str = "00"
+    dept_code: str = "01"
+    receipt_no: Optional[int] = None
+    receipt_date: str  # DD/MM/YY
+    vendor_code: str
+    delivery_note_no: str  # DNO# (เลขที่ใบส่งของ/ใบกำกับ)
+    delivery_date: Optional[str] = ""
+    invoice_amount: float = 0.0
+    receipt_amount: float = 0.0
+    vat_flag: str = "Y"  # Y, N
+    vat_type: str = "1"  # 1 = VAT, 2 = Undue, 3 = Ban VAT
+    vat_pct: float = 7.0
+    vat_amount: float = 0.0
+    vat_included: str = "I"  # I = Include, E = Exclude
+    warehouse_code: str = "GD1"
+    items: List[APM130ReceiptItem] = []
+
+
+@router.get("/apm130/receipts")
+def list_apm130_receipts(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    dept_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    limit: int = Query(15, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Goods Receipts / Delivery Notes from AS/400 BIKOM4
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(m4."CMPOM4") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(m4."BRNOM4") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if dept_code and dept_code != "ALL":
+        conditions.append('TRIM(m4."DEPOM4") = :dep')
+        params["dep"] = dept_code.strip()
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(m4."DCDOM4") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if status and status != "ALL":
+        if status.upper() == "A":
+            conditions.append('(m4."STSOM4" IS NULL OR m4."STSOM4" = \'A\')')
+        elif status.upper() == "I":
+            conditions.append('m4."STSOM4" = \'I\'')
+
+    if date_from:
+        d_from_num = parse_dmy_to_yymmdd(date_from)
+        if d_from_num > 0:
+            conditions.append('m4."DODOM4" >= :d_from')
+            params["d_from"] = d_from_num
+
+    if date_to:
+        d_to_num = parse_dmy_to_yymmdd(date_to)
+        if d_to_num > 0:
+            conditions.append('m4."DODOM4" <= :d_to')
+            params["d_to"] = d_to_num
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(m4."DNOOM4" AS TEXT) ILIKE :s
+             OR CAST(m4."RDNOM4" AS TEXT) ILIKE :s
+             OR TRIM(m4."RNOOM4") ILIKE :s
+             OR TRIM(m4."VNOOM4") ILIKE :s
+             OR TRIM(v."TNMVM1") ILIKE :s
+             OR TRIM(m4."PRDOM4") ILIKE :s
+             OR TRIM(p."TN1PM1") ILIKE :s
+             OR TRIM(m4."SEROM4") ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f"""
+        SELECT COUNT(*)
+        FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+    """)
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql_data = text(f"""
+        SELECT 
+            COALESCE(m4."STSOM4", 'A') AS status,
+            m4."YAROM4" AS fiscal_year,
+            TRIM(m4."CMPOM4") AS company_code,
+            TRIM(m4."BRNOM4") AS branch_code,
+            TRIM(m4."DCDOM4") AS doc_code,
+            m4."DNOOM4" AS receipt_no,
+            m4."SEQOM4" AS seq_no,
+            m4."DODOM4" AS receipt_date,
+            TRIM(m4."DEPOM4") AS dept_code,
+            TRIM(m4."RNOOM4") AS invoice_no,
+            TRIM(m4."SEROM4") AS chassis_no,
+            TRIM(m4."VNOOM4") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(m4."VNOOM4")) AS vendor_name,
+            TRIM(m4."RDCOM4") AS po_doc_code,
+            m4."RDNOM4" AS po_no,
+            m4."RDTOM4" AS po_date,
+            TRIM(m4."PRDOM4") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(m4."PRDOM4")) AS item_name,
+            TRIM(m4."COLOM4") AS color_code,
+            COALESCE(m4."QO1OM4", 0) AS order_qty,
+            COALESCE(m4."QR1OM4", 0) AS received_qty,
+            GREATEST(0, COALESCE(m4."QO1OM4", 0) - COALESCE(m4."QR1OM4", 0)) AS balance_qty,
+            COALESCE(m4."UC1OM4", 0) AS unit_cost,
+            COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
+            TRIM(m4."TWHOM4") AS warehouse_code,
+            TRIM(m4."USROM4") AS created_by
+        FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY m4."DODOM4" DESC, m4."DNOOM4" DESC, m4."SEQOM4" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql_data, params).mappings().fetchall()
+    items = []
+    total_received_amount = 0.0
+
+    for r in rows:
+        it = dict(r)
+        it["receipt_date_formatted"] = format_yymmdd_to_dmy(it.get("receipt_date"))
+        it["po_date_formatted"] = format_yymmdd_to_dmy(it.get("po_date"))
+        it["order_qty"] = int(it["order_qty"])
+        it["received_qty"] = int(it["received_qty"])
+        it["balance_qty"] = int(it["balance_qty"])
+        it["unit_cost"] = float(it["unit_cost"])
+        it["received_amount"] = float(it["received_amount"])
+        total_received_amount += it["received_amount"]
+        items.append(it)
+
+    return {
+        "total": total,
+        "total_amount": round(total_received_amount, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/apm130/pending-orders")
+def get_apm130_pending_orders(
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query("00"),
+    vendor_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Get Open Purchase Orders (BIKOM3) that have unreceived balance (QO1OM3 > QR1OM3)
+    """
+    conditions = [
+        'o3."STSOM3" = \'A\'',
+        '(COALESCE(o3."QO1OM3", 0) > COALESCE(o3."QR1OM3", 0))'
+    ]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(o3."CMPOM3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(o3."BRNOM3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if vendor_code:
+        conditions.append('TRIM(o3."VNOOM3") = :vno')
+        params["vno"] = vendor_code.strip()
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(o3."DCDOM3") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(o3."ORDOM3" AS TEXT) ILIKE :s
+             OR TRIM(o3."VNOOM3") ILIKE :s
+             OR TRIM(v."TNMVM1") ILIKE :s
+             OR TRIM(o3."PRDOM3") ILIKE :s
+             OR TRIM(p."TN1PM1") ILIKE :s
+             OR TRIM(o3."STYOM3") ILIKE :s
+             OR TRIM(o3."SEROM3") ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            o3."ORDOM3" AS po_no,
+            o3."SEQOM3" AS seq_no,
+            o3."ODTOM3" AS po_date,
+            TRIM(o3."CMPOM3") AS company_code,
+            TRIM(o3."BRNOM3") AS branch_code,
+            TRIM(o3."DEPOM3") AS dept_code,
+            TRIM(o3."DCDOM3") AS doc_code,
+            TRIM(o3."VNOOM3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(o3."VNOOM3")) AS vendor_name,
+            TRIM(o3."PRDOM3") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o3."PRDOM3")) AS item_name,
+            TRIM(o3."COLOM3") AS color_code,
+            TRIM(o3."STYOM3") AS chassis_no,
+            TRIM(o3."SEROM3") AS engine_no,
+            COALESCE(o3."QO1OM3", 0) AS order_qty,
+            COALESCE(o3."QR1OM3", 0) AS received_qty,
+            (COALESCE(o3."QO1OM3", 0) - COALESCE(o3."QR1OM3", 0)) AS balance_qty,
+            COALESCE(o3."UC1OM3", 0) AS unit_cost,
+            TRIM(o3."TWHOM3") AS warehouse_code,
+            TRIM(o3."NTEOM3") AS note
+        FROM iszdta."BIKOM3" o3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY o3."ORDOM3" DESC, o3."SEQOM3" ASC
+        LIMIT 100
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    results = []
+    for r in rows:
+        it = dict(r)
+        it["po_date_formatted"] = format_yymmdd_to_dmy(it.get("po_date"))
+        it["order_qty"] = int(it["order_qty"])
+        it["received_qty"] = int(it["received_qty"])
+        it["balance_qty"] = int(it["balance_qty"])
+        it["unit_cost"] = float(it["unit_cost"])
+        results.append(it)
+
+    return {"count": len(results), "items": results}
+
+
+@router.get("/apm130/receipts/{receipt_no}")
+def get_apm130_receipt_detail(
+    receipt_no: int,
+    doc_code: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    Get detailed Goods Receipt and its line items from BIKOM4
+    """
+    conditions = ['m4."DNOOM4" = :rvno', 'TRIM(m4."CMPOM4") = :cmp']
+    params: Dict[str, Any] = {"rvno": receipt_no, "cmp": company_code.strip()}
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(m4."DCDOM4") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(m4."STSOM4", 'A') AS status,
+            m4."YAROM4" AS fiscal_year,
+            TRIM(m4."CMPOM4") AS company_code,
+            TRIM(m4."BRNOM4") AS branch_code,
+            TRIM(m4."DCDOM4") AS doc_code,
+            m4."DNOOM4" AS receipt_no,
+            m4."SEQOM4" AS seq_no,
+            m4."DODOM4" AS receipt_date,
+            TRIM(m4."DEPOM4") AS dept_code,
+            TRIM(m4."RNOOM4") AS invoice_no,
+            TRIM(m4."SEROM4") AS chassis_no,
+            TRIM(m4."VNOOM4") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(m4."VNOOM4")) AS vendor_name,
+            TRIM(m4."RDCOM4") AS po_doc_code,
+            m4."RDNOM4" AS po_no,
+            m4."RDTOM4" AS po_date,
+            TRIM(m4."PRDOM4") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(m4."PRDOM4")) AS item_name,
+            TRIM(m4."COLOM4") AS color_code,
+            COALESCE(m4."QO1OM4", 0) AS order_qty,
+            COALESCE(m4."QR1OM4", 0) AS received_qty,
+            GREATEST(0, COALESCE(m4."QO1OM4", 0) - COALESCE(m4."QR1OM4", 0)) AS balance_qty,
+            COALESCE(m4."UC1OM4", 0) AS unit_cost,
+            COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
+            TRIM(m4."TWHOM4") AS warehouse_code,
+            TRIM(m4."USROM4") AS created_by
+        FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY m4."SEQOM4" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    first = dict(rows[0])
+    items = []
+    total_amt = 0.0
+
+    for r in rows:
+        it = dict(r)
+        it["receipt_date_formatted"] = format_yymmdd_to_dmy(it.get("receipt_date"))
+        it["po_date_formatted"] = format_yymmdd_to_dmy(it.get("po_date"))
+        it["order_qty"] = int(it["order_qty"])
+        it["received_qty"] = int(it["received_qty"])
+        it["balance_qty"] = int(it["balance_qty"])
+        it["unit_cost"] = float(it["unit_cost"])
+        it["received_amount"] = float(it["received_amount"])
+        total_amt += it["received_amount"]
+        items.append(it)
+
+    return {
+        "receipt_no": first["receipt_no"],
+        "doc_code": first["doc_code"],
+        "company_code": first["company_code"],
+        "branch_code": first["branch_code"],
+        "dept_code": first["dept_code"],
+        "status": first["status"],
+        "receipt_date": first["receipt_date"],
+        "receipt_date_formatted": format_yymmdd_to_dmy(first.get("receipt_date")),
+        "vendor_code": first["vendor_code"],
+        "vendor_name": first["vendor_name"],
+        "invoice_no": first["invoice_no"],
+        "po_no": first["po_no"],
+        "warehouse_code": first["warehouse_code"],
+        "total_amount": round(total_amt, 2),
+        "items": items,
+    }
+
+
+@router.post("/apm130/receipts")
+def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db)):
+    """
+    Create Goods Receipt / Process Delivery Note (AS/400 APM130):
+    1. Generate next RVNO# from BIKNB1 if not provided
+    2. Insert records into BIKOM4
+    3. Update received quantity (QR1OM3) and balance in BIKOM3
+    4. Update running number in BIKNB1
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าที่จะรับเข้าอย่างน้อย 1 รายการ")
+
+    # Date parsing
+    rec_date_num = parse_dmy_to_yymmdd(req.receipt_date)
+    del_date_num = parse_dmy_to_yymmdd(req.delivery_date) if req.delivery_date else rec_date_num
+    
+    # Fiscal year / month
+    clean_date = req.receipt_date.strip().replace("/", "").replace("-", "")
+    month_val = int(clean_date[2:4]) if len(clean_date) >= 4 else 9
+    year_val = int(clean_date[4:6]) if len(clean_date) >= 6 else 26
+
+    # Determine Receipt Number (RVNO)
+    rv_num = req.receipt_no
+    if not rv_num or rv_num == 0:
+        col_name = f"N{str(month_val).zfill(2)}NB1"
+        sql_nb = text(f"""
+            SELECT "{col_name}"
+            FROM iszdta."BIKNB1"
+            WHERE TRIM("CMPNB1") = :cmp 
+              AND TRIM("BRNNB1") = :brn 
+              AND TRIM("DCDNB1") = :dcd 
+              AND "YARNB1" = :yar
+            LIMIT 1
+        """)
+        curr_num = db.execute(sql_nb, {
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "dcd": req.doc_code.strip(),
+            "yar": year_val,
+        }).scalar()
+
+        if curr_num and curr_num > 0:
+            rv_num = int(curr_num) + 1
+        else:
+            # Fallback to max + 1 in BIKOM4
+            sql_max = text("""
+                SELECT COALESCE(MAX("DNOOM4"), 10000) 
+                FROM iszdta."BIKOM4" 
+                WHERE TRIM("CMPOM4") = :cmp AND TRIM("DCDOM4") = :dcd
+            """)
+            rv_num = int(db.execute(sql_max, {"cmp": req.company_code.strip(), "dcd": req.doc_code.strip()}).scalar() or 10000) + 1
+
+    # Insert into BIKOM4
+    sql_ins_m4 = text("""
+        INSERT INTO iszdta."BIKOM4" (
+            "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+            "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "RDVOM4", "SEROM4",
+            "VNOOM4", "VTPOM4", "ORTOM4", "SDTOM4", "CRTOM4", "TTPOM4", "RDCOM4",
+            "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "PRDOM4", "COLOM4", "PUROM4",
+            "STKOM4", "QTPOM4", "QO1OM4", "QO2OM4", "QR1OM4", "QR2OM4", "CYTOM4",
+            "CYROM4", "UC1OM4", "UC2OM4", "AC1OM4", "AC2OM4", "AT1OM4", "AT2OM4",
+            "MOVOM4", "FWHOM4", "TWHOM4", "PRTOM4", "ABBOM4", "USROM4"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :dcd, :dno, :seq,
+            :dod, :dep, '602', :rno, :rsq, :rdv, :ser,
+            :vno, :vtp, 'P', :sdt, 30, 'C', :rdc,
+            :rdn, :rse, :rdt, :ddt, :prd, :col, 'B',
+            'B', '1', :qo1, 0, :qr1, 0, 'BHT',
+            1.0, :uc1, 0, :ac1, 0, :at1, 0,
+            '11', :fwh, :twh, 'N', 'REC', 'ADMIN'
+        )
+    """)
+
+    # Update BIKOM3
+    sql_upd_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET 
+            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty,
+            "PRCOM3" = (CASE WHEN ("QO1OM3" - (COALESCE("QR1OM3", 0) + :rec_qty)) <= 0 THEN 'U' ELSE 'P' END)
+        WHERE "ORDOM3" = :po_no 
+          AND "SEQOM3" = :po_seq 
+          AND TRIM("CMPOM3") = :cmp
+    """)
+
+    total_rec_amt = 0.0
+
+    for idx, item in enumerate(req.items, start=1):
+        line_amt = round(item.received_qty * item.unit_cost, 2)
+        total_rec_amt += line_amt
+
+        db.execute(sql_ins_m4, {
+            "yar": year_val,
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "dcd": req.doc_code.strip(),
+            "dno": rv_num,
+            "seq": idx,
+            "dod": rec_date_num,
+            "dep": req.dept_code.strip(),
+            "rno": req.delivery_note_no.strip(),
+            "rsq": idx,
+            "rdv": del_date_num,
+            "ser": item.chassis_no.strip() if item.chassis_no else "",
+            "vno": req.vendor_code.strip(),
+            "vtp": req.vat_type.strip(),
+            "sdt": del_date_num,
+            "rdc": "501" if req.doc_code == "611" else "502",
+            "rdn": item.po_no,
+            "rse": item.po_seq_no,
+            "rdt": rec_date_num,
+            "ddt": del_date_num,
+            "prd": item.item_code.strip(),
+            "col": item.color_code.strip() if item.color_code else "",
+            "qo1": item.order_qty,
+            "qr1": item.received_qty,
+            "uc1": item.unit_cost,
+            "ac1": line_amt,
+            "at1": line_amt,
+            "fwh": req.warehouse_code.strip(),
+            "twh": req.warehouse_code.strip(),
+        })
+
+        # Update cumulative received qty on PO
+        db.execute(sql_upd_om3, {
+            "rec_qty": item.received_qty,
+            "po_no": item.po_no,
+            "po_seq": item.po_seq_no,
+            "cmp": req.company_code.strip(),
+        })
+
+    # Update BIKNB1
+    col_name = f"N{str(month_val).zfill(2)}NB1"
+    sql_upd_nb1 = text(f"""
+        UPDATE iszdta."BIKNB1"
+        SET "{col_name}" = :num
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = :dcd
+          AND "YARNB1" = :yar
+    """)
+    db.execute(sql_upd_nb1, {
+        "num": rv_num,
+        "cmp": req.company_code.strip(),
+        "brn": req.branch_code.strip(),
+        "dcd": req.doc_code.strip(),
+        "yar": year_val,
+    })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"บันทึกรับสินค้าเลขที่ #{rv_num} เรียบร้อยแล้ว",
+        "receipt_no": rv_num,
+        "total_amount": round(total_rec_amt, 2),
+        "item_count": len(req.items),
+    }
+
+
+@router.post("/apm130/receipts/{receipt_no}/cancel")
+def cancel_apm130_receipt(
+    receipt_no: int,
+    company_code: str = Query("99"),
+    doc_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel Goods Receipt (AS/400 APM130 F21 Cancel R.V.):
+    1. Mark BIKOM4 status = 'I'
+    2. Subtract received quantity from BIKOM3
+    """
+    conditions = ['m4."DNOOM4" = :rvno', 'TRIM(m4."CMPOM4") = :cmp']
+    params: Dict[str, Any] = {"rvno": receipt_no, "cmp": company_code.strip()}
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(m4."DCDOM4") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql_get = text(f"""
+        SELECT "RDNOM4" AS po_no, "RSEOM4" AS po_seq, "QR1OM4" AS rec_qty
+        FROM iszdta."BIKOM4" m4
+        WHERE {where_clause}
+    """)
+    lines = db.execute(sql_get, params).mappings().fetchall()
+    if not lines:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    # Revert BIKOM3 received qty
+    sql_revert_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET 
+            "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", 0) - :rec_qty),
+            "PRCOM3" = 'P'
+        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
+    """)
+    for line in lines:
+        db.execute(sql_revert_om3, {
+            "rec_qty": line["rec_qty"],
+            "po_no": line["po_no"],
+            "po_seq": line["po_seq"],
+            "cmp": company_code.strip(),
+        })
+
+    # Set BIKOM4 status = 'I'
+    sql_cancel_m4 = text(f"""
+        UPDATE iszdta."BIKOM4" m4
+        SET "STSOM4" = 'I'
+        WHERE {where_clause}
+    """)
+    db.execute(sql_cancel_m4, params)
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "new_status": "I",
+        "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว (คืนยอดคงค้างรับไปยังใบสั่งซื้อแล้ว)",
+    }
+

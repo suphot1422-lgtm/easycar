@@ -2145,7 +2145,7 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "title": "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ",
     "fullTitle": "บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ (APM130)",
     "type": "DSPF",
-    "as400Table": "iszdta.APM130S",
+    "as400Table": "iszdta.BIKOM4",
     "sourceMember": "PURSRC_members\\APM130S.src",
     "description": "โปรแกรม บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ ตาม Blueprint AS/400 (APM130)",
     "columns": [

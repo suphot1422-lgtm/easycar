@@ -1,0 +1,1700 @@
+"use client"
+
+import React, { useState, useEffect, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import {
+  Search, RefreshCw, ArrowLeft,
+  ChevronLeft, ChevronRight, Check, XCircle,
+  Printer, AlertTriangle, Eye, Plus, Download,
+  Truck, PackageCheck
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+} from "@/components/ui/dialog"
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+} from "@/components/ui/table"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { formatCurrency, thaiBahtText } from "@/lib/utils"
+import { exportReportToExcel } from "@/lib/report-exporter"
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+
+interface ReceiptItem {
+  status: string
+  fiscal_year: number
+  company_code: string
+  branch_code: string
+  doc_code: string
+  receipt_no: number
+  seq_no: number
+  receipt_date: number
+  receipt_date_formatted: string
+  dept_code: string
+  invoice_no: string
+  chassis_no: string
+  vendor_code: string
+  vendor_name: string
+  po_doc_code?: string
+  po_no: number
+  po_date?: number
+  po_date_formatted?: string
+  item_code: string
+  item_name: string
+  color_code?: string
+  order_qty: number
+  received_qty: number
+  balance_qty: number
+  unit_cost: number
+  received_amount: number
+  warehouse_code: string
+  created_by?: string
+}
+
+interface PendingPOItem {
+  po_no: number
+  seq_no: number
+  po_date: number
+  po_date_formatted: string
+  company_code: string
+  branch_code: string
+  dept_code: string
+  doc_code: string
+  vendor_code: string
+  vendor_name: string
+  item_code: string
+  item_name: string
+  color_code: string
+  chassis_no: string
+  engine_no: string
+  order_qty: number
+  received_qty: number
+  balance_qty: number
+  unit_cost: number
+  warehouse_code: string
+  note: string
+}
+
+interface ReceiveLineInput {
+  po_no: number
+  po_seq_no: number
+  item_code: string
+  item_name: string
+  chassis_no: string
+  engine_no: string
+  color_code: string
+  order_qty: number
+  already_received_qty: number
+  balance_qty: number
+  received_qty: number
+  unit_cost: number
+  discount_pct: number
+  adjusted_amount: number
+  warehouse_code: string
+  branch_code: string
+  dept_code: string
+  note: string
+}
+
+interface LookupOption {
+  code: string
+  name: string
+  [key: string]: any
+}
+
+export default function APM130Page() {
+  const router = useRouter()
+
+  // ── View Mode: "list" (Screen 1) or "detail" (Screen 2) ──
+  const [viewMode, setViewMode] = useState<"list" | "detail">("list")
+
+  // ── Screen 1: Filter & Listing State ──
+  const [receipts, setReceipts] = useState<ReceiptItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [totalCount, setTotalCount] = useState(0)
+  const [totalAmountSum, setTotalAmountSum] = useState(0)
+  const [selectedReceiptNo, setSelectedReceiptNo] = useState<number | null>(null)
+  const [selectedReceiptItem, setSelectedReceiptItem] = useState<ReceiptItem | null>(null)
+  const [page, setPage] = useState(1)
+  const pageSize = 15
+
+  // Filter Bar controls (Screen 1)
+  const [filterDocCode, setFilterDocCode] = useState("ALL") // ALL, 611, 601, 614
+  const [filterCompany, setFilterCompany] = useState("99")
+  const [filterBranch, setFilterBranch] = useState("00")
+  const [filterDept, setFilterDept] = useState("ALL")
+  const [filterStatus, setFilterStatus] = useState("ALL") // ALL, A, I
+  const [filterDateFrom, setFilterDateFrom] = useState("")
+  const [filterDateTo, setFilterDateTo] = useState("")
+  const [filterSearch, setFilterSearch] = useState("")
+
+  // ── Lookups ──
+  const [companies, setCompanies] = useState<LookupOption[]>([])
+  const [branches, setBranches] = useState<LookupOption[]>([])
+  const [departments, setDepartments] = useState<LookupOption[]>([])
+
+  // ── Screen 2: Form & Creation State ──
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [pendingPOs, setPendingPOs] = useState<PendingPOItem[]>([])
+  const [loadingPOs, setLoadingPOs] = useState(false)
+  const [selectedPOFilter, setSelectedPOFilter] = useState<string>("ALL")
+  
+  // Header form values (AS/400 SCRN01 - SCRN04 & SCRN07)
+  const [formDocCode, setFormDocCode] = useState("611") // 611 = Car, 601 = Other
+  const [formPeriod, setFormPeriod] = useState("09/26")
+  const [formCompany, setFormCompany] = useState("99")
+  const [formBranch, setFormBranch] = useState("00")
+  const [formDept, setFormDept] = useState("01")
+  const [formWarehouse, setFormWarehouse] = useState("GD1")
+  const [formReceiptNo, setFormReceiptNo] = useState<string>("")
+  const [formReceiptDate, setFormReceiptDate] = useState("22/09/26")
+  
+  // Vendor & Delivery Note (SCRN07)
+  const [formVendorCode, setFormVendorCode] = useState("")
+  const [formVendorName, setFormVendorName] = useState("")
+  const [formDeliveryNoteNo, setFormDeliveryNoteNo] = useState("")
+  const [formDeliveryDate, setFormDeliveryDate] = useState("22/09/26")
+  const [formInvoiceAmount, setFormInvoiceAmount] = useState<number>(0)
+  const [formVatFlag, setFormVatFlag] = useState("Y")
+  const [formVatType, setFormVatType] = useState("1") // 1 = VAT 7%, 2 = Undue, 3 = Ban VAT
+  const [formVatPct, setFormVatPct] = useState(7.0)
+  const [formVatIncluded, setFormVatIncluded] = useState("I") // I = Include, E = Exclude
+
+  // Line items for goods receipt
+  const [receiveLines, setReceiveLines] = useState<ReceiveLineInput[]>([])
+  const [submitting, setSubmitting] = useState(false)
+
+  // ── Modal State: Reprint Receipt & Cancel Confirmation ──
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
+  const [isPOSelectModalOpen, setIsPOSelectModalOpen] = useState(false)
+
+  // ── Fetch Lookups ──
+  useEffect(() => {
+    async function loadLookups() {
+      try {
+        const res = await fetch(`${API_BASE}/api/purchasing/apm110/lookups`)
+        if (res.ok) {
+          const data = await res.json()
+          setCompanies(data.companies || [])
+          setBranches(data.branches || [])
+          setDepartments(data.departments || [])
+        }
+      } catch (err) {
+        console.error("Failed to load lookups", err)
+      }
+    }
+    loadLookups()
+  }, [])
+
+  // ── Fetch Receipts for Screen 1 ──
+  const fetchReceipts = async () => {
+    setLoading(true)
+    try {
+      const q = new URLSearchParams()
+      if (filterCompany !== "ALL") q.append("company_code", filterCompany)
+      if (filterBranch !== "ALL") q.append("branch_code", filterBranch)
+      if (filterDept !== "ALL") q.append("dept_code", filterDept)
+      if (filterDocCode !== "ALL") q.append("doc_code", filterDocCode)
+      if (filterStatus !== "ALL") q.append("status", filterStatus)
+      if (filterDateFrom) q.append("date_from", filterDateFrom)
+      if (filterDateTo) q.append("date_to", filterDateTo)
+      if (filterSearch) q.append("search", filterSearch)
+      q.append("limit", "100")
+      q.append("offset", "0")
+
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts?${q.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        const items = data.items || []
+        setReceipts(items)
+        setTotalCount(data.total || items.length)
+        setTotalAmountSum(data.total_amount || 0)
+
+        if (items.length > 0) {
+          if (!selectedReceiptNo || !items.find((x: ReceiptItem) => x.receipt_no === selectedReceiptNo)) {
+            setSelectedReceiptNo(items[0].receipt_no)
+            setSelectedReceiptItem(items[0])
+          } else {
+            const found = items.find((x: ReceiptItem) => x.receipt_no === selectedReceiptNo)
+            if (found) setSelectedReceiptItem(found)
+          }
+        } else {
+          setSelectedReceiptNo(null)
+          setSelectedReceiptItem(null)
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch receipts", err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchReceipts()
+  }, [filterCompany, filterBranch, filterDept, filterDocCode, filterStatus, filterDateFrom, filterDateTo, filterSearch])
+
+  // ── Fetch Pending POs for Screen 2 ──
+  const fetchPendingPOs = async (vendor?: string) => {
+    setLoadingPOs(true)
+    try {
+      const q = new URLSearchParams()
+      q.append("company_code", formCompany)
+      q.append("branch_code", formBranch)
+      if (vendor) q.append("vendor_code", vendor)
+      const poDoc = formDocCode === "611" ? "501" : "502"
+      q.append("doc_code", poDoc)
+
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/pending-orders?${q.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        setPendingPOs(data.items || [])
+      }
+    } catch (err) {
+      console.error("Failed to fetch pending POs", err)
+    } finally {
+      setLoadingPOs(false)
+    }
+  }
+
+  // ── Pagination Calculation ──
+  const totalPages = Math.ceil(receipts.length / pageSize) || 1
+  const displayedReceipts = useMemo(() => {
+    const start = (page - 1) * pageSize
+    return receipts.slice(start, start + pageSize)
+  }, [receipts, page, pageSize])
+
+  // ── Open Screen 2 for New Receipt ──
+  const handleOpenCreate = () => {
+    setIsEditMode(false)
+    setFormReceiptNo("")
+    setFormVendorCode("")
+    setFormVendorName("")
+    setFormDeliveryNoteNo("")
+    setFormDeliveryDate("22/09/26")
+    setFormInvoiceAmount(0)
+    setReceiveLines([])
+    setViewMode("detail")
+    fetchPendingPOs()
+  }
+
+  // ── Keyboard Shortcuts (F-Keys) ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (viewMode === "detail") {
+          setViewMode("list")
+        } else {
+          router.push("/")
+        }
+      } else if (e.key === "F1" && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        handleOpenCreate()
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchReceipts()
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        if (viewMode === "detail") setViewMode("list")
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [viewMode, receipts, selectedReceiptNo])
+
+  // ── Open Screen 2 for View / Edit Detail ──
+  const handleOpenDetail = async (item?: ReceiptItem) => {
+    const target = item || selectedReceiptItem
+    if (!target) return
+
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts/${target.receipt_no}?doc_code=${target.doc_code}&company_code=${target.company_code}`)
+      if (res.ok) {
+        const data = await res.json()
+        setIsEditMode(true)
+        setFormDocCode(data.doc_code || target.doc_code)
+        setFormCompany(data.company_code || target.company_code)
+        setFormBranch(data.branch_code || target.branch_code)
+        setFormDept(data.dept_code || target.dept_code)
+        setFormReceiptNo(String(data.receipt_no || target.receipt_no))
+        setFormReceiptDate(data.receipt_date_formatted || target.receipt_date_formatted)
+        setFormVendorCode(data.vendor_code || target.vendor_code)
+        setFormVendorName(data.vendor_name || target.vendor_name)
+        setFormDeliveryNoteNo(data.invoice_no || target.invoice_no || "")
+        setFormDeliveryDate(data.receipt_date_formatted || target.receipt_date_formatted)
+        setFormWarehouse(data.warehouse_code || target.warehouse_code)
+
+        const lines: ReceiveLineInput[] = (data.items || []).map((it: any) => ({
+          po_no: it.po_no,
+          po_seq_no: it.seq_no,
+          item_code: it.item_code,
+          item_name: it.item_name,
+          chassis_no: it.chassis_no || "",
+          engine_no: "",
+          color_code: it.color_code || "",
+          order_qty: it.order_qty,
+          already_received_qty: it.received_qty,
+          balance_qty: it.balance_qty,
+          received_qty: it.received_qty,
+          unit_cost: it.unit_cost,
+          discount_pct: 0,
+          adjusted_amount: it.received_amount,
+          warehouse_code: it.warehouse_code,
+          branch_code: it.branch_code,
+          dept_code: it.dept_code,
+          note: "",
+        }))
+        setReceiveLines(lines)
+        setViewMode("detail")
+      }
+    } catch (err) {
+      console.error("Failed to load receipt details", err)
+    }
+  }
+
+  // ── Add Line Item from Selected Pending PO ──
+  const handleSelectPOItem = (po: PendingPOItem) => {
+    // Check if already in receiveLines
+    const exists = receiveLines.find(x => x.po_no === po.po_no && x.po_seq_no === po.seq_no)
+    if (exists) {
+      alert(`รายการ PO #${po.po_no} ลำดับ ${po.seq_no} ถูกเลือกอยู่ในตารางแล้ว`)
+      return
+    }
+
+    if (!formVendorCode) {
+      setFormVendorCode(po.vendor_code)
+      setFormVendorName(po.vendor_name)
+    }
+
+    const newLine: ReceiveLineInput = {
+      po_no: po.po_no,
+      po_seq_no: po.seq_no,
+      item_code: po.item_code,
+      item_name: po.item_name,
+      chassis_no: po.chassis_no || "",
+      engine_no: po.engine_no || "",
+      color_code: po.color_code || "",
+      order_qty: po.order_qty,
+      already_received_qty: po.received_qty,
+      balance_qty: po.balance_qty,
+      received_qty: po.balance_qty > 0 ? po.balance_qty : 1,
+      unit_cost: po.unit_cost,
+      discount_pct: 0,
+      adjusted_amount: (po.balance_qty > 0 ? po.balance_qty : 1) * po.unit_cost,
+      warehouse_code: po.warehouse_code || formWarehouse,
+      branch_code: po.branch_code || formBranch,
+      dept_code: po.dept_code || formDept,
+      note: po.note || "",
+    }
+
+    setReceiveLines(prev => [...prev, newLine])
+    setIsPOSelectModalOpen(false)
+  }
+
+  // ── Calculate Totals for Screen 2 ──
+  const calculatedTotalAmount = useMemo(() => {
+    return receiveLines.reduce((sum, item) => sum + (item.received_qty * item.unit_cost), 0)
+  }, [receiveLines])
+
+  const calculatedVatAmount = useMemo(() => {
+    if (formVatFlag !== "Y") return 0
+    if (formVatIncluded === "I") {
+      // Included: VAT = Total * 7 / 107
+      return Math.round((calculatedTotalAmount * 7 / 107) * 100) / 100
+    } else {
+      // Excluded: VAT = Total * 7%
+      return Math.round((calculatedTotalAmount * 0.07) * 100) / 100
+    }
+  }, [calculatedTotalAmount, formVatFlag, formVatIncluded])
+
+  const calculatedNetAmount = useMemo(() => {
+    if (formVatIncluded === "I" || formVatFlag !== "Y") {
+      return calculatedTotalAmount
+    }
+    return calculatedTotalAmount + calculatedVatAmount
+  }, [calculatedTotalAmount, calculatedVatAmount, formVatIncluded, formVatFlag])
+
+  // ── Save Goods Receipt (POST to Backend) ──
+  const handleSaveReceipt = async () => {
+    if (receiveLines.length === 0) {
+      alert("กรุณาเลือกรายการสินค้าจากใบสั่งซื้อที่จะรับเข้าอย่างน้อย 1 รายการ")
+      return
+    }
+    if (!formDeliveryNoteNo) {
+      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const payload = {
+        doc_code: formDocCode,
+        fiscal_period: formPeriod,
+        company_code: formCompany,
+        branch_code: formBranch,
+        dept_code: formDept,
+        receipt_no: formReceiptNo ? parseInt(formReceiptNo) : null,
+        receipt_date: formReceiptDate,
+        vendor_code: formVendorCode,
+        delivery_note_no: formDeliveryNoteNo,
+        delivery_date: formDeliveryDate,
+        invoice_amount: calculatedNetAmount,
+        receipt_amount: calculatedTotalAmount,
+        vat_flag: formVatFlag,
+        vat_type: formVatType,
+        vat_pct: formVatPct,
+        vat_amount: calculatedVatAmount,
+        vat_included: formVatIncluded,
+        warehouse_code: formWarehouse,
+        items: receiveLines.map((line, idx) => ({
+          seq_no: idx + 1,
+          po_no: line.po_no,
+          po_seq_no: line.po_seq_no,
+          item_code: line.item_code,
+          item_name: line.item_name,
+          chassis_no: line.chassis_no,
+          engine_no: line.engine_no,
+          color_code: line.color_code,
+          order_qty: line.order_qty,
+          already_received_qty: line.already_received_qty,
+          balance_qty: line.balance_qty,
+          received_qty: line.received_qty,
+          unit_cost: line.unit_cost,
+          discount_pct: line.discount_pct,
+          adjusted_amount: line.received_qty * line.unit_cost,
+          warehouse_code: line.warehouse_code,
+          branch_code: line.branch_code,
+          dept_code: line.dept_code,
+          note: line.note,
+        }))
+      }
+
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+
+      if (res.ok) {
+        const result = await res.json()
+        alert(result.message || "บันทึกรับสินค้าเรียบร้อยแล้ว")
+        setViewMode("list")
+        fetchReceipts()
+      } else {
+        const err = await res.json()
+        alert(`เกิดข้อผิดพลาด: ${err.detail || "ไม่สามารถบันทึกได้"}`)
+      }
+    } catch (err) {
+      console.error("Failed to save receipt", err)
+      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // ── Cancel Goods Receipt (F21) ──
+  const handleCancelReceipt = async () => {
+    if (!selectedReceiptNo) return
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts/${selectedReceiptNo}/cancel?company_code=${formCompany}&doc_code=${formDocCode}`, {
+        method: "POST"
+      })
+      if (res.ok) {
+        const data = await res.json()
+        alert(data.message || "ยกเลิกใบรับสินค้าเรียบร้อยแล้ว")
+        setIsCancelModalOpen(false)
+        setViewMode("list")
+        fetchReceipts()
+      } else {
+        const err = await res.json()
+        alert(`ไม่สามารถยกเลิกได้: ${err.detail || "Error"}`)
+      }
+    } catch (err) {
+      console.error("Cancel failed", err)
+      alert("เกิดข้อผิดพลาดในการยกเลิกใบรับสินค้า")
+    }
+  }
+
+  // ── Export to Excel (.csv) ──
+  const handleExportCSV = () => {
+    if (receipts.length === 0) {
+      alert("ไม่มีข้อมูลสำหรับส่งออก")
+      return
+    }
+
+    const headers = [
+      "ลำดับ", "สถานะ", "เลขที่ PO", "เลขที่ใบรับของ", "วันที่รับของ",
+      "รหัสผู้ขาย", "ชื่อผู้จำหน่าย/เจ้าหนี้", "รหัสสินค้า", "ชื่อสินค้า",
+      "คลังสินค้า", "จำนวนสั่ง", "รับแล้ว", "คงค้าง", "ยอดเงินรับ (บาท)", "เลขตัวถัง/แชสซี"
+    ]
+
+    const rows = receipts.map((r, idx) => [
+      idx + 1,
+      r.status === "A" ? "ปกติ (A)" : "ยกเลิก (I)",
+      r.po_no,
+      r.receipt_no,
+      r.receipt_date_formatted,
+      r.vendor_code,
+      r.vendor_name,
+      r.item_code,
+      r.item_name,
+      r.warehouse_code,
+      r.order_qty,
+      r.received_qty,
+      r.balance_qty,
+      r.received_amount,
+      r.chassis_no || "-"
+    ])
+
+    exportReportToExcel({
+      reportCode: "APM130",
+      reportTitle: "รายงานการรับสินค้า อ้างถึงใบสั่งซื้อ (Process Delivery Note)",
+      params: {
+        "บริษัท": filterCompany === "99" ? "99 - โตโยต้า บิ๊ก จำกัด" : filterCompany,
+        "สาขา": filterBranch === "00" ? "00 - สำนักงานใหญ่" : filterBranch,
+        "รหัสเอกสาร": filterDocCode,
+        "สถานะ": filterStatus,
+      },
+      headers,
+      rows,
+      summary: {
+        "จำนวนรายการทั้งหมด": `${receipts.length} รายการ`,
+        "ยอดเงินรับรวมทั้งสิ้น": `${formatCurrency(totalAmountSum)} บาท`,
+      }
+    })
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
+      
+      {/* ─────────────────────────────────────────────────────────────
+          SCREEN 1: ผังรายการใบรับสินค้า (เหมือนในภาพ Screenshot)
+      ───────────────────────────────────────────────────────────── */}
+      {viewMode === "list" && (
+        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
+          
+          {/* Breadcrumb & Header Title */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-slate-500 text-sm">ระบบจัดซื้อและรับสินค้า</span>
+              <span className="text-slate-400">/</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200 text-base flex items-center gap-1.5">
+                <Truck className="h-4 w-4 text-rose-600" />
+                APM130
+              </span>
+              <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
+                บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ
+              </span>
+              <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 font-mono">
+                iszdta.BIKOM4
+              </Badge>
+              <Badge className="bg-blue-600 text-white text-xs">
+                DSPF
+              </Badge>
+            </div>
+
+            {/* Quick Search */}
+            <div className="relative w-full md:w-80">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="ค้นหาข้อมูลในตาราง..."
+                value={filterSearch}
+                onChange={(e) => {
+                  setFilterSearch(e.target.value)
+                  setPage(1)
+                }}
+                className="pl-9 bg-white dark:bg-slate-900 text-sm h-9"
+              />
+            </div>
+          </div>
+
+          {/* Filter Bar */}
+          <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center gap-3 text-xs">
+            {/* Document Code Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">ประเภทรับ:</span>
+              <select
+                value={filterDocCode}
+                onChange={(e) => { setFilterDocCode(e.target.value); setPage(1) }}
+                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="611">611 — รับรถยนต์ (Car)</option>
+                <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                <option value="614">614 — รับอุปกรณ์/พิเศษ</option>
+              </select>
+            </div>
+
+            {/* Company Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">บริษัท:</span>
+              <select
+                value={filterCompany}
+                onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
+                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              >
+                <option value="99">99 — สำนักงานใหญ่</option>
+                <option value="88">88 — อีซูซุอันดามันเซลส์</option>
+                <option value="ALL">ทั้งหมด</option>
+              </select>
+            </div>
+
+            {/* Branch Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">สาขา:</span>
+              <select
+                value={filterBranch}
+                onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
+                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              >
+                <option value="00">00 — สำนักงานใหญ่</option>
+                <option value="01">01 — สาขา 1</option>
+                <option value="02">02 — สาขา 2</option>
+                <option value="ALL">ทุกสาขา</option>
+              </select>
+            </div>
+
+            {/* Department Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">แผนก:</span>
+              <select
+                value={filterDept}
+                onChange={(e) => { setFilterDept(e.target.value); setPage(1) }}
+                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              >
+                <option value="ALL">ทุกแผนก</option>
+                <option value="01">01 — คลัง/จัดซื้อ</option>
+                <option value="11">11 — แผนกรถยนต์</option>
+                <option value="19">19 — แผนกบริการ</option>
+              </select>
+            </div>
+
+            {/* Status Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">สถานะ:</span>
+              <select
+                value={filterStatus}
+                onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
+                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="A">A — ปกติ (Active)</option>
+                <option value="I">I — ยกเลิก (Inactive)</option>
+              </select>
+            </div>
+
+            {/* Date Range with AS400DatePicker */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">วันที่รับ:</span>
+              <div className="w-32">
+                <AS400DatePicker
+                  value={filterDateFrom}
+                  onChange={(v) => { setFilterDateFrom(v); setPage(1) }}
+                  placeholder="จาก วันที่"
+                />
+              </div>
+              <span className="text-slate-400">-</span>
+              <div className="w-32">
+                <AS400DatePicker
+                  value={filterDateTo}
+                  onChange={(v) => { setFilterDateTo(v); setPage(1) }}
+                  placeholder="ถึง วันที่"
+                />
+              </div>
+            </div>
+
+            {/* Reset Filter Button */}
+            {(filterDocCode !== "ALL" || filterStatus !== "ALL" || filterDateFrom || filterDateTo || filterSearch) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFilterDocCode("ALL")
+                  setFilterStatus("ALL")
+                  setFilterDateFrom("")
+                  setFilterDateTo("")
+                  setFilterSearch("")
+                  setPage(1)
+                }}
+                className="h-8 text-xs text-rose-600 hover:text-rose-700"
+              >
+                ล้างตัวกรอง
+              </Button>
+            )}
+          </div>
+
+          {/* Table Header Info */}
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 px-1">
+            <div className="flex items-center gap-2 font-medium">
+              <span className="text-rose-600">■</span>
+              <span>ตาราง AS/400: <strong className="text-slate-800 dark:text-slate-200">iszdta.BIKOM4</strong></span>
+              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px] py-0">
+                Active & Schema-Ready ({receipts.length} รายการ)
+              </Badge>
+            </div>
+            <div>
+              ยอดเงินรับรวมทั้งสิ้น: <strong className="text-slate-900 dark:text-white font-bold text-sm">{formatCurrency(totalAmountSum)}</strong> บาท
+            </div>
+          </div>
+
+          {/* Main Data Table */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center font-bold">#</TableHead>
+                    <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
+                    <TableHead className="w-28 font-bold">เลขที่ PO<div className="text-[10px] text-slate-400 font-normal">RDNOM4</div></TableHead>
+                    <TableHead className="w-28 font-bold">เลขที่ใบรับของ<div className="text-[10px] text-slate-400 font-normal">DNOOM4</div></TableHead>
+                    <TableHead className="w-24 text-center font-bold">วันที่รับของ<div className="text-[10px] text-slate-400 font-normal">DODOM4</div></TableHead>
+                    <TableHead className="w-24 font-bold">รหัสผู้ขาย<div className="text-[10px] text-slate-400 font-normal">VNOOM4</div></TableHead>
+                    <TableHead className="min-w-[200px] font-bold">ชื่อผู้จำหน่าย/เจ้าหนี้</TableHead>
+                    <TableHead className="w-32 font-bold">รหัสสินค้า<div className="text-[10px] text-slate-400 font-normal">PRDOM4</div></TableHead>
+                    <TableHead className="w-20 text-center font-bold">คลังสินค้า<div className="text-[10px] text-slate-400 font-normal">TWHOM4</div></TableHead>
+                    <TableHead className="w-20 text-right font-bold">จำนวนสั่ง<div className="text-[10px] text-slate-400 font-normal">QO1OM4</div></TableHead>
+                    <TableHead className="w-20 text-right font-bold text-emerald-600 dark:text-emerald-400">รับแล้ว<div className="text-[10px] text-slate-400 font-normal">QR1OM4</div></TableHead>
+                    <TableHead className="w-20 text-right font-bold text-amber-600 dark:text-amber-400">คงค้าง</TableHead>
+                    <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)<div className="text-[10px] text-slate-400 font-normal">AC1OM4</div></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={13} className="text-center py-16 text-slate-500">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <RefreshCw className="h-6 w-6 animate-spin text-rose-500" />
+                          <span>กำลังดึงข้อมูลใบรับสินค้าจาก AS/400 (iszdta.BIKOM4)...</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : displayedReceipts.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={13} className="text-center py-16 text-slate-500">
+                        ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    displayedReceipts.map((item, idx) => {
+                      const isSelected = selectedReceiptNo === item.receipt_no && selectedReceiptItem?.seq_no === item.seq_no
+                      const globalIdx = (page - 1) * pageSize + idx + 1
+                      return (
+                        <TableRow
+                          key={`${item.receipt_no}-${item.seq_no}-${idx}`}
+                          onClick={() => {
+                            setSelectedReceiptNo(item.receipt_no)
+                            setSelectedReceiptItem(item)
+                          }}
+                          onDoubleClick={() => handleOpenDetail(item)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? "bg-blue-50/90 dark:bg-blue-950/40 border-l-4 border-blue-600 font-medium"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          {/* Indicator / Row Index */}
+                          <TableCell className="text-center py-2 text-slate-400">
+                            {isSelected ? (
+                              <span className="text-blue-600 font-bold text-xs">▶</span>
+                            ) : (
+                              globalIdx
+                            )}
+                          </TableCell>
+
+                          {/* Status Badge */}
+                          <TableCell className="text-center py-2">
+                            {item.status === "A" ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-0 text-[10px] px-1.5 py-0">
+                                A
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 border-0 text-[10px] px-1.5 py-0">
+                                I
+                              </Badge>
+                            )}
+                          </TableCell>
+
+                          {/* PO No */}
+                          <TableCell className="font-mono text-slate-700 dark:text-slate-300 py-2">
+                            {item.po_no ? item.po_no : "-"}
+                          </TableCell>
+
+                          {/* Receipt Voucher No */}
+                          <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400 py-2">
+                            {item.receipt_no}
+                          </TableCell>
+
+                          {/* Receipt Date */}
+                          <TableCell className="text-center font-mono py-2">
+                            {item.receipt_date_formatted || "-"}
+                          </TableCell>
+
+                          {/* Vendor Code */}
+                          <TableCell className="font-mono text-slate-600 dark:text-slate-400 py-2">
+                            {item.vendor_code}
+                          </TableCell>
+
+                          {/* Vendor Name */}
+                          <TableCell className="py-2 text-slate-900 dark:text-slate-100 truncate max-w-[240px]">
+                            {item.vendor_name}
+                          </TableCell>
+
+                          {/* Item Code & Name */}
+                          <TableCell className="font-mono py-2">
+                            <div className="font-semibold text-slate-800 dark:text-slate-200">{item.item_code}</div>
+                            {item.item_name && item.item_name !== item.item_code && (
+                              <div className="text-[10px] text-slate-500 truncate">{item.item_name}</div>
+                            )}
+                          </TableCell>
+
+                          {/* Warehouse */}
+                          <TableCell className="text-center font-mono py-2">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">
+                              {item.warehouse_code || "GD1"}
+                            </span>
+                          </TableCell>
+
+                          {/* Qty Ordered */}
+                          <TableCell className="text-right font-mono py-2">
+                            {item.order_qty.toLocaleString()}
+                          </TableCell>
+
+                          {/* Qty Received */}
+                          <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-2">
+                            {item.received_qty.toLocaleString()}
+                          </TableCell>
+
+                          {/* Balance Left */}
+                          <TableCell className="text-right font-mono font-medium py-2">
+                            {item.balance_qty > 0 ? (
+                              <span className="text-amber-600 dark:text-amber-400 font-bold">{item.balance_qty.toLocaleString()}</span>
+                            ) : (
+                              <span className="text-slate-400">0</span>
+                            )}
+                          </TableCell>
+
+                          {/* Received Amount */}
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
+                            {formatCurrency(item.received_amount)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+              <div>
+                แสดง {receipts.length > 0 ? (page - 1) * pageSize + 1 : 0} ถึง {Math.min(page * pageSize, receipts.length)} จากทั้งหมด {receipts.length} รายการ
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  className="h-7 px-2 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 mr-1" /> ก่อนหน้า
+                </Button>
+                <span className="px-2 font-medium text-slate-700 dark:text-slate-300">
+                  หน้า {page} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  className="h-7 px-2 text-xs"
+                >
+                  ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          SCREEN 2: หน้าบันทึกรับสินค้า อ้างถึงใบสั่งซื้อ (Process Delivery Note)
+      ───────────────────────────────────────────────────────────── */}
+      {viewMode === "detail" && (
+        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
+          
+          {/* Top Bar with Return Action */}
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="h-9 gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                กลับหน้ารายการ (F12)
+              </Button>
+              <div>
+                <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <PackageCheck className="h-5 w-5 text-rose-600" />
+                  {isEditMode ? `ดูรายละเอียดใบรับสินค้า #${formReceiptNo}` : "บันทึกตัดรับสินค้า อ้างถึงใบสั่งซื้อ (APM130)"}
+                </h1>
+                <p className="text-xs text-slate-500">
+                  ระบบบันทึกและพิมพ์ใบรับสินค้า AS/400 (BIKOM4) พร้อมตัดยอดค้างรับในใบสั่งซื้อ (BIKOM3)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Badge className="bg-blue-600 text-white text-xs">
+                {formDocCode === "611" ? "611 — รับรถยนต์" : "601 — รับอะไหล่/ทั่วไป"}
+              </Badge>
+              <Badge variant="outline" className="text-xs font-mono">
+                งวดบัญชี {formPeriod}
+              </Badge>
+            </div>
+          </div>
+
+          {/* Section 1: ข้อมูลหลักและข้อมูลใบส่งของ/ใบกำกับภาษี (SCRN04 & SCRN07) */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 text-xs">
+            <div className="font-bold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between">
+              <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 SCRN04 & SCRN07)</span>
+              {!isEditMode && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    fetchPendingPOs()
+                    setIsPOSelectModalOpen(true)
+                  }}
+                  className="h-7 bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  เลือกใบสั่งซื้อที่ค้างรับ (Select PO)
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {/* Document Code */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">รหัสเอกสารรับ</label>
+                <select
+                  disabled={isEditMode}
+                  value={formDocCode}
+                  onChange={(e) => setFormDocCode(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
+                >
+                  <option value="611">611 — รับรถยนต์ (Car)</option>
+                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                  <option value="614">614 — รับอุปกรณ์พิเศษ</option>
+                </select>
+              </div>
+
+              {/* Company Code */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">รหัสบริษัท</label>
+                <select
+                  disabled={isEditMode}
+                  value={formCompany}
+                  onChange={(e) => setFormCompany(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                >
+                  <option value="99">99 — สำนักงานใหญ่</option>
+                  <option value="88">88 — อีซูซุอันดามันเซลส์</option>
+                </select>
+              </div>
+
+              {/* Branch Code */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">รหัสสาขา</label>
+                <select
+                  disabled={isEditMode}
+                  value={formBranch}
+                  onChange={(e) => setFormBranch(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                  <option value="01">01 — สาขา 1</option>
+                  <option value="02">02 — สาขา 2</option>
+                </select>
+              </div>
+
+              {/* Department */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">แผนก</label>
+                <select
+                  disabled={isEditMode}
+                  value={formDept}
+                  onChange={(e) => setFormDept(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                >
+                  <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
+                  <option value="11">11 — แผนกรถยนต์ใหม่</option>
+                  <option value="19">19 — แผนกบริการและอะไหล่</option>
+                </select>
+              </div>
+
+              {/* Receipt Voucher No (RVNO) */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">เลขที่ใบรับของ (RVNO)</label>
+                <Input
+                  disabled={isEditMode}
+                  value={formReceiptNo}
+                  onChange={(e) => setFormReceiptNo(e.target.value)}
+                  placeholder="ระบบ Running อัตโนมัติ"
+                  className="h-8 font-mono font-bold text-blue-600 bg-slate-50 dark:bg-slate-800 text-xs"
+                />
+              </div>
+
+              {/* Receipt Date */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">วันที่รับของ (DD/MM/YY)</label>
+                <AS400DatePicker
+                  disabled={isEditMode}
+                  value={formReceiptDate}
+                  onChange={setFormReceiptDate}
+                  placeholder="DD/MM/YY"
+                />
+              </div>
+            </div>
+
+            {/* Vendor and Invoice Details */}
+            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {/* Vendor Code & Name */}
+              <div className="lg:col-span-2">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">ผู้จำหน่าย / เจ้าหนี้</label>
+                <div className="flex gap-2">
+                  <Input
+                    disabled={isEditMode}
+                    value={formVendorCode}
+                    onChange={(e) => setFormVendorCode(e.target.value)}
+                    placeholder="รหัสผู้ขาย"
+                    className="w-24 h-8 font-mono text-xs"
+                  />
+                  <Input
+                    disabled
+                    value={formVendorName}
+                    placeholder="ชื่อผู้จำหน่าย/เจ้าหนี้"
+                    className="flex-1 h-8 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Delivery Note / Invoice No */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  disabled={isEditMode}
+                  value={formDeliveryNoteNo}
+                  onChange={(e) => setFormDeliveryNoteNo(e.target.value)}
+                  placeholder="ระบุเลขที่ใบส่งของ"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+
+              {/* Delivery Date */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">วันที่ใบส่งของ</label>
+                <AS400DatePicker
+                  disabled={isEditMode}
+                  value={formDeliveryDate}
+                  onChange={setFormDeliveryDate}
+                  placeholder="DD/MM/YY"
+                />
+              </div>
+
+              {/* VAT Calculation */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">การคิดภาษี (VAT)</label>
+                <select
+                  disabled={isEditMode}
+                  value={formVatIncluded}
+                  onChange={(e) => setFormVatIncluded(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                >
+                  <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
+                  <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
+                  <option value="N">ไม่มีภาษี (No VAT)</option>
+                </select>
+              </div>
+
+              {/* Warehouse */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">คลังรับสินค้า</label>
+                <select
+                  disabled={isEditMode}
+                  value={formWarehouse}
+                  onChange={(e) => setFormWarehouse(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
+                >
+                  <option value="GD1">GD1 — คลังสินค้าทั่วไป GD1</option>
+                  <option value="W00">W00 — คลังกลางสำนักงานใหญ่ W00</option>
+                  <option value="W01">W01 — คลังอะไหล่ศูนย์บริการ W01</option>
+                  <option value="W02">W02 — คลังสีและตัวถัง W02</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: ตารางรายการสินค้าตัดรับจากใบสั่งซื้อ (SCRDA01 & SCRN08) */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden space-y-2">
+            <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+              <div className="flex items-center gap-2">
+                <span>2. รายการสินค้าที่ตัดรับเข้าคลัง (Items to Receive)</span>
+                <Badge variant="outline" className="text-[11px] font-normal">
+                  {receiveLines.length} รายการ
+                </Badge>
+              </div>
+              {!isEditMode && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    fetchPendingPOs()
+                    setIsPOSelectModalOpen(true)
+                  }}
+                  className="h-7 text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
+                >
+                  + เพิ่มรายการจาก PO
+                </Button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto p-1">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                  <TableRow>
+                    <TableHead className="w-10 text-center font-bold">#</TableHead>
+                    <TableHead className="w-24 font-bold">เลขที่ PO</TableHead>
+                    <TableHead className="w-32 font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="min-w-[180px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
+                    <TableHead className="w-36 font-bold">เลขตัวถัง / แชสซี</TableHead>
+                    <TableHead className="w-32 font-bold">เลขเครื่องยนต์</TableHead>
+                    <TableHead className="w-16 text-right font-bold">สั่งซื้อ</TableHead>
+                    <TableHead className="w-16 text-right font-bold">รับแล้ว</TableHead>
+                    <TableHead className="w-16 text-right font-bold text-amber-600">คงค้าง</TableHead>
+                    <TableHead className="w-24 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                      จำนวนรับครั้งนี้ <span className="text-rose-500">*</span>
+                    </TableHead>
+                    <TableHead className="w-28 text-right font-bold">ราคาต่อหน่วย</TableHead>
+                    <TableHead className="w-32 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
+                    {!isEditMode && <TableHead className="w-12 text-center font-bold">ลบ</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {receiveLines.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={13} className="text-center py-12 text-slate-400">
+                        ยังไม่มีรายการสินค้าตัดรับ กรุณากดปุ่ม <strong>&quot;เลือกใบสั่งซื้อที่ค้างรับ (Select PO)&quot;</strong> ด้านบน
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    receiveLines.map((line, idx) => (
+                      <TableRow key={`line-${line.po_no}-${line.po_seq_no}-${idx}`}>
+                        <TableCell className="text-center font-mono text-slate-400 py-2">
+                          {idx + 1}
+                        </TableCell>
+                        <TableCell className="font-mono font-bold text-blue-600 py-2">
+                          #{line.po_no} ({line.po_seq_no})
+                        </TableCell>
+                        <TableCell className="font-mono font-bold py-2">
+                          {line.item_code}
+                        </TableCell>
+                        <TableCell className="py-2 text-slate-800 dark:text-slate-200">
+                          {line.item_name || line.item_code}
+                        </TableCell>
+                        <TableCell className="font-mono text-[11px] py-2">
+                          {line.chassis_no || "-"}
+                        </TableCell>
+                        <TableCell className="font-mono text-[11px] py-2">
+                          {line.engine_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono py-2">
+                          {line.order_qty}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-slate-500 py-2">
+                          {line.already_received_qty}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
+                          {line.balance_qty}
+                        </TableCell>
+
+                        {/* Editable Received Qty Input */}
+                        <TableCell className="text-right py-1.5">
+                          {isEditMode ? (
+                            <span className="font-mono font-bold text-emerald-600">{line.received_qty}</span>
+                          ) : (
+                            <Input
+                              type="number"
+                              min="1"
+                              max={line.balance_qty > 0 ? line.balance_qty : 999}
+                              value={line.received_qty}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value) || 0
+                                setReceiveLines(prev => prev.map((l, i) => i === idx ? {
+                                  ...l,
+                                  received_qty: val,
+                                  adjusted_amount: val * l.unit_cost
+                                } : l))
+                              }}
+                              className="w-20 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
+                            />
+                          )}
+                        </TableCell>
+
+                        {/* Unit Cost */}
+                        <TableCell className="text-right font-mono py-2">
+                          {formatCurrency(line.unit_cost)}
+                        </TableCell>
+
+                        {/* Line Amount */}
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
+                          {formatCurrency(line.received_qty * line.unit_cost)}
+                        </TableCell>
+
+                        {/* Remove Action */}
+                        {!isEditMode && (
+                          <TableCell className="text-center py-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setReceiveLines(prev => prev.filter((_, i) => i !== idx))}
+                              className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                            >
+                              ✕
+                            </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Total Calculations Box */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
+              <div className="text-slate-500">
+                {calculatedNetAmount > 0 && (
+                  <div>
+                    จำนวนเงินตัวอักษร: <strong className="text-slate-800 dark:text-slate-200">{thaiBahtText(calculatedNetAmount)}</strong>
+                  </div>
+                )}
+              </div>
+              <div className="w-full md:w-80 space-y-1.5 font-mono">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>มูลค่าสินค้าก่อนภาษี:</span>
+                  <span>{formatCurrency(calculatedTotalAmount)} บาท</span>
+                </div>
+                {formVatFlag === "Y" && (
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <span>ภาษีมูลค่าเพิ่ม ({formVatPct}%):</span>
+                    <span>{formatCurrency(calculatedVatAmount)} บาท</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-300 dark:border-slate-700">
+                  <span>ยอดเงินรับสุทธิ:</span>
+                  <span className="text-blue-600 dark:text-blue-400">{formatCurrency(calculatedNetAmount)} บาท</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          STICKY FOOTER BAR (ติดขอบล่างตามมาตรฐาน Rule 10)
+      ───────────────────────────────────────────────────────────── */}
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
+        {/* Left Side: Summary or Breadcrumb Info */}
+        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+          {viewMode === "list" ? (
+            <span>
+              แสดง <strong>{receipts.length}</strong> รายการ จาก AS/400
+            </span>
+          ) : (
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {isEditMode ? `โหมดดูใบรับสินค้า #${formReceiptNo}` : "โหมดบันทึกตัดรับสินค้าจากใบสั่งซื้อ"}
+            </span>
+          )}
+        </div>
+
+        {/* Center / Action Buttons */}
+        <div className="flex items-center gap-2">
+          {viewMode === "list" ? (
+            <>
+              {/* + รับสินค้าจากใบสั่งซื้อ (F1) */}
+              <Button
+                size="sm"
+                onClick={handleOpenCreate}
+                className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                + เพิ่มรายการ (F1)
+              </Button>
+
+              {/* แก้ไข/ดูรายละเอียด (F5) */}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedReceiptNo}
+                onClick={() => handleOpenDetail()}
+                className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
+              >
+                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                แก้ไข/ดูรายละเอียด (F5)
+              </Button>
+
+              {/* พิมพ์เอกสาร (PDF) */}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedReceiptNo}
+                onClick={() => setIsPrintModalOpen(true)}
+                className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5 text-indigo-500" />
+                พิมพ์เอกสาร (PDF)
+              </Button>
+
+              {/* ส่งออก Excel (.csv) */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCSV}
+                className="h-8 text-xs gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                ส่งออก Excel (.csv)
+              </Button>
+
+              {/* รีเฟรช (F5) */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchReceipts}
+                className="h-8 text-xs gap-1 text-slate-600"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                รีเฟรช (F5)
+              </Button>
+            </>
+          ) : (
+            <>
+              {/* บันทึกรับสินค้า */}
+              {!isEditMode && (
+                <Button
+                  size="sm"
+                  disabled={submitting || receiveLines.length === 0}
+                  onClick={handleSaveReceipt}
+                  className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {submitting ? "กำลังบันทึก..." : "บันทึกรับสินค้า (Enter)"}
+                </Button>
+              )}
+
+              {/* พิมพ์ใบรับสินค้า (F2) */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPrintModalOpen(true)}
+                className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5 text-indigo-500" />
+                พิมพ์ใบรับสินค้า (F2)
+              </Button>
+
+              {/* ยกเลิกใบรับสินค้า (F21) */}
+              {isEditMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  ยกเลิกใบรับสินค้า (F21)
+                </Button>
+              )}
+
+              {/* ย้อนกลับ (F12) */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="h-8 text-xs text-slate-600"
+              >
+                ย้อนกลับ (F12)
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* Far Right: ออก (F3) Mandatory per Rule 10 */}
+        <div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (viewMode === "detail") {
+                setViewMode("list")
+              } else {
+                router.push("/")
+              }
+            }}
+            className="h-8 px-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-300 font-medium"
+          >
+            ออก (F3)
+          </Button>
+        </div>
+      </footer>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: เลือกใบสั่งซื้อที่ค้างรับ (Select Pending PO Modal)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isPOSelectModalOpen} onOpenChange={setIsPOSelectModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0">
+          <DialogHeader className="p-4 border-b">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <PackageCheck className="h-5 w-5 text-blue-600" />
+              เลือกใบสั่งซื้อที่ค้างรับสินค้า (Open Purchase Orders)
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+            {loadingPOs ? (
+              <div className="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
+                <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
+                <span>กำลังดึงรายการใบสั่งซื้อที่ค้างรับจาก AS/400 (BIKOM3)...</span>
+              </div>
+            ) : pendingPOs.length === 0 ? (
+              <div className="py-12 text-center text-slate-400">
+                ไม่พบใบสั่งซื้อที่ค้างรับสินค้าในงวดนี้
+              </div>
+            ) : (
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                  <TableRow>
+                    <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
+                    <TableHead className="w-24 font-bold">วันที่ PO</TableHead>
+                    <TableHead className="w-24 font-bold">รหัสผู้ขาย</TableHead>
+                    <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย</TableHead>
+                    <TableHead className="w-28 font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="w-16 text-right font-bold">จำนวนสั่ง</TableHead>
+                    <TableHead className="w-16 text-right font-bold text-amber-600">ค้างรับ</TableHead>
+                    <TableHead className="w-24 text-right font-bold">ราคา/หน่วย</TableHead>
+                    <TableHead className="w-16 text-center font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pendingPOs.map((po, idx) => (
+                    <TableRow key={`po-${po.po_no}-${po.seq_no}-${idx}`} className="hover:bg-blue-50/50">
+                      <TableCell className="font-mono font-bold text-blue-700 py-2">
+                        #{po.po_no} ({po.seq_no})
+                      </TableCell>
+                      <TableCell className="font-mono py-2">{po.po_date_formatted || "-"}</TableCell>
+                      <TableCell className="font-mono py-2">{po.vendor_code}</TableCell>
+                      <TableCell className="py-2 truncate max-w-[200px]">{po.vendor_name}</TableCell>
+                      <TableCell className="font-mono font-medium py-2">{po.item_code}</TableCell>
+                      <TableCell className="text-right font-mono py-2">{po.order_qty}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty}</TableCell>
+                      <TableCell className="text-right font-mono py-2">{formatCurrency(po.unit_cost)}</TableCell>
+                      <TableCell className="text-center py-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSelectPOItem(po)}
+                          className="h-6 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white"
+                        >
+                          เลือก
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          <DialogFooter className="p-3 border-t bg-slate-50 dark:bg-slate-800/50 flex justify-end">
+            <Button variant="outline" size="sm" onClick={() => setIsPOSelectModalOpen(false)}>
+              ปิดหน้าต่าง
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: พิมพ์ใบรับสินค้า (Reprint Delivery Note PDF)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
+          <DialogHeader className="p-4 border-b">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Printer className="h-5 w-5 text-indigo-600" />
+              พิมพ์ใบรับสินค้า / DEIVERY NOTE (APM130)
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="p-6 overflow-y-auto flex-1 bg-white text-slate-900 font-sans space-y-4 text-xs">
+            {/* Print Document Layout */}
+            <div className="border border-slate-300 p-6 rounded shadow-sm space-y-4">
+              {/* Company Header */}
+              <div className="text-center border-b pb-3 space-y-1">
+                <h2 className="text-base font-bold">บริษัท โตโยต้า บิ๊ก จำกัด / บริษัท อีซูซุอันดามันเซลส์ จำกัด</h2>
+                <p className="text-slate-600">ใบรับสินค้า อ้างถึงใบสั่งซื้อ (GOODS RECEIPT VOUCHER / DELIVERY NOTE)</p>
+                <div className="flex justify-between items-center text-[11px] text-slate-500 pt-2 font-mono">
+                  <span>เลขที่เอกสารรับ: <strong>#{selectedReceiptItem?.receipt_no || formReceiptNo}</strong></span>
+                  <span>วันที่รับของ: <strong>{selectedReceiptItem?.receipt_date_formatted || formReceiptDate}</strong></span>
+                </div>
+              </div>
+
+              {/* Vendor & PO Details */}
+              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded">
+                <div>
+                  <span className="text-slate-500">ผู้จำหน่าย:</span>{" "}
+                  <strong>{selectedReceiptItem?.vendor_name || formVendorName}</strong> ({selectedReceiptItem?.vendor_code || formVendorCode})
+                </div>
+                <div>
+                  <span className="text-slate-500">อ้างถึงใบสั่งซื้อ (PO No):</span>{" "}
+                  <strong className="font-mono">#{selectedReceiptItem?.po_no || receiveLines[0]?.po_no || "-"}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">เลขที่ใบส่งของ/ใบกำกับ:</span>{" "}
+                  <strong className="font-mono">{selectedReceiptItem?.invoice_no || formDeliveryNoteNo || "-"}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">คลังรับสินค้า:</span>{" "}
+                  <strong className="font-mono">{selectedReceiptItem?.warehouse_code || formWarehouse}</strong>
+                </div>
+              </div>
+
+              {/* Line Items Table */}
+              <Table className="text-xs border">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-10 text-center">#</TableHead>
+                    <TableHead className="w-28">รหัสสินค้า</TableHead>
+                    <TableHead>รายละเอียดสินค้า</TableHead>
+                    <TableHead className="w-32">เลขตัวถัง / แชสซี</TableHead>
+                    <TableHead className="w-16 text-right">จำนวน</TableHead>
+                    <TableHead className="w-24 text-right">ราคา/หน่วย</TableHead>
+                    <TableHead className="w-28 text-right">จำนวนเงิน (บาท)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {viewMode === "detail" ? (
+                    receiveLines.map((line, idx) => (
+                      <TableRow key={`prn-${idx}`}>
+                        <TableCell className="text-center font-mono py-1.5">{idx + 1}</TableCell>
+                        <TableCell className="font-mono font-bold py-1.5">{line.item_code}</TableCell>
+                        <TableCell className="py-1.5">{line.item_name || line.item_code}</TableCell>
+                        <TableCell className="font-mono text-[11px] py-1.5">{line.chassis_no || "-"}</TableCell>
+                        <TableCell className="text-right font-mono py-1.5">{line.received_qty}</TableCell>
+                        <TableCell className="text-right font-mono py-1.5">{formatCurrency(line.unit_cost)}</TableCell>
+                        <TableCell className="text-right font-mono font-bold py-1.5">{formatCurrency(line.received_qty * line.unit_cost)}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell className="text-center font-mono py-1.5">1</TableCell>
+                      <TableCell className="font-mono font-bold py-1.5">{selectedReceiptItem?.item_code}</TableCell>
+                      <TableCell className="py-1.5">{selectedReceiptItem?.item_name}</TableCell>
+                      <TableCell className="font-mono text-[11px] py-1.5">{selectedReceiptItem?.chassis_no || "-"}</TableCell>
+                      <TableCell className="text-right font-mono py-1.5">{selectedReceiptItem?.received_qty}</TableCell>
+                      <TableCell className="text-right font-mono py-1.5">{formatCurrency(selectedReceiptItem?.unit_cost || 0)}</TableCell>
+                      <TableCell className="text-right font-mono font-bold py-1.5">{formatCurrency(selectedReceiptItem?.received_amount || 0)}</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+
+              {/* Total & Signatures */}
+              <div className="flex justify-between items-start pt-2">
+                <div className="text-xs text-slate-500">
+                  ผู้รับของ: {selectedReceiptItem?.created_by || "ADMIN"}
+                </div>
+                <div className="text-right space-y-1 font-mono text-xs">
+                  <div>ยอดรวมทั้งสิ้น: <strong>{formatCurrency(selectedReceiptItem?.received_amount || calculatedTotalAmount)} บาท</strong></div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-8 pt-8 text-center text-xs">
+                <div className="border-t pt-2">
+                  <p>ลงชื่อ ..............................................................</p>
+                  <p className="text-slate-500 mt-1">ผู้ตรวจรับสินค้า</p>
+                </div>
+                <div className="border-t pt-2">
+                  <p>ลงชื่อ ..............................................................</p>
+                  <p className="text-slate-500 mt-1">ผู้ส่งสินค้า / ผู้จำหน่าย</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="p-3 border-t bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+            <span className="text-xs text-slate-500">กด Ctrl+P เพื่อพิมพ์ออกเครื่องพิมพ์</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setIsPrintModalOpen(false)}>
+                ปิดหน้าต่าง
+              </Button>
+              <Button size="sm" onClick={() => window.print()} className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 text-xs">
+                <Printer className="h-3.5 w-3.5" />
+                สั่งพิมพ์ (Print)
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: ยืนยันยกเลิกใบรับสินค้า (Cancel Confirmation)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              ยืนยันการยกเลิกใบรับสินค้า #{selectedReceiptNo}
+            </DialogTitle>
+          </DialogHeader>
+
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            คุณแน่ใจหรือไม่ว่าต้องการยกเลิกใบรับสินค้านี้? เมื่อยกเลิกแล้ว:
+            <br />• สถานะเอกสารจะเปลี่ยนเป็น <strong>&apos;I&apos; (Inactive)</strong>
+            <br />• จำนวนที่ตัดรับจะถูก <strong>คืนยอดคงค้างกลับไปยังใบสั่งซื้อ (PO)</strong> โดยอัตโนมัติ
+          </p>
+
+          <DialogFooter className="gap-2 pt-3">
+            <Button variant="outline" size="sm" onClick={() => setIsCancelModalOpen(false)}>
+              ย้อนกลับ
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleCancelReceipt}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs"
+            >
+              ยืนยันยกเลิกใบรับสินค้า
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+    </div>
+  )
+}
