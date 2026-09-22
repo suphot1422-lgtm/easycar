@@ -1166,18 +1166,62 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     }
 
 
-@router.put("/apm110/orders/{order_no}/cancel")
-def cancel_apm110_order(order_no: int, db: Session = Depends(get_db)):
-    """
-    Cancel Purchase Order (Sets STOT3 = 'C' and STSOM3 = 'C')
-    """
-    sql_hdr = text('UPDATE iszdta."BIKOT3" SET "STSOT3" = \'C\' WHERE "ORDOT3" = :ord')
-    res = db.execute(sql_hdr, {"ord": order_no})
-    sql_det = text('UPDATE iszdta."BIKOM3" SET "STSOM3" = \'C\' WHERE "ORDOT3" = :ord')
-    db.execute(sql_det, {"ord": order_no})
-    db.commit()
+@router.get("/apm120/orders")
+def get_apm120_orders(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    dept_code: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    order_type: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(20, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db)
+):
+    return get_apm110_orders(
+        company_code=company_code,
+        branch_code=branch_code,
+        dept_code=dept_code,
+        date_from=date_from,
+        date_to=date_to,
+        doc_code=doc_code,
+        order_type=order_type,
+        status=status,
+        search=search,
+        limit=limit,
+        offset=offset,
+        db=db
+    )
 
-    if res.rowcount == 0:
+
+@router.get("/apm120/orders/{order_no}")
+def get_apm120_order_detail(order_no: int, db: Session = Depends(get_db)):
+    return get_apm110_order_detail(order_no=order_no, db=db)
+
+
+@router.post("/apm120/orders/{order_no}/cancel")
+@router.put("/apm120/orders/{order_no}/cancel")
+@router.put("/apm110/orders/{order_no}/cancel")
+def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
+    """
+    Cancel Purchase Order (AS/400 APM120 UPDOT3 & UPDOM3):
+    Set STSOT3 = 'I' in BIKOT3 and STSOM3 = 'I' in BIKOM3
+    """
+    # Check if order exists
+    hdr = db.execute(text('SELECT "ORDOT3", "STSOT3" FROM iszdta."BIKOT3" WHERE "ORDOT3" = :ord LIMIT 1'), {"ord": order_no}).mappings().fetchone()
+    if not hdr:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งซื้อ #{order_no}")
 
-    return {"success": True, "message": f"ยกเลิกใบสั่งซื้อ #{order_no} เรียบร้อยแล้ว"}
+    db.execute(text('UPDATE iszdta."BIKOT3" SET "STSOT3" = \'I\' WHERE "ORDOT3" = :ord'), {"ord": order_no})
+    db.execute(text('UPDATE iszdta."BIKOM3" SET "STSOM3" = \'I\' WHERE "ORDOM3" = :ord'), {"ord": order_no})
+    db.commit()
+
+    return {
+        "success": True,
+        "order_no": order_no,
+        "new_status": "I",
+        "message": f"ยกเลิกใบสั่งซื้อ #{order_no} เรียบร้อยแล้ว (สถานะ Inactive)"
+    }
