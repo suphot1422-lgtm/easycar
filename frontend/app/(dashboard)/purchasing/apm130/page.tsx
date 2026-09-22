@@ -119,7 +119,7 @@ export default function APM130Page() {
   const [selectedReceiptNo, setSelectedReceiptNo] = useState<number | null>(null)
   const [selectedReceiptItem, setSelectedReceiptItem] = useState<ReceiptItem | null>(null)
   const [page, setPage] = useState(1)
-  const pageSize = 15
+  const pageSize = 10
 
   // Filter Bar controls (Screen 1)
   const [filterDocCode, setFilterDocCode] = useState("ALL") // ALL, 611, 601, 614
@@ -570,13 +570,13 @@ export default function APM130Page() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-20">
       
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 1: ผังรายการใบรับสินค้า (เหมือนในภาพ Screenshot)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "list" && (
-        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
+        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-3 flex flex-col">
           
           {/* Breadcrumb & Header Title */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -743,10 +743,10 @@ export default function APM130Page() {
           </div>
 
           {/* Main Data Table */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <Table className="text-xs">
-                <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+            <div className="overflow-auto max-h-[calc(100vh-325px)] min-h-[340px] relative scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+              <Table className="text-xs w-full border-collapse">
+                <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-sm border-b border-slate-200 dark:border-slate-700">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-12 text-center font-bold">#</TableHead>
                     <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
@@ -890,10 +890,10 @@ export default function APM130Page() {
               </Table>
             </div>
 
-            {/* Pagination Controls */}
-            <div className="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            {/* Pagination Controls (Always visible above sticky footer) */}
+            <div className="p-2.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 mt-auto z-10">
               <div>
-                แสดง {receipts.length > 0 ? (page - 1) * pageSize + 1 : 0} ถึง {Math.min(page * pageSize, receipts.length)} จากทั้งหมด {receipts.length} รายการ
+                แสดง {receipts.length > 0 ? (page - 1) * pageSize + 1 : 0} ถึง {Math.min(page * pageSize, receipts.length)} จากทั้งหมด {receipts.length} รายการ (หน้าละ {pageSize} แถว)
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
