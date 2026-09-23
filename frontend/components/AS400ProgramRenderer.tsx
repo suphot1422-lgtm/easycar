@@ -99,7 +99,7 @@ export function AS400ProgramRenderer({
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(0)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [page, setPage] = useState(1)
-  const PAGE_SIZE = 18
+  const PAGE_SIZE = 10
   
   // Report Filter Parameters
   const [paramFromDate, setParamFromDate] = useState("01/01/2026")
@@ -295,27 +295,10 @@ export function AS400ProgramRenderer({
             </h1>
             <Badge
               variant="outline"
-              className="font-mono text-[10px] hidden md:inline-flex shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300"
+              className="text-[10px] font-mono py-0 h-5 border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300"
             >
-              {as400Table}
+              {progType}
             </Badge>
-            {isReport ? (
-              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] shrink-0 h-4 px-1.5">
-                PRTF
-              </Badge>
-            ) : progType === "CLP" ? (
-              <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-[9px] shrink-0 h-4 px-1.5">
-                CLP
-              </Badge>
-            ) : progType === "INQUIRY" ? (
-              <Badge className="bg-cyan-600 hover:bg-cyan-700 text-white text-[9px] shrink-0 h-4 px-1.5">
-                INQUIRY
-              </Badge>
-            ) : (
-              <Badge className="bg-blue-600 hover:bg-blue-700 text-white text-[9px] shrink-0 h-4 px-1.5">
-                DSPF
-              </Badge>
-            )}
           </div>
 
           {/* Right: Quick search & Refresh */}
@@ -349,17 +332,11 @@ export function AS400ProgramRenderer({
         </div>
       </div>
 
-      {/* 2. แถบสรุปตัวเลขและพิมพ์เขียว AS/400 แบบย่อกระชับ (shrink-0) */}
+      {/* 2. แถบสรุปตัวเลขแบบย่อกระชับ (shrink-0) */}
       <div className="px-4 py-1 bg-muted/20 border-b flex items-center justify-between text-xs shrink-0 flex-wrap gap-2">
         <div className="flex items-center gap-3 text-muted-foreground text-[11px]">
-          <span className="flex items-center gap-1">
-            <Database className="h-3 w-3 text-rose-500" />
-            ตาราง AS/400: <span className="font-mono font-semibold text-foreground">{as400Table}</span>
-          </span>
-          <span className="hidden sm:inline text-border">|</span>
-          <span className="hidden sm:flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            Active & Schema-Ready ({filteredRows.length} รายการ)
+          <span className="font-medium text-slate-700 dark:text-slate-300">
+            จำนวนข้อมูล: <span className="font-mono font-bold text-slate-900 dark:text-white">{filteredRows.length}</span> รายการ
           </span>
         </div>
 
@@ -482,11 +459,6 @@ export function AS400ProgramRenderer({
                   )}
                 >
                   {col.label}
-                  {col.as400Field && (
-                    <span className="block text-[9px] font-mono text-muted-foreground font-normal">
-                      {col.as400Field}
-                    </span>
-                  )}
                 </TableHead>
               ))}
             </TableRow>
