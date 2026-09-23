@@ -3701,3 +3701,524 @@ def unapprove_apm170_invoices(req: APM170UnapprovalRequest, db: Session = Depend
         "message": f"ยกเลิกการอนุมัติเรียบร้อยแล้ว {reverted_count} รายการ"
     }
 
+
+# ─── APP110C: Batch Processing (รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ) ───────
+
+class APP110CProcessRequest(BaseModel):
+    company_code: Optional[str] = ""
+    branch_code: Optional[str] = ""
+    fiscal_year: Optional[int] = None
+    cutoff_date: Optional[int] = None  # YYMMDD
+    selected_keys: Optional[List[str]] = None  # "DCD|DNO|SEQ"
+
+
+class APP110CResetRequest(BaseModel):
+    selected_keys: Optional[List[str]] = None
+    reset_all: Optional[bool] = False
+
+
+@router.get("/app110c/status")
+def get_app110c_status(db: Session = Depends(get_db)):
+    """
+    Get current Batch Processing status for APP110C:
+    Counts pending goods receipts in BIKPT1 (CNVPT1 != 'P') and processed records in BIKMP3.
+    """
+    sql_status = text("""
+        SELECT 
+            COUNT(*) FILTER (WHERE "CNVPT1" IS NULL OR TRIM("CNVPT1") = '' OR "CNVPT1" != 'P') AS pending_count,
+            COALESCE(SUM("AT1PT1") FILTER (WHERE "CNVPT1" IS NULL OR TRIM("CNVPT1") = '' OR "CNVPT1" != 'P'), 0) AS pending_amount,
+            COUNT(*) FILTER (WHERE "CNVPT1" = 'P') AS processed_count,
+            COALESCE(SUM("AT1PT1") FILTER (WHERE "CNVPT1" = 'P'), 0) AS processed_amount,
+            COUNT(*) AS total_receipts
+        FROM iszdta."BIKPT1"
+    """)
+    res = db.execute(sql_status).fetchone()
+    pending_cnt = res.pending_count or 0
+    pending_amt = float(res.pending_amount or 0)
+    processed_cnt = res.processed_count or 0
+    processed_amt = float(res.processed_amount or 0)
+    total_cnt = res.total_receipts or 0
+
+    sql_mp3 = text('SELECT COUNT(*) AS cnt, COALESCE(SUM("AT1MP3"), 0) AS amt FROM iszdta."BIKMP3"')
+    res_mp3 = db.execute(sql_mp3).fetchone()
+    mp3_cnt = res_mp3.cnt or 0
+    mp3_amt = float(res_mp3.amt or 0)
+
+    # Get max date from BIKMP3
+    sql_max_date = text('SELECT MAX("DODMP3") FROM iszdta."BIKMP3"')
+    max_d = db.execute(sql_max_date).scalar()
+
+    return {
+        "success": True,
+        "pending_count": pending_cnt,
+        "pending_amount": round(pending_amt, 2),
+        "processed_count": processed_cnt,
+        "processed_amount": round(processed_amt, 2),
+        "total_receipts": total_cnt,
+        "master_analysis_count": mp3_cnt,
+        "master_analysis_amount": round(mp3_amt, 2),
+        "last_processed_date": format_as400_date(max_d) if max_d else "",
+        "status_code": "READY" if pending_cnt > 0 else "UP_TO_DATE",
+        "status_text": f"มี {pending_cnt} รายการรอโอนเข้าแฟ้มวิเคราะห์จัดซื้อ" if pending_cnt > 0 else "ข้อมูลทั้งหมดถูกโอนเป็นปัจจุบันแล้ว"
+    }
+
+
+@router.get("/app110c/pending")
+def list_app110c_pending(
+    search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    List Goods Receipts pending transfer to Purchase Analysis (BIKPT1 where CNVPT1 != 'P')
+    """
+    conditions = ["(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code.strip():
+        conditions.append('TRIM(pt."CMPPT1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip():
+        conditions.append('TRIM(pt."BRNPT1") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(pt."DNOPT1" AS TEXT) ILIKE :s
+             OR TRIM(pt."VNOPT1") ILIKE :s
+             OR TRIM(v."TNMVM1") ILIKE :s
+             OR TRIM(pt."PRDPT1") ILIKE :s
+             OR TRIM(p."TN1PM1") ILIKE :s
+             OR TRIM(pt."DCDPT1") ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            pt."STSPT1" AS status,
+            pt."YARPT1" AS fiscal_year,
+            TRIM(pt."CMPPT1") AS company_code,
+            TRIM(pt."BRNPT1") AS branch_code,
+            TRIM(pt."DCDPT1") AS doc_code,
+            pt."DNOPT1" AS doc_no,
+            pt."SEQPT1" AS seq_no,
+            pt."DODPT1" AS doc_date,
+            TRIM(pt."VNOPT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(pt."VNOPT1")) AS vendor_name,
+            TRIM(pt."PRDPT1") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(pt."PRDPT1")) AS item_name,
+            COALESCE(pt."QR1PT1", 0) AS received_qty,
+            COALESCE(pt."UC1PT1", 0) AS unit_price,
+            COALESCE(pt."AT1PT1", 0) AS total_amount,
+            TRIM(COALESCE(pt."CNVPT1", '')) AS transfer_status
+        FROM iszdta."BIKPT1" pt
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt."VNOPT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt."PRDPT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY pt."DODPT1" DESC, pt."DNOPT1" ASC, pt."SEQPT1" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().all()
+
+    items = []
+    total_amt = 0.0
+    for r in rows:
+        amt = float(r["total_amount"] or 0)
+        total_amt += amt
+        items.append({
+            "status": r["status"] or "A",
+            "fiscal_year": int(r["fiscal_year"] or 0),
+            "company_code": r["company_code"] or "",
+            "branch_code": r["branch_code"] or "",
+            "doc_code": r["doc_code"] or "",
+            "doc_no": int(r["doc_no"] or 0),
+            "seq_no": int(r["seq_no"] or 0),
+            "doc_date": int(r["doc_date"] or 0),
+            "doc_date_formatted": format_as400_date(r["doc_date"]),
+            "vendor_code": r["vendor_code"] or "",
+            "vendor_name": r["vendor_name"] or "",
+            "item_code": r["item_code"] or "",
+            "item_name": r["item_name"] or "",
+            "received_qty": int(r["received_qty"] or 0),
+            "unit_price": float(r["unit_price"] or 0),
+            "total_amount": amt,
+            "transfer_status": r["transfer_status"] or "",
+            "key": f"{r['doc_code']}|{r['doc_no']}|{r['seq_no']}"
+        })
+
+    return {
+        "success": True,
+        "total": len(items),
+        "total_amount": round(total_amt, 2),
+        "items": items
+    }
+
+
+@router.get("/app110c/processed")
+def list_app110c_processed(
+    search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Goods Receipts that have been transferred to Purchase Analysis Master (BIKMP3)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code.strip():
+        conditions.append('TRIM(mp."CMPMP3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip():
+        conditions.append('TRIM(mp."BRNMP3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if doc_code and doc_code.strip():
+        conditions.append('TRIM(mp."DCDMP3") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(mp."DNOMP3" AS TEXT) ILIKE :s
+             OR TRIM(mp."VNOMP3") ILIKE :s
+             OR TRIM(v."TNMVM1") ILIKE :s
+             OR TRIM(mp."PRDMP3") ILIKE :s
+             OR TRIM(p."TN1PM1") ILIKE :s
+             OR TRIM(mp."DCDMP3") ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f"""
+        SELECT COUNT(*), COALESCE(SUM(mp."AT1MP3"), 0)
+        FROM iszdta."BIKMP3" mp
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(mp."VNOMP3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(mp."PRDMP3") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+    """)
+    res_cnt = db.execute(sql_count, params).fetchone()
+    total_count = res_cnt[0] or 0
+    total_amount = float(res_cnt[1] or 0)
+
+    sql = text(f"""
+        SELECT 
+            mp."STSMP3" AS status,
+            mp."YARMP3" AS fiscal_year,
+            TRIM(mp."CMPMP3") AS company_code,
+            TRIM(mp."BRNMP3") AS branch_code,
+            TRIM(mp."DCDMP3") AS doc_code,
+            mp."DNOMP3" AS doc_no,
+            mp."SEQMP3" AS seq_no,
+            mp."DODMP3" AS doc_date,
+            TRIM(mp."VNOMP3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(mp."VNOMP3")) AS vendor_name,
+            TRIM(mp."PRDMP3") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(mp."PRDMP3")) AS item_name,
+            COALESCE(mp."QR1MP3", 0) AS received_qty,
+            COALESCE(mp."UC1MP3", 0) AS unit_price,
+            COALESCE(mp."AT1MP3", 0) AS total_amount,
+            'P' AS transfer_status
+        FROM iszdta."BIKMP3" mp
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(mp."VNOMP3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(mp."PRDMP3") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY mp."DODMP3" DESC, mp."DNOMP3" DESC, mp."SEQMP3" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().all()
+
+    items = []
+    for r in rows:
+        items.append({
+            "status": r["status"] or "A",
+            "fiscal_year": int(r["fiscal_year"] or 0),
+            "company_code": r["company_code"] or "",
+            "branch_code": r["branch_code"] or "",
+            "doc_code": r["doc_code"] or "",
+            "doc_no": int(r["doc_no"] or 0),
+            "seq_no": int(r["seq_no"] or 0),
+            "doc_date": int(r["doc_date"] or 0),
+            "doc_date_formatted": format_as400_date(r["doc_date"]),
+            "vendor_code": r["vendor_code"] or "",
+            "vendor_name": r["vendor_name"] or "",
+            "item_code": r["item_code"] or "",
+            "item_name": r["item_name"] or "",
+            "received_qty": int(r["received_qty"] or 0),
+            "unit_price": float(r["unit_price"] or 0),
+            "total_amount": float(r["total_amount"] or 0),
+            "transfer_status": "P",
+            "key": f"{r['doc_code']}|{r['doc_no']}|{r['seq_no']}"
+        })
+
+    return {
+        "success": True,
+        "total": total_count,
+        "total_amount": round(total_amount, 2),
+        "limit": limit,
+        "offset": offset,
+        "items": items
+    }
+
+
+@router.post("/app110c/process")
+def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_db)):
+    """
+    Execute AS/400 APP110 CLP Batch Processing:
+    Transfers pending Goods Receipts (BIKPT1) into Purchase Analysis Master (BIKMP3)
+    and updates CNVPT1 = 'P'.
+    """
+    # 1. Build selection filter
+    conditions = ["(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"]
+    params: Dict[str, Any] = {}
+
+    if req.company_code and req.company_code.strip():
+        conditions.append('TRIM(pt."CMPPT1") = :cmp')
+        params["cmp"] = req.company_code.strip()
+
+    if req.branch_code and req.branch_code.strip():
+        conditions.append('TRIM(pt."BRNPT1") = :brn')
+        params["brn"] = req.branch_code.strip()
+
+    if req.fiscal_year:
+        conditions.append('pt."YARPT1" = :yar')
+        params["yar"] = req.fiscal_year
+
+    if req.cutoff_date and req.cutoff_date > 0:
+        conditions.append('pt."DODPT1" <= :cutoff')
+        params["cutoff"] = req.cutoff_date
+
+    where_clause = " AND ".join(conditions)
+
+    # 2. Select pending items to process
+    sql_pending = text(f"""
+        SELECT 
+            pt."STSPT1", pt."YARPT1", pt."CMPPT1", pt."BRNPT1", pt."DCDPT1", pt."DNOPT1", pt."SEQPT1", pt."DODPT1",
+            pt."DEPPT1", pt."RRCPT1", pt."RDRPT1", pt."RSRPT1", pt."RCDPT1", pt."RNOPT1", pt."RSQPT1", pt."RDVPT1",
+            pt."RATPT1", pt."SERPT1", pt."VNOPT1", pt."REGPT1", pt."AREPT1", pt."SUBPT1", pt."AMPPT1", pt."VTPPT1",
+            pt."AGPPT1", pt."ASGPT1", pt."ATPPT1", pt."ARNPT1", pt."ORTPT1", pt."CPSPT1", pt."SDTPT1", pt."CRTPT1",
+            pt."TTPPT1", pt."RDCPT1", pt."RDNPT1", pt."LCPT1", pt."RSEPT1", pt."RDTPT1", pt."DDTPT1", pt."SHPPT1",
+            pt."SBNPT1", pt."PRDPT1", pt."COLPT1", pt."PURPT1", pt."STKPT1", pt."QTPPT1", pt."QO1PT1", pt."QO2PT1",
+            pt."QR1PT1", pt."QR2PT1", pt."CYTPT1", pt."CYRPT1", pt."UC1PT1", pt."UC2PT1", pt."AC1PT1", pt."AC2PT1",
+            pt."AT1PT1", pt."AT2PT1", pt."MOVPT1", pt."FWHPT1", pt."TWHPT1", pt."NTEPT1", pt."VATPT1", pt."VTEPT1",
+            pt."VPCPT1", pt."VAMPT1", pt."VDNPT1", pt."PRTPT1", pt."CQTPT1", pt."LOTPT1", pt."ABBPT1"
+        FROM iszdta."BIKPT1" pt
+        WHERE {where_clause}
+    """)
+    rows = db.execute(sql_pending, params).mappings().all()
+
+    if not rows:
+        return {
+            "success": True,
+            "processed_count": 0,
+            "total_amount": 0.0,
+            "message": "ไม่มีรายการรับสินค้าที่รอประมวลผลตามเงื่อนไขที่กำหนด"
+        }
+
+    processed_count = 0
+    total_amount = 0.0
+
+    sql_insert_mp3 = text("""
+        INSERT INTO iszdta."BIKMP3" (
+            "STSMP3", "YARMP3", "CMPMP3", "DCDMP3", "DNOMP3", "SEQMP3", "DODMP3", "BRNMP3",
+            "DEPMP3", "RRCMP3", "RDRMP3", "RSRMP3", "RCDMP3", "RNOMP3", "RSQMP3", "RDVMP3",
+            "RATMP3", "SERMP3", "VNOMP3", "REGMP3", "AREMP3", "SUBMP3", "AMPMP3", "VTPMP3",
+            "AGPMP3", "ASGMP3", "ATPMP3", "ARNMP3", "ORTMP3", "CPSMP3", "SDTMP3", "CRTMP3",
+            "TTPMP3", "RDCMP3", "RDNMP3", "LCMP3", "RSEMP3", "RDTMP3", "DDTMP3", "SHPMP3",
+            "SBNMP3", "PRDMP3", "COLMP3", "PURMP3", "STKMP3", "QTPMP3", "QT1MP3", "QT2MP3",
+            "QR1MP3", "QR2MP3", "CYTMP3", "CYRMP3", "UC1MP3", "UC2MP3", "AC1MP3", "AC2MP3",
+            "AT1MP3", "AT2MP3", "MOVMP3", "FWHMP3", "TWHMP3", "NTEMP3", "VATMP3", "VTEMP3",
+            "VPCMP3", "VAMMP3", "VDNMP3", "PRTMP3", "CVTMP3", "CQTMP3", "LOTMP3", "ABBMP3"
+        ) VALUES (
+            :sts, :yar, :cmp, :dcd, :dno, :seq, :dod, :brn,
+            :dep, :rrc, :rdr, :rsr, :rcd, :rno, :rsq, :rdv,
+            :rat, :ser, :vno, :reg, :are, :sub, :amp, :vtp,
+            :agp, :asg, :atp, :arn, :ort, :cps, :sdt, :crt,
+            :ttp, :rdc, :rdn, :lc,  :rse, :rdt, :ddt, :shp,
+            :sbn, :prd, :col, :pur, :stk, :qtp, :qt1, :qt2,
+            :qr1, :qr2, :cyt, :cyr, :uc1, :uc2, :ac1, :ac2,
+            :at1, :at2, :mov, :fwh, :twh, :nte, :vat, :vte,
+            :vpc, :vam, :vdn, :prt, 'P',  :cqt, :lot, :abb
+        )
+    """)
+
+    sql_delete_existing_mp3 = text("""
+        DELETE FROM iszdta."BIKMP3"
+        WHERE "YARMP3" = :yar AND TRIM("CMPMP3") = :cmp AND TRIM("BRNMP3") = :brn
+          AND TRIM("DCDMP3") = :dcd AND "DNOMP3" = :dno AND "SEQMP3" = :seq
+    """)
+
+    sql_update_pt1 = text("""
+        UPDATE iszdta."BIKPT1"
+        SET "CNVPT1" = 'P'
+        WHERE "YARPT1" = :yar AND TRIM("CMPPT1") = :cmp AND TRIM("BRNPT1") = :brn
+          AND TRIM("DCDPT1") = :dcd AND "DNOPT1" = :dno AND "SEQPT1" = :seq
+    """)
+
+    for row in rows:
+        yar = int(row["YARPT1"] or 0)
+        cmp = (row["CMPPT1"] or "").strip()
+        brn = (row["BRNPT1"] or "").strip()
+        dcd = (row["DCDPT1"] or "").strip()
+        dno = int(row["DNOPT1"] or 0)
+        seq = int(row["SEQPT1"] or 0)
+
+        # Check filter if specific selected_keys were given
+        if req.selected_keys and len(req.selected_keys) > 0:
+            k = f"{dcd}|{dno}|{seq}"
+            if k not in req.selected_keys:
+                continue
+
+        amt = float(row["AT1PT1"] or 0)
+        total_amount += amt
+
+        # Delete any existing record in BIKMP3 to avoid duplicates
+        db.execute(sql_delete_existing_mp3, {
+            "yar": yar, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": dno, "seq": seq
+        })
+
+        # Insert into BIKMP3
+        db.execute(sql_insert_mp3, {
+            "sts": row["STSPT1"] or "A",
+            "yar": yar,
+            "cmp": cmp,
+            "dcd": dcd,
+            "dno": dno,
+            "seq": seq,
+            "dod": int(row["DODPT1"] or 0),
+            "brn": brn,
+            "dep": row["DEPPT1"] or "",
+            "rrc": row["RRCPT1"] or "",
+            "rdr": int(row["RDRPT1"] or 0),
+            "rsr": int(row["RSRPT1"] or 0),
+            "rcd": row["RCDPT1"] or "",
+            "rno": row["RNOPT1"] or "",
+            "rsq": int(row["RSQPT1"] or 0),
+            "rdv": int(row["RDVPT1"] or 0),
+            "rat": int(row["RATPT1"] or 0),
+            "ser": row["SERPT1"] or "",
+            "vno": row["VNOPT1"] or "",
+            "reg": row["REGPT1"] or "",
+            "are": row["AREPT1"] or "",
+            "sub": row["SUBPT1"] or "",
+            "amp": row["AMPPT1"] or "",
+            "vtp": row["VTPPT1"] or "",
+            "agp": row["AGPPT1"] or "",
+            "asg": row["ASGPT1"] or "",
+            "atp": row["ATPPT1"] or "",
+            "arn": row["ARNPT1"] or "",
+            "ort": row["ORTPT1"] or "",
+            "cps": row["CPSPT1"] or "",
+            "sdt": int(row["SDTPT1"] or 0),
+            "crt": int(row["CRTPT1"] or 0),
+            "ttp": row["TTPPT1"] or "",
+            "rdc": row["RDCPT1"] or "",
+            "rdn": int(row["RDNPT1"] or 0),
+            "lc":  row["LCPT1"] or "",
+            "rse": int(row["RSEPT1"] or 0),
+            "rdt": int(row["RDTPT1"] or 0),
+            "ddt": int(row["DDTPT1"] or 0),
+            "shp": row["SHPPT1"] or "",
+            "sbn": row["SBNPT1"] or "",
+            "prd": row["PRDPT1"] or "",
+            "col": row["COLPT1"] or "",
+            "pur": row["PURPT1"] or "",
+            "stk": row["STKPT1"] or "",
+            "qtp": row["QTPPT1"] or "",
+            "qt1": float(row["QO1PT1"] or 0),
+            "qt2": float(row["QO2PT1"] or 0),
+            "qr1": float(row["QR1PT1"] or 0),
+            "qr2": float(row["QR2PT1"] or 0),
+            "cyt": row["CYTPT1"] or "",
+            "cyr": float(row["CYRPT1"] or 0),
+            "uc1": float(row["UC1PT1"] or 0),
+            "uc2": float(row["UC2PT1"] or 0),
+            "ac1": float(row["AC1PT1"] or 0),
+            "ac2": float(row["AC2PT1"] or 0),
+            "at1": amt,
+            "at2": float(row["AT2PT1"] or 0),
+            "mov": row["MOVPT1"] or "",
+            "fwh": row["FWHPT1"] or "",
+            "twh": row["TWHPT1"] or "",
+            "nte": row["NTEPT1"] or "",
+            "vat": row["VATPT1"] or "",
+            "vte": row["VTEPT1"] or "",
+            "vpc": float(row["VPCPT1"] or 0),
+            "vam": float(row["VAMPT1"] or 0),
+            "vdn": float(row["VDNPT1"] or 0),
+            "prt": row["PRTPT1"] or "",
+            "cqt": float(row["CQTPT1"] or 0),
+            "lot": int(row["LOTPT1"] or 0),
+            "abb": row["ABBPT1"] or ""
+        })
+
+        # Mark CNVPT1 = 'P' in BIKPT1
+        db.execute(sql_update_pt1, {
+            "yar": yar, "cmp": cmp, "brn": brn, "dcd": dcd, "dno": dno, "seq": seq
+        })
+
+        processed_count += 1
+
+    db.commit()
+
+    return {
+        "success": True,
+        "processed_count": processed_count,
+        "total_amount": round(total_amount, 2),
+        "message": f"ประมวลผลโอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อ (BIKMP3) สำเร็จ {processed_count} รายการ (ยอดเงินรวม {total_amount:,.2f} บาท)"
+    }
+
+
+@router.post("/app110c/reset")
+def reset_app110c_status(req: APP110CResetRequest, db: Session = Depends(get_db)):
+    """
+    Reset CNVPT1 = '' for testing or re-processing (Option corresponding to APP11A in AS/400).
+    """
+    if req.reset_all:
+        sql = text('UPDATE iszdta."BIKPT1" SET "CNVPT1" = \'\'')
+        res = db.execute(sql)
+        reset_count = res.rowcount
+    elif req.selected_keys and len(req.selected_keys) > 0:
+        reset_count = 0
+        for k in req.selected_keys:
+            parts = k.split("|")
+            if len(parts) == 3:
+                dcd, dno, seq = parts[0], int(parts[1]), int(parts[2])
+                sql = text("""
+                    UPDATE iszdta."BIKPT1"
+                    SET "CNVPT1" = ''
+                    WHERE TRIM("DCDPT1") = :dcd AND "DNOPT1" = :dno AND "SEQPT1" = :seq
+                """)
+                db.execute(sql, {"dcd": dcd, "dno": dno, "seq": seq})
+                reset_count += 1
+    else:
+        # Reset only the 5 sample items
+        sql = text("""
+            UPDATE iszdta."BIKPT1"
+            SET "CNVPT1" = ''
+            WHERE ("DNOPT1", "SEQPT1") IN ((10011, 1), (10013, 1), (10043, 2), (10043, 3))
+        """)
+        res = db.execute(sql)
+        reset_count = res.rowcount
+
+    db.commit()
+
+    return {
+        "success": True,
+        "reset_count": reset_count,
+        "message": f"รีเซ็ตสถานะการโอนข้อมูลกลับเป็น 'รอประมวลผล' เรียบร้อยแล้ว {reset_count} รายการ"
+    }
+
+
