@@ -1423,40 +1423,39 @@ def get_apm130_pending_orders(
     db: Session = Depends(get_db),
 ):
     """
-    Get Open Purchase Orders (BIKOM3) that have unreceived balance (QO1OM3 > QR1OM3)
+    Get Open Purchase Orders (BIKOT3) that have unreceived balance (QR1OT3 > 0)
     """
     conditions = [
-        'o3."STSOM3" = \'A\'',
-        '(COALESCE(o3."QO1OM3", 0) > COALESCE(o3."QR1OM3", 0))'
+        'COALESCE(o3."QR1OT3", 0) > 0'
     ]
     params: Dict[str, Any] = {}
 
     if company_code and company_code != "ALL":
-        conditions.append('TRIM(o3."CMPOM3") = :cmp')
+        conditions.append('TRIM(o3."CMPOT3") = :cmp')
         params["cmp"] = company_code.strip()
 
     if branch_code and branch_code != "ALL":
-        conditions.append('TRIM(o3."BRNOM3") = :brn')
+        conditions.append('TRIM(o3."BRNOT3") = :brn')
         params["brn"] = branch_code.strip()
 
     if vendor_code:
-        conditions.append('TRIM(o3."VNOOM3") = :vno')
+        conditions.append('TRIM(o3."VNOOT3") = :vno')
         params["vno"] = vendor_code.strip()
 
     if doc_code and doc_code != "ALL":
-        conditions.append('TRIM(o3."DCDOM3") = :dcd')
+        conditions.append('TRIM(o3."DCDOT3") = :dcd')
         params["dcd"] = doc_code.strip()
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(o3."ORDOM3" AS TEXT) ILIKE :s
-             OR TRIM(o3."VNOOM3") ILIKE :s
+            (CAST(o3."ORDOT3" AS TEXT) ILIKE :s
+             OR TRIM(o3."VNOOT3") ILIKE :s
              OR TRIM(v."TNMVM1") ILIKE :s
-             OR TRIM(o3."PRDOM3") ILIKE :s
+             OR TRIM(o3."PRDOT3") ILIKE :s
              OR TRIM(p."TN1PM1") ILIKE :s
-             OR TRIM(o3."STYOM3") ILIKE :s
-             OR TRIM(o3."SEROM3") ILIKE :s)
+             OR TRIM(o3."STYOT3") ILIKE :s
+             OR TRIM(o3."SEROT3") ILIKE :s)
         """)
         params["s"] = s
 
@@ -1464,31 +1463,31 @@ def get_apm130_pending_orders(
 
     sql = text(f"""
         SELECT 
-            o3."ORDOM3" AS po_no,
-            o3."SEQOM3" AS seq_no,
-            o3."ODTOM3" AS po_date,
-            TRIM(o3."CMPOM3") AS company_code,
-            TRIM(o3."BRNOM3") AS branch_code,
-            TRIM(o3."DEPOM3") AS dept_code,
-            TRIM(o3."DCDOM3") AS doc_code,
-            TRIM(o3."VNOOM3") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(o3."VNOOM3")) AS vendor_name,
-            TRIM(o3."PRDOM3") AS item_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(o3."PRDOM3")) AS item_name,
-            TRIM(o3."COLOM3") AS color_code,
-            TRIM(o3."STYOM3") AS chassis_no,
-            TRIM(o3."SEROM3") AS engine_no,
-            COALESCE(o3."QO1OM3", 0) AS order_qty,
-            COALESCE(o3."QR1OM3", 0) AS received_qty,
-            (COALESCE(o3."QO1OM3", 0) - COALESCE(o3."QR1OM3", 0)) AS balance_qty,
-            COALESCE(o3."UC1OM3", 0) AS unit_cost,
-            TRIM(o3."TWHOM3") AS warehouse_code,
-            TRIM(o3."NTEOM3") AS note
-        FROM iszdta."BIKOM3" o3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOM3") = TRIM(p."ITNPM1")
+            o3."ORDOT3" AS po_no,
+            o3."SEQOT3" AS seq_no,
+            o3."ODTOT3" AS po_date,
+            TRIM(o3."CMPOT3") AS company_code,
+            TRIM(o3."BRNOT3") AS branch_code,
+            TRIM(o3."DEPOT3") AS dept_code,
+            TRIM(o3."DCDOT3") AS doc_code,
+            TRIM(o3."VNOOT3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(o3."VNOOT3")) AS vendor_name,
+            TRIM(o3."PRDOT3") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o3."PRDOT3")) AS item_name,
+            TRIM(o3."COLOT3") AS color_code,
+            TRIM(o3."STYOT3") AS chassis_no,
+            TRIM(o3."SEROT3") AS engine_no,
+            COALESCE(o3."QO1OT3", 0) AS order_qty,
+            (COALESCE(o3."QO1OT3", 0) - COALESCE(o3."QR1OT3", 0)) AS received_qty,
+            COALESCE(o3."QR1OT3", 0) AS balance_qty,
+            COALESCE(o3."UC1OT3", 0) AS unit_cost,
+            TRIM(o3."TWHOT3") AS warehouse_code,
+            TRIM(o3."NTEOT3") AS note
+        FROM iszdta."BIKOT3" o3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOT3") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY o3."ORDOM3" DESC, o3."SEQOM3" ASC
+        ORDER BY o3."ORDOT3" DESC, o3."SEQOT3" ASC
         LIMIT 100
     """)
 
@@ -4759,9 +4758,10 @@ def get_pur140c_report(
 
 
 # ==============================================================================
+# ==============================================================================
 # PUR210C: รายงาน ใบสั่งซื้อคงค้าง (Listing Purchase Order Outstanding)
 # Blueprint: AS/400 Library PURSRC (PUR210C / PUR210 / PUR210S / PUR210PT)
-# Database: iszdta."BIKOM3" + BIKVM1 + BIKPM1
+# Database: iszdta."BIKOT3" + BIKVM1 + BIKPM1
 # ==============================================================================
 @router.get("/pur210c")
 def get_pur210c_report(
@@ -4787,96 +4787,96 @@ def get_pur210c_report(
     params: dict = {"limit": page_size, "offset": offset}
 
     if company_code.strip():
-        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
         params["cmp"] = company_code.strip()
 
     if branch_code.strip():
-        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        conditions.append('TRIM(ot3."BRNOT3") = :brn')
         params["brn"] = branch_code.strip()
 
     if print_balance_zero.strip().upper() != "Y":
-        conditions.append('COALESCE(om3."QR1OM3", 0) > 0')
+        conditions.append('COALESCE(ot3."QR1OT3", 0) > 0')
 
     from_d = _parse_dmy_to_yymmdd(from_date)
     if from_d is not None:
-        conditions.append('om3."ODTOM3" >= :from_d')
+        conditions.append('ot3."ODTOT3" >= :from_d')
         params["from_d"] = from_d
 
     to_d = _parse_dmy_to_yymmdd(to_date)
     if to_d is not None:
-        conditions.append('om3."ODTOM3" <= :to_d')
+        conditions.append('ot3."ODTOT3" <= :to_d')
         params["to_d"] = to_d
 
     if from_vendor and from_vendor.strip():
-        conditions.append('TRIM(om3."VNOOM3") >= :from_vno')
+        conditions.append('TRIM(ot3."VNOOT3") >= :from_vno')
         params["from_vno"] = from_vendor.strip()
 
     if to_vendor and to_vendor.strip():
-        conditions.append('TRIM(om3."VNOOM3") <= :to_vno')
+        conditions.append('TRIM(ot3."VNOOT3") <= :to_vno')
         params["to_vno"] = to_vendor.strip()
 
     if from_product and from_product.strip():
-        conditions.append('TRIM(om3."PRDOM3") >= :from_prd')
+        conditions.append('TRIM(ot3."PRDOT3") >= :from_prd')
         params["from_prd"] = from_product.strip()
 
     if to_product and to_product.strip():
-        conditions.append('TRIM(om3."PRDOM3") <= :to_prd')
+        conditions.append('TRIM(ot3."PRDOT3") <= :to_prd')
         params["to_prd"] = to_product.strip()
 
     if from_frame and from_frame.strip():
-        conditions.append('TRIM(om3."STYOM3") >= :from_frame')
+        conditions.append('TRIM(ot3."STYOT3") >= :from_frame')
         params["from_frame"] = from_frame.strip()
 
     if to_frame and to_frame.strip():
-        conditions.append('TRIM(om3."STYOM3") <= :to_frame')
+        conditions.append('TRIM(ot3."STYOT3") <= :to_frame')
         params["to_frame"] = to_frame.strip()
 
     if search and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""(
-            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
-            OR TRIM(om3."VNOOM3") ILIKE :s
+            CAST(ot3."ORDOT3" AS TEXT) ILIKE :s
+            OR TRIM(ot3."VNOOT3") ILIKE :s
             OR TRIM(v."TNMVM1") ILIKE :s
-            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(ot3."PRDOT3") ILIKE :s
             OR TRIM(pm."TN1PM1") ILIKE :s
-            OR TRIM(om3."STYOM3") ILIKE :s
-            OR TRIM(om3."SEROM3") ILIKE :s
+            OR TRIM(ot3."STYOT3") ILIKE :s
+            OR TRIM(ot3."SEROT3") ILIKE :s
         )""")
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     if sort_by == "2":
-        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
     elif sort_by == "3":
-        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY TRIM(ot3."STYOT3") ASC, ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
     else:
-        order_clause = 'ORDER BY om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
 
     sql = text(f"""
         SELECT 
-            COALESCE(om3."STSOM3", 'A') AS status,
-            TRIM(om3."CMPOM3") AS company_code,
-            TRIM(om3."BRNOM3") AS branch_code,
-            om3."ORDOM3" AS order_no,
-            om3."SEQOM3" AS seq,
-            om3."ODTOM3" AS order_date_num,
-            om3."SDTOM3" AS ship_date_num,
-            TRIM(om3."VNOOM3") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
-            TRIM(om3."STYOM3") AS frame_no,
-            TRIM(om3."SEROM3") AS engine_no,
-            TRIM(om3."PRDOM3") AS item_code,
-            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
+            COALESCE(ot3."STSOT3", 'A') AS status,
+            TRIM(ot3."CMPOT3") AS company_code,
+            TRIM(ot3."BRNOT3") AS branch_code,
+            ot3."ORDOT3" AS order_no,
+            ot3."SEQOT3" AS seq,
+            ot3."ODTOT3" AS order_date_num,
+            ot3."SDTOT3" AS ship_date_num,
+            TRIM(ot3."VNOOT3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(ot3."VNOOT3")) AS vendor_name,
+            TRIM(ot3."STYOT3") AS frame_no,
+            TRIM(ot3."SEROT3") AS engine_no,
+            TRIM(ot3."PRDOT3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(ot3."PRDOT3")) AS item_name,
             COALESCE(TRIM(pm."UT1PM1"), 'คัน') AS unit_name,
-            COALESCE(om3."QO1OM3", 0) AS order_qty,
-            COALESCE(om3."QR1OM3", 0) AS balance_qty,
-            COALESCE(om3."UC1OM3", 0) AS unit_price,
-            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount,
-            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS total_amount
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(ot3."QO1OT3", 0) AS order_qty,
+            COALESCE(ot3."QR1OT3", 0) AS balance_qty,
+            COALESCE(ot3."UC1OT3", 0) AS unit_price,
+            (COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS balance_amount,
+            (COALESCE(ot3."QO1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS total_amount
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
         {order_clause}
         LIMIT :limit OFFSET :offset
@@ -4887,12 +4887,12 @@ def get_pur210c_report(
     sql_totals = text(f"""
         SELECT 
             COUNT(*) AS total_count,
-            COALESCE(SUM(COALESCE(om3."QO1OM3", 0)), 0) AS total_order_qty,
-            COALESCE(SUM(COALESCE(om3."QR1OM3", 0)), 0) AS total_balance_qty,
-            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(SUM(COALESCE(ot3."QO1OT3", 0)), 0) AS total_order_qty,
+            COALESCE(SUM(COALESCE(ot3."QR1OT3", 0)), 0) AS total_balance_qty,
+            COALESCE(SUM(COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
     """)
     totals = db.execute(sql_totals, params).mappings().fetchone()
@@ -4923,7 +4923,7 @@ def get_pur210c_report(
 # ==============================================================================
 # PUR220C: รายงาน การรับสินค้าตามใบสั่งซื้อ (Listing Purchase Order Statement)
 # Blueprint: AS/400 Library PURSRC (PUR220C / PUR220 / PUR220S / PUR220PT)
-# Database: iszdta."BIKOM3" + BIKOM4 + BIKVM1 + BIKPM1
+# Database: iszdta."BIKOT3" + BIKOM4 + BIKVM1 + BIKPM1
 # ==============================================================================
 @router.get("/pur220c")
 def get_pur220c_report(
@@ -4946,90 +4946,90 @@ def get_pur220c_report(
     params: dict = {"limit": page_size, "offset": offset}
 
     if company_code.strip():
-        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
         params["cmp"] = company_code.strip()
 
     if branch_code.strip():
-        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        conditions.append('TRIM(ot3."BRNOT3") = :brn')
         params["brn"] = branch_code.strip()
 
     from_d = _parse_dmy_to_yymmdd(from_date)
     if from_d is not None:
-        conditions.append('om3."ODTOM3" >= :from_d')
+        conditions.append('ot3."ODTOT3" >= :from_d')
         params["from_d"] = from_d
 
     to_d = _parse_dmy_to_yymmdd(to_date)
     if to_d is not None:
-        conditions.append('om3."ODTOM3" <= :to_d')
+        conditions.append('ot3."ODTOT3" <= :to_d')
         params["to_d"] = to_d
 
     if from_vendor and from_vendor.strip():
-        conditions.append('TRIM(om3."VNOOM3") >= :from_vno')
+        conditions.append('TRIM(ot3."VNOOT3") >= :from_vno')
         params["from_vno"] = from_vendor.strip()
 
     if to_vendor and to_vendor.strip():
-        conditions.append('TRIM(om3."VNOOM3") <= :to_vno')
+        conditions.append('TRIM(ot3."VNOOT3") <= :to_vno')
         params["to_vno"] = to_vendor.strip()
 
     if from_frame and from_frame.strip():
-        conditions.append('TRIM(om3."STYOM3") >= :from_frame')
+        conditions.append('TRIM(ot3."STYOT3") >= :from_frame')
         params["from_frame"] = from_frame.strip()
 
     if to_frame and to_frame.strip():
-        conditions.append('TRIM(om3."STYOM3") <= :to_frame')
+        conditions.append('TRIM(ot3."STYOT3") <= :to_frame')
         params["to_frame"] = to_frame.strip()
 
     if search and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""(
-            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
+            CAST(ot3."ORDOT3" AS TEXT) ILIKE :s
             OR CAST(om4."DNOOM4" AS TEXT) ILIKE :s
             OR TRIM(om4."RNOOM4") ILIKE :s
-            OR TRIM(om3."VNOOM3") ILIKE :s
+            OR TRIM(ot3."VNOOT3") ILIKE :s
             OR TRIM(v."TNMVM1") ILIKE :s
-            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(ot3."PRDOT3") ILIKE :s
             OR TRIM(pm."TN1PM1") ILIKE :s
-            OR TRIM(om3."STYOM3") ILIKE :s
+            OR TRIM(ot3."STYOT3") ILIKE :s
         )""")
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     if select_by == "2":
-        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
     elif select_by == "3":
-        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY TRIM(ot3."STYOT3") ASC, ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
     else:
-        order_clause = 'ORDER BY om3."ORDOM3" ASC, om3."SEQOM3" ASC, om4."DNOOM4" ASC NULLS FIRST'
+        order_clause = 'ORDER BY ot3."ORDOT3" ASC, ot3."SEQOT3" ASC, om4."DNOOM4" ASC NULLS FIRST'
 
     sql = text(f"""
         SELECT 
-            COALESCE(om3."STSOM3", 'A') AS status,
-            TRIM(om3."CMPOM3") AS company_code,
-            TRIM(om3."BRNOM3") AS branch_code,
-            om3."ORDOM3" AS order_no,
-            om3."SEQOM3" AS seq,
-            om3."ODTOM3" AS order_date_num,
+            COALESCE(ot3."STSOT3", 'A') AS status,
+            TRIM(ot3."CMPOT3") AS company_code,
+            TRIM(ot3."BRNOT3") AS branch_code,
+            ot3."ORDOT3" AS order_no,
+            ot3."SEQOT3" AS seq,
+            ot3."ODTOT3" AS order_date_num,
             om4."DNOOM4" AS receipt_no,
             om4."DODOM4" AS receipt_date_num,
             TRIM(om4."RNOOM4") AS tax_invoice_no,
-            TRIM(om3."VNOOM3") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
-            COALESCE(TRIM(om4."SEROM4"), TRIM(om3."STYOM3")) AS frame_no,
-            TRIM(om3."SEROM3") AS engine_no,
-            TRIM(om3."PRDOM3") AS item_code,
-            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
-            COALESCE(TRIM(om4."TWHOM4"), TRIM(om3."TWHOM3"), '01') AS warehouse,
-            COALESCE(om3."QO1OM3", 0) AS order_qty,
-            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS order_amount,
+            TRIM(ot3."VNOOT3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(ot3."VNOOT3")) AS vendor_name,
+            COALESCE(TRIM(om4."SEROM4"), TRIM(ot3."STYOT3")) AS frame_no,
+            TRIM(ot3."SEROT3") AS engine_no,
+            TRIM(ot3."PRDOT3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(ot3."PRDOT3")) AS item_name,
+            COALESCE(TRIM(om4."TWHOM4"), TRIM(ot3."TWHOT3"), '01') AS warehouse,
+            COALESCE(ot3."QO1OT3", 0) AS order_qty,
+            (COALESCE(ot3."QO1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS order_amount,
             COALESCE(om4."QR1OM4", 0) AS received_qty,
             COALESCE(om4."AT1OM4", 0) AS received_amount,
-            COALESCE(om3."QR1OM3", 0) AS balance_qty,
-            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = om3."ORDOM3" AND om4."RSEOM4" = om3."SEQOM3"
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(ot3."QR1OT3", 0) AS balance_qty,
+            (COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS balance_amount
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = ot3."ORDOT3" AND om4."RSEOM4" = ot3."SEQOT3"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
         {order_clause}
         LIMIT :limit OFFSET :offset
@@ -5040,13 +5040,13 @@ def get_pur220c_report(
     sql_totals = text(f"""
         SELECT 
             COUNT(*) AS total_count,
-            COALESCE(SUM(COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_order_sum,
+            COALESCE(SUM(COALESCE(ot3."QO1OT3", 0) * COALESCE(ot3."UC1OT3", 0)), 0) AS total_order_sum,
             COALESCE(SUM(COALESCE(om4."AT1OM4", 0)), 0) AS total_received_sum,
-            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = om3."ORDOM3" AND om4."RSEOM4" = om3."SEQOM3"
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(SUM(COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = ot3."ORDOT3" AND om4."RSEOM4" = ot3."SEQOT3"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
     """)
     totals = db.execute(sql_totals, params).mappings().fetchone()
@@ -5079,7 +5079,7 @@ def get_pur220c_report(
 # ==============================================================================
 # PUR230C: รายงาน ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน / ใบสั่งซื้อคงค้างตามกำหนดส่ง
 # Blueprint: AS/400 Library PURSRC (PUR230C / PUR230 / PUR230S / PUR230PT)
-# Database: iszdta."BIKOM3" + BIKVM1 + BIKPM1
+# Database: iszdta."BIKOT3" + BIKVM1 + BIKPM1
 # ==============================================================================
 @router.get("/pur230c")
 def get_pur230c_report(
@@ -5099,23 +5099,23 @@ def get_pur230c_report(
     params: dict = {"limit": page_size, "offset": offset}
 
     if company_code.strip():
-        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
         params["cmp"] = company_code.strip()
 
     if branch_code.strip():
-        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        conditions.append('TRIM(ot3."BRNOT3") = :brn')
         params["brn"] = branch_code.strip()
 
     if print_balance_zero.strip().upper() != "Y":
-        conditions.append('COALESCE(om3."QR1OM3", 0) > 0')
+        conditions.append('COALESCE(ot3."QR1OT3", 0) > 0')
 
-    # Convert MMYY (e.g. "0126") to numeric comparison on SDTOM3 (YYMMDD)
+    # Convert MMYY (e.g. "0126") to numeric comparison on SDTOT3 (YYMMDD)
     if from_month and len(from_month.strip()) == 4:
         mm = from_month.strip()[:2]
         yy = from_month.strip()[2:]
         try:
             from_num = int(f"{yy}{mm}01")
-            conditions.append('om3."SDTOM3" >= :from_sdt')
+            conditions.append('ot3."SDTOT3" >= :from_sdt')
             params["from_sdt"] = from_num
         except Exception:
             pass
@@ -5125,7 +5125,7 @@ def get_pur230c_report(
         yy = to_month.strip()[2:]
         try:
             to_num = int(f"{yy}{mm}31")
-            conditions.append('om3."SDTOM3" <= :to_sdt')
+            conditions.append('ot3."SDTOT3" <= :to_sdt')
             params["to_sdt"] = to_num
         except Exception:
             pass
@@ -5133,47 +5133,47 @@ def get_pur230c_report(
     if search and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""(
-            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
-            OR TRIM(om3."VNOOM3") ILIKE :s
+            CAST(ot3."ORDOT3" AS TEXT) ILIKE :s
+            OR TRIM(ot3."VNOOT3") ILIKE :s
             OR TRIM(v."TNMVM1") ILIKE :s
-            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(ot3."PRDOT3") ILIKE :s
             OR TRIM(pm."TN1PM1") ILIKE :s
-            OR TRIM(om3."STYOM3") ILIKE :s
+            OR TRIM(ot3."STYOT3") ILIKE :s
         )""")
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     if sort_by == "2":
-        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."SDTOM3" ASC, om3."ORDOM3" ASC'
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, ot3."SDTOT3" ASC, ot3."ORDOT3" ASC'
     elif sort_by == "3":
-        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."SDTOM3" ASC, om3."ORDOM3" ASC'
+        order_clause = 'ORDER BY TRIM(ot3."STYOT3") ASC, ot3."SDTOT3" ASC, ot3."ORDOT3" ASC'
     else:
-        order_clause = 'ORDER BY om3."SDTOM3" ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+        order_clause = 'ORDER BY ot3."SDTOT3" ASC, ot3."ORDOT3" ASC, ot3."SEQOT3" ASC'
 
     sql = text(f"""
         SELECT 
-            COALESCE(om3."STSOM3", 'A') AS status,
-            TRIM(om3."CMPOM3") AS company_code,
-            TRIM(om3."BRNOM3") AS branch_code,
-            om3."ORDOM3" AS order_no,
-            om3."SEQOM3" AS seq,
-            om3."SDTOM3" AS ship_date_num,
-            om3."ODTOM3" AS order_date_num,
-            TRIM(om3."VNOOM3") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
-            TRIM(om3."STYOM3") AS frame_no,
-            TRIM(om3."SEROM3") AS engine_no,
-            TRIM(om3."PRDOM3") AS item_code,
-            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
-            COALESCE(om3."QO1OM3", 0) AS order_qty,
-            COALESCE(om3."QR1OM3", 0) AS balance_qty,
-            COALESCE(om3."UC1OM3", 0) AS unit_price,
-            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount,
-            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS total_amount
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(ot3."STSOT3", 'A') AS status,
+            TRIM(ot3."CMPOT3") AS company_code,
+            TRIM(ot3."BRNOT3") AS branch_code,
+            ot3."ORDOT3" AS order_no,
+            ot3."SEQOT3" AS seq,
+            ot3."SDTOT3" AS ship_date_num,
+            ot3."ODTOT3" AS order_date_num,
+            TRIM(ot3."VNOOT3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(ot3."VNOOT3")) AS vendor_name,
+            TRIM(ot3."STYOT3") AS frame_no,
+            TRIM(ot3."SEROT3") AS engine_no,
+            TRIM(ot3."PRDOT3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(ot3."PRDOT3")) AS item_name,
+            COALESCE(ot3."QO1OT3", 0) AS order_qty,
+            COALESCE(ot3."QR1OT3", 0) AS balance_qty,
+            COALESCE(ot3."UC1OT3", 0) AS unit_price,
+            (COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS balance_amount,
+            (COALESCE(ot3."QO1OT3", 0) * COALESCE(ot3."UC1OT3", 0)) AS total_amount
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
         {order_clause}
         LIMIT :limit OFFSET :offset
@@ -5184,11 +5184,11 @@ def get_pur230c_report(
     sql_totals = text(f"""
         SELECT 
             COUNT(*) AS total_count,
-            COALESCE(SUM(COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_sum,
-            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
-        FROM iszdta."BIKOM3" om3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+            COALESCE(SUM(COALESCE(ot3."QO1OT3", 0) * COALESCE(ot3."UC1OT3", 0)), 0) AS total_sum,
+            COALESCE(SUM(COALESCE(ot3."QR1OT3", 0) * COALESCE(ot3."UC1OT3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOT3" ot3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(ot3."VNOOT3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(ot3."PRDOT3")
         WHERE {where_clause}
     """)
     totals = db.execute(sql_totals, params).mappings().fetchone()
