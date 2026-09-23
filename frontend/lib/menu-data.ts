@@ -386,9 +386,9 @@ export const MENU_SYSTEMS: SystemSection[] = [
           {
             "id": "purchasing-cat-4-item-3",
             "label": "ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
-            "fullLabel": "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
-            "code": "",
-            "href": "/purchasing?action=ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน"
+            "fullLabel": "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน (PUR230C)",
+            "code": "PUR230C",
+            "href": "/purchasing/pur230c"
           },
           {
             "id": "purchasing-cat-4-item-4",

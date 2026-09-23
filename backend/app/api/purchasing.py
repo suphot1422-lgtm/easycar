@@ -4758,4 +4758,572 @@ def get_pur140c_report(
     }
 
 
+# ==============================================================================
+# PUR210C: รายงาน ใบสั่งซื้อคงค้าง (Listing Purchase Order Outstanding)
+# Blueprint: AS/400 Library PURSRC (PUR210C / PUR210 / PUR210S / PUR210PT)
+# Database: iszdta."BIKOM3" + BIKVM1 + BIKPM1
+# ==============================================================================
+@router.get("/pur210c")
+def get_pur210c_report(
+    company_code: str = Query("99", description="รหัสบริษัท"),
+    branch_code: str = Query("", description="รหัสสาขา (ว่าง = ทั้งหมด)"),
+    sort_by: str = Query("1", description="1-ตามเลขที่ P/O, 2-ตามผู้ขาย, 3-ตามเลขตัวถัง, ว่าง=ทั้งหมด"),
+    from_date: Optional[str] = Query(None, description="จากวันที่สั่งซื้อ DD/MM/YY"),
+    to_date: Optional[str] = Query(None, description="ถึงวันที่สั่งซื้อ DD/MM/YY"),
+    from_vendor: Optional[str] = Query(None, description="จากรหัสผู้ขาย"),
+    to_vendor: Optional[str] = Query(None, description="ถึงรหัสผู้ขาย"),
+    from_product: Optional[str] = Query(None, description="จากรหัสสินค้า"),
+    to_product: Optional[str] = Query(None, description="ถึงรหัสสินค้า"),
+    from_frame: Optional[str] = Query(None, description="จากเลขตัวถัง"),
+    to_frame: Optional[str] = Query(None, description="ถึงเลขตัวถัง"),
+    print_balance_zero: str = Query("N", description="แสดงยอดคงเหลือศูนย์ Y/N (N=เฉพาะคงค้าง)"),
+    search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    offset = (page - 1) * page_size
+    conditions = ["1=1"]
+    params: dict = {"limit": page_size, "offset": offset}
+
+    if company_code.strip():
+        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code.strip():
+        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if print_balance_zero.strip().upper() != "Y":
+        conditions.append('COALESCE(om3."QR1OM3", 0) > 0')
+
+    from_d = _parse_dmy_to_yymmdd(from_date)
+    if from_d is not None:
+        conditions.append('om3."ODTOM3" >= :from_d')
+        params["from_d"] = from_d
+
+    to_d = _parse_dmy_to_yymmdd(to_date)
+    if to_d is not None:
+        conditions.append('om3."ODTOM3" <= :to_d')
+        params["to_d"] = to_d
+
+    if from_vendor and from_vendor.strip():
+        conditions.append('TRIM(om3."VNOOM3") >= :from_vno')
+        params["from_vno"] = from_vendor.strip()
+
+    if to_vendor and to_vendor.strip():
+        conditions.append('TRIM(om3."VNOOM3") <= :to_vno')
+        params["to_vno"] = to_vendor.strip()
+
+    if from_product and from_product.strip():
+        conditions.append('TRIM(om3."PRDOM3") >= :from_prd')
+        params["from_prd"] = from_product.strip()
+
+    if to_product and to_product.strip():
+        conditions.append('TRIM(om3."PRDOM3") <= :to_prd')
+        params["to_prd"] = to_product.strip()
+
+    if from_frame and from_frame.strip():
+        conditions.append('TRIM(om3."STYOM3") >= :from_frame')
+        params["from_frame"] = from_frame.strip()
+
+    if to_frame and to_frame.strip():
+        conditions.append('TRIM(om3."STYOM3") <= :to_frame')
+        params["to_frame"] = to_frame.strip()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""(
+            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
+            OR TRIM(om3."VNOOM3") ILIKE :s
+            OR TRIM(v."TNMVM1") ILIKE :s
+            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(pm."TN1PM1") ILIKE :s
+            OR TRIM(om3."STYOM3") ILIKE :s
+            OR TRIM(om3."SEROM3") ILIKE :s
+        )""")
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    if sort_by == "2":
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+    elif sort_by == "3":
+        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+    else:
+        order_clause = 'ORDER BY om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(om3."STSOM3", 'A') AS status,
+            TRIM(om3."CMPOM3") AS company_code,
+            TRIM(om3."BRNOM3") AS branch_code,
+            om3."ORDOM3" AS order_no,
+            om3."SEQOM3" AS seq,
+            om3."ODTOM3" AS order_date_num,
+            om3."SDTOM3" AS ship_date_num,
+            TRIM(om3."VNOOM3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
+            TRIM(om3."STYOM3") AS frame_no,
+            TRIM(om3."SEROM3") AS engine_no,
+            TRIM(om3."PRDOM3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
+            COALESCE(TRIM(pm."UT1PM1"), 'คัน') AS unit_name,
+            COALESCE(om3."QO1OM3", 0) AS order_qty,
+            COALESCE(om3."QR1OM3", 0) AS balance_qty,
+            COALESCE(om3."UC1OM3", 0) AS unit_price,
+            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount,
+            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS total_amount
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+        {order_clause}
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(COALESCE(om3."QO1OM3", 0)), 0) AS total_order_qty,
+            COALESCE(SUM(COALESCE(om3."QR1OM3", 0)), 0) AS total_balance_qty,
+            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().fetchone()
+
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["order_no"] = int(item["order_no"]) if item["order_no"] is not None else 0
+        item["seq"] = int(item["seq"]) if item["seq"] is not None else 1
+        item["order_qty"] = float(item["order_qty"])
+        item["balance_qty"] = float(item["balance_qty"])
+        item["unit_price"] = float(item["unit_price"])
+        item["balance_amount"] = float(item["balance_amount"])
+        item["total_amount"] = float(item["total_amount"])
+        item["order_date"] = _format_as400_dmy(item["order_date_num"])
+        item["ship_date"] = _format_as400_dmy(item["ship_date_num"])
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": int(totals["total_count"] if totals else 0),
+        "total_order_qty": float(totals["total_order_qty"] if totals else 0),
+        "total_balance_qty": float(totals["total_balance_qty"] if totals else 0),
+        "total_balance_amount": float(totals["total_balance_sum"] if totals else 0),
+    }
+
+
+# ==============================================================================
+# PUR220C: รายงาน การรับสินค้าตามใบสั่งซื้อ (Listing Purchase Order Statement)
+# Blueprint: AS/400 Library PURSRC (PUR220C / PUR220 / PUR220S / PUR220PT)
+# Database: iszdta."BIKOM3" + BIKOM4 + BIKVM1 + BIKPM1
+# ==============================================================================
+@router.get("/pur220c")
+def get_pur220c_report(
+    company_code: str = Query("99", description="รหัสบริษัท"),
+    branch_code: str = Query("", description="รหัสสาขา"),
+    select_by: str = Query("1", description="1-ตาม P/O, 2-ตามผู้ขาย, 3-ตามเลขตัวถัง, ว่าง=ทั้งหมด"),
+    from_date: Optional[str] = Query(None, description="จากวันที่ DD/MM/YY"),
+    to_date: Optional[str] = Query(None, description="ถึงวันที่ DD/MM/YY"),
+    from_vendor: Optional[str] = Query(None, description="จากรหัสผู้ขาย"),
+    to_vendor: Optional[str] = Query(None, description="ถึงรหัสผู้ขาย"),
+    from_frame: Optional[str] = Query(None, description="จากเลขตัวถัง"),
+    to_frame: Optional[str] = Query(None, description="ถึงเลขตัวถัง"),
+    search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    offset = (page - 1) * page_size
+    conditions = ["1=1"]
+    params: dict = {"limit": page_size, "offset": offset}
+
+    if company_code.strip():
+        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code.strip():
+        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    from_d = _parse_dmy_to_yymmdd(from_date)
+    if from_d is not None:
+        conditions.append('om3."ODTOM3" >= :from_d')
+        params["from_d"] = from_d
+
+    to_d = _parse_dmy_to_yymmdd(to_date)
+    if to_d is not None:
+        conditions.append('om3."ODTOM3" <= :to_d')
+        params["to_d"] = to_d
+
+    if from_vendor and from_vendor.strip():
+        conditions.append('TRIM(om3."VNOOM3") >= :from_vno')
+        params["from_vno"] = from_vendor.strip()
+
+    if to_vendor and to_vendor.strip():
+        conditions.append('TRIM(om3."VNOOM3") <= :to_vno')
+        params["to_vno"] = to_vendor.strip()
+
+    if from_frame and from_frame.strip():
+        conditions.append('TRIM(om3."STYOM3") >= :from_frame')
+        params["from_frame"] = from_frame.strip()
+
+    if to_frame and to_frame.strip():
+        conditions.append('TRIM(om3."STYOM3") <= :to_frame')
+        params["to_frame"] = to_frame.strip()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""(
+            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
+            OR CAST(om4."DNOOM4" AS TEXT) ILIKE :s
+            OR TRIM(om4."RNOOM4") ILIKE :s
+            OR TRIM(om3."VNOOM3") ILIKE :s
+            OR TRIM(v."TNMVM1") ILIKE :s
+            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(pm."TN1PM1") ILIKE :s
+            OR TRIM(om3."STYOM3") ILIKE :s
+        )""")
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    if select_by == "2":
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+    elif select_by == "3":
+        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+    else:
+        order_clause = 'ORDER BY om3."ORDOM3" ASC, om3."SEQOM3" ASC, om4."DNOOM4" ASC NULLS FIRST'
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(om3."STSOM3", 'A') AS status,
+            TRIM(om3."CMPOM3") AS company_code,
+            TRIM(om3."BRNOM3") AS branch_code,
+            om3."ORDOM3" AS order_no,
+            om3."SEQOM3" AS seq,
+            om3."ODTOM3" AS order_date_num,
+            om4."DNOOM4" AS receipt_no,
+            om4."DODOM4" AS receipt_date_num,
+            TRIM(om4."RNOOM4") AS tax_invoice_no,
+            TRIM(om3."VNOOM3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
+            COALESCE(TRIM(om4."SEROM4"), TRIM(om3."STYOM3")) AS frame_no,
+            TRIM(om3."SEROM3") AS engine_no,
+            TRIM(om3."PRDOM3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
+            COALESCE(TRIM(om4."TWHOM4"), TRIM(om3."TWHOM3"), '01') AS warehouse,
+            COALESCE(om3."QO1OM3", 0) AS order_qty,
+            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS order_amount,
+            COALESCE(om4."QR1OM4", 0) AS received_qty,
+            COALESCE(om4."AT1OM4", 0) AS received_amount,
+            COALESCE(om3."QR1OM3", 0) AS balance_qty,
+            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = om3."ORDOM3" AND om4."RSEOM4" = om3."SEQOM3"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+        {order_clause}
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_order_sum,
+            COALESCE(SUM(COALESCE(om4."AT1OM4", 0)), 0) AS total_received_sum,
+            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKOM4" om4 ON om4."RDNOM4" = om3."ORDOM3" AND om4."RSEOM4" = om3."SEQOM3"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().fetchone()
+
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["order_no"] = int(item["order_no"]) if item["order_no"] is not None else 0
+        item["receipt_no"] = int(item["receipt_no"]) if item["receipt_no"] is not None else None
+        item["seq"] = int(item["seq"]) if item["seq"] is not None else 1
+        item["order_qty"] = float(item["order_qty"])
+        item["order_amount"] = float(item["order_amount"])
+        item["received_qty"] = float(item["received_qty"])
+        item["received_amount"] = float(item["received_amount"])
+        item["balance_qty"] = float(item["balance_qty"])
+        item["balance_amount"] = float(item["balance_amount"])
+        item["order_date"] = _format_as400_dmy(item["order_date_num"])
+        item["receipt_date"] = _format_as400_dmy(item["receipt_date_num"]) if item["receipt_date_num"] else "-"
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": int(totals["total_count"] if totals else 0),
+        "total_order_amount": float(totals["total_order_sum"] if totals else 0),
+        "total_received_amount": float(totals["total_received_sum"] if totals else 0),
+        "total_balance_amount": float(totals["total_balance_sum"] if totals else 0),
+    }
+
+
+# ==============================================================================
+# PUR230C: รายงาน ปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน / ใบสั่งซื้อคงค้างตามกำหนดส่ง
+# Blueprint: AS/400 Library PURSRC (PUR230C / PUR230 / PUR230S / PUR230PT)
+# Database: iszdta."BIKOM3" + BIKVM1 + BIKPM1
+# ==============================================================================
+@router.get("/pur230c")
+def get_pur230c_report(
+    company_code: str = Query("99", description="รหัสบริษัท"),
+    branch_code: str = Query("", description="รหัสสาขา"),
+    from_month: Optional[str] = Query(None, description="จากเดือนกำหนดส่ง (MMYY)"),
+    to_month: Optional[str] = Query(None, description="ถึงเดือนกำหนดส่ง (MMYY)"),
+    sort_by: str = Query("1", description="1-ตาม P/O No, 2-ตามผู้ขาย, 3-ตามเลขตัวถัง, ว่าง=ทั้งหมด"),
+    print_balance_zero: str = Query("Y", description="แสดงยอดคงเหลือศูนย์ Y/N"),
+    search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    offset = (page - 1) * page_size
+    conditions = ["1=1"]
+    params: dict = {"limit": page_size, "offset": offset}
+
+    if company_code.strip():
+        conditions.append('TRIM(om3."CMPOM3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code.strip():
+        conditions.append('TRIM(om3."BRNOM3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if print_balance_zero.strip().upper() != "Y":
+        conditions.append('COALESCE(om3."QR1OM3", 0) > 0')
+
+    # Convert MMYY (e.g. "0126") to numeric comparison on SDTOM3 (YYMMDD)
+    if from_month and len(from_month.strip()) == 4:
+        mm = from_month.strip()[:2]
+        yy = from_month.strip()[2:]
+        try:
+            from_num = int(f"{yy}{mm}01")
+            conditions.append('om3."SDTOM3" >= :from_sdt')
+            params["from_sdt"] = from_num
+        except Exception:
+            pass
+
+    if to_month and len(to_month.strip()) == 4:
+        mm = to_month.strip()[:2]
+        yy = to_month.strip()[2:]
+        try:
+            to_num = int(f"{yy}{mm}31")
+            conditions.append('om3."SDTOM3" <= :to_sdt')
+            params["to_sdt"] = to_num
+        except Exception:
+            pass
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""(
+            CAST(om3."ORDOM3" AS TEXT) ILIKE :s
+            OR TRIM(om3."VNOOM3") ILIKE :s
+            OR TRIM(v."TNMVM1") ILIKE :s
+            OR TRIM(om3."PRDOM3") ILIKE :s
+            OR TRIM(pm."TN1PM1") ILIKE :s
+            OR TRIM(om3."STYOM3") ILIKE :s
+        )""")
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    if sort_by == "2":
+        order_clause = 'ORDER BY TRIM(v."TNMVM1") ASC, om3."SDTOM3" ASC, om3."ORDOM3" ASC'
+    elif sort_by == "3":
+        order_clause = 'ORDER BY TRIM(om3."STYOM3") ASC, om3."SDTOM3" ASC, om3."ORDOM3" ASC'
+    else:
+        order_clause = 'ORDER BY om3."SDTOM3" ASC, om3."ORDOM3" ASC, om3."SEQOM3" ASC'
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(om3."STSOM3", 'A') AS status,
+            TRIM(om3."CMPOM3") AS company_code,
+            TRIM(om3."BRNOM3") AS branch_code,
+            om3."ORDOM3" AS order_no,
+            om3."SEQOM3" AS seq,
+            om3."SDTOM3" AS ship_date_num,
+            om3."ODTOM3" AS order_date_num,
+            TRIM(om3."VNOOM3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(om3."VNOOM3")) AS vendor_name,
+            TRIM(om3."STYOM3") AS frame_no,
+            TRIM(om3."SEROM3") AS engine_no,
+            TRIM(om3."PRDOM3") AS item_code,
+            COALESCE(TRIM(pm."TN1PM1"), TRIM(om3."PRDOM3")) AS item_name,
+            COALESCE(om3."QO1OM3", 0) AS order_qty,
+            COALESCE(om3."QR1OM3", 0) AS balance_qty,
+            COALESCE(om3."UC1OM3", 0) AS unit_price,
+            (COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS balance_amount,
+            (COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)) AS total_amount
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+        {order_clause}
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(COALESCE(om3."QO1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_sum,
+            COALESCE(SUM(COALESCE(om3."QR1OM3", 0) * COALESCE(om3."UC1OM3", 0)), 0) AS total_balance_sum
+        FROM iszdta."BIKOM3" om3
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(om3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(om3."PRDOM3")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().fetchone()
+
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["order_no"] = int(item["order_no"]) if item["order_no"] is not None else 0
+        item["seq"] = int(item["seq"]) if item["seq"] is not None else 1
+        item["order_qty"] = float(item["order_qty"])
+        item["balance_qty"] = float(item["balance_qty"])
+        item["unit_price"] = float(item["unit_price"])
+        item["balance_amount"] = float(item["balance_amount"])
+        item["total_amount"] = float(item["total_amount"])
+        item["ship_date"] = _format_as400_dmy(item["ship_date_num"])
+        item["order_date"] = _format_as400_dmy(item["order_date_num"])
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": int(totals["total_count"] if totals else 0),
+        "total_amount": float(totals["total_sum"] if totals else 0),
+        "total_balance_amount": float(totals["total_balance_sum"] if totals else 0),
+    }
+
+
+# ==============================================================================
+# VTQ120C: สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า (Inquiry Purchase Tax Invoice - V.A.T.)
+# Blueprint: AS/400 Library PURSRC (VTQ120C / VTQ120 / VTQ120S)
+# Database: iszdta."BIKPV1" + BIKVM1
+# ==============================================================================
+@router.get("/vtq120c")
+def get_vtq120c_report(
+    company_code: str = Query("99", description="รหัสบริษัท"),
+    branch_code: str = Query("", description="รหัสสาขา"),
+    search_invoice: Optional[str] = Query(None, description="ค้นหาเลขที่ใบกำกับภาษี (F2)"),
+    from_date: Optional[str] = Query(None, description="จากวันที่ DD/MM/YY"),
+    to_date: Optional[str] = Query(None, description="ถึงวันที่ DD/MM/YY"),
+    search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    offset = (page - 1) * page_size
+    conditions = ["1=1"]
+    params: dict = {"limit": page_size, "offset": offset}
+
+    if company_code.strip():
+        conditions.append('TRIM(pv1."CMPPV1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code.strip():
+        conditions.append('TRIM(pv1."BRNPV1") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if search_invoice and search_invoice.strip():
+        conditions.append('TRIM(pv1."RNOPV1") ILIKE :inv')
+        params["inv"] = f"%{search_invoice.strip()}%"
+
+    from_d = _parse_dmy_to_yymmdd(from_date)
+    if from_d is not None:
+        conditions.append('pv1."RDVPV1" >= :from_d')
+        params["from_d"] = from_d
+
+    to_d = _parse_dmy_to_yymmdd(to_date)
+    if to_d is not None:
+        conditions.append('pv1."RDVPV1" <= :to_d')
+        params["to_d"] = to_d
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""(
+            TRIM(pv1."RNOPV1") ILIKE :s
+            OR TRIM(pv1."VNOPV1") ILIKE :s
+            OR TRIM(v."TNMVM1") ILIKE :s
+            OR CAST(pv1."RDNPV1" AS TEXT) ILIKE :s
+            OR TRIM(pv1."RDCPV1") ILIKE :s
+        )""")
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            pv1."RDVPV1" AS tax_inv_date_num,
+            TRIM(pv1."RNOPV1") AS tax_invoice_no,
+            TRIM(pv1."VNOPV1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(pv1."VNOPV1")) AS vendor_name,
+            (COALESCE(pv1."AT1PV1", 0) + COALESCE(pv1."AT2PV1", 0)) AS amount,
+            COALESCE(pv1."VAMPV1", 0) AS vat,
+            ((COALESCE(pv1."AT1PV1", 0) + COALESCE(pv1."AT2PV1", 0)) + COALESCE(pv1."VAMPV1", 0)) AS total_amount,
+            TRIM(pv1."BRNPV1") AS branch_code,
+            TRIM(pv1."RDCPV1") AS doc_code,
+            pv1."RDNPV1" AS doc_no,
+            pv1."RDTPV1" AS doc_date_num
+        FROM iszdta."BIKPV1" pv1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(pv1."VNOPV1")
+        WHERE {where_clause}
+        ORDER BY pv1."RDVPV1" DESC, pv1."RNOPV1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    sql_totals = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(COALESCE(pv1."AT1PV1", 0) + COALESCE(pv1."AT2PV1", 0)), 0) AS total_amt_sum,
+            COALESCE(SUM(COALESCE(pv1."VAMPV1", 0)), 0) AS total_vat_sum,
+            COALESCE(SUM((COALESCE(pv1."AT1PV1", 0) + COALESCE(pv1."AT2PV1", 0)) + COALESCE(pv1."VAMPV1", 0)), 0) AS total_grand_sum
+        FROM iszdta."BIKPV1" pv1
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(pv1."VNOPV1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_totals, params).mappings().fetchone()
+
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["doc_no"] = int(item["doc_no"]) if item["doc_no"] is not None else 0
+        item["amount"] = float(item["amount"])
+        item["vat"] = float(item["vat"])
+        item["total_amount"] = float(item["total_amount"])
+        item["tax_invoice_date"] = _format_as400_dmy(item["tax_inv_date_num"])
+        item["doc_date"] = _format_as400_dmy(item["doc_date_num"]) if item["doc_date_num"] else "-"
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": int(totals["total_count"] if totals else 0),
+        "total_amount": float(totals["total_amt_sum"] if totals else 0),
+        "total_vat": float(totals["total_vat_sum"] if totals else 0),
+        "total_grand_amount": float(totals["total_grand_sum"] if totals else 0),
+    }
+
+
+
 

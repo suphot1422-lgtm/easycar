@@ -3432,6 +3432,114 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
         }
     ]
 },
+  "pur230c": {
+    "code": "PUR230C",
+    "systemNumber": 2,
+    "systemName": "ระบบจัดซื้อและรับสินค้า",
+    "systemKey": "purchasing",
+    "category": "รายงาน",
+    "title": "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน",
+    "fullTitle": "รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน (PUR230C)",
+    "type": "PRTF",
+    "as400Table": "iszdta.BIKOM3",
+    "sourceMember": "PURSRC_members\\PUR230S.src",
+    "description": "โปรแกรม รายงานปล่อยการจ่ายใบกำกับภาษี ตามวงเงิน (Purchase Order Outstanding By Ship Date) ตาม Blueprint AS/400 (PUR230C)",
+    "columns": [
+        {
+            "key": "status",
+            "label": "สถานะ",
+            "format": "status",
+            "align": "center",
+            "width": "w-16"
+        },
+        {
+            "key": "order_no",
+            "label": "เลขที่ใบสั่งซื้อ",
+            "as400Field": "ORDOM3",
+            "format": "text"
+        },
+        {
+            "key": "ship_date",
+            "label": "กำหนดส่งสินค้า",
+            "as400Field": "SDTOM3",
+            "format": "date"
+        },
+        {
+            "key": "vendor_code",
+            "label": "รหัสผู้ขาย",
+            "as400Field": "VNOOM3",
+            "format": "text"
+        },
+        {
+            "key": "vendor_name",
+            "label": "ชื่อผู้จำหน่าย/เจ้าหนี้",
+            "format": "text"
+        },
+        {
+            "key": "frame_no",
+            "label": "เลขตัวถัง/เครื่อง",
+            "as400Field": "STYOM3",
+            "format": "text"
+        },
+        {
+            "key": "item_code",
+            "label": "รหัสสินค้า",
+            "as400Field": "PRDOM3",
+            "format": "text"
+        },
+        {
+            "key": "item_name",
+            "label": "ชื่อสินค้า/วัตถุดิบ",
+            "format": "text"
+        },
+        {
+            "key": "order_qty",
+            "label": "จำนวนสั่ง",
+            "as400Field": "QO1OM3",
+            "format": "number",
+            "align": "right"
+        },
+        {
+            "key": "balance_qty",
+            "label": "ค้างส่งมอบ",
+            "as400Field": "QR1OM3",
+            "format": "number",
+            "align": "right"
+        },
+        {
+            "key": "unit_price",
+            "label": "ราคา/หน่วย",
+            "as400Field": "UC1OM3",
+            "format": "amount",
+            "align": "right"
+        },
+        {
+            "key": "balance_amount",
+            "label": "มูลค่าคงค้าง",
+            "as400Field": "AMTOM3",
+            "format": "amount",
+            "align": "right"
+        }
+    ],
+    "functionKeys": [
+        {
+            "key": "F1",
+            "label": "พิมพ์รายงาน (F1)",
+            "action": "PRINT"
+        },
+        {
+            "key": "F5",
+            "label": "แก้ไข/รีเฟรช (F5)",
+            "action": "EDIT"
+        },
+        {
+            "key": "F3",
+            "label": "ออก (F3)",
+            "action": "EXIT",
+            "variant": "outline"
+        }
+    ]
+  },
   "prog2_18": {
     "code": "PROG2_18",
     "systemNumber": 2,
