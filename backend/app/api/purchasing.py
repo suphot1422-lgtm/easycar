@@ -4779,7 +4779,7 @@ def get_pur210c_report(
     print_balance_zero: str = Query("N", description="แสดงยอดคงเหลือศูนย์ Y/N (N=เฉพาะคงค้าง)"),
     search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     offset = (page - 1) * page_size
@@ -4938,7 +4938,7 @@ def get_pur220c_report(
     to_frame: Optional[str] = Query(None, description="ถึงเลขตัวถัง"),
     search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     offset = (page - 1) * page_size
@@ -5091,7 +5091,7 @@ def get_pur230c_report(
     print_balance_zero: str = Query("Y", description="แสดงยอดคงเหลือศูนย์ Y/N"),
     search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     offset = (page - 1) * page_size
@@ -5229,7 +5229,7 @@ def get_vtq120c_report(
     to_date: Optional[str] = Query(None, description="ถึงวันที่ DD/MM/YY"),
     search: Optional[str] = Query(None, description="ค้นหาทั่วไป"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     offset = (page - 1) * page_size
