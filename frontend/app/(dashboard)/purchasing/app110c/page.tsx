@@ -20,10 +20,9 @@ import {
   CheckSquare,
   Square,
   FileCheck2,
-  TrendingUp,
   PackageCheck,
   Building2,
-  GitBranch,
+  Clock,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -294,7 +293,6 @@ export default function APP110CPage() {
       if (data.success) {
         setResultSuccess(true)
         setResultMessage(data.message || "ประมวลผลโอนข้อมูลสำเร็จ")
-        // Refresh all data
         fetchStatus()
         fetchPending()
         fetchProcessed()
@@ -413,36 +411,29 @@ export default function APP110CPage() {
   }, [filteredPending, selectedKeys])
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 flex flex-col pb-24">
+    <div className="flex flex-col flex-1 min-h-0 bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 pb-20">
       {/* ─────────────────────────────────────────────────────────────
-          1. Header Section
+          1. Header Section: Sleek & Space-Efficient
           ───────────────────────────────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shadow-xs">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-blue-600 dark:text-blue-400 uppercase mb-1">
-              <span>ระบบจัดซื้อและรับสินค้า</span>
-              <span>/</span>
-              <span>หมวด 2: ประมวลผล</span>
-              <span>/</span>
-              <span className="text-slate-500 dark:text-slate-400">APP110C</span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-4 py-2.5 shadow-xs mb-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
+              ระบบจัดซื้อและรับสินค้า &gt; ประมวลผล &gt; APP110C
+            </span>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <span>รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ</span>
-              <Badge variant="outline" className="text-xs font-mono font-medium border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
+              <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
                 CLP Batch
               </Badge>
-              <Badge variant="outline" className="text-xs font-mono border-slate-300 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
+              <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-slate-300 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
                 BIKPT1 → BIKMP3
               </Badge>
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              โอนรายการรับสินค้าและอะไหล่เข้าสู่ระบบวิเคราะห์จัดซื้อ พร้อมปรับปรุงสถานะเอกสารตาม Blueprint AS/400 (RECSRC/APP110C)
-            </p>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Button
               variant="outline"
               size="sm"
@@ -452,580 +443,359 @@ export default function APP110CPage() {
                 fetchProcessed()
               }}
               disabled={loading}
-              className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="h-7 px-2.5 text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3 h-3 mr-1.5 ${loading ? "animate-spin" : ""}`} />
               รีเฟรช (F5)
             </Button>
             <Button
               size="sm"
               onClick={() => setConfirmModalOpen(true)}
               disabled={pendingItems.length === 0 || processing}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm"
+              className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs"
             >
-              <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
+              <Play className="w-3 h-3 mr-1.5 fill-current" />
               เริ่มประมวลผล (F10)
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-6 py-5 flex-1 flex flex-col gap-5">
-        {/* ─────────────────────────────────────────────────────────────
-            2. Result Alert Message (if any)
-            ───────────────────────────────────────────────────────────── */}
-        {resultMessage && (
-          <div
-            className={`p-3.5 rounded-lg border flex items-center justify-between text-sm shadow-xs ${
-              resultSuccess
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200"
-                : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200"
-            }`}
+      {/* ─────────────────────────────────────────────────────────────
+          2. Result Alert Message (if any)
+          ───────────────────────────────────────────────────────────── */}
+      {resultMessage && (
+        <div
+          className={`p-2.5 mb-2.5 rounded-lg border flex items-center justify-between text-xs shadow-xs ${
+            resultSuccess
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200"
+              : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {resultSuccess ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+            )}
+            <span className="font-medium">{resultMessage}</span>
+          </div>
+          <button
+            onClick={() => setResultMessage(null)}
+            className="text-[11px] underline hover:opacity-80 ml-3 cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              {resultSuccess ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
-              )}
-              <span className="font-medium">{resultMessage}</span>
-            </div>
-            <button
-              onClick={() => setResultMessage(null)}
-              className="text-xs underline hover:opacity-80 ml-4 cursor-pointer"
-            >
-              ปิด
-            </button>
-          </div>
-        )}
+            ปิด
+          </button>
+        </div>
+      )}
 
-        {/* ─────────────────────────────────────────────────────────────
-            3. Run Parameters Card
-            ───────────────────────────────────────────────────────────── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-          <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">
-            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-            <span>พารามิเตอร์เงื่อนไขการประมวลผล (Processing Parameters)</span>
-          </div>
+      {/* ─────────────────────────────────────────────────────────────
+          3. Unified Control Strip: Parameters & Metrics in ONE Compact Panel
+          ───────────────────────────────────────────────────────────── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs mb-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Left: Compact Parameter Inputs */}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1 shrink-0">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" />
+              เงื่อนไข:
+            </span>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-            {/* บริษัท */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                รหัสบริษัท
-              </label>
-              <div className="relative">
-                <Input
-                  value={companyCode}
-                  maxLength={2}
-                  onChange={(e) => setCompanyCode(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  className="bg-slate-50 dark:bg-slate-800 font-mono text-sm border-slate-300 dark:border-slate-700 h-9"
-                />
-                <span className="absolute right-2.5 top-2 text-[10px] text-slate-400 uppercase">
-                  99
-                </span>
-              </div>
+            {/* รหัสบริษัท */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">บริษัท:</span>
+              <Input
+                value={companyCode}
+                maxLength={2}
+                onChange={(e) => setCompanyCode(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                className="w-14 h-7.5 text-xs font-mono bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 px-2 text-center"
+              />
             </div>
 
-            {/* สาขา */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                รหัสสาขา
-              </label>
-              <div className="relative">
-                <Input
-                  value={branchCode}
-                  maxLength={2}
-                  onChange={(e) => setBranchCode(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  className="bg-slate-50 dark:bg-slate-800 font-mono text-sm border-slate-300 dark:border-slate-700 h-9"
-                />
-                <span className="absolute right-2.5 top-2 text-[10px] text-slate-400 uppercase">
-                  00
-                </span>
-              </div>
+            {/* รหัสสาขา */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">สาขา:</span>
+              <Input
+                value={branchCode}
+                maxLength={2}
+                onChange={(e) => setBranchCode(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                className="w-14 h-7.5 text-xs font-mono bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 px-2 text-center"
+              />
             </div>
 
             {/* ปีงบประมาณ */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ปี พ.ศ. (2 หลัก)
-              </label>
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">ปี พ.ศ. (2 หลัก):</span>
               <Input
                 value={fiscalYear}
                 maxLength={2}
                 onChange={(e) => setFiscalYear(e.target.value)}
                 onFocus={(e) => e.target.select()}
-                className="bg-slate-50 dark:bg-slate-800 font-mono text-sm border-slate-300 dark:border-slate-700 h-9"
+                className="w-14 h-7.5 text-xs font-mono bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 px-2 text-center"
               />
             </div>
 
             {/* วันที่ตัดรอบ */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                วันที่ตัดรอบรับสินค้า
-              </label>
-              <AS400DatePicker
-                value={cutoffDate}
-                onChange={(val) => setCutoffDate(val)}
-                className="w-full h-9 text-sm"
-              />
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">วันที่ตัดรอบ:</span>
+              <div className="w-32">
+                <AS400DatePicker
+                  value={cutoffDate}
+                  onChange={(val) => setCutoffDate(val)}
+                  className="h-7.5 text-xs"
+                />
+              </div>
             </div>
+          </div>
+
+          {/* Right: Sleek Horizontal Metric Badges */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {/* Pill 1: รอโอน */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 shadow-2xs">
+              <PackageCheck className="w-3.5 h-3.5 text-amber-600" />
+              <span>รอโอน:</span>
+              <strong className="font-mono text-sm text-amber-700 dark:text-amber-400">{status.pending_count}</strong>
+              <span className="text-[11px] text-amber-700/80">รายการ</span>
+              <span className="font-mono font-bold text-amber-800 dark:text-amber-300 ml-1">
+                (฿{status.pending_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })})
+              </span>
+            </div>
+
+            {/* Pill 2: โอนแล้ว */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200 shadow-2xs">
+              <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>ในแฟ้มวิเคราะห์:</span>
+              <strong className="font-mono text-sm text-emerald-700 dark:text-emerald-400">{status.processed_count}</strong>
+              <span className="text-[11px] text-emerald-700/80">รายการ</span>
+            </div>
+
+            {/* Pill 3: Batch Status */}
+            <Badge
+              variant="outline"
+              className={`h-6 text-[11px] px-2 font-medium ${
+                status.pending_count > 0
+                  ? "border-amber-300 text-amber-800 bg-amber-100/50 dark:bg-amber-950/40 dark:text-amber-300"
+                  : "border-emerald-300 text-emerald-800 bg-emerald-100/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+              }`}
+            >
+              {status.pending_count > 0 ? "พร้อมประมวลผล" : "เป็นปัจจุบัน"}
+            </Badge>
           </div>
         </div>
+      </div>
 
-        {/* ─────────────────────────────────────────────────────────────
-            4. Status Metric Cards (ภาพรวมข้อมูล)
-            ───────────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Card 1: รอประมวลผล */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4.5 shadow-xs relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
-                <PackageCheck className="w-4 h-4 text-amber-500" />
-                รายการที่รอประมวลผล (BIKPT1)
-              </span>
-              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 font-mono text-xs">
-                รอโอน
-              </Badge>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <div>
-                <span className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-                  {status.pending_count}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5">รายการ</span>
-              </div>
-              <div className="text-right">
-                <div className="text-base font-bold text-amber-700 dark:text-amber-400 font-mono">
-                  ฿{status.pending_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                </div>
-                <span className="text-[11px] text-slate-400">มูลค่ารวมที่รอโอน</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: โอนเข้าแฟ้มวิเคราะห์แล้ว */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4.5 shadow-xs relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
-                <FileCheck2 className="w-4 h-4 text-emerald-500" />
-                โอนเข้าแฟ้มวิเคราะห์แล้ว (BIKMP3)
-              </span>
-              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 font-mono text-xs">
-                โอนแล้ว
-              </Badge>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <div>
-                <span className="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">
-                  {status.processed_count}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5">รายการ</span>
-              </div>
-              <div className="text-right">
-                <div className="text-base font-bold text-emerald-700 dark:text-emerald-400 font-mono">
-                  ฿{status.processed_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                </div>
-                <span className="text-[11px] text-slate-400">มูลค่ารวมในแฟ้มวิเคราะห์</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: สถานะ Batch */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4.5 shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
-                <Database className="w-4 h-4 text-blue-500" />
-                สถานะระบบ Batch (Job Status)
-              </span>
+      {/* ─────────────────────────────────────────────────────────────
+          4. Main Card: Tabs & Large Viewport Data Table
+          ───────────────────────────────────────────────────────────── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs flex-1 flex flex-col min-h-0 overflow-hidden">
+        {/* Tab Headers Strip */}
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-3 pt-2 bg-slate-50/70 dark:bg-slate-900/70">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setActiveTab("pending")}
+              className={`pb-2 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+                activeTab === "pending"
+                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <span>รายการรับสินค้าที่รอประมวลผล</span>
               <Badge
-                variant="outline"
-                className={`text-xs font-medium ${
-                  status.pending_count > 0
-                    ? "border-amber-400 text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300"
-                    : "border-emerald-400 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                variant="secondary"
+                className={`text-xs font-mono py-0 h-4.5 ${
+                  activeTab === "pending"
+                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 font-bold"
+                    : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 }`}
               >
-                {status.pending_count > 0 ? "พร้อมประมวลผล" : "เป็นปัจจุบัน"}
+                {filteredPending.length}
               </Badge>
-            </div>
-            <div className="mt-3">
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                {status.status_text}
-              </p>
-              <div className="mt-2 text-[11px] text-slate-400 flex items-center justify-between">
-                <span>บันทึกล่าสุด: {status.last_processed_date || "-"}</span>
-                <span>รวมทั้งสิ้น: {status.total_receipts} รายการ</span>
-              </div>
-            </div>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("processed")}
+              className={`pb-2 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+                activeTab === "processed"
+                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <span>แฟ้มข้อมูลวิเคราะห์จัดซื้อ (ประวัติที่โอนแล้ว)</span>
+              <Badge
+                variant="secondary"
+                className={`text-xs font-mono py-0 h-4.5 ${
+                  activeTab === "processed"
+                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 font-bold"
+                    : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                }`}
+              >
+                {processedTotal}
+              </Badge>
+            </button>
+          </div>
+
+          {/* Quick Filter: Doc Type */}
+          <div className="flex items-center gap-1.5 pb-1.5">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <Filter className="w-3 h-3" />
+              ประเภทเอกสาร:
+            </span>
+            <select
+              value={docFilter}
+              onChange={(e) => {
+                setDocFilter(e.target.value)
+                setPendingPage(1)
+                setProcessedPage(1)
+              }}
+              className="h-6.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0 font-medium cursor-pointer"
+            >
+              <option value="ALL">ทั้งหมด (All)</option>
+              <option value="611">611: รับสินค้าเข้าคลัง/ตัวถัง</option>
+              <option value="614">614: รับอะไหล่/อุปกรณ์</option>
+            </select>
           </div>
         </div>
 
         {/* ─────────────────────────────────────────────────────────────
-            5. Dual Tabs: รายการรอโอน vs รายการโอนแล้ว
+            TAB 1: รายการรอประมวลผล (BIKPT1)
             ───────────────────────────────────────────────────────────── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden flex-1 flex flex-col">
-          {/* Tab Headers */}
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 pt-3 bg-slate-50/50 dark:bg-slate-900/50">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab("pending")}
-                className={`pb-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
-                  activeTab === "pending"
-                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                <span>รายการรับสินค้าที่รอประมวลผล</span>
-                <Badge
-                  variant="secondary"
-                  className={`text-xs font-mono ${
-                    activeTab === "pending"
-                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                      : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
+        {activeTab === "pending" && (
+          <div className="p-3 flex-1 flex flex-col min-h-0 gap-2.5">
+            {/* Sub-toolbar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-md border border-slate-200/70 dark:border-slate-800 text-xs">
+              <div className="flex items-center gap-3 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleSelectAllPending}
+                  className="h-7 text-xs border-slate-300 dark:border-slate-700 px-2.5"
                 >
-                  {filteredPending.length}
-                </Badge>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("processed")}
-                className={`pb-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
-                  activeTab === "processed"
-                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                <span>แฟ้มข้อมูลวิเคราะห์จัดซื้อ (ประวัติที่โอนแล้ว)</span>
-                <Badge
-                  variant="secondary"
-                  className={`text-xs font-mono ${
-                    activeTab === "processed"
-                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                      : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
-                >
-                  {processedTotal}
-                </Badge>
-              </button>
-            </div>
-
-            {/* Quick Filter: Doc Type */}
-            <div className="flex items-center gap-2 pb-2">
-              <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <Filter className="w-3 h-3" />
-                ประเภทเอกสาร:
-              </span>
-              <select
-                value={docFilter}
-                onChange={(e) => {
-                  setDocFilter(e.target.value)
-                  setPendingPage(1)
-                  setProcessedPage(1)
-                }}
-                className="h-7 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0 font-medium"
-              >
-                <option value="ALL">ทั้งหมด (All)</option>
-                <option value="611">611: รับสินค้าเข้าคลัง/ตัวถัง</option>
-                <option value="614">614: รับอะไหล่/อุปกรณ์</option>
-              </select>
-            </div>
-          </div>
-
-          {/* ─────────────────────────────────────────────────────────────
-              TAB 1 CONTENT: รายการรอประมวลผล (BIKPT1)
-              ───────────────────────────────────────────────────────────── */}
-          {activeTab === "pending" && (
-            <div className="p-4 flex-1 flex flex-col gap-3">
-              {/* Toolbar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleSelectAllPending}
-                    className="h-8 text-xs border-slate-300 dark:border-slate-700"
-                  >
-                    {selectedKeys.size === filteredPending.length && filteredPending.length > 0 ? (
-                      <CheckSquare className="w-3.5 h-3.5 mr-1 text-blue-600" />
-                    ) : (
-                      <Square className="w-3.5 h-3.5 mr-1" />
-                    )}
-                    เลือกทั้งหมด
-                  </Button>
-                  <span className="text-xs text-slate-600 dark:text-slate-400">
-                    เลือก <strong className="text-blue-600 font-mono">{selectedCount}</strong> จาก{" "}
-                    <span className="font-mono">{filteredPending.length}</span> รายการ
-                  </span>
-                  {selectedCount > 0 && (
-                    <span className="text-xs text-slate-600 dark:text-slate-400">
-                      (ยอดเงินที่เลือก:{" "}
-                      <strong className="text-amber-700 dark:text-amber-400 font-mono">
-                        ฿{selectedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                      </strong>
-                      )
-                    </span>
+                  {selectedKeys.size === filteredPending.length && filteredPending.length > 0 ? (
+                    <CheckSquare className="w-3.5 h-3.5 mr-1 text-blue-600" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 mr-1" />
                   )}
-                </div>
-
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                  <Input
-                    value={pendingSearch}
-                    onChange={(e) => {
-                      setPendingSearch(e.target.value)
-                      setPendingPage(1)
-                    }}
-                    className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
-                  />
-                </div>
-              </div>
-
-              {/* Bounded Table Container (Rule 12: 10 rows per page, bounded scroll) */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 max-h-[440px] overflow-y-auto">
-                <Table>
-                  <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-xs">
-                    <TableRow className="border-b border-slate-200 dark:border-slate-700">
-                      <TableHead className="w-10 text-center py-2 px-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedKeys.size === filteredPending.length && filteredPending.length > 0}
-                          onChange={toggleSelectAllPending}
-                          className="rounded border-slate-300 cursor-pointer"
-                        />
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-16 text-center">
-                        ประเภท
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28">
-                        เลขที่เอกสาร
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-12 text-center">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center">
-                        วันที่รับ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-44">
-                        ผู้จำหน่าย/เจ้าหนี้
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        สินค้า/วัตถุดิบ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-20 text-right">
-                        จำนวน
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 text-right">
-                        ยอดเงินรวม
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center">
-                        สถานะ
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paginatedPending.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={10} className="text-center py-10 text-xs text-slate-400">
-                          {loading ? "กำลังโหลดข้อมูล..." : "ไม่มีรายการรับสินค้าที่รอประมวลผล"}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      paginatedPending.map((item) => {
-                        const isChecked = selectedKeys.has(item.key)
-                        return (
-                          <TableRow
-                            key={item.key}
-                            className={`border-b border-slate-100 dark:border-slate-800 transition-colors ${
-                              isChecked
-                                ? "bg-blue-50/40 dark:bg-blue-950/20"
-                                : "hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
-                            }`}
-                          >
-                            <TableCell className="text-center py-2 px-3">
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => toggleSelectPendingItem(item.key)}
-                                className="rounded border-slate-300 cursor-pointer"
-                              />
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                              <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-slate-300">
-                                {item.doc_code}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
-                              {item.doc_no}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-xs text-slate-500">
-                              {item.seq_no}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-300">
-                              {item.doc_date_formatted}
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={`${item.vendor_code} ${item.vendor_name}`}>
-                              <span className="font-mono text-slate-500 mr-1">{item.vendor_code}</span>
-                              <span>{item.vendor_name}</span>
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[220px] truncate" title={`${item.item_code} ${item.item_name}`}>
-                              <span className="font-mono font-medium text-slate-900 dark:text-slate-100 mr-1.5">
-                                {item.item_code}
-                              </span>
-                              {item.item_name && (
-                                <span className="text-slate-500 text-[11px]">({item.item_name})</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
-                              {item.received_qty.toLocaleString()}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs font-bold text-red-700 dark:text-red-400">
-                              ฿{item.total_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 text-[10px] px-1.5 py-0 font-medium">
-                                รอโอน
-                              </Badge>
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Pagination Bar (Rule 12: Directly under table, above footer) */}
-              <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-                <div>
-                  แสดง {filteredPending.length > 0 ? (pendingPage - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-                  {Math.min(pendingPage * PAGE_SIZE, filteredPending.length)} จาก {filteredPending.length} รายการ
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPendingPage((p) => Math.max(1, p - 1))}
-                    disabled={pendingPage === 1}
-                    className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-                    ก่อนหน้า
-                  </Button>
-                  <span className="font-mono px-2 py-0.5 font-medium">
-                    หน้า {pendingPage} / {pendingTotalPages}
+                  เลือกทั้งหมด
+                </Button>
+                <span className="text-slate-600 dark:text-slate-400">
+                  เลือก <strong className="text-blue-600 font-mono">{selectedCount}</strong> จาก{" "}
+                  <span className="font-mono">{filteredPending.length}</span> รายการ
+                </span>
+                {selectedCount > 0 && (
+                  <span className="text-slate-600 dark:text-slate-400 font-medium">
+                    (ยอดเงินที่เลือก:{" "}
+                    <strong className="text-red-700 dark:text-red-400 font-mono">
+                      ฿{selectedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                    </strong>
+                    )
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPendingPage((p) => Math.min(pendingTotalPages, p + 1))}
-                    disabled={pendingPage >= pendingTotalPages}
-                    className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
-                  >
-                    ถัดไป
-                    <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                  </Button>
-                </div>
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-56">
+                <Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400" />
+                <Input
+                  value={pendingSearch}
+                  onChange={(e) => {
+                    setPendingSearch(e.target.value)
+                    setPendingPage(1)
+                  }}
+                  placeholder="ค้นหาเลขที่, ผู้ขาย, สินค้า..."
+                  className="h-7.5 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                />
               </div>
             </div>
-          )}
 
-          {/* ─────────────────────────────────────────────────────────────
-              TAB 2 CONTENT: รายการที่โอนแล้ว (BIKMP3)
-              ───────────────────────────────────────────────────────────── */}
-          {activeTab === "processed" && (
-            <div className="p-4 flex-1 flex flex-col gap-3">
-              {/* Toolbar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-200/60 dark:border-slate-800">
-                <div className="text-xs text-slate-600 dark:text-slate-300">
-                  รายการสะสมในแฟ้มวิเคราะห์: <strong className="font-mono text-emerald-600">{processedTotal}</strong> รายการ | มูลค่าสะสม:{" "}
-                  <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                    ฿{processedTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                  </strong>
-                </div>
-
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                  <Input
-                    value={processedSearch}
-                    onChange={(e) => {
-                      setProcessedSearch(e.target.value)
-                      setProcessedPage(1)
-                    }}
-                    className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
-                  />
-                </div>
-              </div>
-
-              {/* Bounded Table Container (Rule 12: 10 rows per page, bounded scroll) */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 max-h-[440px] overflow-y-auto">
-                <Table>
-                  <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-xs">
-                    <TableRow className="border-b border-slate-200 dark:border-slate-700">
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-16 text-center">
-                        ประเภท
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28">
-                        เลขที่เอกสาร
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-12 text-center">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center">
-                        วันที่รับ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-44">
-                        ผู้จำหน่าย/เจ้าหนี้
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        สินค้า/วัตถุดิบ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-20 text-right">
-                        จำนวน
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 text-right">
-                        ยอดเงินรวม
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center">
-                        สถานะ
-                      </TableHead>
+            {/* Bounded Scrollable Table Container (Rule 12) */}
+            <div className="flex-1 min-h-[260px] max-h-[calc(100vh-320px)] overflow-y-auto overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-900 shadow-2xs">
+              <Table>
+                <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-2xs">
+                  <TableRow className="border-b border-slate-200 dark:border-slate-700 h-8">
+                    <TableHead className="w-10 text-center py-1.5 px-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedKeys.size === filteredPending.length && filteredPending.length > 0}
+                        onChange={toggleSelectAllPending}
+                        className="rounded border-slate-300 cursor-pointer"
+                      />
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-16 text-center py-1.5">
+                      ประเภท
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 py-1.5">
+                      เลขที่เอกสาร
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-12 text-center py-1.5">
+                      ลำดับ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center py-1.5">
+                      วันที่รับ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-48 py-1.5">
+                      ผู้จำหน่าย/เจ้าหนี้
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 py-1.5">
+                      สินค้า/วัตถุดิบ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-20 text-right py-1.5">
+                      จำนวน
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 text-right py-1.5">
+                      ยอดเงินรวม
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center py-1.5">
+                      สถานะ
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedPending.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
+                        {loading ? "กำลังโหลดข้อมูล..." : "ไม่มีรายการรับสินค้าที่รอประมวลผล"}
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paginatedProcessed.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-10 text-xs text-slate-400">
-                          {loading ? "กำลังโหลดข้อมูล..." : "ไม่มีข้อมูลในแฟ้มวิเคราะห์จัดซื้อ"}
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      paginatedProcessed.map((item) => (
+                  ) : (
+                    paginatedPending.map((item) => {
+                      const isChecked = selectedKeys.has(item.key)
+                      return (
                         <TableRow
                           key={item.key}
-                          className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                          className={`border-b border-slate-100 dark:border-slate-800 transition-colors h-9 ${
+                            isChecked
+                              ? "bg-blue-50/40 dark:bg-blue-950/20"
+                              : "hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                          }`}
                         >
-                          <TableCell className="text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                            <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-slate-300">
+                          <TableCell className="text-center py-1.5 px-3">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectPendingItem(item.key)}
+                              className="rounded border-slate-300 cursor-pointer"
+                            />
+                          </TableCell>
+                          <TableCell className="text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-300 py-1.5">
+                            <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-slate-300 font-mono">
                               {item.doc_code}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
+                          <TableCell className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400 py-1.5">
                             {item.doc_no}
                           </TableCell>
-                          <TableCell className="text-center font-mono text-xs text-slate-500">
+                          <TableCell className="text-center font-mono text-xs text-slate-500 py-1.5">
                             {item.seq_no}
                           </TableCell>
-                          <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-300">
+                          <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-300 py-1.5">
                             {item.doc_date_formatted}
                           </TableCell>
-                          <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[180px] truncate" title={`${item.vendor_code} ${item.vendor_name}`}>
+                          <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[200px] truncate py-1.5" title={`${item.vendor_code} ${item.vendor_name}`}>
                             <span className="font-mono text-slate-500 mr-1">{item.vendor_code}</span>
                             <span>{item.vendor_name}</span>
                           </TableCell>
-                          <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[220px] truncate" title={`${item.item_code} ${item.item_name}`}>
+                          <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[240px] truncate py-1.5" title={`${item.item_code} ${item.item_name}`}>
                             <span className="font-mono font-medium text-slate-900 dark:text-slate-100 mr-1.5">
                               {item.item_code}
                             </span>
@@ -1033,69 +803,223 @@ export default function APP110CPage() {
                               <span className="text-slate-500 text-[11px]">({item.item_name})</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <TableCell className="text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 py-1.5">
                             {item.received_qty.toLocaleString()}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-bold text-red-700 dark:text-red-400">
+                          <TableCell className="text-right font-mono text-xs font-bold text-red-700 dark:text-red-400 py-1.5">
                             ฿{item.total_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </TableCell>
-                          <TableCell className="text-center">
-                            <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 text-[10px] px-1.5 py-0 font-medium">
-                              โอนแล้ว (P)
+                          <TableCell className="text-center py-1.5">
+                            <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 text-[10px] px-1.5 py-0 font-medium">
+                              รอโอน
                             </Badge>
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
 
-              {/* Pagination Bar (Rule 12: Directly under table, above footer) */}
-              <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-                <div>
-                  แสดง {filteredProcessed.length > 0 ? (processedPage - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-                  {Math.min(processedPage * PAGE_SIZE, filteredProcessed.length)} จาก {filteredProcessed.length} รายการ
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setProcessedPage((p) => Math.max(1, p - 1))}
-                    disabled={processedPage === 1}
-                    className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-                    ก่อนหน้า
-                  </Button>
-                  <span className="font-mono px-2 py-0.5 font-medium">
-                    หน้า {processedPage} / {processedTotalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setProcessedPage((p) => Math.min(processedTotalPages, p + 1))}
-                    disabled={processedPage >= processedTotalPages}
-                    className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
-                  >
-                    ถัดไป
-                    <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                  </Button>
-                </div>
+            {/* Pagination Bar (Rule 12) */}
+            <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
+              <div>
+                แสดง {filteredPending.length > 0 ? (pendingPage - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
+                {Math.min(pendingPage * PAGE_SIZE, filteredPending.length)} จาก {filteredPending.length} รายการ
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingPage((p) => Math.max(1, p - 1))}
+                  disabled={pendingPage === 1}
+                  className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
+                  ก่อนหน้า
+                </Button>
+                <span className="font-mono px-2 py-0.5 font-medium">
+                  หน้า {pendingPage} / {pendingTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingPage((p) => Math.min(pendingTotalPages, p + 1))}
+                  disabled={pendingPage >= pendingTotalPages}
+                  className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
+                >
+                  ถัดไป
+                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                </Button>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* ─────────────────────────────────────────────────────────────
+            TAB 2: แฟ้มประวัติที่โอนแล้ว (BIKMP3)
+            ───────────────────────────────────────────────────────────── */}
+        {activeTab === "processed" && (
+          <div className="p-3 flex-1 flex flex-col min-h-0 gap-2.5">
+            {/* Sub-toolbar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-md border border-slate-200/70 dark:border-slate-800 text-xs">
+              <div className="text-xs text-slate-600 dark:text-slate-300">
+                รายการสะสมในแฟ้มวิเคราะห์: <strong className="font-mono text-emerald-600">{processedTotal}</strong> รายการ | มูลค่าสะสม:{" "}
+                <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+                  ฿{processedTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+
+              <div className="relative w-full sm:w-56">
+                <Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400" />
+                <Input
+                  value={processedSearch}
+                  onChange={(e) => {
+                    setProcessedSearch(e.target.value)
+                    setProcessedPage(1)
+                  }}
+                  placeholder="ค้นหาเลขที่, ผู้ขาย, สินค้า..."
+                  className="h-7.5 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                />
+              </div>
+            </div>
+
+            {/* Bounded Scrollable Table Container (Rule 12) */}
+            <div className="flex-1 min-h-[260px] max-h-[calc(100vh-320px)] overflow-y-auto overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-900 shadow-2xs">
+              <Table>
+                <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-2xs">
+                  <TableRow className="border-b border-slate-200 dark:border-slate-700 h-8">
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-16 text-center py-1.5">
+                      ประเภท
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 py-1.5">
+                      เลขที่เอกสาร
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-12 text-center py-1.5">
+                      ลำดับ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center py-1.5">
+                      วันที่รับ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-48 py-1.5">
+                      ผู้จำหน่าย/เจ้าหนี้
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 py-1.5">
+                      สินค้า/วัตถุดิบ
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-20 text-right py-1.5">
+                      จำนวน
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-28 text-right py-1.5">
+                      ยอดเงินรวม
+                    </TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-24 text-center py-1.5">
+                      สถานะ
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedProcessed.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
+                        {loading ? "กำลังโหลดข้อมูล..." : "ไม่มีข้อมูลในแฟ้มวิเคราะห์จัดซื้อ"}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedProcessed.map((item) => (
+                      <TableRow
+                        key={item.key}
+                        className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors h-9"
+                      >
+                        <TableCell className="text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-300 py-1.5">
+                          <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-slate-300 font-mono">
+                            {item.doc_code}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400 py-1.5">
+                          {item.doc_no}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-xs text-slate-500 py-1.5">
+                          {item.seq_no}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-300 py-1.5">
+                          {item.doc_date_formatted}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[200px] truncate py-1.5" title={`${item.vendor_code} ${item.vendor_name}`}>
+                          <span className="font-mono text-slate-500 mr-1">{item.vendor_code}</span>
+                          <span>{item.vendor_name}</span>
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-800 dark:text-slate-200 max-w-[240px] truncate py-1.5" title={`${item.item_code} ${item.item_name}`}>
+                          <span className="font-mono font-medium text-slate-900 dark:text-slate-100 mr-1.5">
+                            {item.item_code}
+                          </span>
+                          {item.item_name && (
+                            <span className="text-slate-500 text-[11px]">({item.item_name})</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 py-1.5">
+                          {item.received_qty.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs font-bold text-red-700 dark:text-red-400 py-1.5">
+                          ฿{item.total_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell className="text-center py-1.5">
+                          <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 text-[10px] px-1.5 py-0 font-medium">
+                            โอนแล้ว (P)
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Pagination Bar (Rule 12) */}
+            <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
+              <div>
+                แสดง {filteredProcessed.length > 0 ? (processedPage - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
+                {Math.min(processedPage * PAGE_SIZE, filteredProcessed.length)} จาก {filteredProcessed.length} รายการ
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProcessedPage((p) => Math.max(1, p - 1))}
+                  disabled={processedPage === 1}
+                  className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
+                  ก่อนหน้า
+                </Button>
+                <span className="font-mono px-2 py-0.5 font-medium">
+                  หน้า {processedPage} / {processedTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProcessedPage((p) => Math.min(processedTotalPages, p + 1))}
+                  disabled={processedPage >= processedTotalPages}
+                  className="h-7 px-2 text-xs border-slate-300 dark:border-slate-700"
+                >
+                  ถัดไป
+                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          6. Batch Confirmation Modal (ยืนยันเริ่มประมวลผล)
+          5. Batch Confirmation Modal (ยืนยันเริ่มประมวลผล)
           ───────────────────────────────────────────────────────────── */}
       <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
         <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Play className="w-5 h-5 text-blue-600 fill-current" />
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Play className="w-4 h-4 text-blue-600 fill-current" />
               ยืนยันการประมวลผลโอนข้อมูล (APP110C)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
@@ -1103,8 +1027,8 @@ export default function APP110CPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-3 flex flex-col gap-3">
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-2">
+          <div className="py-2.5 flex flex-col gap-2.5">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-2">
               <div className="flex justify-between">
                 <span className="text-slate-500">แฟ้มข้อมูลต้นทาง:</span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -1133,7 +1057,7 @@ export default function APP110CPage() {
 
             {/* Processing Progress Bar */}
             {processing && (
-              <div className="flex flex-col gap-2 pt-2">
+              <div className="flex flex-col gap-1.5 pt-1">
                 <div className="flex justify-between text-xs font-medium">
                   <span className="text-blue-600 animate-pulse">{processStep}</span>
                   <span className="font-mono">{processProgress}%</span>
@@ -1154,7 +1078,7 @@ export default function APP110CPage() {
               size="sm"
               onClick={() => setConfirmModalOpen(false)}
               disabled={processing}
-              className="border-slate-300 dark:border-slate-700"
+              className="border-slate-300 dark:border-slate-700 h-8 text-xs"
             >
               ยกเลิก
             </Button>
@@ -1162,16 +1086,16 @@ export default function APP110CPage() {
               size="sm"
               onClick={handleExecuteBatch}
               disabled={processing || selectedCount === 0}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-8 text-xs"
             >
               {processing ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  <RefreshCw className="w-3 h-3 mr-1.5 animate-spin" />
                   กำลังประมวลผล...
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
+                  <Play className="w-3 h-3 mr-1.5 fill-current" />
                   ยืนยันเริ่มประมวลผล (Enter)
                 </>
               )}
@@ -1181,13 +1105,13 @@ export default function APP110CPage() {
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
-          7. Reset Dialog (F9)
+          6. Reset Dialog (F9)
           ───────────────────────────────────────────────────────────── */}
       <Dialog open={resetModalOpen} onOpenChange={setResetModalOpen}>
         <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <RotateCcw className="w-5 h-5 text-amber-600" />
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <RotateCcw className="w-4 h-4 text-amber-600" />
               รีเซ็ตสถานะการโอนข้อมูล (APP11A Option)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
@@ -1205,6 +1129,7 @@ export default function APP110CPage() {
               size="sm"
               onClick={() => setResetModalOpen(false)}
               disabled={processing}
+              className="h-8 text-xs"
             >
               ยกเลิก
             </Button>
@@ -1212,7 +1137,7 @@ export default function APP110CPage() {
               size="sm"
               onClick={handleResetStatus}
               disabled={processing}
-              className="bg-amber-600 hover:bg-amber-700 text-white font-medium"
+              className="bg-amber-600 hover:bg-amber-700 text-white font-medium h-8 text-xs"
             >
               {processing ? "กำลังดำเนินการ..." : "ยืนยันรีเซ็ต (F9)"}
             </Button>
@@ -1221,7 +1146,7 @@ export default function APP110CPage() {
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
-          8. Bottom Sticky Footer Bar (Rule 10)
+          7. Bottom Sticky Footer Bar (Rule 10)
           ───────────────────────────────────────────────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 py-2.5 px-6 shadow-md flex items-center justify-between">
         {/* Left Actions */}
@@ -1230,7 +1155,7 @@ export default function APP110CPage() {
             size="sm"
             onClick={() => setConfirmModalOpen(true)}
             disabled={pendingItems.length === 0 || processing}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs"
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs h-8"
           >
             <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
             เริ่มประมวลผลข้อมูล (Enter / F10)
@@ -1241,7 +1166,7 @@ export default function APP110CPage() {
             size="sm"
             onClick={() => setResetModalOpen(true)}
             disabled={processing}
-            className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs"
+            className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs h-8"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
             รีเซ็ตสถานะข้อมูล (F9)
@@ -1256,7 +1181,7 @@ export default function APP110CPage() {
               fetchProcessed()
             }}
             disabled={loading}
-            className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs"
+            className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs h-8"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             รีเฟรช (F5)
@@ -1268,7 +1193,7 @@ export default function APP110CPage() {
           variant="outline"
           size="sm"
           onClick={() => router.push("/purchasing")}
-          className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-semibold"
+          className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-semibold h-8"
         >
           ออก (F3)
         </Button>
