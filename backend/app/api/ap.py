@@ -416,38 +416,61 @@ def get_ap_summary(vdno: str, db: Session = Depends(get_db)):
     v_sql = text('SELECT TRIM("TNMVM1") AS name FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code')
     v_name = db.execute(v_sql, {"code": code}).scalar() or ""
 
-    # Aggregate amounts from BIKYM1
-    sql = text("""
+    # Aggregate amounts from BIKYM3 (AS/400 APQ110 SCRN03 master source)
+    sql_ym3 = text("""
         SELECT 
-            COALESCE(SUM(CASE WHEN "DCDYM1" = 'RCV' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_receipt_voucher,
-            COALESCE(SUM(CASE WHEN "DCDYM1" = 'PAY' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_payment,
-            COALESCE(SUM(CASE WHEN "DCDYM1" = 'DRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_debit_note,
-            COALESCE(SUM(CASE WHEN "DCDYM1" = 'CRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_credit_note,
-            COALESCE(SUM(CASE WHEN "DCDYM1" = 'ADJ' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_adjustment,
-            COALESCE(SUM(CASE WHEN "CQSYM1" = 'P' THEN "BALYM1" ELSE 0 END), 0) AS post_date_cheque_bal,
-            COALESCE(SUM(CASE WHEN "CQSYM1" = 'U' THEN "BALYM1" ELSE 0 END), 0) AS unclear_cheque_bal,
-            COALESCE(SUM(CASE WHEN "CQSYM1" = 'R' THEN "BALYM1" ELSE 0 END), 0) AS cheque_return_bal,
-            COALESCE(SUM("BALYM1"), 0) AS total_balance
-        FROM iszdta."BIKYM1"
-        WHERE TRIM("VNOYM1") = :code
+            COALESCE(SUM("BFIYM3"), 0) AS balance_forward,
+            COALESCE(SUM("MINYM3"), 0) AS mtd_receipt_voucher,
+            COALESCE(SUM("MPYYM3"), 0) AS mtd_payment,
+            COALESCE(SUM("MDNYM3"), 0) AS mtd_debit_note,
+            COALESCE(SUM("MCNYM3"), 0) AS mtd_credit_note,
+            COALESCE(SUM("MAJYM3"), 0) AS mtd_adjustment,
+            COALESCE(SUM("PDCYM3"), 0) AS post_date_cheque_bal,
+            COALESCE(SUM("UNCYM3"), 0) AS unclear_cheque_bal,
+            COALESCE(SUM("CQRYM3"), 0) AS cheque_return_bal,
+            COALESCE(SUM("ADNYM3"), 0) AS advance_debit_note,
+            COALESCE(SUM("ACNYM3"), 0) AS advance_credit_note,
+            COALESCE(SUM("APYYM3"), 0) AS advance_payment_bal,
+            COALESCE(SUM("YPYYM3"), 0) AS ytd_po,
+            COALESCE(SUM("YPCYM3"), 0) AS ytd_payment,
+            COALESCE(SUM("BFIYM3" + "MINYM3" - "MPYYM3" + "MDNYM3" - "MCNYM3" + "PDCYM3" + "UNCYM3" + "CQRYM3" - "ACNYM3" - "APYYM3"), 0) AS total_balance
+        FROM iszdta."BIKYM3"
+        WHERE TRIM("VNOYM3") = :code
     """)
+    row_ym3 = db.execute(sql_ym3, {"code": code}).mappings().fetchone()
 
-    row = db.execute(sql, {"code": code}).mappings().fetchone()
-    res = dict(row) if row else {}
-
-    # Cast to float
-    for k, v in res.items():
-        res[k] = float(v)
+    res = {}
+    if row_ym3 and any(float(v) != 0 for v in row_ym3.values()):
+        for k, v in row_ym3.items():
+            res[k] = float(v)
+    else:
+        # Fallback to BIKYM1 subledger if BIKYM3 has no record
+        sql = text("""
+            SELECT 
+                0.0 AS balance_forward,
+                COALESCE(SUM(CASE WHEN "DCDYM1" = 'RCV' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_receipt_voucher,
+                COALESCE(SUM(CASE WHEN "DCDYM1" = 'PAY' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_payment,
+                COALESCE(SUM(CASE WHEN "DCDYM1" = 'DRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_debit_note,
+                COALESCE(SUM(CASE WHEN "DCDYM1" = 'CRN' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_credit_note,
+                COALESCE(SUM(CASE WHEN "DCDYM1" = 'ADJ' THEN "AMTYM1" ELSE 0 END), 0) AS mtd_adjustment,
+                COALESCE(SUM(CASE WHEN "CQSYM1" = 'P' THEN "BALYM1" ELSE 0 END), 0) AS post_date_cheque_bal,
+                COALESCE(SUM(CASE WHEN "CQSYM1" = 'U' THEN "BALYM1" ELSE 0 END), 0) AS unclear_cheque_bal,
+                COALESCE(SUM(CASE WHEN "CQSYM1" = 'R' THEN "BALYM1" ELSE 0 END), 0) AS cheque_return_bal,
+                0.0 AS advance_debit_note,
+                0.0 AS advance_credit_note,
+                0.0 AS advance_payment_bal,
+                0.0 AS ytd_po,
+                0.0 AS ytd_payment,
+                COALESCE(SUM("BALYM1"), 0) AS total_balance
+            FROM iszdta."BIKYM1"
+            WHERE TRIM("VNOYM1") = :code
+        """)
+        row = db.execute(sql, {"code": code}).mappings().fetchone()
+        for k, v in (dict(row) if row else {}).items():
+            res[k] = float(v)
 
     res["vendor_code"] = code
     res["vendor_name"] = v_name
-    res["balance_forward"] = 0.0
-    res["advance_debit_note"] = 0.0
-    res["advance_credit_note"] = 0.0
-    res["advance_payment_bal"] = 0.0
-    res["ytd_po"] = 0.0
-    res["ytd_payment"] = res.get("mtd_payment", 0.0)
-
     return res
 
 
