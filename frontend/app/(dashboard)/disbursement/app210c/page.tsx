@@ -17,7 +17,7 @@ import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency } from "@/lib/utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
 
 interface ChequeItem {
   cheque_no: string
@@ -187,7 +187,7 @@ export default function APP210CPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
 
         {/* Section 1: Title Header Bar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -424,7 +424,7 @@ export default function APP210CPage() {
       </div>
 
       {/* Section 4: Sticky Locked Footer Bar */}
-      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-4">
           <span className="text-slate-600 dark:text-slate-400">
             เช็คค้างขึ้นเงิน:{" "}

@@ -16,7 +16,7 @@ import {
 import { cn, formatCurrency } from "@/lib/utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
 
 interface VoucherItem {
   company_code: string
@@ -194,7 +194,7 @@ export default function APM180CPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
 
         {/* Section 1: Title Header Bar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -430,7 +430,7 @@ export default function APM180CPage() {
         </div>
 
         {/* Section 4: Sticky Locked Footer Bar */}
-        <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-4">
             <span className="text-slate-600 dark:text-slate-400">
               เลือกแล้ว:{" "}
@@ -439,17 +439,14 @@ export default function APM180CPage() {
               </span>{" "}
               รายการ
               {stats.selectedCount > 0 && (
-                <span className="ml-1 text-slate-700 font-bold">
-                  (รวม {formatCurrency(stats.selectedTotal)} บาท)
+                <span className="ml-1 text-slate-700 dark:text-slate-300 font-bold font-mono">
+                  ({formatCurrency(stats.selectedTotal)} บาท)
                 </span>
               )}
-              <span className="text-slate-500 ml-2">
-                | รอส่ง {stats.pendingCount} ใบ | ส่งแล้ว {stats.sentCount} ใบ
-              </span>
             </span>
             <span className="text-slate-400">|</span>
             <span className="text-slate-500 text-[11px] font-mono">
-              [Space/คลิก] เลือก | [F9] {statusFilter === "Y" ? "ยกเลิกส่ง" : "ส่ง สนญ."} | [F12] รีเฟรช
+              [Space/คลิก] เลือก | [F9] {statusFilter === "Y" ? "ยกเลิกส่ง" : "ส่ง สนง.ใหญ่"} | [F12] รีเฟรช
             </span>
           </div>
 

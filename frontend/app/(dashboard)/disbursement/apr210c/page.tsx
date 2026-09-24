@@ -16,7 +16,7 @@ import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency } from "@/lib/utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
 
 interface APR210Item {
   payment_no: number
