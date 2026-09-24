@@ -50,8 +50,7 @@ venv/
 ENV/
 *.pages
 trainning/
-scratch/*.json
-scratch/*.txt
+scratch/
 env/
 .pytest_cache/
 .mypy_cache/

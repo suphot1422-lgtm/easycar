@@ -35,6 +35,7 @@ from app.api.monthly import router as monthly_router           # ✅ MONSRC — 
 from app.api.payroll import router as payroll_router           # ✅ PAYSRC — Payroll & Compensation (PRM110, PRC201)
 from app.api.pmt import router as pmt_router                   # ✅ PMTSRC — Promotions & Payment (PMM110, PMM120)
 from app.api.purchasing import router as purchasing_router     # ✅ PURSRC — Purchasing & Goods Inward (PUR210, APM130)
+from app.api.disbursement import router as disbursement_router # ✅ PURSRC — Disbursement & AP Payments (APM260C, APM180C, etc.)
 from app.api.rec import router as rec_router                   # ✅ RECSRC — Receipts Analysis (PAQ110, PAR110)
 from app.api.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
 from app.api.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
@@ -145,6 +146,8 @@ app.include_router(payroll_router, prefix="/api/v1/payroll", tags=["Payroll & Co
 app.include_router(pmt_router, prefix="/api/v1/pmt", tags=["Promotions & Payments (PMTSRC)"]) # ✅ PMM110, PMM120
 app.include_router(purchasing_router, prefix="/api/v1/purchasing", tags=["Purchasing & Goods Inward (PURSRC)"]) # ✅ PUR210, APM130
 app.include_router(purchasing_router, prefix="/api/purchasing", tags=["Purchasing & Goods Inward Alias"])
+app.include_router(disbursement_router, prefix="/api/v1/disbursement", tags=["Disbursement (System 3 AP Payments)"])
+app.include_router(disbursement_router, prefix="/api/disbursement", tags=["Disbursement Alias"])
 app.include_router(rec_router, prefix="/api/v1/rec", tags=["Receipts Analysis (RECSRC)"]) # ✅ PAQ110, PAR110
 app.include_router(red_router, prefix="/api/v1/red", tags=["Red Plates Management (REDSRC)"]) # ✅ RPM110, RPM210
 app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
