@@ -1334,3 +1334,371 @@ def process_apm240c_replace(req: APM240ReplaceChequeRequest, db: Session = Depen
     db.commit()
 
     return {"status": "success", "message": f"เปลี่ยนเช็คเลขที่ {req.original_cheque_no} เป็น {req.new_cheque_no} เรียบร้อยแล้ว"}
+
+
+# ==============================================================================
+# 10. APR220C: รายงาน ตรวจสอบใบขออนุมัติจ่ายประจำวัน (Daily Approval Voucher Audit)
+# ==============================================================================
+
+@router.get("/apr220c/report")
+@router.get("/apr220c")
+def get_apr220c_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    dept_code: Optional[str] = None,
+    search: Optional[str] = None,
+    sort_by: str = "voucher_no",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(500, ge=1, le=1000),
+    db: Session = Depends(get_db)
+):
+    """Daily Payment Approval Voucher Audit Report (APR220C / BIKRT3 176)"""
+    where_clauses = ["r.\"DCDRT3\" = '176'"]
+    params: dict = {}
+
+    if branch_code and branch_code != "ALL":
+        where_clauses.append("TRIM(r.\"BRNRT3\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+
+    if dept_code and dept_code != "ALL":
+        where_clauses.append("TRIM(r.\"DEPRT3\") = :dept_code")
+        params["dept_code"] = dept_code.strip()
+
+    # Dates
+    start_num = _parse_dmy_to_yymmdd(start_date) if start_date else None
+    end_num = _parse_dmy_to_yymmdd(end_date) if end_date else None
+
+    if start_num:
+        where_clauses.append("r.\"IDTRT3\" >= :start_date")
+        params["start_date"] = start_num
+    if end_num:
+        where_clauses.append("r.\"IDTRT3\" <= :end_date")
+        params["end_date"] = end_num
+
+    where_sql = " AND ".join(where_clauses)
+    order_clause = "r.\"DNORT3\" DESC" if sort_by == "voucher_no" else "r.\"IDTRT3\" DESC, r.\"DNORT3\" DESC"
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT3", 'A') AS status,
+            r."DNORT3" AS voucher_no,
+            r."IDTRT3" AS voucher_date,
+            r."VNORT3" AS vendor_code,
+            COALESCE(p."TNMRT9", v."TNMVM1", r."NARRT3") AS payee_name,
+            r."DEPRT3" AS dept_code,
+            r."PINRT3" AS payin_type,
+            r."BAKRT3" AS bank_code,
+            COALESCE(bk."TNMCDE", r."BAKRT3") AS bank_name,
+            r."RGDRT3" AS cheque_no,
+            r."AMTRT3" AS total_amount,
+            COALESCE(r."VAMRT3", 0) AS total_tax,
+            (r."AMTRT3" - COALESCE(r."VAMRT3", 0)) AS net_amount,
+            r."TCFRT3" AS transfer_flag,
+            r."NARRT3" AS remark
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKRT9" p ON p."DNORT9" = r."DNORT3"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(r."VNORT3")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
+        WHERE {where_sql}
+        ORDER BY {order_clause}
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    total_gross = 0.0
+    total_tax = 0.0
+    total_net = 0.0
+
+    search_lower = search.lower().strip() if search else None
+
+    for r in rows:
+        v_no = int(r["voucher_no"])
+        payee = (r["payee_name"] or "").strip()
+        vendor_c = (r["vendor_code"] or "").strip()
+        bank_n = (r["bank_name"] or "").strip()
+        chq = str(r["cheque_no"] or "").strip()
+        if chq == "0":
+            chq = ""
+
+        # Search filter
+        if search_lower:
+            text_pool = f"{v_no} {payee} {vendor_c} {bank_n} {chq}".lower()
+            if search_lower not in text_pool:
+                continue
+
+        g_amt = float(r["total_amount"] or 0)
+        t_amt = float(r["total_tax"] or 0)
+        n_amt = float(r["net_amount"] or 0)
+
+        total_gross += g_amt
+        total_tax += t_amt
+        total_net += n_amt
+
+        items.append({
+            "status": r["status"],
+            "voucher_no": v_no,
+            "voucher_date": int(r["voucher_date"] or 0),
+            "voucher_date_formatted": _format_as400_dmy(r["voucher_date"]),
+            "vendor_code": vendor_c,
+            "payee_name": payee,
+            "dept_code": (r["dept_code"] or "").strip(),
+            "payin_type": (r["payin_type"] or "").strip(),
+            "bank_code": (r["bank_code"] or "").strip(),
+            "bank_name": bank_n,
+            "cheque_no": chq,
+            "total_amount": g_amt,
+            "total_tax": t_amt,
+            "net_amount": n_amt,
+            "transfer_flag": r["transfer_flag"],
+            "remark": (r["remark"] or "").strip(),
+        })
+
+    total_records = len(items)
+    start_idx = (page - 1) * page_size
+    paged_items = items[start_idx : start_idx + page_size]
+
+    return {
+        "items": paged_items,
+        "total": total_records,
+        "page": page,
+        "page_size": page_size,
+        "summary": {
+            "total_count": total_records,
+            "total_gross": total_gross,
+            "total_tax": total_tax,
+            "total_net": total_net,
+        }
+    }
+
+
+# ==============================================================================
+# 11. APR200C: รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน (Daily Reference / Invoice Audit)
+# ==============================================================================
+
+@router.get("/apr200c/report")
+@router.get("/apr200c")
+def get_apr200c_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    dept_code: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(500, ge=1, le=1000),
+    db: Session = Depends(get_db)
+):
+    """Daily Reference Document / Invoices Audit Report (APR200C / BIKRT3 171)"""
+    where_clauses = ["r.\"DCDRT3\" = '171'"]
+    params: dict = {}
+
+    if branch_code and branch_code != "ALL":
+        where_clauses.append("TRIM(r.\"BRNRT3\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+
+    if dept_code and dept_code != "ALL":
+        where_clauses.append("TRIM(r.\"DEPRT3\") = :dept_code")
+        params["dept_code"] = dept_code.strip()
+
+    start_num = _parse_dmy_to_yymmdd(start_date) if start_date else None
+    end_num = _parse_dmy_to_yymmdd(end_date) if end_date else None
+
+    if start_num:
+        where_clauses.append("r.\"IDTRT3\" >= :start_date")
+        params["start_date"] = start_num
+    if end_num:
+        where_clauses.append("r.\"IDTRT3\" <= :end_date")
+        params["end_date"] = end_num
+
+    where_sql = " AND ".join(where_clauses)
+
+    sql = text(f"""
+        SELECT 
+            r."DNORT3" AS voucher_no,
+            r."IDTRT3" AS voucher_date,
+            r."RDNRT3" AS ref_doc_no,
+            r."RDTRT3" AS ref_doc_date,
+            r."VNORT3" AS vendor_code,
+            COALESCE(v."TNMVM1", r."NARRT3") AS vendor_name,
+            r."DEPRT3" AS dept_code,
+            r."DDTRT3" AS due_date,
+            r."AMTRT3" AS gross_amount,
+            COALESCE(r."VAMRT3", 0) AS tax_amount,
+            (r."AMTRT3" - COALESCE(r."VAMRT3", 0)) AS net_amount,
+            r."NARRT3" AS remark
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(r."VNORT3")
+        WHERE {where_sql}
+        ORDER BY r."DNORT3" DESC, r."RDNRT3" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    total_gross = 0.0
+    total_tax = 0.0
+    total_net = 0.0
+
+    search_lower = search.lower().strip() if search else None
+
+    for r in rows:
+        v_no = int(r["voucher_no"])
+        ref_no = (r["ref_doc_no"] or "").strip()
+        v_name = (r["vendor_name"] or "").strip()
+        v_code = (r["vendor_code"] or "").strip()
+
+        if search_lower:
+            text_pool = f"{v_no} {ref_no} {v_name} {v_code}".lower()
+            if search_lower not in text_pool:
+                continue
+
+        g_amt = float(r["gross_amount"] or 0)
+        t_amt = float(r["tax_amount"] or 0)
+        n_amt = float(r["net_amount"] or 0)
+
+        total_gross += g_amt
+        total_tax += t_amt
+        total_net += n_amt
+
+        items.append({
+            "voucher_no": v_no,
+            "voucher_date": int(r["voucher_date"] or 0),
+            "voucher_date_formatted": _format_as400_dmy(r["voucher_date"]),
+            "ref_doc_no": ref_no,
+            "ref_doc_date_formatted": _format_as400_dmy(r["ref_doc_date"]),
+            "vendor_code": v_code,
+            "vendor_name": v_name,
+            "dept_code": (r["dept_code"] or "").strip(),
+            "due_date_formatted": _format_as400_dmy(r["due_date"]),
+            "gross_amount": g_amt,
+            "tax_amount": t_amt,
+            "net_amount": n_amt,
+            "remark": (r["remark"] or "").strip(),
+        })
+
+    total_records = len(items)
+    start_idx = (page - 1) * page_size
+    paged_items = items[start_idx : start_idx + page_size]
+
+    return {
+        "items": paged_items,
+        "total": total_records,
+        "page": page,
+        "page_size": page_size,
+        "summary": {
+            "total_count": total_records,
+            "total_gross": total_gross,
+            "total_tax": total_tax,
+            "total_net": total_net,
+        }
+    }
+
+
+# ==============================================================================
+# 12. APR210C: รายงาน ตรวจสอบการจ่ายเงินประจำวัน (Daily Payment Transactions Audit)
+# ==============================================================================
+
+@router.get("/apr210c/report")
+@router.get("/apr210c")
+def get_apr210c_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(500, ge=1, le=1000),
+    db: Session = Depends(get_db)
+):
+    """Daily Payment Transactions Audit Report (APR210C / BIKRT1)"""
+    where_clauses = ["1=1"]
+    params: dict = {}
+
+    if branch_code and branch_code != "ALL":
+        where_clauses.append("TRIM(r.\"BRNRT1\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+
+    start_num = _parse_dmy_to_yymmdd(start_date) if start_date else None
+    end_num = _parse_dmy_to_yymmdd(end_date) if end_date else None
+
+    if start_num:
+        where_clauses.append("r.\"IDTRT1\" >= :start_date")
+        params["start_date"] = start_num
+    if end_num:
+        where_clauses.append("r.\"IDTRT1\" <= :end_date")
+        params["end_date"] = end_num
+
+    where_sql = " AND ".join(where_clauses)
+
+    sql = text(f"""
+        SELECT 
+            r."DNORT1" AS payment_no,
+            r."IDTRT1" AS payment_date,
+            r."VNORT1" AS vendor_code,
+            COALESCE(v."TNMVM1", r."NARRT1") AS payee_name,
+            r."DCDRT1" AS doc_code,
+            r."DEPRT1" AS dept_code,
+            r."BAKRT1" AS bank_code,
+            COALESCE(bk."TNMCDE", r."BAKRT1") AS bank_name,
+            r."RDNRT1" AS ref_doc_no,
+            r."AMTRT1" AS amount,
+            r."NARRT1" AS remark
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(r."VNORT1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        WHERE {where_sql}
+        ORDER BY r."DNORT1" DESC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    total_amount = 0.0
+
+    search_lower = search.lower().strip() if search else None
+
+    for r in rows:
+        p_no = int(r["payment_no"])
+        payee = (r["payee_name"] or "").strip()
+        v_code = (r["vendor_code"] or "").strip()
+        bank_n = (r["bank_name"] or "").strip()
+        ref_no = (r["ref_doc_no"] or "").strip()
+
+        if search_lower:
+            text_pool = f"{p_no} {payee} {v_code} {bank_n} {ref_no}".lower()
+            if search_lower not in text_pool:
+                continue
+
+        amt = float(r["amount"] or 0)
+        total_amount += amt
+
+        items.append({
+            "payment_no": p_no,
+            "payment_date": int(r["payment_date"] or 0),
+            "payment_date_formatted": _format_as400_dmy(r["payment_date"]),
+            "vendor_code": v_code,
+            "payee_name": payee,
+            "doc_code": (r["doc_code"] or "").strip(),
+            "dept_code": (r["dept_code"] or "").strip(),
+            "bank_code": (r["bank_code"] or "").strip(),
+            "bank_name": bank_n,
+            "ref_doc_no": ref_no,
+            "amount": amt,
+            "remark": (r["remark"] or "").strip(),
+        })
+
+    total_records = len(items)
+    start_idx = (page - 1) * page_size
+    paged_items = items[start_idx : start_idx + page_size]
+
+    return {
+        "items": paged_items,
+        "total": total_records,
+        "page": page,
+        "page_size": page_size,
+        "summary": {
+            "total_count": total_records,
+            "total_amount": total_amount,
+        }
+    }
+
