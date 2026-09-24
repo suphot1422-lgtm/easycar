@@ -14,20 +14,33 @@ router = APIRouter()
 
 
 def format_as400_date(num_date: Optional[int]) -> str:
-    """Format YYMMDD or YYYYMMDD to DD/MM/YYYY string"""
+    """Format YYMMDD or YYYYMMDD to DD/MM/YY string (AS/400 2-digit year standard)"""
     if not num_date or num_date == 0:
         return ""
     s = str(int(num_date)).zfill(6)
     if len(s) == 6:
         yy, mm, dd = s[0:2], s[2:4], s[4:6]
-        # Convert 2-digit year (if >= 70 it's 19xx, else 20xx or BE)
-        y_int = int(yy)
-        full_year = 1900 + y_int if y_int >= 70 else 2000 + y_int
-        return f"{dd}/{mm}/{full_year}"
+        return f"{dd}/{mm}/{yy}"
     elif len(s) == 8:
         yyyy, mm, dd = s[0:4], s[4:6], s[6:8]
-        return f"{dd}/{mm}/{yyyy}"
+        return f"{dd}/{mm}/{yyyy[-2:]}"
     return str(num_date)
+
+
+def parse_date_to_as400(date_str: Optional[str]) -> Optional[int]:
+    """Parse DD/MM/YY, DD/MM/YYYY, or YYMMDD into integer YYMMDD"""
+    if not date_str:
+        return None
+    s = date_str.strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        d, m, y = parts[0].zfill(2), parts[1].zfill(2), parts[2]
+        if len(y) == 4:
+            y = y[-2:]
+        return int(f"{y.zfill(2)}{m}{d}")
+    if s.isdigit() and len(s) == 6:
+        return int(s)
+    return None
 
 
 # ─── 1. F1: Search Vendors / List Vendors (BIKVM1) ─────────────────────────────
@@ -588,6 +601,475 @@ def get_cheques_by_due_date(
     return {
         "total": total,
         "total_amount": round(total_amount, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── Lookups for Accounts Payable Reports ─────────────────────────────────────
+@router.get("/lookups/companies")
+def get_ap_companies(db: Session = Depends(get_db)):
+    sql = text("""
+        SELECT DISTINCT TRIM("CMPYM1") as code,
+               COALESCE((SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'CP' AND TRIM("CNOCDE") = TRIM(y."CMPYM1") LIMIT 1),
+                        'บริษัท ' || TRIM("CMPYM1")) as name
+        FROM iszdta."BIKYM1" y
+        WHERE "CMPYM1" IS NOT NULL AND TRIM("CMPYM1") != ''
+        ORDER BY code ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/lookups/branches")
+def get_ap_branches(db: Session = Depends(get_db)):
+    sql = text("""
+        SELECT DISTINCT TRIM("BRNYM1") as code,
+               COALESCE((SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE "CIDCDE" = 'BR' AND TRIM("CNOCDE") = TRIM(y."BRNYM1") LIMIT 1),
+                        'สาขา ' || TRIM("BRNYM1")) as name
+        FROM iszdta."BIKYM1" y
+        WHERE "BRNYM1" IS NOT NULL AND TRIM("BRNYM1") != ''
+        ORDER BY code ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/lookups/vendor-types")
+def get_ap_vendor_types(db: Session = Depends(get_db)):
+    sql = text("""
+        SELECT DISTINCT TRIM("CNOCDE") as code, TRIM("TNMCDE") as name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'VT' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY code ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
+# ─── 10. APR310C: รายงานเจ้าหนี้คงค้าง (Listing A/P Outstanding Vendor) ───────────────
+@router.get("/reports/apr310c")
+def get_apr310c_report(
+    company_code: Optional[str] = Query(None, description="Company Code"),
+    branch_code: Optional[str] = Query(None, description="Branch Code"),
+    date_from: Optional[str] = Query(None, description="From date DD/MM/YY or YYMMDD"),
+    date_to: Optional[str] = Query(None, description="To date DD/MM/YY or YYMMDD"),
+    vendor_from: Optional[str] = Query(None, description="Vendor code from"),
+    vendor_to: Optional[str] = Query(None, description="Vendor code to"),
+    vendor_type: Optional[str] = Query(None, description="Vendor type code"),
+    balance_only: bool = Query(True, description="Only non-zero balance (AS/400 BAL# = 1)"),
+    sort_by: str = Query("1", description="1: due_date, 2: doc_date, 3: vendor_code, 4: doc_no"),
+    search: Optional[str] = Query(None, description="Search keyword"),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(y."CMPYM1") = :company')
+        params["company"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(y."BRNYM1") = :branch')
+        params["branch"] = branch_code.strip()
+
+    if balance_only:
+        conditions.append('COALESCE(y."BALYM1", 0) != 0')
+
+    d_from = parse_date_to_as400(date_from)
+    if d_from:
+        conditions.append('y."IDTYM1" >= :date_from')
+        params["date_from"] = d_from
+
+    d_to = parse_date_to_as400(date_to)
+    if d_to:
+        conditions.append('y."IDTYM1" <= :date_to')
+        params["date_to"] = d_to
+
+    if vendor_from:
+        conditions.append('TRIM(y."VNOYM1") >= :v_from')
+        params["v_from"] = vendor_from.strip()
+
+    if vendor_to:
+        conditions.append('TRIM(y."VNOYM1") <= :v_to')
+        params["v_to"] = vendor_to.strip()
+
+    if vendor_type and vendor_type != "ALL":
+        conditions.append('TRIM(y."VTPYM1") = :vtp')
+        params["vtp"] = vendor_type.strip()
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append(
+            '(TRIM(y."VNOYM1") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s OR TRIM(c."TNMCM1") ILIKE :s OR TRIM(y."DNOYM1") ILIKE :s)'
+        )
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    # Sort options according to AS/400 APR310S
+    # 1: Due Date, 2: Doc Date, 3: Vendor Code, 4: Doc No
+    if sort_by == "1":
+        order_clause = 'y."DDTYM1" ASC, y."VNOYM1" ASC, y."DNOYM1" ASC'
+    elif sort_by == "2":
+        order_clause = 'y."IDTYM1" ASC, y."DNOYM1" ASC'
+    elif sort_by == "3":
+        order_clause = 'y."VNOYM1" ASC, y."DDTYM1" ASC'
+    elif sort_by == "4":
+        order_clause = 'y."DNOYM1" ASC'
+    else:
+        order_clause = 'y."DDTYM1" ASC, y."VNOYM1" ASC'
+
+    # Summary Totals
+    sql_tot = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(y."AMTYM1"), 0) AS total_amount,
+            COALESCE(SUM(y."BALYM1"), 0) AS total_balance
+        FROM iszdta."BIKYM1" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(y."VNOYM1")
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(c."CNOCM1") = TRIM(y."VNOYM1")
+        WHERE {where_clause}
+    """)
+    tot_row = db.execute(sql_tot, params).mappings().fetchone()
+    total_count = tot_row["total_count"] if tot_row else 0
+    grand_amount = float(tot_row["total_amount"] if tot_row else 0)
+    grand_balance = float(tot_row["total_balance"] if tot_row else 0)
+    grand_paid = round(grand_amount - grand_balance, 2)
+
+    # Main List
+    sql = text(f"""
+        SELECT 
+            COALESCE(y."STSYM1", 'A') AS status,
+            y."CMPYM1" AS company_code,
+            y."BRNYM1" AS branch_code,
+            TRIM(y."VNOYM1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(c."TNMCM1"), TRIM(y."VNOYM1")) AS vendor_name,
+            TRIM(y."DCDYM1") AS doc_code,
+            TRIM(y."DNOYM1") AS doc_no,
+            y."IDTYM1" AS doc_date,
+            y."DDTYM1" AS due_date,
+            COALESCE(y."AMTYM1", 0) AS doc_amount,
+            COALESCE(y."BALYM1", 0) AS balance_amount,
+            (COALESCE(y."AMTYM1", 0) - COALESCE(y."BALYM1", 0)) AS paid_amount,
+            TRIM(y."VTPYM1") AS vendor_type,
+            TRIM(y."DEPYM1") AS dept_code
+        FROM iszdta."BIKYM1" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(y."VNOYM1")
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(c."CNOCM1") = TRIM(y."VNOYM1")
+        WHERE {where_clause}
+        ORDER BY {order_clause}
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["due_date_formatted"] = format_as400_date(item["due_date"])
+        item["doc_amount"] = float(item["doc_amount"])
+        item["balance_amount"] = float(item["balance_amount"])
+        item["paid_amount"] = float(item["paid_amount"])
+        items.append(item)
+
+    return {
+        "total": total_count,
+        "total_amount": round(grand_amount, 2),
+        "total_paid": grand_paid,
+        "total_balance": round(grand_balance, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── 11. APR320C: รายงานเช็คลงวันที่ล่วงหน้าคงค้าง (Outstanding Post-dated Cheques) ──
+@router.get("/reports/apr320c")
+def get_apr320c_report(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    bank_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    conditions = ['"NTEYM1" IS NOT NULL AND TRIM("NTEYM1") != \'\'']
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(y."CMPYM1") = :company')
+        params["company"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(y."BRNYM1") = :branch')
+        params["branch"] = branch_code.strip()
+
+    if bank_code and bank_code != "ALL":
+        conditions.append('TRIM(y."BNKYM1") = :bank')
+        params["bank"] = bank_code.strip()
+
+    d_from = parse_date_to_as400(date_from)
+    if d_from:
+        conditions.append('y."CQDYM1" >= :date_from')
+        params["date_from"] = d_from
+
+    d_to = parse_date_to_as400(date_to)
+    if d_to:
+        conditions.append('y."CQDYM1" <= :date_to')
+        params["date_to"] = d_to
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append(
+            '(TRIM(y."NTEYM1") ILIKE :s OR TRIM(y."VNOYM1") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s OR TRIM(y."DNOYM1") ILIKE :s)'
+        )
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_tot = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(y."AMTYM1"), 0) AS total_amount
+        FROM iszdta."BIKYM1" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(y."VNOYM1")
+        WHERE {where_clause}
+    """)
+    tot_row = db.execute(sql_tot, params).mappings().fetchone()
+    total_count = tot_row["total_count"] if tot_row else 0
+    grand_amount = float(tot_row["total_amount"] if tot_row else 0)
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(y."STSYM1", 'A') AS status,
+            y."CMPYM1" AS company_code,
+            y."BRNYM1" AS branch_code,
+            TRIM(y."BNKYM1") AS bank_code,
+            TRIM(y."NTEYM1") AS cheque_no,
+            y."CQDYM1" AS cheque_date,
+            TRIM(y."VNOYM1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(y."VNOYM1")) AS vendor_name,
+            TRIM(y."DCDYM1") AS doc_code,
+            TRIM(y."DNOYM1") AS doc_no,
+            y."IDTYM1" AS doc_date,
+            y."DDTYM1" AS due_date,
+            COALESCE(y."AMTYM1", 0) AS cheque_amount,
+            COALESCE(y."BALYM1", 0) AS balance_amount
+        FROM iszdta."BIKYM1" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(y."VNOYM1")
+        WHERE {where_clause}
+        ORDER BY y."CQDYM1" ASC, y."NTEYM1" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["cheque_date_formatted"] = format_as400_date(item["cheque_date"])
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["due_date_formatted"] = format_as400_date(item["due_date"])
+        item["cheque_amount"] = float(item["cheque_amount"])
+        item["balance_amount"] = float(item["balance_amount"])
+        items.append(item)
+
+    return {
+        "total": total_count,
+        "total_amount": round(grand_amount, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── 12. APR330C: รายงานวิเคราะห์อายุเจ้าหนี้ (A/P Aging Analysis) ─────────────────
+@router.get("/reports/apr330c")
+def get_apr330c_report(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    vendor_from: Optional[str] = Query(None),
+    vendor_to: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    conditions = ['COALESCE(y."BALYM1", 0) != 0']
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(y."CMPYM1") = :company')
+        params["company"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(y."BRNYM1") = :branch')
+        params["branch"] = branch_code.strip()
+
+    if vendor_from:
+        conditions.append('TRIM(y."VNOYM1") >= :v_from')
+        params["v_from"] = vendor_from.strip()
+
+    if vendor_to:
+        conditions.append('TRIM(y."VNOYM1") <= :v_to')
+        params["v_to"] = vendor_to.strip()
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(y."VNOYM1") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(y."VNOYM1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(c."TNMCM1"), TRIM(y."VNOYM1")) AS vendor_name,
+            COUNT(*) AS doc_count,
+            COALESCE(SUM(y."BALYM1"), 0) AS total_balance,
+            COALESCE(SUM(CASE WHEN y."DDTYM1" >= 260101 THEN y."BALYM1" ELSE 0 END), 0) AS current_amount,
+            COALESCE(SUM(CASE WHEN y."DDTYM1" BETWEEN 251201 AND 251231 THEN y."BALYM1" ELSE 0 END), 0) AS days_1_30,
+            COALESCE(SUM(CASE WHEN y."DDTYM1" BETWEEN 251101 AND 251130 THEN y."BALYM1" ELSE 0 END), 0) AS days_31_60,
+            COALESCE(SUM(CASE WHEN y."DDTYM1" BETWEEN 251001 AND 251031 THEN y."BALYM1" ELSE 0 END), 0) AS days_61_90,
+            COALESCE(SUM(CASE WHEN y."DDTYM1" < 251001 THEN y."BALYM1" ELSE 0 END), 0) AS over_90
+        FROM iszdta."BIKYM1" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(y."VNOYM1")
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(c."CNOCM1") = TRIM(y."VNOYM1")
+        WHERE {where_clause}
+        GROUP BY y."VNOYM1", v."TNMVM1", c."TNMCM1"
+        ORDER BY total_balance DESC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    grand_total = 0.0
+    tot_cur = 0.0
+    tot_30 = 0.0
+    tot_60 = 0.0
+    tot_90 = 0.0
+    tot_over = 0.0
+
+    for r in rows:
+        item = dict(r)
+        item["total_balance"] = float(item["total_balance"])
+        item["current_amount"] = float(item["current_amount"])
+        item["days_1_30"] = float(item["days_1_30"])
+        item["days_31_60"] = float(item["days_31_60"])
+        item["days_61_90"] = float(item["days_61_90"])
+        item["over_90"] = float(item["over_90"])
+
+        grand_total += item["total_balance"]
+        tot_cur += item["current_amount"]
+        tot_30 += item["days_1_30"]
+        tot_60 += item["days_31_60"]
+        tot_90 += item["days_61_90"]
+        tot_over += item["over_90"]
+        items.append(item)
+
+    return {
+        "total": len(items),
+        "grand_total": round(grand_total, 2),
+        "total_current": round(tot_cur, 2),
+        "total_days_1_30": round(tot_30, 2),
+        "total_days_31_60": round(tot_60, 2),
+        "total_days_61_90": round(tot_90, 2),
+        "total_over_90": round(tot_over, 2),
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── 13. APR370C / APR380C: ใบอนุมัติการจ่ายเงิน (Approval Vouchers) ──────────────
+@router.get("/reports/apr370c")
+@router.get("/reports/apr380c")
+def get_apr370c_report(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(r."CMPRT1") = :company')
+        params["company"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(r."BRNRT1") = :branch')
+        params["branch"] = branch_code.strip()
+
+    d_from = parse_date_to_as400(date_from)
+    if d_from:
+        conditions.append('r."RDTRT1" >= :date_from')
+        params["date_from"] = d_from
+
+    d_to = parse_date_to_as400(date_to)
+    if d_to:
+        conditions.append('r."RDTRT1" <= :date_to')
+        params["date_to"] = d_to
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append(
+            '(TRIM(r."RDNRT1") ILIKE :s OR TRIM(r."VNORT1") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s)'
+        )
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_tot = text(f"""
+        SELECT COUNT(*) AS total_count, COALESCE(SUM(r."AMTRT1"), 0) AS total_amount
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(r."VNORT1")
+        WHERE {where_clause}
+    """)
+    tot_row = db.execute(sql_tot, params).mappings().fetchone()
+    total_count = tot_row["total_count"] if tot_row else 0
+    grand_amount = float(tot_row["total_amount"] if tot_row else 0)
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT1", 'A') AS status,
+            r."CMPRT1" AS company_code,
+            r."BRNRT1" AS branch_code,
+            TRIM(r."RDCRT1") AS doc_code,
+            TRIM(r."RDNRT1") AS voucher_no,
+            r."RDTRT1" AS voucher_date,
+            TRIM(r."VNORT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
+            TRIM(r."DEPRT1") AS dept_code,
+            COALESCE(r."AMTRT1", 0) AS voucher_amount
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = TRIM(r."VNORT1")
+        WHERE {where_clause}
+        ORDER BY r."RDTRT1" DESC, r."RDNRT1" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        item = dict(r)
+        item["voucher_date_formatted"] = format_as400_date(item["voucher_date"])
+        item["voucher_amount"] = float(item["voucher_amount"])
+        items.append(item)
+
+    return {
+        "total": total_count,
+        "total_amount": round(grand_amount, 2),
         "items": items,
         "limit": limit,
         "offset": offset,

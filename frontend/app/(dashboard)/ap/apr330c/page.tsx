@@ -1,0 +1,357 @@
+"use client"
+
+import React, { useState, useEffect, useCallback, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import {
+  Search, RefreshCw, ArrowLeft,
+  ChevronLeft, ChevronRight,
+  FileText, Printer, FileSpreadsheet
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+} from "@/components/ui/table"
+import { formatCurrency, cn } from "@/lib/utils"
+import { exportReportToExcel, exportReportToPDF } from "@/lib/report-exporter"
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+const PAGE_SIZE = 10
+
+interface AgingItem {
+  vendor_code: string
+  vendor_name: string
+  doc_count: number
+  total_balance: number
+  current_amount: number
+  days_1_30: number
+  days_31_60: number
+  days_61_90: number
+  over_90: number
+}
+
+interface LookupOption {
+  code: string
+  name: string
+}
+
+export default function APR330CPage() {
+  const router = useRouter()
+
+  const [items, setItems] = useState<AgingItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [grandTotal, setGrandTotal] = useState(0)
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(0)
+  const [page, setPage] = useState(1)
+
+  const [filterCompany, setFilterCompany] = useState("ALL")
+  const [filterBranch, setFilterBranch] = useState("ALL")
+  const [filterSearch, setFilterSearch] = useState("")
+
+  const [companies, setCompanies] = useState<LookupOption[]>([])
+  const [branches, setBranches] = useState<LookupOption[]>([])
+
+  useEffect(() => {
+    const fetchLookups = async () => {
+      try {
+        const [cRes, bRes] = await Promise.all([
+          fetch(`${API_BASE}/api/v1/ap/lookups/companies`),
+          fetch(`${API_BASE}/api/v1/ap/lookups/branches`),
+        ])
+        if (cRes.ok) setCompanies(await cRes.json())
+        if (bRes.ok) setBranches(await bRes.json())
+      } catch (err) {
+        console.error("Failed to load lookups", err)
+      }
+    }
+    fetchLookups()
+  }, [])
+
+  const fetchReport = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams()
+      if (filterCompany && filterCompany !== "ALL") params.append("company_code", filterCompany)
+      if (filterBranch && filterBranch !== "ALL") params.append("branch_code", filterBranch)
+      if (filterSearch) params.append("search", filterSearch)
+      params.append("limit", "1000")
+
+      const res = await fetch(`${API_BASE}/api/v1/ap/reports/apr330c?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        setItems(data.items || [])
+        setGrandTotal(data.grand_total || 0)
+        setSelectedRowIndex(0)
+      }
+    } catch (err) {
+      console.error("Failed to fetch APR330C data", err)
+    } finally {
+      setLoading(false)
+    }
+  }, [filterCompany, filterBranch, filterSearch])
+
+  useEffect(() => {
+    fetchReport()
+  }, [fetchReport])
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const paginatedItems = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return items.slice(start, start + PAGE_SIZE)
+  }, [items, page])
+
+  const handleExportExcel = () => {
+    exportReportToExcel({
+      reportCode: "APR330C",
+      reportTitle: "รายงานวิเคราะห์อายุเจ้าหนี้ (A/P Aging Analysis)",
+      params: {
+        "บริษัท": filterCompany === "ALL" ? "ทุกบริษัท" : filterCompany,
+        "สาขา": filterBranch === "ALL" ? "ทุกสาขา" : filterBranch,
+      },
+      headers: ["ลำดับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "จำนวนใบ", "ยังไม่ถึงกำหนด", "1-30 วัน", "31-60 วัน", "61-90 วัน", "เกิน 90 วัน", "ยอดหนี้รวม"],
+      rows: items.map((it, idx) => [
+        idx + 1,
+        it.vendor_code,
+        it.vendor_name,
+        it.doc_count,
+        it.current_amount,
+        it.days_1_30,
+        it.days_31_60,
+        it.days_61_90,
+        it.over_90,
+        it.total_balance
+      ]),
+      summary: {
+        "จำนวนเจ้าหนี้": `${items.length} ราย`,
+        "ยอดหนี้คงค้างรวมทั้งหมด": grandTotal
+      }
+    })
+  }
+
+  const handleExportPDF = () => {
+    exportReportToPDF({
+      reportCode: "APR330C",
+      reportTitle: "รายงานวิเคราะห์อายุเจ้าหนี้ (A/P Aging Analysis)",
+      params: {
+        "บริษัท": filterCompany === "ALL" ? "ทุกบริษัท" : filterCompany,
+      },
+      headers: ["ลำดับ", "รหัส", "ชื่อเจ้าหนี้", "ยังไม่ถึงกำหนด", "1-30 วัน", "31-60 วัน", "เกิน 60 วัน", "ยอดรวม"],
+      rows: items.map((it, idx) => [
+        idx + 1,
+        it.vendor_code,
+        it.vendor_name,
+        it.current_amount,
+        it.days_1_30,
+        it.days_31_60,
+        it.days_61_90 + it.over_90,
+        it.total_balance
+      ]),
+      summary: {
+        "จำนวนเจ้าหนี้": `${items.length} ราย`,
+        "ยอดหนี้คงค้างรวมทั้งหมด": grandTotal
+      }
+    })
+  }
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") { e.preventDefault(); router.push("/ap"); }
+      if (e.key === "F12" || e.key === "F5") { e.preventDefault(); fetchReport(); }
+      if (e.key === "F1") { e.preventDefault(); handleExportPDF(); }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchReport, handleExportPDF])
+
+  return (
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
+
+        {/* Header Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/ap")}
+              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>กลับเมนูหลัก</span>
+            </Button>
+            <div className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-indigo-600" />
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                รายงานวิเคราะห์อายุเจ้าหนี้
+              </h1>
+              <span className="text-xs text-slate-500 font-mono">[APR330C]</span>
+              <Badge variant="outline" className="text-[10px] font-mono border-indigo-200 text-indigo-700 bg-indigo-50">
+                PRTF
+              </Badge>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              type="button"
+              onClick={fetchReport}
+              variant="outline"
+              disabled={loading}
+              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              <span>รีเฟรช (F12)</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Inline Filter Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end text-xs">
+            <div className="flex flex-col gap-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">บริษัท:</label>
+              <select
+                value={filterCompany}
+                onChange={(e) => { setFilterCompany(e.target.value); setPage(1); }}
+                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
+              >
+                <option value="ALL">-- ทุกบริษัท --</option>
+                {companies.map(c => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">สาขา:</label>
+              <select
+                value={filterBranch}
+                onChange={(e) => { setFilterBranch(e.target.value); setPage(1); }}
+                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
+              >
+                <option value="ALL">-- ทุกสาขา --</option>
+                {branches.map(b => <option key={b.code} value={b.code}>{b.code} {b.name}</option>)}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">ค้นหาเจ้าหนี้:</label>
+              <div className="relative">
+                <Input
+                  value={filterSearch}
+                  onChange={(e) => { setFilterSearch(e.target.value); setPage(1); }}
+                  placeholder="รหัส / ชื่อเจ้าหนี้..."
+                  className="h-8 text-xs pl-7 bg-white dark:bg-slate-800 border-slate-300"
+                />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2.5" />
+              </div>
+            </div>
+
+            <div>
+              <Button type="button" size="sm" onClick={fetchReport} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 font-medium">
+                ค้นหา (F5)
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="w-12 text-center">ลำดับ</TableHead>
+                  <TableHead className="w-24 text-center">รหัสเจ้าหนี้</TableHead>
+                  <TableHead className="min-w-[200px]">ชื่อเจ้าหนี้การค้า</TableHead>
+                  <TableHead className="w-20 text-center">จำนวนใบ</TableHead>
+                  <TableHead className="w-28 text-right">ยังไม่ถึงกำหนด</TableHead>
+                  <TableHead className="w-28 text-right">1 - 30 วัน</TableHead>
+                  <TableHead className="w-28 text-right">31 - 60 วัน</TableHead>
+                  <TableHead className="w-28 text-right">61 - 90 วัน</TableHead>
+                  <TableHead className="w-28 text-right">เกิน 90 วัน</TableHead>
+                  <TableHead className="w-32 text-right">ยอดหนี้คงค้างรวม</TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="text-center py-10 text-slate-500">
+                      กำลังคำนวณอายุเจ้าหนี้...
+                    </TableCell>
+                  </TableRow>
+                ) : items.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="text-center py-10 text-slate-500">
+                      ไม่พบข้อมูลเจ้าหนี้คงค้าง
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedItems.map((it, idx) => {
+                    const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
+                    return (
+                      <TableRow key={idx} className="hover:bg-slate-50 divide-x divide-slate-100">
+                        <TableCell className="text-center font-mono text-slate-500">{rowIdx}</TableCell>
+                        <TableCell className="text-center font-mono font-bold text-blue-700">{it.vendor_code}</TableCell>
+                        <TableCell className="truncate max-w-[220px] font-medium">{it.vendor_name}</TableCell>
+                        <TableCell className="text-center font-mono">{it.doc_count}</TableCell>
+                        <TableCell className="text-right font-mono text-emerald-600">{formatCurrency(it.current_amount)}</TableCell>
+                        <TableCell className="text-right font-mono text-slate-700">{formatCurrency(it.days_1_30)}</TableCell>
+                        <TableCell className="text-right font-mono text-amber-600">{formatCurrency(it.days_31_60)}</TableCell>
+                        <TableCell className="text-right font-mono text-orange-600">{formatCurrency(it.days_61_90)}</TableCell>
+                        <TableCell className="text-right font-mono text-rose-600 font-semibold">{formatCurrency(it.over_90)}</TableCell>
+                        <TableCell className="text-right font-mono font-bold text-slate-900">{formatCurrency(it.total_balance)}</TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination */}
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-600">
+              แสดง {items.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด <span className="font-bold">{items.length}</span> ราย
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))} className="h-7 text-xs">
+                <ChevronLeft className="w-3.5 h-3.5" /> ก่อนหน้า
+              </Button>
+              <span className="px-2 font-medium font-mono text-slate-700">หน้า {page} / {totalPages}</span>
+              <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="h-7 text-xs">
+                ถัดไป <ChevronRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Locked Sticky Footer (Rule 10) */}
+        <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-4">
+            <span className="text-slate-600">
+              ยอดหนี้คงค้างรวมทั้งหมด: <span className="font-mono font-bold text-rose-700 text-sm">{formatCurrency(grandTotal)}</span> บาท ({items.length} ราย)
+            </span>
+            <span className="text-slate-400">|</span>
+            <span className="text-slate-500 text-[11px] font-mono hidden md:inline">[F1] พิมพ์ PDF | [F5] แสดงรายงาน | [F12] รีเฟรช</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="button" size="sm" onClick={handleExportPDF} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 px-3 flex items-center gap-1.5">
+              <Printer className="w-3.5 h-3.5" /> <span>พิมพ์ PDF (F1)</span>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={handleExportExcel} className="border-slate-300 text-xs h-8 px-3 flex items-center gap-1.5">
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> <span>ส่งออก Excel</span>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => router.push("/ap")} className="border-slate-300 text-xs h-8 px-4">
+              ออก (F3)
+            </Button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  )
+}
