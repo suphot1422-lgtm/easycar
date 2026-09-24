@@ -24,11 +24,13 @@ interface VoucherItem {
   voucher_no: number
   voucher_date: number
   voucher_date_formatted: string
+  approval_date?: string
   transfer_flag: string
   status: string
   payin_type: string
   dept_code: string
   payee_code: string
+  vendor_code?: string
   payee_name: string
   bank_code: string
   bank_name: string
@@ -191,295 +193,303 @@ export default function APM180CPage() {
   }, [vouchers, selectedVouchers])
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* ── Top Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            กลับไประบบที่ 3
-          </Button>
-          <div className="h-4 w-px bg-slate-200" />
-          <div>
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+
+        {/* Section 1: Title Header Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/disbursement")}
+              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>กลับเมนูหลัก</span>
+            </Button>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                APM180C
-              </span>
-              <h1 className="text-xl font-bold text-slate-900">
+              <FileText className="w-5 h-5 text-rose-600" />
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่
               </h1>
+              <span className="text-xs text-slate-500 font-mono">[APM180C]</span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              เลือกใบอนุมัติการจ่ายเงินที่ตรวจสอบแล้วเพื่อส่งข้อมูลไปยังสำนักงานใหญ่
-            </p>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchVouchers}
-            disabled={loading}
-            className="text-xs gap-1.5"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            รีเฟรช (F5)
-          </Button>
-          {statusFilter === "Y" ? (
-            <Button
-              size="sm"
-              onClick={() => handleBatchAction("cancel")}
-              disabled={processing || selectedVouchers.length === 0}
-              className="text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              ยกเลิกการส่ง ({selectedVouchers.length})
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              onClick={() => handleBatchAction("send")}
-              disabled={processing || selectedVouchers.length === 0}
-              className="text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              <Send className="h-3.5 w-3.5" />
-              ส่งสำนักงานใหญ่ ({selectedVouchers.length}) (F9)
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* ── Metric Summary Cards ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-amber-600">รอส่งสำนักงานใหญ่</span>
-            <Clock className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="text-2xl font-bold text-amber-700 mt-2 font-mono">
-            {stats.pendingCount.toLocaleString()} <span className="text-xs font-normal text-slate-500">ใบ</span>
-          </p>
-          <p className="text-xs text-slate-500 mt-1 font-mono">
-            {formatCurrency(stats.pendingTotal)} บาท
-          </p>
-        </div>
-
-        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-600">ส่งสำนักงานใหญ่แล้ว</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <p className="text-2xl font-bold text-emerald-700 mt-2 font-mono">
-            {stats.sentCount.toLocaleString()} <span className="text-xs font-normal text-slate-500">ใบ</span>
-          </p>
-        </div>
-
-        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 shadow-sm sm:col-span-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-rose-800">รายการที่เลือกทำรายการ</span>
-            <span className="text-xs font-mono font-bold text-rose-700">
-              {stats.selectedCount} รายการ
-            </span>
-          </div>
-          <p className="text-xl font-bold text-rose-900 mt-2 font-mono">
-            ยอดเงินที่เลือก: {formatCurrency(stats.selectedTotal)} บาท
-          </p>
-        </div>
-      </div>
-
-      {/* ── Search & Filter Bar ── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setPage(1)
-            }}
-            className="pl-9 h-9 text-xs"
-            maxLength={50}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 whitespace-nowrap">สถานะส่ง:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value)
-              setSelectedVouchers([])
-              setPage(1)
-            }}
-            className="h-9 px-3 text-xs rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-rose-500"
-          >
-            <option value="N">รอส่งสำนักงานใหญ่ (N)</option>
-            <option value="Y">ส่งสำนักงานใหญ่แล้ว (Y)</option>
-            <option value="ALL">ทั้งหมด</option>
-          </select>
-        </div>
-      </div>
-
-      {/* ── Vouchers Table with Checkboxes ── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50/80 border-b border-slate-200">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12 text-center">
-                  <button
-                    type="button"
-                    onClick={toggleSelectAllCurrentPage}
-                    className="p-1 text-slate-500 hover:text-slate-800"
-                  >
-                    {paginatedVouchers.length > 0 &&
-                    paginatedVouchers.every(v => selectedVouchers.includes(v.voucher_no)) ? (
-                      <CheckSquare className="h-4 w-4 text-rose-600" />
-                    ) : (
-                      <Square className="h-4 w-4 text-slate-400" />
-                    )}
-                  </button>
-                </TableHead>
-                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่ใบอนุมัติ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">ธนาคาร / เช็ค</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดเงินรวม</TableHead>
-                <TableHead className="w-24 text-right text-xs font-semibold text-slate-600">หัก ณ ที่จ่าย</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดจ่ายสุทธิ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">สถานะส่ง</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {loading && vouchers.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-40 text-center text-xs text-slate-400">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-rose-500" />
-                    กำลังโหลดข้อมูลใบอนุมัติ...
-                  </TableCell>
-                </TableRow>
-              ) : paginatedVouchers.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={10} className="h-32 text-center text-xs text-slate-400">
-                    ไม่พบรายการใบอนุมัติตามเงื่อนไข
-                  </TableCell>
-                </TableRow>
-              ) : (
-                paginatedVouchers.map((v, idx) => {
-                  const isChecked = selectedVouchers.includes(v.voucher_no)
-                  const isSent = v.transfer_flag === "Y"
-                  const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
-
-                  return (
-                    <TableRow
-                      key={v.voucher_no}
-                      onClick={() => toggleSelect(v.voucher_no)}
-                      className={cn(
-                        "hover:bg-slate-50/80 cursor-pointer transition-colors",
-                        isChecked && "bg-rose-50/40"
-                      )}
-                    >
-                      <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleSelect(v.voucher_no)}
-                          className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
-                        />
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-500">
-                        {rowIdx}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-slate-800">
-                        {v.voucher_no}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-600">
-                        {v.voucher_date_formatted || "-"}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-800">
-                        <div className="font-medium truncate max-w-xs">{v.payee_name || "-"}</div>
-                        {v.payee_code && (
-                          <span className="text-[10px] font-mono text-slate-400">
-                            รหัส: {v.payee_code}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-600">
-                        <div className="truncate max-w-[140px]">{v.bank_name || v.bank_code || "-"}</div>
-                        {v.cheque_no && (
-                          <div className="text-[10px] font-mono text-slate-500">
-                            เช็ค: {v.cheque_no}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-slate-700">
-                        {formatCurrency(v.total_amount)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-amber-600">
-                        {formatCurrency(v.total_tax)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-bold text-emerald-700">
-                        {formatCurrency(v.net_amount)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {isSent ? (
-                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-normal">
-                            ส่งแล้ว (Y)
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-normal">
-                            รอส่ง (N)
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* ── Pagination Controls ── */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500">
-          <div>
-            แสดง {paginatedVouchers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-            {Math.min(page * PAGE_SIZE, filteredVouchers.length)} จากทั้งหมด{" "}
-            {filteredVouchers.length.toLocaleString()} รายการ
-          </div>
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
               size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              className="h-7 px-2 text-xs"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              ก่อนหน้า
-            </Button>
-            <span className="font-mono text-xs px-2 text-slate-700">
-              หน้า {page} / {totalPages}
-            </span>
-            <Button
+              type="button"
+              onClick={fetchVouchers}
               variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              className="h-7 px-2 text-xs"
+              disabled={loading}
+              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
             >
-              ถัดไป
-              <ChevronRight className="h-3.5 w-3.5" />
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              <span>รีเฟรช (F12)</span>
             </Button>
           </div>
         </div>
+
+        {/* Section 2: Compact Filter Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
+                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
+                  maxLength={50}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สถานะส่ง สนง.ใหญ่:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value)
+                  setSelectedVouchers([])
+                  setPage(1)
+                }}
+                className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
+              >
+                <option value="N">รอส่งสำนักงานใหญ่ ({stats.pendingCount})</option>
+                <option value="Y">ส่งสำนักงานใหญ่แล้ว ({stats.sentCount})</option>
+                <option value="ALL">ทั้งหมด ({vouchers.length})</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Data Table */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="w-12 text-center">
+                    <button
+                      type="button"
+                      onClick={toggleSelectAllCurrentPage}
+                      className="p-1 text-slate-500 hover:text-slate-800"
+                    >
+                      {paginatedVouchers.length > 0 &&
+                      paginatedVouchers.every(v => selectedVouchers.includes(v.voucher_no)) ? (
+                        <CheckSquare className="h-4 w-4 text-rose-600" />
+                      ) : (
+                        <Square className="h-4 w-4 text-slate-400" />
+                      )}
+                    </button>
+                  </TableHead>
+                  <TableHead className="w-12 text-center">ลำดับ</TableHead>
+                  <TableHead className="w-24 text-center">สถานะ</TableHead>
+                  <TableHead className="w-28 text-center">เลขที่ใบอนุมัติ</TableHead>
+                  <TableHead className="w-24 text-center">วันที่</TableHead>
+                  <TableHead className="w-24 text-center">รหัสผู้รับเงิน</TableHead>
+                  <TableHead className="min-w-[220px]">ชื่อผู้รับเงิน</TableHead>
+                  <TableHead className="w-40">ธนาคาร / เช็ค</TableHead>
+                  <TableHead className="w-28 text-right">ยอดเงินรวม</TableHead>
+                  <TableHead className="w-24 text-right">หัก ณ ที่จ่าย</TableHead>
+                  <TableHead className="w-28 text-right">ยอดจ่ายสุทธิ</TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                {loading && vouchers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={11} className="text-center py-10 text-slate-500">
+                      <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-rose-500" />
+                      กำลังโหลดข้อมูลใบอนุมัติ...
+                    </TableCell>
+                  </TableRow>
+                ) : paginatedVouchers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={11} className="text-center py-10 text-slate-500">
+                      ไม่พบรายการใบอนุมัติตามเงื่อนไขที่ระบุ
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedVouchers.map((v, idx) => {
+                    const isChecked = selectedVouchers.includes(v.voucher_no)
+                    const isSent = v.transfer_flag === "Y"
+                    const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
+
+                    return (
+                      <TableRow
+                        key={v.voucher_no}
+                        onClick={() => toggleSelect(v.voucher_no)}
+                        className={`cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
+                          isChecked
+                            ? "bg-rose-50/80 dark:bg-rose-950/40 ring-1 ring-rose-500/50"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                        }`}
+                      >
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelect(v.voucher_no)}
+                            className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-500">
+                          {rowIdx}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {isSent ? (
+                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] px-2 py-0.5">
+                              ส่ง สนญ. แล้ว
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-50 text-amber-700 border-amber-300 text-[10px] px-2 py-0.5">
+                              รอส่ง สนญ.
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-rose-700 dark:text-rose-400">
+                          {v.voucher_no}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">
+                          {v.voucher_date_formatted || v.approval_date || "-"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400">
+                          {v.payee_code || v.vendor_code || "-"}
+                        </TableCell>
+                        <TableCell className="truncate max-w-[240px] font-medium" title={v.payee_name}>
+                          {v.payee_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
+                          <div className="truncate text-xs font-mono">{v.bank_name || v.bank_code || "-"}</div>
+                          {v.cheque_no && (
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              เช็ค: {v.cheque_no}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {formatCurrency(v.total_amount || 0)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-amber-600 dark:text-amber-400">
+                          {formatCurrency(v.total_tax || 0)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {formatCurrency(v.net_amount || 0)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination Controls */}
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-600 dark:text-slate-400">
+              แสดง {paginatedVouchers.length} จากทั้งหมด{" "}
+              <span className="font-bold text-slate-900 dark:text-slate-100">{filteredVouchers.length}</span> รายการ
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className="h-7 text-xs border-slate-300"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>ก่อนหน้า</span>
+              </Button>
+              <span className="px-2 font-medium font-mono text-slate-700 dark:text-slate-300">
+                หน้า {page} / {totalPages}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                className="h-7 text-xs border-slate-300"
+              >
+                <span>ถัดไป</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: Sticky Locked Footer Bar */}
+        <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-4">
+            <span className="text-slate-600 dark:text-slate-400">
+              เลือกแล้ว:{" "}
+              <span className="font-mono font-bold text-rose-700 dark:text-rose-400 text-sm">
+                {stats.selectedCount}
+              </span>{" "}
+              รายการ
+              {stats.selectedCount > 0 && (
+                <span className="ml-1 text-slate-700 font-bold">
+                  (รวม {formatCurrency(stats.selectedTotal)} บาท)
+                </span>
+              )}
+              <span className="text-slate-500 ml-2">
+                | รอส่ง {stats.pendingCount} ใบ | ส่งแล้ว {stats.sentCount} ใบ
+              </span>
+            </span>
+            <span className="text-slate-400">|</span>
+            <span className="text-slate-500 text-[11px] font-mono">
+              [Space/คลิก] เลือก | [F9] {statusFilter === "Y" ? "ยกเลิกส่ง" : "ส่ง สนญ."} | [F12] รีเฟรช
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {statusFilter === "Y" ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleBatchAction("cancel")}
+                disabled={processing || selectedVouchers.length === 0}
+                className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>ยกเลิกการส่ง ({selectedVouchers.length}) (F9)</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleBatchAction("send")}
+                disabled={processing || selectedVouchers.length === 0}
+                className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>ส่งสำนักงานใหญ่ ({selectedVouchers.length}) (F9)</span>
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/disbursement")}
+              className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+            >
+              <span>ออก (F3)</span>
+            </Button>
+          </div>
+        </div>
+
       </div>
     </div>
   )

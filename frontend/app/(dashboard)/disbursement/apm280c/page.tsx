@@ -45,9 +45,10 @@ export default function APM280CPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [page, setPage] = useState(1)
 
-  // ── Modal State ──
+  // ── Modal & Selection State ──
   const [modalOpen, setModalOpen] = useState(false)
   const [modalMode, setModalMode] = useState<"add" | "view">("view")
+  const [selectedTransfer, setSelectedTransfer] = useState<InterTransferItem | null>(null)
   const [formData, setFormData] = useState({
     transfer_no: 1850001,
     transfer_date_formatted: "24/09/26",
@@ -76,6 +77,27 @@ export default function APM280CPage() {
   useEffect(() => {
     fetchTransfers()
   }, [fetchTransfers])
+
+  // ── Keyboard Shortcuts (F1: Add, F3: Exit, F12: Refresh, Enter: View) ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        handleOpenAdd()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/disbursement")
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        fetchTransfers()
+      } else if (e.key === "Enter" && selectedTransfer) {
+        e.preventDefault()
+        handleOpenView(selectedTransfer)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchTransfers, selectedTransfer, transfers.length])
 
   // ── Filtered Transfers ──
   const filteredTransfers = useMemo(() => {
@@ -133,102 +155,87 @@ export default function APM280CPage() {
   }, [transfers])
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* ── Top Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            กลับไประบบที่ 3
-          </Button>
-          <div className="h-4 w-px bg-slate-200" />
-          <div>
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+
+        {/* Section 1: Title Header Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/disbursement")}
+              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>กลับเมนูหลัก</span>
+            </Button>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                APM280C
-              </span>
-              <h1 className="text-xl font-bold text-slate-900">
+              <ArrowRightLeft className="w-5 h-5 text-rose-600" />
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 จัดทำการโอนเงินระหว่างธนาคาร
               </h1>
+              <span className="text-xs text-slate-500 font-mono">[APM280C]</span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              จัดทำเอกสารและบันทึกการโอนเงินระหว่างบัญชีธนาคารของบริษัท (Inter-Account Fund Transfer)
-            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              type="button"
+              onClick={fetchTransfers}
+              variant="outline"
+              disabled={loading}
+              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              <span>รีเฟรช (F12)</span>
+            </Button>
+            <Button
+              size="sm"
+              type="button"
+              onClick={handleOpenAdd}
+              className="text-xs h-8 px-3.5 flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-medium shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>จัดทำรายการโอนใหม่ (F1)</span>
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchTransfers}
-            disabled={loading}
-            className="text-xs gap-1.5"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            รีเฟรช (F5)
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleOpenAdd}
-            className="text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            จัดทำรายการโอนใหม่ (F1)
-          </Button>
-        </div>
-      </div>
+        {/* Section 2: Compact Filter Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="ค้นหาเลขที่รายการโอน / ธนาคารต้นทาง / ธนาคารปลายทาง..."
+                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
+                  maxLength={50}
+                />
+              </div>
+            </div>
 
-      {/* ── Metric Summary ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">รายการโอนทั้งหมด</span>
-            <ArrowRightLeft className="h-4 w-4 text-slate-400" />
+            <div className="text-xs text-slate-500 font-medium">
+              รายการโอนทั้งหมด: <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{filteredTransfers.length}</span> รายการ
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-800 mt-2 font-mono">
-            {transfers.length.toLocaleString()} <span className="text-xs font-normal text-slate-500">รายการ</span>
-          </p>
         </div>
 
-        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">ยอดเงินโอนรวม</span>
-            <span className="text-xs font-mono text-emerald-600 font-bold">THB</span>
-          </div>
-          <p className="text-2xl font-bold text-emerald-700 mt-2 font-mono">
-            {formatCurrency(totalTransfer)} บาท
-          </p>
-        </div>
-      </div>
-
-      {/* ── Search Bar ── */}
-      <div className="flex items-center justify-between gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setPage(1)
-            }}
-            className="pl-9 h-9 text-xs"
-            maxLength={50}
-          />
-        </div>
-      </div>
-
-      {/* ── Table ── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50/80 border-b border-slate-200">
-              <TableRow className="hover:bg-transparent">
+        {/* Section 3: Data Table */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 divide-x divide-slate-200">
+                <TableRow className="hover:bg-transparent">
                 <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
                 <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่รายการโอน</TableHead>
                 <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่</TableHead>
@@ -257,28 +264,33 @@ export default function APM280CPage() {
               ) : (
                 paginatedTransfers.map((t, idx) => {
                   const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
+                  const isSelected = selectedTransfer?.transfer_no === t.transfer_no
                   return (
                     <TableRow
                       key={t.transfer_no}
-                      onClick={() => handleOpenView(t)}
-                      className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      onClick={() => setSelectedTransfer(t)}
+                      onDoubleClick={() => handleOpenView(t)}
+                      className={cn(
+                        "hover:bg-slate-50/80 cursor-pointer transition-colors",
+                        isSelected && "bg-rose-50/60 dark:bg-rose-950/30"
+                      )}
                     >
                       <TableCell className="text-center font-mono text-xs text-slate-500">
                         {rowIdx}
                       </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-slate-800">
+                      <TableCell className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
                         {t.transfer_no}
                       </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-600">
+                      <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-400">
                         {t.transfer_date_formatted || "-"}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-800">
+                      <TableCell className="text-xs text-slate-800 dark:text-slate-200">
                         <div className="font-medium truncate max-w-xs">{t.from_bank_name || t.from_bank_code || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-xs text-slate-800">
+                      <TableCell className="text-xs text-slate-800 dark:text-slate-200">
                         <div className="font-medium truncate max-w-xs">{t.to_bank_name || t.to_bank_code || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-bold text-emerald-700">
+                      <TableCell className="text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(t.amount)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs text-amber-600">
@@ -309,7 +321,7 @@ export default function APM280CPage() {
         </div>
 
         {/* ── Pagination ── */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500">
+        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
           <div>
             แสดง {paginatedTransfers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
             {Math.min(page * PAGE_SIZE, filteredTransfers.length)} จากทั้งหมด{" "}
@@ -326,7 +338,7 @@ export default function APM280CPage() {
               <ChevronLeft className="h-3.5 w-3.5" />
               ก่อนหน้า
             </Button>
-            <span className="font-mono text-xs px-2 text-slate-700">
+            <span className="font-mono text-xs px-2 text-slate-700 dark:text-slate-300">
               หน้า {page} / {totalPages}
             </span>
             <Button
@@ -342,6 +354,59 @@ export default function APM280CPage() {
           </div>
         </div>
       </div>
+
+      {/* Section 4: Sticky Locked Footer Bar */}
+      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-4">
+          <span className="text-slate-600 dark:text-slate-400">
+            ยอดเงินโอนรวม:{" "}
+            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
+              {formatCurrency(totalTransfer)}
+            </span>{" "}
+            บาท ({transfers.length} รายการ)
+          </span>
+          <span className="text-slate-400">|</span>
+          <span className="text-slate-500 text-[11px] font-mono">
+            [F1] จัดทำรายการโอนใหม่ | [Enter] ดูข้อมูล | [F12] รีเฟรช
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleOpenAdd}
+            className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>จัดทำรายการโอนใหม่ (F1)</span>
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!selectedTransfer}
+            onClick={() => selectedTransfer && handleOpenView(selectedTransfer)}
+            className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+          >
+            <Eye className="w-3.5 h-3.5 mr-1" />
+            <span>ดูข้อมูล (Enter)</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+          >
+            <span>ออก (F3)</span>
+          </Button>
+        </div>
+      </div>
+
+    </div>
 
       {/* ── Modal ── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

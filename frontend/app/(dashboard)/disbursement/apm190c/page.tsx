@@ -125,83 +125,87 @@ export default function APM190CPage() {
   }, [filteredVouchers, page])
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* ── Top Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            กลับไประบบที่ 3
-          </Button>
-          <div className="h-4 w-px bg-slate-200" />
-          <div>
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+
+        {/* Section 1: Title Header Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/disbursement")}
+              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>กลับเมนูหลัก</span>
+            </Button>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                APM190C
-              </span>
-              <h1 className="text-xl font-bold text-slate-900">
+              <FileText className="w-5 h-5 text-rose-600" />
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 จัดทำเอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว
               </h1>
+              <span className="text-xs text-slate-500 font-mono">[APM190C]</span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              พิมพ์และออกเอกสารใบสำคัญอนุมัติการจ่ายเงินที่ผ่านการอนุมัติแล้ว (Approval Voucher Documents)
-            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              type="button"
+              onClick={fetchDocuments}
+              variant="outline"
+              disabled={loading}
+              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              <span>รีเฟรช (F12)</span>
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchDocuments}
-            disabled={loading}
-            className="text-xs gap-1.5"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            รีเฟรช (F5)
-          </Button>
-        </div>
-      </div>
+        {/* Section 2: Compact Filter Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
+                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
+                  maxLength={50}
+                />
+              </div>
+            </div>
 
-      {/* ── Search Bar ── */}
-      <div className="flex items-center justify-between gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setPage(1)
-            }}
-            className="pl-9 h-9 text-xs"
-            maxLength={50}
-          />
+            <div className="text-xs text-slate-500 font-medium">
+              เอกสารพร้อมพิมพ์: <span className="font-bold text-rose-700 dark:text-rose-400 font-mono">{filteredVouchers.length}</span> ฉบับ
+            </div>
+          </div>
         </div>
-        <div className="text-xs text-slate-500">
-          เอกสารที่พร้อมพิมพ์: <span className="font-bold text-slate-800">{vouchers.length}</span> ฉบับ
-        </div>
-      </div>
 
       {/* ── Table ── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+            <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 divide-x divide-slate-200">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่ใบอนุมัติ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">ธนาคาร / เช็ค</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดเงินรวม</TableHead>
-                <TableHead className="w-24 text-right text-xs font-semibold text-slate-600">หัก ณ ที่จ่าย</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดจ่ายสุทธิ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">พิมพ์เอกสาร</TableHead>
+                <TableHead className="w-14 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ลำดับ</TableHead>
+                <TableHead className="w-28 text-xs font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบอนุมัติ</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">วันที่</TableHead>
+                <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">ชื่อผู้รับเงิน</TableHead>
+                <TableHead className="w-36 text-xs font-semibold text-slate-700 dark:text-slate-300">ธนาคาร / เช็ค</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">ยอดเงินรวม</TableHead>
+                <TableHead className="w-24 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">หัก ณ ที่จ่าย</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">ยอดจ่ายสุทธิ</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">พิมพ์เอกสาร</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100">
@@ -310,6 +314,48 @@ export default function APM190CPage() {
           </div>
         </div>
       </div>
+
+      {/* Section 4: Sticky Locked Footer Bar */}
+      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-4">
+          <span className="text-slate-600 dark:text-slate-400">
+            เอกสารพร้อมพิมพ์:{" "}
+            <span className="font-mono font-bold text-rose-700 dark:text-rose-400 text-sm">
+              {filteredVouchers.length}
+            </span>{" "}
+            ฉบับ
+          </span>
+          <span className="text-slate-400">|</span>
+          <span className="text-slate-500 text-[11px] font-mono">
+            [Enter] ดูตัวอย่าง/พิมพ์ | [F12] รีเฟรช
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={!selectedVoucherNo}
+            onClick={() => selectedVoucherNo && handleOpenPrint(selectedVoucherNo)}
+            className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>พิมพ์ใบสำคัญ (Enter)</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+          >
+            <span>ออก (F3)</span>
+          </Button>
+        </div>
+      </div>
+
+    </div>
 
       {/* ── Print Preview Modal ── */}
       <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
