@@ -420,17 +420,17 @@ export default function APR310CPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                  <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                  <TableHead className="w-20 text-center">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center">รหัสเจ้าหนี้</TableHead>
-                  <TableHead className="min-w-[200px]">ชื่อเจ้าหนี้การค้า</TableHead>
-                  <TableHead className="w-36 text-center">เลขที่ใบกำกับภาษี</TableHead>
-                  <TableHead className="w-24 text-center">วันที่ใบกำกับ</TableHead>
-                  <TableHead className="w-24 text-center">วันครบกำหนด</TableHead>
-                  <TableHead className="w-32 text-right">ยอดหนี้ตามใบกำกับ</TableHead>
-                  <TableHead className="w-28 text-right">ชำระแล้ว</TableHead>
-                  <TableHead className="w-32 text-right">ยอดหนี้คงค้าง</TableHead>
+                <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="py-1 px-2.5 w-12 text-center">ลำดับ</TableHead>
+                  <TableHead className="py-1 px-2 w-20 text-center">สถานะ</TableHead>
+                  <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
+                  <TableHead className="py-1 px-2.5 min-w-[200px]">ชื่อเจ้าหนี้การค้า</TableHead>
+                  <TableHead className="py-1 px-2.5 w-36 text-center">เลขที่ใบกำกับภาษี</TableHead>
+                  <TableHead className="py-1 px-2 w-24 text-center">วันที่ใบกำกับ</TableHead>
+                  <TableHead className="py-1 px-2 w-24 text-center">วันครบกำหนด</TableHead>
+                  <TableHead className="py-1 px-2.5 w-32 text-right">ยอดหนี้ตามใบกำกับ</TableHead>
+                  <TableHead className="py-1 px-2.5 w-28 text-right">ชำระแล้ว</TableHead>
+                  <TableHead className="py-1 px-2.5 w-32 text-right">ยอดหนี้คงค้าง</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -459,18 +459,18 @@ export default function APR310CPage() {
                         key={`${it.vendor_code}-${it.doc_no}-${idx}`}
                         onClick={() => setSelectedRowIndex(rowIdx)}
                         className={cn(
-                          "cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60",
+                          "cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 h-8",
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-950/40 ring-1 ring-blue-500/50"
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                         )}
                       >
-                        <TableCell className="text-center font-mono text-slate-500">
+                        <TableCell className="py-1 px-2.5 text-center font-mono text-slate-500">
                           {rowIdx}
                         </TableCell>
 
                         {/* สถานะ */}
-                        <TableCell className="text-center">
+                        <TableCell className="py-1 px-2 text-center">
                           {it.balance_amount === 0 ? (
                             <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300">
                               ชำระครบ
@@ -487,43 +487,43 @@ export default function APR310CPage() {
                         </TableCell>
 
                         {/* รหัสเจ้าหนี้ */}
-                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
+                        <TableCell className="py-1 px-2.5 text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {it.vendor_code}
                         </TableCell>
 
                         {/* ชื่อเจ้าหนี้ */}
-                        <TableCell className="truncate max-w-[220px] font-medium" title={it.vendor_name}>
+                        <TableCell className="py-1 px-2.5 truncate max-w-[220px] font-medium" title={it.vendor_name}>
                           {it.vendor_name}
                         </TableCell>
 
                         {/* เลขที่ใบกำกับภาษี */}
-                        <TableCell className="text-center font-mono text-slate-800 dark:text-slate-200">
+                        <TableCell className="py-1 px-2.5 text-center font-mono text-slate-800 dark:text-slate-200">
                           {it.doc_no}
                         </TableCell>
 
                         {/* วันที่ใบกำกับ (DD/MM/YY) */}
-                        <TableCell className="text-center font-mono">
+                        <TableCell className="py-1 px-2 text-center font-mono">
                           {it.doc_date_formatted || "-"}
                         </TableCell>
 
                         {/* วันครบกำหนด (DD/MM/YY) */}
-                        <TableCell className={cn("text-center font-mono", isOverdue && "text-rose-600 font-semibold")}>
+                        <TableCell className={cn("py-1 px-2 text-center font-mono", isOverdue && "text-rose-600 font-semibold")}>
                           {it.due_date_formatted || "-"}
                         </TableCell>
 
                         {/* ยอดหนี้ตามใบกำกับ */}
-                        <TableCell className="text-right font-mono text-slate-700 dark:text-slate-300">
+                        <TableCell className="py-1 px-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
                           {formatCurrency(it.doc_amount)}
                         </TableCell>
 
                         {/* ชำระแล้ว */}
-                        <TableCell className="text-right font-mono text-slate-500">
+                        <TableCell className="py-1 px-2.5 text-right font-mono text-slate-500">
                           {formatCurrency(it.paid_amount)}
                         </TableCell>
 
                         {/* ยอดหนี้คงค้าง */}
                         <TableCell className={cn(
-                          "text-right font-mono font-bold",
+                          "py-1 px-2.5 text-right font-mono font-bold",
                           it.balance_amount > 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-600"
                         )}>
                           {formatCurrency(it.balance_amount)}

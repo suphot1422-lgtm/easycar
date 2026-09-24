@@ -266,14 +266,14 @@ export default function APR370CPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                  <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                  <TableHead className="w-28 text-center">เลขที่ใบอนุมัติ</TableHead>
-                  <TableHead className="w-24 text-center">วันที่</TableHead>
-                  <TableHead className="w-20 text-center">แผนก</TableHead>
-                  <TableHead className="w-24 text-center">รหัสเจ้าหนี้</TableHead>
-                  <TableHead className="min-w-[200px]">ชื่อเจ้าหนี้การค้า</TableHead>
-                  <TableHead className="w-32 text-right">จำนวนเงินอนุมัติ</TableHead>
+                <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="py-1 px-2.5 w-12 text-center">ลำดับ</TableHead>
+                  <TableHead className="py-1 px-2.5 w-28 text-center">เลขที่ใบอนุมัติ</TableHead>
+                  <TableHead className="py-1 px-2.5 w-24 text-center">วันที่</TableHead>
+                  <TableHead className="py-1 px-2.5 w-20 text-center">แผนก</TableHead>
+                  <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
+                  <TableHead className="py-1 px-2.5 min-w-[200px]">ชื่อเจ้าหนี้การค้า</TableHead>
+                  <TableHead className="py-1 px-2.5 w-32 text-right">จำนวนเงินอนุมัติ</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -294,14 +294,14 @@ export default function APR370CPage() {
                   paginatedItems.map((it, idx) => {
                     const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
                     return (
-                      <TableRow key={idx} className="hover:bg-slate-50 divide-x divide-slate-100">
-                        <TableCell className="text-center font-mono text-slate-500">{rowIdx}</TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-700">{it.voucher_no}</TableCell>
-                        <TableCell className="text-center font-mono">{it.voucher_date_formatted || "-"}</TableCell>
-                        <TableCell className="text-center font-mono">{it.dept_code}</TableCell>
-                        <TableCell className="text-center font-mono">{it.vendor_code}</TableCell>
-                        <TableCell className="truncate max-w-[220px] font-medium">{it.vendor_name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-slate-900">{formatCurrency(it.voucher_amount)}</TableCell>
+                      <TableRow key={idx} className="h-8 hover:bg-slate-50 divide-x divide-slate-100">
+                        <TableCell className="py-1 px-2.5 text-center font-mono text-slate-500">{rowIdx}</TableCell>
+                        <TableCell className="py-1 px-2.5 text-center font-mono font-bold text-blue-700">{it.voucher_no}</TableCell>
+                        <TableCell className="py-1 px-2.5 text-center font-mono">{it.voucher_date_formatted || "-"}</TableCell>
+                        <TableCell className="py-1 px-2.5 text-center font-mono">{it.dept_code}</TableCell>
+                        <TableCell className="py-1 px-2.5 text-center font-mono">{it.vendor_code}</TableCell>
+                        <TableCell className="py-1 px-2.5 truncate max-w-[220px] font-medium">{it.vendor_name}</TableCell>
+                        <TableCell className="py-1 px-2.5 text-right font-mono font-bold text-slate-900">{formatCurrency(it.voucher_amount)}</TableCell>
                       </TableRow>
                     )
                   })
