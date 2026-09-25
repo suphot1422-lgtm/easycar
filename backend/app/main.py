@@ -140,6 +140,7 @@ app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations
 app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
 app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
 app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM110, ICM120, ICQ110
+app.include_router(inv_router, prefix="/api/inv", tags=["Inventory Control Alias"])
 app.include_router(kb_router, prefix="/api/v1/kb", tags=["Kick Back Control (KBSRC)"]) # ✅ KBM110, KBM210
 app.include_router(monthly_router, prefix="/api/v1/monthly", tags=["Monthly Operations (MONSRC)"]) # ✅ ICM200, ICP120
 app.include_router(payroll_router, prefix="/api/v1/payroll", tags=["Payroll & Compensation (PAYSRC)"]) # ✅ PRM110, PRC201
