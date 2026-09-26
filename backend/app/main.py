@@ -37,6 +37,7 @@ from app.api.pmt import router as pmt_router                   # ✅ PMTSRC — 
 from app.api.purchasing import router as purchasing_router     # ✅ PURSRC — Purchasing & Goods Inward (PUR210, APM130)
 from app.api.disbursement import router as disbursement_router # ✅ PURSRC — Disbursement & AP Payments (APM260C, APM180C, etc.)
 from app.api.rec import router as rec_router                   # ✅ RECSRC — Receipts Analysis (PAQ110, PAR110)
+from app.api.receipts import router as receipts_router         # ✅ CUSSRC/ARSRC — Receipts & Cheques (ARM200-240, ARR210, ARR230)
 from app.api.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
 from app.api.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
 from app.api.sal import router as sal_router                   # ✅ SALSRC — Sales Analysis (SAQ110, SAR110)
@@ -153,6 +154,8 @@ app.include_router(purchasing_router, prefix="/api/purchasing", tags=["Purchasin
 app.include_router(disbursement_router, prefix="/api/v1/disbursement", tags=["Disbursement (System 3 AP Payments)"])
 app.include_router(disbursement_router, prefix="/api/disbursement", tags=["Disbursement Alias"])
 app.include_router(rec_router, prefix="/api/v1/rec", tags=["Receipts Analysis (RECSRC)"]) # ✅ PAQ110, PAR110
+app.include_router(receipts_router, prefix="/api/v1/receipts", tags=["Receipts & Cheques (System 9)"])
+app.include_router(receipts_router, prefix="/api/receipts", tags=["Receipts Alias"])
 app.include_router(red_router, prefix="/api/v1/red", tags=["Red Plates Management (REDSRC)"]) # ✅ RPM110, RPM210
 app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
 app.include_router(sal_router, prefix="/api/v1/sal", tags=["Sales Analysis (SALSRC)"]) # ✅ SAQ110, SAR110
