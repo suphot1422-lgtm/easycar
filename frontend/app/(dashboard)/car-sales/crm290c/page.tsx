@@ -33,6 +33,7 @@ export default function CRM290CPage() {
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
   const [overridingNo, setOverridingNo] = useState<number | null>(null)
@@ -42,7 +43,9 @@ export default function CRM290CPage() {
     try {
       const url = new URL("/api/v1/car/orders", window.location.origin)
       url.searchParams.set("limit", "500")
-      url.searchParams.set("status", "N") // Non-approved orders
+      if (statusFilter !== "ALL") {
+        url.searchParams.set("status", statusFilter)
+      }
       if (searchQuery.trim()) {
         url.searchParams.set("search", searchQuery.trim())
       }
@@ -57,7 +60,7 @@ export default function CRM290CPage() {
     } finally {
       setLoading(false)
     }
-  }, [searchQuery])
+  }, [searchQuery, statusFilter])
 
   useEffect(() => {
     fetchOrders()
@@ -165,8 +168,28 @@ export default function CRM290CPage() {
             className="h-7 pl-8 text-xs bg-background"
           />
         </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-mono"
+        >
+          <option value="ALL">แสดง: ทั้งหมด (All Statuses)</option>
+          <option value="N">แสดง: ไม่ผ่านเงื่อนไข/รออนุมัติพิเศษ (Pending/Rejected)</option>
+          <option value="Y">แสดง: อนุมัติขายแล้ว (Approved)</option>
+        </select>
         <Button size="sm" variant="outline" className="h-7 text-xs px-2.5" onClick={fetchOrders}>
           ค้นหา (Enter)
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 text-xs px-2 text-muted-foreground"
+          onClick={() => {
+            setSearchQuery("")
+            setStatusFilter("ALL")
+          }}
+        >
+          ล้างตัวกรอง
         </Button>
       </div>
 

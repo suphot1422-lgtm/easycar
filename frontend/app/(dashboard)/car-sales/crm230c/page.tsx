@@ -34,7 +34,7 @@ export default function CRM230CPage() {
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
-  const [statusFilter, setStatusFilter] = useState("N") // Default to Pending Approval
+  const [statusFilter, setStatusFilter] = useState("ALL") // Default to All Statuses
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
   const [approvingNo, setApprovingNo] = useState<number | null>(null)
@@ -203,9 +203,9 @@ export default function CRM230CPage() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-mono"
         >
+          <option value="ALL">แสดง: ทั้งหมด (All Statuses)</option>
           <option value="N">แสดง: รอการอนุมัติขาย (Pending)</option>
           <option value="Y">แสดง: อนุมัติขายแล้ว (Approved)</option>
-          <option value="ALL">แสดง: ทั้งหมด (All Statuses)</option>
         </select>
 
         <Button
@@ -222,7 +222,7 @@ export default function CRM230CPage() {
           className="h-7 text-xs px-2 text-muted-foreground"
           onClick={() => {
             setSearchQuery("")
-            setStatusFilter("N")
+            setStatusFilter("ALL")
           }}
         >
           ล้างตัวกรอง
