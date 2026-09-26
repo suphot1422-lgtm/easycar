@@ -94,7 +94,7 @@ export function RegistrationReportView({
       Object.entries(filters).forEach(([k, v]) => {
         if (v && v !== "ALL") q.set(k, v)
       })
-      q.set("limit", "1000")
+      q.set("limit", "500")
 
       const res = await fetch(`${endpoint}?${q.toString()}`)
       if (!res.ok) throw new Error("HTTP error " + res.status)
