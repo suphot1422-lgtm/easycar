@@ -139,6 +139,7 @@ app.include_router(ap_router, prefix="/api/v1/ap", tags=["Accounts Payable (APSR
 app.include_router(ar_router, prefix="/api/v1/ar", tags=["Accounts Receivable (ARSRC)"]) # ✅ ARQ110
 app.include_router(ar_router, prefix="/api/ar", tags=["AR Alias"])
 app.include_router(aut_router, prefix="/api/v1/aut", tags=["Authorizations & Security (AUTSRC)"]) # ✅ AUT010-060
+app.include_router(aut_router, prefix="/api/aut", tags=["Security Alias"])
 app.include_router(car_router, prefix="/api/v1/car", tags=["Car Sales (CARSRC)"]) # ✅ CRM110-280
 app.include_router(car_router, prefix="/api/car", tags=["Car Sales Alias"])
 app.include_router(billing_router, prefix="/api/v1/billing", tags=["Customer Orders & Billing (CUSSRC)"]) # ✅ ARM110-250
