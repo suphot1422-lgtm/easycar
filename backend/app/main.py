@@ -162,8 +162,10 @@ app.include_router(red_router, prefix="/api/v1/red-plates", tags=["Red Plates Ma
 app.include_router(red_router, prefix="/api/red-plates", tags=["Red Plates Alias"])
 app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
 app.include_router(reg_router, prefix="/api/v1/registration", tags=["Vehicle Registration (System 10)"])
-app.include_router(reg_router, prefix="/api/registration", tags=["Vehicle Registration Alias"])
 app.include_router(sal_router, prefix="/api/v1/sal", tags=["Sales Analysis (SALSRC)"]) # ✅ SAQ110, SAR110
+app.include_router(sal_router, prefix="/api/v1/sales-analysis", tags=["Sales Analysis (System 13)"])
+app.include_router(sal_router, prefix="/api/sales-analysis", tags=["Sales Analysis Alias"])
+app.include_router(sal_router, prefix="/api/sal", tags=["Sal Alias"])
 app.include_router(serv_router, prefix="/api/v1/serv", tags=["Parts & Service (SERVSRC)"]) # ✅ MRM110, MRM210
 
 
