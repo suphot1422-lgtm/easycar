@@ -1,0 +1,311 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  ArrowLeft,
+  Trash2,
+  CheckCircle2,
+  Send,
+  AlertTriangle,
+} from "lucide-react"
+import { formatCurrency, cn } from "@/lib/utils"
+
+export default function GLM320CPage() {
+  const router = useRouter()
+  const [companyCode, setCompanyCode] = useState("77")
+  const [docNo, setDocNo] = useState("WO2609-001")
+  const [docDate, setDocDate] = useState("26/09/26")
+  const [reason, setReason] = useState("ชำรุดเสียหายจากสภาพการใช้งานจริง ไม่สามารถซ่อมแซมได้")
+  const [approvedBy, setApprovedBy] = useState("สมศักดิ์ ว่องไว (ผู้จัดการทั่วไป)")
+
+  const [assetList, setAssetList] = useState<any[]>([])
+  const [selectedAssetCode, setSelectedAssetCode] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+
+  const [recentWriteOffs, setRecentWriteOffs] = useState([
+    {
+      doc_no: "WO2609-001",
+      date: "20/09/26",
+      asset_code: "23-RBAB-0002",
+      asset_name: "อุปกรณ์เครื่องมือลมขนาดเล็ก",
+      cost: 4862.50,
+      loss_amount: 4862.50,
+      reason: "ชำรุดเสียหายจากการใช้งาน",
+      status: "อนุมัติตัดจำหน่าย",
+    }
+  ])
+
+  useEffect(() => {
+    async function loadAssets() {
+      try {
+        const res = await fetch(`/api/v1/assets/items?company_code=${companyCode}&limit=100`)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const json = await res.json()
+        setAssetList(json.items || [])
+        if (json.items?.length > 0) {
+          setSelectedAssetCode(json.items[0].asset_code)
+        }
+      } catch (err) {
+        console.error("Error loading assets:", err)
+      }
+    }
+    loadAssets()
+  }, [companyCode])
+
+  const selectedAsset = assetList.find((a) => a.asset_code === selectedAssetCode)
+
+  const handleSubmit = async () => {
+    if (!selectedAsset) return
+    setSubmitting(true)
+    try {
+      const payload = {
+        company_code: companyCode,
+        asset_code: selectedAsset.asset_code,
+        write_off_date: docDate,
+        reason: reason,
+        approved_by: approvedBy,
+      }
+
+      const res = await fetch("/api/v1/assets/write-off", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const resJson = await res.json()
+
+      setRecentWriteOffs((prev) => [
+        {
+          doc_no: docNo,
+          date: docDate,
+          asset_code: selectedAsset.asset_code,
+          asset_name: selectedAsset.asset_name,
+          cost: selectedAsset.cost,
+          loss_amount: selectedAsset.net_book_value,
+          reason: reason,
+          status: "อนุมัติตัดจำหน่าย",
+        },
+        ...prev,
+      ])
+
+      setToastMsg(resJson.message || "บันทึกการตัดจำหน่ายทรัพย์สินชำรุดเรียบร้อยแล้ว")
+      setTimeout(() => setToastMsg(null), 4000)
+    } catch (err) {
+      console.error("Write off error:", err)
+      alert("เกิดข้อผิดพลาดในการตัดจำหน่ายทรัพย์สิน")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
+      <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/assets")}
+            className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800 text-xs"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+            กลับไปหน้าหลัก
+          </Button>
+          <div className="h-4 w-px bg-slate-700" />
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
+              GLM320C
+            </span>
+            <h1 className="text-sm font-semibold tracking-wide text-slate-100">
+              บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (Process Issue Damage Asset Voucher)
+            </h1>
+          </div>
+        </div>
+        <Badge variant="outline" className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50">
+          ISZLIB/GLSRC (GLM320)
+        </Badge>
+      </header>
+
+      {toastMsg && (
+        <div className="bg-emerald-600 text-white px-4 py-1.5 text-xs flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4" />
+            <span>{toastMsg}</span>
+          </div>
+          <button onClick={() => setToastMsg(null)} className="hover:underline">ปิด</button>
+        </div>
+      )}
+
+      <div className="p-6 max-w-5xl mx-auto w-full space-y-6">
+        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
+          <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trash2 className="h-4 w-4 text-rose-500" />
+                <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  แบบฟอร์มใบตัดจำหน่ายทรัพย์สินชำรุดเสียหาย (Issue Damage Asset Voucher)
+                </CardTitle>
+              </div>
+              <Badge variant="outline" className="font-mono text-xs">
+                VOUCHER #{docNo}
+              </Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-6 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">รหัสบริษัท</label>
+                <select
+                  value={companyCode}
+                  onChange={(e) => setCompanyCode(e.target.value)}
+                  className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium"
+                >
+                  <option value="77">77 - บจก. สยามนิสสันเซลส์</option>
+                  <option value="99">99 - บจก. พรีเมียร์มอเตอร์ส</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">เลขที่เอกสาร</label>
+                <Input value={docNo} onChange={(e) => setDocNo(e.target.value)} className="h-8 text-xs font-mono font-bold" />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">วันที่ตัดจำหน่าย</label>
+                <Input value={docDate} onChange={(e) => setDocDate(e.target.value)} className="h-8 text-xs font-mono" />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">รหัสเอกสาร</label>
+                <Input value="WO - ตัดชำรุดเสียหาย" disabled className="h-8 text-xs bg-slate-100 text-red-700 font-bold" />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                เลือกทรัพย์สินที่ต้องการตัดจำหน่าย (Select Asset to Write-Off)
+              </label>
+              <select
+                value={selectedAssetCode}
+                onChange={(e) => setSelectedAssetCode(e.target.value)}
+                className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-mono font-bold text-red-700 dark:text-red-400 mt-1"
+              >
+                {assetList.map((a) => (
+                  <option key={a.asset_code} value={a.asset_code}>
+                    {a.asset_code} — {a.asset_name} (ทุน ฿{formatCurrency(a.cost)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedAsset && (
+              <div className="bg-rose-50/50 dark:bg-rose-950/20 p-4 rounded-lg border border-rose-200/80 dark:border-rose-900/60 space-y-2 text-xs">
+                <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-semibold">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>ผลกระทบทางบัญชีจากการตัดจำหน่ายทรัพย์สินชำรุด:</span>
+                </div>
+                <div className="grid grid-cols-3 gap-4 pt-1 font-mono">
+                  <div>
+                    <span className="text-slate-500">ราคาทุนตัดจำหน่าย:</span>
+                    <p className="font-bold text-slate-900 dark:text-white">฿{formatCurrency(selectedAsset.cost)}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">กลับรายการค่าเสื่อมสะสม:</span>
+                    <p className="font-bold text-rose-600">฿{formatCurrency(selectedAsset.accumulated_depreciation)}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ผลขาดทุนจากการตัดทรัพย์สิน:</span>
+                    <p className="font-bold text-red-600 text-sm">฿{formatCurrency(selectedAsset.net_book_value)}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  สาเหตุและรายละเอียดการชำรุดเสียหาย
+                </label>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 text-xs" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ผู้อนุมัติการตัดจำหน่าย (Approved By)
+                </label>
+                <Input value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} className="h-8 text-xs" />
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <Button
+                size="sm"
+                onClick={handleSubmit}
+                disabled={submitting || !selectedAsset}
+                className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium"
+              >
+                <Send className={cn("h-3.5 w-3.5 mr-1.5", submitting && "animate-spin")} />
+                {submitting ? "กำลังบันทึก..." : "ยืนยันการตัดจำหน่าย (F10=Confirm)"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* History */}
+        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
+          <CardHeader className="py-3 px-4 border-b border-slate-200 dark:border-slate-800">
+            <CardTitle className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              ประวัติรายการตัดจำหน่ายทรัพย์สินชำรุด (Recent Write-offs)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader className="bg-slate-50 dark:bg-slate-800/60">
+                <TableRow className="h-8 border-b border-slate-200 dark:border-slate-700">
+                  <TableHead className="w-28 text-[11px] font-bold">เลขที่เอกสาร</TableHead>
+                  <TableHead className="w-24 text-[11px] font-bold text-center">วันที่</TableHead>
+                  <TableHead className="w-32 text-[11px] font-bold">รหัสทรัพย์สิน</TableHead>
+                  <TableHead className="text-[11px] font-bold">ชื่อทรัพย์สิน</TableHead>
+                  <TableHead className="w-28 text-[11px] font-bold text-right">ราคาทุน</TableHead>
+                  <TableHead className="w-28 text-[11px] font-bold text-right">ขาดทุนตัดจำหน่าย</TableHead>
+                  <TableHead className="w-28 text-[11px] font-bold text-center">สถานะ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentWriteOffs.map((t, idx) => (
+                  <TableRow key={idx} className="h-8 text-xs border-b border-slate-100 dark:border-slate-800">
+                    <TableCell className="font-mono font-bold py-1">{t.doc_no}</TableCell>
+                    <TableCell className="text-center font-mono py-1">{t.date}</TableCell>
+                    <TableCell className="font-mono font-bold text-red-700 py-1">{t.asset_code}</TableCell>
+                    <TableCell className="py-1 truncate max-w-[200px]">{t.asset_name}</TableCell>
+                    <TableCell className="py-1 text-right font-mono">฿{formatCurrency(t.cost)}</TableCell>
+                    <TableCell className="py-1 text-right font-mono text-red-600 font-bold">฿{formatCurrency(t.loss_amount)}</TableCell>
+                    <TableCell className="py-1 text-center">
+                      <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-300">
+                        {t.status}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
