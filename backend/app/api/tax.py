@@ -225,6 +225,18 @@ def get_input_tax(
             where_clauses.append('"VNOPV1" <= :vto')
             params["vto"] = vendor_to
 
+        if month and "/" in month:
+            parts = month.strip().split("/")
+            if len(parts) == 2:
+                mm, yy = parts[0].zfill(2), parts[1]
+                if len(yy) == 4:
+                    yy = yy[2:4]
+                min_dt = int(f"{yy}{mm}01")
+                max_dt = int(f"{yy}{mm}31")
+                where_clauses.append('p1."RDTPV1" BETWEEN :min_dt AND :max_dt')
+                params["min_dt"] = min_dt
+                params["max_dt"] = max_dt
+
         where_sql = " AND ".join(where_clauses)
 
         sql = f"""
@@ -239,10 +251,11 @@ def get_input_tax(
                 p1."VPCPV1" as vat_pct,
                 p1."VDNPV1" as ref_voucher_no,
                 p1."STSPV1" as status,
-                COALESCE(vm."TAXVM1", '') as tax_id,
-                COALESCE(vm."BNOVM1", 0) as branch_no
+                COALESCE(vm3."TAXVM3", '') as tax_id,
+                0 as branch_no
             FROM iszdta."BIKPV1" p1
-            LEFT JOIN iszdta."BIKVM1" vm ON p1."CMPPV1" = vm."CMPVM1" AND p1."VNOPV1" = vm."VNOVM1"
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p1."VNOPV1") = TRIM(vm."VNOVM1")
+            LEFT JOIN iszdta."BIKVM3" vm3 ON TRIM(p1."VNOPV1") = TRIM(vm3."VNOVM3")
             WHERE {where_sql}
             ORDER BY (CASE WHEN TRIM(p1."RNOPV1") ~ '^[0-9]' THEN 2 ELSE 1 END),
                      p1."RDTPV1" DESC,
@@ -251,7 +264,7 @@ def get_input_tax(
         """
         rows = db.execute(text(sql), params).mappings().all()
 
-        count_sql = f'SELECT COUNT(*) as total, COALESCE(SUM("VAMPV1"), 0) as total_vat FROM iszdta."BIKPV1" WHERE {where_sql}'
+        count_sql = f'SELECT COUNT(*) as total, COALESCE(SUM("VAMPV1"), 0) as total_vat FROM iszdta."BIKPV1" p1 WHERE {where_sql}'
         count_res = db.execute(text(count_sql), {k: v for k, v in params.items() if k not in ["limit", "offset"]}).mappings().first()
 
         results = []
@@ -312,6 +325,18 @@ def get_output_tax(
         if customer_to:
             where_clauses.append('t9."VNORT9" <= :cto')
             params["cto"] = customer_to
+
+        if month and "/" in month:
+            parts = month.strip().split("/")
+            if len(parts) == 2:
+                mm, yy = parts[0].zfill(2), parts[1]
+                if len(yy) == 4:
+                    yy = yy[2:4]
+                min_dt = int(f"{yy}{mm}01")
+                max_dt = int(f"{yy}{mm}31")
+                where_clauses.append('t9."IDTRT9" BETWEEN :min_dt AND :max_dt')
+                params["min_dt"] = min_dt
+                params["max_dt"] = max_dt
 
         where_sql = " AND ".join(where_clauses)
 
@@ -383,19 +408,23 @@ def get_withholding_tax(
     db: Session = Depends(get_db),
 ):
     try:
-        where_clauses = ['"CMPPV2" = :cmp']
+        where_clauses = ['p2."CMPPV2" = :cmp']
         params: Dict[str, Any] = {"cmp": company_code or "77", "limit": limit, "offset": offset}
 
         if start_date:
             s_raw = parse_date_to_as400(start_date)
             if s_raw > 0:
-                where_clauses.append('"TDTPV2" >= :sdate')
+                where_clauses.append('p2."TDTPV2" >= :sdate')
                 params["sdate"] = s_raw
         if end_date:
             e_raw = parse_date_to_as400(end_date)
             if e_raw > 0:
-                where_clauses.append('"TDTPV2" <= :edate')
+                where_clauses.append('p2."TDTPV2" <= :edate')
                 params["edate"] = e_raw
+
+        if wht_type and wht_type != "ALL":
+            where_clauses.append('p2."WTHPV2" = :wtype')
+            params["wtype"] = wht_type
 
         where_sql = " AND ".join(where_clauses)
 
@@ -411,17 +440,18 @@ def get_withholding_tax(
                 p2."VAMPV2" as wht_amount,
                 p2."WTHPV2" as wht_type_code,
                 p2."STSPV2" as status,
-                COALESCE(vm."TAXVM1", '') as tax_id,
-                COALESCE(vm."BNOVM1", 0) as branch_no
+                COALESCE(vm3."TAXVM3", '') as tax_id,
+                0 as branch_no
             FROM iszdta."BIKPV2" p2
-            LEFT JOIN iszdta."BIKVM1" vm ON p2."CMPPV2" = vm."CMPVM1" AND p2."VNOPV2" = vm."VNOVM1"
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p2."VNOPV2") = TRIM(vm."VNOVM1")
+            LEFT JOIN iszdta."BIKVM3" vm3 ON TRIM(p2."VNOPV2") = TRIM(vm3."VNOVM3")
             WHERE {where_sql}
             ORDER BY p2."TDTPV2" DESC, p2."TAXPV2" ASC
             LIMIT :limit OFFSET :offset
         """
         rows = db.execute(text(sql), params).mappings().all()
 
-        count_sql = f'SELECT COUNT(*) as total, COALESCE(SUM("AMTPV2"), 0) as sum_base, COALESCE(SUM("VAMPV2"), 0) as sum_wht FROM iszdta."BIKPV2" WHERE {where_sql}'
+        count_sql = f'SELECT COUNT(*) as total, COALESCE(SUM("AMTPV2"), 0) as sum_base, COALESCE(SUM("VAMPV2"), 0) as sum_wht FROM iszdta."BIKPV2" p2 WHERE {where_sql}'
         count_res = db.execute(text(count_sql), {k: v for k, v in params.items() if k not in ["limit", "offset"]}).mappings().first()
 
         results = []
@@ -486,7 +516,7 @@ def get_undue_tax(
                 p1."VPCPV1" as vat_pct,
                 p1."VDNPV1" as voucher_no
             FROM iszdta."BIKPV1" p1
-            LEFT JOIN iszdta."BIKVM1" vm ON p1."CMPPV1" = vm."CMPVM1" AND p1."VNOPV1" = vm."VNOVM1"
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p1."VNOPV1") = TRIM(vm."VNOVM1")
             WHERE p1."CMPPV1" = :cmp
             ORDER BY p1."RDTPV1" DESC, p1."RNOPV1" ASC
             LIMIT 40
@@ -526,22 +556,39 @@ def get_pp30_summary(
     db: Session = Depends(get_db),
 ):
     try:
+        where_in = '"CMPPV1" = :cmp'
+        where_out = 't9."CMPRT9" = :cmp'
+        params: Dict[str, Any] = {"cmp": company_code or "77"}
+
+        if month and "/" in month:
+            parts = month.strip().split("/")
+            if len(parts) == 2:
+                mm, yy = parts[0].zfill(2), parts[1]
+                if len(yy) == 4:
+                    yy = yy[2:4]
+                min_dt = int(f"{yy}{mm}01")
+                max_dt = int(f"{yy}{mm}31")
+                where_in += ' AND "RDTPV1" BETWEEN :min_dt AND :max_dt'
+                where_out += ' AND t9."IDTRT9" BETWEEN :min_dt AND :max_dt'
+                params["min_dt"] = min_dt
+                params["max_dt"] = max_dt
+
         # Sum Input Tax
         q_in = text(
-            'SELECT COALESCE(SUM("VAMPV1"), 0) as in_vat FROM iszdta."BIKPV1" WHERE "CMPPV1" = :cmp'
+            f'SELECT COALESCE(SUM("VAMPV1"), 0) as in_vat FROM iszdta."BIKPV1" WHERE {where_in}'
         )
-        in_vat = float(db.execute(q_in, {"cmp": company_code or "77"}).scalar() or 0.0)
+        in_vat = float(db.execute(q_in, params).scalar() or 0.0)
         in_base = round(in_vat / 0.07, 2) if in_vat > 0 else 0.0
 
         # Sum Output Tax
         q_out = text(
-            'SELECT COALESCE(SUM(t1."AMTRT1"), 0) as out_base '
-            'FROM iszdta."BIKRT9" t9 '
-            'LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" '
-            'AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1" '
-            'WHERE t9."CMPRT9" = :cmp'
+            f'SELECT COALESCE(SUM(t1."AMTRT1"), 0) as out_base '
+            f'FROM iszdta."BIKRT9" t9 '
+            f'LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" '
+            f'AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1" '
+            f'WHERE {where_out}'
         )
-        out_base = float(db.execute(q_out, {"cmp": company_code or "77"}).scalar() or 0.0)
+        out_base = float(db.execute(q_out, params).scalar() or 0.0)
         out_vat = round(out_base * 0.07, 2)
 
         net_vat = round(out_vat - in_vat, 2)
@@ -588,7 +635,7 @@ def get_daily_vat_audit(
                    COALESCE(p1."TNMPV1", vm."TNMVM1", 'ผู้ขาย') as entity_name,
                    p1."VAMPV1" as vat_amount, p1."VPCPV1" as vat_pct
             FROM iszdta."BIKPV1" p1
-            LEFT JOIN iszdta."BIKVM1" vm ON p1."CMPPV1" = vm."CMPVM1" AND p1."VNOPV1" = vm."VNOVM1"
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p1."VNOPV1") = TRIM(vm."VNOVM1")
             WHERE p1."CMPPV1" = :cmp
             ORDER BY p1."RDTPV1" DESC, p1."RNOPV1" ASC
             LIMIT 25
