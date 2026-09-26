@@ -286,7 +286,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
               <div className="text-xs font-semibold font-mono flex items-center gap-1.5 text-slate-900">
                 <span className="font-bold text-sm">{THAI_MONTHS[viewMonth]}</span>
                 {/* แสดงปี 2 หลักตามมาตรฐาน AS/400 พร้อมวงเล็บปีเต็ม */}
-                <span className="text-blue-600 font-bold text-sm">'{String(viewYear).slice(-2)}</span>
+                <span className="text-blue-600 font-bold text-sm">&apos;{String(viewYear).slice(-2)}</span>
                 <span className="text-[11px] text-slate-500 font-normal">({viewYear})</span>
               </div>
 
@@ -358,7 +358,7 @@ export const AS400DatePicker = React.forwardRef<HTMLInputElement, AS400DatePicke
                 onClick={handleSelectToday}
                 className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
               >
-                วันนี้ ('{String(new Date().getFullYear()).slice(-2)})
+                วันนี้ (&apos;{String(new Date().getFullYear()).slice(-2)})
               </button>
 
               <button
