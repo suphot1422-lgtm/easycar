@@ -137,6 +137,8 @@ app.include_router(aut_router, prefix="/api/v1/aut", tags=["Authorizations & Sec
 app.include_router(car_router, prefix="/api/v1/car", tags=["Car Sales (CARSRC)"]) # ✅ CRM110-280
 app.include_router(car_router, prefix="/api/car", tags=["Car Sales Alias"])
 app.include_router(billing_router, prefix="/api/v1/billing", tags=["Customer Orders & Billing (CUSSRC)"]) # ✅ ARM110-250
+app.include_router(billing_router, prefix="/api/v1/general-sales", tags=["General Sales (System 8)"])
+app.include_router(billing_router, prefix="/api/general-sales", tags=["General Sales Alias"])
 app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations (DAYSRC)"]) # ✅ BIL120, APR120
 app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
 app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
