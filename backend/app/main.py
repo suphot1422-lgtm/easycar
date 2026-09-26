@@ -120,7 +120,7 @@ app.include_router(codes_router,      prefix="/api/v1")
 app.include_router(doc_numbers_router,prefix="/api/v1")
 app.include_router(products_router,   prefix="/api/v1")
 app.include_router(partners_router,   prefix="/api/v1")
-app.include_router(red_plates_router, prefix="/api/v1")
+# app.include_router(red_plates_router, prefix="/api/v1")  # Superseded by red_router (iszdta)
 app.include_router(company_tax_router,prefix="/api/v1")
 app.include_router(setup1_router,     prefix="/api/v1")
 app.include_router(reports_router,    prefix="/api/v1")
@@ -157,6 +157,8 @@ app.include_router(rec_router, prefix="/api/v1/rec", tags=["Receipts Analysis (R
 app.include_router(receipts_router, prefix="/api/v1/receipts", tags=["Receipts & Cheques (System 9)"])
 app.include_router(receipts_router, prefix="/api/receipts", tags=["Receipts Alias"])
 app.include_router(red_router, prefix="/api/v1/red", tags=["Red Plates Management (REDSRC)"]) # ✅ RPM110, RPM210
+app.include_router(red_router, prefix="/api/v1/red-plates", tags=["Red Plates Management (System 11)"])
+app.include_router(red_router, prefix="/api/red-plates", tags=["Red Plates Alias"])
 app.include_router(reg_router, prefix="/api/v1/reg", tags=["Vehicle Registration (REGSRC)"]) # ✅ RGM110, RGM210
 app.include_router(reg_router, prefix="/api/v1/registration", tags=["Vehicle Registration (System 10)"])
 app.include_router(reg_router, prefix="/api/registration", tags=["Vehicle Registration Alias"])
