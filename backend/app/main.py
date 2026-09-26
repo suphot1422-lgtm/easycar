@@ -44,6 +44,7 @@ from app.api.sal import router as sal_router                   # ✅ SALSRC — 
 from app.api.finance import router as finance_router           # ✅ FNSRC/MONSRC — Financial Reports (FNM110-150, FNR310-390, FNQ310)
 from app.api.serv import router as serv_router                 # ✅ SERVSRC — Parts & Service (MRM110, MRM210)
 from app.api.assets import router as assets_router             # ✅ GLSRC — Fixed Assets (GLM190C-340C, GLR510C-560C, GLP610C)
+from app.api.tax import router as tax_router                   # ✅ PURSRC/CUSSRC/DAYSRC — Tax Accounting (APM300C-330C, APR410C-450C, ARM310C-410C, ARR420C-430C, APR120C)
 from app.schemas import HealthResponse
 from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
 
@@ -175,6 +176,8 @@ app.include_router(finance_router, prefix="/api/v1/fn", tags=["FN Alias"])
 app.include_router(serv_router, prefix="/api/v1/serv", tags=["Parts & Service (SERVSRC)"]) # ✅ MRM110, MRM210
 app.include_router(assets_router, prefix="/api/v1/assets", tags=["Fixed Assets (GLSRC)"])
 app.include_router(assets_router, prefix="/api/assets", tags=["Assets Alias"])
+app.include_router(tax_router, prefix="/api/v1/tax", tags=["Tax Accounting (System 17)"])
+app.include_router(tax_router, prefix="/api/tax", tags=["Tax Alias"])
 
 
 
