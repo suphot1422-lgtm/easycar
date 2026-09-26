@@ -110,7 +110,7 @@ def _seed_table(engine: Engine, table: str) -> None:
             db_cols = set()
 
     # Load CSV and insert
-    with open(csv_file, encoding="utf-8", errors="replace") as f:
+    with open(csv_file, encoding="utf-8-sig", errors="replace") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
 
