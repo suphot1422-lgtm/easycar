@@ -41,6 +41,7 @@ from app.api.receipts import router as receipts_router         # ✅ CUSSRC/ARSR
 from app.api.red import router as red_router                   # ✅ REDSRC — Red Plates Management (RPM110, RPM210)
 from app.api.reg import router as reg_router                   # ✅ REGSRC — Vehicle Registration (RGM110, RGM210)
 from app.api.sal import router as sal_router                   # ✅ SALSRC — Sales Analysis (SAQ110, SAR110)
+from app.api.finance import router as finance_router           # ✅ FNSRC/MONSRC — Financial Reports (FNM110-150, FNR310-390, FNQ310)
 from app.api.serv import router as serv_router                 # ✅ SERVSRC — Parts & Service (MRM110, MRM210)
 from app.schemas import HealthResponse
 from app.auto_seed import seed_missing_tables                  # ✅ Auto-seed missing tables
@@ -167,6 +168,9 @@ app.include_router(sal_router, prefix="/api/v1/sal", tags=["Sales Analysis (SALS
 app.include_router(sal_router, prefix="/api/v1/sales-analysis", tags=["Sales Analysis (System 13)"])
 app.include_router(sal_router, prefix="/api/sales-analysis", tags=["Sales Analysis Alias"])
 app.include_router(sal_router, prefix="/api/sal", tags=["Sal Alias"])
+app.include_router(finance_router, prefix="/api/v1/finance", tags=["Financial Reports (FNSRC)"])
+app.include_router(finance_router, prefix="/api/finance", tags=["Finance Alias"])
+app.include_router(finance_router, prefix="/api/v1/fn", tags=["FN Alias"])
 app.include_router(serv_router, prefix="/api/v1/serv", tags=["Parts & Service (SERVSRC)"]) # ✅ MRM110, MRM210
 
 

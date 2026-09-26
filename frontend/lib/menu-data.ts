@@ -2220,6 +2220,13 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "fullLabel": "เดือนปัจจุบัน,งบประมาณ%,ปีที่แล้ว%,ผลต่างงบประมาณ%,ผลต่างปีที่แล้ว% (FNR390C)",
             "code": "FNR390C",
             "href": "/finance/fnr390c"
+          },
+          {
+            "id": "finance-cat-3-item-10",
+            "label": "สอบถามข้อมูลงบการเงินตามรูปแบบ",
+            "fullLabel": "สอบถามข้อมูลงบการเงินตามรูปแบบ (FNQ310C)",
+            "code": "FNQ310C",
+            "href": "/finance/fnq310c"
           }
         ]
       },
