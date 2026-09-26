@@ -143,6 +143,7 @@ app.include_router(billing_router, prefix="/api/v1/general-sales", tags=["Genera
 app.include_router(billing_router, prefix="/api/general-sales", tags=["General Sales Alias"])
 app.include_router(daily_router, prefix="/api/v1/daily", tags=["Daily Operations (DAYSRC)"]) # ✅ BIL120, APR120
 app.include_router(gl_router, prefix="/api/v1/gl", tags=["General Ledger (GLSRC)"]) # ✅ GLM110, GLM130, GLQ110
+app.include_router(gl_router, prefix="/api/gl", tags=["General Ledger Alias"])
 app.include_router(idea_router, prefix="/api/v1/idea", tags=["Service & Ideas (IDEASRC)"]) # ✅ IDM110, IDP110
 app.include_router(inv_router, prefix="/api/v1/inv", tags=["Inventory Control (INVSRC)"]) # ✅ ICM110, ICM120, ICQ110
 app.include_router(inv_router, prefix="/api/inv", tags=["Inventory Control Alias"])
