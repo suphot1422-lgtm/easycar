@@ -71,7 +71,7 @@ def list_car_orders(
              OR o."PRDOM5" ILIKE :s 
              OR o."SEROM5" ILIKE :s 
              OR c."TNMCM1" ILIKE :s
-             OR p."TNMBD1" ILIKE :s)
+             OR p."TN1PM1" ILIKE :s)
         """)
         params["s"] = s
 
@@ -107,7 +107,7 @@ def list_car_orders(
             TRIM(o."CNOOM5") AS customer_code,
             COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOM5")) AS customer_name,
             TRIM(o."PRDOM5") AS model_code,
-            COALESCE(TRIM(p."TNMBD1"), TRIM(o."PRDOM5")) AS model_name,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOM5")) AS model_name,
             TRIM(o."COLOM5") AS color_code,
             TRIM(o."SEROM5") AS chassis_no,
             COALESCE(o."UP1OM5", 0) AS unit_price,
@@ -169,8 +169,7 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(c."TNMCM1") AS customer_name,
             TRIM(c."TA1CM1") AS customer_address1,
             TRIM(c."TA2CM1") AS customer_address2,
-            TRIM(c."TELCM1") AS customer_tel,
-            TRIM(p."TNMBD1") AS model_name
+            TRIM(p."TN1PM1") AS model_name
         FROM iszdta."BIKOM5" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
@@ -414,8 +413,8 @@ def list_car_customers(
             (c."CNOCM1" ILIKE :s 
              OR c."TNMCM1" ILIKE :s 
              OR c."ENMCM1" ILIKE :s 
-             OR c."CIDCDE" ILIKE :s 
-             OR c."TELCM1" ILIKE :s)
+             OR c."TA1CM1" ILIKE :s 
+             OR c."TA2CM1" ILIKE :s)
         """)
         params["s"] = s
 
@@ -436,8 +435,8 @@ def list_car_customers(
             TRIM(c."ENMCM1") AS customer_name_eng,
             TRIM(c."TA1CM1") AS address_line1,
             TRIM(c."TA2CM1") AS address_line2,
-            TRIM(c."CIDCDE") AS tax_id,
-            TRIM(c."TELCM1") AS telephone,
+            TRIM(c."REGCM1") AS region,
+            TRIM(c."ARECM1") AS area,
             TRIM(c."SPRCM1") AS delivery_mode,
             TRIM(c."SHPCM1") AS shipping_address
         FROM iszdta."BIKCM1" c
