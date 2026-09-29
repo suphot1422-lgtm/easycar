@@ -21,7 +21,35 @@ import { cn, formatCurrency, as400SortCompare } from "@/lib/utils"
 import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+
+function toDateComparable(dmy: string): number {
+  if (!dmy) return 0
+  const parts = dmy.trim().split("/")
+  if (parts.length === 3) {
+    const dd = parts[0].padStart(2, "0")
+    const mm = parts[1].padStart(2, "0")
+    const yy = parts[2].length === 4 ? parts[2].slice(2) : parts[2].padStart(2, "0")
+    return parseInt(`${yy}${mm}${dd}`, 10)
+  }
+  return 0
+}
+
+function parseNarrativePayee(payeeName: string, existingDocRef?: string): { docRef: string; cleanName: string } {
+  if (existingDocRef) return { docRef: existingDocRef, cleanName: payeeName }
+  if (!payeeName) return { docRef: "", cleanName: "" }
+  const s = payeeName.trim()
+  const match = s.match(/^([A-Za-z0-9\u0E00-\u0E7F]{3,16}\d+)\s+(.+)$/)
+  if (match) {
+    return { docRef: match[1], cleanName: match[2] }
+  }
+  const parts = s.split(/\s+/)
+  if (parts.length >= 2 && /[A-Za-z0-9]/.test(parts[0]) && parts[0].length >= 3) {
+    return { docRef: parts[0], cleanName: parts.slice(1).join(" ") }
+  }
+  return { docRef: "", cleanName: s }
+}
+
 
 interface VoucherItem {
   company_code: string
@@ -95,6 +123,8 @@ export default function APM260CPage() {
   const [branchFilter, setBranchFilter] = useState<string>("ALL")
   const [docTypeFilter, setDocTypeFilter] = useState<string>("ALL")
   const [statusFilter, setStatusFilter] = useState<string>("ALL")
+  const [dateFrom, setDateFrom] = useState<string>("")
+  const [dateTo, setDateTo] = useState<string>("")
   const [selectedVoucherNo, setSelectedVoucherNo] = useState<number | null>(null)
 
   // ── F4 Prompt Lookup Dialog State (Rule 14) ──
@@ -373,9 +403,22 @@ export default function APM260CPage() {
       }
     }
 
+    if (dateFrom) {
+      const fromVal = toDateComparable(dateFrom)
+      if (fromVal > 0) {
+        result = result.filter(v => toDateComparable(v.voucher_date_formatted || "") >= fromVal)
+      }
+    }
+    if (dateTo) {
+      const toVal = toDateComparable(dateTo)
+      if (toVal > 0) {
+        result = result.filter(v => toDateComparable(v.voucher_date_formatted || "") <= toVal)
+      }
+    }
+
     // Sort Natural EBCDIC order: Letter first, numeric natural
     return result.sort((a, b) => b.voucher_no - a.voucher_no)
-  }, [vouchers, searchQuery, statusFilter, branchFilter, docTypeFilter])
+  }, [vouchers, searchQuery, statusFilter, branchFilter, docTypeFilter, dateFrom, dateTo])
 
   // ── Pagination Calculation (Rule 7) ──
   const totalPages = Math.max(1, Math.ceil(filteredVouchers.length / PAGE_SIZE))
@@ -767,6 +810,46 @@ export default function APM260CPage() {
               <option value="SENT">ส่ง สนง.ใหญ่แล้ว ({stats.sent})</option>
             </select>
           </div>
+
+          {/* Date Range Filter (AS/400 SCRN00 Period / Date Parameter) */}
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ช่วงวันที่:</span>
+            <div className="w-28">
+              <AS400DatePicker
+                value={dateFrom}
+                onChange={(val) => {
+                  setDateFrom(val)
+                  setPage(1)
+                }}
+              />
+            </div>
+            <span className="text-slate-400 text-xs">-</span>
+            <div className="w-28">
+              <AS400DatePicker
+                value={dateTo}
+                onChange={(val) => {
+                  setDateTo(val)
+                  setPage(1)
+                }}
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFrom("")
+                  setDateTo("")
+                  setPage(1)
+                }}
+                className="h-7 text-xs px-1.5 text-slate-500 hover:text-slate-700"
+                title="ล้างช่วงวันที่"
+              >
+                ล้าง
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -827,21 +910,28 @@ export default function APM260CPage() {
                         {v.voucher_date_formatted || "-"}
                       </TableCell>
                       <TableCell className="text-xs text-slate-800">
-                        <div className="font-medium text-slate-800 dark:text-slate-100 truncate max-w-xs">
-                          {v.payee_name || "-"}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          {v.doc_ref && (
-                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300">
-                              {v.doc_ref}
-                            </span>
-                          )}
-                          {v.payee_code && (
-                            <span className="text-[10px] font-mono text-slate-400">
-                              รหัส: {v.payee_code}
-                            </span>
-                          )}
-                        </div>
+                        {(() => {
+                          const { docRef, cleanName } = parseNarrativePayee(v.payee_name || "", v.doc_ref)
+                          return (
+                            <>
+                              <div className="font-medium text-slate-800 dark:text-slate-100 truncate max-w-xs">
+                                {cleanName || "-"}
+                              </div>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                {docRef && (
+                                  <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 font-semibold">
+                                    {docRef}
+                                  </span>
+                                )}
+                                {v.payee_code && (
+                                  <span className="text-[10px] font-mono text-slate-400">
+                                    รหัส: {v.payee_code}
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          )
+                        })()}
                       </TableCell>
                       <TableCell className="text-xs text-slate-600">
                         <div className="truncate max-w-[140px]">{v.bank_name || v.bank_code || "-"}</div>
@@ -926,8 +1016,8 @@ export default function APM260CPage() {
           บาท
         </span>
         <span className="text-slate-300 dark:text-slate-700">|</span>
-        <span>
-          แสดง <strong>{filteredVouchers.length}</strong> รายการ จาก AS/400
+        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-mono hidden lg:inline">
+          [Enter] แก้ไข | [F1] จัดทำใหม่ | [F5] แก้ไข | [F8] พิมพ์ | [F12] รีเฟรช
         </span>
       </div>
 
