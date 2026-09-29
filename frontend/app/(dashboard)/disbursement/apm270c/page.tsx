@@ -1184,7 +1184,7 @@ export default function APM270CPage() {
 
       {/* ── 4-STEP WIZARD MODAL FOR PAYMENT ENTRY (SCRN01 - SCRN04) ── */}
       <Dialog open={entryModalOpen} onOpenChange={setEntryModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showClose={false} className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           {/* Header */}
           <DialogHeader className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between">
@@ -1201,18 +1201,25 @@ export default function APM270CPage() {
                 </p>
               </div>
               {/* Step indicator badges */}
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4].map((step) => (
+              <div className="flex items-center gap-1.5">
+                {[
+                  { step: 1, title: "ขั้นตอนที่ 1: หัวเอกสารและข้อมูลการจ่ายเงิน (SCRN01)" },
+                  { step: 2, title: "ขั้นตอนที่ 2: รายการใบแจ้งหนี้ / ใบกำกับภาษี (SCRN02)" },
+                  { step: 3, title: "ขั้นตอนที่ 3: การลงบัญชีแยกประเภท GL (SCRN03)" },
+                  { step: 4, title: "ขั้นตอนที่ 4: สรุปยอดและยืนยันการจ่ายเงิน (SCRN04)" },
+                ].map(({ step, title }) => (
                   <button
                     key={step}
+                    type="button"
                     onClick={() => setCurrentStep(step)}
+                    title={title}
                     className={cn(
-                      "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center",
+                      "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer hover:scale-105",
                       currentStep === step
-                        ? "bg-indigo-600 text-white shadow"
+                        ? "bg-indigo-600 text-white shadow-md ring-2 ring-indigo-300 dark:ring-indigo-700"
                         : currentStep > step
-                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                        : "bg-slate-200 text-slate-500"
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200"
+                        : "bg-slate-200 text-slate-600 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300"
                     )}
                   >
                     {step}
@@ -1901,7 +1908,7 @@ export default function APM270CPage() {
 
       {/* ── DETAIL MODAL (VIEW & PRINT EXISTING PAYMENT) ── */}
       <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+        <DialogContent showClose={false} className="max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <DialogHeader className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -1984,7 +1991,7 @@ export default function APM270CPage() {
                     <div className="flex items-center gap-4 text-slate-600 dark:text-slate-300">
                       <span>ยอดก่อนภาษี: <strong className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatCurrency(paymentDetail.header.gross_amount || paymentDetail.header.total_amount || paymentDetail.header.amount)}</strong> บาท</span>
                       {paymentDetail.header.wht_amount && paymentDetail.header.wht_amount > 0 ? (
-                        <span>หัก ณ ที่จ่าย: <strong className="font-mono font-bold text-amber-600 dark:text-amber-400">-{formatCurrency(paymentDetail.header.wht_amount)}</strong> บาท</span>
+                        <span>หัก ณ ที่จ่าย: <strong className="font-mono font-bold text-amber-600 dark:text-amber-400">{formatCurrency(paymentDetail.header.wht_amount)}</strong> บาท</span>
                       ) : null}
                     </div>
                     <div>
