@@ -217,6 +217,60 @@
     - จำนวนเงินตัวอักษรภาษาไทย: แปลงยอดเงินสุทธิเป็นตัวอักษรภาษาไทยกำกับ (เช่น "หนึ่งแสนสองหมื่นบาทถ้วน")
     - ช่องลงลายมือชื่อ: ผู้จัดทำ, ผู้ตรวจสอบ, ผู้อนุมัติ, ผู้รับเงิน/ผู้จ่ายเงิน
 
+### 16. มาตรฐานการแยกข้อมูลอ้างอิงจากช่องข้อความรวม (Narrative Parsing & Reference Extraction Standard — AS/400 NARRxx)
+- 🏷️ **การจัดการกับข้อมูลเอกสารอ้างอิงที่ฝังในช่องข้อความรวม (`NARRxx` เช่น `NARRT3`, `NARRAP`, `NARRCM`):**
+  - ใน AS/400 เดิม เมื่อไม่มีฟิลด์เฉพาะสำหรับเก็บเลขที่ใบเสนอราคา, เลขสั่งซื้อ, หรือทะเบียนรถ ผู้ใช้มักจะพิมพ์รหัสอ้างอิงนำหน้าชื่อบุคคลหรือชื่อบริษัทลงในช่อง `NARRxx` (เช่น `PASQT26000013 คุณเฉลิมชัย ศรีสุข` หรือ `กอ626รย บริษัท น้ำมันพืชไทย จำกัด`)
+  - **ข้อกำหนดฝั่ง Backend (FastAPI / Python):**
+    - ต้องมีฟังก์ชัน Helper (เช่น `_split_narrative_payee`) ใช้ Regex สกัดรหัสอ้างอิงภาษาอังกฤษ/ตัวเลข/ทะเบียนรถที่ขึ้นต้น (`len >= 3`) ออกมาเป็นฟิลด์ `doc_ref` และทำความสะอาดชื่อคู่ค้าส่งกลับมาใน `payee_name` / `vendor_name`
+    - พร้อมทั้งส่งฟิลด์ `raw_payee_name` กลับมาด้วยเพื่อความโปร่งใสของข้อมูล
+    - **การบันทึกกลับ (Save / Update):** ต้องรักษาความเข้ากันได้กับฐานข้อมูล AS/400 เดิม หากผู้ใช้แก้ไขข้อมูล ต้องจัดรูปแบบส่งกลับเข้าคอลัมน์ `NARRxx` เดิมโดยไม่ให้ประวัติธุรกรรมเสียหาย
+  - **ข้อกำหนดฝั่ง Frontend (Next.js / UI):**
+    - **ห้ามแสดงข้อความดิบรวมกันเป็นก้อนเดียว**: ต้องแยกแสดงผล `doc_ref` เป็น **Badge สีฟ้า/น้ำเงินเด่นชัด** (`bg-blue-50 text-blue-700 border-blue-200 font-mono`) เคียงข้างชื่อผู้รับเงิน/คู่ค้าที่สะอาดตา
+    - ช่วยให้พนักงานตรวจสอบเลขที่ใบขอเบิก/ใบเสนอราคาได้ทันที โดยไม่ต้องเพ่งอ่านในข้อความยาวๆ
+
+### 17. มาตรฐานความครบถ้วนของตัวกรองพารามิเตอร์ SCRN00 (Filter Bar Completeness from AS/400 SCRN00/CTL)
+- 🔍 **ห้ามทำแค่ช่อง Text Search ช่องเดียวโดยตัดทอนตัวกรองหลักของ AS/400 ทิ้งเด็ดขาด**:
+  - ใน AS/400 แทบทุกโปรแกรม หน้าจอแรก (`SCRN00` หรือ Subfile Control Record Format) จะมีพารามิเตอร์สำหรับคัดกรองขอบเขตของข้อมูลก่อนแสดงรายการเสมอ
+  - **ตัวกรองบังคับที่ต้องมีบนแถบ Filter Bar (ถ้าใน DSPF มีระบุ):**
+    1. **รหัสสาขา (`BRN#1`, `BRNRT3`, `BRNPM1`):** Dropdown เลือกสาขา (`00 - สำนักงานใหญ่`, `01 - สาขา 1`, `02 - สาขา 2` หรือ `-- ทุกสาขา --`)
+    2. **ประเภทเอกสาร (`PVCTP#`, `DCDRT3`, `DOCTP#`):** Dropdown เลือกประเภท เช่น `176 - ตั้งเบิกเจ้าหนี้ (Credit)` vs `177 - ใบสำคัญจ่ายสด (Cash)`
+    3. **สถานะการส่ง/ประมวลผล (`TCFRT3`, `STSCDE`):** ตัวกรองสถานะ เช่น รอส่ง สนง.ใหญ่ vs ส่งแล้ว
+    4. **ช่วงวันที่ (`VNDTE#`, `IDTRT3`):** ปฏิทินเลือกวันที่เริ่มต้นและสิ้นสุด
+  - เมื่อผู้ใช้เปลี่ยนค่าใน Dropdown ตัวกรองเหล่านี้ ต้องส่งค่าพารามิเตอร์ไป Query ข้อมูลที่ Backend จริง และรีเซ็ตกลับหน้า 1 (`setPage(1)`) ตาม Rule 7
+
+### 18. มาตรฐานความยืดหยุ่นของ Payload ระหว่าง Next.js และ FastAPI (Flexible Flat/Nested Pydantic Payload Architecture)
+- 🛡️ **ป้องกันปัญหา HTTP 422 Unprocessable Entity เมื่อบันทึกข้อมูล**:
+  - ในโปรแกรมธุรกรรมที่ซับซ้อน Frontend มักจัดกลุ่ม State ตามแท็บหรือสเต็ป เช่น:
+    `{ header: {...}, payee: {...}, invoices: [...], gl_entries: [...] }`
+    ขณะที่บางหน้าจอหรือบางการเรียก API อาจส่งแบบ Flat fields
+  - **ข้อกำหนด Backend (FastAPI Pydantic Model):**
+    - Pydantic Request Model (เช่น `APM260VoucherSaveRequest`, `PUR110SaveRequest`) ต้องประกาศฟิลด์แบบรองรับความยืดหยุ่น:
+      ```python
+      class VoucherSaveRequest(BaseModel):
+          # Flat fields (default)
+          voucher_no: Optional[int] = None
+          due_date: Optional[str] = None
+          payee_name: Optional[str] = ""
+          ...
+          # Nested dictionaries support
+          header: Optional[Dict[str, Any]] = None
+          payee: Optional[Dict[str, Any]] = None
+          invoices: Optional[List[InvoiceLine]] = []
+          gl_entries: Optional[List[GLEntry]] = []
+      ```
+    - ในฟังก์ชัน Router (`create_...`, `update_...`) ต้องดึงค่าแบบมี fallback เช่น:
+      `due_date = (req.header and req.header.get("due_date")) or req.due_date`
+      เพื่อให้การบันทึกข้อมูลทำงานได้เสถียร 100% ไม่ว่า Frontend จะส่งโครงสร้างแบบใด
+
+### 19. มาตรฐาน Function Keys สำหรับการพิมพ์ (F8) และการประมวลผลกลุ่ม (F9) (Batch & Print Action Hotkey Standard)
+- 🖨️ **การพิมพ์เอกสารใบสำคัญ (Voucher Printing):**
+  - ต้องผูกคีย์ลัดและระบุชื่อปุ่มบนหน้าจอเป็น **`พิมพ์ (F8)`** เสมอตามพิมพ์เขียว AS/400 (เช่น ใน `APM260C`)
+  - ห้ามใช้ปุ่ม "Print" หรือ "พิมพ์" ลอยๆ โดยไม่มี F-key กำกับ
+  - ต้องรองรับการกดแป้นพิมพ์ `F8` บนคีย์บอร์ดเพื่อสั่งพิมพ์เอกสารของรายการที่เลือกอยู่ได้ทันที
+- ⚡ **การประมวลผลเป็นชุด (Batch Processing / Group Action):**
+  - ในหน้าจอตัดยอดหรือประมวลผลกลุ่ม (เช่น `APM180C` ส่ง สนง.ใหญ่, `APM195C` ยืนยันโอนเงิน, `APP210C` ตัดเช็คขึ้นเงิน) ต้องใช้คีย์ลัด **`ยืนยัน / ส่ง (F9)`** เสมอ
+  - แถบ Footer Bar ต้องแสดงจำนวนรายการและยอดเงินรวมที่เลือกอยู่แบบ Real-time ตลอดเวลา
+
 ---
 
 
@@ -507,13 +561,14 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, RefreshCw, Plus, Pencil, Trash2, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
+import { Search, RefreshCw, Plus, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react"
 
 // โครงสร้างมาตรฐานแบบพอดีหน้าจอ 100% (เหมือน SSM111)
+// 🚨 กฎเหล็ก: ห้ามมีปุ่ม <- กลับ บน Header ด้านบนเด็ดขาด ให้ใช้ปุ่ม ออก (F3) ที่มุมล่างขวาของ Footer Bar เท่านั้น
 export default function StandardProgramPage() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* 1. ส่วนหัวโปรแกรม — Compact Header (shrink-0) */}
+      {/* 1. ส่วนหัวโปรแกรม — Compact Header (shrink-0) [ห้ามใส่ปุ่มย้อนกลับที่นี่เด็ดขาด] */}
       <div className="border-b bg-card px-4 py-2 shrink-0">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -592,8 +647,9 @@ export default function StandardProgramPage() {
             <Trash2 className="mr-1 h-3 w-3" />ลบ
           </Button>
           <div className="flex-1" />
+          {/* Rule 10: ปุ่ม ออก (F3) ต้องอยู่ขวาสุดของ Footer เสมอ และห้ามใส่ปุ่ม <- กลับ บน Header */}
           <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
-            <ArrowLeft className="mr-1 h-3 w-3" />ออก (F3)
+            <span>ออก (F3)</span>
           </Button>
         </div>
       </div>

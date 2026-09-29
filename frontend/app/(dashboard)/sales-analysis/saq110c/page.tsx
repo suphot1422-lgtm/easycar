@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import {
   Search,
   RefreshCw,
-  ArrowLeft,
   Printer,
   FileSpreadsheet,
   Building2,
@@ -168,16 +167,6 @@ export default function SAQ110CPage() {
         {/* ── 1. Header Card (Gold Standard) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/sales-analysis")}
-              className="border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs h-8 flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับเมนูหลัก</span>
-            </Button>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800">
@@ -599,8 +588,19 @@ export default function SAQ110CPage() {
               F12=รีเฟรช
             </span>
           </div>
-          <div className="font-mono text-[11px] text-slate-400">
-            IBM AS/400 (iSeries) ISZLIB/SALSRC/SAQ110 Modernized
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[11px] text-slate-400">
+              IBM AS/400 (iSeries) ISZLIB/SALSRC/SAQ110 Modernized
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/sales-analysis")}
+              className="h-7 text-xs text-slate-600 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+            >
+              ออก (F3)
+            </Button>
           </div>
         </div>
 

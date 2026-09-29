@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, ArrowLeft,
+  Search, RefreshCw,
   ChevronLeft, ChevronRight,
   FileText, Printer, FileSpreadsheet
 } from "lucide-react"
@@ -193,16 +193,6 @@ export default function APR320CPage() {
         {/* Header Bar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/ap")}
-              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับเมนูหลัก</span>
-            </Button>
             <div className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-indigo-600" />
               <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
