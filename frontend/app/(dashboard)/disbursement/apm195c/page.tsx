@@ -98,7 +98,7 @@ export default function APM195CPage() {
   // ── Filter States (Rule 20) ──
   const [searchQuery, setSearchQuery] = useState("")
   const [bankFilter, setBankFilter] = useState("ALL")
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "transferred">("all")
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "transferred">("pending")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
 
@@ -353,6 +353,38 @@ export default function APM195CPage() {
     }
   }
 
+  // ── Open Confirm Bank Transfer Modal (F9) ──
+  const handleOpenConfirmModal = () => {
+    if (stats.selectedCount === 0) {
+      if (focusedKey) {
+        const target = paginatedTransfers.find(t => getTransferRowKey(t) === focusedKey)
+        if (target) {
+          if (target.transfer_status !== "Y") {
+            toggleSelect(focusedKey)
+            setConfirmModalOpen(true)
+            return
+          } else {
+            alert(
+              `รายการที่เลือก (เลขที่ ${target.voucher_no}) มีสถานะ "โอนเงินผ่านธนาคารแล้ว"\n\nจึงไม่สามารถกดยืนยันการโอนซ้ำได้ หากต้องการเปลี่ยนสถานะ ให้กดปุ่ม "ยกเลิกสถานะโอน (F4)"`
+            )
+            return
+          }
+        }
+      }
+      alert("กรุณาเลือกรายการที่มีสถานะ 'รอโอนธนาคาร' ที่ต้องการบันทึกการโอนเงิน")
+      return
+    }
+
+    if (stats.selectedPendingCount === 0) {
+      alert(
+        `รายการที่เลือกทั้งหมด (${stats.selectedCount} รายการ) มีสถานะ "โอนเงินผ่านธนาคารแล้ว" ทั้งหมด\n\nจึงไม่สามารถกดยืนยันการโอนซ้ำได้ หากต้องการเปลี่ยนสถานะ ให้กดปุ่ม "ยกเลิกสถานะโอน (F4)" หรือเลือกรายการจากแท็บ "รอโอนธนาคาร"`
+      )
+      return
+    }
+
+    setConfirmModalOpen(true)
+  }
+
   // ── Process Bank Transfer (F9 Confirm) ──
   const handleConfirmTransfer = async () => {
     const selectedItems = transfers.filter(t => selectedKeys.includes(getTransferRowKey(t)))
@@ -512,15 +544,7 @@ export default function APM195CPage() {
 
       if (e.key === "F9") {
         e.preventDefault()
-        if (stats.selectedPendingCount > 0) {
-          setConfirmModalOpen(true)
-        } else if (stats.selectedCount === 0 && focusedKey) {
-          const target = paginatedTransfers.find(t => getTransferRowKey(t) === focusedKey)
-          if (target && target.transfer_status !== "Y") {
-            toggleSelect(focusedKey)
-            setConfirmModalOpen(true)
-          }
-        }
+        handleOpenConfirmModal()
         return
       }
 
@@ -742,7 +766,7 @@ export default function APM195CPage() {
         {/* ══ SECTION 3: SUBFILE TABLE (SFL03 - Rule 12 & Rule 21) ══ */}
         <div className="bg-white dark:bg-slate-900 rounded border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
           <div className="overflow-auto max-h-[calc(100vh-390px)] min-h-[260px] relative scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
-            <Table className="text-xs w-full min-w-[1150px] border-collapse">
+            <Table className="text-xs w-full min-w-[1100px] border-collapse">
               <TableHeader className="bg-slate-100 dark:bg-slate-800/90 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10 shadow-sm divide-x divide-slate-200 dark:divide-slate-700">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="w-10 text-center p-2">
@@ -763,15 +787,15 @@ export default function APM195CPage() {
                   <TableHead className="w-12 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ลำดับ</TableHead>
                   <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบอนุมัติ</TableHead>
                   <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">วันที่</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">Batch No.</TableHead>
-                  <TableHead className="w-24 text-xs font-semibold text-slate-700 dark:text-slate-300">แผนก</TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300">ชื่อผู้รับเงิน / เจ้าหนี้</TableHead>
-                  <TableHead className="w-44 text-xs font-semibold text-slate-700 dark:text-slate-300">ธนาคาร / บัญชี</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ประเภทโอน</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">Batch No.</TableHead>
+                  <TableHead className="w-20 text-xs font-semibold text-slate-700 dark:text-slate-300">แผนก</TableHead>
+                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 min-w-[170px]">ชื่อผู้รับเงิน / เจ้าหนี้</TableHead>
+                  <TableHead className="w-40 text-xs font-semibold text-slate-700 dark:text-slate-300">ธนาคาร / บัญชี</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ประเภทโอน</TableHead>
                   <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">ยอดเงินโอน</TableHead>
                   <TableHead className="w-24 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">หัก ณ ที่จ่าย</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">สถานะการโอน</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">การจัดการ</TableHead>
+                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">สถานะการโอน</TableHead>
+                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">การจัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -995,7 +1019,14 @@ export default function APM195CPage() {
             <strong className="font-mono font-bold text-rose-700 dark:text-rose-400">
               {stats.selectedCount}
             </strong>{" "}
-            รายการ ({formatCurrency(stats.selectedNet)} บาท)
+            รายการ
+            {stats.selectedCount > 0 && (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">
+                (รอโอน <strong className="text-amber-600 dark:text-amber-400 font-mono">{stats.selectedPendingCount}</strong>, โอนแล้ว <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{stats.selectedTransferredCount}</strong>)
+              </span>
+            )}
+            {" "}
+            ({formatCurrency(stats.selectedNet)} บาท)
           </span>
         </div>
 
@@ -1044,22 +1075,33 @@ export default function APM195CPage() {
           <Button
             type="button"
             size="sm"
-            onClick={() => setConfirmModalOpen(true)}
-            disabled={stats.selectedPendingCount === 0}
-            title={
-              stats.selectedPendingCount === 0
-                ? "กรุณาเลือกรายการที่มีสถานะ 'รอโอนธนาคาร' (รายการที่เลือกมีสถานะโอนแล้วทั้งหมด)"
-                : `คลิกเพื่อยืนยันการโอนเงิน ${stats.selectedPendingCount} รายการ`
-            }
+            onClick={handleOpenConfirmModal}
             className={cn(
               "text-xs h-8 px-3.5 flex items-center gap-1.5 font-medium shadow-sm transition-all",
               stats.selectedPendingCount > 0
                 ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300 dark:border-slate-700 cursor-not-allowed"
+                : stats.selectedCount > 0
+                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 cursor-pointer"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-60"
             )}
+            title={
+              stats.selectedCount === 0
+                ? "เลือกรายการรอโอน แล้วกดยืนยันการโอนเงิน (F9)"
+                : stats.selectedPendingCount === 0
+                ? "รายการที่เลือกมีสถานะ 'โอนแล้ว' ทั้งหมด (คลิกเพื่อดูคำแนะนำ หรือใช้ปุ่ม F4 ยกเลิกสถานะ)"
+                : `คลิกเพื่อยืนยันการโอนเงิน ${stats.selectedPendingCount} รายการ`
+            }
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>ยืนยันการโอนเงิน {stats.selectedPendingCount > 0 ? `(${stats.selectedPendingCount} ใบ)` : ""} (F9)</span>
+            <span>
+              ยืนยันการโอนเงิน{" "}
+              {stats.selectedPendingCount > 0
+                ? `(${stats.selectedPendingCount} ใบ)`
+                : stats.selectedCount > 0
+                ? `(โอนแล้วทั้งหมด)`
+                : ""}{" "}
+              (F9)
+            </span>
           </Button>
 
           {/* F4: Cancel Bank Transfer */}
@@ -1104,7 +1146,7 @@ export default function APM195CPage() {
 
       {/* ══ MODAL 1: CONFIRM BANK TRANSFER (AS/400 HLP03 / F9) ══ */}
       <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
-        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" showClose={false}>
           <DialogHeader>
             <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-rose-600" />
@@ -1189,7 +1231,7 @@ export default function APM195CPage() {
 
       {/* ══ MODAL 2: CANCEL TRANSFER STATUS CONFIRMATION (AS/400 HLP04 / F4) ══ */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
-        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800" showClose={false}>
           <DialogHeader>
             <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
@@ -1237,7 +1279,7 @@ export default function APM195CPage() {
 
       {/* ══ MODAL 3: DETAIL MODAL (AS/400 SFL05 / F6) ══ */}
       <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 max-h-[85vh] flex flex-col" showClose={false}>
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center justify-between text-slate-900 dark:text-slate-100">
               <div className="flex items-center gap-2">
