@@ -2054,12 +2054,45 @@ def get_apm270c_approved_vouchers(
 def get_apm270c_payments(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
+    company: Optional[str] = None,
+    branch: Optional[str] = None,
+    bank: Optional[str] = None,
+    status: Optional[str] = "all",  # 'A', 'I', 'all'
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List official payment vouchers from BIKRT1"""
+    """List official payment vouchers from BIKRT1 with full filtering and composite keys"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
+
+    if company and company != "ALL":
+        conditions.append("TRIM(r.\"CMPRT1\") = :company")
+        params["company"] = company.strip()
+    if branch and branch != "ALL":
+        conditions.append("TRIM(r.\"BRNRT1\") = :branch")
+        params["branch"] = branch.strip()
+    if bank and bank != "ALL":
+        conditions.append("TRIM(r.\"BAKRT1\") = :bank")
+        params["bank"] = bank.strip()
+
+    if status == "A":
+        conditions.append("COALESCE(TRIM(r.\"STSRT1\"), 'A') = 'A'")
+    elif status == "I":
+        conditions.append("TRIM(r.\"STSRT1\") = 'I'")
+
+    if date_from:
+        d_from_num = _parse_dmy_to_yymmdd(date_from)
+        if d_from_num:
+            conditions.append("r.\"IDTRT1\" >= :date_from")
+            params["date_from"] = d_from_num
+
+    if date_to:
+        d_to_num = _parse_dmy_to_yymmdd(date_to)
+        if d_to_num:
+            conditions.append("r.\"IDTRT1\" <= :date_to")
+            params["date_to"] = d_to_num
 
     if search:
         conditions.append("""(
@@ -2068,21 +2101,40 @@ def get_apm270c_payments(
             OR TRIM(r."VNORT1") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
             OR TRIM(r."NARRT1") ILIKE :search
+            OR TRIM(bk."TNMCDE") ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(conditions)
 
     count_sql = text(f"""
-        SELECT COUNT(*) AS total_count,
-               COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
+        SELECT 
+            COUNT(*) AS total_count,
+            COUNT(CASE WHEN COALESCE(TRIM(r."STSRT1"), 'A') = 'A' THEN 1 END) AS active_count,
+            COUNT(CASE WHEN TRIM(r."STSRT1") = 'I' THEN 1 END) AS cancelled_count,
+            COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
         FROM iszdta."BIKRT1" r
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
     total_count = int(totals["total_count"] if totals else 0)
+    active_count = int(totals["active_count"] if totals else 0)
+    cancelled_count = int(totals["cancelled_count"] if totals else 0)
     total_amt = float(totals["total_amt"] if totals else 0)
+
+    # Distinct banks list for filter
+    bank_sql = text("""
+        SELECT DISTINCT TRIM(r."BAKRT1") AS code, COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT1"), '') AS name, COUNT(*) AS count
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT1")
+        WHERE r."BAKRT1" IS NOT NULL AND TRIM(r."BAKRT1") != ''
+        GROUP BY TRIM(r."BAKRT1"), b."TNMCDE"
+        ORDER BY TRIM(r."BAKRT1") ASC
+    """)
+    bank_rows = db.execute(bank_sql).mappings().fetchall()
+    banks = [{"code": br["code"], "name": br["name"], "count": int(br["count"])} for br in bank_rows]
 
     offset = (page - 1) * page_size
     params["limit"] = page_size
@@ -2093,6 +2145,7 @@ def get_apm270c_payments(
             COALESCE(r."STSRT1", 'A') AS status,
             TRIM(r."CMPRT1") AS company_code,
             TRIM(r."BRNRT1") AS branch_code,
+            COALESCE(TRIM(r."DCDRT1"), '171') AS doc_code,
             r."DNORT1" AS payment_no,
             r."IDTRT1" AS payment_date_num,
             TRIM(r."RDNRT1") AS ref_invoice_no,
@@ -2121,6 +2174,7 @@ def get_apm270c_payments(
             "status": r["status"] or "A",
             "company_code": r["company_code"] or "99",
             "branch_code": r["branch_code"] or "00",
+            "doc_code": r["doc_code"] or "171",
             "payment_no": int(r["payment_no"]) if r["payment_no"] is not None else 0,
             "payment_date": _format_as400_dmy(r["payment_date_num"]),
             "payment_date_num": int(r["payment_date_num"]) if r["payment_date_num"] else 0,
@@ -2145,21 +2199,46 @@ def get_apm270c_payments(
     return {
         "items": items,
         "total": total_count,
+        "active_count": active_count,
+        "cancelled_count": cancelled_count,
         "page": page,
         "page_size": page_size,
         "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
         "total_amount_sum": total_amt,
+        "banks": banks,
     }
 
 
 @router.get("/apm270c/payments/{payment_no}")
-def get_apm270c_payment_detail(payment_no: int, db: Session = Depends(get_db)):
-    """Fetch complete detail of a Payment Voucher including Invoices and GL Entries"""
-    h_sql = text("""
+def get_apm270c_payment_detail(
+    payment_no: int,
+    doc_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
+    """Fetch complete detail of a Payment Voucher including Invoices and GL Entries with composite key support"""
+    conditions = ["r.\"DNORT1\" = :p_no"]
+    params: Dict[str, Any] = {"p_no": payment_no}
+
+    if doc_code and doc_code != "ALL":
+        conditions.append("TRIM(r.\"DCDRT1\") = :doc_code")
+        params["doc_code"] = doc_code.strip()
+    if branch_code and branch_code != "ALL":
+        conditions.append("TRIM(r.\"BRNRT1\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+    if company_code and company_code != "ALL":
+        conditions.append("TRIM(r.\"CMPRT1\") = :company_code")
+        params["company_code"] = company_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    h_sql = text(f"""
         SELECT 
             COALESCE(r."STSRT1", 'A') AS status,
             TRIM(r."CMPRT1") AS company_code,
             TRIM(r."BRNRT1") AS branch_code,
+            COALESCE(TRIM(r."DCDRT1"), '171') AS doc_code,
             r."DNORT1" AS payment_no,
             r."IDTRT1" AS payment_date_num,
             TRIM(r."RDNRT1") AS ref_invoice_no,
@@ -2174,12 +2253,13 @@ def get_apm270c_payment_detail(payment_no: int, db: Session = Depends(get_db)):
         FROM iszdta."BIKRT1" r
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
-        WHERE r."DNORT1" = :p_no
+        WHERE {where_clause}
         LIMIT 1
     """)
-    h = db.execute(h_sql, {"p_no": payment_no}).mappings().fetchone()
+    h = db.execute(h_sql, params).mappings().fetchone()
     if not h:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสำคัญจ่ายเลขที่ {payment_no}")
+
 
     chq_sql = text("""
         SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
@@ -2258,6 +2338,7 @@ def get_apm270c_payment_detail(payment_no: int, db: Session = Depends(get_db)):
         "status": h["status"] or "A",
         "company_code": h["company_code"] or "99",
         "branch_code": h["branch_code"] or "00",
+        "doc_code": h["doc_code"] or "171",
         "payment_no": int(h["payment_no"]),
         "payment_date": _format_as400_dmy(h["payment_date_num"]),
         "payment_date_num": int(h["payment_date_num"] or 0),
@@ -2424,14 +2505,35 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
 
 
 @router.delete("/apm270c/payments/{payment_no}")
-def cancel_apm270c_payment(payment_no: int, db: Session = Depends(get_db)):
-    """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2"""
-    upd_rt1 = text("""
+def cancel_apm270c_payment(
+    payment_no: int,
+    doc_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
+    """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2 with multi-branch composite key safety"""
+    conditions = ["\"DNORT1\" = :p_no"]
+    params: Dict[str, Any] = {"p_no": payment_no}
+
+    if doc_code and doc_code != "ALL":
+        conditions.append("TRIM(\"DCDRT1\") = :doc_code")
+        params["doc_code"] = doc_code.strip()
+    if branch_code and branch_code != "ALL":
+        conditions.append("TRIM(\"BRNRT1\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+    if company_code and company_code != "ALL":
+        conditions.append("TRIM(\"CMPRT1\") = :company_code")
+        params["company_code"] = company_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    upd_rt1 = text(f"""
         UPDATE iszdta."BIKRT1"
         SET "STSRT1" = 'I'
-        WHERE "DNORT1" = :p_no
+        WHERE {where_clause}
     """)
-    res = db.execute(upd_rt1, {"p_no": payment_no})
+    res = db.execute(upd_rt1, params)
     if res.rowcount == 0:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
 
@@ -2439,6 +2541,7 @@ def cancel_apm270c_payment(payment_no: int, db: Session = Depends(get_db)):
     db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
     db.commit()
     return {"status": "success", "message": f"ยกเลิกใบจ่ายเงินเลขที่ {payment_no} เรียบร้อยแล้ว"}
+
 
 
 # ==============================================================================
