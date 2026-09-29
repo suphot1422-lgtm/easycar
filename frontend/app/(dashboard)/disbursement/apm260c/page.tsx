@@ -755,9 +755,9 @@ export default function APM260CPage() {
                 จัดทำใบอนุมัติการจ่ายเงิน
               </h1>
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400">[APM260C]</span>
-              <span className="text-xs text-slate-400 font-normal ml-2">
-                (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)
-              </span>
+              <Badge variant="outline" className="text-[10px] text-slate-500 border-slate-300 font-normal ml-1">
+                ดับเบิลคลิกเพื่อแก้ไข
+              </Badge>
             </div>
             <p className="text-[11px] text-slate-400">
               Online Issue Payment Approval Voucher As Request
@@ -956,7 +956,7 @@ export default function APM260CPage() {
                       onDoubleClick={() => handleOpenDetail(v.voucher_no, "edit")}
                       className={cn(
                         "hover:bg-slate-50/80 cursor-pointer transition-colors",
-                        isSelected && "bg-rose-50/40"
+                        isSelected && "bg-blue-50/80 dark:bg-blue-950/40 font-medium shadow-[inset_3px_0_0_0_#2563eb]"
                       )}
                     >
                       <TableCell className="text-center font-mono text-xs text-slate-500">
@@ -1092,8 +1092,8 @@ export default function APM260CPage() {
 
     {/* Section 4: Fixed Bottom Footer Bar (SSM110 Standard & Rule 10) */}
     <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
-      <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-        <span>
+      <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 min-w-0 mr-4">
+        <span className="shrink-0">
           ยอดเงินจ่ายสุทธิรวม:{" "}
           <strong className="font-mono font-bold text-slate-900 dark:text-white text-sm">
             {formatCurrency(stats.totalNet)}
@@ -1101,12 +1101,12 @@ export default function APM260CPage() {
           บาท
         </span>
         <span className="text-slate-300 dark:text-slate-700">|</span>
-        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-mono hidden lg:inline">
+        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-mono hidden xl:inline truncate">
           [Enter] แก้ไข | [F1] จัดทำใหม่ | [F5] แก้ไข | [F8] พิมพ์ | [F12] รีเฟรช
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <Button
           type="button"
           size="sm"
@@ -1114,7 +1114,7 @@ export default function APM260CPage() {
           className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>+ จัดทำใบอนุมัติใหม่ (F1)</span>
+          <span>จัดทำใบอนุมัติใหม่ (F1)</span>
         </Button>
 
         <Button
