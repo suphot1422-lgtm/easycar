@@ -511,7 +511,7 @@ export function VoucherPrintDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-2xl">
+      <DialogContent showClose={false} className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-2xl">
         {/* Modal Actions Bar (Not Printed) */}
         <div className="print:hidden px-6 py-3 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 shrink-0">
           <div className="flex items-center gap-2">

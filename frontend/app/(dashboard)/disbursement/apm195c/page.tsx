@@ -15,7 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
 } from "@/components/ui/dialog"
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
@@ -784,18 +784,18 @@ export default function APM195CPage() {
                       )}
                     </button>
                   </TableHead>
-                  <TableHead className="w-12 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ลำดับ</TableHead>
-                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบอนุมัติ</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">วันที่</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">Batch No.</TableHead>
-                  <TableHead className="w-20 text-xs font-semibold text-slate-700 dark:text-slate-300">แผนก</TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 min-w-[170px]">ชื่อผู้รับเงิน / เจ้าหนี้</TableHead>
-                  <TableHead className="w-40 text-xs font-semibold text-slate-700 dark:text-slate-300">ธนาคาร / บัญชี</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ประเภทโอน</TableHead>
-                  <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">ยอดเงินโอน</TableHead>
-                  <TableHead className="w-24 text-right text-xs font-semibold text-slate-700 dark:text-slate-300">หัก ณ ที่จ่าย</TableHead>
-                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">สถานะการโอน</TableHead>
-                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">การจัดการ</TableHead>
+                  <TableHead className="w-12 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">ลำดับ</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">เลขที่ใบอนุมัติ</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">วันที่</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">Batch No.</TableHead>
+                  <TableHead className="w-20 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">แผนก</TableHead>
+                  <TableHead className="text-xs font-semibold text-slate-700 dark:text-slate-300 min-w-[170px] whitespace-nowrap">ชื่อผู้รับเงิน / เจ้าหนี้</TableHead>
+                  <TableHead className="w-40 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">ธนาคาร / บัญชี</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">ประเภทโอน</TableHead>
+                  <TableHead className="w-28 text-right text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">ยอดเงินโอน</TableHead>
+                  <TableHead className="w-24 text-right text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">หัก ณ ที่จ่าย</TableHead>
+                  <TableHead className="w-28 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">สถานะการโอน</TableHead>
+                  <TableHead className="w-16 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">การจัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -911,24 +911,24 @@ export default function APM195CPage() {
                         </TableCell>
 
                         {/* Net Amount */}
-                        <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                           {formatCurrency(item.net_amount)}
                         </TableCell>
 
                         {/* WHT Amount */}
-                        <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400">
+                        <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">
                           {item.wht_amount > 0 ? formatCurrency(item.wht_amount) : "-"}
                         </TableCell>
 
                         {/* Transfer Status Badge */}
-                        <TableCell className="text-center">
+                        <TableCell className="text-center px-1 whitespace-nowrap">
                           {isTransferred ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] border-emerald-200 flex items-center justify-center gap-1 mx-auto">
+                            <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] border-emerald-200 flex items-center justify-center gap-1 mx-auto whitespace-nowrap">
                               <CheckCircle2 className="w-2.5 h-2.5" />
                               โอนแล้ว
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[10px] border-amber-300 mx-auto">
+                            <Badge variant="outline" className="bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[10px] border-amber-300 mx-auto whitespace-nowrap">
                               รอโอนธนาคาร
                             </Badge>
                           )}
@@ -1005,8 +1005,8 @@ export default function APM195CPage() {
       {/* ══ SECTION 4: PINNED BOTTOM FOOTER BAR (Rule 10, 21, 22) ══ */}
       <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
         {/* Left: Summary Stats */}
-        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-          <span>
+        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+          <span className="whitespace-nowrap">
             ยอดเงินรวม:{" "}
             <strong className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
               {formatCurrency(stats.totalNet)}
@@ -1014,7 +1014,7 @@ export default function APM195CPage() {
             บาท
           </span>
           <span className="text-slate-300 dark:text-slate-700">|</span>
-          <span>
+          <span className="whitespace-nowrap">
             เลือกแล้ว:{" "}
             <strong className="font-mono font-bold text-rose-700 dark:text-rose-400">
               {stats.selectedCount}
@@ -1339,21 +1339,26 @@ export default function APM195CPage() {
 
               {/* Invoices Breakdown Table */}
               <div className="space-y-1.5">
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  รายการตั้งเบิก / Invoice Breakdown (171)
-                </h3>
-                <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-blue-600" />
+                    รายการตั้งเบิก / Invoice Breakdown (171)
+                  </h3>
+                  <span className="text-[11px] text-slate-500 font-mono">
+                    {(selectedDetail.invoices || []).length} รายการ
+                  </span>
+                </div>
+                <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden max-h-56 overflow-y-auto">
                   <Table className="text-xs">
-                    <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 shadow-sm">
                       <TableRow>
-                        <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                        <TableHead className="w-32">เลขที่เอกสาร</TableHead>
-                        <TableHead className="w-24 text-center">วันที่</TableHead>
-                        <TableHead>คำอธิบาย</TableHead>
-                        <TableHead className="w-28 text-right">ยอดเงิน</TableHead>
-                        <TableHead className="w-24 text-right">ภาษี หัก ณ ที่จ่าย</TableHead>
-                        <TableHead className="w-28 text-right">สุทธิ</TableHead>
+                        <TableHead className="w-12 text-center whitespace-nowrap">ลำดับ</TableHead>
+                        <TableHead className="w-32 whitespace-nowrap">เลขที่เอกสาร</TableHead>
+                        <TableHead className="w-24 text-center whitespace-nowrap">วันที่</TableHead>
+                        <TableHead className="whitespace-nowrap">คำอธิบาย</TableHead>
+                        <TableHead className="w-28 text-right whitespace-nowrap">ยอดเงิน</TableHead>
+                        <TableHead className="w-24 text-right whitespace-nowrap">ภาษี หัก ณ ที่จ่าย</TableHead>
+                        <TableHead className="w-28 text-right whitespace-nowrap">สุทธิ</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1377,26 +1382,49 @@ export default function APM195CPage() {
                         ))
                       )}
                     </TableBody>
+                    {(selectedDetail.invoices || []).length > 0 && (
+                      <TableFooter className="bg-slate-50 dark:bg-slate-800/90 font-bold sticky bottom-0 z-10 border-t-2 border-slate-300 dark:border-slate-700">
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-right font-semibold text-slate-700 dark:text-slate-300">
+                            รวมรายการตั้งเบิก ({(selectedDetail.invoices || []).length} ใบ):
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-slate-900 dark:text-slate-100 font-bold">
+                            {formatCurrency((selectedDetail.invoices || []).reduce((s: number, i: any) => s + Number(i.invoice_amount || i.gross_amount || 0), 0))}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 font-bold">
+                            {formatCurrency((selectedDetail.invoices || []).reduce((s: number, i: any) => s + Number(i.wht_amount || i.tax_amount || 0), 0))}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold">
+                            {formatCurrency((selectedDetail.invoices || []).reduce((s: number, i: any) => s + Number(i.net_amount || 0), 0))}
+                          </TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    )}
                   </Table>
                 </div>
               </div>
 
               {/* GL Distribution Entries */}
               <div className="space-y-1.5">
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-                  การลงบัญชี / General Ledger Entries (GSKGT2)
-                </h3>
-                <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                    การลงบัญชี / General Ledger Entries (GSKGT2)
+                  </h3>
+                  <span className="text-[11px] text-slate-500 font-mono">
+                    {(selectedDetail.gl_entries || []).length} รายการ
+                  </span>
+                </div>
+                <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden max-h-48 overflow-y-auto">
                   <Table className="text-xs">
-                    <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 shadow-sm">
                       <TableRow>
-                        <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                        <TableHead className="w-28">รหัสบัญชี</TableHead>
-                        <TableHead>ชื่อบัญชี</TableHead>
-                        <TableHead className="w-16 text-center">D/C</TableHead>
-                        <TableHead className="w-28 text-right">เดบิต</TableHead>
-                        <TableHead className="w-28 text-right">เครดิต</TableHead>
+                        <TableHead className="w-12 text-center whitespace-nowrap">ลำดับ</TableHead>
+                        <TableHead className="w-28 whitespace-nowrap">รหัสบัญชี</TableHead>
+                        <TableHead className="whitespace-nowrap">ชื่อบัญชี</TableHead>
+                        <TableHead className="w-16 text-center whitespace-nowrap">D/C</TableHead>
+                        <TableHead className="w-28 text-right whitespace-nowrap">เดบิต</TableHead>
+                        <TableHead className="w-28 text-right whitespace-nowrap">เครดิต</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1432,6 +1460,21 @@ export default function APM195CPage() {
                         })
                       )}
                     </TableBody>
+                    {(selectedDetail.gl_entries || []).length > 0 && (
+                      <TableFooter className="bg-slate-50 dark:bg-slate-800/90 font-bold sticky bottom-0 z-10 border-t-2 border-slate-300 dark:border-slate-700">
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-right font-semibold text-slate-700 dark:text-slate-300">
+                            รวมยอดผังบัญชี:
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-blue-600 dark:text-blue-400 font-bold">
+                            {formatCurrency((selectedDetail.gl_entries || []).reduce((s: number, g: any) => s + (g.debit_credit === "D" || (g.debit && g.debit > 0) ? Number(g.amount || g.debit || 0) : 0), 0))}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400 font-bold">
+                            {formatCurrency((selectedDetail.gl_entries || []).reduce((s: number, g: any) => s + (!(g.debit_credit === "D" || (g.debit && g.debit > 0)) ? Number(g.amount || g.credit || 0) : 0), 0))}
+                          </TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    )}
                   </Table>
                 </div>
               </div>
