@@ -1032,8 +1032,8 @@ export default function APM270CPage() {
                       <TableCell className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-xs">
                         {p.payee_name}
                       </TableCell>
-                      <TableCell className="text-slate-600">
-                        <div>{p.bank_name || p.bank_code || "-"}</div>
+                      <TableCell className="text-slate-600 whitespace-nowrap">
+                        <div className="font-medium text-slate-800 dark:text-slate-200">{p.bank_name || p.bank_code || "-"}</div>
                         {p.cheque_no && (
                           <div className="font-mono text-[10px] text-slate-500">
                             ช.{p.cheque_no}
