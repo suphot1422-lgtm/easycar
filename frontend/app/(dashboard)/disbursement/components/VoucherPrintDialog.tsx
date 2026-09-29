@@ -1,18 +1,17 @@
 "use client"
 
-import React, { useRef } from "react"
-import { Printer, X } from "lucide-react"
+import React, { useRef, useEffect } from "react"
+import { Printer, X, FileText } from "lucide-react"
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { formatCurrency, thaiBahtText } from "@/lib/utils"
 
 export interface VoucherPrintData {
-  voucher_title: string // e.g. "ใบสำคัญจ่ายเงิน (Payment Voucher)"
+  voucher_title: string // e.g. "ใบขออนุมัติการจ่ายเงิน (Approval Voucher)"
   doc_no: string | number
   doc_date: string
   ref_doc_no?: string
@@ -52,7 +51,272 @@ export interface VoucherPrintData {
 interface VoucherPrintDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  data: VoucherPrintData | null
+  data: VoucherPrintData | VoucherPrintData[] | null
+}
+
+function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrintData; isMulti: boolean; index: number; total: number }) {
+  const debitEntries = (data.gl_entries || []).filter(
+    (g) => (g.debit_credit || "D").toUpperCase() === "D"
+  )
+  const creditEntries = (data.gl_entries || []).filter(
+    (g) => (g.debit_credit || "").toUpperCase() === "C"
+  )
+  const totalDebit = debitEntries.reduce((sum, g) => sum + (g.amount || 0), 0)
+  const totalCredit = creditEntries.reduce((sum, g) => sum + (g.amount || 0), 0)
+
+  return (
+    <div
+      className="voucher-sheet w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
+      style={{ minHeight: "297mm", fontFamily: "'Sarabun', 'Inter', sans-serif" }}
+    >
+      {/* 1. Company Header */}
+      <div className="border-b-2 border-slate-800 pb-3 mb-4">
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              บริษัท นวสยามโลหะการ จำกัด
+            </h1>
+            <p className="text-xs text-slate-600 mt-0.5">
+              NAWASIAM METAL CO., LTD. (สำนักงานใหญ่ / สาขา 00)
+            </p>
+            <p className="text-[11px] text-slate-500">
+              เลขประจำตัวผู้เสียภาษี: 0105530005085
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="inline-block border-2 border-slate-800 px-3 py-1 font-bold text-base text-slate-900 bg-slate-50">
+              {data.voucher_title}
+            </div>
+            <div className="text-xs font-mono font-bold mt-1.5 text-slate-700">
+              เลขที่: <span className="text-indigo-900 text-sm">{data.doc_no}</span>
+            </div>
+            <div className="text-xs text-slate-600">
+              วันที่: <span className="font-semibold">{data.doc_date}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Voucher Header Info */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs bg-slate-50/70 p-3 rounded border border-slate-200 mb-4">
+        <div>
+          <span className="text-slate-500 font-medium">จ่ายให้ (Pay To): </span>
+          <span className="font-bold text-slate-900">
+            {data.payee_name} {data.payee_code ? `(${data.payee_code})` : ""}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 font-medium">เลขที่อ้างอิง (Ref No): </span>
+          <span className="font-semibold text-slate-900">
+            {data.ref_doc_no || "-"}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 font-medium">เลขประจำตัวผู้เสียภาษี: </span>
+          <span className="font-semibold text-slate-800">
+            {data.tax_id || "-"}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 font-medium">วันครบกำหนด (Due Date): </span>
+          <span className="font-semibold text-slate-800">
+            {data.due_date || "-"}
+          </span>
+        </div>
+        <div className="col-span-2">
+          <span className="text-slate-500 font-medium">วิธีการชำระ: </span>
+          <span className="font-semibold text-slate-800">
+            {data.payment_method || "เช็ค / เงินฝากธนาคาร"}
+            {data.bank_name ? ` • ธนาคาร: ${data.bank_name}` : ""}
+            {data.cheque_no ? ` • เช็คเลขที่: ${data.cheque_no}` : ""}
+            {data.cheque_date ? ` • วันที่ในเช็ค: ${data.cheque_date}` : ""}
+          </span>
+        </div>
+        {data.narrative && (
+          <div className="col-span-2">
+            <span className="text-slate-500 font-medium">คำอธิบาย: </span>
+            <span className="text-slate-800">{data.narrative}</span>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Invoices / Slips Table (If present) */}
+      {data.invoices && data.invoices.length > 0 && (
+        <div className="mb-4">
+          <div className="text-xs font-bold text-slate-700 mb-1">
+            รายการใบแจ้งหนี้ / ใบกำกับภาษีที่ชำระ:
+          </div>
+          <table className="w-full text-xs border-collapse border border-slate-300">
+            <thead>
+              <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                <th className="py-1 px-2 border-r border-slate-300 w-10 text-center">ลำดับ</th>
+                <th className="py-1 px-2 border-r border-slate-300 text-left">เลขที่ใบแจ้งหนี้</th>
+                <th className="py-1 px-2 border-r border-slate-300 w-20 text-center">วันที่</th>
+                <th className="py-1 px-2 border-r border-slate-300 text-left">รายละเอียด</th>
+                <th className="py-1 px-2 border-r border-slate-300 w-24 text-right">ยอดก่อนภาษี</th>
+                <th className="py-1 px-2 border-r border-slate-300 w-20 text-right">หัก ณ ที่จ่าย</th>
+                <th className="py-1 px-2 w-24 text-right">ยอดสุทธิ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.invoices.map((inv, idx) => (
+                <tr key={idx} className="border-b border-slate-200">
+                  <td className="py-1 px-2 border-r border-slate-200 text-center font-mono text-slate-500">
+                    {idx + 1}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 font-mono font-semibold text-slate-800">
+                    {inv.invoice_no}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-center font-mono text-slate-600">
+                    {inv.invoice_date || "-"}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-slate-700 truncate max-w-[200px]">
+                    {inv.narrative || "-"}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-right font-mono">
+                    {formatCurrency(inv.amount)}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-right font-mono text-amber-700">
+                    {formatCurrency(inv.wht_amount || 0)}
+                  </td>
+                  <td className="py-1 px-2 text-right font-mono font-bold text-slate-900">
+                    {formatCurrency(inv.net_amount)}
+                  </td>
+                </tr>
+              ))}
+              {/* Invoice Totals */}
+              <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
+                <td colSpan={4} className="py-1 px-2 border-r border-slate-300 text-right">
+                  รวมยอดใบแจ้งหนี้ ({data.invoices.length} รายการ)
+                </td>
+                <td className="py-1 px-2 border-r border-slate-300 text-right font-mono">
+                  {formatCurrency(data.total_gross)}
+                </td>
+                <td className="py-1 px-2 border-r border-slate-300 text-right font-mono text-amber-700">
+                  {formatCurrency(data.total_wht || 0)}
+                </td>
+                <td className="py-1 px-2 text-right font-mono text-slate-900">
+                  {formatCurrency(data.net_amount)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* 4. Accounting Entries (GL Distribution) */}
+      <div className="mb-4">
+        <div className="text-xs font-bold text-slate-700 mb-1">
+          การบันทึกบัญชี (General Ledger Distribution):
+        </div>
+        <table className="w-full text-xs border-collapse border border-slate-300">
+          <thead>
+            <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+              <th className="py-1 px-2 border-r border-slate-300 w-28 text-left">รหัสบัญชี</th>
+              <th className="py-1 px-2 border-r border-slate-300 text-left">ชื่อผังบัญชี</th>
+              <th className="py-1 px-2 border-r border-slate-300 text-left">คำอธิบายรายการ</th>
+              <th className="py-1 px-2 border-r border-slate-300 w-28 text-right">เดบิต (Dr)</th>
+              <th className="py-1 px-2 w-28 text-right">เครดิต (Cr)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data.gl_entries || []).map((gl, idx) => {
+              const isDr = (gl.debit_credit || "D").toUpperCase() === "D"
+              return (
+                <tr key={idx} className="border-b border-slate-200">
+                  <td className="py-1 px-2 border-r border-slate-200 font-mono font-bold text-slate-800">
+                    {gl.account_code}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200">
+                    <span className={isDr ? "" : "pl-4 text-slate-700"}>
+                      {gl.account_name}
+                    </span>
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-slate-500 text-[11px]">
+                    {gl.narrative || "-"}
+                  </td>
+                  <td className="py-1 px-2 border-r border-slate-200 text-right font-mono">
+                    {isDr ? formatCurrency(gl.amount) : ""}
+                  </td>
+                  <td className="py-1 px-2 text-right font-mono">
+                    {!isDr ? formatCurrency(gl.amount) : ""}
+                  </td>
+                </tr>
+              );
+            })}
+            {/* Totals Row */}
+            <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
+              <td colSpan={3} className="py-1 px-2 border-r border-slate-300 text-right">
+                รวมยอดเดบิต / เครดิต
+              </td>
+              <td className="py-1 px-2 border-r border-slate-300 text-right font-mono text-indigo-900">
+                {formatCurrency(totalDebit || data.net_amount)}
+              </td>
+              <td className="py-1 px-2 text-right font-mono text-indigo-900">
+                {formatCurrency(totalCredit || data.net_amount)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* 5. Summary & Thai Baht Text */}
+      <div className="border border-slate-300 rounded p-3 bg-slate-50/50 mb-6">
+        <div className="flex justify-between items-center text-xs">
+          <div>
+            <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
+            <span className="font-bold text-slate-900 text-sm ml-1">
+              ( {thaiBahtText(data.net_amount)} )
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-slate-500 font-medium mr-2">ยอดเงินสุทธิ:</span>
+            <span className="font-mono font-bold text-base text-indigo-950">
+              {formatCurrency(data.net_amount)} บาท
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 6. Official Signature Boxes (4 Columns) */}
+      <div className="grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-3">
+        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+          <span className="font-bold text-slate-700">ผู้จัดทำ</span>
+          <div className="border-b border-dashed border-slate-400 mx-2"></div>
+          <div className="text-[11px] text-slate-500">
+            วันที่ ...../...../.....
+          </div>
+        </div>
+        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+          <span className="font-bold text-slate-700">ผู้ตรวจสอบ</span>
+          <div className="border-b border-dashed border-slate-400 mx-2"></div>
+          <div className="text-[11px] text-slate-500">
+            วันที่ ...../...../.....
+          </div>
+        </div>
+        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+          <span className="font-bold text-slate-700">ผู้อนุมัติจ่าย</span>
+          <div className="border-b border-dashed border-slate-400 mx-2"></div>
+          <div className="text-[11px] text-slate-500">
+            วันที่ ...../...../.....
+          </div>
+        </div>
+        <div className="flex flex-col justify-between h-24">
+          <span className="font-bold text-slate-700">ผู้จ่ายเงิน / ผู้รับเงิน</span>
+          <div className="border-b border-dashed border-slate-400 mx-2"></div>
+          <div className="text-[11px] text-slate-500">
+            วันที่ ...../...../.....
+          </div>
+        </div>
+      </div>
+
+      {/* 7. Footer Notice */}
+      <div className="mt-4 text-[10px] text-slate-400 flex justify-between">
+        <span>พิมพ์โดยระบบ OpenSoft ERP (IBM AS/400 Modernized)</span>
+        <span>{isMulti ? `เอกสารชุดที่ ${index} / ${total}` : "หน้า 1 / 1"}</span>
+      </div>
+    </div>
+  )
 }
 
 export function VoucherPrintDialog({
@@ -62,7 +326,29 @@ export function VoucherPrintDialog({
 }: VoucherPrintDialogProps) {
   const printRef = useRef<HTMLDivElement>(null)
 
+  // Hotkeys: Escape or F3 to close preview
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "F3") {
+        e.preventDefault()
+        e.stopPropagation()
+        onOpenChange(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [open, onOpenChange])
+
   if (!data) return null
+
+  const voucherList: VoucherPrintData[] = Array.isArray(data) ? data : [data]
+  if (voucherList.length === 0) return null
+
+  const isMulti = voucherList.length > 1
+  const titleText = isMulti
+    ? `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ใบขออนุมัติการจ่ายเงิน (${voucherList.length} รายการ)`
+    : `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ${voucherList[0].voucher_title}`
 
   const handlePrint = () => {
     const content = printRef.current
@@ -99,7 +385,7 @@ export function VoucherPrintDialog({
         <html>
           <head>
             <meta charset="utf-8" />
-            <title>${data.voucher_title} - ${data.doc_no}</title>
+            <title>${isMulti ? `พิมพ์ใบขออนุมัติการจ่ายเงิน (${voucherList.length} รายการ)` : `${voucherList[0].voucher_title} - ${voucherList[0].doc_no}`}</title>
             ${styles}
             <style>
               @page {
@@ -128,6 +414,20 @@ export function VoucherPrintDialog({
                 box-shadow: none !important;
                 background: transparent !important;
               }
+              .voucher-sheet {
+                page-break-after: always !important;
+                break-after: page !important;
+                min-height: 297mm;
+                padding: 0 !important;
+                margin: 0 0 10mm 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+              }
+              .voucher-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+                margin-bottom: 0 !important;
+              }
             </style>
           </head>
           <body>
@@ -143,9 +443,7 @@ export function VoucherPrintDialog({
         iframe.contentWindow?.focus()
         iframe.contentWindow?.print()
         setTimeout(() => {
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe)
-          }
+          document.body.removeChild(iframe)
         }, 1500)
       }, 350)
     } catch (e) {
@@ -154,24 +452,21 @@ export function VoucherPrintDialog({
     }
   }
 
-  const debitEntries = (data.gl_entries || []).filter(
-    (g) => (g.debit_credit || "D").toUpperCase() === "D"
-  )
-  const creditEntries = (data.gl_entries || []).filter(
-    (g) => (g.debit_credit || "").toUpperCase() === "C"
-  )
-  const totalDebit = debitEntries.reduce((sum, g) => sum + (g.amount || 0), 0)
-  const totalCredit = creditEntries.reduce((sum, g) => sum + (g.amount || 0), 0)
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-2xl">
         {/* Modal Actions Bar (Not Printed) */}
-        <div className="print:hidden px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+        <div className="print:hidden px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
+            <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span className="font-bold text-slate-800 dark:text-slate-100 text-sm">
-              ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — {data.voucher_title}
+              {titleText}
             </span>
+            {isMulti && (
+              <Badge className="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 text-[11px] px-2 py-0.5 font-bold">
+                รวม {voucherList.length} ใบ
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -180,7 +475,7 @@ export function VoucherPrintDialog({
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center gap-1.5 h-8 px-4 shadow cursor-pointer"
             >
               <Printer className="h-4 w-4" />
-              <span>พิมพ์เอกสาร</span>
+              <span>{isMulti ? `พิมพ์เอกสารทั้งหมด (${voucherList.length} ใบ)` : "พิมพ์เอกสาร"}</span>
             </Button>
             <Button
               size="sm"
@@ -188,236 +483,41 @@ export function VoucherPrintDialog({
               onClick={() => onOpenChange(false)}
               className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300 cursor-pointer"
             >
-              <X className="h-4 w-4 mr-1" /> ปิด
+              <X className="h-4 w-4 mr-1" /> ปิด (F3)
             </Button>
           </div>
         </div>
 
         {/* Printable Voucher Paper */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950 flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible">
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950 flex flex-col items-center print:p-0 print:m-0 print:bg-white print:overflow-visible scrollbar-thin scrollbar-thumb-slate-300">
           <div
             id="printable-area"
             ref={printRef}
-            className="w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
-            style={{ minHeight: "297mm", fontFamily: "'Sarabun', 'Inter', sans-serif" }}
+            className="w-full flex flex-col items-center"
           >
-            {/* 1. Company Header */}
-            <div className="border-b-2 border-slate-800 pb-3 mb-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                    บริษัท นวสยามโลหะการ จำกัด
-                  </h1>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    NAWASIAM METAL CO., LTD. (สำนักงานใหญ่ / สาขา 00)
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    เลขประจำตัวผู้เสียภาษี: 0105530005085
-                  </p>
-                </div>
-                <div className="text-right">
-                  <div className="inline-block border-2 border-slate-800 px-3 py-1 font-bold text-base text-slate-900 bg-slate-50">
-                    {data.voucher_title}
+            {voucherList.map((vData, idx) => (
+              <div key={idx} className="w-full max-w-3xl mb-8 print:mb-0">
+                {isMulti && (
+                  <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 text-[10px]">
+                        ใบที่ {idx + 1} / {voucherList.length}
+                      </Badge>
+                      <span>เลขที่ {vData.doc_no} — {vData.payee_name}</span>
+                    </div>
+                    <span className="font-mono text-indigo-900 dark:text-indigo-400 font-bold">
+                      {formatCurrency(vData.net_amount)} บาท
+                    </span>
                   </div>
-                  <div className="text-xs font-mono font-bold mt-1.5 text-slate-700">
-                    เลขที่: <span className="text-indigo-900 text-sm">{data.doc_no}</span>
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    วันที่: <span className="font-semibold">{data.doc_date}</span>
-                  </div>
-                </div>
+                )}
+                <SingleVoucherSheet
+                  data={vData}
+                  isMulti={isMulti}
+                  index={idx + 1}
+                  total={voucherList.length}
+                />
               </div>
-            </div>
-
-            {/* 2. Voucher Header Info */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs bg-slate-50/70 p-3 rounded border border-slate-200 mb-4">
-              <div>
-                <span className="text-slate-500 font-medium">จ่ายให้ (Pay To): </span>
-                <span className="font-bold text-slate-900">
-                  {data.payee_name} {data.payee_code ? `(${data.payee_code})` : ""}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium">เลขที่อ้างอิง (Ref No): </span>
-                <span className="font-semibold text-slate-900">
-                  {data.ref_doc_no || "-"}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium">เลขประจำตัวผู้เสียภาษี: </span>
-                <span className="font-semibold text-slate-800">
-                  {data.tax_id || "-"}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium">วันครบกำหนด (Due Date): </span>
-                <span className="font-semibold text-slate-800">
-                  {data.due_date || "-"}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-slate-500 font-medium">วิธีการชำระ: </span>
-                <span className="font-semibold text-slate-800">
-                  {data.payment_method || "เช็ค / เงินฝากธนาคาร"}
-                  {data.bank_name ? ` • ธนาคาร: ${data.bank_name}` : ""}
-                  {data.cheque_no ? ` • เช็คเลขที่: ${data.cheque_no}` : ""}
-                  {data.cheque_date ? ` • วันที่ในเช็ค: ${data.cheque_date}` : ""}
-                </span>
-              </div>
-              {data.narrative && (
-                <div className="col-span-2">
-                  <span className="text-slate-500 font-medium">คำอธิบาย: </span>
-                  <span className="text-slate-800">{data.narrative}</span>
-                </div>
-              )}
-            </div>
-
-            {/* 3. Invoices / Slips Table (If present) */}
-            {data.invoices && data.invoices.length > 0 && (
-              <div className="mb-4">
-                <div className="text-xs font-bold text-slate-700 mb-1">
-                  รายการใบแจ้งหนี้ / ใบกำกับภาษีที่ชำระ:
-                </div>
-                <table className="w-full text-xs border-collapse border border-slate-300">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
-                      <th className="py-1 px-2 border-r border-slate-300 w-10 text-center">ลำดับ</th>
-                      <th className="py-1 px-2 border-r border-slate-300 text-left">เลขที่ใบแจ้งหนี้</th>
-                      <th className="py-1 px-2 border-r border-slate-300 w-20 text-center">วันที่</th>
-                      <th className="py-1 px-2 border-r border-slate-300 text-left">รายละเอียด</th>
-                      <th className="py-1 px-2 border-r border-slate-300 w-24 text-right">ยอดก่อนภาษี</th>
-                      <th className="py-1 px-2 border-r border-slate-300 w-20 text-right">หัก ณ ที่จ่าย</th>
-                      <th className="py-1 px-2 w-24 text-right">ยอดสุทธิ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.invoices.map((inv, idx) => (
-                      <tr key={idx} className="border-b border-slate-200">
-                        <td className="py-1 px-2 border-r border-slate-200 text-center">{idx + 1}</td>
-                        <td className="py-1 px-2 border-r border-slate-200 font-mono font-medium">{inv.invoice_no}</td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-center">{inv.invoice_date || "-"}</td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-slate-600">{inv.narrative || "-"}</td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-right font-mono">{formatCurrency(inv.amount)}</td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-right font-mono text-slate-600">{formatCurrency(inv.wht_amount || 0)}</td>
-                        <td className="py-1 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(inv.net_amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* 4. GL Accounting Distribution (Dr / Cr Table) */}
-            <div className="mb-4">
-              <div className="text-xs font-bold text-slate-700 mb-1">
-                การบันทึกบัญชีแยกประเภท (General Ledger Distribution):
-              </div>
-              <table className="w-full text-xs border-collapse border border-slate-300">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
-                    <th className="py-1 px-2 border-r border-slate-300 w-28 text-left">รหัสบัญชี</th>
-                    <th className="py-1 px-2 border-r border-slate-300 text-left">ชื่อบัญชี</th>
-                    <th className="py-1 px-2 border-r border-slate-300 text-left">คำอธิบายรายการ</th>
-                    <th className="py-1 px-2 border-r border-slate-300 w-28 text-right">เดบิต (Dr)</th>
-                    <th className="py-1 px-2 w-28 text-right">เครดิต (Cr)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.gl_entries || []).map((gl, idx) => {
-                    const isDr = (gl.debit_credit || "D").toUpperCase() === "D"
-                    return (
-                      <tr key={idx} className="border-b border-slate-200">
-                        <td className="py-1 px-2 border-r border-slate-200 font-mono font-bold text-slate-800">
-                          {gl.account_code}
-                        </td>
-                        <td className="py-1 px-2 border-r border-slate-200">
-                          <span className={isDr ? "" : "pl-4 text-slate-700"}>
-                            {gl.account_name}
-                          </span>
-                        </td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-slate-500 text-[11px]">
-                          {gl.narrative || "-"}
-                        </td>
-                        <td className="py-1 px-2 border-r border-slate-200 text-right font-mono">
-                          {isDr ? formatCurrency(gl.amount) : ""}
-                        </td>
-                        <td className="py-1 px-2 text-right font-mono">
-                          {!isDr ? formatCurrency(gl.amount) : ""}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                  {/* Totals Row */}
-                  <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
-                    <td colSpan={3} className="py-1 px-2 border-r border-slate-300 text-right">
-                      รวมยอดเดบิต / เครดิต
-                    </td>
-                    <td className="py-1 px-2 border-r border-slate-300 text-right font-mono text-indigo-900">
-                      {formatCurrency(totalDebit || data.net_amount)}
-                    </td>
-                    <td className="py-1 px-2 text-right font-mono text-indigo-900">
-                      {formatCurrency(totalCredit || data.net_amount)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* 5. Summary & Thai Baht Text */}
-            <div className="border border-slate-300 rounded p-3 bg-slate-50/50 mb-6">
-              <div className="flex justify-between items-center text-xs">
-                <div>
-                  <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
-                  <span className="font-bold text-slate-900 text-sm ml-1">
-                    ( {thaiBahtText(data.net_amount)} )
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-slate-500 font-medium mr-2">ยอดเงินสุทธิ:</span>
-                  <span className="font-mono font-bold text-base text-indigo-950">
-                    {formatCurrency(data.net_amount)} บาท
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* 6. Official Signature Boxes (4 Columns) */}
-            <div className="grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-3">
-              <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
-                <span className="font-bold text-slate-700">ผู้จัดทำ</span>
-                <div className="border-b border-dashed border-slate-400 mx-2"></div>
-                <div className="text-[11px] text-slate-500">
-                  วันที่ ...../...../.....
-                </div>
-              </div>
-              <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
-                <span className="font-bold text-slate-700">ผู้ตรวจสอบ</span>
-                <div className="border-b border-dashed border-slate-400 mx-2"></div>
-                <div className="text-[11px] text-slate-500">
-                  วันที่ ...../...../.....
-                </div>
-              </div>
-              <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
-                <span className="font-bold text-slate-700">ผู้อนุมัติจ่าย</span>
-                <div className="border-b border-dashed border-slate-400 mx-2"></div>
-                <div className="text-[11px] text-slate-500">
-                  วันที่ ...../...../.....
-                </div>
-              </div>
-              <div className="flex flex-col justify-between h-24">
-                <span className="font-bold text-slate-700">ผู้จ่ายเงิน / ผู้รับเงิน</span>
-                <div className="border-b border-dashed border-slate-400 mx-2"></div>
-                <div className="text-[11px] text-slate-500">
-                  วันที่ ...../...../.....
-                </div>
-              </div>
-            </div>
-
-            {/* 7. Footer Notice */}
-            <div className="mt-4 text-[10px] text-slate-400 flex justify-between">
-              <span>พิมพ์โดยระบบ OpenSoft ERP (IBM AS/400 Modernized)</span>
-              <span>หน้า 1 / 1</span>
-            </div>
+            ))}
           </div>
         </div>
       </DialogContent>
