@@ -179,10 +179,12 @@ class APM195TransferItemKey(BaseModel):
 
 
 class APM195ProcessTransferRequest(BaseModel):
+    action: Optional[str] = "approve"  # "approve" or "cancel"
     voucher_nos: Optional[List[int]] = []
     items: Optional[List[APM195TransferItemKey]] = None
-    transfer_date: str  # DD/MM/YY
+    transfer_date: Optional[str] = None  # DD/MM/YY
     bank_account: Optional[str] = ""
+    bank_ref_no: Optional[str] = ""
 
 
 class APM270PaymentCreateRequest(BaseModel):
@@ -1704,65 +1706,74 @@ def process_apm190c_batch(req: APM190BatchAssignRequest, db: Session = Depends(g
 def get_apm195c_transfers(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
+    company: Optional[str] = None,
+    branch: Optional[str] = None,
     bank: Optional[str] = None,
+    status: Optional[str] = "all",  # 'pending', 'transferred', 'all'
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    batch_no: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List vouchers for bank transfer (PINRT3 in ('L', 'U'))"""
-    conditions = ["r.\"DCDRT3\" = '176'", "r.\"PINRT3\" IN ('L', 'U')"]
+    """List vouchers for bank transfer (PINRT3 in ('L', 'U')) with full filtering and composite keys"""
+    conditions = ["r.\"DCDRT3\" IN ('176', '177')", "r.\"PINRT3\" IN ('L', 'U')"]
     params: Dict[str, Any] = {}
 
-    if bank:
+    if company and company != "ALL":
+        conditions.append("TRIM(r.\"CMPRT3\") = :company")
+        params["company"] = company.strip()
+    if branch and branch != "ALL":
+        conditions.append("TRIM(r.\"BRNRT3\") = :branch")
+        params["branch"] = branch.strip()
+    if bank and bank != "ALL":
         conditions.append("TRIM(r.\"BAKRT3\") = :bank")
         params["bank"] = bank.strip()
+
+    if status == "pending":
+        conditions.append("COALESCE(TRIM(r.\"TCFRT3\"), 'N') != 'Y'")
+    elif status == "transferred":
+        conditions.append("TRIM(r.\"TCFRT3\") = 'Y'")
+
+    if batch_no:
+        conditions.append("CAST(r.\"RGDRT3\" AS TEXT) = :batch_no")
+        params["batch_no"] = batch_no.strip()
+
+    if date_from:
+        d_from_num = _parse_dmy_to_yymmdd(date_from)
+        if d_from_num:
+            conditions.append("r.\"IDTRT3\" >= :date_from")
+            params["date_from"] = d_from_num
+
+    if date_to:
+        d_to_num = _parse_dmy_to_yymmdd(date_to)
+        if d_to_num:
+            conditions.append("r.\"IDTRT3\" <= :date_to")
+            params["date_to"] = d_to_num
+
     if search:
+        s_clean = search.strip()
         conditions.append("""(
             CAST(r."DNORT3" AS TEXT) ILIKE :search
+            OR TRIM(r."VNORT3") ILIKE :search
+            OR TRIM(v."TNMVM1") ILIKE :search
             OR TRIM(p."TNMRT9") ILIKE :search
             OR TRIM(r."NARRT3") ILIKE :search
+            OR TRIM(b."TNMCDE") ILIKE :search
+            OR CAST(r."RGDRT3" AS TEXT) ILIKE :search
         )""")
-        params["search"] = f"%{search.strip()}%"
+        params["search"] = f"%{s_clean}%"
 
     where_clause = " AND ".join(conditions)
 
     count_sql = text(f"""
-        SELECT COUNT(*) AS total_count,
-               COALESCE(SUM(COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)), 0) AS total_net
-        FROM iszdta."BIKRT3" r
-        LEFT JOIN LATERAL (
-            SELECT p."TNMRT9"
-            FROM iszdta."BIKRT9" p
-            WHERE p."DNORT9" = r."DNORT3"
-            ORDER BY 
-              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
-              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
-              p."SEQRT9" ASC
-            LIMIT 1
-        ) p ON TRUE
-        WHERE {where_clause}
-    """)
-    totals = db.execute(count_sql, params).mappings().fetchone()
-    total_count = int(totals["total_count"] if totals else 0)
-    total_net = float(totals["total_net"] if totals else 0)
-
-    offset = (page - 1) * page_size
-    params["limit"] = page_size
-    params["offset"] = offset
-
-    data_sql = text(f"""
         SELECT 
-            r."DNORT3" AS voucher_no,
-            r."IDTRT3" AS approval_date_num,
-            r."DDTRT3" AS due_date_num,
-            TRIM(r."VNORT3") AS vendor_code,
-            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
-            TRIM(r."BAKRT3") AS bank_code,
-            b."TNMCDE" AS bank_name,
-            COALESCE(r."AMTRT3", 0) AS approved_amount,
-            COALESCE(r."VAMRT3", 0) AS wht_amount,
-            COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS net_amount,
-            TRIM(r."PINRT3") AS payin_type,
-            COALESCE(TRIM(r."TCFRT3"), 'N') AS transfer_status
+            COUNT(*) AS total_count,
+            COUNT(CASE WHEN COALESCE(TRIM(r."TCFRT3"), 'N') != 'Y' THEN 1 END) AS pending_count,
+            COUNT(CASE WHEN TRIM(r."TCFRT3") = 'Y' THEN 1 END) AS transferred_count,
+            COALESCE(SUM(COALESCE(r."AMTRT3", 0)), 0) AS total_approved_sum,
+            COALESCE(SUM(COALESCE(r."VAMRT3", 0)), 0) AS total_wht_sum,
+            COALESCE(SUM(COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)), 0) AS total_net_sum
         FROM iszdta."BIKRT3" r
         LEFT JOIN LATERAL (
             SELECT p."TNMRT9"
@@ -1777,22 +1788,109 @@ def get_apm195c_transfers(
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
+    """)
+    totals = db.execute(count_sql, params).mappings().fetchone()
+    total_count = int(totals["total_count"] if totals else 0)
+    pending_count = int(totals["pending_count"] if totals else 0)
+    transferred_count = int(totals["transferred_count"] if totals else 0)
+    total_approved_sum = float(totals["total_approved_sum"] if totals else 0)
+    total_wht_sum = float(totals["total_wht_sum"] if totals else 0)
+    total_net_sum = float(totals["total_net_sum"] if totals else 0)
+
+    # Distinct banks list for filter
+    bank_sql = text("""
+        SELECT DISTINCT TRIM(r."BAKRT3") AS code, COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT3"), '') AS name, COUNT(*) AS count
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
+        WHERE r."DCDRT3" IN ('176', '177') AND r."PINRT3" IN ('L', 'U') AND r."BAKRT3" IS NOT NULL AND TRIM(r."BAKRT3") != ''
+        GROUP BY TRIM(r."BAKRT3"), b."TNMCDE"
+        ORDER BY TRIM(r."BAKRT3") ASC
+    """)
+    bank_rows = db.execute(bank_sql).mappings().fetchall()
+    banks = [{"code": br["code"], "name": br["name"], "count": int(br["count"])} for br in bank_rows]
+
+    offset = (page - 1) * page_size
+    params["limit"] = page_size
+    params["offset"] = offset
+
+    data_sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT3", 'A') AS status,
+            COALESCE(r."YARRT3", 26) AS fiscal_year,
+            TRIM(r."CMPRT3") AS company_code,
+            TRIM(r."BRNRT3") AS branch_code,
+            TRIM(r."DCDRT3") AS doc_code,
+            r."DNORT3" AS voucher_no,
+            COALESCE(r."SEQRT3", 1) AS seq_no,
+            r."IDTRT3" AS approval_date_num,
+            r."DDTRT3" AS due_date_num,
+            TRIM(r."VNORT3") AS vendor_code,
+            TRIM(v."TNMVM1") AS vendor_name,
+            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
+            TRIM(p."TAXRT9") AS tax_id,
+            TRIM(p."TA1RT9") AS payee_address1,
+            TRIM(p."TA2RT9") AS payee_address2,
+            TRIM(r."BAKRT3") AS bank_code,
+            b."TNMCDE" AS bank_name,
+            COALESCE(r."AMTRT3", 0) AS approved_amount,
+            COALESCE(r."VAMRT3", 0) AS wht_amount,
+            COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS net_amount,
+            TRIM(r."PINRT3") AS payin_type,
+            COALESCE(TRIM(r."TCFRT3"), 'N') AS transfer_status,
+            r."RGDRT3" AS batch_no,
+            TRIM(r."RRCRT3") AS transfer_date,
+            TRIM(r."DEPRT3") AS dept_code,
+            d."TNMCDE" AS dept_name,
+            TRIM(r."NARRT3") AS narrative
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9", p."TAXRT9", p."TA1RT9", p."TA2RT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
+        LEFT JOIN iszdta."BIKCDE" d ON d."CIDCDE" = 'DP' AND TRIM(d."CNOCDE") = TRIM(r."DEPRT3")
+        WHERE {where_clause}
         ORDER BY r."DNORT3" DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(data_sql, params).mappings().fetchall()
     items = []
     for r in rows:
+        v_no = int(r["voucher_no"])
+        p_type = r["payin_type"]
+        p_label = "โอนในเขต (Local)" if p_type == "L" else ("โอนข้ามเขต (Upcountry)" if p_type == "U" else p_type)
+        is_transferred = r["transfer_status"] == "Y"
+
         items.append({
-            "voucher_no": int(r["voucher_no"]),
+            "status": r["status"] or "A",
+            "fiscal_year": int(r["fiscal_year"]),
+            "company_code": r["company_code"] or "99",
+            "branch_code": r["branch_code"] or "00",
+            "doc_code": r["doc_code"] or "176",
+            "voucher_no": v_no,
+            "seq_no": int(r["seq_no"]),
             "approval_date": _format_as400_dmy(r["approval_date_num"]),
             "approval_date_num": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
             "voucher_date": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
             "voucher_date_formatted": _format_as400_dmy(r["approval_date_num"]),
             "due_date": _format_as400_dmy(r["due_date_num"]),
+            "due_date_num": int(r["due_date_num"]) if r["due_date_num"] else 0,
             "vendor_code": r["vendor_code"] or "",
             "payee_code": r["vendor_code"] or "",
+            "vendor_name": r["vendor_name"] or "",
             "payee_name": r["payee_name"] or "",
+            "tax_id": r["tax_id"] or "",
+            "payee_address1": r["payee_address1"] or "",
+            "payee_address2": r["payee_address2"] or "",
+            "dept_code": r["dept_code"] or "",
+            "dept_name": r["dept_name"] or r["dept_code"] or "",
             "bank_code": r["bank_code"] or "",
             "bank_name": r["bank_name"] or r["bank_code"] or "",
             "approved_amount": float(r["approved_amount"]),
@@ -1800,10 +1898,14 @@ def get_apm195c_transfers(
             "wht_amount": float(r["wht_amount"]),
             "total_tax": float(r["wht_amount"]),
             "net_amount": float(r["net_amount"]),
-            "payin_type": r["payin_type"],
+            "payin_type": p_type,
+            "payin_type_label": p_label,
+            "batch_no": int(r["batch_no"]) if r["batch_no"] is not None else None,
             "transfer_status": r["transfer_status"],
             "transfer_flag": r["transfer_status"],
-            "transfer_status_label": "โอนแล้ว" if r["transfer_status"] == "Y" else "รอโอนธนาคาร",
+            "transfer_status_label": "โอนแล้ว" if is_transferred else "รอโอนธนาคาร",
+            "transfer_date": r["transfer_date"] or "",
+            "narrative": r["narrative"] or "",
         })
 
     return {
@@ -1812,30 +1914,43 @@ def get_apm195c_transfers(
         "page": page,
         "page_size": page_size,
         "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
-        "total_net_sum": total_net,
+        "total_count": total_count,
+        "pending_count": pending_count,
+        "transferred_count": transferred_count,
+        "total_approved_sum": total_approved_sum,
+        "total_wht_sum": total_wht_sum,
+        "total_net_sum": total_net_sum,
+        "banks": banks,
     }
 
 
 @router.post("/apm195c/process")
 def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = Depends(get_db)):
-    """Mark selected vouchers as processed for bank transfer with composite key safety"""
+    """Mark selected vouchers as processed (approved) or cancel bank transfer status with composite key safety"""
     has_items = bool(req.items and len(req.items) > 0)
     has_vouchers = bool(req.voucher_nos and len(req.voucher_nos) > 0)
 
     if not has_items and not has_vouchers:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการโอนเงินอย่างน้อย 1 รายการ")
 
+    action = (req.action or "approve").strip().lower()
+    target_status = "N" if action == "cancel" else "Y"
+    t_date_str = req.transfer_date.strip() if req.transfer_date else ""
+
     count = 0
     if has_items and req.items:
         for it in req.items:
             db.execute(text("""
                 UPDATE iszdta."BIKRT3"
-                SET "TCFRT3" = 'Y'
+                SET "TCFRT3" = :t_status,
+                    "RRCRT3" = CASE WHEN :t_status = 'Y' AND :t_date != '' THEN :t_date ELSE "RRCRT3" END
                 WHERE "DNORT3" = :v_no
                   AND TRIM("DCDRT3") = :doc_code
                   AND TRIM("BRNRT3") = :branch_code
                   AND TRIM("CMPRT3") = :company_code
             """), {
+                "t_status": target_status,
+                "t_date": t_date_str,
                 "v_no": it.voucher_no,
                 "doc_code": (it.doc_code or "176").strip(),
                 "branch_code": (it.branch_code or "00").strip(),
@@ -1845,15 +1960,18 @@ def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = De
     elif has_vouchers and req.voucher_nos:
         sql = text("""
             UPDATE iszdta."BIKRT3"
-            SET "TCFRT3" = 'Y'
-            WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" = '176'
+            SET "TCFRT3" = :t_status,
+                "RRCRT3" = CASE WHEN :t_status = 'Y' AND :t_date != '' THEN :t_date ELSE "RRCRT3" END
+            WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
         """)
-        db.execute(sql, {"v_nos": req.voucher_nos})
+        db.execute(sql, {"t_status": target_status, "t_date": t_date_str, "v_nos": req.voucher_nos})
         count = len(req.voucher_nos)
 
     db.commit()
 
-    return {"status": "success", "message": f"ดำเนินการสั่งโอนเงินผ่านธนาคารสำหรับ {count} รายการ สำเร็จ"}
+    action_label = "ยกเลิกสถานะโอนเงินธนาคาร" if action == "cancel" else "บันทึกผลการโอนเงินธนาคาร"
+    return {"status": "success", "message": f"{action_label}สำหรับ {count} รายการ สำเร็จ"}
+
 
 
 # ==============================================================================
