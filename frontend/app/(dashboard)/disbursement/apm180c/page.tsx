@@ -716,7 +716,10 @@ export default function APM180CPage() {
                           {v.voucher_date_formatted || v.approval_date || "-"}
                         </TableCell>
                         <TableCell className="px-2 py-1">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[240px]">
+                          <div
+                            className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[240px] xl:max-w-[340px] 2xl:max-w-[440px]"
+                            title={cleanName || v.payee_name || ""}
+                          >
                             {cleanName || v.payee_name || "-"}
                           </div>
                           <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-mono text-slate-500">
@@ -732,13 +735,13 @@ export default function APM180CPage() {
                         </TableCell>
                         <TableCell className="text-slate-600 dark:text-slate-400 px-2 py-1">
                           <div
-                            className="truncate text-xs font-mono max-w-[135px]"
+                            className="truncate text-xs font-mono max-w-[140px] xl:max-w-[200px]"
                             title={v.bank_name || v.bank_code || ""}
                           >
                             {v.bank_name || v.bank_code || "-"}
                           </div>
                           {v.cheque_no && (
-                            <div className="text-[10px] text-slate-500 font-mono truncate max-w-[135px]">
+                            <div className="text-[10px] text-slate-500 font-mono truncate max-w-[140px] xl:max-w-[200px]">
                               เช็ค: {v.cheque_no}
                             </div>
                           )}

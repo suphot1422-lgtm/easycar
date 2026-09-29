@@ -66,8 +66,8 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
 
   return (
     <div
-      className="voucher-sheet w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
-      style={{ minHeight: "297mm", fontFamily: "'Sarabun', 'Inter', sans-serif" }}
+      className="voucher-sheet w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 min-h-[297mm] print:min-h-0 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
+      style={{ fontFamily: "'Sarabun', 'Inter', sans-serif" }}
     >
       {/* 1. Company Header */}
       <div className="border-b-2 border-slate-800 pb-3 mb-4">
@@ -261,7 +261,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 5. Summary & Thai Baht Text */}
-      <div className="border border-slate-300 rounded p-3 bg-slate-50/50 mb-6">
+      <div className="summary-container border border-slate-300 rounded p-3 bg-slate-50/50 mb-6">
         <div className="flex justify-between items-center text-xs">
           <div>
             <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
@@ -279,7 +279,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 6. Official Signature Boxes (4 Columns) */}
-      <div className="grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-3">
+      <div className="signature-container grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-3">
         <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
           <span className="font-bold text-slate-700">ผู้จัดทำ</span>
           <div className="border-b border-dashed border-slate-400 mx-2"></div>
@@ -414,19 +414,49 @@ export function VoucherPrintDialog({
                 box-shadow: none !important;
                 background: transparent !important;
               }
-              .voucher-sheet {
+              .voucher-print-item {
+                display: block !important;
+                width: 100% !important;
                 page-break-after: always !important;
                 break-after: page !important;
-                min-height: 297mm;
-                padding: 0 !important;
-                margin: 0 0 10mm 0 !important;
-                box-shadow: none !important;
-                border: none !important;
+                clear: both !important;
               }
-              .voucher-sheet:last-child {
+              .voucher-print-item + .voucher-print-item {
+                page-break-before: always !important;
+                break-before: page !important;
+              }
+              .voucher-print-item:last-child {
                 page-break-after: auto !important;
                 break-after: auto !important;
-                margin-bottom: 0 !important;
+              }
+              .voucher-sheet {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: auto !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+                background: #ffffff !important;
+              }
+              table {
+                page-break-inside: auto;
+              }
+              thead {
+                display: table-header-group !important;
+              }
+              tfoot {
+                display: table-footer-group !important;
+              }
+              tr {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+              }
+              .summary-container,
+              .signature-container {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
               }
             </style>
           </head>
@@ -496,7 +526,7 @@ export function VoucherPrintDialog({
             className="w-full flex flex-col items-center"
           >
             {voucherList.map((vData, idx) => (
-              <div key={idx} className="w-full max-w-3xl mb-8 print:mb-0">
+              <div key={idx} className="voucher-print-item w-full max-w-3xl mb-8 print:mb-0">
                 {isMulti && (
                   <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
                     <div className="flex items-center gap-2">
