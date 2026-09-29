@@ -32,6 +32,15 @@ const nextConfig: NextConfig = {
       { source: "/inventory/icm110c", destination: "/inventory/icm110", permanent: false },
     ];
   },
+  async rewrites() {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${apiUrl}/api/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

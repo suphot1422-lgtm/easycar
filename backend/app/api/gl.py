@@ -583,7 +583,7 @@ def get_journal_voucher_details(doc_no: int, db: Session = Depends(get_db)):
 # ─── 5. GLQ110 / GLR330 / GLR340 / GLR350: Trial Balance (GSKTYY) ────────────
 @router.get("/trial-balance")
 def get_trial_balance(
-    period: int = Query(1, ge=1, le=12, description="Accounting Period Month (1-12)"),
+    period: int = Query(1, ge=0, le=12, description="Accounting Period Month (0=B/F only, 1-12)"),
     search: Optional[str] = Query(None),
     company_code: Optional[str] = Query(None),
     prefix_code: Optional[str] = Query(None),
@@ -594,7 +594,14 @@ def get_trial_balance(
     """
     Trial Balance Inquiry & Report (GLQ110 / GLR330 / GLR340 - GSKTYY)
     """
-    period_col = f'"A{str(period).zfill(2)}TYY"'
+    if period == 0:
+        period_select = "0 AS period_movement"
+        balance_select = 'COALESCE(t."BFATYY", 0) AS balance_amount'
+    else:
+        period_col = f'"A{str(period).zfill(2)}TYY"'
+        period_select = f"COALESCE(t.{period_col}, 0) AS period_movement"
+        balance_select = f'(COALESCE(t."BFATYY", 0) + COALESCE(t.{period_col}, 0)) AS balance_amount'
+
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -635,8 +642,8 @@ def get_trial_balance(
             TRIM(a."ENMAC1") AS eng_name,
             TRIM(t."ACTTYY") AS account_type,
             COALESCE(t."BFATYY", 0) AS brought_forward,
-            COALESCE(t.{period_col}, 0) AS period_movement,
-            (COALESCE(t."BFATYY", 0) + COALESCE(t.{period_col}, 0)) AS balance_amount
+            {period_select},
+            {balance_select}
         FROM iszdta."GSKTYY" t
         LEFT JOIN iszdta."GSKAC1" a 
             ON TRIM(t."AGPTYY") = TRIM(a."AGPAC1")
