@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, Plus, FileText, CheckCircle2, Clock, Building2,
   Trash2, Edit, AlertCircle, ArrowLeft, X, DollarSign, ListFilter,
-  Check, ArrowUpDown, ChevronLeft, ChevronRight, Layers, FileSpreadsheet
+  Check, ArrowUpDown, ChevronLeft, ChevronRight, Layers, FileSpreadsheet, Printer
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, as400SortCompare } from "@/lib/utils"
+import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -103,6 +104,61 @@ export default function APM260CPage() {
   const [modalMode, setModalMode] = useState<"add" | "edit" | "view">("view")
   const [activeTab, setActiveTab] = useState<"header" | "invoices" | "gl">("header")
   const [saving, setSaving] = useState(false)
+
+  // ── Print Dialog State ──
+  const [printOpen, setPrintOpen] = useState(false)
+  const [printData, setPrintData] = useState<VoucherPrintData | null>(null)
+
+  const handleOpenPrintVoucher = async (vNo: number) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}`)
+      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลสำหรับพิมพ์ได้")
+      const d = await res.json()
+      const h = d.header || {}
+      const p = d.payee || {}
+      const invs = d.invoices || []
+      const gls = d.gl_entries || []
+      const printObj: VoucherPrintData = {
+        voucher_title: "ใบขออนุมัติการจ่ายเงิน (Approval Voucher)",
+        doc_no: h.voucher_no,
+        doc_date: h.approval_date || h.voucher_date_formatted || "29/09/26",
+        due_date: h.due_date || "",
+        payment_method: h.payin_type === "01" ? "จ่ายในเขต (Local)" : "จ่ายนอกเขต (Upcountry)",
+        bank_name: h.bank_code,
+        cheque_no: h.cheque_no,
+        cheque_date: h.cheque_date_formatted,
+        payee_code: h.vendor_code || h.payee_code,
+        payee_name: p.payee_name || h.payee_name || "",
+        tax_id: p.tax_id || h.tax_id || "",
+        invoices: invs.map((i: any) => ({
+          seq_no: i.seq_no,
+          invoice_no: i.invoice_no,
+          invoice_date: i.invoice_date,
+          department: i.department,
+          amount: i.gross_amount || i.invoice_amount || 0,
+          wht_amount: i.tax_amount || i.wht_amount || 0,
+          net_amount: i.net_amount || 0,
+          narrative: i.remark || i.narrative,
+        })),
+        gl_entries: gls.map((g: any) => ({
+          seq_no: g.line_no || g.seq_no,
+          account_code: g.account_code,
+          account_name: g.account_name,
+          debit_credit: g.debit_credit || (g.debit > 0 ? "D" : "C"),
+          amount: g.amount || (g.debit > 0 ? g.debit : g.credit),
+          narrative: g.narrative || g.description,
+        })),
+        total_gross: h.approved_amount || h.total_amount || 0,
+        total_wht: h.wht_amount || h.total_tax || 0,
+        net_amount: h.net_amount || (h.approved_amount - h.wht_amount) || 0,
+        narrative: h.narrative || h.remark,
+      }
+      setPrintData(printObj)
+      setPrintOpen(true)
+    } catch (e: any) {
+      alert(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลสำหรับพิมพ์")
+    }
+  }
 
   // ── Active Form Data ──
   const [formData, setFormData] = useState({
@@ -749,6 +805,18 @@ export default function APM260CPage() {
             variant="outline"
             size="sm"
             disabled={!selectedVoucherNo}
+            onClick={() => selectedVoucherNo && handleOpenPrintVoucher(selectedVoucherNo)}
+            className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+          >
+            <Printer className="w-3.5 h-3.5 mr-1" />
+            <span>พิมพ์ (Print)</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!selectedVoucherNo}
             onClick={() => selectedVoucherNo && handleOpenDetail(selectedVoucherNo, "edit")}
             className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
           >
@@ -1311,15 +1379,29 @@ export default function APM260CPage() {
 
           {/* ── Modal Footer ── */}
           <DialogFooter className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setModalOpen(false)}
-              className="text-xs"
-            >
-              ปิดหน้าต่าง (F3 / Esc)
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setModalOpen(false)}
+                className="text-xs"
+              >
+                ปิดหน้าต่าง (F3 / Esc)
+              </Button>
+              {formData.voucher_no > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintVoucher(formData.voucher_no)}
+                  className="text-xs border-slate-300 gap-1.5"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>พิมพ์เอกสารใบอนุมัติ</span>
+                </Button>
+              )}
+            </div>
             {modalMode !== "view" && (
               <Button
                 type="button"
@@ -1335,6 +1417,13 @@ export default function APM260CPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ── Voucher Print Dialog ── */}
+      <VoucherPrintDialog
+        open={printOpen}
+        onOpenChange={setPrintOpen}
+        data={printData}
+      />
     </div>
   )
 }

@@ -13,7 +13,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn, formatCurrency, as400SortCompare } from "@/lib/utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const PAGE_SIZE = 10
@@ -120,7 +120,7 @@ export default function APR210CPage() {
           item.remark.toLowerCase().includes(q)
       )
     }
-    return result.sort((a, b) => b.payment_no - a.payment_no)
+    return result.sort((a, b) => as400SortCompare(String(b.payment_no), String(a.payment_no)))
   }, [items, searchQuery])
 
   // ── Pagination ──

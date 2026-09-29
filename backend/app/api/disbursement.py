@@ -130,37 +130,51 @@ class APM270PaymentCreateRequest(BaseModel):
     fiscal_year: int = 26
     company_code: str = "99"
     branch_code: str = "00"
-    voucher_no: int  # Referencing APM260 approval voucher
+    payment_no: Optional[int] = None
+    voucher_no: Optional[int] = None  # Referencing APM260 approval voucher
     payment_date: str  # DD/MM/YY
-    cheque_no: Optional[str] = ""
+    vendor_code: str
+    payee_name: str
+    payment_type: str = "3"  # 1=Cash, 2=Draft, 3=Cheque, 4=Other
     bank_code: str = "SSR"
+    cheque_no: Optional[str] = ""
+    cheque_date: Optional[str] = None  # DD/MM/YY
     payment_amount: float = 0.0
+    wht_amount: float = 0.0
+    net_amount: float = 0.0
     narrative: Optional[str] = ""
+    invoices: Optional[List[APM260InvoiceLine]] = []
+    gl_entries: Optional[List[APM260GLEntry]] = []
 
 
 class APM210CashPaymentRequest(BaseModel):
     fiscal_year: int = 26
     company_code: str = "99"
     branch_code: str = "00"
-    payment_date: str
+    payment_no: Optional[int] = None
+    payment_date: str  # DD/MM/YY
     payee_name: str
     department: str = "11"
-    amount: float
+    amount: float = 0.0
     vat_amount: float = 0.0
     wht_amount: float = 0.0
-    narrative: str
+    net_amount: float = 0.0
+    narrative: str = ""
+    gl_entries: Optional[List[APM260GLEntry]] = []
 
 
 class APM280TransferRequest(BaseModel):
     fiscal_year: int = 26
     company_code: str = "99"
     branch_code: str = "00"
-    transfer_date: str
+    transfer_no: Optional[int] = None
+    transfer_date: str  # DD/MM/YY
     from_bank: str
     to_bank: str
-    amount: float
+    amount: float = 0.0
     cheque_no: Optional[str] = ""
     narrative: Optional[str] = ""
+    gl_entries: Optional[List[APM260GLEntry]] = []
 
 
 class APP210ClearChequesRequest(BaseModel):
@@ -238,12 +252,36 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             {"code": "22", "name": "ฝ่ายอะไหล่"}
         ]
 
+    acc_sql = text("""
+        SELECT 
+            TRIM("AGPAC1") AS agp,
+            TRIM("ASGAC1") AS asg,
+            TRIM("ATPAC1") AS atp,
+            TRIM("ARNAC1") AS arn,
+            TRIM("TNMAC1") AS name,
+            TRIM("ENMAC1") AS eng_name
+        FROM iszdta."GSKAC1"
+        WHERE COALESCE("STSAC1", 'A') = 'A'
+        ORDER BY "AGPAC1" ASC, "ASGAC1" ASC, "ATPAC1" ASC, "ARNAC1" ASC
+        LIMIT 500
+    """)
+    accounts = []
+    for r in db.execute(acc_sql):
+        code_parts = [r.agp or "", r.asg or "", r.atp or "", r.arn or ""]
+        clean_code = "-".join([p for p in code_parts if p]) or (r.arn or "")
+        accounts.append({
+            "code": clean_code,
+            "name": r.name or r.eng_name or "",
+            "full_label": f"{clean_code} {r.name or ''}".strip()
+        })
+
     return {
         "banks": banks,
         "vendors": vendors,
         "payin_types": payin_types,
         "tax_models": tax_models,
         "departments": departments,
+        "accounts": accounts,
     }
 
 
@@ -1117,6 +1155,69 @@ def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = De
 # 5. APM270C: จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ
 # ==============================================================================
 
+@router.get("/apm270c/approved-vouchers")
+def get_apm270c_approved_vouchers(
+    search: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    List approved vouchers from BIKRT3 (DCDRT3 = '176') ready for payment.
+    Filters out cancelled vouchers.
+    """
+    conditions = ["r.\"DCDRT3\" = '176'", "COALESCE(r.\"STSRT3\", 'A') != 'I'"]
+    params: Dict[str, Any] = {}
+    if search:
+        conditions.append("""(
+            CAST(r."DNORT3" AS TEXT) ILIKE :search
+            OR TRIM(r."VNORT3") ILIKE :search
+            OR TRIM(p."TNMRT9") ILIKE :search
+            OR TRIM(r."NARRT3") ILIKE :search
+        )""")
+        params["search"] = f"%{search.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            r."DNORT3" AS voucher_no,
+            r."IDTRT3" AS voucher_date_num,
+            r."DDTRT3" AS due_date_num,
+            TRIM(r."VNORT3") AS vendor_code,
+            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
+            TRIM(r."BAKRT3") AS bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT3")) AS bank_name,
+            COALESCE(TRIM(r."PINRT3"), 'L') AS payin_type,
+            COALESCE(r."AMTRT3", 0) AS approved_amount,
+            COALESCE(r."VAMRT3", 0) AS wht_amount,
+            (COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)) AS net_amount,
+            TRIM(r."NARRT3") AS narrative
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
+        WHERE {where_clause}
+        ORDER BY r."DNORT3" DESC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        items.append({
+            "voucher_no": int(r["voucher_no"]),
+            "voucher_date": _format_as400_dmy(r["voucher_date_num"]),
+            "due_date": _format_as400_dmy(r["due_date_num"]),
+            "vendor_code": r["vendor_code"] or "",
+            "payee_name": r["payee_name"] or "",
+            "bank_code": r["bank_code"] or "",
+            "bank_name": r["bank_name"] or "",
+            "payin_type": r["payin_type"] or "L",
+            "approved_amount": float(r["approved_amount"]),
+            "wht_amount": float(r["wht_amount"]),
+            "net_amount": float(r["net_amount"]),
+            "narrative": r["narrative"] or "",
+        })
+    return {"items": items, "total": len(items)}
+
+
 @router.get("/apm270c/payments")
 def get_apm270c_payments(
     page: int = Query(1, ge=1),
@@ -1134,6 +1235,7 @@ def get_apm270c_payments(
             OR TRIM(r."RDNRT1") ILIKE :search
             OR TRIM(r."VNORT1") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(r."NARRT1") ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
@@ -1164,9 +1266,15 @@ def get_apm270c_payments(
             TRIM(r."RDNRT1") AS ref_invoice_no,
             TRIM(r."VNORT1") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
-            COALESCE(r."AMTRT1", 0) AS amount
+            COALESCE(r."AMTRT1", 0) AS amount,
+            TRIM(r."BAKRT1") AS bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
+            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
+            TRIM(r."NARRT1") AS narrative,
+            r."PTPRT1" AS payment_type
         FROM iszdta."BIKRT1" r
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
         WHERE {where_clause}
         ORDER BY r."DNORT1" DESC NULLS LAST, r."IDTRT1" DESC
         LIMIT :limit OFFSET :offset
@@ -1174,6 +1282,9 @@ def get_apm270c_payments(
     rows = db.execute(data_sql, params).mappings().fetchall()
     items = []
     for r in rows:
+        chq = str(r["cheque_no"] or "").strip()
+        if chq == "0":
+            chq = ""
         items.append({
             "status": r["status"] or "A",
             "company_code": r["company_code"] or "99",
@@ -1192,8 +1303,11 @@ def get_apm270c_payments(
             "total_amount": float(r["amount"]),
             "total_tax": 0.0,
             "net_amount": float(r["amount"]),
-            "bank_code": "",
-            "bank_name": "",
+            "bank_code": r["bank_code"] or "",
+            "bank_name": r["bank_name"] or "",
+            "cheque_no": chq,
+            "narrative": r["narrative"] or "",
+            "payment_type": r["payment_type"] or "3",
         })
 
     return {
@@ -1204,6 +1318,295 @@ def get_apm270c_payments(
         "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
         "total_amount_sum": total_amt,
     }
+
+
+@router.get("/apm270c/payments/{payment_no}")
+def get_apm270c_payment_detail(payment_no: int, db: Session = Depends(get_db)):
+    """Fetch complete detail of a Payment Voucher including Invoices and GL Entries"""
+    h_sql = text("""
+        SELECT 
+            COALESCE(r."STSRT1", 'A') AS status,
+            TRIM(r."CMPRT1") AS company_code,
+            TRIM(r."BRNRT1") AS branch_code,
+            r."DNORT1" AS payment_no,
+            r."IDTRT1" AS payment_date_num,
+            TRIM(r."RDNRT1") AS ref_invoice_no,
+            TRIM(r."VNORT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
+            COALESCE(r."AMTRT1", 0) AS amount,
+            TRIM(r."BAKRT1") AS bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
+            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
+            TRIM(r."NARRT1") AS narrative,
+            r."PTPRT1" AS payment_type
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        WHERE r."DNORT1" = :p_no
+        LIMIT 1
+    """)
+    h = db.execute(h_sql, {"p_no": payment_no}).mappings().fetchone()
+    if not h:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบสำคัญจ่ายเลขที่ {payment_no}")
+
+    chq_sql = text("""
+        SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
+        FROM iszdta."BIKYM2"
+        WHERE TRIM("RDNYM2") = :chq_no
+        LIMIT 1
+    """)
+    chq = db.execute(chq_sql, {"chq_no": str(h["cheque_no"] or "").strip()}).mappings().fetchone() if h["cheque_no"] else None
+
+    gl_sql = text("""
+        SELECT 
+            COALESCE(g."SEQGT2", 1) AS seq_no,
+            TRIM(g."PFXGT2") AS prefix_code,
+            CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+            TRIM(a."TNMAC1") AS account_name,
+            TRIM(g."DCRGT2") AS debit_credit,
+            COALESCE(g."AMTGT2", 0) AS amount,
+            TRIM(g."NARGT2") AS narrative
+        FROM iszdta."GSKGT2" g
+        LEFT JOIN iszdta."GSKAC1" a ON 
+            g."AGPGT2" = a."AGPAC1" AND 
+            g."ASGGT2" = a."ASGAC1" AND 
+            g."ATPGT2" = a."ATPAC1" AND 
+            g."ARNGT2" = a."ARNAC1"
+        WHERE g."DNOGT2" = :p_no
+        ORDER BY g."SEQGT2" ASC
+    """)
+    gl_rows = db.execute(gl_sql, {"p_no": payment_no}).mappings().fetchall()
+    gl_entries = []
+    for r in gl_rows:
+        gl_entries.append({
+            "seq_no": int(r["seq_no"]),
+            "prefix_code": r["prefix_code"] or "0000",
+            "account_code": r["account_code"] or "",
+            "account_name": r["account_name"] or "",
+            "debit_credit": r["debit_credit"] or "D",
+            "amount": float(r["amount"]),
+            "narrative": r["narrative"] or "",
+        })
+
+    invoices = []
+    ref_voucher_clean = (h["ref_invoice_no"] or "").strip()
+    if ref_voucher_clean.isdigit():
+        ref_v_no = int(ref_voucher_clean)
+        inv_sql = text("""
+            SELECT 
+                COALESCE("SEQRT3", 1) AS seq_no,
+                TRIM("RDNRT3") AS invoice_no,
+                "RDTRT3" AS invoice_date_num,
+                TRIM("DEPRT3") AS department,
+                COALESCE("AMTRT3", 0) AS invoice_amount,
+                COALESCE("VAMRT3", 0) AS wht_amount,
+                COALESCE("AMTRT3", 0) - COALESCE("VAMRT3", 0) AS net_amount,
+                TRIM("NARRT3") AS narrative
+            FROM iszdta."BIKRT3"
+            WHERE "DNORT3" = :ref_no AND "DCDRT3" = '171'
+            ORDER BY "SEQRT3" ASC
+        """)
+        for ir in db.execute(inv_sql, {"ref_no": ref_v_no}).mappings().fetchall():
+            invoices.append({
+                "seq_no": int(ir["seq_no"]),
+                "invoice_no": ir["invoice_no"] or "",
+                "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
+                "department": ir["department"] or "00",
+                "invoice_amount": float(ir["invoice_amount"]),
+                "wht_amount": float(ir["wht_amount"]),
+                "net_amount": float(ir["net_amount"]),
+                "narrative": ir["narrative"] or "",
+            })
+
+    raw_chq = str(h["cheque_no"] or "").strip()
+    if raw_chq == "0":
+        raw_chq = ""
+
+    header = {
+        "status": h["status"] or "A",
+        "company_code": h["company_code"] or "99",
+        "branch_code": h["branch_code"] or "00",
+        "payment_no": int(h["payment_no"]),
+        "payment_date": _format_as400_dmy(h["payment_date_num"]),
+        "payment_date_num": int(h["payment_date_num"] or 0),
+        "ref_voucher_no": h["ref_invoice_no"] or "",
+        "ref_invoice_no": h["ref_invoice_no"] or "",
+        "vendor_code": h["vendor_code"] or "",
+        "vendor_name": h["vendor_name"] or "",
+        "payee_name": h["vendor_name"] or "",
+        "payment_type": h["payment_type"] or "3",
+        "bank_code": h["bank_code"] or "",
+        "bank_name": h["bank_name"] or "",
+        "cheque_no": raw_chq or (chq["cheque_no"] if chq else ""),
+        "cheque_date": _format_as400_dmy(chq["cheque_date_num"]) if chq else "",
+        "amount": float(h["amount"]),
+        "total_amount": float(h["amount"]),
+        "wht_amount": sum(i["wht_amount"] for i in invoices),
+        "net_amount": float(h["amount"]),
+        "narrative": h["narrative"] or "",
+    }
+
+    if not gl_entries:
+        tot = header["amount"]
+        gl_entries.append({
+            "seq_no": 1,
+            "prefix_code": "0000",
+            "account_code": "2-1-01-00",
+            "account_name": f"เจ้าหนี้การค้า - {header['vendor_name']}",
+            "debit_credit": "D",
+            "amount": tot,
+            "narrative": header["narrative"] or f"จ่ายชำระ {header['vendor_name']}"
+        })
+        gl_entries.append({
+            "seq_no": 2,
+            "prefix_code": "0000",
+            "account_code": "1-1-02-10",
+            "account_name": f"เงินฝากธนาคาร ({header['bank_name'] or 'ธนาคาร'})",
+            "debit_credit": "C",
+            "amount": tot,
+            "narrative": f"เช็คเลขที่ {header['cheque_no']}" if header['cheque_no'] else "จ่ายชำระเงิน"
+        })
+
+    return {
+        "header": header,
+        "invoices": invoices,
+        "gl_entries": gl_entries
+    }
+
+
+@router.post("/apm270c/payments")
+def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depends(get_db)):
+    """Create a new Payment Voucher in BIKRT1, BIKYM2, and GSKGT2"""
+    p_no = req.payment_no
+    if not p_no or p_no == 0:
+        max_sql = text("""
+            SELECT COALESCE(MAX("DNORT1"), 10000) AS max_no 
+            FROM iszdta."BIKRT1"
+        """)
+        m_row = db.execute(max_sql).mappings().fetchone()
+        p_no = int(m_row["max_no"]) + 1
+
+    pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
+    chq_dt_num = _parse_dmy_to_yymmdd(req.cheque_date) if req.cheque_date else pay_dt_num
+
+    ins_rt1 = text("""
+        INSERT INTO iszdta."BIKRT1" (
+            "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
+            "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
+            "SEQRT1", "AMTRT1", "BAKRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
+            "NARRT1"
+        ) VALUES (
+            'A', :year, :cmp, :brn, '176', :ref_vno, 1,
+            :pay_dt, :vno, '00', :ptp, :pay_dt, '171', :p_no,
+            1, :amt, :bank, '402', :p_no, 1, 'N',
+            :narrative
+        )
+    """)
+    db.execute(ins_rt1, {
+        "year": req.fiscal_year,
+        "cmp": req.company_code,
+        "brn": req.branch_code,
+        "ref_vno": str(req.voucher_no or ""),
+        "pay_dt": pay_dt_num,
+        "vno": req.vendor_code,
+        "ptp": req.payment_type,
+        "p_no": p_no,
+        "amt": req.payment_amount or req.net_amount,
+        "bank": req.bank_code,
+        "narrative": req.narrative or f"จ่ายชำระ {req.payee_name}",
+    })
+
+    if req.cheque_no and req.cheque_no.strip():
+        ins_ym2 = text("""
+            INSERT INTO iszdta."BIKYM2" (
+                "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "RDTYM2", "RDCYM2",
+                "RDNYM2", "RSQYM2", "DEPYM2", "PRTYM2", "IDTYM2", "DCDYM2", "DNOYM2",
+                "SEQYM2", "AMTYM2", "BNKYM2"
+            ) VALUES (
+                'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
+                :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
+                1, :amt, :bank
+            )
+        """)
+        db.execute(ins_ym2, {
+            "year": req.fiscal_year,
+            "vno": req.vendor_code,
+            "cmp": req.company_code,
+            "brn": req.branch_code,
+            "chq_dt": chq_dt_num,
+            "chq_no": req.cheque_no.strip(),
+            "pay_dt": pay_dt_num,
+            "p_no": p_no,
+            "amt": req.net_amount or req.payment_amount,
+            "bank": req.bank_code,
+        })
+
+    if req.gl_entries:
+        for idx, gl in enumerate(req.gl_entries, 1):
+            parts = [p.strip() for p in (gl.account_code or "").split("-")]
+            agp = parts[0] if len(parts) > 0 else "0"
+            asg = parts[1] if len(parts) > 1 else "0"
+            atp = parts[2] if len(parts) > 2 else "00"
+            arn = parts[3] if len(parts) > 3 else "00"
+
+            ins_gt2 = text("""
+                INSERT INTO iszdta."GSKGT2" (
+                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
+                ) VALUES (
+                    'A', :year, :cmp, :brn, 1, '400', :p_no,
+                    :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                    :agp, :asg, :atp, :arn, :dcr, :amt
+                )
+            """)
+            db.execute(ins_gt2, {
+                "year": req.fiscal_year,
+                "cmp": req.company_code,
+                "brn": req.branch_code,
+                "p_no": p_no,
+                "seq": idx,
+                "dt": pay_dt_num,
+                "nar": gl.narrative or req.narrative or "",
+                "vno": req.vendor_code,
+                "ref_vno": str(req.voucher_no or ""),
+                "pfx": gl.prefix_code or "0000",
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": gl.debit_credit.upper() if gl.debit_credit else "D",
+                "amt": gl.amount,
+            })
+
+    if req.voucher_no:
+        upd_rt3 = text("""
+            UPDATE iszdta."BIKRT3"
+            SET "TCFRT3" = 'Y', "RGDRT3" = :chq_no
+            WHERE "DNORT3" = :v_no AND "DCDRT3" = '176'
+        """)
+        db.execute(upd_rt3, {"chq_no": req.cheque_no or "", "v_no": req.voucher_no})
+
+    db.commit()
+    return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบจ่ายเงินเลขที่ {p_no} เรียบร้อยแล้ว"}
+
+
+@router.delete("/apm270c/payments/{payment_no}")
+def cancel_apm270c_payment(payment_no: int, db: Session = Depends(get_db)):
+    """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2"""
+    upd_rt1 = text("""
+        UPDATE iszdta."BIKRT1"
+        SET "STSRT1" = 'I'
+        WHERE "DNORT1" = :p_no
+    """)
+    res = db.execute(upd_rt1, {"p_no": payment_no})
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
+
+    db.execute(text("UPDATE iszdta.\"GSKGT2\" SET \"STSGT2\" = 'I' WHERE \"DNOGT2\" = :p_no"), {"p_no": payment_no})
+    db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
+    db.commit()
+    return {"status": "success", "message": f"ยกเลิกใบจ่ายเงินเลขที่ {payment_no} เรียบร้อยแล้ว"}
 
 
 # ==============================================================================
@@ -1217,8 +1620,179 @@ def get_apm210c_cash_payments(
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List cash payments (from BIKRT1 where PTPRT1 = 'C' or general)"""
-    return get_apm270c_payments(page=page, page_size=page_size, search=search, db=db)
+    """List cash payments (from BIKRT1 where PTPRT1 = '1' or RGCRT1 = '401')"""
+    conditions = ["(r.\"PTPRT1\" = '1' OR r.\"RGCRT1\" = '401' OR r.\"BAKRT1\" ILIKE '%CASH%')"]
+    params: Dict[str, Any] = {}
+
+    if search:
+        conditions.append("""(
+            CAST(r."DNORT1" AS TEXT) ILIKE :search
+            OR TRIM(r."RDNRT1") ILIKE :search
+            OR TRIM(r."VNORT1") ILIKE :search
+            OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(r."NARRT1") ILIKE :search
+        )""")
+        params["search"] = f"%{search.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+
+    count_sql = text(f"""
+        SELECT COUNT(*) AS total_count,
+               COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(count_sql, params).mappings().fetchone()
+    total_count = int(totals["total_count"] if totals else 0)
+    total_amt = float(totals["total_amt"] if totals else 0)
+
+    offset = (page - 1) * page_size
+    params["limit"] = page_size
+    params["offset"] = offset
+
+    data_sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT1", 'A') AS status,
+            TRIM(r."CMPRT1") AS company_code,
+            TRIM(r."BRNRT1") AS branch_code,
+            r."DNORT1" AS payment_no,
+            r."IDTRT1" AS payment_date_num,
+            TRIM(r."RDNRT1") AS ref_invoice_no,
+            TRIM(r."VNORT1") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
+            COALESCE(r."AMTRT1", 0) AS amount,
+            TRIM(r."DEPRT1") AS department,
+            TRIM(r."NARRT1") AS narrative
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        WHERE {where_clause}
+        ORDER BY r."DNORT1" DESC NULLS LAST, r."IDTRT1" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(data_sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        items.append({
+            "status": r["status"] or "A",
+            "company_code": r["company_code"] or "99",
+            "branch_code": r["branch_code"] or "00",
+            "payment_no": int(r["payment_no"]) if r["payment_no"] is not None else 0,
+            "payment_date": _format_as400_dmy(r["payment_date_num"]),
+            "payment_date_formatted": _format_as400_dmy(r["payment_date_num"]),
+            "ref_invoice_no": r["ref_invoice_no"] or "",
+            "vendor_code": r["vendor_code"] or "",
+            "payee_name": r["vendor_name"] or "",
+            "department": r["department"] or "11",
+            "amount": float(r["amount"]),
+            "total_amount": float(r["amount"]),
+            "narrative": r["narrative"] or "",
+        })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
+        "total_amount_sum": total_amt,
+    }
+
+
+@router.get("/apm210c/cash-payments/{payment_no}")
+def get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_db)):
+    """Fetch cash payment detail with GL entries"""
+    return get_apm270c_payment_detail(payment_no=payment_no, db=db)
+
+
+@router.post("/apm210c/cash-payments")
+def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Depends(get_db)):
+    """Create a new Cash Payment Voucher in BIKRT1 and GSKGT2"""
+    p_no = req.payment_no
+    if not p_no or p_no == 0:
+        max_sql = text("SELECT COALESCE(MAX(\"DNORT1\"), 10000) AS max_no FROM iszdta.\"BIKRT1\"")
+        m_row = db.execute(max_sql).mappings().fetchone()
+        p_no = int(m_row["max_no"]) + 1
+
+    pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
+    net_amt = req.amount - req.wht_amount + req.vat_amount
+
+    # Insert into BIKRT1 with RGCRT1 = '401' (Cash Voucher)
+    ins_rt1 = text("""
+        INSERT INTO iszdta."BIKRT1" (
+            "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
+            "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
+            "SEQRT1", "AMTRT1", "BAKRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
+            "NARRT1"
+        ) VALUES (
+            'A', :year, :cmp, :brn, '401', '', 1,
+            :pay_dt, 'CASH', :dep, '1', :pay_dt, '401', :p_no,
+            1, :amt, 'CASH', '401', :p_no, 1, 'N',
+            :narrative
+        )
+    """)
+    db.execute(ins_rt1, {
+        "year": req.fiscal_year,
+        "cmp": req.company_code,
+        "brn": req.branch_code,
+        "pay_dt": pay_dt_num,
+        "dep": req.department,
+        "p_no": p_no,
+        "amt": net_amt,
+        "narrative": req.narrative or f"จ่ายเงินสดให้แก่ {req.payee_name}",
+    })
+
+    # Insert GL Entries
+    if req.gl_entries:
+        for idx, gl in enumerate(req.gl_entries, 1):
+            parts = [p.strip() for p in (gl.account_code or "").split("-")]
+            ins_gt2 = text("""
+                INSERT INTO iszdta."GSKGT2" (
+                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
+                ) VALUES (
+                    'A', :year, :cmp, :brn, 1, '401', :p_no,
+                    :seq, :dt, :nar, 'CASH', '401', '', :pfx,
+                    :agp, :asg, :atp, :arn, :dcr, :amt
+                )
+            """)
+            db.execute(ins_gt2, {
+                "year": req.fiscal_year,
+                "cmp": req.company_code,
+                "brn": req.branch_code,
+                "p_no": p_no,
+                "seq": idx,
+                "dt": pay_dt_num,
+                "nar": gl.narrative or req.narrative,
+                "pfx": gl.prefix_code or "0000",
+                "agp": parts[0] if len(parts) > 0 else "0",
+                "asg": parts[1] if len(parts) > 1 else "0",
+                "atp": parts[2] if len(parts) > 2 else "00",
+                "arn": parts[3] if len(parts) > 3 else "00",
+                "dcr": gl.debit_credit.upper() if gl.debit_credit else "D",
+                "amt": gl.amount,
+            })
+    else:
+        # Default Cash Journal: Dr Expense, Cr Cash on Hand (0-1-01-00)
+        db.execute(text("""
+            INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
+            VALUES ('A', :year, :cmp, :brn, 1, '401', :p_no, 1, :dt, :nar, 'CASH', '401', '', '0000', '5', '3', '01', '00', 'D', :amt)
+        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "p_no": p_no, "dt": pay_dt_num, "nar": req.narrative, "amt": net_amt})
+
+        db.execute(text("""
+            INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
+            VALUES ('A', :year, :cmp, :brn, 1, '401', :p_no, 2, :dt, :nar, 'CASH', '401', '', '0000', '0', '1', '01', '00', 'C', :amt)
+        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "p_no": p_no, "dt": pay_dt_num, "nar": req.narrative, "amt": net_amt})
+
+    db.commit()
+    return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบสำคัญจ่ายเงินสดเลขที่ {p_no} สำเร็จ"}
+
+
+@router.delete("/apm210c/cash-payments/{payment_no}")
+def cancel_apm210c_cash_payment(payment_no: int, db: Session = Depends(get_db)):
+    """Cancel cash payment voucher"""
+    return cancel_apm270c_payment(payment_no=payment_no, db=db)
 
 
 # ==============================================================================
@@ -1232,8 +1806,172 @@ def get_apm280c_transfers(
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List inter-bank / book transfers"""
-    return get_apm270c_payments(page=page, page_size=page_size, search=search, db=db)
+    """List inter-bank transfers (from BIKRT1 where RGCRT1 = '403')"""
+    conditions = ["(r.\"RGCRT1\" = '403' OR r.\"BAKRT1\" ILIKE '%TRF%')"]
+    params: Dict[str, Any] = {}
+
+    if search:
+        conditions.append("""(
+            CAST(r."DNORT1" AS TEXT) ILIKE :search
+            OR TRIM(r."RDNRT1") ILIKE :search
+            OR TRIM(r."VNORT1") ILIKE :search
+            OR TRIM(r."NARRT1") ILIKE :search
+        )""")
+        params["search"] = f"%{search.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+
+    count_sql = text(f"""
+        SELECT COUNT(*) AS total_count,
+               COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
+        FROM iszdta."BIKRT1" r
+        WHERE {where_clause}
+    """)
+    totals = db.execute(count_sql, params).mappings().fetchone()
+    total_count = int(totals["total_count"] if totals else 0)
+    total_amt = float(totals["total_amt"] if totals else 0)
+
+    offset = (page - 1) * page_size
+    params["limit"] = page_size
+    params["offset"] = offset
+
+    data_sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT1", 'A') AS status,
+            TRIM(r."CMPRT1") AS company_code,
+            TRIM(r."BRNRT1") AS branch_code,
+            r."DNORT1" AS transfer_no,
+            r."IDTRT1" AS transfer_date_num,
+            TRIM(r."BAKRT1") AS from_bank,
+            TRIM(r."VNORT1") AS to_bank,
+            COALESCE(r."AMTRT1", 0) AS amount,
+            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
+            TRIM(r."NARRT1") AS narrative
+        FROM iszdta."BIKRT1" r
+        WHERE {where_clause}
+        ORDER BY r."DNORT1" DESC NULLS LAST
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(data_sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        items.append({
+            "status": r["status"] or "A",
+            "transfer_no": int(r["transfer_no"]) if r["transfer_no"] is not None else 0,
+            "transfer_date": _format_as400_dmy(r["transfer_date_num"]),
+            "transfer_date_formatted": _format_as400_dmy(r["transfer_date_num"]),
+            "from_bank": r["from_bank"] or "",
+            "to_bank": r["to_bank"] or "",
+            "amount": float(r["amount"]),
+            "cheque_no": r["cheque_no"] or "",
+            "narrative": r["narrative"] or "",
+        })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
+        "total_amount_sum": total_amt,
+    }
+
+
+@router.get("/apm280c/transfers/{transfer_no}")
+def get_apm280c_transfer_detail(transfer_no: int, db: Session = Depends(get_db)):
+    """Fetch transfer voucher detail with GL entries"""
+    return get_apm270c_payment_detail(payment_no=transfer_no, db=db)
+
+
+@router.post("/apm280c/transfers")
+def create_apm280c_transfer(req: APM280TransferRequest, db: Session = Depends(get_db)):
+    """Create a new Inter-bank Transfer Voucher in BIKRT1 and GSKGT2"""
+    t_no = req.transfer_no
+    if not t_no or t_no == 0:
+        max_sql = text("SELECT COALESCE(MAX(\"DNORT1\"), 10000) AS max_no FROM iszdta.\"BIKRT1\"")
+        m_row = db.execute(max_sql).mappings().fetchone()
+        t_no = int(m_row["max_no"]) + 1
+
+    trf_dt_num = _parse_dmy_to_yymmdd(req.transfer_date) or 260101
+
+    ins_rt1 = text("""
+        INSERT INTO iszdta."BIKRT1" (
+            "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
+            "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
+            "SEQRT1", "AMTRT1", "BAKRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
+            "NARRT1"
+        ) VALUES (
+            'A', :year, :cmp, :brn, '403', :chq, 1,
+            :dt, :to_bank, '00', '4', :dt, '403', :t_no,
+            1, :amt, :from_bank, '403', :t_no, 1, 'N',
+            :narrative
+        )
+    """)
+    db.execute(ins_rt1, {
+        "year": req.fiscal_year,
+        "cmp": req.company_code,
+        "brn": req.branch_code,
+        "chq": req.cheque_no or "",
+        "dt": trf_dt_num,
+        "to_bank": req.to_bank,
+        "t_no": t_no,
+        "amt": req.amount,
+        "from_bank": req.from_bank,
+        "narrative": req.narrative or f"โอนเงินจาก {req.from_bank} ไป {req.to_bank}",
+    })
+
+    # GL entries: Dr To-Bank Account (1-1-02-xx), Cr From-Bank Account (1-1-02-yy)
+    if req.gl_entries:
+        for idx, gl in enumerate(req.gl_entries, 1):
+            parts = [p.strip() for p in (gl.account_code or "").split("-")]
+            ins_gt2 = text("""
+                INSERT INTO iszdta."GSKGT2" (
+                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
+                ) VALUES (
+                    'A', :year, :cmp, :brn, 1, '403', :t_no,
+                    :seq, :dt, :nar, :to_bank, '403', '', :pfx,
+                    :agp, :asg, :atp, :arn, :dcr, :amt
+                )
+            """)
+            db.execute(ins_gt2, {
+                "year": req.fiscal_year,
+                "cmp": req.company_code,
+                "brn": req.branch_code,
+                "t_no": t_no,
+                "seq": idx,
+                "dt": trf_dt_num,
+                "nar": gl.narrative or req.narrative,
+                "to_bank": req.to_bank,
+                "pfx": gl.prefix_code or "0000",
+                "agp": parts[0] if len(parts) > 0 else "0",
+                "asg": parts[1] if len(parts) > 1 else "0",
+                "atp": parts[2] if len(parts) > 2 else "00",
+                "arn": parts[3] if len(parts) > 3 else "00",
+                "dcr": gl.debit_credit.upper() if gl.debit_credit else "D",
+                "amt": gl.amount,
+            })
+    else:
+        # Default GL Entries for Transfer: Dr Destination Bank, Cr Source Bank
+        db.execute(text("""
+            INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
+            VALUES ('A', :year, :cmp, :brn, 1, '403', :t_no, 1, :dt, :nar, :to_bank, '403', '', '0000', '0', '2', '01', '00', 'D', :amt)
+        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "t_no": t_no, "dt": trf_dt_num, "nar": f"โอนเงินเข้า {req.to_bank}", "to_bank": req.to_bank, "amt": req.amount})
+
+        db.execute(text("""
+            INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
+            VALUES ('A', :year, :cmp, :brn, 1, '403', :t_no, 2, :dt, :nar, :to_bank, '403', '', '0000', '0', '2', '02', '00', 'C', :amt)
+        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "t_no": t_no, "dt": trf_dt_num, "nar": f"โอนเงินออกจาก {req.from_bank}", "to_bank": req.to_bank, "amt": req.amount})
+
+    db.commit()
+    return {"status": "success", "transfer_no": t_no, "message": f"จัดทำใบสำคัญโอนเงินเลขที่ {t_no} สำเร็จ"}
+
+
+@router.delete("/apm280c/transfers/{transfer_no}")
+def cancel_apm280c_transfer(transfer_no: int, db: Session = Depends(get_db)):
+    """Cancel transfer voucher"""
+    return cancel_apm270c_payment(payment_no=transfer_no, db=db)
 
 
 # ==============================================================================

@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, ArrowLeft, FileText, CheckCircle2,
-  ChevronLeft, ChevronRight, Eye, Link as LinkIcon, Building2
+  Search, RefreshCw, ArrowLeft, Plus, FileText, CheckCircle2,
+  ChevronLeft, ChevronRight, Eye, Printer, AlertCircle, Trash2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,19 +15,23 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
-import { cn, formatCurrency } from "@/lib/utils"
+import { cn, formatCurrency, as400SortCompare, thaiBahtText } from "@/lib/utils"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
+import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const PAGE_SIZE = 10
 
 interface PaymentItem {
   payment_no: number
-  payment_date: number
+  payment_date: string
+  payment_date_num?: number
   payment_date_formatted: string
   company_code: string
-  doc_code: string
-  ref_voucher_no: number
-  payee_code: string
+  branch_code: string
+  ref_voucher_no: string
+  vendor_code: string
   payee_name: string
   bank_code: string
   bank_name: string
@@ -35,7 +39,43 @@ interface PaymentItem {
   total_amount: number
   total_tax: number
   net_amount: number
-  remark?: string
+  narrative?: string
+  status?: string
+  payment_type?: string
+}
+
+interface InvoiceLine {
+  seq_no: number
+  invoice_no: string
+  invoice_date: string
+  department: string
+  invoice_amount: number
+  wht_amount: number
+  net_amount: number
+  narrative: string
+}
+
+interface GLEntry {
+  seq_no: number
+  prefix_code: string
+  account_code: string
+  account_name: string
+  debit_credit: string
+  amount: number
+  narrative: string
+}
+
+interface ApprovedVoucherOption {
+  voucher_no: number
+  voucher_date: string
+  vendor_code: string
+  payee_name: string
+  bank_code: string
+  bank_name: string
+  approved_amount: number
+  wht_amount: number
+  net_amount: number
+  narrative: string
 }
 
 export default function APM270CPage() {
@@ -46,15 +86,89 @@ export default function APM270CPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [page, setPage] = useState(1)
 
-  // ── Detail Modal ──
-  const [selectedPayment, setSelectedPayment] = useState<PaymentItem | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  // Lookups data
+  const [banks, setBanks] = useState<LookupItem[]>([])
+  const [vendors, setVendors] = useState<LookupItem[]>([])
+  const [departments, setDepartments] = useState<LookupItem[]>([])
+  const [accounts, setAccounts] = useState<LookupItem[]>([])
+  const [approvedVouchers, setApprovedVouchers] = useState<ApprovedVoucherOption[]>([])
 
-  // ── Fetch Payments ──
+  // F4 Lookup Modals state
+  const [lookupOpen, setLookupOpen] = useState(false)
+  const [lookupTitle, setLookupTitle] = useState("")
+  const [lookupItems, setLookupItems] = useState<LookupItem[]>([])
+  const [lookupTargetField, setLookupTargetField] = useState<string>("")
+  const [targetGLIndex, setTargetGLIndex] = useState<number | null>(null)
+
+  // Detail Modal
+  const [selectedPayment, setSelectedPayment] = useState<PaymentItem | null>(null)
+  const [paymentDetail, setPaymentDetail] = useState<{
+    header: any
+    invoices: InvoiceLine[]
+    gl_entries: GLEntry[]
+  } | null>(null)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
+
+  // Print Dialog
+  const [printData, setPrintData] = useState<VoucherPrintData | null>(null)
+  const [printOpen, setPrintOpen] = useState(false)
+
+  // Entry Modal (Step Wizard SCRN01 -> SCRN02 -> SCRN03 -> SCRN04)
+  const [entryModalOpen, setEntryModalOpen] = useState(false)
+  const [currentStep, setCurrentStep] = useState<number>(1)
+  const [saving, setSaving] = useState(false)
+
+  // Form State
+  const [formData, setFormData] = useState({
+    voucher_no: "" as string, // Referenced approval voucher
+    payment_no: 0,
+    payment_date: "29/09/26",
+    vendor_code: "",
+    payee_name: "",
+    payment_type: "3", // 1=Cash, 2=Draft, 3=Cheque, 4=Other
+    bank_code: "SSR",
+    cheque_no: "",
+    cheque_date: "29/09/26",
+    amount: 0,
+    wht_amount: 0,
+    net_amount: 0,
+    narrative: "",
+  })
+  const [formInvoices, setFormInvoices] = useState<InvoiceLine[]>([])
+  const [formGLEntries, setFormGLEntries] = useState<GLEntry[]>([])
+
+  // ── Fetch Master Data & Lookups ──
+  const fetchLookups = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/lookups`)
+      if (res.ok) {
+        const d = await res.json()
+        setBanks((d.banks || []).map((b: any) => ({ code: b.code, name: b.name })))
+        setVendors((d.vendors || []).map((v: any) => ({ code: v.code, name: v.name, extra: v.address1 })))
+        setDepartments((d.departments || []).map((dp: any) => ({ code: dp.code, name: dp.name })))
+        setAccounts((d.accounts || []).map((a: any) => ({ code: a.code, name: a.name })))
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }, [])
+
+  const fetchApprovedVouchers = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/approved-vouchers`)
+      if (res.ok) {
+        const d = await res.json()
+        setApprovedVouchers(d.items || [])
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }, [])
+
   const fetchPayments = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments?limit=500`)
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments?page_size=500`)
       if (!res.ok) throw new Error("ไม่สามารถโหลดรายการใบจ่ายเงินได้")
       const data = await res.json()
       setPayments(data.items || [])
@@ -67,364 +181,1463 @@ export default function APM270CPage() {
 
   useEffect(() => {
     fetchPayments()
-  }, [fetchPayments])
+    fetchLookups()
+    fetchApprovedVouchers()
+  }, [fetchPayments, fetchLookups, fetchApprovedVouchers])
 
-  // ── Keyboard Shortcuts (F3: Exit, F12: Refresh, Enter: View Detail) ──
+  // ── Keyboard Shortcuts ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F3") {
         e.preventDefault()
-        router.push("/disbursement")
-      } else if (e.key === "F12") {
+        if (entryModalOpen) {
+          setEntryModalOpen(false)
+        } else if (detailModalOpen) {
+          setDetailModalOpen(false)
+        } else {
+          router.push("/disbursement")
+        }
+      } else if (e.key === "F12" && !entryModalOpen) {
         e.preventDefault()
         fetchPayments()
-      } else if (e.key === "Enter" && selectedPayment) {
+      } else if (e.key === "F1" && !entryModalOpen) {
         e.preventDefault()
-        setModalOpen(true)
+        handleOpenCreate()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchPayments, selectedPayment])
+  }, [router, fetchPayments, entryModalOpen, detailModalOpen])
 
-  // ── Filtered Payments ──
+  // ── Open Create Mode ──
+  const handleOpenCreate = () => {
+    setCurrentStep(1)
+    setFormData({
+      voucher_no: "",
+      payment_no: 0,
+      payment_date: "29/09/26",
+      vendor_code: "",
+      payee_name: "",
+      payment_type: "3",
+      bank_code: "SSR",
+      cheque_no: "",
+      cheque_date: "29/09/26",
+      amount: 0,
+      wht_amount: 0,
+      net_amount: 0,
+      narrative: "",
+    })
+    setFormInvoices([])
+    setFormGLEntries([
+      {
+        seq_no: 1,
+        prefix_code: "0000",
+        account_code: "2-1-01-00",
+        account_name: "เจ้าหนี้การค้า",
+        debit_credit: "D",
+        amount: 0,
+        narrative: "จ่ายชำระเจ้าหนี้",
+      },
+      {
+        seq_no: 2,
+        prefix_code: "0000",
+        account_code: "1-1-02-10",
+        account_name: "เงินฝากธนาคาร",
+        debit_credit: "C",
+        amount: 0,
+        narrative: "จ่ายโดยเช็ค",
+      },
+    ])
+    setEntryModalOpen(true)
+  }
+
+  // ── Auto-fill when selecting an Approved Voucher ──
+  const handleSelectApprovedVoucher = async (vNoStr: string) => {
+    const vNo = parseInt(vNoStr)
+    setFormData((prev) => ({ ...prev, voucher_no: vNoStr }))
+    if (!vNo) return
+
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}`)
+      if (res.ok) {
+        const d = await res.json()
+        const h = d.header || {}
+        const invs = d.invoices || []
+        const gls = d.gl_entries || []
+
+        setFormData((prev) => ({
+          ...prev,
+          vendor_code: h.vendor_code || "",
+          payee_name: h.payee_name || h.vendor_name || "",
+          bank_code: h.bank_code || prev.bank_code,
+          amount: h.approved_amount || 0,
+          wht_amount: h.wht_amount || 0,
+          net_amount: h.net_amount || (h.approved_amount - h.wht_amount),
+          narrative: h.narrative || `จ่ายตามใบขออนุมัติเลขที่ ${vNo}`,
+        }))
+
+        if (invs.length > 0) {
+          setFormInvoices(
+            invs.map((i: any, idx: number) => ({
+              seq_no: idx + 1,
+              invoice_no: i.invoice_no,
+              invoice_date: i.invoice_date,
+              department: i.department || "00",
+              invoice_amount: i.invoice_amount,
+              wht_amount: i.wht_amount,
+              net_amount: i.net_amount,
+              narrative: i.narrative || "",
+            }))
+          )
+        }
+
+        if (gls.length > 0) {
+          setFormGLEntries(
+            gls.map((g: any, idx: number) => ({
+              seq_no: idx + 1,
+              prefix_code: g.prefix_code || "0000",
+              account_code: g.account_code || "",
+              account_name: g.account_name || "",
+              debit_credit: g.debit_credit || "D",
+              amount: g.amount || 0,
+              narrative: g.narrative || "",
+            }))
+          )
+        } else {
+          const tot = h.approved_amount || 0
+          const net = h.net_amount || tot
+          const wht = h.wht_amount || 0
+          const defGls: GLEntry[] = [
+            {
+              seq_no: 1,
+              prefix_code: "0000",
+              account_code: "2-1-01-00",
+              account_name: `เจ้าหนี้การค้า - ${h.payee_name || h.vendor_code}`,
+              debit_credit: "D",
+              amount: tot,
+              narrative: `จ่ายชำระตามใบอนุมัติ ${vNo}`,
+            },
+            {
+              seq_no: 2,
+              prefix_code: "0000",
+              account_code: "1-1-02-10",
+              account_name: "เงินฝากกระแสรายวัน/ออมทรัพย์",
+              debit_credit: "C",
+              amount: net,
+              narrative: `จ่ายชำระเงินตามใบอนุมัติ ${vNo}`,
+            },
+          ]
+          if (wht > 0) {
+            defGls.push({
+              seq_no: 3,
+              prefix_code: "0000",
+              account_code: "2-1-04-00",
+              account_name: "ภาษีเงินได้หัก ณ ที่จ่ายค้างจ่าย",
+              debit_credit: "C",
+              amount: wht,
+              narrative: "ภาษีหัก ณ ที่จ่าย",
+            })
+          }
+          setFormGLEntries(defGls)
+        }
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  // ── Open F4 Prompt Search Dialog ──
+  const openLookup = (type: "bank" | "vendor" | "account", glIndex: number | null = null) => {
+    setTargetGLIndex(glIndex)
+    if (type === "bank") {
+      setLookupTitle("ค้นหารหัสธนาคาร (F4 Lookups - SFLBNK)")
+      setLookupItems(banks)
+      setLookupTargetField("bank")
+    } else if (type === "vendor") {
+      setLookupTitle("ค้นหารหัสเจ้าหนี้ / ผู้จำหน่าย (F4 Lookups - SFLVNO)")
+      setLookupItems(vendors)
+      setLookupTargetField("vendor")
+    } else if (type === "account") {
+      setLookupTitle("ค้นหาผังบัญชีแยกประเภท (F4 Lookups - SFLACC)")
+      setLookupItems(accounts)
+      setLookupTargetField("account")
+    }
+    setLookupOpen(true)
+  }
+
+  const handleSelectLookup = (item: LookupItem) => {
+    if (lookupTargetField === "bank") {
+      setFormData((prev) => ({ ...prev, bank_code: item.code }))
+    } else if (lookupTargetField === "vendor") {
+      setFormData((prev) => ({
+        ...prev,
+        vendor_code: item.code,
+        payee_name: item.name,
+      }))
+    } else if (lookupTargetField === "account" && targetGLIndex !== null) {
+      setFormGLEntries((prev) => {
+        const next = [...prev]
+        if (next[targetGLIndex]) {
+          next[targetGLIndex].account_code = item.code
+          next[targetGLIndex].account_name = item.name
+        }
+        return next
+      })
+    }
+  }
+
+  // ── View Payment Voucher Detail ──
+  const handleViewDetail = async (item: PaymentItem) => {
+    setSelectedPayment(item)
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments/${item.payment_no}`)
+      if (res.ok) {
+        const d = await res.json()
+        setPaymentDetail(d)
+        setDetailModalOpen(true)
+      } else {
+        alert("ไม่พบรายละเอียดใบสำคัญจ่าย")
+      }
+    } catch (e) {
+      alert("เกิดข้อผิดพลาดในการโหลดรายละเอียด")
+    }
+  }
+
+  // ── Open Print Dialog ──
+  const handleOpenPrint = (header: any, invoices: InvoiceLine[], gl_entries: GLEntry[]) => {
+    const net = header.net_amount || header.amount || header.total_amount || 0
+    const printObj: VoucherPrintData = {
+      voucher_title: "ใบสำคัญจ่ายเงิน (Payment Voucher)",
+      doc_no: header.payment_no || header.doc_no,
+      doc_date: header.payment_date || header.payment_date_formatted || "29/09/26",
+      ref_doc_no: header.ref_voucher_no || header.ref_invoice_no,
+      payment_method:
+        header.payment_type === "1"
+          ? "เงินสด (Cash)"
+          : header.payment_type === "2"
+          ? "ดราฟต์ (Draft)"
+          : "เช็คธนาคาร (Cheque)",
+      bank_name: header.bank_name || header.bank_code,
+      cheque_no: header.cheque_no,
+      cheque_date: header.cheque_date,
+      payee_code: header.vendor_code,
+      payee_name: header.payee_name || header.vendor_name || "",
+      invoices: invoices.map((i) => ({
+        seq_no: i.seq_no,
+        invoice_no: i.invoice_no,
+        invoice_date: i.invoice_date,
+        department: i.department,
+        amount: i.invoice_amount || (i as any).amount || 0,
+        wht_amount: i.wht_amount || 0,
+        net_amount: i.net_amount || (i as any).amount || 0,
+        narrative: i.narrative,
+      })),
+      gl_entries: gl_entries.map((g) => ({
+        seq_no: g.seq_no,
+        account_code: g.account_code,
+        account_name: g.account_name,
+        debit_credit: g.debit_credit,
+        amount: g.amount,
+        narrative: g.narrative,
+      })),
+      total_gross: header.amount || header.total_amount || net,
+      total_wht: header.wht_amount || 0,
+      net_amount: net,
+      narrative: header.narrative,
+    }
+    setPrintData(printObj)
+    setPrintOpen(true)
+  }
+
+  // ── Save Payment Voucher (POST) ──
+  const handleSavePayment = async () => {
+    const totDr = formGLEntries
+      .filter((g) => g.debit_credit === "D")
+      .reduce((s, g) => s + (g.amount || 0), 0)
+    const totCr = formGLEntries
+      .filter((g) => g.debit_credit === "C")
+      .reduce((s, g) => s + (g.amount || 0), 0)
+
+    if (Math.abs(totDr - totCr) > 0.01) {
+      alert(`การลงบัญชี GL ไม่สมดุล! ยอดเดบิต (${formatCurrency(totDr)}) ไม่เท่ากับ ยอดเครดิต (${formatCurrency(totCr)})`)
+      return
+    }
+
+    try {
+      setSaving(true)
+      const payload = {
+        fiscal_year: 26,
+        company_code: "99",
+        branch_code: "00",
+        voucher_no: formData.voucher_no ? parseInt(formData.voucher_no) : null,
+        payment_date: formData.payment_date,
+        vendor_code: formData.vendor_code,
+        payee_name: formData.payee_name,
+        payment_type: formData.payment_type,
+        bank_code: formData.bank_code,
+        cheque_no: formData.cheque_no,
+        cheque_date: formData.cheque_date,
+        payment_amount: formData.amount,
+        wht_amount: formData.wht_amount,
+        net_amount: formData.net_amount || (formData.amount - formData.wht_amount),
+        narrative: formData.narrative,
+        invoices: formInvoices,
+        gl_entries: formGLEntries,
+      }
+
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || "เกิดข้อผิดพลาดในการบันทึก")
+
+      alert(data.message || "บันทึกใบจ่ายเงินเรียบร้อยแล้ว")
+      setEntryModalOpen(false)
+      fetchPayments()
+    } catch (err: any) {
+      alert(err.message || "เกิดข้อผิดพลาดในการบันทึก")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ── Filtered & Paginated Payments ──
   const filteredPayments = useMemo(() => {
     let result = [...payments]
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim()
       result = result.filter(
-        p =>
+        (p) =>
           p.payment_no.toString().includes(q) ||
-          p.ref_voucher_no.toString().includes(q) ||
-          (p.payee_name && p.payee_name.toLowerCase().includes(q)) ||
-          (p.cheque_no && p.cheque_no.toLowerCase().includes(q)) ||
-          (p.bank_name && p.bank_name.toLowerCase().includes(q))
+          p.ref_voucher_no?.toString().includes(q) ||
+          p.payee_name?.toLowerCase().includes(q) ||
+          p.vendor_code?.toLowerCase().includes(q) ||
+          p.cheque_no?.toLowerCase().includes(q)
       )
     }
-    return result.sort((a, b) => b.payment_no - a.payment_no)
+    return result.sort((a, b) => as400SortCompare(String(b.payment_no), String(a.payment_no)))
   }, [payments, searchQuery])
 
-  // ── Pagination ──
-  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE))
+  const totalPages = Math.ceil(filteredPayments.length / PAGE_SIZE) || 1
   const paginatedPayments = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
     return filteredPayments.slice(start, start + PAGE_SIZE)
   }, [filteredPayments, page])
 
-  const handleOpenDetail = (p: PaymentItem) => {
-    setSelectedPayment(p)
-    setModalOpen(true)
-  }
-
-  // ── Stats ──
-  const totalNet = useMemo(() => {
-    return payments.reduce((s, p) => s + Number(p.net_amount || 0), 0)
-  }, [payments])
+  // Calculation for Dr/Cr balance in Modal Step 3
+  const totalDr = useMemo(
+    () =>
+      formGLEntries
+        .filter((g) => g.debit_credit === "D")
+        .reduce((sum, g) => sum + (Number(g.amount) || 0), 0),
+    [formGLEntries]
+  )
+  const totalCr = useMemo(
+    () =>
+      formGLEntries
+        .filter((g) => g.debit_credit === "C")
+        .reduce((sum, g) => sum + (Number(g.amount) || 0), 0),
+    [formGLEntries]
+  )
+  const isGLBalanced = Math.abs(totalDr - totalCr) < 0.01
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
-
-        {/* Section 1: Title Header Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/disbursement")}
-              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับเมนูหลัก</span>
-            </Button>
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-rose-600" />
-              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ
-              </h1>
-              <span className="text-xs text-slate-500 font-mono">[APM270C]</span>
-              <span className="text-xs text-slate-400 font-normal ml-2">
-                (ดับเบิลคลิกที่แถวเพื่อดูรายละเอียด)
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              type="button"
-              onClick={fetchPayments}
-              variant="outline"
-              disabled={loading}
-              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Section 2: Compact Filter Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="ค้นหาเลขที่ใบจ่ายเงิน / เลขที่ใบอนุมัติ / ชื่อผู้รับเงิน / ธนาคาร..."
-                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
-                  maxLength={50}
-                />
-              </div>
-            </div>
-
-            <div className="text-xs text-slate-500 font-medium">
-              ใบจ่ายเงินทั้งหมด: <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{filteredPayments.length}</span> ฉบับ
-            </div>
-          </div>
-        </div>
-
-        {/* Section 3: Data Table */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 divide-x divide-slate-200">
-                <TableRow className="hover:bg-transparent">
-                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่ใบจ่ายเงิน</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-rose-700">อ้างอิงใบอนุมัติ</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">ธนาคาร / เช็ค</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดเงินรวม</TableHead>
-                <TableHead className="w-24 text-right text-xs font-semibold text-slate-600">หัก ณ ที่จ่าย</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดจ่ายสุทธิ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100">
-              {loading && payments.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-40 text-center text-xs text-slate-400">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-rose-500" />
-                    กำลังโหลดข้อมูลใบจ่ายเงิน...
-                  </TableCell>
-                </TableRow>
-              ) : paginatedPayments.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-32 text-center text-xs text-slate-400">
-                    ไม่พบรายการใบจ่ายเงินอ้างถึงใบอนุมัติ
-                  </TableCell>
-                </TableRow>
-              ) : (
-                paginatedPayments.map((p, idx) => {
-                  const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
-                  const isSelected = selectedPayment?.payment_no === p.payment_no
-                  return (
-                    <TableRow
-                      key={p.payment_no}
-                      onClick={() => setSelectedPayment(p)}
-                      onDoubleClick={() => handleOpenDetail(p)}
-                      className={cn(
-                        "hover:bg-slate-50/80 cursor-pointer transition-colors",
-                        isSelected && "bg-rose-50/60 dark:bg-rose-950/30"
-                      )}
-                    >
-                      <TableCell className="text-center font-mono text-xs text-slate-500">
-                        {rowIdx}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
-                        {p.payment_no}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-400">
-                        {p.payment_date_formatted || "-"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-semibold text-rose-700 dark:text-rose-400">
-                        {p.ref_voucher_no > 0 ? (
-                          <span className="flex items-center gap-1">
-                            <LinkIcon className="h-3 w-3" />
-                            {p.ref_voucher_no}
-                          </span>
-                        ) : "-"}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-800 dark:text-slate-200">
-                        <div className="font-medium truncate max-w-xs">{p.payee_name || "-"}</div>
-                        {p.payee_code && (
-                          <span className="text-[10px] font-mono text-slate-400">
-                            รหัส: {p.payee_code}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-600 dark:text-slate-400">
-                        <div className="truncate max-w-[140px]">{p.bank_name || p.bank_code || "-"}</div>
-                        {p.cheque_no && (
-                          <div className="text-[10px] font-mono text-slate-500">
-                            เช็ค: {p.cheque_no}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-slate-700 dark:text-slate-300">
-                        {formatCurrency(p.total_amount)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-amber-600">
-                        {formatCurrency(p.total_tax)}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(p.net_amount)}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* ── Pagination ── */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 pb-14 text-xs font-sans">
+      {/* ── Top Header Bar ── */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3 sticky top-0 z-20 shadow-sm flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="h-8 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-300"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            <span>กลับ</span>
+          </Button>
           <div>
-            แสดง {paginatedPayments.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-            {Math.min(page * PAGE_SIZE, filteredPayments.length)} จากทั้งหมด{" "}
-            {filteredPayments.length.toLocaleString()} รายการ
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 px-2 py-0.5 rounded text-xs">
+                APM270C
+              </span>
+              <h1 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ (Payment Voucher Process)
+              </h1>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              ระบบที่ 3: ระบบตั้งเบิกและจ่ายเงิน • Blueprint: AS/400 PURSRC/APM270S
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              className="h-7 px-2 text-xs"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              ก่อนหน้า
-            </Button>
-            <span className="font-mono text-xs px-2 text-slate-700 dark:text-slate-300">
-              หน้า {page} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              className="h-7 px-2 text-xs"
-            >
-              ถัดไป
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Section 4: Sticky Locked Footer Bar */}
-      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-4">
-          <span className="text-slate-600 dark:text-slate-400">
-            ยอดเงินจ่ายสุทธิรวม:{" "}
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
-              {formatCurrency(totalNet)}
-            </span>{" "}
-            บาท ({payments.length} ฉบับ)
-          </span>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-500 text-[11px] font-mono">
-            [Enter] ดูข้อมูล | [F12] รีเฟรช
-          </span>
         </div>
 
         <div className="flex items-center gap-2">
           <Button
-            type="button"
             size="sm"
-            disabled={!selectedPayment}
-            onClick={() => selectedPayment && handleOpenDetail(selectedPayment)}
-            className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+            onClick={handleOpenCreate}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-8 px-3 flex items-center gap-1.5 shadow"
           >
-            <Eye className="w-3.5 h-3.5" />
-            <span>ดูข้อมูล (Enter)</span>
+            <Plus className="h-3.5 w-3.5" />
+            <span>จัดทำใบจ่ายเงิน (F1)</span>
           </Button>
-
           <Button
-            type="button"
-            variant="outline"
             size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
+            variant="outline"
+            onClick={fetchPayments}
+            disabled={loading}
+            className="h-8 px-2.5 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
           >
-            <span>ออก (F3)</span>
+            <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
+            <span>รีเฟรช (F12)</span>
           </Button>
         </div>
       </div>
 
-    </div>
+      {/* ── Filter & Search Toolbar (SCRN00 Parameters) ── */}
+      <div className="px-6 py-3.5 max-w-7xl w-full mx-auto">
+        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 mb-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+            <div className="relative w-full">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input
+                type="text"
+                placeholder="ค้นหาเลขที่ใบจ่ายเงิน, เลขที่ใบอนุมัติ, รหัสเจ้าหนี้, ชื่อผู้รับเงิน, เลขที่เช็ค..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setPage(1)
+                }}
+                className="pl-9 h-9 text-xs bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 focus-visible:ring-indigo-500"
+              />
+            </div>
+          </div>
 
-      {/* ── Detail Dialog ── */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-xl bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                APM270C
-              </span>
-              รายละเอียดใบจ่ายเงินเลขที่ {selectedPayment?.payment_no}
-            </DialogTitle>
-          </DialogHeader>
+          <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+            <div>
+              <span>บริษัท: </span>
+              <strong className="text-slate-800 dark:text-slate-200">99 (นวสยาม)</strong>
+            </div>
+            <div>
+              <span>สาขา: </span>
+              <strong className="text-slate-800 dark:text-slate-200">00 (สำนักงานใหญ่)</strong>
+            </div>
+            <div>
+              <span>พบทั้งหมด: </span>
+              <strong className="text-indigo-600 dark:text-indigo-400">
+                {filteredPayments.length} รายการ
+              </strong>
+            </div>
+          </div>
+        </div>
 
-          {selectedPayment && (
-            <div className="space-y-4 py-2 text-xs">
-              <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่ใบจ่ายเงิน:</span>
-                  <span className="font-bold font-mono text-slate-800">{selectedPayment.payment_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">วันที่จ่ายเงิน:</span>
-                  <span className="font-mono text-slate-800">{selectedPayment.payment_date_formatted}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">อ้างอิงใบอนุมัติจ่าย:</span>
-                  <span className="font-mono font-bold text-rose-700">{selectedPayment.ref_voucher_no || "-"}</span>
-                </div>
+        {/* ── Payments Master Table ── */}
+        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <Table>
+            <TableHeader className="bg-slate-100 dark:bg-slate-800/90 text-xs">
+              <TableRow>
+                <TableHead className="w-14 text-center font-bold text-slate-700 dark:text-slate-300">
+                  สถานะ
+                </TableHead>
+                <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300">
+                  เลขที่ใบจ่าย
+                </TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-300">
+                  วันที่
+                </TableHead>
+                <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300">
+                  อ้างอิงใบอนุมัติ
+                </TableHead>
+                <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300">
+                  รหัสเจ้าหนี้
+                </TableHead>
+                <TableHead className="font-bold text-slate-700 dark:text-slate-300">
+                  ชื่อผู้รับเงิน / บริษัท
+                </TableHead>
+                <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300">
+                  ธนาคาร / เช็ค
+                </TableHead>
+                <TableHead className="w-32 text-right font-bold text-slate-700 dark:text-slate-300">
+                  จำนวนเงินสุทธิ
+                </TableHead>
+                <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-300">
+                  จัดการ
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                    <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-500" />
+                    <span>กำลังโหลดข้อมูลใบจ่ายเงิน...</span>
+                  </TableCell>
+                </TableRow>
+              ) : paginatedPayments.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                    ไม่พบรายการใบจ่ายเงินในระบบ
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedPayments.map((p) => (
+                  <TableRow
+                    key={p.payment_no}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-xs"
+                  >
+                    <TableCell className="text-center">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] px-1.5 py-0 h-4 font-normal",
+                          p.status === "I"
+                            ? "bg-red-50 text-red-600 border-red-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        )}
+                      >
+                        {p.status === "I" ? "ยกเลิก" : "ปกติ"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                      {p.payment_no}
+                    </TableCell>
+                    <TableCell className="text-center text-slate-600 dark:text-slate-300">
+                      {p.payment_date || p.payment_date_formatted}
+                    </TableCell>
+                    <TableCell className="font-mono text-slate-600">
+                      {p.ref_voucher_no || "-"}
+                    </TableCell>
+                    <TableCell className="font-mono font-medium text-slate-700 dark:text-slate-300">
+                      {p.vendor_code}
+                    </TableCell>
+                    <TableCell className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-xs">
+                      {p.payee_name}
+                    </TableCell>
+                    <TableCell className="text-slate-600">
+                      <div>{p.bank_name || p.bank_code || "-"}</div>
+                      {p.cheque_no && (
+                        <div className="font-mono text-[10px] text-slate-500">
+                          ช.{p.cheque_no}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                      {formatCurrency(p.net_amount || p.total_amount)}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleViewDetail(p)}
+                          className="h-7 w-7 p-0 text-slate-600 hover:text-indigo-600"
+                          title="ดูรายละเอียด"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleViewDetail(p)}
+                          className="h-7 w-7 p-0 text-slate-600 hover:text-indigo-600"
+                          title="พิมพ์ใบสำคัญ"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          {/* ── Pagination ── */}
+          <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            <div>
+              <span>หน้า {page} จาก {totalPages} หน้า</span>
+              <span className="mx-2">•</span>
+              <span>แสดงแถว {paginatedPayments.length} รายการ (จากทั้งหมด {filteredPayments.length})</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-7 w-7 p-0"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-7 w-7 p-0"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 4-STEP WIZARD MODAL FOR PAYMENT ENTRY (SCRN01 - SCRN04) ── */}
+      <Dialog open={entryModalOpen} onOpenChange={setEntryModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+          {/* Header */}
+          <DialogHeader className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-base font-bold text-slate-800 dark:text-slate-100">
+                  จัดทำใบจ่ายเงิน (Payment Voucher Entry)
+                </DialogTitle>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  ขั้นตอนที่ {currentStep} จาก 4:{" "}
+                  {currentStep === 1 && "หัวเอกสารและข้อมูลการจ่ายเงิน (SCRN01)"}
+                  {currentStep === 2 && "รายการใบแจ้งหนี้ / ใบกำกับภาษี (SCRN02 / SFL)"}
+                  {currentStep === 3 && "การลงบัญชีแยกประเภท GL (SCRN03)"}
+                  {currentStep === 4 && "สรุปยอดและยืนยันการจ่ายเงิน (SCRN04)"}
+                </p>
               </div>
-
-              <div className="p-3 rounded-lg border border-slate-200 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ผู้รับเงิน:</span>
-                  <span className="font-semibold text-slate-800">{selectedPayment.payee_name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ธนาคาร:</span>
-                  <span className="text-slate-800">{selectedPayment.bank_name || selectedPayment.bank_code || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">เลขที่เช็ค:</span>
-                  <span className="font-mono text-slate-800">{selectedPayment.cheque_no || "-"}</span>
-                </div>
-                <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-sm">
-                  <span>ยอดจ่ายสุทธิ:</span>
-                  <span className="font-mono text-emerald-700">{formatCurrency(selectedPayment.net_amount)} บาท</span>
-                </div>
+              {/* Step indicator badges */}
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4].map((step) => (
+                  <button
+                    key={step}
+                    onClick={() => setCurrentStep(step)}
+                    className={cn(
+                      "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center",
+                      currentStep === step
+                        ? "bg-indigo-600 text-white shadow"
+                        : currentStep > step
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                        : "bg-slate-200 text-slate-500"
+                    )}
+                  >
+                    {step}
+                  </button>
+                ))}
               </div>
             </div>
-          )}
+          </DialogHeader>
 
-          <DialogFooter>
+          {/* Modal Body / Steps */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            {/* ── STEP 1: SCRN01 Header ── */}
+            {currentStep === 1 && (
+              <div className="space-y-4">
+                {/* Quick Pull from Approved Voucher */}
+                <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-lg border border-indigo-200 dark:border-indigo-800">
+                  <label className="block text-xs font-bold text-indigo-900 dark:text-indigo-300 mb-1.5">
+                    เลือกใบขออนุมัติการจ่ายเงินที่พร้อมจ่าย (Auto-fill from APM260):
+                  </label>
+                  <select
+                    value={formData.voucher_no}
+                    onChange={(e) => handleSelectApprovedVoucher(e.target.value)}
+                    className="w-full h-8 text-xs bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 rounded px-2 text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">-- ไม่ระบุ (สร้างใบจ่ายเงินโดยตรง) --</option>
+                    {approvedVouchers.map((v) => (
+                      <option key={v.voucher_no} value={v.voucher_no}>
+                        ใบอนุมัติ #{v.voucher_no} • {v.payee_name} • ยอด {formatCurrency(v.net_amount)} บาท • {v.voucher_date}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      เลขที่ใบจ่ายเงิน
+                    </label>
+                    <Input
+                      disabled
+                      value={formData.payment_no ? formData.payment_no : "สร้างอัตโนมัติ (Auto)"}
+                      className="h-8 text-xs bg-slate-100 dark:bg-slate-800 font-mono text-slate-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      วันที่จ่ายเงิน (DD/MM/YY)
+                    </label>
+                    <AS400DatePicker
+                      value={formData.payment_date}
+                      onChange={(val) => setFormData((prev) => ({ ...prev, payment_date: val }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      ประเภทการจ่าย (Payment Type)
+                    </label>
+                    <select
+                      value={formData.payment_type}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, payment_type: e.target.value }))}
+                      className="w-full h-8 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2"
+                    >
+                      <option value="1">1 — เงินสด (Cash)</option>
+                      <option value="2">2 — ดราฟต์ (Draft)</option>
+                      <option value="3">3 — เช็คธนาคาร (Cheque)</option>
+                      <option value="4">4 — อื่นๆ / โอนเงิน (Other)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      รหัสเจ้าหนี้ / ผู้รับเงิน
+                    </label>
+                    <div className="flex gap-1.5">
+                      <Input
+                        value={formData.vendor_code}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, vendor_code: e.target.value }))}
+                        maxLength={10}
+                        className="h-8 text-xs font-mono uppercase"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        type="button"
+                        onClick={() => openLookup("vendor")}
+                        className="h-8 px-2 text-xs"
+                        title="ค้นหาเจ้าหนี้ (F4)"
+                      >
+                        F4
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      ชื่อผู้รับเงิน / บริษัท
+                    </label>
+                    <Input
+                      value={formData.payee_name}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, payee_name: e.target.value }))}
+                      className="h-8 text-xs font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      รหัสธนาคาร
+                    </label>
+                    <div className="flex gap-1.5">
+                      <Input
+                        value={formData.bank_code}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, bank_code: e.target.value }))}
+                        maxLength={5}
+                        className="h-8 text-xs font-mono uppercase"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        type="button"
+                        onClick={() => openLookup("bank")}
+                        className="h-8 px-2 text-xs"
+                        title="ค้นหาธนาคาร (F4)"
+                      >
+                        F4
+                      </Button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      เลขที่เช็ค (Cheque No)
+                    </label>
+                    <Input
+                      value={formData.cheque_no}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, cheque_no: e.target.value }))}
+                      maxLength={15}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      วันที่ในเช็ค (DD/MM/YY)
+                    </label>
+                    <AS400DatePicker
+                      value={formData.cheque_date}
+                      onChange={(val) => setFormData((prev) => ({ ...prev, cheque_date: val }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      ยอดเงินก่อนหักภาษี
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.amount}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const amt = parseFloat(e.target.value) || 0
+                        setFormData((prev) => ({
+                          ...prev,
+                          amount: amt,
+                          net_amount: amt - prev.wht_amount,
+                        }))
+                      }}
+                      className="h-8 text-xs text-right font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      ภาษีหัก ณ ที่จ่าย
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.wht_amount}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const wht = parseFloat(e.target.value) || 0
+                        setFormData((prev) => ({
+                          ...prev,
+                          wht_amount: wht,
+                          net_amount: prev.amount - wht,
+                        }))
+                      }}
+                      className="h-8 text-xs text-right font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-100 mb-1">
+                      ยอดเงินจ่ายสุทธิ
+                    </label>
+                    <Input
+                      disabled
+                      value={formatCurrency(formData.net_amount || (formData.amount - formData.wht_amount))}
+                      className="h-8 text-xs text-right font-mono font-bold text-indigo-700 bg-indigo-50 dark:bg-indigo-950 dark:text-indigo-300"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    คำอธิบายรายการ (Narrative / GL Description)
+                  </label>
+                  <Input
+                    value={formData.narrative}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, narrative: e.target.value }))}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 2: SCRN02 Subfile Invoices ── */}
+            {currentStep === 2 && (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    รายการใบแจ้งหนี้ / ใบกำกับภาษีที่จ่ายชำระ ({formInvoices.length} รายการ)
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    type="button"
+                    onClick={() =>
+                      setFormInvoices((prev) => [
+                        ...prev,
+                        {
+                          seq_no: prev.length + 1,
+                          invoice_no: `INV-${prev.length + 1}`,
+                          invoice_date: formData.payment_date,
+                          department: "00",
+                          invoice_amount: 0,
+                          wht_amount: 0,
+                          net_amount: 0,
+                          narrative: "",
+                        },
+                      ])
+                    }
+                    className="h-7 text-xs"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> เพิ่มรายการ
+                  </Button>
+                </div>
+
+                <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 text-xs">
+                      <TableRow>
+                        <TableHead className="w-12 text-center">ลำดับ</TableHead>
+                        <TableHead className="w-36">เลขที่ใบแจ้งหนี้</TableHead>
+                        <TableHead className="w-28 text-center">วันที่</TableHead>
+                        <TableHead className="w-20 text-center">แผนก</TableHead>
+                        <TableHead className="w-32 text-right">จำนวนเงิน</TableHead>
+                        <TableHead className="w-24 text-right">หักภาษี</TableHead>
+                        <TableHead className="w-12 text-center">ลบ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {formInvoices.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-slate-400">
+                            ไม่มีรายการใบแจ้งหนี้ (ชำระตามยอดรวมหัวเอกสาร)
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        formInvoices.map((inv, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell className="text-center font-mono">{idx + 1}</TableCell>
+                            <TableCell>
+                              <Input
+                                value={inv.invoice_no}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setFormInvoices((prev) => {
+                                    const next = [...prev]
+                                    next[idx].invoice_no = val
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs font-mono"
+                              />
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Input
+                                value={inv.invoice_date}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setFormInvoices((prev) => {
+                                    const next = [...prev]
+                                    next[idx].invoice_date = val
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs text-center font-mono"
+                              />
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Input
+                                value={inv.department}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setFormInvoices((prev) => {
+                                    const next = [...prev]
+                                    next[idx].department = val
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs text-center font-mono"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={inv.invoice_amount}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0
+                                  setFormInvoices((prev) => {
+                                    const next = [...prev]
+                                    next[idx].invoice_amount = val
+                                    next[idx].net_amount = val - next[idx].wht_amount
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs text-right font-mono"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={inv.wht_amount}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0
+                                  setFormInvoices((prev) => {
+                                    const next = [...prev]
+                                    next[idx].wht_amount = val
+                                    next[idx].net_amount = next[idx].invoice_amount - val
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs text-right font-mono"
+                              />
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setFormInvoices((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 3: SCRN03 GL Accounting Distribution ── */}
+            {currentStep === 3 && (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      การบันทึกบัญชีแยกประเภท GL (General Ledger Distribution)
+                    </span>
+                    <p className="text-[11px] text-slate-500">
+                      ต้องมียอดรวมเดบิตเท่ากับยอดรวมเครดิต (Debit = Credit)
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    type="button"
+                    onClick={() =>
+                      setFormGLEntries((prev) => [
+                        ...prev,
+                        {
+                          seq_no: prev.length + 1,
+                          prefix_code: "0000",
+                          account_code: "5-3-01-00",
+                          account_name: "ค่าใช้จ่าย",
+                          debit_credit: "D",
+                          amount: 0,
+                          narrative: formData.narrative,
+                        },
+                      ])
+                    }
+                    className="h-7 text-xs"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> เพิ่มแถว GL
+                  </Button>
+                </div>
+
+                <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 text-xs">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead className="w-16">Prefix</TableHead>
+                        <TableHead className="w-32">รหัสบัญชี</TableHead>
+                        <TableHead>ชื่อบัญชี</TableHead>
+                        <TableHead className="w-16 text-center">Dr/Cr</TableHead>
+                        <TableHead className="w-32 text-right">จำนวนเงิน</TableHead>
+                        <TableHead className="w-10 text-center">ลบ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {formGLEntries.map((gl, idx) => (
+                        <TableRow key={idx}>
+                          <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                          <TableCell>
+                            <Input
+                              value={gl.prefix_code}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setFormGLEntries((prev) => {
+                                  const next = [...prev]
+                                  next[idx].prefix_code = val
+                                  return next
+                                })
+                              }}
+                              maxLength={4}
+                              className="h-7 text-xs font-mono"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <Input
+                                value={gl.account_code}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setFormGLEntries((prev) => {
+                                    const next = [...prev]
+                                    next[idx].account_code = val
+                                    return next
+                                  })
+                                }}
+                                className="h-7 text-xs font-mono font-bold"
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                type="button"
+                                onClick={() => openLookup("account", idx)}
+                                className="h-7 px-1 text-[10px]"
+                                title="ค้นหาผังบัญชี (F4)"
+                              >
+                                F4
+                              </Button>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              value={gl.account_name}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setFormGLEntries((prev) => {
+                                  const next = [...prev]
+                                  next[idx].account_name = val
+                                  return next
+                                })
+                              }}
+                              className="h-7 text-xs"
+                            />
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <select
+                              value={gl.debit_credit}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setFormGLEntries((prev) => {
+                                  const next = [...prev]
+                                  next[idx].debit_credit = val
+                                  return next
+                                })
+                              }}
+                              className={cn(
+                                "h-7 text-xs font-bold rounded px-1 border",
+                                gl.debit_credit === "D"
+                                  ? "bg-blue-50 text-blue-700 border-blue-300"
+                                  : "bg-amber-50 text-amber-700 border-amber-300"
+                              )}
+                            >
+                              <option value="D">Dr</option>
+                              <option value="C">Cr</option>
+                            </select>
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={gl.amount}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value) || 0
+                                setFormGLEntries((prev) => {
+                                  const next = [...prev]
+                                  next[idx].amount = val
+                                  return next
+                                })
+                              }}
+                              className="h-7 text-xs text-right font-mono font-bold"
+                            />
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                setFormGLEntries((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Dr / Cr Balance Card */}
+                <div
+                  className={cn(
+                    "p-3 rounded-lg border flex items-center justify-between text-xs",
+                    isGLBalanced
+                      ? "bg-emerald-50 text-emerald-900 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-200"
+                      : "bg-red-50 text-red-900 border-red-300 dark:bg-red-950/40 dark:text-red-200"
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    {isGLBalanced ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                    )}
+                    <span className="font-bold">
+                      {isGLBalanced
+                        ? "ผลรวมเดบิตและเครดิตสมดุลเรียบร้อย (Dr = Cr)"
+                        : `เดบิตและเครดิตไม่สมดุล! (ต่างกัน ${formatCurrency(Math.abs(totalDr - totalCr))} บาท)`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-6 font-mono text-xs">
+                    <div>
+                      <span>รวมเดบิต (Dr): </span>
+                      <strong className="text-sm">{formatCurrency(totalDr)}</strong>
+                    </div>
+                    <div>
+                      <span>รวมเครดิต (Cr): </span>
+                      <strong className="text-sm">{formatCurrency(totalCr)}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 4: SCRN04 Summary & Confirmation ── */}
+            {currentStep === 4 && (
+              <div className="space-y-4">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
+                  <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100 border-b pb-2">
+                    สรุปการจัดทำใบสำคัญจ่ายเงิน (Payment Summary)
+                  </h3>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500">ผู้รับเงิน / เจ้าหนี้: </span>
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {formData.payee_name} ({formData.vendor_code})
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">วันที่จ่ายเงิน: </span>
+                      <strong>{formData.payment_date}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">อ้างอิงใบขออนุมัติ: </span>
+                      <strong className="font-mono">{formData.voucher_no || "ไม่ระบุ"}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">วิธีการชำระ: </span>
+                      <strong>
+                        {formData.payment_type === "1"
+                          ? "เงินสด"
+                          : formData.payment_type === "2"
+                          ? "ดราฟต์"
+                          : `เช็คธนาคาร (${formData.bank_code} • เลขที่ ${formData.cheque_no || "-"})`}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                    <div>
+                      <span className="text-xs text-slate-500">จำนวนเงินตัวอักษร:</span>
+                      <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                        ( {thaiBahtText(formData.net_amount || (formData.amount - formData.wht_amount))} )
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs text-slate-500">ยอดเงินสุทธิ:</span>
+                      <div className="font-mono font-bold text-lg text-indigo-600 dark:text-indigo-400">
+                        {formatCurrency(formData.net_amount || (formData.amount - formData.wht_amount))} บาท
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {!isGLBalanced && (
+                  <div className="p-3 bg-red-100 text-red-800 rounded border border-red-300 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4" />
+                    <span>คำเตือน: ยอดเดบิตและเครดิตยังไม่สมดุล กรุณากลับไปแก้ไขในขั้นตอนที่ 3 ก่อนกดยืนยัน</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Modal Footer Bar */}
+          <DialogFooter className="px-6 py-3 bg-slate-100 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center sm:justify-between">
+            <div>
+              {currentStep > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  onClick={() => setCurrentStep((s) => s - 1)}
+                  className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 mr-1" /> ย้อนกลับ
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                onClick={() => setEntryModalOpen(false)}
+                className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300"
+              >
+                ยกเลิก (Esc)
+              </Button>
+
+              {currentStep < 4 ? (
+                <Button
+                  size="sm"
+                  type="button"
+                  onClick={() => setCurrentStep((s) => s + 1)}
+                  className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+                >
+                  ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  type="button"
+                  disabled={saving || !isGLBalanced}
+                  onClick={handleSavePayment}
+                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow"
+                >
+                  {saving ? "กำลังบันทึก..." : "ยืนยันและบันทึกใบจ่ายเงิน (F9)"}
+                </Button>
+              )}
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── DETAIL MODAL (VIEW & PRINT EXISTING PAYMENT) ── */}
+      <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+          <DialogHeader className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <span>รายละเอียดใบสำคัญจ่ายเงินเลขที่</span>
+                <span className="font-mono text-indigo-600">
+                  {paymentDetail?.header?.payment_no}
+                </span>
+              </DialogTitle>
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (paymentDetail) {
+                    handleOpenPrint(
+                      paymentDetail.header,
+                      paymentDetail.invoices || [],
+                      paymentDetail.gl_entries || []
+                    )
+                  }
+                }}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-7 px-3 flex items-center gap-1.5 shadow"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>พิมพ์เอกสารใบสำคัญ</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            {paymentDetail && (
+              <>
+                <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <span className="text-slate-500">ผู้รับเงิน / เจ้าหนี้: </span>
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {paymentDetail.header.payee_name} ({paymentDetail.header.vendor_code})
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">วันที่จ่ายเงิน: </span>
+                    <strong className="font-mono">{paymentDetail.header.payment_date}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ธนาคาร / เช็ค: </span>
+                    <strong>
+                      {paymentDetail.header.bank_name || paymentDetail.header.bank_code}
+                      {paymentDetail.header.cheque_no ? ` • เช็คเลขที่ ${paymentDetail.header.cheque_no}` : ""}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ยอดเงินสุทธิ: </span>
+                    <strong className="font-mono font-bold text-indigo-600 text-sm">
+                      {formatCurrency(paymentDetail.header.net_amount || paymentDetail.header.amount)} บาท
+                    </strong>
+                  </div>
+                </div>
+
+                {/* GL Entries */}
+                <div>
+                  <h4 className="font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    การบันทึกบัญชี GL:
+                  </h4>
+                  <table className="w-full text-xs border border-slate-200 dark:border-slate-800">
+                    <thead className="bg-slate-100 dark:bg-slate-800 font-bold">
+                      <tr>
+                        <th className="p-1.5 text-left">รหัสบัญชี</th>
+                        <th className="p-1.5 text-left">ชื่อบัญชี</th>
+                        <th className="p-1.5 text-right w-28">เดบิต (Dr)</th>
+                        <th className="p-1.5 text-right w-28">เครดิต (Cr)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paymentDetail.gl_entries.map((gl, i) => (
+                        <tr key={i} className="border-b border-slate-100 dark:border-slate-800">
+                          <td className="p-1.5 font-mono font-bold text-slate-800 dark:text-slate-200">{gl.account_code}</td>
+                          <td className="p-1.5">{gl.account_name}</td>
+                          <td className="p-1.5 text-right font-mono">
+                            {gl.debit_credit === "D" ? formatCurrency(gl.amount) : ""}
+                          </td>
+                          <td className="p-1.5 text-right font-mono">
+                            {gl.debit_credit === "C" ? formatCurrency(gl.amount) : ""}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-2.5 bg-slate-100 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-end">
             <Button
-              variant="outline"
               size="sm"
-              onClick={() => setModalOpen(false)}
-              className="text-xs"
+              variant="outline"
+              onClick={() => setDetailModalOpen(false)}
+              className="h-7 text-xs bg-white dark:bg-slate-900 border-slate-300"
             >
-              ปิดหน้าต่าง
+              ปิด
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ── F4 LOOKUP DIALOG ── */}
+      <SearchLookupDialog
+        open={lookupOpen}
+        onOpenChange={setLookupOpen}
+        title={lookupTitle}
+        items={lookupItems}
+        onSelect={handleSelectLookup}
+      />
+
+      {/* ── VOUCHER PRINT DIALOG ── */}
+      <VoucherPrintDialog
+        open={printOpen}
+        onOpenChange={setPrintOpen}
+        data={printData}
+      />
+
+      {/* ── Pinned Footer Bar (AS/400 Standard) ── */}
+      <div className="fixed bottom-0 left-0 right-0 h-10 bg-slate-800 text-slate-200 px-6 flex items-center justify-between text-xs z-30 shadow-lg">
+        <div className="flex items-center gap-4">
+          <span>[F1] จัดทำใบจ่ายเงิน</span>
+          <span>[F12] รีเฟรช</span>
+          <span>[Enter] ดูข้อมูล/พิมพ์ใบสำคัญ</span>
+        </div>
+        <div>
+          <button
+            onClick={() => router.push("/disbursement")}
+            className="flex items-center gap-1 text-red-400 hover:text-red-300 font-bold transition-colors"
+          >
+            <span>ออก (F3)</span>
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
