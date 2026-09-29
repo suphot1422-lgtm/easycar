@@ -146,7 +146,7 @@ function GLContent() {
       } else if (e.key === "F2") {
         e.preventDefault()
         setActiveTab("journals")
-      } else if (e.key === "F3") {
+      } else if (e.key === "F4") {
         e.preventDefault()
         setActiveTab("details")
       } else if (e.key === "F5") {
@@ -155,9 +155,9 @@ function GLContent() {
       } else if (e.key === "F10") {
         e.preventDefault()
         fetchTabData(activeTab, selectedDocNo, selectedPeriod)
-      } else if (e.key === "F12" || (e.key === "F3" && e.altKey)) {
+      } else if (e.key === "F3" || e.key === "F12") {
         e.preventDefault()
-        router.back()
+        router.push("/gl")
       }
     }
 
@@ -166,9 +166,9 @@ function GLContent() {
   }, [activeTab, selectedDocNo, selectedPeriod, fetchTabData, router])
 
   return (
-    <div className="flex flex-col h-full space-y-3">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
       {/* Header Banner */}
-      <div className="flex items-center justify-between bg-card p-3 rounded-lg border border-border shadow-sm">
+      <div className="flex items-center justify-between bg-card p-3 border-b border-border shadow-sm shrink-0">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
             <BookOpen className="h-6 w-6" />
@@ -490,7 +490,7 @@ function GLContent() {
           className="h-7 text-xs px-2.5"
           onClick={() => setActiveTab("details")}
         >
-          รายละเอียด (F3)
+          รายละเอียด (F4)
         </Button>
         <Button
           size="sm"
@@ -513,9 +513,9 @@ function GLContent() {
           variant="outline"
           size="sm"
           className="h-7 text-xs px-2.5"
-          onClick={() => router.back()}
+          onClick={() => router.push("/gl")}
         >
-          <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F12)
+          <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
         </Button>
       </div>
     </div>

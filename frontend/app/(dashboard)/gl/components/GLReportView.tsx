@@ -182,19 +182,31 @@ export function GLReportView({
     })
   }
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/gl")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F6") {
+        e.preventDefault()
+        window.print()
+      } else if (e.key === "F7") {
+        e.preventDefault()
+        handleExport()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData, handleExport])
+
   return (
     <div className="flex flex-col h-full space-y-2 text-xs">
       {/* Top Banner */}
       <div className="flex items-center justify-between bg-card border border-border px-3 py-2 rounded-md shadow-sm shrink-0">
         <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/gl")}
-            className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-foreground tracking-tight">
@@ -247,16 +259,6 @@ export function GLReportView({
               </select>
             </div>
           )}
-
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-xs px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExport} className="h-7 text-xs px-2.5 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10">
-            <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> ส่งออก Excel
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()} className="h-7 text-xs px-2.5">
-            <Printer className="mr-1 h-3 w-3" /> พิมพ์ (F6)
-          </Button>
         </div>
       </div>
 
@@ -422,53 +424,92 @@ export function GLReportView({
         </Table>
       </div>
 
-      {/* Sticky Single-Line Footer */}
-      <div className="flex items-center justify-between bg-card border border-border px-3 py-1.5 rounded-md shadow-sm shrink-0">
-        <div className="flex items-center gap-4 text-[11px]">
-          <span className="text-muted-foreground">
-            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ
-          </span>
-          {totals.totDr > 0 && (
+      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination & Totals Row */}
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
+          <div className="flex items-center gap-4">
             <span className="text-muted-foreground">
-              รวมเดบิต (Dr): <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(totals.totDr)}</strong>
+              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ
             </span>
-          )}
-          {totals.totCr > 0 && (
-            <span className="text-muted-foreground">
-              รวมเครดิต (Cr): <strong className="text-indigo-600 font-mono font-bold">฿{formatCurrency(totals.totCr)}</strong>
+            {totals.totDr > 0 && (
+              <span className="text-muted-foreground">
+                รวมเดบิต (Dr): <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(totals.totDr)}</strong>
+              </span>
+            )}
+            {totals.totCr > 0 && (
+              <span className="text-muted-foreground">
+                รวมเครดิต (Cr): <strong className="text-indigo-600 font-mono font-bold">฿{formatCurrency(totals.totCr)}</strong>
+              </span>
+            )}
+            {totals.totAmt > 0 && totals.totDr === 0 && totals.totCr === 0 && (
+              <span className="text-muted-foreground">
+                ยอดเงินรวม: <strong className="text-foreground font-mono font-bold">฿{formatCurrency(totals.totAmt)}</strong>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-muted-foreground font-mono">
+              หน้า {page} / {totalPages}
             </span>
-          )}
-          {totals.totAmt > 0 && totals.totDr === 0 && totals.totCr === 0 && (
-            <span className="text-muted-foreground">
-              ยอดเงินรวม: <strong className="text-foreground font-mono font-bold">฿{formatCurrency(totals.totAmt)}</strong>
-            </span>
-          )}
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-muted-foreground font-mono">
-            หน้า {page} / {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-6 w-6 p-0"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-6 w-6 p-0"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+        {/* Function Keys Row */}
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
+            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> ส่งออก Excel (F7)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-50"
+          >
+            <Printer className="mr-1 h-3 w-3" /> พิมพ์รายงาน (F6)
+          </Button>
+
+          <div className="flex-1" />
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => router.push("/gl")}
+          >
+            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+          </Button>
         </div>
       </div>
     </div>

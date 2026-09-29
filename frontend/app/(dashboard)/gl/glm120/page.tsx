@@ -123,19 +123,28 @@ export default function GLM120Page() {
     }
   }
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/gl")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F6" || e.key === "F1") {
+        e.preventDefault()
+        setShowAddModal(true)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData])
+
   return (
-    <div className="flex flex-col h-full space-y-2 text-xs">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
       {/* Top Banner */}
-      <div className="flex items-center justify-between bg-card border border-border px-3 py-2 rounded-md shadow-sm shrink-0">
+      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
         <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/gl")}
-            className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
           <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
             <Building2 className="h-5 w-5" />
           </div>
@@ -154,8 +163,8 @@ export default function GLM120Page() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border mr-1">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
             <span className="text-[11px] text-muted-foreground">บริษัท:</span>
             <select
               value={companyCode}
@@ -170,32 +179,19 @@ export default function GLM120Page() {
             </select>
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => setShowAddModal(true)}
-            className="h-7 text-xs px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มหน่วยงาน (F6)
-          </Button>
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-xs px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-        </div>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหาชื่อแผนก, รหัส Prefix, รหัสฝ่าย..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            className="pl-8 h-7 text-xs"
-          />
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="ค้นหารหัสหน่วยงาน / ชื่อแผนก..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              className="pl-8 h-7 text-xs w-52"
+            />
+          </div>
         </div>
       </div>
 
@@ -276,35 +272,64 @@ export default function GLM120Page() {
         </Table>
       </div>
 
-      {/* Single Line Footer */}
-      <div className="flex items-center justify-between bg-card border border-border px-3 py-1.5 rounded-md shadow-sm shrink-0">
-        <div className="text-[11px] text-muted-foreground">
-          ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> แผนก/หน่วยงาน
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-muted-foreground font-mono">
-            หน้า {page} / {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-6 w-6 p-0"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-6 w-6 p-0"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
+      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
+      <div className="border-t bg-muted/5 shrink-0">
+        {/* Pagination & Totals Row */}
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
+          <div className="text-muted-foreground">
+            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> แผนก/หน่วยงาน
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-muted-foreground font-mono">
+              หน้า {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Function Keys Row */}
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button
+            size="sm"
+            onClick={() => setShowAddModal(true)}
+            className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มหน่วยงาน (F1)
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
+            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
+          </Button>
+
+          <div className="flex-1" />
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => router.push("/gl")}
+          >
+            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+          </Button>
         </div>
       </div>
 
