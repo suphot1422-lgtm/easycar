@@ -385,7 +385,16 @@ def get_apm260c_vouchers(
             COALESCE(SUM(COALESCE(r."VAMRT3", 0)), 0) AS total_wht_sum,
             COALESCE(SUM(COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)), 0) AS total_net_sum
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
@@ -429,7 +438,16 @@ def get_apm260c_vouchers(
             COALESCE(TRIM(r."TCFRT3"), 'N') AS transfer_status,
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9", p."TAXRT9", p."TA1RT9", p."TA2RT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
@@ -1153,7 +1171,16 @@ def get_apm180c_vouchers(
         SELECT COUNT(*) AS total_count,
                COALESCE(SUM(COALESCE(r."AMTRT3", 0)), 0) AS total_amt
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
@@ -1167,14 +1194,16 @@ def get_apm180c_vouchers(
     data_sql = text(f"""
         SELECT 
             COALESCE(r."STSRT3", 'A') AS status,
+            COALESCE(r."YARRT3", 26) AS fiscal_year,
             TRIM(r."CMPRT3") AS company_code,
             TRIM(r."BRNRT3") AS branch_code,
             TRIM(r."DCDRT3") AS doc_code,
             r."DNORT3" AS voucher_no,
+            COALESCE(r."SEQRT3", 1) AS seq_no,
             r."IDTRT3" AS approval_date_num,
             r."DDTRT3" AS due_date_num,
             TRIM(r."VNORT3") AS vendor_code,
-            COALESCE(TRIM(p."TNMRT9"), TRIM(r."NARRT3"), '') AS payee_name,
+            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
             TRIM(r."BAKRT3") AS bank_code,
             COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT3"), '') AS bank_name,
             COALESCE(TRIM(CAST(r."RGDRT3" AS TEXT)), TRIM(r."RRCRT3"), '') AS cheque_no,
@@ -1183,7 +1212,17 @@ def get_apm180c_vouchers(
             COALESCE(TRIM(r."TCFRT3"), 'N') AS send_status,
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
         ORDER BY r."DNORT3" DESC
@@ -1195,10 +1234,12 @@ def get_apm180c_vouchers(
         app_date = _format_as400_dmy(r["approval_date_num"])
         items.append({
             "status": r["status"] or "A",
+            "fiscal_year": int(r["fiscal_year"]) if r.get("fiscal_year") else 26,
             "company_code": r["company_code"] or "99",
             "branch_code": r["branch_code"] or "00",
             "doc_code": r["doc_code"] or "176",
             "voucher_no": int(r["voucher_no"]),
+            "seq_no": int(r["seq_no"]) if r.get("seq_no") else 1,
             "approval_date": app_date,
             "approval_date_num": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
             "voucher_date": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
@@ -1308,7 +1349,16 @@ def get_apm195c_transfers(
         SELECT COUNT(*) AS total_count,
                COALESCE(SUM(COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)), 0) AS total_net
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
@@ -1325,7 +1375,7 @@ def get_apm195c_transfers(
             r."IDTRT3" AS approval_date_num,
             r."DDTRT3" AS due_date_num,
             TRIM(r."VNORT3") AS vendor_code,
-            COALESCE(TRIM(p."TNMRT9"), TRIM(r."NARRT3"), '') AS payee_name,
+            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
             TRIM(r."BAKRT3") AS bank_code,
             b."TNMCDE" AS bank_name,
             COALESCE(r."AMTRT3", 0) AS approved_amount,
@@ -1334,7 +1384,17 @@ def get_apm195c_transfers(
             TRIM(r."PINRT3") AS payin_type,
             COALESCE(TRIM(r."TCFRT3"), 'N') AS transfer_status
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
         ORDER BY r."DNORT3" DESC
@@ -1433,7 +1493,16 @@ def get_apm270c_approved_vouchers(
             (COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)) AS net_amount,
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
-        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN LATERAL (
+            SELECT p."TNMRT9"
+            FROM iszdta."BIKRT9" p
+            WHERE p."DNORT9" = r."DNORT3"
+            ORDER BY 
+              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
+              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
+              p."SEQRT9" ASC
+            LIMIT 1
+        ) p ON TRUE
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
