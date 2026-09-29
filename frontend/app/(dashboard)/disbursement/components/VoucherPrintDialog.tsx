@@ -1,14 +1,14 @@
 "use client"
 
-import React, { useRef, useEffect } from "react"
-import { Printer, X, FileText } from "lucide-react"
+import React, { useRef, useEffect, useState } from "react"
+import { Printer, X, FileText, ChevronLeft, ChevronRight } from "lucide-react"
 import {
   Dialog,
   DialogContent,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { formatCurrency, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
 
 export interface VoucherPrintData {
   voucher_title: string // e.g. "ใบขออนุมัติการจ่ายเงิน (Approval Voucher)"
@@ -66,11 +66,11 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
 
   return (
     <div
-      className="voucher-sheet w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 min-h-[297mm] print:min-h-0 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
+      className="voucher-sheet w-full max-w-3xl bg-white text-slate-900 p-6 shadow-md border border-slate-200 min-h-[265mm] print:min-h-0 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
       style={{ fontFamily: "'Sarabun', 'Inter', sans-serif" }}
     >
       {/* 1. Company Header */}
-      <div className="border-b-2 border-slate-800 pb-3 mb-4">
+      <div className="border-b-2 border-slate-800 pb-2 mb-2.5">
         <div className="flex justify-between items-start">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900">
@@ -87,7 +87,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
             <div className="inline-block border-2 border-slate-800 px-3 py-1 font-bold text-base text-slate-900 bg-slate-50">
               {data.voucher_title}
             </div>
-            <div className="text-xs font-mono font-bold mt-1.5 text-slate-700">
+            <div className="text-xs font-mono font-bold mt-1 text-slate-700">
               เลขที่: <span className="text-indigo-900 text-sm">{data.doc_no}</span>
             </div>
             <div className="text-xs text-slate-600">
@@ -98,7 +98,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 2. Voucher Header Info */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs bg-slate-50/70 p-3 rounded border border-slate-200 mb-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs bg-slate-50/70 p-2.5 rounded border border-slate-200 mb-2.5">
         <div>
           <span className="text-slate-500 font-medium">จ่ายให้ (Pay To): </span>
           <span className="font-bold text-slate-900">
@@ -142,7 +142,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
 
       {/* 3. Invoices / Slips Table (If present) */}
       {data.invoices && data.invoices.length > 0 && (
-        <div className="mb-4">
+        <div className="mb-2.5">
           <div className="text-xs font-bold text-slate-700 mb-1">
             รายการใบแจ้งหนี้ / ใบกำกับภาษีที่ชำระ:
           </div>
@@ -205,7 +205,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       )}
 
       {/* 4. Accounting Entries (GL Distribution) */}
-      <div className="mb-4">
+      <div className="mb-2.5">
         <div className="text-xs font-bold text-slate-700 mb-1">
           การบันทึกบัญชี (General Ledger Distribution):
         </div>
@@ -261,7 +261,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 5. Summary & Thai Baht Text */}
-      <div className="summary-container border border-slate-300 rounded p-3 bg-slate-50/50 mb-6">
+      <div className="summary-container border border-slate-300 rounded p-2.5 bg-slate-50/50 mb-3">
         <div className="flex justify-between items-center text-xs">
           <div>
             <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
@@ -279,29 +279,29 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 6. Official Signature Boxes (4 Columns) */}
-      <div className="signature-container grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-3">
-        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+      <div className="signature-container grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-2.5">
+        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
           <span className="font-bold text-slate-700">ผู้จัดทำ</span>
           <div className="border-b border-dashed border-slate-400 mx-2"></div>
           <div className="text-[11px] text-slate-500">
             วันที่ ...../...../.....
           </div>
         </div>
-        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
           <span className="font-bold text-slate-700">ผู้ตรวจสอบ</span>
           <div className="border-b border-dashed border-slate-400 mx-2"></div>
           <div className="text-[11px] text-slate-500">
             วันที่ ...../...../.....
           </div>
         </div>
-        <div className="flex flex-col justify-between h-24 border-r border-slate-200 pr-2">
+        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
           <span className="font-bold text-slate-700">ผู้อนุมัติจ่าย</span>
           <div className="border-b border-dashed border-slate-400 mx-2"></div>
           <div className="text-[11px] text-slate-500">
             วันที่ ...../...../.....
           </div>
         </div>
-        <div className="flex flex-col justify-between h-24">
+        <div className="flex flex-col justify-between h-20">
           <span className="font-bold text-slate-700">ผู้จ่ายเงิน / ผู้รับเงิน</span>
           <div className="border-b border-dashed border-slate-400 mx-2"></div>
           <div className="text-[11px] text-slate-500">
@@ -311,7 +311,7 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
       </div>
 
       {/* 7. Footer Notice */}
-      <div className="mt-4 text-[10px] text-slate-400 flex justify-between">
+      <div className="mt-2.5 text-[10px] text-slate-400 flex justify-between">
         <span>พิมพ์โดยระบบ OpenSoft ERP (IBM AS/400 Modernized)</span>
         <span>{isMulti ? `เอกสารชุดที่ ${index} / ${total}` : "หน้า 1 / 1"}</span>
       </div>
@@ -325,8 +325,30 @@ export function VoucherPrintDialog({
   data,
 }: VoucherPrintDialogProps) {
   const printRef = useRef<HTMLDivElement>(null)
+  const [activeSheetIndex, setActiveSheetIndex] = useState(0)
+  const [viewMode, setViewMode] = useState<"single" | "all">("single")
 
-  // Hotkeys: Escape or F3 to close preview
+  const voucherList: VoucherPrintData[] = React.useMemo(() => {
+    if (!data) return []
+    return Array.isArray(data) ? data : [data]
+  }, [data])
+
+  const isMulti = voucherList.length > 1
+  const titleText = isMulti
+    ? `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ใบขออนุมัติการจ่ายเงิน (${voucherList.length} รายการ)`
+    : voucherList.length > 0
+    ? `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ${voucherList[0].voucher_title}`
+    : "ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร"
+
+  // Reset index and view mode on open
+  useEffect(() => {
+    if (open) {
+      setActiveSheetIndex(0)
+      setViewMode(voucherList.length > 3 ? "single" : "all")
+    }
+  }, [open, voucherList.length])
+
+  // Hotkeys: Escape or F3 to close preview; Arrow keys to navigate sheets
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -334,21 +356,19 @@ export function VoucherPrintDialog({
         e.preventDefault()
         e.stopPropagation()
         onOpenChange(false)
+      } else if (isMulti && (e.key === "ArrowLeft" || e.key === "PageUp")) {
+        e.preventDefault()
+        setActiveSheetIndex((prev) => Math.max(0, prev - 1))
+      } else if (isMulti && (e.key === "ArrowRight" || e.key === "PageDown")) {
+        e.preventDefault()
+        setActiveSheetIndex((prev) => Math.min(voucherList.length - 1, prev + 1))
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [open, onOpenChange])
+  }, [open, onOpenChange, isMulti, voucherList.length])
 
-  if (!data) return null
-
-  const voucherList: VoucherPrintData[] = Array.isArray(data) ? data : [data]
-  if (voucherList.length === 0) return null
-
-  const isMulti = voucherList.length > 1
-  const titleText = isMulti
-    ? `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ใบขออนุมัติการจ่ายเงิน (${voucherList.length} รายการ)`
-    : `ตัวอย่างการพิมพ์แบบฟอร์มเอกสาร — ${voucherList[0].voucher_title}`
+  if (!open || voucherList.length === 0) return null
 
   const handlePrint = () => {
     const content = printRef.current
@@ -493,9 +513,9 @@ export function VoucherPrintDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-2xl">
         {/* Modal Actions Bar (Not Printed) */}
-        <div className="print:hidden px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
+        <div className="print:hidden px-6 py-3 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 shrink-0">
           <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
             <span className="font-bold text-slate-800 dark:text-slate-100 text-sm">
               {titleText}
             </span>
@@ -505,14 +525,52 @@ export function VoucherPrintDialog({
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {isMulti && (
+              <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md p-0.5 shadow-sm text-xs">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={activeSheetIndex === 0}
+                  onClick={() => setActiveSheetIndex((prev) => Math.max(0, prev - 1))}
+                  className="h-7 w-7 p-0 cursor-pointer disabled:opacity-30"
+                  title="ใบก่อนหน้า (ลูกศรซ้าย / PageUp)"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="px-2 font-semibold text-slate-700 dark:text-slate-200 text-xs select-none whitespace-nowrap">
+                  ใบที่ {activeSheetIndex + 1} / {voucherList.length}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={activeSheetIndex === voucherList.length - 1}
+                  onClick={() => setActiveSheetIndex((prev) => Math.min(voucherList.length - 1, prev + 1))}
+                  className="h-7 w-7 p-0 cursor-pointer disabled:opacity-30"
+                  title="ใบถัดไป (ลูกศรขวา / PageDown)"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setViewMode((m) => (m === "single" ? "all" : "single"))}
+                  className="h-7 px-2 text-[11px] text-slate-600 dark:text-slate-300 font-medium cursor-pointer"
+                >
+                  {viewMode === "single" ? "ดูต่อเนื่องทั้งหมด" : "ดูทีละใบ"}
+                </Button>
+              </div>
+            )}
+
             <Button
               size="sm"
               onClick={handlePrint}
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center gap-1.5 h-8 px-4 shadow cursor-pointer"
             >
               <Printer className="h-4 w-4" />
-              <span>{isMulti ? `พิมพ์เอกสารทั้งหมด (${voucherList.length} ใบ)` : "พิมพ์เอกสาร"}</span>
+              <span>{isMulti ? `พิมพ์ทั้งหมด (${voucherList.length} ใบ)` : "พิมพ์เอกสาร"}</span>
             </Button>
             <Button
               size="sm"
@@ -532,43 +590,51 @@ export function VoucherPrintDialog({
             ref={printRef}
             className="w-full flex flex-col items-center"
           >
-            {voucherList.map((vData, idx) => (
-              <React.Fragment key={idx}>
-                {idx > 0 && (
-                  <div
-                    className="print-page-break print:block hidden"
-                    style={{
-                      pageBreakBefore: "always",
-                      breakBefore: "page",
-                      clear: "both",
-                      height: "0px",
-                      lineHeight: "0px"
-                    }}
-                  />
-                )}
-                <div className="voucher-print-item w-full max-w-3xl mb-8 print:mb-0">
-                  {isMulti && (
-                    <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 text-[10px]">
-                          ใบที่ {idx + 1} / {voucherList.length}
-                        </Badge>
-                        <span>เลขที่ {vData.doc_no} — {vData.payee_name}</span>
-                      </div>
-                      <span className="font-mono text-indigo-900 dark:text-indigo-400 font-bold">
-                        {formatCurrency(vData.net_amount)} บาท
-                      </span>
-                    </div>
+            {voucherList.map((vData, idx) => {
+              const isCurrent = idx === activeSheetIndex
+              return (
+                <React.Fragment key={idx}>
+                  {idx > 0 && (
+                    <div
+                      className="print-page-break print:block hidden"
+                      style={{
+                        pageBreakBefore: "always",
+                        breakBefore: "page",
+                        clear: "both",
+                        height: "0px",
+                        lineHeight: "0px"
+                      }}
+                    />
                   )}
-                  <SingleVoucherSheet
-                    data={vData}
-                    isMulti={isMulti}
-                    index={idx + 1}
-                    total={voucherList.length}
-                  />
-                </div>
-              </React.Fragment>
-            ))}
+                  <div
+                    className={cn(
+                      "voucher-print-item w-full max-w-3xl mb-8 print:mb-0",
+                      viewMode === "single" && !isCurrent ? "hidden print:block" : "block"
+                    )}
+                  >
+                    {isMulti && (
+                      <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 text-[10px]">
+                            ใบที่ {idx + 1} / {voucherList.length}
+                          </Badge>
+                          <span>เลขที่ {vData.doc_no} — {vData.payee_name}</span>
+                        </div>
+                        <span className="font-mono text-indigo-900 dark:text-indigo-400 font-bold">
+                          {formatCurrency(vData.net_amount)} บาท
+                        </span>
+                      </div>
+                    )}
+                    <SingleVoucherSheet
+                      data={vData}
+                      isMulti={isMulti}
+                      index={idx + 1}
+                      total={voucherList.length}
+                    />
+                  </div>
+                </React.Fragment>
+              )
+            })}
           </div>
         </div>
       </DialogContent>
