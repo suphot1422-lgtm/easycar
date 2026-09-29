@@ -331,43 +331,6 @@ export default function APM260CPage() {
     fetchLookups()
   }, [fetchVouchers, fetchLookups])
 
-  // ── Keyboard Shortcuts (F1, F3, F5, F8, F12, Esc) ──
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") {
-        e.preventDefault()
-        handleOpenAdd()
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        if (modalOpen) {
-          setModalOpen(false)
-        } else {
-          router.push("/disbursement")
-        }
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (selectedVoucherNo) {
-          handleOpenDetail(selectedVoucherNo, "edit")
-        } else {
-          fetchVouchers()
-        }
-      } else if (e.key === "F8") {
-        e.preventDefault()
-        if (selectedVoucherNo) {
-          handleOpenPrintVoucher(selectedVoucherNo)
-        }
-      } else if (e.key === "F12") {
-        e.preventDefault()
-        fetchVouchers()
-      } else if (e.key === "Escape" && modalOpen) {
-        e.preventDefault()
-        setModalOpen(false)
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [modalOpen, router, fetchVouchers, selectedVoucherNo])
-
   // ── Filtered & Sorted Vouchers (EBCDIC Sorting Rule 6) ──
   const filteredVouchers = useMemo(() => {
     let result = [...vouchers]
@@ -426,6 +389,75 @@ export default function APM260CPage() {
     const start = (page - 1) * PAGE_SIZE
     return filteredVouchers.slice(start, start + PAGE_SIZE)
   }, [filteredVouchers, page])
+
+  // ── Auto-select first row on page change or initial load (AS/400 Subfile Cursor) ──
+  useEffect(() => {
+    if (paginatedVouchers.length > 0) {
+      if (selectedVoucherNo === null || !paginatedVouchers.some(v => v.voucher_no === selectedVoucherNo)) {
+        setSelectedVoucherNo(paginatedVouchers[0].voucher_no)
+      }
+    } else {
+      setSelectedVoucherNo(null)
+    }
+  }, [paginatedVouchers, selectedVoucherNo])
+
+  // ── Keyboard Shortcuts (F1, F3, F5, F8, F12, ArrowUp, ArrowDown, Enter, Esc) ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        handleOpenAdd()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        if (modalOpen) {
+          setModalOpen(false)
+        } else {
+          router.push("/disbursement")
+        }
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (selectedVoucherNo) {
+          handleOpenDetail(selectedVoucherNo, "edit")
+        } else {
+          fetchVouchers()
+        }
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        if (selectedVoucherNo) {
+          handleOpenPrintVoucher(selectedVoucherNo)
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        fetchVouchers()
+      } else if (e.key === "ArrowDown") {
+        if (!modalOpen && paginatedVouchers.length > 0) {
+          e.preventDefault()
+          const currIdx = paginatedVouchers.findIndex(v => v.voucher_no === selectedVoucherNo)
+          if (currIdx < paginatedVouchers.length - 1) {
+            setSelectedVoucherNo(paginatedVouchers[currIdx + 1].voucher_no)
+          }
+        }
+      } else if (e.key === "ArrowUp") {
+        if (!modalOpen && paginatedVouchers.length > 0) {
+          e.preventDefault()
+          const currIdx = paginatedVouchers.findIndex(v => v.voucher_no === selectedVoucherNo)
+          if (currIdx > 0) {
+            setSelectedVoucherNo(paginatedVouchers[currIdx - 1].voucher_no)
+          }
+        }
+      } else if (e.key === "Enter" && !modalOpen) {
+        if (selectedVoucherNo) {
+          e.preventDefault()
+          handleOpenDetail(selectedVoucherNo, "edit")
+        }
+      } else if (e.key === "Escape" && modalOpen) {
+        e.preventDefault()
+        setModalOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [modalOpen, router, fetchVouchers, selectedVoucherNo, paginatedVouchers])
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val)
@@ -749,70 +781,25 @@ export default function APM260CPage() {
       </div>
 
       {/* Section 2: Compact Filter Bar (AS/400 SCRN00 Parameters) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3 shrink-0">
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3 shrink-0 space-y-2.5">
+        {/* Row 1: Search & Date Range */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+          <div className="flex items-center gap-2 flex-1 min-w-[280px]">
             <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
               <Input
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
+                placeholder="ค้นหาเลขที่ใบอนุมัติ / ชื่อผู้รับเงิน / รหัส / ธนาคาร / เลขที่เช็ค..."
                 className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
                 maxLength={50}
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สาขา:</span>
-            <select
-              value={branchFilter}
-              onChange={(e) => {
-                setBranchFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
-            >
-              <option value="ALL">-- ทุกสาขา --</option>
-              <option value="00">00 - สำนักงานใหญ่</option>
-              <option value="01">01 - สาขา 1</option>
-              <option value="02">02 - สาขา 2</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ประเภท:</span>
-            <select
-              value={docTypeFilter}
-              onChange={(e) => {
-                setDocTypeFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
-            >
-              <option value="ALL">-- ทุกประเภท (176/177) --</option>
-              <option value="176">176 - ตั้งเบิกเจ้าหนี้ (Credit)</option>
-              <option value="177">177 - ใบสำคัญจ่ายสด (Cash)</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สถานะส่ง สนง.ใหญ่:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => handleFilterChange(e.target.value)}
-              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
-            >
-              <option value="ALL">-- ทั้งหมด ({vouchers.length}) --</option>
-              <option value="NOT_SENT">รอส่ง สนง.ใหญ่ ({stats.pending})</option>
-              <option value="SENT">ส่ง สนง.ใหญ่แล้ว ({stats.sent})</option>
-            </select>
-          </div>
-
           {/* Date Range Filter (AS/400 SCRN00 Period / Date Parameter) */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ช่วงวันที่:</span>
             <div className="w-28">
               <AS400DatePicker
@@ -823,7 +810,7 @@ export default function APM260CPage() {
                 }}
               />
             </div>
-            <span className="text-slate-400 text-xs">-</span>
+            <span className="text-slate-400 text-xs">ถึง</span>
             <div className="w-28">
               <AS400DatePicker
                 value={dateTo}
@@ -843,13 +830,84 @@ export default function APM260CPage() {
                   setDateTo("")
                   setPage(1)
                 }}
-                className="h-7 text-xs px-1.5 text-slate-500 hover:text-slate-700"
+                className="h-7 text-xs px-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                 title="ล้างช่วงวันที่"
               >
-                ล้าง
+                ล้างวันที่
               </Button>
             )}
           </div>
+        </div>
+
+        {/* Row 2: AS/400 Classification Dropdowns */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-800/60">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สาขา:</span>
+              <select
+                value={branchFilter}
+                onChange={(e) => {
+                  setBranchFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
+              >
+                <option value="ALL">-- ทุกสาขา --</option>
+                <option value="00">00 - สำนักงานใหญ่</option>
+                <option value="01">01 - สาขา 1</option>
+                <option value="02">02 - สาขา 2</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ประเภท:</span>
+              <select
+                value={docTypeFilter}
+                onChange={(e) => {
+                  setDocTypeFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-7 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
+              >
+                <option value="ALL">-- ทุกประเภท (176/177) --</option>
+                <option value="176">176 - ตั้งเบิกเจ้าหนี้ (Credit)</option>
+                <option value="177">177 - ใบสำคัญจ่ายสด (Cash)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สถานะส่ง สนง.ใหญ่:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => handleFilterChange(e.target.value)}
+                className="h-7 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
+              >
+                <option value="ALL">-- ทั้งหมด ({vouchers.length}) --</option>
+                <option value="NOT_SENT">รอส่ง สนง.ใหญ่ ({stats.pending})</option>
+                <option value="SENT">ส่ง สนง.ใหญ่แล้ว ({stats.sent})</option>
+              </select>
+            </div>
+          </div>
+
+          {(searchQuery || branchFilter !== "ALL" || docTypeFilter !== "ALL" || statusFilter !== "ALL" || dateFrom || dateTo) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("")
+                setBranchFilter("ALL")
+                setDocTypeFilter("ALL")
+                setStatusFilter("ALL")
+                setDateFrom("")
+                setDateTo("")
+                setPage(1)
+              }}
+              className="h-7 text-xs px-2.5 text-slate-600 border-slate-300 hover:bg-slate-100"
+            >
+              ล้างตัวกรองทั้งหมด
+            </Button>
+          )}
         </div>
       </div>
 
@@ -868,19 +926,20 @@ export default function APM260CPage() {
                 <TableHead className="w-24 text-right text-xs font-semibold text-slate-600">หัก ณ ที่จ่าย</TableHead>
                 <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">ยอดจ่ายสุทธิ</TableHead>
                 <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">ส่ง สนง.ใหญ่</TableHead>
+                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">จัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100">
               {loading && vouchers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-40 text-center text-xs text-slate-400">
+                  <TableCell colSpan={10} className="h-40 text-center text-xs text-slate-400">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-rose-500" />
                     กำลังโหลดข้อมูลใบอนุมัติการจ่ายเงิน...
                   </TableCell>
                 </TableRow>
               ) : paginatedVouchers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-32 text-center text-xs text-slate-400">
+                  <TableCell colSpan={10} className="h-32 text-center text-xs text-slate-400">
                     ไม่พบรายการข้อมูลใบอนุมัติการจ่ายเงิน
                   </TableCell>
                 </TableRow>
@@ -960,6 +1019,32 @@ export default function APM260CPage() {
                             ยังไม่ส่ง
                           </Badge>
                         )}
+                      </TableCell>
+                      <TableCell className="text-center py-1">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenPrintVoucher(v.voucher_no)
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                            title="พิมพ์ใบสำคัญ (F8)"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenDetail(v.voucher_no, "edit")
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
+                            title="แก้ไขใบสำคัญ (F5/Enter)"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -1055,17 +1140,6 @@ export default function APM260CPage() {
         >
           <Edit className="w-3.5 h-3.5 text-slate-500" />
           <span>แก้ไข (F5)</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={fetchVouchers}
-          className="h-8 text-xs gap-1 text-slate-600 border-slate-300"
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-          <span>รีเฟรช (F12)</span>
         </Button>
       </div>
 
