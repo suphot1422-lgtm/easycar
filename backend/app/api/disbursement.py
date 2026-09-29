@@ -161,6 +161,16 @@ class APM180BatchSendRequest(BaseModel):
     action: Optional[str] = None  # 'send' or 'cancel'
 
 
+class APM190BatchAssignRequest(BaseModel):
+    items: Optional[List[APM180VoucherKey]] = None
+    voucher_nos: Optional[List[int]] = []
+    batch_no: Optional[int] = None
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+    action: Optional[str] = "assign"  # 'assign' or 'cancel'
+
+
+
 class APM195TransferItemKey(BaseModel):
     voucher_no: int
     doc_code: Optional[str] = "176"
@@ -1376,18 +1386,314 @@ def process_apm180c_send(req: APM180BatchSendRequest, db: Session = Depends(get_
 
 
 # ==============================================================================
-# 3. APM190C: จัดทำเอกสารใบอนุมัติจ่ายเงิน
+# 3. APM190C: จัดทำเอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว (Approved Pre-Payment Batch & Printing)
 # ==============================================================================
 
 @router.get("/apm190c/documents")
 def get_apm190c_documents(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    dept_code: Optional[str] = None,
+    bank_code: Optional[str] = None,
+    batch_status: Optional[str] = None,  # 'ALL', 'READY', 'BATCHED'
+    batch_no: Optional[int] = None,
     search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List approval voucher document sets (from BIKRT3 176 / BIKRT9)"""
-    return get_apm260c_vouchers(page=page, page_size=page_size, search=search, doc_type="176", db=db)
+    """
+    List approved vouchers from BIKRT3 (DCDRT3 in ('176', '177'))
+    ready for batch arrangement and printing.
+    """
+    conditions = ["r.\"DCDRT3\" IN ('176', '177')", "COALESCE(r.\"STSRT3\", 'A') != 'I'"]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code != "ALL":
+        conditions.append("TRIM(r.\"CMPRT3\") = :company_code")
+        params["company_code"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append("TRIM(r.\"BRNRT3\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+
+    if dept_code and dept_code != "ALL":
+        conditions.append("TRIM(r.\"DEPRT3\") = :dept_code")
+        params["dept_code"] = dept_code.strip()
+
+    if bank_code and bank_code != "ALL":
+        conditions.append("TRIM(r.\"BAKRT3\") = :bank_code")
+        params["bank_code"] = bank_code.strip()
+
+    if batch_no is not None:
+        conditions.append("r.\"RGDRT3\" = :batch_no")
+        params["batch_no"] = batch_no
+    elif batch_status == "READY":
+        conditions.append("(r.\"RGDRT3\" IS NULL OR r.\"RGDRT3\" = 0)")
+    elif batch_status == "BATCHED":
+        conditions.append("r.\"RGDRT3\" IS NOT NULL AND r.\"RGDRT3\" > 0")
+
+    if date_from:
+        parts = date_from.strip().split("/")
+        if len(parts) == 3:
+            yy = parts[2][-2:] if len(parts[2]) == 4 else parts[2].zfill(2)
+            d_val = int(f"{parts[0].zfill(2)}{parts[1].zfill(2)}{yy}")
+            conditions.append("r.\"IDTRT3\" >= :d_from")
+            params["d_from"] = d_val
+
+    if date_to:
+        parts = date_to.strip().split("/")
+        if len(parts) == 3:
+            yy = parts[2][-2:] if len(parts[2]) == 4 else parts[2].zfill(2)
+            d_val = int(f"{parts[0].zfill(2)}{parts[1].zfill(2)}{yy}")
+            conditions.append("r.\"IDTRT3\" <= :d_to")
+            params["d_to"] = d_val
+
+    if search:
+        conditions.append("""(
+            CAST(r."DNORT3" AS TEXT) ILIKE :search
+            OR TRIM(p."TNMRT9") ILIKE :search
+            OR TRIM(r."VNORT3") ILIKE :search
+            OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(r."NARRT3") ILIKE :search
+            OR TRIM(r."BAKRT3") ILIKE :search
+            OR TRIM(b_bk."TNMCDE") ILIKE :search
+            OR TRIM(r."NOTRT3") ILIKE :search
+            OR CAST(r."RGDRT3" AS TEXT) ILIKE :search
+        )""")
+        params["search"] = f"%{search.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+
+    base_from = """
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+            AND TRIM(r."CMPRT3") = TRIM(p."CMPRT9")
+            AND TRIM(r."BRNRT3") = TRIM(p."BRNRT9")
+            AND TRIM(r."DCDRT3") = TRIM(p."DCDRT9")
+        LEFT JOIN iszdta."BIKCDE" b_bk ON b_bk."CIDCDE" = 'BK' AND TRIM(b_bk."CNOCDE") = TRIM(r."BAKRT3")
+        LEFT JOIN iszdta."BIKCDE" b_dp ON b_dp."CIDCDE" = 'DP' AND TRIM(b_dp."CNOCDE") = TRIM(r."DEPRT3")
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
+    """
+
+    count_sql = text(f"SELECT COUNT(*) AS cnt {base_from} WHERE {where_clause}")
+    total_count = db.execute(count_sql, params).scalar() or 0
+
+    sum_sql = text(f"""
+        SELECT 
+            COALESCE(SUM(r."AMTRT3"), 0) AS total_gross,
+            COALESCE(SUM(r."VAMRT3"), 0) AS total_tax,
+            COALESCE(SUM(r."AMTRT3" - r."VAMRT3"), 0) AS total_net
+        {base_from}
+        WHERE {where_clause}
+    """)
+    sum_row = db.execute(sum_sql, params).mappings().fetchone()
+    total_gross = float(sum_row["total_gross"] or 0)
+    total_tax = float(sum_row["total_tax"] or 0)
+    total_net = float(sum_row["total_net"] or 0)
+
+    dept_sql = text("""
+        SELECT DISTINCT TRIM(r."DEPRT3") as code, COALESCE(TRIM(b."TNMCDE"), TRIM(r."DEPRT3")) as name
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'DP' AND TRIM(b."CNOCDE") = TRIM(r."DEPRT3")
+        WHERE r."DCDRT3" IN ('176', '177') AND r."DEPRT3" IS NOT NULL AND TRIM(r."DEPRT3") != ''
+        ORDER BY code ASC
+    """)
+    departments = [dict(r) for r in db.execute(dept_sql).mappings().fetchall()]
+
+    bank_sql = text("""
+        SELECT DISTINCT TRIM(r."BAKRT3") as code, COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT3")) as name
+        FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
+        WHERE r."DCDRT3" IN ('176', '177') AND r."BAKRT3" IS NOT NULL AND TRIM(r."BAKRT3") != ''
+        ORDER BY code ASC
+    """)
+    banks = [dict(r) for r in db.execute(bank_sql).mappings().fetchall()]
+
+    data_sql = text(f"""
+        SELECT 
+            COALESCE(r."STSRT3", 'A') AS status,
+            COALESCE(r."YARRT3", 26) AS fiscal_year,
+            r."CMPRT3" AS company_code,
+            r."BRNRT3" AS branch_code,
+            r."DCDRT3" AS doc_code,
+            r."DNORT3" AS voucher_no,
+            r."SEQRT3" AS seq_no,
+            r."IDTRT3" AS voucher_date,
+            TO_CHAR(TO_DATE(LPAD(CAST(r."IDTRT3" AS TEXT), 6, '0'), 'DDMMYY'), 'DD/MM/YY') AS voucher_date_formatted,
+            r."VNORT3" AS vendor_code,
+            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3")) AS payee_name,
+            r."DEPRT3" AS dept_code,
+            COALESCE(TRIM(b_dp."TNMCDE"), r."DEPRT3") AS dept_name,
+            r."BAKRT3" AS bank_code,
+            COALESCE(TRIM(b_bk."TNMCDE"), r."BAKRT3") AS bank_name,
+            '' AS bank_account_no,
+            TRIM(r."NOTRT3") AS cheque_no,
+            r."AMTRT3" AS total_amount,
+            r."VAMRT3" AS total_tax,
+            (r."AMTRT3" - r."VAMRT3") AS net_amount,
+            r."PINRT3" AS payin_type,
+            r."TCFRT3" AS transfer_flag,
+            r."RGCRT3" AS batch_code,
+            r."RGDRT3" AS batch_no,
+            r."RGSRT3" AS batch_seq,
+            r."VTERT3" AS wht_type_code,
+            TRIM(r."NARRT3") AS narrative,
+            (
+                SELECT COUNT(*) 
+                FROM iszdta."BIKRT3" inv 
+                WHERE inv."DNORT3" = r."DNORT3" AND inv."DCDRT3" = '171'
+                  AND TRIM(inv."CMPRT3") = TRIM(r."CMPRT3")
+                  AND TRIM(inv."BRNRT3") = TRIM(r."BRNRT3")
+            ) AS invoice_count
+        {base_from}
+        WHERE {where_clause}
+        ORDER BY r."IDTRT3" DESC, r."DNORT3" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    params["limit"] = page_size
+    params["offset"] = (page - 1) * page_size
+
+    rows = db.execute(data_sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        wht_label = ""
+        wtc = (r["wht_type_code"] or "").strip().upper()
+        if wtc == "A":
+            wht_label = "ภ.ง.ด. 3"
+        elif wtc == "B":
+            wht_label = "ภ.ง.ด. 53"
+        elif wtc:
+            wht_label = f"ภ.ง.ด. {wtc}"
+
+        items.append({
+            "status": r["status"] or "A",
+            "fiscal_year": int(r["fiscal_year"]),
+            "company_code": (r["company_code"] or "99").strip(),
+            "branch_code": (r["branch_code"] or "00").strip(),
+            "doc_code": (r["doc_code"] or "176").strip(),
+            "voucher_no": int(r["voucher_no"]),
+            "seq_no": int(r["seq_no"]),
+            "voucher_date": int(r["voucher_date"]),
+            "voucher_date_formatted": r["voucher_date_formatted"] or "",
+            "vendor_code": (r["vendor_code"] or "").strip(),
+            "payee_code": (r["vendor_code"] or "").strip(),
+            "payee_name": r["payee_name"] or "",
+            "dept_code": (r["dept_code"] or "").strip(),
+            "dept_name": r["dept_name"] or "",
+            "bank_code": (r["bank_code"] or "").strip(),
+            "bank_name": r["bank_name"] or "",
+            "bank_account_no": r["bank_account_no"] or "",
+            "cheque_no": (r["cheque_no"] or "").strip(),
+            "total_amount": float(r["total_amount"] or 0),
+            "total_tax": float(r["total_tax"] or 0),
+            "net_amount": float(r["net_amount"] or 0),
+            "payin_type": (r["payin_type"] or "L").strip(),
+            "transfer_flag": (r["transfer_flag"] or "N").strip(),
+            "batch_code": (r["batch_code"] or "").strip(),
+            "batch_no": int(r["batch_no"]) if r["batch_no"] else 0,
+            "wht_type": wht_label,
+            "narrative": r["narrative"] or "",
+            "invoice_count": int(r["invoice_count"] or 0),
+        })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
+        "total_gross_sum": total_gross,
+        "total_tax_sum": total_tax,
+        "total_net_sum": total_net,
+        "departments": departments,
+        "banks": banks,
+    }
+
+
+@router.post("/apm190c/batch")
+def process_apm190c_batch(req: APM190BatchAssignRequest, db: Session = Depends(get_db)):
+    """Assign or cancel batch number for selected vouchers (AS/400 APM190 SCRN03/CTL03)"""
+    has_items = bool(req.items and len(req.items) > 0)
+    has_vouchers = bool(req.voucher_nos and len(req.voucher_nos) > 0)
+
+    if not has_items and not has_vouchers:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกใบอนุมัติการจ่ายเงินอย่างน้อย 1 รายการ")
+
+    action = (req.action or "assign").lower()
+    count = 0
+    assigned_batch = req.batch_no
+
+    if action == "assign":
+        if not assigned_batch:
+            max_batch = db.execute(text("SELECT COALESCE(MAX(\"RGDRT3\"), 10000) FROM iszdta.\"BIKRT3\" WHERE \"DCDRT3\" IN ('176', '177')")).scalar() or 10000
+            assigned_batch = int(max_batch) + 1
+
+        if has_items and req.items:
+            for it in req.items:
+                db.execute(text("""
+                    UPDATE iszdta."BIKRT3"
+                    SET "RGDRT3" = :b_no, "RGCRT3" = '400'
+                    WHERE "DNORT3" = :v_no
+                      AND TRIM("DCDRT3") = :doc_code
+                      AND TRIM("BRNRT3") = :branch_code
+                      AND TRIM("CMPRT3") = :company_code
+                """), {
+                    "b_no": assigned_batch,
+                    "v_no": it.voucher_no,
+                    "doc_code": (it.doc_code or "176").strip(),
+                    "branch_code": (it.branch_code or "00").strip(),
+                    "company_code": (it.company_code or "99").strip()
+                })
+                count += 1
+        elif has_vouchers and req.voucher_nos:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "RGDRT3" = :b_no, "RGCRT3" = '400'
+                WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
+            """), {"b_no": assigned_batch, "v_nos": req.voucher_nos})
+            count = len(req.voucher_nos)
+
+        db.commit()
+        return {
+            "status": "success",
+            "message": f"จัดชุด Batch เลขที่ {assigned_batch} สำหรับใบอนุมัติ {count} รายการ เรียบร้อยแล้ว",
+            "batch_no": assigned_batch,
+            "count": count
+        }
+    else:
+        if has_items and req.items:
+            for it in req.items:
+                db.execute(text("""
+                    UPDATE iszdta."BIKRT3"
+                    SET "RGDRT3" = NULL, "RGCRT3" = NULL
+                    WHERE "DNORT3" = :v_no
+                      AND TRIM("DCDRT3") = :doc_code
+                      AND TRIM("BRNRT3") = :branch_code
+                      AND TRIM("CMPRT3") = :company_code
+                """), {
+                    "v_no": it.voucher_no,
+                    "doc_code": (it.doc_code or "176").strip(),
+                    "branch_code": (it.branch_code or "00").strip(),
+                    "company_code": (it.company_code or "99").strip()
+                })
+                count += 1
+        elif has_vouchers and req.voucher_nos:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "RGDRT3" = NULL, "RGCRT3" = NULL
+                WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
+            """), {"v_nos": req.voucher_nos})
+            count = len(req.voucher_nos)
+
+        db.commit()
+        return {
+            "status": "success",
+            "message": f"ยกเลิกชุด Batch สำหรับ {count} รายการ เรียบร้อยแล้ว",
+            "count": count
+        }
 
 
 # ==============================================================================
