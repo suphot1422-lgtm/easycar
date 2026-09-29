@@ -19,7 +19,7 @@ import {
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency } from "@/lib/utils"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
 
 interface ReturnedChequeItem {
@@ -63,7 +63,7 @@ export default function APM240CPage() {
   const fetchReturnedCheques = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm240c/returned-cheques?limit=500`)
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm240c/returned-cheques?page_size=500&limit=500`)
       if (!res.ok) throw new Error("ไม่สามารถโหลดรายการเช็คได้")
       const data = await res.json()
       setCheques(data.items || [])
@@ -78,23 +78,30 @@ export default function APM240CPage() {
     fetchReturnedCheques()
   }, [fetchReturnedCheques])
 
-  // ── Keyboard Shortcuts (F3: Exit, F12: Refresh, Enter: Exchange) ──
+  // ── Keyboard Shortcuts (F3: Exit, F12: Refresh, Enter: Exchange, Esc: Close) ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
+      if (e.key === "Escape" && modalOpen) {
         e.preventDefault()
-        router.push("/disbursement")
+        setModalOpen(false)
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        if (modalOpen) {
+          setModalOpen(false)
+        } else {
+          router.push("/disbursement")
+        }
       } else if (e.key === "F12") {
         e.preventDefault()
         fetchReturnedCheques()
-      } else if (e.key === "Enter" && selectedCheque) {
+      } else if (e.key === "Enter" && selectedCheque && !modalOpen) {
         e.preventDefault()
         handleOpenExchange(selectedCheque)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchReturnedCheques, selectedCheque])
+  }, [router, fetchReturnedCheques, selectedCheque, modalOpen])
 
   const totalAmount = useMemo(() => {
     return cheques.reduce((s, c) => s + Number(c.amount || 0), 0)
@@ -148,10 +155,13 @@ export default function APM240CPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          original_cheque_no: formData.old_cheque_no,
           old_cheque_no: formData.old_cheque_no,
           new_cheque_no: formData.new_cheque_no,
-          new_cheque_date: formData.new_cheque_date,
+          reason: formData.return_reason,
           return_reason: formData.return_reason,
+          replace_date: formData.new_cheque_date,
+          new_cheque_date: formData.new_cheque_date,
           bank_fee: formData.bank_fee
         })
       })
@@ -237,13 +247,13 @@ export default function APM240CPage() {
           <Table className="text-xs w-full border-collapse">
             <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10 shadow-sm divide-x divide-slate-200">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่เช็คเดิม</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">ธนาคาร</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่เดิม</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">จำนวนเงิน</TableHead>
-                <TableHead className="w-28 text-center text-xs font-semibold text-slate-600">สถานะเช็ค</TableHead>
+                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">ลำดับ</TableHead>
+                <TableHead className="w-28 text-xs font-semibold text-slate-600 whitespace-nowrap">เลขที่เช็คเดิม</TableHead>
+                <TableHead className="w-36 text-xs font-semibold text-slate-600 whitespace-nowrap">ธนาคาร</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">วันที่เดิม</TableHead>
+                <TableHead className="text-xs font-semibold text-slate-600 whitespace-nowrap">ชื่อผู้รับเงิน</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">จำนวนเงิน</TableHead>
+                <TableHead className="w-28 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">สถานะเช็ค</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100">
@@ -274,25 +284,25 @@ export default function APM240CPage() {
                         isSelected && "bg-rose-50/60 dark:bg-rose-950/30"
                       )}
                     >
-                      <TableCell className="text-center font-mono text-xs text-slate-500">
+                      <TableCell className="text-center font-mono text-xs text-slate-500 whitespace-nowrap">
                         {rowIdx}
                       </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                      <TableCell className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                         {c.cheque_no}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-600 dark:text-slate-400">
+                      <TableCell className="text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                         <div className="truncate max-w-[140px]">{c.bank_name || c.bank_code || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-400">
+                      <TableCell className="text-center font-mono text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                         {c.cheque_date_formatted || "-"}
                       </TableCell>
                       <TableCell className="text-xs text-slate-800 dark:text-slate-200">
                         <div className="font-medium truncate max-w-xs">{c.payee_name || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <TableCell className="text-right font-mono text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatCurrency(c.amount)}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center whitespace-nowrap">
                         <Badge variant="outline" className="text-[10px]">
                           {c.status_label || c.status}
                         </Badge>
@@ -395,10 +405,10 @@ export default function APM240CPage() {
 
       {/* ── Exchange Dialog ── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg bg-white">
+        <DialogContent showClose={false} className="max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+            <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                 APM240C
               </span>
               ทำการเปลี่ยนหรือแลกเช็ค
@@ -408,13 +418,13 @@ export default function APM240CPage() {
           {selectedCheque && (
             <div className="space-y-4 py-2">
               {/* Old Cheque Info */}
-              <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1 text-xs">
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 space-y-1 text-xs">
                 <div className="text-slate-500 font-medium">ข้อมูลเช็คฉบับเดิม:</div>
                 <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
                   <div>เลขที่เช็คเดิม: <span className="font-bold text-red-700 dark:text-red-400">{selectedCheque.cheque_no}</span></div>
                   <div>วันที่เดิม: <span>{selectedCheque.cheque_date_formatted}</span></div>
-                  <div className="col-span-2 font-sans">ผู้รับเงิน: <span className="font-semibold text-slate-800">{selectedCheque.payee_name}</span></div>
-                  <div>ยอดเงินหน้าเช็ค: <span className="font-bold text-slate-900">{formatCurrency(selectedCheque.amount)} บาท</span></div>
+                  <div className="col-span-2 font-sans">ผู้รับเงิน: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedCheque.payee_name}</span></div>
+                  <div>ยอดเงินหน้าเช็ค: <span className="font-bold text-slate-900 dark:text-slate-100">{formatCurrency(selectedCheque.amount)} บาท</span></div>
                 </div>
               </div>
 
@@ -422,7 +432,7 @@ export default function APM240CPage() {
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-slate-600 mb-1 block">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 block">
                       เลขที่เช็คฉบับใหม่ <span className="text-rose-500">*</span>
                     </label>
                     <Input
@@ -433,7 +443,7 @@ export default function APM240CPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-slate-600 mb-1 block">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 block">
                       วันที่หน้าเช็คฉบับใหม่
                     </label>
                     <AS400DatePicker
@@ -444,7 +454,7 @@ export default function APM240CPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-slate-600 mb-1 block">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 block">
                     เหตุผลในการเปลี่ยนเช็ค
                   </label>
                   <Input
@@ -457,7 +467,7 @@ export default function APM240CPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-slate-600 mb-1 block">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 block">
                       ค่าธรรมเนียมธนาคาร / หักปรับ
                     </label>
                     <Input
@@ -472,13 +482,13 @@ export default function APM240CPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-slate-600 mb-1 block">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 block">
                       ยอดเงินเช็คใหม่สุทธิ
                     </label>
                     <Input
                       value={formatCurrency(selectedCheque.amount - formData.bank_fee)}
                       disabled
-                      className="h-8 text-xs font-mono text-right font-bold text-emerald-700 bg-emerald-50/50"
+                      className="h-8 text-xs font-mono text-right font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20"
                     />
                   </div>
                 </div>
@@ -493,7 +503,7 @@ export default function APM240CPage() {
               onClick={() => setModalOpen(false)}
               className="text-xs"
             >
-              ยกเลิก
+              ปิด (Esc)
             </Button>
             <Button
               size="sm"

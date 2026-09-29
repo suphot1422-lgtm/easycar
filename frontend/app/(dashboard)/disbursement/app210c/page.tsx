@@ -16,7 +16,7 @@ import {
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency } from "@/lib/utils"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
 
 interface ChequeItem {
@@ -276,7 +276,7 @@ export default function APP210CPage() {
           <Table>
             <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10 shadow-sm divide-x divide-slate-200">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12 text-center">
+                <TableHead className="w-12 text-center whitespace-nowrap">
                   <button
                     type="button"
                     onClick={toggleSelectAllCurrentPage}
@@ -290,14 +290,14 @@ export default function APP210CPage() {
                     )}
                   </button>
                 </TableHead>
-                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
-                <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่เช็ค</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">ธนาคาร</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่หน้าเช็ค</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600">จำนวนเงิน</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">สถานะ</TableHead>
-                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600">วันที่ขึ้นเงิน</TableHead>
+                <TableHead className="w-16 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">ลำดับ</TableHead>
+                <TableHead className="w-28 text-xs font-semibold text-slate-600 whitespace-nowrap">เลขที่เช็ค</TableHead>
+                <TableHead className="w-36 text-xs font-semibold text-slate-600 whitespace-nowrap">ธนาคาร</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">วันที่หน้าเช็ค</TableHead>
+                <TableHead className="text-xs font-semibold text-slate-600 whitespace-nowrap">ชื่อผู้รับเงิน</TableHead>
+                <TableHead className="w-28 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">จำนวนเงิน</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">สถานะ</TableHead>
+                <TableHead className="w-24 text-center text-xs font-semibold text-slate-600 whitespace-nowrap">วันที่ขึ้นเงิน</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100">
@@ -337,25 +337,25 @@ export default function APP210CPage() {
                           className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
                         />
                       </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-500">
+                      <TableCell className="text-center font-mono text-xs text-slate-500 whitespace-nowrap">
                         {rowIdx}
                       </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-slate-800">
+                      <TableCell className="font-mono text-xs font-bold text-slate-800 whitespace-nowrap">
                         {c.cheque_no}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-600">
+                      <TableCell className="text-xs text-slate-600 whitespace-nowrap">
                         <div className="truncate max-w-[140px]">{c.bank_name || c.bank_code || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-600">
+                      <TableCell className="text-center font-mono text-xs text-slate-600 whitespace-nowrap">
                         {c.cheque_date_formatted || "-"}
                       </TableCell>
                       <TableCell className="text-xs text-slate-800">
                         <div className="font-medium truncate max-w-xs">{c.payee_name || "-"}</div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-bold text-slate-900">
+                      <TableCell className="text-right font-mono text-xs font-bold text-slate-900 whitespace-nowrap">
                         {formatCurrency(c.amount)}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center whitespace-nowrap">
                         {isCleared ? (
                           <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-normal">
                             ขึ้นเงินแล้ว
@@ -366,7 +366,7 @@ export default function APP210CPage() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-center font-mono text-xs text-slate-500">
+                      <TableCell className="text-center font-mono text-xs text-slate-500 whitespace-nowrap">
                         {c.clear_date_formatted || "-"}
                       </TableCell>
                     </TableRow>

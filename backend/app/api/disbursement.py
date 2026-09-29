@@ -245,10 +245,14 @@ class APP210ClearChequesRequest(BaseModel):
 
 
 class APM240ReplaceChequeRequest(BaseModel):
-    original_cheque_no: str
+    original_cheque_no: Optional[str] = None
+    old_cheque_no: Optional[str] = None
     new_cheque_no: str
-    reason: str
-    replace_date: str
+    reason: Optional[str] = None
+    return_reason: Optional[str] = None
+    replace_date: Optional[str] = None
+    new_cheque_date: Optional[str] = None
+    bank_fee: Optional[float] = 0.0
 
 
 # ==============================================================================
@@ -2677,7 +2681,7 @@ def get_apm210c_cash_payments(
             r."IDTRT1" AS payment_date_num,
             TRIM(r."RDNRT1") AS ref_invoice_no,
             TRIM(r."VNORT1") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
+            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS vendor_name,
             COALESCE(r."AMTRT1", 0) AS amount,
             TRIM(r."DEPRT1") AS department,
             TRIM(r."NARRT1") AS narrative
@@ -2999,19 +3003,31 @@ def cancel_apm280c_transfer(transfer_no: int, db: Session = Depends(get_db)):
 def get_app210c_cheques(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
+    limit: Optional[int] = None,
     search: Optional[str] = None,
     clear_status: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     """List cheques from BIKYM2 / BIKRT1 for bank clearance"""
+    if limit:
+        page_size = limit
+
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
+
+    if clear_status:
+        cs = clear_status.strip().upper()
+        if cs in ("Y", "CLEARED"):
+            conditions.append("TRIM(COALESCE(y.\"PRTYM2\", 'N')) = 'Y'")
+        elif cs in ("N", "UNCLEARED"):
+            conditions.append("TRIM(COALESCE(y.\"PRTYM2\", 'N')) <> 'Y'")
 
     if search:
         conditions.append("""(
             TRIM(y."RDNYM2") ILIKE :search
             OR TRIM(y."VNOYM2") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
+            OR TRIM(b."TNMCDE") ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
@@ -3022,6 +3038,7 @@ def get_app210c_cheques(
                COALESCE(SUM(COALESCE(y."AMTYM2", 0)), 0) AS total_amt
         FROM iszdta."BIKYM2" y
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(y."VNOYM2") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(y."BNKYM2")
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
@@ -3040,11 +3057,14 @@ def get_app210c_cheques(
             y."RDTYM2" AS cheque_date_num,
             TRIM(y."RDNYM2") AS cheque_no,
             TRIM(y."VNOYM2") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(y."VNOYM2")) AS vendor_name,
+            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(y."VNOYM2")) AS vendor_name,
             COALESCE(y."AMTYM2", 0) AS amount,
-            COALESCE(TRIM(y."PRTYM2"), 'N') AS clear_status
+            COALESCE(TRIM(y."PRTYM2"), 'N') AS clear_status,
+            TRIM(y."BNKYM2") AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), TRIM(y."BNKYM2"), '') AS bank_name
         FROM iszdta."BIKYM2" y
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(y."VNOYM2") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(y."BNKYM2")
         WHERE {where_clause}
         ORDER BY y."RDTYM2" DESC
         LIMIT :limit OFFSET :offset
@@ -3066,8 +3086,8 @@ def get_app210c_cheques(
             "clear_status": r["clear_status"],
             "status_label": "ขึ้นเงินแล้ว" if r["clear_status"] == "Y" else "ยังไม่ขึ้นเงิน",
             "clear_status_label": "ขึ้นเงินแล้ว" if r["clear_status"] == "Y" else "ยังไม่ขึ้นเงิน",
-            "bank_code": "",
-            "bank_name": "",
+            "bank_code": r["bank_code"] or "",
+            "bank_name": r["bank_name"] or "",
         })
 
     return {
@@ -3105,17 +3125,21 @@ def process_app210c_clear(req: APP210ClearChequesRequest, db: Session = Depends(
 def get_apm240c_returned_cheques(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
+    limit: Optional[int] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     """List cheques for replacement / exchange"""
-    return get_app210c_cheques(page=page, page_size=page_size, search=search, db=db)
+    ps = limit or page_size
+    return get_app210c_cheques(page=page, page_size=ps, search=search, db=db)
 
 
 @router.post("/apm240c/replace")
 def process_apm240c_replace(req: APM240ReplaceChequeRequest, db: Session = Depends(get_db)):
     """Record cheque exchange / replacement"""
-    if not req.original_cheque_no or not req.new_cheque_no:
+    old_chq = (req.original_cheque_no or req.old_cheque_no or "").strip()
+    new_chq = (req.new_cheque_no or "").strip()
+    if not old_chq or not new_chq:
         raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เช็คเดิมและเลขที่เช็คใหม่")
 
     # Cancel old cheque and issue replacement
@@ -3124,10 +3148,10 @@ def process_apm240c_replace(req: APM240ReplaceChequeRequest, db: Session = Depen
         SET "RDNYM2" = :new_chq, "STSYM2" = 'A'
         WHERE TRIM("RDNYM2") = :old_chq
     """)
-    res = db.execute(sql, {"new_chq": req.new_cheque_no.strip(), "old_chq": req.original_cheque_no.strip()})
+    res = db.execute(sql, {"new_chq": new_chq, "old_chq": old_chq})
     db.commit()
 
-    return {"status": "success", "message": f"เปลี่ยนเช็คเลขที่ {req.original_cheque_no} เป็น {req.new_cheque_no} เรียบร้อยแล้ว"}
+    return {"status": "success", "message": f"เปลี่ยนเช็คเลขที่ {old_chq} เป็น {new_chq} เรียบร้อยแล้ว"}
 
 
 # ==============================================================================

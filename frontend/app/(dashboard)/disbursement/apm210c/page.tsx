@@ -20,7 +20,7 @@ import { cn, formatCurrency, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
 import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
 
 interface CashPaymentItem {
@@ -455,14 +455,14 @@ export default function APM210CPage() {
           <Table className="text-xs w-full border-collapse">
             <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shadow-sm text-xs">
               <TableRow>
-                <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
-                <TableHead className="w-28 font-bold">เลขที่ใบจ่ายสด</TableHead>
-                <TableHead className="w-24 text-center font-bold">วันที่</TableHead>
-                <TableHead className="w-20 text-center font-bold">แผนก</TableHead>
-                <TableHead className="font-bold">ชื่อผู้รับเงิน</TableHead>
-                <TableHead className="font-bold">คำอธิบายรายการ</TableHead>
-                <TableHead className="w-32 text-right font-bold">จำนวนเงิน</TableHead>
-                <TableHead className="w-20 text-center font-bold">จัดการ</TableHead>
+                <TableHead className="w-14 text-center font-bold whitespace-nowrap">สถานะ</TableHead>
+                <TableHead className="w-28 font-bold whitespace-nowrap">เลขที่ใบจ่ายสด</TableHead>
+                <TableHead className="w-24 text-center font-bold whitespace-nowrap">วันที่</TableHead>
+                <TableHead className="w-20 text-center font-bold whitespace-nowrap">แผนก</TableHead>
+                <TableHead className="font-bold whitespace-nowrap">ชื่อผู้รับเงิน</TableHead>
+                <TableHead className="font-bold whitespace-nowrap">คำอธิบายรายการ</TableHead>
+                <TableHead className="w-32 text-right font-bold whitespace-nowrap">จำนวนเงิน</TableHead>
+                <TableHead className="w-20 text-center font-bold whitespace-nowrap">จัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -482,7 +482,7 @@ export default function APM210CPage() {
               ) : (
                 paginatedPayments.map((p) => (
                   <TableRow key={p.payment_no} className="hover:bg-slate-50 text-xs">
-                    <TableCell className="text-center">
+                    <TableCell className="text-center whitespace-nowrap">
                       <Badge
                         variant="outline"
                         className={cn(
@@ -495,13 +495,13 @@ export default function APM210CPage() {
                         {p.status === "I" ? "ยกเลิก" : "ปกติ"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    <TableCell className="font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {p.payment_no}
                     </TableCell>
-                    <TableCell className="text-center text-slate-600">
+                    <TableCell className="text-center text-slate-600 whitespace-nowrap">
                       {p.payment_date || p.payment_date_formatted}
                     </TableCell>
-                    <TableCell className="text-center font-mono">
+                    <TableCell className="text-center font-mono whitespace-nowrap">
                       {p.department || "11"}
                     </TableCell>
                     <TableCell className="font-medium text-slate-800 dark:text-slate-200">
@@ -510,10 +510,10 @@ export default function APM210CPage() {
                     <TableCell className="text-slate-600 truncate max-w-xs">
                       {p.narrative || "-"}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                    <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                       {formatCurrency(p.amount || p.total_amount)}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1">
                         <Button
                           size="sm"
@@ -618,7 +618,7 @@ export default function APM210CPage() {
 
       {/* ── 3-STEP ENTRY WIZARD (SCRN01 Header -> SCRN02 GL Distribution -> SCRN03 Summary) ── */}
       <Dialog open={entryModalOpen} onOpenChange={setEntryModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[88vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 shadow-2xl">
+        <DialogContent showClose={false} className="max-w-3xl max-h-[88vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 shadow-2xl">
           <DialogHeader className="px-6 py-3.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200">
             <div className="flex items-center justify-between">
               <div>
@@ -632,16 +632,24 @@ export default function APM210CPage() {
                   {currentStep === 3 && "สรุปยอดเงินและยืนยัน (SCRN03)"}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3].map((step) => (
+              <div className="flex items-center gap-1.5">
+                {[
+                  { step: 1, title: "ขั้นตอนที่ 1: หัวเอกสารและจำนวนเงิน (SCRN01)" },
+                  { step: 2, title: "ขั้นตอนที่ 2: การลงบัญชี GL เดบิตค่าใช้จ่าย / เครดิตเงินสด (SCRN02)" },
+                  { step: 3, title: "ขั้นตอนที่ 3: สรุปยอดเงินและยืนยัน (SCRN03)" },
+                ].map(({ step, title }) => (
                   <button
                     key={step}
+                    type="button"
                     onClick={() => setCurrentStep(step)}
+                    title={title}
                     className={cn(
-                      "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center",
+                      "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer hover:scale-105",
                       currentStep === step
-                        ? "bg-emerald-600 text-white shadow"
-                        : "bg-slate-200 text-slate-500"
+                        ? "bg-emerald-600 text-white shadow ring-2 ring-emerald-300 dark:ring-emerald-700"
+                        : currentStep > step
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200"
+                        : "bg-slate-200 text-slate-600 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300"
                     )}
                   >
                     {step}
@@ -990,7 +998,7 @@ export default function APM210CPage() {
 
       {/* ── DETAIL MODAL ── */}
       <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white shadow-2xl">
+        <DialogContent showClose={false} className="max-w-2xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white shadow-2xl">
           <DialogHeader className="px-6 py-3.5 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
             <DialogTitle className="text-base font-bold text-slate-800">
               รายละเอียดใบสำคัญจ่ายเงินสด #{paymentDetail?.header?.payment_no}
@@ -1054,10 +1062,10 @@ export default function APM210CPage() {
               }}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-7 px-3 flex items-center gap-1.5"
             >
-              <Printer className="h-3.5 w-3.5" /> พิมพ์ใบสำคัญจ่ายสด
+              <Printer className="h-3.5 w-3.5" /> พิมพ์ใบสำคัญจ่ายสด (F8)
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDetailModalOpen(false)} className="h-7 text-xs">
-              ปิด
+              ปิด (Esc)
             </Button>
           </DialogFooter>
         </DialogContent>
