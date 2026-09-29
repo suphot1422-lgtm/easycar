@@ -227,6 +227,50 @@ export default function APM210CPage() {
     })
   }
 
+  // ── Step Navigation & Validation ──
+  const validateStep = (step: number): boolean => {
+    if (step === 1) {
+      if (!formData.payee_name.trim()) {
+        alert("กรุณาระบุชื่อผู้รับเงิน / พนักงาน / ร้านค้า")
+        return false
+      }
+      const net = formData.net_amount || (formData.amount + formData.vat_amount - formData.wht_amount)
+      if (net <= 0) {
+        alert("กรุณาระบุจำนวนเงินที่ต้องการจ่าย (ต้องมากกว่า 0)")
+        return false
+      }
+      // Auto-populate GL entries if they are currently 0
+      setFormGLEntries((prev) => {
+        const next = [...prev]
+        if (next.length >= 2) {
+          if (!next[0].amount || next[0].amount === 0) {
+            next[0].amount = formData.amount + formData.vat_amount
+          }
+          if (!next[1].amount || next[1].amount === 0) {
+            next[1].amount = net
+          }
+        }
+        return next
+      })
+    } else if (step === 2) {
+      if (!isGLBalanced) {
+        alert(`การลงบัญชี GL ยังไม่สมดุล! ยอดเดบิตและเครดิตต้องเท่ากัน`)
+        return false
+      }
+      const totDr = formGLEntries.filter(g => g.debit_credit === "D").reduce((s, g) => s + (g.amount || 0), 0)
+      if (totDr <= 0) {
+        alert("ยอดเงินในการลงบัญชี GL ต้องมากกว่า 0")
+        return false
+      }
+    }
+    return true
+  }
+
+  const handleNextStep = () => {
+    if (!validateStep(currentStep)) return
+    setCurrentStep((s) => s + 1)
+  }
+
   // ── Open F4 Lookups ──
   const openLookup = (type: "dept" | "account", glIndex: number | null = null) => {
     setTargetGLIndex(glIndex)
@@ -274,6 +318,21 @@ export default function APM210CPage() {
     }
   }
 
+  // ── Direct Print from Row ──
+  const handleDirectPrint = async (item: CashPaymentItem) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm210c/cash-payments/${item.payment_no}`)
+      if (res.ok) {
+        const d = await res.json()
+        handleOpenPrint(d.header, d.gl_entries)
+      } else {
+        alert("ไม่พบรายละเอียดสำหรับพิมพ์ใบสำคัญจ่าย")
+      }
+    } catch {
+      alert("เกิดข้อผิดพลาดในการโหลดข้อมูลสำหรับพิมพ์")
+    }
+  }
+
   // ── Open Print ──
   const handleOpenPrint = (header: any, gl_entries: GLEntry[]) => {
     const net = header.net_amount || header.amount || header.total_amount || 0
@@ -303,6 +362,17 @@ export default function APM210CPage() {
 
   // ── Save Cash Payment ──
   const handleSavePayment = async () => {
+    if (!formData.payee_name.trim()) {
+      alert("กรุณากรอกชื่อผู้รับเงิน / พนักงาน / ร้านค้า")
+      return
+    }
+
+    const net = formData.net_amount || (formData.amount + formData.vat_amount - formData.wht_amount)
+    if (net <= 0) {
+      alert("ยอดเงินสุทธิต้องมากกว่า 0")
+      return
+    }
+
     const totDr = formGLEntries
       .filter((g) => g.debit_credit === "D")
       .reduce((s, g) => s + (g.amount || 0), 0)
@@ -312,6 +382,11 @@ export default function APM210CPage() {
 
     if (Math.abs(totDr - totCr) > 0.01) {
       alert(`การลงบัญชี GL ไม่สมดุล! ยอดเดบิต (${formatCurrency(totDr)}) ไม่เท่ากับ ยอดเครดิต (${formatCurrency(totCr)})`)
+      return
+    }
+
+    if (totDr <= 0) {
+      alert("ยอดเงินในการลงบัญชี GL ต้องมากกว่า 0")
       return
     }
 
@@ -520,14 +595,16 @@ export default function APM210CPage() {
                           variant="ghost"
                           onClick={() => handleViewDetail(p)}
                           className="h-7 w-7 p-0 text-slate-600 hover:text-emerald-600"
+                          title="ดูรายละเอียด (F8)"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => handleViewDetail(p)}
+                          onClick={() => handleDirectPrint(p)}
                           className="h-7 w-7 p-0 text-slate-600 hover:text-emerald-600"
+                          title="พิมพ์ใบสำคัญจ่ายสด"
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </Button>
@@ -641,7 +718,12 @@ export default function APM210CPage() {
                   <button
                     key={step}
                     type="button"
-                    onClick={() => setCurrentStep(step)}
+                    onClick={() => {
+                      if (step > currentStep) {
+                        if (!validateStep(currentStep)) return
+                      }
+                      setCurrentStep(step)
+                    }}
                     title={title}
                     className={cn(
                       "w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer hover:scale-105",
@@ -983,11 +1065,21 @@ export default function APM210CPage() {
                 ยกเลิก (Esc)
               </Button>
               {currentStep < 3 ? (
-                <Button size="sm" onClick={() => setCurrentStep((s) => s + 1)} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                <Button size="sm" onClick={handleNextStep} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
                   ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-1" />
                 </Button>
               ) : (
-                <Button size="sm" disabled={saving || !isGLBalanced} onClick={handleSavePayment} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow">
+                <Button
+                  size="sm"
+                  disabled={
+                    saving ||
+                    !isGLBalanced ||
+                    (formData.net_amount || (formData.amount + formData.vat_amount - formData.wht_amount)) <= 0 ||
+                    !formData.payee_name.trim()
+                  }
+                  onClick={handleSavePayment}
+                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                   {saving ? "กำลังบันทึก..." : "ยืนยันและบันทึกใบจ่ายเงินสด (F9)"}
                 </Button>
               )}

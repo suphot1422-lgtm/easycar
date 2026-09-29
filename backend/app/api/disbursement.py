@@ -2641,27 +2641,65 @@ def get_apm210c_cash_payments(
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List cash payments (from BIKRT1 where PTPRT1 = '1' or RGCRT1 = '401')"""
-    conditions = ["(r.\"PTPRT1\" = '1' OR r.\"RGCRT1\" = '401' OR r.\"BAKRT1\" ILIKE '%CASH%')"]
+    """List cash payments (from BIKPV1 where TTPPV1 = 'S' and BIKRT1 where RGCRT1 = '401' or DCDRT1 = '170')"""
+    conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
     if search:
         conditions.append("""(
-            CAST(r."DNORT1" AS TEXT) ILIKE :search
-            OR TRIM(r."RDNRT1") ILIKE :search
-            OR TRIM(r."VNORT1") ILIKE :search
-            OR TRIM(v."TNMVM1") ILIKE :search
-            OR TRIM(r."NARRT1") ILIKE :search
+            CAST(c.payment_no AS TEXT) ILIKE :search
+            OR TRIM(c.ref_invoice_no) ILIKE :search
+            OR TRIM(c.vendor_code) ILIKE :search
+            OR TRIM(c.payee_name) ILIKE :search
+            OR TRIM(c.narrative) ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(conditions)
 
+    base_cte = """
+        WITH cash_payments AS (
+            SELECT 
+                COALESCE(p."STSPV1", 'A') AS status,
+                TRIM(p."CMPPV1") AS company_code,
+                TRIM(p."BRNPV1") AS branch_code,
+                p."RDNPV1" AS payment_no,
+                p."RDTPV1" AS payment_date_num,
+                TRIM(p."RNOPV1") AS ref_invoice_no,
+                TRIM(p."VNOPV1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(p."TNMPV1"), ''), TRIM(p."VNOPV1")) AS payee_name,
+                COALESCE(p."AT1PV1", 0) AS amount,
+                TRIM(p."DEPPV1") AS department,
+                TRIM(p."TNMPV1") AS narrative
+            FROM iszdta."BIKPV1" p
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(p."VNOPV1") = TRIM(v."VNOVM1")
+            WHERE p."TTPPV1" = 'S'
+
+            UNION ALL
+
+            SELECT 
+                COALESCE(r."STSRT1", 'A') AS status,
+                TRIM(r."CMPRT1") AS company_code,
+                TRIM(r."BRNRT1") AS branch_code,
+                r."DNORT1" AS payment_no,
+                r."IDTRT1" AS payment_date_num,
+                TRIM(r."RDNRT1") AS ref_invoice_no,
+                TRIM(r."VNORT1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS payee_name,
+                COALESCE(r."AMTRT1", 0) AS amount,
+                TRIM(r."DEPRT1") AS department,
+                TRIM(r."NARRT1") AS narrative
+            FROM iszdta."BIKRT1" r
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+            WHERE (r."RGCRT1" = '401' OR r."DCDRT1" = '170' OR r."BAKRT1" ILIKE '%CASH%')
+        )
+    """
+
     count_sql = text(f"""
+        {base_cte}
         SELECT COUNT(*) AS total_count,
-               COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
-        FROM iszdta."BIKRT1" r
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+               COALESCE(SUM(c.amount), 0) AS total_amt
+        FROM cash_payments c
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
@@ -2673,22 +2711,11 @@ def get_apm210c_cash_payments(
     params["offset"] = offset
 
     data_sql = text(f"""
-        SELECT 
-            COALESCE(r."STSRT1", 'A') AS status,
-            TRIM(r."CMPRT1") AS company_code,
-            TRIM(r."BRNRT1") AS branch_code,
-            r."DNORT1" AS payment_no,
-            r."IDTRT1" AS payment_date_num,
-            TRIM(r."RDNRT1") AS ref_invoice_no,
-            TRIM(r."VNORT1") AS vendor_code,
-            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS vendor_name,
-            COALESCE(r."AMTRT1", 0) AS amount,
-            TRIM(r."DEPRT1") AS department,
-            TRIM(r."NARRT1") AS narrative
-        FROM iszdta."BIKRT1" r
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        {base_cte}
+        SELECT *
+        FROM cash_payments c
         WHERE {where_clause}
-        ORDER BY r."DNORT1" DESC NULLS LAST, r."IDTRT1" DESC
+        ORDER BY c.payment_date_num DESC, c.payment_no DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(data_sql, params).mappings().fetchall()
@@ -2703,7 +2730,7 @@ def get_apm210c_cash_payments(
             "payment_date_formatted": _format_as400_dmy(r["payment_date_num"]),
             "ref_invoice_no": r["ref_invoice_no"] or "",
             "vendor_code": r["vendor_code"] or "",
-            "payee_name": r["vendor_name"] or "",
+            "payee_name": r["payee_name"] or "",
             "department": r["department"] or "11",
             "amount": float(r["amount"]),
             "total_amount": float(r["amount"]),
@@ -2722,7 +2749,91 @@ def get_apm210c_cash_payments(
 
 @router.get("/apm210c/cash-payments/{payment_no}")
 def get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_db)):
-    """Fetch cash payment detail with GL entries"""
+    """Fetch cash payment detail with GL entries from BIKPV1/GSKGT2 or BIKRT1"""
+    # 1. Try BIKPV1 first
+    pv_sql = text("""
+        SELECT 
+            COALESCE(p."STSPV1", 'A') AS status,
+            TRIM(p."CMPPV1") AS company_code,
+            TRIM(p."BRNPV1") AS branch_code,
+            p."RDNPV1" AS payment_no,
+            p."RDTPV1" AS payment_date_num,
+            TRIM(p."RNOPV1") AS ref_invoice_no,
+            TRIM(p."VNOPV1") AS vendor_code,
+            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(p."TNMPV1"), ''), TRIM(p."VNOPV1")) AS payee_name,
+            COALESCE(p."AT1PV1", 0) AS amount,
+            TRIM(p."DEPPV1") AS department,
+            TRIM(p."TNMPV1") AS narrative
+        FROM iszdta."BIKPV1" p
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(p."VNOPV1") = TRIM(v."VNOVM1")
+        WHERE p."RDNPV1" = :p_no
+        LIMIT 1
+    """)
+    pv_row = db.execute(pv_sql, {"p_no": payment_no}).mappings().fetchone()
+    if pv_row:
+        gl_sql = text("""
+            SELECT 
+                g."SEQGT2" AS seq_no,
+                CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+                COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), 'บัญชีแยกประเภท') AS account_name,
+                TRIM(g."DCRGT2") AS debit_credit,
+                COALESCE(g."AMTGT2", 0) AS amount,
+                TRIM(g."NARGT2") AS narrative
+            FROM iszdta."GSKGT2" g
+            LEFT JOIN iszdta."GSKAC1" a ON TRIM(a."AGPAC1") = TRIM(g."AGPGT2") 
+                AND TRIM(a."ASGAC1") = TRIM(g."ASGGT2") 
+                AND TRIM(a."ATPAC1") = TRIM(g."ATPGT2") 
+                AND TRIM(a."ARNAC1") = TRIM(g."ARNGT2")
+            WHERE g."DNOGT2" = :p_no
+            ORDER BY g."SEQGT2" ASC, g."DCRGT2" DESC
+        """)
+        gl_rows = db.execute(gl_sql, {"p_no": payment_no}).mappings().fetchall()
+        gl_entries = []
+        if gl_rows:
+            for g in gl_rows:
+                gl_entries.append({
+                    "seq_no": int(g["seq_no"]),
+                    "prefix_code": "0000",
+                    "account_code": g["account_code"],
+                    "account_name": g["account_name"],
+                    "debit_credit": g["debit_credit"] or "D",
+                    "amount": float(g["amount"]),
+                    "narrative": g["narrative"] or "",
+                })
+        else:
+            amt = float(pv_row["amount"])
+            gl_entries = [
+                {"seq_no": 1, "prefix_code": "0000", "account_code": "5-3-01-00", "account_name": "ค่าใช้จ่ายทั่วไป", "debit_credit": "D", "amount": amt, "narrative": pv_row["narrative"] or "จ่ายเงินสด"},
+                {"seq_no": 2, "prefix_code": "0000", "account_code": "0-1-01-00", "account_name": "เงินสดในมือ", "debit_credit": "C", "amount": amt, "narrative": pv_row["narrative"] or "จ่ายเงินสด"},
+            ]
+
+        header = {
+            "payment_no": int(pv_row["payment_no"]),
+            "payment_date": _format_as400_dmy(pv_row["payment_date_num"]),
+            "company_code": pv_row["company_code"],
+            "branch_code": pv_row["branch_code"],
+            "ref_invoice_no": pv_row["ref_invoice_no"],
+            "vendor_code": pv_row["vendor_code"],
+            "payee_name": pv_row["payee_name"],
+            "department": pv_row["department"] or "11",
+            "amount": float(pv_row["amount"]),
+            "net_amount": float(pv_row["amount"]),
+            "narrative": pv_row["narrative"] or "",
+            "status": pv_row["status"],
+        }
+        return {
+            "header": header,
+            "invoices": [{
+                "invoice_no": pv_row["ref_invoice_no"] or f"REC-{pv_row['payment_no']}",
+                "invoice_date": _format_as400_dmy(pv_row["payment_date_num"]),
+                "amount": float(pv_row["amount"]),
+                "net_amount": float(pv_row["amount"]),
+                "narrative": pv_row["narrative"] or "",
+            }],
+            "gl_entries": gl_entries,
+        }
+
+    # 2. Fall back to BIKRT1
     return get_apm270c_payment_detail(payment_no=payment_no, db=db)
 
 
