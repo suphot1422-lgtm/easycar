@@ -563,86 +563,85 @@ export default function APM260CPage() {
   }, [vouchers])
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
+    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0">
 
-        {/* Section 1: Title Header Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/disbursement")}
-              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับเมนูหลัก</span>
-            </Button>
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-rose-600" />
-              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                จัดทำใบอนุมัติการจ่ายเงิน
-              </h1>
-              <span className="text-xs text-slate-500 font-mono">[APM260C]</span>
-              <span className="text-xs text-slate-400 font-normal ml-2">
-                (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)
-              </span>
+      {/* Section 1: Title Header Bar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>กลับเมนูหลัก</span>
+          </Button>
+          <div className="flex items-center gap-2">
+            <FileText className="w-5 h-5 text-rose-600" />
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              จัดทำใบอนุมัติการจ่ายเงิน
+            </h1>
+            <span className="text-xs text-slate-500 font-mono">[APM260C]</span>
+            <span className="text-xs text-slate-400 font-normal ml-2">
+              (ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูล)
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            type="button"
+            onClick={fetchVouchers}
+            variant="outline"
+            disabled={loading}
+            className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+            <span>รีเฟรช (F12)</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Section 2: Compact Filter Bar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
+                className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
+                maxLength={50}
+              />
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              type="button"
-              onClick={fetchVouchers}
-              variant="outline"
-              disabled={loading}
-              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สถานะส่ง สนง.ใหญ่:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => handleFilterChange(e.target.value)}
+              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
             >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
-            </Button>
+              <option value="ALL">-- ทั้งหมด ({vouchers.length}) --</option>
+              <option value="NOT_SENT">รอส่ง สนง.ใหญ่ ({stats.pending})</option>
+              <option value="SENT">ส่ง สนง.ใหญ่แล้ว ({stats.sent})</option>
+            </select>
           </div>
         </div>
+      </div>
 
-        {/* Section 2: Compact Filter Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
-                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
-                  maxLength={50}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">สถานะส่ง สนง.ใหญ่:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => handleFilterChange(e.target.value)}
-                className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none"
-              >
-                <option value="ALL">-- ทั้งหมด ({vouchers.length}) --</option>
-                <option value="NOT_SENT">รอส่ง สนง.ใหญ่ ({stats.pending})</option>
-                <option value="SENT">ส่ง สนง.ใหญ่แล้ว ({stats.sent})</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-      {/* ── Main Data Table ── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* ── Main Data Table Card (Rule 12: Viewport Bounded & Inner Scroll) ── */}
+      <div className="flex-1 min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table>
-            <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+            <TableHeader className="bg-slate-50/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-16 text-center text-xs font-semibold text-slate-600">ลำดับ</TableHead>
                 <TableHead className="w-28 text-xs font-semibold text-slate-600">เลขที่ใบอนุมัติ</TableHead>
@@ -739,7 +738,7 @@ export default function APM260CPage() {
         </div>
 
         {/* ── Pagination Controls (Rule 7) ── */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500">
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-xs text-slate-500 shrink-0">
           <div>
             แสดง {paginatedVouchers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
             {Math.min(page * PAGE_SIZE, filteredVouchers.length)} จากทั้งหมด{" "}
@@ -756,7 +755,7 @@ export default function APM260CPage() {
               <ChevronLeft className="h-3.5 w-3.5" />
               ก่อนหน้า
             </Button>
-            <span className="font-mono text-xs px-2 text-slate-700">
+            <span className="font-mono text-xs px-2 text-slate-700 dark:text-slate-300">
               หน้า {page} / {totalPages}
             </span>
             <Button
@@ -773,8 +772,8 @@ export default function APM260CPage() {
         </div>
       </div>
 
-      {/* Section 4: Sticky Locked Footer Bar (ตามกฎ AGENTS.md Rule 10 & ภาพตัวอย่างที่ 2) */}
-      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
+      {/* Section 4: Locked Pinned Footer Bar (ตามกฎ AGENTS.md Rule 10 & Rule 12) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
         <div className="flex items-center gap-4">
           <span className="text-slate-600 dark:text-slate-400">
             ยอดเงินจ่ายสุทธิรวม:{" "}
@@ -835,8 +834,6 @@ export default function APM260CPage() {
           </Button>
         </div>
       </div>
-
-    </div>
 
       {/* ── Tabbed Modal (Rule 8: Gold Standard Tabbed Modal) ── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

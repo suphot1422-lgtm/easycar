@@ -388,18 +388,18 @@ export default function APM210CPage() {
   const isGLBalanced = Math.abs(totalDr - totalCr) < 0.01
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 pb-14 text-xs font-sans">
-      {/* ── Header ── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3 sticky top-0 z-20 shadow-sm flex items-center justify-between">
+    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0 text-xs font-sans">
+      {/* ── Top Header Bar ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => router.push("/disbursement")}
-            className="h-8 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-300"
+            className="h-8 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-300 border-slate-300 text-xs"
           >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            <span>กลับ</span>
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+            <span>กลับเมนูหลัก</span>
           </Button>
           <div>
             <div className="flex items-center gap-2">
@@ -410,9 +410,6 @@ export default function APM210CPage() {
                 จัดทำใบจ่ายเงินสด (Online Process Payment Cash R.V.)
               </h1>
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              ระบบที่ 3: ระบบตั้งเบิกและจ่ายเงิน • Blueprint: AS/400 PURSRC/APM210S
-            </p>
           </div>
         </div>
 
@@ -438,33 +435,33 @@ export default function APM210CPage() {
         </div>
       </div>
 
-      {/* ── Search Toolbar ── */}
-      <div className="px-6 py-3.5 max-w-7xl w-full mx-auto">
-        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 mb-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                type="text"
-                placeholder="ค้นหาเลขที่ใบจ่ายเงินสด, ชื่อผู้รับเงิน, คำอธิบาย..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setPage(1)
-                }}
-                className="pl-9 h-9 text-xs bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700"
-              />
-            </div>
-          </div>
-          <div className="text-xs text-slate-500">
-            พบทั้งหมด: <strong className="text-emerald-600">{filteredPayments.length} รายการ</strong>
+      {/* ── Search Toolbar (SCRN00 Parameters) ── */}
+      <div className="bg-white dark:bg-slate-900 rounded border border-slate-300 dark:border-slate-800 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+          <div className="relative w-full">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Input
+              type="text"
+              placeholder="ค้นหาเลขที่ใบจ่ายเงินสด, ชื่อผู้รับเงิน, คำอธิบาย..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setPage(1)
+              }}
+              className="pl-9 h-8 text-xs bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500"
+            />
           </div>
         </div>
+        <div className="text-xs text-slate-500">
+          พบทั้งหมด: <strong className="text-emerald-600">{filteredPayments.length} รายการ</strong>
+        </div>
+      </div>
 
-        {/* ── Table ── */}
-        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      {/* ── Payments Master Table Card (Rule 12: Viewport Bounded & Inner Scroll) ── */}
+      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table>
-            <TableHeader className="bg-slate-100 dark:bg-slate-800/90 text-xs">
+            <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shadow-sm text-xs">
               <TableRow>
                 <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
                 <TableHead className="w-28 font-bold">เลขที่ใบจ่ายสด</TableHead>
@@ -549,33 +546,52 @@ export default function APM210CPage() {
               )}
             </TableBody>
           </Table>
+        </div>
 
-          {/* Pagination */}
-          <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-            <div>
-              หน้า {page} จาก {totalPages} หน้า (แสดง {paginatedPayments.length} รายการ)
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-7 w-7 p-0"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-7 w-7 p-0"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+        {/* ── Pagination (shrink-0) ── */}
+        <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 shrink-0">
+          <div>
+            <span>หน้า {page} จาก {totalPages} หน้า</span>
+            <span className="mx-2">•</span>
+            <span>แสดงแถว {paginatedPayments.length} รายการ (จากทั้งหมด {filteredPayments.length})</span>
           </div>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 w-7 p-0"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-7 w-7 p-0"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Pinned Footer Bar (AS/400 Blueprint Standard - shrink-0) ── */}
+      <div className="bg-slate-800 dark:bg-slate-950 text-slate-200 px-4 py-2 rounded-lg flex items-center justify-between text-xs shrink-0 shadow-md">
+        <div className="flex items-center gap-4">
+          <span className="font-medium text-slate-300">[F1] จัดทำใบจ่ายเงินสด</span>
+          <span className="font-medium text-slate-300">[F12] รีเฟรช</span>
+          <span className="font-medium text-slate-300">[Enter] ดูข้อมูล/พิมพ์ใบสำคัญ</span>
+        </div>
+        <div>
+          <button
+            onClick={() => router.push("/disbursement")}
+            className="flex items-center gap-1 text-red-400 hover:text-red-300 font-bold transition-colors"
+          >
+            <span>ออก (F3)</span>
+          </button>
         </div>
       </div>
 
@@ -1029,20 +1045,6 @@ export default function APM210CPage() {
       {/* Lookups & Print */}
       <SearchLookupDialog open={lookupOpen} onOpenChange={setLookupOpen} title={lookupTitle} items={lookupItems} onSelect={handleSelectLookup} />
       <VoucherPrintDialog open={printOpen} onOpenChange={setPrintOpen} data={printData} />
-
-      {/* Pinned Footer */}
-      <div className="fixed bottom-0 left-0 right-0 h-10 bg-slate-800 text-slate-200 px-6 flex items-center justify-between text-xs z-30 shadow-lg">
-        <div className="flex items-center gap-4">
-          <span>[F1] จัดทำใบจ่ายเงินสด</span>
-          <span>[F12] รีเฟรช</span>
-          <span>[Enter] ดูข้อมูล/พิมพ์ใบสำคัญ</span>
-        </div>
-        <div>
-          <button onClick={() => router.push("/disbursement")} className="text-red-400 hover:text-red-300 font-bold transition-colors">
-            ออก (F3)
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

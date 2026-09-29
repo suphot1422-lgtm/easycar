@@ -186,19 +186,19 @@ export default function APR200CPage() {
   }
 
   return (
-    <div className="p-6 space-y-4 max-w-7xl mx-auto">
+    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0 text-xs font-sans">
       {/* ── Breadcrumb & Top Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 text-slate-500">
           <button
             onClick={() => router.push("/disbursement")}
-            className="hover:text-rose-600 transition-colors"
+            className="hover:text-rose-600 transition-colors font-medium"
           >
             ระบบตั้งเบิกและจ่ายเงิน
           </button>
           <span>&gt;</span>
-          <span className="font-mono font-bold text-slate-900">APR200C</span>
-          <span className="text-slate-800 font-medium">รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-slate-100">APR200C</span>
+          <span className="text-slate-800 dark:text-slate-200 font-medium">รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน</span>
           <Badge variant="outline" className="text-[10px] font-mono border-rose-200 text-rose-700 bg-rose-50/50">
             PRTF
           </Badge>
@@ -214,7 +214,8 @@ export default function APR200CPage() {
                 setSearchQuery(e.target.value)
                 setPage(1)
               }}
-              className="pl-8 h-8 text-xs bg-white"
+              placeholder="ค้นหาเลขที่, เอกสารอ้างอิง, เจ้าหนี้..."
+              className="pl-8 h-8 text-xs bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700"
               maxLength={50}
             />
           </div>
@@ -231,13 +232,13 @@ export default function APR200CPage() {
       </div>
 
       {/* ── Subtitle Stats Row ── */}
-      <div className="flex items-center justify-between text-xs border-b border-slate-200 pb-2">
-        <div className="text-slate-600">
-          จำนวนเอกสารอ้างอิง: <span className="font-bold text-slate-900 font-mono">{filteredItems.length.toLocaleString()}</span> รายการ
+      <div className="flex items-center justify-between text-xs px-2 shrink-0">
+        <div className="text-slate-600 dark:text-slate-400">
+          จำนวนเอกสารอ้างอิง: <span className="font-bold text-slate-900 dark:text-slate-100 font-mono">{filteredItems.length.toLocaleString()}</span> รายการ
         </div>
-        <div className="text-slate-600">
+        <div className="text-slate-600 dark:text-slate-400">
           ยอดเงินรวมทั้งสิ้น:{" "}
-          <span className="font-bold font-mono text-rose-600 text-sm">
+          <span className="font-bold font-mono text-rose-600 dark:text-rose-400 text-sm">
             {formatCurrency(summary.total_gross)}
           </span>{" "}
           บาท
@@ -245,8 +246,8 @@ export default function APR200CPage() {
       </div>
 
       {/* ── Conditions Filter Bar ── */}
-      <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-xs">
-        <div className="flex items-center gap-1.5 font-bold text-rose-700">
+      <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm text-xs shrink-0">
+        <div className="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-400">
           <Filter className="h-3.5 w-3.5" />
           <span>เงื่อนไข:</span>
         </div>
@@ -276,7 +277,7 @@ export default function APR200CPage() {
           <select
             value={branchCode}
             onChange={(e) => setBranchCode(e.target.value)}
-            className="h-7 px-2 text-xs rounded border border-slate-200 bg-white"
+            className="h-7 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200"
           >
             <option value="00">00 (สำนักงานใหญ่)</option>
             <option value="01">01 (สาขา 1)</option>
@@ -296,11 +297,11 @@ export default function APR200CPage() {
         </div>
       </div>
 
-      {/* ── Report Data Table ── */}
-      <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden" ref={printRef}>
-        <div className="overflow-x-auto">
+      {/* ── Report Data Table (Rule 12: Viewport Bounded & Inner Scroll) ── */}
+      <div className="flex-1 min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col overflow-hidden" ref={printRef}>
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table>
-            <TableHeader className="bg-slate-100/90 border-b border-slate-200">
+            <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shadow-sm">
               <TableRow className="hover:bg-transparent text-[11px]">
                 <TableHead className="w-24 text-slate-700 font-semibold">เลขที่ใบอนุมัติ</TableHead>
                 <TableHead className="w-24 text-center text-slate-700 font-semibold">วันที่อนุมัติ</TableHead>
@@ -385,74 +386,75 @@ export default function APR200CPage() {
           </Table>
         </div>
 
-        {/* ── Pagination Indicator ── */}
-        <div className="flex items-center justify-between px-4 py-2 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
+        {/* ── Pagination Indicator (shrink-0) ── */}
+        <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 shrink-0">
           <div>
             แสดง {paginatedItems.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} -{" "}
             {Math.min(page * PAGE_SIZE, filteredItems.length)} จาก {filteredItems.length} รายการ
           </div>
           <div className="flex items-center gap-1">
-            <button
+            <Button
+              size="sm"
+              variant="outline"
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="h-6 w-6 p-0"
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
             <span className="font-mono text-xs px-2">
               {page} / {totalPages}
             </span>
-            <button
+            <Button
+              size="sm"
+              variant="outline"
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="h-6 w-6 p-0"
             >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* ── Bottom Action Toolbar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      {/* ── Bottom Action Toolbar (shrink-0) ── */}
+      <div className="bg-slate-800 dark:bg-slate-950 text-slate-200 px-4 py-2 rounded-lg flex items-center justify-between text-xs shrink-0 shadow-md">
         <div className="flex items-center gap-2">
           <Button
             size="sm"
             onClick={() => window.print()}
-            className="text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
+            className="h-7 text-xs gap-1.5 bg-slate-700 hover:bg-slate-600 text-white"
           >
             <Printer className="h-3.5 w-3.5" />
-            พิมพ์ / บันทึก PDF (F1)
+            <span>พิมพ์ / PDF (F1)</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
-            className="text-xs gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+            className="h-7 text-xs gap-1.5 border-emerald-500 text-emerald-300 hover:bg-emerald-950 bg-slate-900"
           >
             <Download className="h-3.5 w-3.5" />
-            ส่งออก Excel (.csv)
+            <span>ส่งออก Excel (.csv)</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={fetchReport}
-            className="text-xs gap-1.5"
+            className="h-7 text-xs gap-1.5 bg-slate-900 border-slate-700 text-slate-300 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            รีเฟรช (F5)
+            <span>รีเฟรช (F5)</span>
           </Button>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
+        <button
           onClick={() => router.push("/disbursement")}
-          className="text-xs gap-1.5 text-slate-600 hover:text-slate-900"
+          className="flex items-center gap-1 text-red-400 hover:text-red-300 font-bold transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          ออก (F3)
-        </Button>
+          <span>ออก (F3)</span>
+        </button>
       </div>
     </div>
   )

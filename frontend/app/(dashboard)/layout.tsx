@@ -94,7 +94,7 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-3 sm:p-4 bg-slate-50 dark:bg-slate-950 flex flex-col">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 bg-slate-50 dark:bg-slate-950 flex flex-col min-h-0">
           {children}
         </main>
       </div>

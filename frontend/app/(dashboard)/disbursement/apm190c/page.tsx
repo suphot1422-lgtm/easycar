@@ -125,80 +125,79 @@ export default function APM190CPage() {
   }, [filteredVouchers, page])
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-      <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full pb-16">
+    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0">
 
-        {/* Section 1: Title Header Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/disbursement")}
-              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>กลับเมนูหลัก</span>
-            </Button>
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-rose-600" />
-              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                จัดทำเอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว
-              </h1>
-              <span className="text-xs text-slate-500 font-mono">[APM190C]</span>
-              <span className="text-xs text-slate-400 font-normal ml-2">
-                (ดับเบิลคลิกที่แถวเพื่อดูตัวอย่าง/พิมพ์)
-              </span>
-            </div>
-          </div>
-
+      {/* Section 1: Title Header Bar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>กลับเมนูหลัก</span>
+          </Button>
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              type="button"
-              onClick={fetchDocuments}
-              variant="outline"
-              disabled={loading}
-              className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
-            </Button>
+            <FileText className="w-5 h-5 text-rose-600" />
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              จัดทำเอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว
+            </h1>
+            <span className="text-xs text-slate-500 font-mono">[APM190C]</span>
+            <span className="text-xs text-slate-400 font-normal ml-2">
+              (ดับเบิลคลิกที่แถวเพื่อดูตัวอย่าง/พิมพ์)
+            </span>
           </div>
         </div>
 
-        {/* Section 2: Compact Filter Bar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
-                  className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
-                  maxLength={50}
-                />
-              </div>
-            </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            type="button"
+            onClick={fetchDocuments}
+            variant="outline"
+            disabled={loading}
+            className="text-xs h-8 px-3 flex items-center gap-1.5 border-slate-300"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+            <span>รีเฟรช (F12)</span>
+          </Button>
+        </div>
+      </div>
 
-            <div className="text-xs text-slate-500 font-medium">
-              เอกสารพร้อมพิมพ์: <span className="font-bold text-rose-700 dark:text-rose-400 font-mono">{filteredVouchers.length}</span> ฉบับ
+      {/* Section 2: Compact Filter Bar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 flex-1 min-w-[280px] max-w-md">
+            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">ค้นหา:</span>
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="ค้นหาเลขที่ / ชื่อผู้รับเงิน / รหัส / ธนาคาร..."
+                className="h-8 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300"
+                maxLength={50}
+              />
             </div>
           </div>
-        </div>
 
-      {/* ── Table ── */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
-        <div className="overflow-x-auto">
+          <div className="text-xs text-slate-500 font-medium">
+            เอกสารพร้อมพิมพ์: <span className="font-bold text-rose-700 dark:text-rose-400 font-mono">{filteredVouchers.length}</span> ฉบับ
+          </div>
+        </div>
+      </div>
+
+      {/* ── Table Card (Rule 12: Viewport Bounded & Inner Scroll) ── */}
+      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <div className="flex-1 min-h-0 overflow-auto">
           <Table>
-            <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 divide-x divide-slate-200">
+            <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10 shadow-sm divide-x divide-slate-200">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-14 text-center text-xs font-semibold text-slate-700 dark:text-slate-300">ลำดับ</TableHead>
                 <TableHead className="w-28 text-xs font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบอนุมัติ</TableHead>
@@ -284,7 +283,7 @@ export default function APM190CPage() {
         </div>
 
         {/* ── Pagination ── */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500">
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-xs text-slate-500 shrink-0">
           <div>
             แสดง {paginatedVouchers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
             {Math.min(page * PAGE_SIZE, filteredVouchers.length)} จากทั้งหมด{" "}
@@ -301,7 +300,7 @@ export default function APM190CPage() {
               <ChevronLeft className="h-3.5 w-3.5" />
               ก่อนหน้า
             </Button>
-            <span className="font-mono text-xs px-2 text-slate-700">
+            <span className="font-mono text-xs px-2 text-slate-700 dark:text-slate-300">
               หน้า {page} / {totalPages}
             </span>
             <Button
@@ -318,8 +317,8 @@ export default function APM190CPage() {
         </div>
       </div>
 
-      {/* Section 4: Sticky Locked Footer Bar */}
-      <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex items-center justify-between gap-3 text-xs">
+      {/* Section 4: Locked Pinned Footer Bar (ตามกฎ AGENTS.md Rule 10 & Rule 12) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
         <div className="flex items-center gap-4">
           <span className="text-slate-600 dark:text-slate-400">
             เอกสารพร้อมพิมพ์:{" "}
@@ -357,8 +356,6 @@ export default function APM190CPage() {
           </Button>
         </div>
       </div>
-
-    </div>
 
       {/* ── Print Preview Modal ── */}
       <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
