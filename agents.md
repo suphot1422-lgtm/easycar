@@ -306,6 +306,33 @@
   - กล่องข้อความสรุปยอดเงินและคำอธิบายคีย์ลัดฝั่งซ้าย ต้องใส่ระยะห่าง `mr-4 min-w-0`
   - ส่วนชุดปุ่มคำสั่งฝั่งขวา ต้องใส่คลาส `shrink-0` เสมอ เพื่อป้องกันไม่ให้ข้อความสรุปยอดเงินเบียดทับหรือดันปุ่มคำสั่งหลุดจอเมื่อเปิดบนหน้าจอขนาดกะทัดรัด (เช่น แล็ปท็อป 1366x768)
 
+### 23. มาตรฐานการพิมพ์เอกสารแบบแยกส่วนอิสระ (Direct Print Isolation Standard)
+- 🖨️ **แก้ปัญหาพิมพ์เอกสารจาก Modal แล้วได้หน้ากระดาษว่างเปล่า (Blank Page Elimination):**
+  - ในเว็บแอปพลิเคชัน Single Page Application (Next.js / Radix UI Dialog) การสั่ง `window.print()` จากปุ่มใน Modal โดยตรง มักทำให้ Browser Print Driver ตัดทอน (clip) หรือซ่อน Modal จากหน้าจอ ทำให้หน้าตัวอย่างการพิมพ์ของเบราว์เซอร์กลายเป็นหน้ากระดาษขาวล้วนไม่มีข้อมูลใดๆ
+  - **แนวทางแก้ไขและมาตรฐานบังคับใช้:**
+    1. **กำหนด `id="printable-area"` ให้กับเอกสารแผ่นกระดาษ:** ตัวกล่องเอกสาร A4 ต้องมี `id="printable-area"` เสมอ เพื่อให้ CSS `@media print` รับรู้และไม่ถูกซ่อนด้วย selector ป้องกันของระบบ
+    2. **ใช้เทคนิค Isolated Hidden Iframe Printing เป็นมาตรฐานหลัก:**
+       - เมื่อผู้ใช้กดปุ่ม "พิมพ์เอกสาร" ฟังก์ชัน `handlePrint` จะสร้าง hidden `iframe` ชั่วคราว และดึงเฉพาะ HTML ภายในกระดาษเอกสารพร้อมสไตล์ชีตที่จำเป็นเขียนลงใน iframe
+       - กำหนด `@page { size: A4 portrait; margin: 8mm 10mm; }` และบังคับเปิดการพิมพ์พื้นหลังและเส้นตารางด้วย `* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`
+       - สั่ง `iframe.contentWindow.print()` แล้วเคลียร์ iframe ทิ้งอัตโนมัติ
+       - **ผลลัพธ์:** ได้เอกสาร A4 ที่คมชัด 100% ตรงตามต้นแบบ AS/400 ไม่ติดหัว Navbar, Sidebar, กรอบ Modal หรือ Backdrop และไม่มีปัญหาหน้าขาวเปล่าเด็ดขาด
+
+### 24. มาตรฐาน Dropdown Fallback & การจับคู่ข้อมูลเอกสารแบบสมมาตร (Symmetrical Data Mapping & Safe Lookups)
+- 🛡️ **การป้องกัน Dropdown แสดงเป็นช่องว่างเปล่า (Safe Lookup Property Resolution):**
+  - ห้ามผูก property ใน `<option>` ด้วยชื่อเดียวโดดๆ เช่น `{b.full_label}` หรือ `{pt.name}` เพราะโครงสร้างข้อมูลจาก API หรือตารางรหัส AS/400 มีความหลากหลาย (บาง API ส่ง `name`, บาง API ส่ง `label`, บางตารางมีเฉพาะ `code`) หากไม่ตรงกันจะทำให้ตัวเลือกใน Dropdown กลายเป็นช่องว่างเปล่า
+  - **รูปแบบที่ถูกต้อง:** ต้องใส่ Fallback ครอบคลุมเสมอ เช่น:
+    - ช่องธนาคาร: `<option key={b.code} value={b.code}>{b.code} - {(b as any).name || (b as any).full_label || b.code}</option>`
+    - ช่องประเภทการจ่าย: `<option key={pt.code} value={pt.code}>{pt.code} - {(pt as any).name || (pt as any).label || pt.code}</option>`
+- 📅 **การรักษาค่าจริงในโหมดแก้ไข ห้ามแทนที่ด้วยวันปัจจุบัน (Edit Mode Date Integrity):**
+  - เมื่อเปิดฟอร์มแก้ไขข้อมูลเดิม (Edit Mode) วันที่เอกสารและวันที่ครบกำหนดต้องโหลดมาจากข้อมูลจริงในฐานข้อมูลเสมอ เช่น:
+    `voucher_date_formatted: h.voucher_date_formatted || h.approval_date || ""`
+  - **ห้าม fallback เป็นวันที่ปัจจุบัน (เช่น `"29/09/26"`) ในโหมดแก้ไขเด็ดขาด** เพราะจะทำให้วันที่แท้จริงของเอกสารถูกเขียนทับโดยไม่ตั้งใจเมื่อผู้ใช้กดบันทึก
+- 🔄 **การจับคู่ข้อมูลส่งบันทึกแบบสมมาตร (Symmetrical Save Payload):**
+  - ในฟอร์มที่มีรายการย่อย (Invoices, GL Lines) ในฝั่ง Frontend ต้องส่งฟิลด์คู่ขนานทั้งแบบ Web และ AS/400 เช่น:
+    - รายการใบแจ้งหนี้: ส่งทั้ง `invoice_amount` และ `gross_amount`, ทั้ง `wht_amount` และ `tax_amount`, ทั้ง `vat_rate` และ `tax_rate`
+    - รายการบัญชี GL: ส่งทั้ง `line_no` และ `seq_no`, ทั้ง `debit`/`credit` และ `amount`/`debit_credit`
+  - ในฝั่ง Backend (FastAPI Pydantic & SQLAlchemy): ตัวรับคำขอ `APM260InvoiceLine` และ `APM260GLEntry` ต้องเปิดรับฟิลด์สำรอง (Optional Fallbacks) และมีตรรกะ fallback เช่น `inv_amt = inv.gross_amount if inv.gross_amount is not None else inv.invoice_amount` เพื่อรับประกันว่าข้อมูลถูกจัดเก็บลง PostgreSQL ครบถ้วน 100% ไม่สูญหายและไม่เกิดข้อผิดพลาด 422 Unprocessable Entity
+
 ---
 
 

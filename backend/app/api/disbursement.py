@@ -89,23 +89,35 @@ class APM260InvoiceLine(BaseModel):
     seq_no: int = 1
     invoice_no: str
     invoice_date: Optional[str] = None
-    department: str = "00"
-    invoice_amount: float = 0.0
-    wht_amount: float = 0.0
-    vat_rate: float = 7.0
-    vat_flag: str = "Y"
+    department: Optional[str] = "00"
+    invoice_amount: Optional[float] = 0.0
+    gross_amount: Optional[float] = None
+    wht_amount: Optional[float] = 0.0
+    tax_amount: Optional[float] = None
+    net_amount: Optional[float] = None
+    vat_rate: Optional[float] = 7.0
+    tax_rate: Optional[float] = None
+    vat_flag: Optional[str] = "Y"
     narrative: Optional[str] = ""
+    remark: Optional[str] = None
+    bill_no: Optional[str] = None
+    discount: Optional[float] = 0.0
 
 
 class APM260GLEntry(BaseModel):
-    seq_no: int = 1
-    prefix_code: str = "0000"
+    seq_no: Optional[int] = 1
+    line_no: Optional[int] = None
+    prefix_code: Optional[str] = "0000"
     account_code: str
     account_name: Optional[str] = ""
+    dept_code: Optional[str] = "00"
     cheque_no: Optional[str] = ""
-    debit_credit: str = "D"  # 'D' or 'C'
-    amount: float = 0.0
+    debit_credit: Optional[str] = "D"  # 'D' or 'C'
+    amount: Optional[float] = 0.0
+    debit: Optional[float] = 0.0
+    credit: Optional[float] = 0.0
     narrative: Optional[str] = ""
+    description: Optional[str] = None
 
 
 class APM260VoucherSaveRequest(BaseModel):
@@ -224,7 +236,7 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
         WHERE "CIDCDE" = 'BK' AND COALESCE("STSCDE", 'A') = 'A'
         ORDER BY "CNOCDE" ASC
     """)
-    banks = [{"code": r.code, "name": r.name} for r in db.execute(banks_sql)]
+    banks = [{"code": r.code, "name": r.name, "full_label": f"{r.code} - {r.name}"} for r in db.execute(banks_sql)]
 
     vendors_sql = text("""
         SELECT TRIM("VNOVM1") AS code, TRIM("TNMVM1") AS name, 
@@ -245,8 +257,8 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
     ]
 
     payin_types = [
-        {"code": "L", "label": "โอนในเขต (Local)"},
-        {"code": "U", "label": "โอนข้ามเขต (Upcountry)"}
+        {"code": "L", "name": "โอนในเขต (Local)", "label": "โอนในเขต (Local)"},
+        {"code": "U", "name": "โอนข้ามเขต (Upcountry)", "label": "โอนข้ามเขต (Upcountry)"}
     ]
 
     tax_models = [
@@ -540,7 +552,9 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
         "voucher_no": int(h["voucher_no"]),
         "seq_no": int(h["seq_no"]),
         "approval_date": _format_as400_dmy(h["approval_date_num"]),
+        "voucher_date_formatted": _format_as400_dmy(h["approval_date_num"]),
         "due_date": _format_as400_dmy(h["due_date_num"]),
+        "due_date_formatted": _format_as400_dmy(h["due_date_num"]),
         "vendor_code": h["vendor_code"] or "",
         "vendor_name": h["vendor_name"] or "",
         "payee_name": h["payee_name"] or h["vendor_name"] or "",
@@ -551,13 +565,18 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
         "bank_code": h["bank_code"] or "",
         "bank_name": h["bank_name"] or h["bank_code"] or "",
         "cheque_no": h["cheque_no"] or "",
+        "cheque_date_formatted": _format_as400_dmy(h["approval_date_num"]),
         "approved_amount": float(h["approved_amount"]),
+        "total_amount": float(h["approved_amount"]),
         "wht_amount": float(h["wht_amount"]),
+        "total_tax": float(h["wht_amount"]),
         "net_amount": float(h["net_amount"]),
         "vat_flag": h["vat_flag"] or "Y",
         "wht_type": h["wht_type"] or "",
+        "tax_model": h["wht_type"] or "B",
         "transfer_status": h["transfer_status"] or "N",
         "narrative": h["narrative"] or "",
+        "remark": h["narrative"] or "",
     }
 
     inv_sql = text("""
@@ -585,11 +604,16 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
             "invoice_date": _format_as400_dmy(r["invoice_date_num"]),
             "department": r["department"] or "00",
             "invoice_amount": float(r["invoice_amount"]),
+            "gross_amount": float(r["invoice_amount"]),
             "wht_amount": float(r["wht_amount"]),
+            "tax_amount": float(r["wht_amount"]),
             "net_amount": float(r["net_amount"]),
             "vat_flag": r["vat_flag"] or "Y",
             "vat_rate": float(r["vat_rate"]),
+            "tax_rate": float(r["vat_rate"]),
             "narrative": r["narrative"] or "",
+            "remark": r["narrative"] or "",
+            "bill_no": "",
         })
 
     gl_sql = text("""
@@ -614,14 +638,21 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
     gl_rows = db.execute(gl_sql, {"v_no": voucher_no}).mappings().fetchall()
     gl_entries = []
     for r in gl_rows:
+        dcr = (r["debit_credit"] or "D").upper()
+        amt = float(r["amount"])
         gl_entries.append({
             "seq_no": int(r["seq_no"]),
+            "line_no": int(r["seq_no"]),
             "prefix_code": r["prefix_code"] or "0000",
             "account_code": r["account_code"] or "",
             "account_name": r["account_name"] or "",
-            "debit_credit": r["debit_credit"] or "D",
-            "amount": float(r["amount"]),
+            "debit_credit": dcr,
+            "amount": amt,
+            "debit": amt if dcr == "D" else 0.0,
+            "credit": amt if dcr == "C" else 0.0,
+            "dept_code": "00",
             "narrative": r["narrative"] or "",
+            "description": r["narrative"] or "",
         })
 
     if not gl_entries:
@@ -763,6 +794,10 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
     if req.invoices:
         for idx, inv in enumerate(req.invoices, 1):
             inv_dt_num = _parse_dmy_to_yymmdd(inv.invoice_date) or app_dt_num
+            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.invoice_amount or 0.0)
+            inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
+            inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
+            inv_narr = inv.remark or inv.narrative or narr
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
@@ -785,11 +820,55 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 "inv_dt": inv_dt_num,
                 "dep": inv.department or "00",
                 "vno": v_code,
-                "amt": inv.invoice_amount,
-                "wht": inv.wht_amount,
+                "amt": inv_amt,
+                "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
-                "vat_rate": inv.vat_rate,
-                "narrative": inv.narrative or narr,
+                "vat_rate": inv_vrate,
+                "narrative": inv_narr,
+            })
+
+    if req.gl_entries:
+        for idx, gl in enumerate(req.gl_entries, 1):
+            parts = (gl.account_code or "0-0-00-00").split("-")
+            agp = parts[0] if len(parts) > 0 else "0"
+            asg = parts[1] if len(parts) > 1 else "0"
+            atp = parts[2] if len(parts) > 2 else "00"
+            arn = parts[3] if len(parts) > 3 else "00"
+            dcr = "D"
+            if gl.debit_credit:
+                dcr = gl.debit_credit.upper()
+            elif (gl.credit or 0) > 0:
+                dcr = "C"
+            amt = gl.amount or (gl.debit if dcr == "D" else gl.credit) or 0.0
+
+            ins_gt2 = text("""
+                INSERT INTO iszdta."GSKGT2" (
+                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
+                ) VALUES (
+                    'A', :year, :cmp, :brn, 1, '400', :v_no,
+                    :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                    :agp, :asg, :atp, :arn, :dcr, :amt
+                )
+            """)
+            db.execute(ins_gt2, {
+                "year": req.fiscal_year,
+                "cmp": cmp_code,
+                "brn": brn_code,
+                "v_no": v_no,
+                "seq": idx,
+                "dt": app_dt_num or 260101,
+                "nar": gl.narrative or gl.description or narr,
+                "vno": v_code,
+                "ref_vno": str(v_no),
+                "pfx": gl.prefix_code or "0000",
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": dcr,
+                "amt": amt,
             })
 
     db.commit()
@@ -810,6 +889,8 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
     addr1 = p.get("address1") or h.get("payee_address1") or req.payee_address1 or ""
     addr2 = p.get("address2") or h.get("payee_address2") or req.payee_address2 or ""
     b_code = h.get("bank_code") or req.bank_code or ""
+    chq_no_str = str(h.get("cheque_no") or req.cheque_no or "")
+    chq_num = int(chq_no_str) if chq_no_str.isdigit() else None
     p_type = h.get("payin_type") or req.payin_type or "L"
     wht_flag = h.get("withholding_tax_flag") or req.withholding_tax_flag or "Y"
     t_model = h.get("tax_model") or req.tax_model or "B"
@@ -836,6 +917,8 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
             "VAMRT3" = :wht,
             "VATRT3" = :vat,
             "VTPRT3" = :wht_type,
+            "RRCRT3" = :cheque_no,
+            "RGDRT3" = COALESCE(:cheque_num, "RGDRT3"),
             "NARRT3" = :narrative
         WHERE "DNORT3" = :v_no AND "DCDRT3" IN ('176', '177')
     """)
@@ -850,6 +933,8 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
         "wht": tot_wht,
         "vat": wht_flag,
         "wht_type": t_model,
+        "cheque_no": chq_no_str,
+        "cheque_num": chq_num,
         "narrative": narr,
         "v_no": voucher_no,
     })
@@ -900,6 +985,10 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
 
         for idx, inv in enumerate(req.invoices, 1):
             inv_dt_num = _parse_dmy_to_yymmdd(inv.invoice_date) or app_dt_num
+            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.invoice_amount or 0.0)
+            inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
+            inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
+            inv_narr = inv.remark or inv.narrative or narr
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
@@ -912,21 +1001,71 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
                 )
             """)
             db.execute(insert_line_sql, {
-                "status": req.status or "A",
+                "status": sts,
                 "year": req.fiscal_year,
-                "cmp": req.company_code,
-                "brn": req.branch_code,
+                "cmp": cmp_code,
+                "brn": brn_code,
                 "v_no": voucher_no,
                 "seq": idx,
                 "inv_no": inv.invoice_no,
                 "inv_dt": inv_dt_num,
                 "dep": inv.department or "00",
-                "vno": req.vendor_code,
-                "amt": inv.invoice_amount,
-                "wht": inv.wht_amount,
+                "vno": v_code,
+                "amt": inv_amt,
+                "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
-                "vat_rate": inv.vat_rate,
-                "narrative": inv.narrative or req.narrative or "",
+                "vat_rate": inv_vrate,
+                "narrative": inv_narr,
+            })
+
+    if req.gl_entries is not None and len(req.gl_entries) > 0:
+        del_gl_sql = text("""
+            DELETE FROM iszdta."GSKGT2"
+            WHERE "DNOGT2" = :v_no
+        """)
+        db.execute(del_gl_sql, {"v_no": voucher_no})
+
+        for idx, gl in enumerate(req.gl_entries, 1):
+            parts = (gl.account_code or "0-0-00-00").split("-")
+            agp = parts[0] if len(parts) > 0 else "0"
+            asg = parts[1] if len(parts) > 1 else "0"
+            atp = parts[2] if len(parts) > 2 else "00"
+            arn = parts[3] if len(parts) > 3 else "00"
+            dcr = "D"
+            if gl.debit_credit:
+                dcr = gl.debit_credit.upper()
+            elif (gl.credit or 0) > 0:
+                dcr = "C"
+            amt = gl.amount or (gl.debit if dcr == "D" else gl.credit) or 0.0
+
+            ins_gt2 = text("""
+                INSERT INTO iszdta."GSKGT2" (
+                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
+                ) VALUES (
+                    'A', :year, :cmp, :brn, 1, '400', :v_no,
+                    :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                    :agp, :asg, :atp, :arn, :dcr, :amt
+                )
+            """)
+            db.execute(ins_gt2, {
+                "year": req.fiscal_year,
+                "cmp": cmp_code,
+                "brn": brn_code,
+                "v_no": voucher_no,
+                "seq": idx,
+                "dt": app_dt_num or 260101,
+                "nar": gl.narrative or gl.description or narr,
+                "vno": v_code,
+                "ref_vno": str(voucher_no),
+                "pfx": gl.prefix_code or "0000",
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": dcr,
+                "amt": amt,
             })
 
     db.commit()

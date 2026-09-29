@@ -523,31 +523,54 @@ export default function APM260CPage() {
         branch_code: h.branch_code || "00",
         doc_code: h.doc_code || "176",
         voucher_no: h.voucher_no,
-        voucher_date_formatted: h.voucher_date_formatted || "29/09/26",
-        due_date_formatted: h.due_date || h.voucher_date_formatted || "29/09/26",
+        voucher_date_formatted: h.voucher_date_formatted || h.approval_date || "",
+        due_date_formatted: h.due_date_formatted || h.due_date || h.voucher_date_formatted || h.approval_date || "",
         transfer_flag: h.transfer_flag || "N",
         status: h.status || "O",
         payin_type: h.payin_type || "01",
         dept_code: h.dept_code || "10",
         withholding_tax_flag: h.vat_flag || "Y",
-        tax_model: h.wht_type || "B",
+        tax_model: h.tax_model || h.wht_type || "B",
         payee_code: h.vendor_code || h.payee_code || "",
         payee_name: p.payee_name || h.payee_name || "",
         tax_id: p.tax_id || h.tax_id || "",
-        payee_address1: p.address1 || "",
-        payee_address2: p.address2 || "",
+        payee_address1: p.address1 || p.payee_address1 || "",
+        payee_address2: p.address2 || p.payee_address2 || "",
         payee_bank_acc: p.bank_acc_no || "",
         bank_code: h.bank_code || "",
         cheque_no: h.cheque_no || "",
-        cheque_date_formatted: h.cheque_date_formatted || "29/09/26",
-        total_amount: h.total_amount || 0,
-        total_tax: h.total_tax || 0,
-        net_amount: h.net_amount || 0,
-        remark: h.remark || "",
+        cheque_date_formatted: h.cheque_date_formatted || h.voucher_date_formatted || h.approval_date || "",
+        total_amount: h.total_amount ?? h.approved_amount ?? 0,
+        total_tax: h.total_tax ?? h.wht_amount ?? 0,
+        net_amount: h.net_amount ?? 0,
+        remark: h.remark || h.narrative || "",
       })
 
-      setInvoiceLines(detail.invoices || [])
-      setGlLines(detail.gl_entries || [])
+      const mappedInvoices: InvoiceLine[] = (detail.invoices || []).map((inv: any, idx: number) => ({
+        seq_no: inv.seq_no || idx + 1,
+        invoice_no: inv.invoice_no || "",
+        invoice_date: inv.invoice_date || "",
+        bill_no: inv.bill_no || "",
+        gross_amount: inv.gross_amount ?? inv.invoice_amount ?? 0,
+        discount: inv.discount || 0,
+        tax_rate: inv.tax_rate ?? inv.vat_rate ?? 7,
+        tax_amount: inv.tax_amount ?? inv.wht_amount ?? 0,
+        net_amount: inv.net_amount ?? ((inv.gross_amount || inv.invoice_amount || 0) - (inv.tax_amount || inv.wht_amount || 0)),
+        remark: inv.remark || inv.narrative || "",
+      }))
+      setInvoiceLines(mappedInvoices)
+
+      const mappedGl: GLLine[] = (detail.gl_entries || []).map((g: any, idx: number) => ({
+        line_no: g.line_no || g.seq_no || idx + 1,
+        account_code: g.account_code || "",
+        account_name: g.account_name || "",
+        dept_code: g.dept_code || "00",
+        debit: g.debit ?? ((g.debit_credit || "D").toUpperCase() === "D" ? (g.amount || 0) : 0),
+        credit: g.credit ?? ((g.debit_credit || "").toUpperCase() === "C" ? (g.amount || 0) : 0),
+        description: g.description || g.narrative || "",
+      }))
+      setGlLines(mappedGl)
+
       setModalMode(mode)
       setActiveTab("header")
       setModalOpen(true)
@@ -682,8 +705,35 @@ export default function APM260CPage() {
           address2: formData.payee_address2,
           bank_acc_no: formData.payee_bank_acc,
         },
-        invoices: invoiceLines,
-        gl_entries: glLines
+        invoices: invoiceLines.map((inv, idx) => ({
+          seq_no: inv.seq_no || idx + 1,
+          invoice_no: inv.invoice_no,
+          invoice_date: inv.invoice_date,
+          department: formData.dept_code || "00",
+          invoice_amount: inv.gross_amount || 0,
+          gross_amount: inv.gross_amount || 0,
+          wht_amount: inv.tax_amount || 0,
+          tax_amount: inv.tax_amount || 0,
+          vat_rate: inv.tax_rate || 7,
+          tax_rate: inv.tax_rate || 7,
+          vat_flag: formData.withholding_tax_flag || "Y",
+          narrative: inv.remark || formData.remark || "",
+          remark: inv.remark || formData.remark || "",
+        })),
+        gl_entries: glLines.map((g, idx) => ({
+          seq_no: g.line_no || idx + 1,
+          line_no: g.line_no || idx + 1,
+          prefix_code: "0000",
+          account_code: g.account_code,
+          account_name: g.account_name,
+          dept_code: g.dept_code || "00",
+          debit_credit: (g.credit || 0) > 0 ? "C" : "D",
+          amount: (g.debit || 0) > 0 ? g.debit : ((g.credit || 0) > 0 ? g.credit : 0),
+          debit: g.debit || 0,
+          credit: g.credit || 0,
+          narrative: g.description || formData.remark || "",
+          description: g.description || formData.remark || "",
+        }))
       }
 
       const method = modalMode === "add" ? "POST" : "PUT"
@@ -993,7 +1043,7 @@ export default function APM260CPage() {
                         })()}
                       </TableCell>
                       <TableCell className="text-xs text-slate-600">
-                        <div className="truncate max-w-[140px]">{v.bank_name || v.bank_code || "-"}</div>
+                        <div className="truncate max-w-[140px]" title={v.bank_name || v.bank_code || ""}>{v.bank_name || v.bank_code || "-"}</div>
                         {v.cheque_no && (
                           <div className="text-[10px] font-mono text-slate-500">
                             เช็ค: {v.cheque_no}
@@ -1309,7 +1359,7 @@ export default function APM260CPage() {
                         className="w-full h-8 px-2 text-xs rounded-md border border-slate-200 bg-white"
                       >
                         {lookups.payin_types.map(pt => (
-                          <option key={pt.code} value={pt.code}>{pt.code} - {pt.name}</option>
+                          <option key={pt.code} value={pt.code}>{pt.code} - {(pt as any).name || (pt as any).label || pt.code}</option>
                         ))}
                       </select>
                     </div>
@@ -1384,7 +1434,7 @@ export default function APM260CPage() {
                       >
                         <option value="">-- ไม่ระบุธนาคาร --</option>
                         {lookups.banks.map(b => (
-                          <option key={b.code} value={b.code}>{b.full_label}</option>
+                          <option key={b.code} value={b.code}>{b.code} - {(b as any).name || (b as any).full_label || b.code}</option>
                         ))}
                       </select>
                     </div>

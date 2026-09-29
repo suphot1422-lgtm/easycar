@@ -65,7 +65,93 @@ export function VoucherPrintDialog({
   if (!data) return null
 
   const handlePrint = () => {
-    window.print()
+    const content = printRef.current
+    if (!content) {
+      window.print()
+      return
+    }
+
+    try {
+      // Create hidden iframe for pure, isolated print output (prevents Radix UI modal clipping & blank pages)
+      const iframe = document.createElement("iframe")
+      iframe.style.position = "fixed"
+      iframe.style.right = "0"
+      iframe.style.bottom = "0"
+      iframe.style.width = "0"
+      iframe.style.height = "0"
+      iframe.style.border = "0"
+      document.body.appendChild(iframe)
+
+      const doc = iframe.contentWindow?.document
+      if (!doc) {
+        window.print()
+        return
+      }
+
+      // Collect all active styles
+      const styles = Array.from(document.querySelectorAll("link[rel='stylesheet'], style"))
+        .map((el) => el.outerHTML)
+        .join("\n")
+
+      doc.open()
+      doc.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta charset="utf-8" />
+            <title>${data.voucher_title} - ${data.doc_no}</title>
+            ${styles}
+            <style>
+              @page {
+                size: A4 portrait;
+                margin: 8mm 10mm;
+              }
+              * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                box-sizing: border-box;
+              }
+              html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                font-family: 'Sarabun', 'Inter', -apple-system, sans-serif !important;
+              }
+              #printable-area {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+              }
+            </style>
+          </head>
+          <body>
+            <div id="printable-area">
+              ${content.innerHTML}
+            </div>
+          </body>
+        </html>
+      `)
+      doc.close()
+
+      setTimeout(() => {
+        iframe.contentWindow?.focus()
+        iframe.contentWindow?.print()
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe)
+          }
+        }, 1500)
+      }, 350)
+    } catch (e) {
+      console.warn("Iframe print fallback to window.print", e)
+      window.print()
+    }
   }
 
   const debitEntries = (data.gl_entries || []).filter(
@@ -91,7 +177,7 @@ export function VoucherPrintDialog({
             <Button
               size="sm"
               onClick={handlePrint}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center gap-1.5 h-8 px-4 shadow"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center gap-1.5 h-8 px-4 shadow cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>พิมพ์เอกสาร</span>
@@ -100,7 +186,7 @@ export function VoucherPrintDialog({
               size="sm"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300"
+              className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300 cursor-pointer"
             >
               <X className="h-4 w-4 mr-1" /> ปิด
             </Button>
@@ -108,8 +194,9 @@ export function VoucherPrintDialog({
         </div>
 
         {/* Printable Voucher Paper */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950 flex justify-center">
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950 flex justify-center print:p-0 print:m-0 print:bg-white print:overflow-visible">
           <div
+            id="printable-area"
             ref={printRef}
             className="w-full max-w-3xl bg-white text-slate-900 p-8 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full"
             style={{ minHeight: "297mm", fontFamily: "'Sarabun', 'Inter', sans-serif" }}
