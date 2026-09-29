@@ -32,12 +32,16 @@ interface PaymentItem {
   company_code: string
   branch_code: string
   doc_code?: string
+  ref_approval_no?: string | number
   ref_voucher_no: string
+  ref_invoice_no?: string
   vendor_code: string
   payee_name: string
   bank_code: string
   bank_name: string
   cheque_no?: string
+  gross_amount?: number
+  wht_amount?: number
   total_amount: number
   total_tax: number
   net_amount: number
@@ -82,7 +86,7 @@ interface ApprovedVoucherOption {
 }
 
 function getPaymentRowKey(p: PaymentItem): string {
-  return `${p.company_code || "99"}-${p.branch_code || "00"}-${p.doc_code || "171"}-${p.payment_no}`
+  return `${p.company_code || "99"}-${p.branch_code || "00"}-${p.payment_no}`
 }
 
 function toDateComparable(dmy: string): number {
@@ -467,7 +471,9 @@ export default function APM270CPage() {
       voucher_title: "ใบสำคัญจ่ายเงิน (Payment Voucher)",
       doc_no: header.payment_no || header.doc_no,
       doc_date: header.payment_date || header.payment_date_formatted || "29/09/26",
-      ref_doc_no: header.ref_voucher_no || header.ref_invoice_no,
+      ref_doc_no: header.ref_approval_no
+        ? `ใบอนุมัติ #${header.ref_approval_no}`
+        : header.ref_voucher_no || header.ref_invoice_no || "-",
       payment_method:
         header.payment_type === "1"
           ? "เงินสด (Cash)"
@@ -497,7 +503,7 @@ export default function APM270CPage() {
         amount: g.amount,
         narrative: g.narrative,
       })),
-      total_gross: header.amount || header.total_amount || net,
+      total_gross: header.gross_amount || header.total_amount || header.amount || net,
       total_wht: header.wht_amount || 0,
       net_amount: net,
       narrative: header.narrative,
@@ -568,11 +574,14 @@ export default function APM270CPage() {
       result = result.filter(
         (p) =>
           p.payment_no.toString().includes(q) ||
+          p.ref_approval_no?.toString().includes(q) ||
           p.ref_voucher_no?.toString().includes(q) ||
+          p.ref_invoice_no?.toLowerCase().includes(q) ||
           p.payee_name?.toLowerCase().includes(q) ||
           p.vendor_code?.toLowerCase().includes(q) ||
           p.cheque_no?.toLowerCase().includes(q) ||
-          p.bank_name?.toLowerCase().includes(q)
+          p.bank_name?.toLowerCase().includes(q) ||
+          p.narrative?.toLowerCase().includes(q)
       )
     }
     if (bankFilter !== "ALL") {
@@ -978,7 +987,7 @@ export default function APM270CPage() {
                       className={cn(
                         "cursor-pointer transition-colors text-xs select-none",
                         isSelected
-                          ? "bg-indigo-50/80 dark:bg-indigo-950/40 border-l-4 border-l-indigo-600 font-medium"
+                          ? "bg-indigo-100/70 dark:bg-indigo-950/60 ring-1 ring-inset ring-indigo-500/30 font-medium"
                           : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                       )}
                     >
@@ -1001,8 +1010,21 @@ export default function APM270CPage() {
                       <TableCell className="text-center text-slate-600 dark:text-slate-300">
                         {p.payment_date || p.payment_date_formatted}
                       </TableCell>
-                      <TableCell className="font-mono text-slate-600">
-                        {p.ref_voucher_no || "-"}
+                      <TableCell className="text-slate-700 dark:text-slate-300">
+                        {p.ref_approval_no ? (
+                          <div>
+                            <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded text-[11px] border border-indigo-200 dark:border-indigo-800">
+                              #{p.ref_approval_no}
+                            </span>
+                            {p.ref_invoice_no && p.ref_invoice_no !== String(p.ref_approval_no) && (
+                              <div className="text-[10px] text-slate-500 truncate max-w-[130px] mt-0.5" title={p.ref_invoice_no}>
+                                {p.ref_invoice_no}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 font-mono text-xs">{p.ref_invoice_no || "-"}</span>
+                        )}
                       </TableCell>
                       <TableCell className="font-mono font-medium text-slate-700 dark:text-slate-300">
                         {p.vendor_code}
@@ -1019,7 +1041,12 @@ export default function APM270CPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                        {formatCurrency(p.net_amount || p.total_amount)}
+                        <div>{formatCurrency(p.net_amount || p.amount || p.total_amount)}</div>
+                        {p.wht_amount && p.wht_amount > 0 ? (
+                          <div className="text-[10px] font-normal text-amber-600 dark:text-amber-400">
+                            (หัก {formatCurrency(p.wht_amount)})
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1">
@@ -1929,7 +1956,16 @@ export default function APM270CPage() {
                   </div>
                   <div>
                     <span className="text-slate-500">อ้างอิงใบขออนุมัติ: </span>
-                    <strong className="font-mono">{paymentDetail.header.ref_voucher_no || "-"}</strong>
+                    <strong className="font-mono text-indigo-700 dark:text-indigo-400">
+                      {paymentDetail.header.ref_approval_no
+                        ? `#${paymentDetail.header.ref_approval_no}`
+                        : (paymentDetail.header.ref_voucher_no || "-")}
+                    </strong>
+                    {paymentDetail.header.ref_invoice_no && paymentDetail.header.ref_invoice_no !== String(paymentDetail.header.ref_approval_no) && (
+                      <span className="text-[11px] text-slate-500 ml-1.5 font-normal">
+                        ({paymentDetail.header.ref_invoice_no})
+                      </span>
+                    )}
                   </div>
                   <div>
                     <span className="text-slate-500">ธนาคาร / เช็ค: </span>
@@ -1944,11 +1980,19 @@ export default function APM270CPage() {
                       <strong className="text-slate-800 dark:text-slate-200">{paymentDetail.header.narrative}</strong>
                     </div>
                   )}
-                  <div className="col-span-2 pt-2 border-t flex justify-between items-center">
-                    <span className="text-slate-500">ยอดเงินสุทธิ: </span>
-                    <strong className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-base">
-                      {formatCurrency(paymentDetail.header.net_amount || paymentDetail.header.amount)} บาท
-                    </strong>
+                  <div className="col-span-2 pt-2 border-t flex flex-wrap justify-between items-center text-xs gap-2">
+                    <div className="flex items-center gap-4 text-slate-600 dark:text-slate-300">
+                      <span>ยอดก่อนภาษี: <strong className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatCurrency(paymentDetail.header.gross_amount || paymentDetail.header.total_amount || paymentDetail.header.amount)}</strong> บาท</span>
+                      {paymentDetail.header.wht_amount && paymentDetail.header.wht_amount > 0 ? (
+                        <span>หัก ณ ที่จ่าย: <strong className="font-mono font-bold text-amber-600 dark:text-amber-400">-{formatCurrency(paymentDetail.header.wht_amount)}</strong> บาท</span>
+                      ) : null}
+                    </div>
+                    <div>
+                      <span className="text-slate-500 mr-1.5">ยอดเงินสุทธิ: </span>
+                      <strong className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-base">
+                        {formatCurrency(paymentDetail.header.net_amount || paymentDetail.header.amount)} บาท
+                      </strong>
+                    </div>
                   </div>
                 </div>
 

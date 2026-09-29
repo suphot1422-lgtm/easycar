@@ -2063,59 +2063,91 @@ def get_apm270c_payments(
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List official payment vouchers from BIKRT1 with full filtering and composite keys"""
+    """List official payment vouchers from BIKRT1 grouped by voucher (DNORT1) with gross, net, wht, and approval ref"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
     if company and company != "ALL":
-        conditions.append("TRIM(r.\"CMPRT1\") = :company")
+        conditions.append("company_code = :company")
         params["company"] = company.strip()
     if branch and branch != "ALL":
-        conditions.append("TRIM(r.\"BRNRT1\") = :branch")
+        conditions.append("branch_code = :branch")
         params["branch"] = branch.strip()
     if bank and bank != "ALL":
-        conditions.append("TRIM(r.\"BAKRT1\") = :bank")
+        conditions.append("bank_code = :bank")
         params["bank"] = bank.strip()
 
     if status == "A":
-        conditions.append("COALESCE(TRIM(r.\"STSRT1\"), 'A') = 'A'")
+        conditions.append("status = 'A'")
     elif status == "I":
-        conditions.append("TRIM(r.\"STSRT1\") = 'I'")
+        conditions.append("status = 'I'")
 
     if date_from:
         d_from_num = _parse_dmy_to_yymmdd(date_from)
         if d_from_num:
-            conditions.append("r.\"IDTRT1\" >= :date_from")
+            conditions.append("payment_date_num >= :date_from")
             params["date_from"] = d_from_num
 
     if date_to:
         d_to_num = _parse_dmy_to_yymmdd(date_to)
         if d_to_num:
-            conditions.append("r.\"IDTRT1\" <= :date_to")
+            conditions.append("payment_date_num <= :date_to")
             params["date_to"] = d_to_num
 
     if search:
         conditions.append("""(
-            CAST(r."DNORT1" AS TEXT) ILIKE :search
-            OR TRIM(r."RDNRT1") ILIKE :search
-            OR TRIM(r."VNORT1") ILIKE :search
-            OR TRIM(v."TNMVM1") ILIKE :search
-            OR TRIM(r."NARRT1") ILIKE :search
-            OR TRIM(bk."TNMCDE") ILIKE :search
+            CAST(payment_no AS TEXT) ILIKE :search
+            OR CAST(ref_approval_no AS TEXT) ILIKE :search
+            OR ref_invoices ILIKE :search
+            OR vendor_code ILIKE :search
+            OR vendor_name ILIKE :search
+            OR narrative ILIKE :search
+            OR bank_name ILIKE :search
+            OR cheque_no ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(conditions)
 
+    # Master voucher CTE aggregating 171 (gross) and 176 (net/cheque)
+    cte_sql = """
+        WITH voucher_summary AS (
+            SELECT 
+                TRIM(r."CMPRT1") AS company_code,
+                TRIM(r."BRNRT1") AS branch_code,
+                r."DNORT1" AS payment_no,
+                MAX(r."IDTRT1") AS payment_date_num,
+                MAX(COALESCE(r."STSRT1", 'A')) AS status,
+                TRIM(r."VNORT1") AS vendor_code,
+                MAX(COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1"))) AS vendor_name,
+                TRIM(r."BAKRT1") AS bank_code,
+                MAX(COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1"))) AS bank_name,
+                MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
+                MAX(r."RSDRT1") AS ref_approval_no,
+                STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoices,
+                MAX(TRIM(r."NARRT1")) AS narrative,
+                MAX(r."PTPRT1") AS payment_type,
+                COALESCE(SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END), 0) AS gross_amount,
+                COALESCE(
+                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") = '176' THEN r."AMTRT1" ELSE 0 END), 0),
+                    SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END),
+                    0
+                ) AS net_amount
+            FROM iszdta."BIKRT1" r
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+            GROUP BY TRIM(r."CMPRT1"), TRIM(r."BRNRT1"), r."DNORT1", TRIM(r."VNORT1"), TRIM(r."BAKRT1")
+        )
+    """
+
     count_sql = text(f"""
+        {cte_sql}
         SELECT 
             COUNT(*) AS total_count,
-            COUNT(CASE WHEN COALESCE(TRIM(r."STSRT1"), 'A') = 'A' THEN 1 END) AS active_count,
-            COUNT(CASE WHEN TRIM(r."STSRT1") = 'I' THEN 1 END) AS cancelled_count,
-            COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
-        FROM iszdta."BIKRT1" r
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+            COUNT(CASE WHEN status = 'A' THEN 1 END) AS active_count,
+            COUNT(CASE WHEN status = 'I' THEN 1 END) AS cancelled_count,
+            COALESCE(SUM(net_amount), 0) AS total_amt
+        FROM voucher_summary
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
@@ -2124,14 +2156,14 @@ def get_apm270c_payments(
     cancelled_count = int(totals["cancelled_count"] if totals else 0)
     total_amt = float(totals["total_amt"] if totals else 0)
 
-    # Distinct banks list for filter
-    bank_sql = text("""
-        SELECT DISTINCT TRIM(r."BAKRT1") AS code, COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT1"), '') AS name, COUNT(*) AS count
-        FROM iszdta."BIKRT1" r
-        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT1")
-        WHERE r."BAKRT1" IS NOT NULL AND TRIM(r."BAKRT1") != ''
-        GROUP BY TRIM(r."BAKRT1"), b."TNMCDE"
-        ORDER BY TRIM(r."BAKRT1") ASC
+    # Distinct banks list for filter from voucher_summary
+    bank_sql = text(f"""
+        {cte_sql}
+        SELECT DISTINCT bank_code AS code, bank_name AS name, COUNT(*) AS count
+        FROM voucher_summary
+        WHERE bank_code IS NOT NULL AND bank_code != ''
+        GROUP BY bank_code, bank_name
+        ORDER BY bank_code ASC
     """)
     bank_rows = db.execute(bank_sql).mappings().fetchall()
     banks = [{"code": br["code"], "name": br["name"], "count": int(br["count"])} for br in bank_rows]
@@ -2141,54 +2173,44 @@ def get_apm270c_payments(
     params["offset"] = offset
 
     data_sql = text(f"""
-        SELECT 
-            COALESCE(r."STSRT1", 'A') AS status,
-            TRIM(r."CMPRT1") AS company_code,
-            TRIM(r."BRNRT1") AS branch_code,
-            COALESCE(TRIM(r."DCDRT1"), '171') AS doc_code,
-            r."DNORT1" AS payment_no,
-            r."IDTRT1" AS payment_date_num,
-            TRIM(r."RDNRT1") AS ref_invoice_no,
-            TRIM(r."VNORT1") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
-            COALESCE(r."AMTRT1", 0) AS amount,
-            TRIM(r."BAKRT1") AS bank_code,
-            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
-            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
-            TRIM(r."NARRT1") AS narrative,
-            r."PTPRT1" AS payment_type
-        FROM iszdta."BIKRT1" r
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        {cte_sql}
+        SELECT *
+        FROM voucher_summary
         WHERE {where_clause}
-        ORDER BY r."DNORT1" DESC NULLS LAST, r."IDTRT1" DESC
+        ORDER BY payment_no DESC NULLS LAST, payment_date_num DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(data_sql, params).mappings().fetchall()
     items = []
     for r in rows:
+        gross = float(r["gross_amount"] or 0)
+        net = float(r["net_amount"] or 0)
+        wht = max(0.0, round(gross - net, 2))
         chq = str(r["cheque_no"] or "").strip()
-        if chq == "0":
-            chq = ""
+        ref_app = str(r["ref_approval_no"] or "").strip()
+        ref_inv = str(r["ref_invoices"] or "").strip()
         items.append({
             "status": r["status"] or "A",
             "company_code": r["company_code"] or "99",
             "branch_code": r["branch_code"] or "00",
-            "doc_code": r["doc_code"] or "171",
-            "payment_no": int(r["payment_no"]) if r["payment_no"] is not None else 0,
+            "doc_code": "171",
+            "payment_no": int(r["payment_no"]),
             "payment_date": _format_as400_dmy(r["payment_date_num"]),
-            "payment_date_num": int(r["payment_date_num"]) if r["payment_date_num"] else 0,
+            "payment_date_num": int(r["payment_date_num"] or 0),
             "payment_date_formatted": _format_as400_dmy(r["payment_date_num"]),
-            "ref_invoice_no": r["ref_invoice_no"] or "",
-            "ref_voucher_no": r["ref_invoice_no"] or "",
+            "ref_approval_no": ref_app,
+            "ref_voucher_no": ref_app or ref_inv,
+            "ref_invoice_no": ref_inv,
             "vendor_code": r["vendor_code"] or "",
             "payee_code": r["vendor_code"] or "",
             "vendor_name": r["vendor_name"] or "",
             "payee_name": r["vendor_name"] or "",
-            "amount": float(r["amount"]),
-            "total_amount": float(r["amount"]),
-            "total_tax": 0.0,
-            "net_amount": float(r["amount"]),
+            "gross_amount": gross,
+            "wht_amount": wht,
+            "net_amount": net,
+            "amount": net,
+            "total_amount": gross or net,
+            "total_tax": wht,
             "bank_code": r["bank_code"] or "",
             "bank_name": r["bank_name"] or "",
             "cheque_no": chq,
@@ -2221,9 +2243,6 @@ def get_apm270c_payment_detail(
     conditions = ["r.\"DNORT1\" = :p_no"]
     params: Dict[str, Any] = {"p_no": payment_no}
 
-    if doc_code and doc_code != "ALL":
-        conditions.append("TRIM(r.\"DCDRT1\") = :doc_code")
-        params["doc_code"] = doc_code.strip()
     if branch_code and branch_code != "ALL":
         conditions.append("TRIM(r.\"BRNRT1\") = :branch_code")
         params["branch_code"] = branch_code.strip()
@@ -2235,31 +2254,41 @@ def get_apm270c_payment_detail(
 
     h_sql = text(f"""
         SELECT 
-            COALESCE(r."STSRT1", 'A') AS status,
+            MAX(COALESCE(r."STSRT1", 'A')) AS status,
             TRIM(r."CMPRT1") AS company_code,
             TRIM(r."BRNRT1") AS branch_code,
-            COALESCE(TRIM(r."DCDRT1"), '171') AS doc_code,
+            '171' AS doc_code,
             r."DNORT1" AS payment_no,
-            r."IDTRT1" AS payment_date_num,
-            TRIM(r."RDNRT1") AS ref_invoice_no,
+            MAX(r."IDTRT1") AS payment_date_num,
+            MAX(r."RSDRT1") AS ref_approval_no,
+            STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoice_no,
             TRIM(r."VNORT1") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1")) AS vendor_name,
-            COALESCE(r."AMTRT1", 0) AS amount,
+            MAX(COALESCE(TRIM(v."TNMVM1"), TRIM(r."VNORT1"))) AS vendor_name,
             TRIM(r."BAKRT1") AS bank_code,
-            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
-            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
-            TRIM(r."NARRT1") AS narrative,
-            r."PTPRT1" AS payment_type
+            MAX(COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1"))) AS bank_name,
+            MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
+            MAX(TRIM(r."NARRT1")) AS narrative,
+            MAX(r."PTPRT1") AS payment_type,
+            COALESCE(SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END), 0) AS gross_amount,
+            COALESCE(
+                NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") = '176' THEN r."AMTRT1" ELSE 0 END), 0),
+                SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END),
+                0
+            ) AS net_amount
         FROM iszdta."BIKRT1" r
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
         WHERE {where_clause}
+        GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
         LIMIT 1
     """)
     h = db.execute(h_sql, params).mappings().fetchone()
     if not h:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสำคัญจ่ายเลขที่ {payment_no}")
 
+    gross_tot = float(h["gross_amount"] or 0)
+    net_tot = float(h["net_amount"] or 0)
+    wht_tot = max(0.0, round(gross_tot - net_tot, 2))
 
     chq_sql = text("""
         SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
@@ -2269,6 +2298,7 @@ def get_apm270c_payment_detail(
     """)
     chq = db.execute(chq_sql, {"chq_no": str(h["cheque_no"] or "").strip()}).mappings().fetchone() if h["cheque_no"] else None
 
+    # Fetch GL entries from GSKGT2
     gl_sql = text("""
         SELECT 
             COALESCE(g."SEQGT2", 1) AS seq_no,
@@ -2300,49 +2330,90 @@ def get_apm270c_payment_detail(
             "narrative": r["narrative"] or "",
         })
 
+    # Fetch Invoices from BIKRT3, fallback to BIKRT1
     invoices = []
-    ref_voucher_clean = (h["ref_invoice_no"] or "").strip()
-    if ref_voucher_clean.isdigit():
-        ref_v_no = int(ref_voucher_clean)
-        inv_sql = text("""
+    inv_sql = text("""
+        SELECT 
+            COALESCE("SEQRT3", 1) AS seq_no,
+            TRIM("RDNRT3") AS invoice_no,
+            "RDTRT3" AS invoice_date_num,
+            TRIM("DEPRT3") AS department,
+            COALESCE("AMTRT3", 0) AS invoice_amount,
+            COALESCE("VAMRT3", 0) AS wht_amount,
+            COALESCE("AMTRT3", 0) - COALESCE("VAMRT3", 0) AS net_amount,
+            TRIM("NARRT3") AS narrative
+        FROM iszdta."BIKRT3"
+        WHERE "DNORT3" = :p_no
+        ORDER BY "SEQRT3" ASC
+    """)
+    rt3_rows = db.execute(inv_sql, {"p_no": payment_no}).mappings().fetchall()
+    for ir in rt3_rows:
+        invoices.append({
+            "seq_no": int(ir["seq_no"]),
+            "invoice_no": ir["invoice_no"] or "",
+            "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
+            "department": ir["department"] or "00",
+            "invoice_amount": float(ir["invoice_amount"]),
+            "wht_amount": float(ir["wht_amount"]),
+            "net_amount": float(ir["net_amount"]),
+            "narrative": ir["narrative"] or "",
+        })
+
+    if not invoices:
+        rt1_inv_sql = text("""
             SELECT 
-                COALESCE("SEQRT3", 1) AS seq_no,
-                TRIM("RDNRT3") AS invoice_no,
-                "RDTRT3" AS invoice_date_num,
-                TRIM("DEPRT3") AS department,
-                COALESCE("AMTRT3", 0) AS invoice_amount,
-                COALESCE("VAMRT3", 0) AS wht_amount,
-                COALESCE("AMTRT3", 0) - COALESCE("VAMRT3", 0) AS net_amount,
-                TRIM("NARRT3") AS narrative
-            FROM iszdta."BIKRT3"
-            WHERE "DNORT3" = :ref_no AND "DCDRT3" = '171'
-            ORDER BY "SEQRT3" ASC
+                COALESCE("SEQRT1", 1) AS seq_no,
+                TRIM("RDNRT1") AS invoice_no,
+                "IDTRT1" AS invoice_date_num,
+                TRIM("DEPRT1") AS department,
+                COALESCE("AMTRT1", 0) AS invoice_amount,
+                TRIM("NARRT1") AS narrative
+            FROM iszdta."BIKRT1"
+            WHERE "DNORT1" = :p_no AND TRIM("DCDRT1") = '171'
+            ORDER BY "SEQRT1" ASC
         """)
-        for ir in db.execute(inv_sql, {"ref_no": ref_v_no}).mappings().fetchall():
+        rt1_rows = db.execute(rt1_inv_sql, {"p_no": payment_no}).mappings().fetchall()
+        for idx, ir in enumerate(rt1_rows):
+            amt = float(ir["invoice_amount"])
+            line_wht = wht_tot if len(rt1_rows) == 1 else 0.0
             invoices.append({
-                "seq_no": int(ir["seq_no"]),
-                "invoice_no": ir["invoice_no"] or "",
+                "seq_no": int(ir["seq_no"]) if ir["seq_no"] else idx + 1,
+                "invoice_no": ir["invoice_no"] or f"INV-{payment_no}",
                 "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
                 "department": ir["department"] or "00",
-                "invoice_amount": float(ir["invoice_amount"]),
-                "wht_amount": float(ir["wht_amount"]),
-                "net_amount": float(ir["net_amount"]),
-                "narrative": ir["narrative"] or "",
+                "invoice_amount": amt,
+                "wht_amount": line_wht,
+                "net_amount": amt - line_wht,
+                "narrative": ir["narrative"] or h["narrative"] or "",
             })
+
+    if not invoices:
+        invoices.append({
+            "seq_no": 1,
+            "invoice_no": h["ref_invoice_no"] or f"PV-{payment_no}",
+            "invoice_date": _format_as400_dmy(h["payment_date_num"]),
+            "department": "00",
+            "invoice_amount": gross_tot,
+            "wht_amount": wht_tot,
+            "net_amount": net_tot,
+            "narrative": h["narrative"] or "",
+        })
 
     raw_chq = str(h["cheque_no"] or "").strip()
     if raw_chq == "0":
         raw_chq = ""
 
+    ref_app_str = str(h["ref_approval_no"]) if h["ref_approval_no"] is not None else ""
     header = {
         "status": h["status"] or "A",
         "company_code": h["company_code"] or "99",
         "branch_code": h["branch_code"] or "00",
-        "doc_code": h["doc_code"] or "171",
+        "doc_code": "171",
         "payment_no": int(h["payment_no"]),
         "payment_date": _format_as400_dmy(h["payment_date_num"]),
         "payment_date_num": int(h["payment_date_num"] or 0),
-        "ref_voucher_no": h["ref_invoice_no"] or "",
+        "ref_approval_no": ref_app_str,
+        "ref_voucher_no": ref_app_str or (h["ref_invoice_no"] or ""),
         "ref_invoice_no": h["ref_invoice_no"] or "",
         "vendor_code": h["vendor_code"] or "",
         "vendor_name": h["vendor_name"] or "",
@@ -2352,22 +2423,23 @@ def get_apm270c_payment_detail(
         "bank_name": h["bank_name"] or "",
         "cheque_no": raw_chq or (chq["cheque_no"] if chq else ""),
         "cheque_date": _format_as400_dmy(chq["cheque_date_num"]) if chq else "",
-        "amount": float(h["amount"]),
-        "total_amount": float(h["amount"]),
-        "wht_amount": sum(i["wht_amount"] for i in invoices),
-        "net_amount": float(h["amount"]),
+        "gross_amount": gross_tot or net_tot,
+        "amount": gross_tot or net_tot,
+        "total_amount": gross_tot or net_tot,
+        "wht_amount": wht_tot,
+        "net_amount": net_tot,
         "narrative": h["narrative"] or "",
     }
 
+    # If no GL entries found in GSKGT2, auto-generate balanced entries
     if not gl_entries:
-        tot = header["amount"]
         gl_entries.append({
             "seq_no": 1,
             "prefix_code": "0000",
             "account_code": "2-1-01-00",
             "account_name": f"เจ้าหนี้การค้า - {header['vendor_name']}",
             "debit_credit": "D",
-            "amount": tot,
+            "amount": gross_tot or net_tot,
             "narrative": header["narrative"] or f"จ่ายชำระ {header['vendor_name']}"
         })
         gl_entries.append({
@@ -2376,14 +2448,24 @@ def get_apm270c_payment_detail(
             "account_code": "1-1-02-10",
             "account_name": f"เงินฝากธนาคาร ({header['bank_name'] or 'ธนาคาร'})",
             "debit_credit": "C",
-            "amount": tot,
+            "amount": net_tot,
             "narrative": f"เช็คเลขที่ {header['cheque_no']}" if header['cheque_no'] else "จ่ายชำระเงิน"
         })
+        if wht_tot > 0:
+            gl_entries.append({
+                "seq_no": 3,
+                "prefix_code": "0000",
+                "account_code": "2-1-03-00",
+                "account_name": "ภาษีเงินได้หัก ณ ที่จ่ายค้างจ่าย (ภ.ง.ด.3/53)",
+                "debit_credit": "C",
+                "amount": wht_tot,
+                "narrative": f"หัก ณ ที่จ่าย - {header['vendor_name']}"
+            })
 
     return {
         "header": header,
         "invoices": invoices,
-        "gl_entries": gl_entries
+        "gl_entries": gl_entries,
     }
 
 
