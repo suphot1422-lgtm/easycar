@@ -149,7 +149,8 @@ class APM260VoucherSaveRequest(BaseModel):
 
 class APM180BatchSendRequest(BaseModel):
     voucher_nos: List[int]
-    send_status: str = "Y"  # 'Y' for send, 'N' for unsend
+    send_status: Optional[str] = "Y"  # 'Y' for send, 'N' for unsend
+    action: Optional[str] = None  # 'send' or 'cancel'
 
 
 class APM195ProcessTransferRequest(BaseModel):
@@ -1095,29 +1096,46 @@ def cancel_apm260c_voucher(voucher_no: int, db: Session = Depends(get_db)):
 @router.get("/apm180c/vouchers")
 def get_apm180c_vouchers(
     page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=1000),
+    page_size: int = Query(50, ge=1, le=1000),
     company: Optional[str] = None,
     branch: Optional[str] = None,
+    doc_type: Optional[str] = None,  # '176', '177', 'ALL'
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     search: Optional[str] = None,
     send_status: Optional[str] = None,  # 'Y', 'N', 'all'
     db: Session = Depends(get_db)
 ):
     """
-    List vouchers in BIKRT3 (DCDRT3 = '176') for submission to Head Office.
+    List vouchers in BIKRT3 (DCDRT3 in '176', '177') for submission to Head Office.
     Flag: TCFRT3 ('Y' = Sent to HO, 'N' = Pending)
     """
-    conditions = ["r.\"DCDRT3\" = '176'"]
+    conditions = ["r.\"DCDRT3\" IN ('176', '177')"]
     params: Dict[str, Any] = {}
 
     if company:
         conditions.append("TRIM(r.\"CMPRT3\") = :company")
         params["company"] = company.strip()
-    if branch:
+    if branch and branch != "ALL":
         conditions.append("TRIM(r.\"BRNRT3\") = :branch")
         params["branch"] = branch.strip()
-    if send_status and send_status != "all":
+    if doc_type and doc_type != "ALL":
+        conditions.append("TRIM(r.\"DCDRT3\") = :doc_type")
+        params["doc_type"] = doc_type.strip()
+    if send_status and send_status != "all" and send_status != "ALL":
         conditions.append("COALESCE(TRIM(r.\"TCFRT3\"), 'N') = :send_status")
         params["send_status"] = send_status.strip()
+
+    if date_from:
+        df_num = _parse_dmy_to_yymmdd(date_from)
+        if df_num:
+            conditions.append("r.\"IDTRT3\" >= :df_num")
+            params["df_num"] = df_num
+    if date_to:
+        dt_num = _parse_dmy_to_yymmdd(date_to)
+        if dt_num:
+            conditions.append("r.\"IDTRT3\" <= :dt_num")
+            params["dt_num"] = dt_num
 
     if search:
         s_clean = search.strip()
@@ -1151,18 +1169,22 @@ def get_apm180c_vouchers(
             COALESCE(r."STSRT3", 'A') AS status,
             TRIM(r."CMPRT3") AS company_code,
             TRIM(r."BRNRT3") AS branch_code,
+            TRIM(r."DCDRT3") AS doc_code,
             r."DNORT3" AS voucher_no,
             r."IDTRT3" AS approval_date_num,
             r."DDTRT3" AS due_date_num,
             TRIM(r."VNORT3") AS vendor_code,
             COALESCE(TRIM(p."TNMRT9"), TRIM(r."NARRT3"), '') AS payee_name,
             TRIM(r."BAKRT3") AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), TRIM(r."BAKRT3"), '') AS bank_name,
+            COALESCE(TRIM(CAST(r."RGDRT3" AS TEXT)), TRIM(r."RRCRT3"), '') AS cheque_no,
             COALESCE(r."AMTRT3", 0) AS approved_amount,
             COALESCE(r."VAMRT3", 0) AS wht_amount,
             COALESCE(TRIM(r."TCFRT3"), 'N') AS send_status,
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
         LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
         WHERE {where_clause}
         ORDER BY r."DNORT3" DESC
         LIMIT :limit OFFSET :offset
@@ -1170,21 +1192,24 @@ def get_apm180c_vouchers(
     rows = db.execute(data_sql, params).mappings().fetchall()
     items = []
     for r in rows:
+        app_date = _format_as400_dmy(r["approval_date_num"])
         items.append({
             "status": r["status"] or "A",
             "company_code": r["company_code"] or "99",
             "branch_code": r["branch_code"] or "00",
+            "doc_code": r["doc_code"] or "176",
             "voucher_no": int(r["voucher_no"]),
-            "approval_date": _format_as400_dmy(r["approval_date_num"]),
+            "approval_date": app_date,
             "approval_date_num": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
             "voucher_date": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
-            "voucher_date_formatted": _format_as400_dmy(r["approval_date_num"]),
+            "voucher_date_formatted": app_date,
             "due_date": _format_as400_dmy(r["due_date_num"]),
             "vendor_code": r["vendor_code"] or "",
             "payee_code": r["vendor_code"] or "",
             "payee_name": r["payee_name"] or "",
             "bank_code": r["bank_code"] or "",
-            "bank_name": r["bank_code"] or "",
+            "bank_name": r["bank_name"] or r["bank_code"] or "",
+            "cheque_no": r["cheque_no"] or "",
             "approved_amount": float(r["approved_amount"]),
             "total_amount": float(r["approved_amount"]),
             "wht_amount": float(r["wht_amount"]),
@@ -1212,16 +1237,27 @@ def process_apm180c_send(req: APM180BatchSendRequest, db: Session = Depends(get_
     if not req.voucher_nos:
         raise HTTPException(status_code=400, detail="กรุณาเลือกใบอนุมัติการจ่ายเงินอย่างน้อย 1 รายการ")
 
+    target_status = "Y"
+    if req.action:
+        target_status = "N" if req.action.lower() in ("cancel", "unsend", "n") else "Y"
+    elif req.send_status:
+        target_status = req.send_status.upper()
+
     sql = text("""
         UPDATE iszdta."BIKRT3"
         SET "TCFRT3" = :status
-        WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" = '176'
+        WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
     """)
-    db.execute(sql, {"status": req.send_status, "v_nos": req.voucher_nos})
+    db.execute(sql, {"status": target_status, "v_nos": req.voucher_nos})
     db.commit()
 
-    msg = f"บันทึกส่งใบอนุมัติการจ่ายเงิน {len(req.voucher_nos)} รายการ ไปยังสำนักงานใหญ่เรียบร้อยแล้ว" if req.send_status == 'Y' else f"ยกเลิกการส่ง สนญ. {len(req.voucher_nos)} รายการเรียบร้อยแล้ว"
-    return {"status": "success", "message": msg, "count": len(req.voucher_nos)}
+    msg = f"บันทึกส่งใบอนุมัติการจ่ายเงิน {len(req.voucher_nos)} รายการ ไปยังสำนักงานใหญ่เรียบร้อยแล้ว" if target_status == 'Y' else f"ยกเลิกการส่ง สนญ. {len(req.voucher_nos)} รายการเรียบร้อยแล้ว"
+    return {
+        "status": "success",
+        "message": msg,
+        "count": len(req.voucher_nos),
+        "updated_count": len(req.voucher_nos)
+    }
 
 
 # ==============================================================================
