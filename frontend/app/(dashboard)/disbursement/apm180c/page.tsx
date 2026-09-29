@@ -118,8 +118,10 @@ export default function APM180CPage() {
   }, [fetchVouchers])
 
   // ── Print Preview Handler (Supports Single or Batch Multi-Voucher) ──
-  const handleOpenPrintVouchers = async (vNos: number[]) => {
-    if (vNos.length === 0) {
+  const handleOpenPrintVouchers = async (
+    targets: Array<number | { voucher_no: number; doc_code?: string; branch_code?: string }>
+  ) => {
+    if (targets.length === 0) {
       alert("กรุณาเลือกรายการที่ต้องการพิมพ์")
       return
     }
@@ -127,8 +129,17 @@ export default function APM180CPage() {
     try {
       setProcessing(true)
       const payloads: VoucherPrintData[] = await Promise.all(
-        vNos.map(async (vNo) => {
-          const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}`)
+        targets.map(async (t) => {
+          const vNo = typeof t === "number" ? t : t.voucher_no
+          const dCode = typeof t === "number" ? "" : (t.doc_code || "")
+          const bCode = typeof t === "number" ? "" : (t.branch_code || "")
+
+          const params = new URLSearchParams()
+          if (dCode) params.append("doc_code", dCode)
+          if (bCode) params.append("branch_code", bCode)
+          const qs = params.toString() ? `?${params.toString()}` : ""
+
+          const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}${qs}`)
           if (!res.ok) throw new Error(`ไม่สามารถโหลดข้อมูลสำหรับพิมพ์เลขที่ ${vNo} ได้`)
           const detail = await res.json()
 
@@ -182,8 +193,10 @@ export default function APM180CPage() {
     }
   }
 
-  const handleOpenPrintVoucher = (vNo: number) => {
-    handleOpenPrintVouchers([vNo])
+  const handleOpenPrintVoucher = (
+    v: number | { voucher_no: number; doc_code?: string; branch_code?: string }
+  ) => {
+    handleOpenPrintVouchers([v])
   }
 
   // ── Filtered Vouchers ──
@@ -276,16 +289,23 @@ export default function APM180CPage() {
   const handlePrintCurrent = () => {
     if (selectedKeys.length > 0) {
       const selectedItems = vouchers.filter(v => selectedKeys.includes(getVoucherRowKey(v)))
-      const voucherNos = Array.from(new Set(selectedItems.map(v => v.voucher_no)))
-      if (voucherNos.length > 0) {
-        handleOpenPrintVouchers(voucherNos)
+      if (selectedItems.length > 0) {
+        handleOpenPrintVouchers(selectedItems.map(v => ({
+          voucher_no: v.voucher_no,
+          doc_code: v.doc_code,
+          branch_code: v.branch_code
+        })))
         return
       }
     }
     if (focusedKey) {
       const item = vouchers.find(v => getVoucherRowKey(v) === focusedKey)
       if (item) {
-        handleOpenPrintVouchers([item.voucher_no])
+        handleOpenPrintVouchers([{
+          voucher_no: item.voucher_no,
+          doc_code: item.doc_code,
+          branch_code: item.branch_code
+        }])
         return
       }
     }
@@ -312,6 +332,12 @@ export default function APM180CPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           voucher_nos: voucherNos,
+          items: selectedItems.map(v => ({
+            voucher_no: v.voucher_no,
+            doc_code: v.doc_code || "176",
+            branch_code: v.branch_code || "00",
+            company_code: v.company_code || "99"
+          })),
           send_status: action === "send" ? "Y" : "N",
           action
         })
@@ -679,7 +705,7 @@ export default function APM180CPage() {
                         onClick={() => {
                           setFocusedKey(rowKey)
                         }}
-                        onDoubleClick={() => handleOpenPrintVoucher(v.voucher_no)}
+                        onDoubleClick={() => handleOpenPrintVoucher(v)}
                         className={cn(
                           "cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60",
                           isFocused && "bg-blue-50/80 dark:bg-blue-950/40 font-medium shadow-[inset_3px_0_0_0_#2563eb]",
@@ -759,7 +785,7 @@ export default function APM180CPage() {
                           <div className="flex items-center justify-center gap-1">
                             <button
                               type="button"
-                              onClick={() => handleOpenPrintVoucher(v.voucher_no)}
+                              onClick={() => handleOpenPrintVoucher(v)}
                               className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                               title="ดูรายละเอียดเอกสาร"
                             >
@@ -767,7 +793,7 @@ export default function APM180CPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleOpenPrintVoucher(v.voucher_no)}
+                              onClick={() => handleOpenPrintVoucher(v)}
                               className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                               title="พิมพ์เอกสาร (F8)"
                             >

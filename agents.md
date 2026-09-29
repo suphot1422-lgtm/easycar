@@ -313,6 +313,16 @@
     1. **กำหนด `id="printable-area"` ให้กับเอกสารแผ่นกระดาษ:** ตัวกล่องเอกสาร A4 ต้องมี `id="printable-area"` เสมอ เพื่อให้ CSS `@media print` รับรู้และไม่ถูกซ่อนด้วย selector ป้องกันของระบบ
     2. **ใช้เทคนิค Isolated Hidden Iframe Printing เป็นมาตรฐานหลัก:**
        - เมื่อผู้ใช้กดปุ่ม "พิมพ์เอกสาร" ฟังก์ชัน `handlePrint` จะสร้าง hidden `iframe` ชั่วคราว และดึงเฉพาะ HTML ภายในกระดาษเอกสารพร้อมสไตล์ชีตที่จำเป็นเขียนลงใน iframe
+       - 🚫 **ห้ามใส่ `width: 0; height: 0;` บน hidden iframe เด็ดขาด:** เพราะเอนจินการพิมพ์ของเบราว์เซอร์ (Chromium / WebKit) จะถือว่า Layout Geometry ยุบตัวเป็นศูนย์ ส่งผลให้กฎการขึ้นหน้าใหม่ (`break-after: page`, `page-break-before: always`) ถูกเพิกเฉยหรือคำนวณหน้าเพี้ยน
+       - ✅ **มาตรฐานที่ถูกต้อง:** ให้กำหนดมิติกระดาษ A4 เสมือนจริงแล้ววางตำแหน่งนอกหน้าจอ:
+         ```javascript
+         iframe.style.position = "fixed"
+         iframe.style.left = "-9999px"
+         iframe.style.top = "-9999px"
+         iframe.style.width = "794px"
+         iframe.style.height = "1123px"
+         iframe.style.border = "0"
+         ```
        - กำหนด `@page { size: A4 portrait; margin: 8mm 10mm; }` และบังคับเปิดการพิมพ์พื้นหลังและเส้นตารางด้วย `* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`
        - สั่ง `iframe.contentWindow.print()` แล้วเคลียร์ iframe ทิ้งอัตโนมัติ
        - **ผลลัพธ์:** ได้เอกสาร A4 ที่คมชัด 100% ตรงตามต้นแบบ AS/400 ไม่ติดหัว Navbar, Sidebar, กรอบ Modal หรือ Backdrop และไม่มีปัญหาหน้าขาวเปล่าเด็ดขาด
@@ -320,21 +330,25 @@
   - **ข้อจำกัดเดิมของ AS/400:** โปรแกรมพิมพ์เอกสารต้นฉบับ (เช่น `APR181.src`) รับพารามิเตอร์เลขที่เอกสารทีละ 1 ใบ (`*ENTRY PLIST: CHKORD 15A`) ผู้ใช้ต้องพิมพ์ทีละใบ
   - **มาตรฐาน Modern Web สำหรับทุกระบบ:**
     1. **รองรับการเลือกหลายรายการพร้อมกัน (Multi-Selection Batch):** เมื่อผู้ใช้ติ๊กเลือกหลายแถว หรือกด "เลือกทั้งหน้า" แล้วกดปุ่ม "พิมพ์ (F8)" ระบบต้องดึงรายการที่เลือกทั้งหมดส่งไปพิมพ์พร้อมกันในคำสั่งเดียว (หากไม่มีการติ๊กเลือก ให้พิมพ์เฉพาะแถวที่เคอร์เซอร์โฟกัสอยู่)
-    2. **การโหลดข้อมูลแบบขนาน (Parallel Fetch):** ใช้ `Promise.all` ยิง API ดึงข้อมูลรายละเอียดของทุกเอกสารพร้อมกันอย่างรวดเร็ว
-    3. **การแบ่งหน้าอัตโนมัติด้วย CSS Page Breaks:**
-       - แต่ละเอกสารจะถูกเรนเดอร์เป็นแผ่นกระดาษแยกชุด (`SingleVoucherSheet`)
-       - ใส่คลาสควบคุมการขึ้นหน้าใหม่:
-         ```css
-         .voucher-sheet {
-           page-break-after: always !important;
-           break-after: page !important;
-           min-height: 297mm;
-         }
-         .voucher-sheet:last-child {
-           page-break-after: auto !important;
-           break-after: auto !important;
-         }
+    2. **การโหลดข้อมูลแบบขนาน (Parallel Fetch):** ใช้ `Promise.all` ยิง API ดึงข้อมูลรายละเอียดของทุกเอกสารพร้อมกันอย่างรวดเร็ว โดยส่ง Composite Key ครบถ้วน
+    3. **การแบ่งหน้ากระดาษอย่างเด็ดขาด (Explicit Print Page-Break Element):**
+       - การใช้เฉพาะ CSS `break-after: page` บนตัวคอนเทนเนอร์เอกสารอาจถูก CSS Margin Collapsing กลืนหายไปใน Chromium ทำให้เอกสารใบถัดไปพิมพ์ต่อท้ายแผ่นเดิม
+       - **มาตรฐานบังคับใช้:** ต้องแทรก Element ตัวแบ่งหน้าจริง (Explicit DOM Spacer) คั่นระหว่างแต่ละชุดเอกสารเสมอ:
+         ```tsx
+         {idx > 0 && (
+           <div
+             className="print-page-break print:block hidden"
+             style={{
+               pageBreakBefore: "always",
+               breakBefore: "page",
+               clear: "both",
+               height: "0px",
+               lineHeight: "0px"
+             }}
+           />
+         )}
          ```
+       - **การป้องกันกล่องสำคัญขาดกลางหน้า (Anti-Split Protection):** กล่องตารางสรุปยอดเงิน (`.summary-container`) และกล่องช่องลงนามผู้มีอำนาจ (`.signature-container`) ต้องใส่ `break-inside: avoid !important;` เสมอ เพื่อไม่ให้ถูกระบบแบ่งหน้าตัดผ่าครึ่งระหว่างแผ่นกระดาษ
        - แสดง Badge และเลขกำกับชุดเอกสาร เช่น `เอกสารชุดที่ 1 / 6` เพื่อให้ผู้ใช้ตรวจทานได้สะดวก
     4. **ผลลัพธ์:** ผู้ใช้กดสั่งพิมพ์ครั้งเดียว ได้ไฟล์ PDF หรือหน้าต่างเครื่องพิมพ์ที่มีเอกสารครบทุกชุดที่เลือก แต่ละชุดขึ้นหน้า A4 ใหม่อย่างเรียบร้อย ไม่ต้องเสียเวลากดพิมพ์ทีละใบอีกต่อไป
 
@@ -353,6 +367,35 @@
     - รายการใบแจ้งหนี้: ส่งทั้ง `invoice_amount` และ `gross_amount`, ทั้ง `wht_amount` และ `tax_amount`, ทั้ง `vat_rate` และ `tax_rate`
     - รายการบัญชี GL: ส่งทั้ง `line_no` และ `seq_no`, ทั้ง `debit`/`credit` และ `amount`/`debit_credit`
   - ในฝั่ง Backend (FastAPI Pydantic & SQLAlchemy): ตัวรับคำขอ `APM260InvoiceLine` และ `APM260GLEntry` ต้องเปิดรับฟิลด์สำรอง (Optional Fallbacks) และมีตรรกะ fallback เช่น `inv_amt = inv.gross_amount if inv.gross_amount is not None else inv.invoice_amount` เพื่อรับประกันว่าข้อมูลถูกจัดเก็บลง PostgreSQL ครบถ้วน 100% ไม่สูญหายและไม่เกิดข้อผิดพลาด 422 Unprocessable Entity
+### 25. มาตรฐานการประมวลผลและการอ้างอิงข้อมูลด้วย Composite Key ตามสถาปัตยกรรม AS/400 (AS/400 Multi-Branch Composite Key Integrity Standard)
+- 🏢 **เลขที่เอกสารใน AS/400 ไม่ได้ Unique ข้ามระบบ (Non-Global Unique Key):**
+  - ใน IBM AS/400 (Physical Files เช่น `BIKRT3`, `BIKOM3`, `BIKPM1`, `BIKBG1`) แต่ละสาขาและแต่ละประเภทเอกสารจะมีการรันเลขที่เอกสาร (Voucher No / Order No) เป็นเอกเทศจากกัน เช่น เลขที่ `10062` มีอยู่ทั้งในสาขา `00` (สำนักงานใหญ่) และสาขา `01` (สาขาย่อย)
+  - 🚨 **ข้อผิดพลาดร้ายแรงที่ต้องหลีกเลี่ยง (Critical Antipattern):** การเขียน API หรือ SQL Query โดยใช้เฉพาะเลขที่เอกสาร เช่น `WHERE "DNORT3" = 10062 LIMIT 1` หรือ `WHERE "DNORT3" = ANY(:v_nos)` จะทำให้เกิด:
+    1. **Data Collision (ดึงข้อมูลผิดสาขา):** ผู้ใช้เลือกดูหรือสั่งพิมพ์เอกสารของสาขา 01 แต่ระบบกลับดึงของสาขา 00 มาแสดง (เช่น แสดงชื่อผู้รับเงินผิด, ยอดเงินผิด)
+    2. **Accidental Cross-Branch Updates (อัปเดตสถานะข้ามสาขาโดยไม่รู้ตัว):** การสั่งส่ง สนญ., ตัดจ่าย, หรือยกเลิกเอกสารของสาขาหนึ่ง จะไปเปลี่ยนสถานะเอกสารของสาขาอื่นที่มีเลขตรงกันไปด้วย
+    3. **Mismatched Invoice / GL Detail Lines (รายการย่อยปนกัน):** การ JOIN รายการใบแจ้งหนี้ `171` หรือบัญชี GL `GSKGT2` ด้วยเลขที่เอกสารเพียงอย่างเดียว จะดึงรายการของสาขาอื่นมารวมอยู่ในเอกสารใบเดียวกัน
+  - 📐 **แนวทางปฏิบัติและมาตรฐานบังคับใช้ (Mandatory 4-Level Composite Key Protocol):**
+    1. **Composite Key 4 ระดับ (Company + Branch + Doc Type + Doc No):** ในทุก API Endpoint และ SQL Query ต้องระบุและเชื่อมโยงด้วย 4 ฟิลด์หลักเสมอ:
+       - `CMP` (Company Code เช่น `CMPRT3`, `CMPRT9`, `CMPGT2`)
+       - `BRN` (Branch Code เช่น `BRNRT3`, `BRNRT9`, `BRNGT2`)
+       - `DCD` (Document Code เช่น `DCDRT3`, `DCDRT9`, `DCDGT2`)
+       - `DNO` (Document Number เช่น `DNORT3`, `DNORT9`, `DNOGT2`)
+    2. **การเรียกดูข้อมูลเดี่ยว (Single Document Lookup):**
+       - URL เช่น `/vouchers/{voucher_no}?doc_code=176&branch_code=01&company_code=99`
+       - Backend ต้องรับ Query Parameters และตรวจสอบครบทั้ง 4 คีย์ พร้อมเรียงลำดับวันที่สุดท้าย `ORDER BY IDTRT3 DESC, SEQRT3 ASC LIMIT 1`
+    3. **การประมวลผลแบบกลุ่ม (Batch Processing / Batch Send / Transfer):**
+       - Request Payload ของคำสั่ง Batch ต้องส่ง array of objects ที่มี Composite Key ครบถ้วนเสมอ:
+         ```json
+         {
+           "items": [
+             { "voucher_no": 10062, "doc_code": "176", "branch_code": "01", "company_code": "99" }
+           ],
+           "action": "send"
+         }
+         ```
+       - Backend ต้อง UPDATE เจาะจงตาม Composite Key ของแต่ละรายการ ไม่ใช่ UPDATE กวาดด้วย `WHERE "DNORT3" = ANY(...)`
+    4. **การ JOIN ตารางย่อย (Child Tables Integrity):**
+       - ทุกคำสั่ง JOIN ตารางลูก เช่น `BIKRT9` (เช็ค/ผู้รับเงิน), `BIKRT3` 171 (ใบแจ้งหนี้), `GSKGT2` (สมุดรายวัน GL) ต้องใส่เงื่อนไข `CMP`, `BRN`, `DCD` ควบคู่กับ `DNO` เสมอ เพื่อรับประกันว่าจะไม่มีข้อมูลข้ามสาขามาปะปน
 
 ---
 

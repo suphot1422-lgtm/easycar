@@ -147,14 +147,30 @@ class APM260VoucherSaveRequest(BaseModel):
     payee: Optional[Dict[str, Any]] = None
 
 
+class APM180VoucherKey(BaseModel):
+    voucher_no: int
+    doc_code: Optional[str] = "176"
+    branch_code: Optional[str] = "00"
+    company_code: Optional[str] = "99"
+
+
 class APM180BatchSendRequest(BaseModel):
-    voucher_nos: List[int]
+    voucher_nos: Optional[List[int]] = []
+    items: Optional[List[APM180VoucherKey]] = None
     send_status: Optional[str] = "Y"  # 'Y' for send, 'N' for unsend
     action: Optional[str] = None  # 'send' or 'cancel'
 
 
+class APM195TransferItemKey(BaseModel):
+    voucher_no: int
+    doc_code: Optional[str] = "176"
+    branch_code: Optional[str] = "00"
+    company_code: Optional[str] = "99"
+
+
 class APM195ProcessTransferRequest(BaseModel):
-    voucher_nos: List[int]
+    voucher_nos: Optional[List[int]] = []
+    items: Optional[List[APM195TransferItemKey]] = None
     transfer_date: str  # DD/MM/YY
     bank_account: Optional[str] = ""
 
@@ -521,9 +537,34 @@ def get_apm260c_vouchers(
 
 @router.get("/apm260c/vouchers/{voucher_no}")
 @router.get("/apm260c/{voucher_no}")
-def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
+def get_apm260c_voucher_detail(
+    voucher_no: int,
+    doc_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
     """Get full voucher detail including header, invoices (171), and GL distribution"""
-    header_sql = text("""
+    conditions = ["r.\"DNORT3\" = :v_no"]
+    params: Dict[str, Any] = {"v_no": voucher_no}
+
+    if doc_code and doc_code != "ALL":
+        conditions.append("TRIM(r.\"DCDRT3\") = :doc_code")
+        params["doc_code"] = doc_code.strip()
+    else:
+        conditions.append("r.\"DCDRT3\" IN ('176', '177')")
+
+    if branch_code and branch_code != "ALL":
+        conditions.append("TRIM(r.\"BRNRT3\") = :branch_code")
+        params["branch_code"] = branch_code.strip()
+
+    if company_code:
+        conditions.append("TRIM(r.\"CMPRT3\") = :company_code")
+        params["company_code"] = company_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    header_sql = text(f"""
         SELECT 
             COALESCE(r."STSRT3", 'A') AS status,
             COALESCE(r."YARRT3", 26) AS fiscal_year,
@@ -553,20 +594,27 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
         LEFT JOIN iszdta."BIKRT9" p ON r."DNORT3" = p."DNORT9"
+            AND TRIM(r."CMPRT3") = TRIM(p."CMPRT9")
+            AND TRIM(r."BRNRT3") = TRIM(p."BRNRT9")
+            AND TRIM(r."DCDRT3") = TRIM(p."DCDRT9")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT3")
-        WHERE r."DNORT3" = :v_no AND r."DCDRT3" IN ('176', '177')
+        WHERE {where_clause}
+        ORDER BY r."IDTRT3" DESC, r."SEQRT3" ASC
         LIMIT 1
     """)
-    h = db.execute(header_sql, {"v_no": voucher_no}).mappings().fetchone()
+    h = db.execute(header_sql, params).mappings().fetchone()
     if not h:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบอนุมัติการจ่ายเงินเลขที่ {voucher_no}")
+
+    actual_cmp = h["company_code"] or "99"
+    actual_brn = h["branch_code"] or "00"
 
     header = {
         "status": h["status"] or "A",
         "fiscal_year": int(h["fiscal_year"]),
-        "company_code": h["company_code"] or "99",
-        "branch_code": h["branch_code"] or "00",
+        "company_code": actual_cmp,
+        "branch_code": actual_brn,
         "doc_code": h["doc_code"] or "176",
         "voucher_no": int(h["voucher_no"]),
         "seq_no": int(h["seq_no"]),
@@ -612,9 +660,10 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
         WHERE r."DNORT3" = :v_no AND r."DCDRT3" = '171'
+          AND TRIM(r."CMPRT3") = :cmp AND TRIM(r."BRNRT3") = :brn
         ORDER BY r."SEQRT3" ASC
     """)
-    inv_rows = db.execute(inv_sql, {"v_no": voucher_no}).mappings().fetchall()
+    inv_rows = db.execute(inv_sql, {"v_no": voucher_no, "cmp": actual_cmp, "brn": actual_brn}).mappings().fetchall()
     invoices = []
     for r in inv_rows:
         invoices.append({
@@ -652,9 +701,10 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
             g."ATPGT2" = a."ATPAC1" AND 
             g."ARNGT2" = a."ARNAC1"
         WHERE g."DNOGT2" = :v_no
+          AND TRIM(g."CMPGT2") = :cmp AND TRIM(g."BRNGT2") = :brn
         ORDER BY g."SEQGT2" ASC
     """)
-    gl_rows = db.execute(gl_sql, {"v_no": voucher_no}).mappings().fetchall()
+    gl_rows = db.execute(gl_sql, {"v_no": voucher_no, "cmp": actual_cmp, "brn": actual_brn}).mappings().fetchall()
     gl_entries = []
     for r in gl_rows:
         dcr = (r["debit_credit"] or "D").upper()
@@ -1274,8 +1324,11 @@ def get_apm180c_vouchers(
 
 @router.post("/apm180c/send")
 def process_apm180c_send(req: APM180BatchSendRequest, db: Session = Depends(get_db)):
-    """Update transfer status (TCFRT3) for selected vouchers"""
-    if not req.voucher_nos:
+    """Update transfer status (TCFRT3) for selected vouchers with composite key safety"""
+    has_items = bool(req.items and len(req.items) > 0)
+    has_vouchers = bool(req.voucher_nos and len(req.voucher_nos) > 0)
+
+    if not has_items and not has_vouchers:
         raise HTTPException(status_code=400, detail="กรุณาเลือกใบอนุมัติการจ่ายเงินอย่างน้อย 1 รายการ")
 
     target_status = "Y"
@@ -1284,20 +1337,41 @@ def process_apm180c_send(req: APM180BatchSendRequest, db: Session = Depends(get_
     elif req.send_status:
         target_status = req.send_status.upper()
 
-    sql = text("""
-        UPDATE iszdta."BIKRT3"
-        SET "TCFRT3" = :status
-        WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
-    """)
-    db.execute(sql, {"status": target_status, "v_nos": req.voucher_nos})
+    count = 0
+    if has_items and req.items:
+        for it in req.items:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "TCFRT3" = :status
+                WHERE "DNORT3" = :v_no
+                  AND TRIM("DCDRT3") = :doc_code
+                  AND TRIM("BRNRT3") = :branch_code
+                  AND TRIM("CMPRT3") = :company_code
+            """), {
+                "status": target_status,
+                "v_no": it.voucher_no,
+                "doc_code": (it.doc_code or "176").strip(),
+                "branch_code": (it.branch_code or "00").strip(),
+                "company_code": (it.company_code or "99").strip()
+            })
+            count += 1
+    elif has_vouchers and req.voucher_nos:
+        sql = text("""
+            UPDATE iszdta."BIKRT3"
+            SET "TCFRT3" = :status
+            WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" IN ('176', '177')
+        """)
+        db.execute(sql, {"status": target_status, "v_nos": req.voucher_nos})
+        count = len(req.voucher_nos)
+
     db.commit()
 
-    msg = f"บันทึกส่งใบอนุมัติการจ่ายเงิน {len(req.voucher_nos)} รายการ ไปยังสำนักงานใหญ่เรียบร้อยแล้ว" if target_status == 'Y' else f"ยกเลิกการส่ง สนญ. {len(req.voucher_nos)} รายการเรียบร้อยแล้ว"
+    msg = f"บันทึกส่งใบอนุมัติการจ่ายเงิน {count} รายการ ไปยังสำนักงานใหญ่เรียบร้อยแล้ว" if target_status == 'Y' else f"ยกเลิกการส่ง สนญ. {count} รายการเรียบร้อยแล้ว"
     return {
         "status": "success",
         "message": msg,
-        "count": len(req.voucher_nos),
-        "updated_count": len(req.voucher_nos)
+        "count": count,
+        "updated_count": count
     }
 
 
@@ -1438,19 +1512,42 @@ def get_apm195c_transfers(
 
 @router.post("/apm195c/process")
 def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = Depends(get_db)):
-    """Mark selected vouchers as processed for bank transfer"""
-    if not req.voucher_nos:
+    """Mark selected vouchers as processed for bank transfer with composite key safety"""
+    has_items = bool(req.items and len(req.items) > 0)
+    has_vouchers = bool(req.voucher_nos and len(req.voucher_nos) > 0)
+
+    if not has_items and not has_vouchers:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการโอนเงินอย่างน้อย 1 รายการ")
 
-    sql = text("""
-        UPDATE iszdta."BIKRT3"
-        SET "TCFRT3" = 'Y'
-        WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" = '176'
-    """)
-    db.execute(sql, {"v_nos": req.voucher_nos})
+    count = 0
+    if has_items and req.items:
+        for it in req.items:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "TCFRT3" = 'Y'
+                WHERE "DNORT3" = :v_no
+                  AND TRIM("DCDRT3") = :doc_code
+                  AND TRIM("BRNRT3") = :branch_code
+                  AND TRIM("CMPRT3") = :company_code
+            """), {
+                "v_no": it.voucher_no,
+                "doc_code": (it.doc_code or "176").strip(),
+                "branch_code": (it.branch_code or "00").strip(),
+                "company_code": (it.company_code or "99").strip()
+            })
+            count += 1
+    elif has_vouchers and req.voucher_nos:
+        sql = text("""
+            UPDATE iszdta."BIKRT3"
+            SET "TCFRT3" = 'Y'
+            WHERE "DNORT3" = ANY(:v_nos) AND "DCDRT3" = '176'
+        """)
+        db.execute(sql, {"v_nos": req.voucher_nos})
+        count = len(req.voucher_nos)
+
     db.commit()
 
-    return {"status": "success", "message": f"ดำเนินการสั่งโอนเงินผ่านธนาคารสำหรับ {len(req.voucher_nos)} รายการ สำเร็จ"}
+    return {"status": "success", "message": f"ดำเนินการสั่งโอนเงินผ่านธนาคารสำหรับ {count} รายการ สำเร็จ"}
 
 
 # ==============================================================================

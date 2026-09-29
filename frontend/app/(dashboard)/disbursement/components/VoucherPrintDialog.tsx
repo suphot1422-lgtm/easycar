@@ -358,13 +358,13 @@ export function VoucherPrintDialog({
     }
 
     try {
-      // Create hidden iframe for pure, isolated print output (prevents Radix UI modal clipping & blank pages)
+      // Position iframe off-screen with standard A4 canvas dimensions
       const iframe = document.createElement("iframe")
       iframe.style.position = "fixed"
-      iframe.style.right = "0"
-      iframe.style.bottom = "0"
-      iframe.style.width = "0"
-      iframe.style.height = "0"
+      iframe.style.left = "-9999px"
+      iframe.style.top = "-9999px"
+      iframe.style.width = "794px"
+      iframe.style.height = "1123px"
       iframe.style.border = "0"
       document.body.appendChild(iframe)
 
@@ -414,16 +414,23 @@ export function VoucherPrintDialog({
                 box-shadow: none !important;
                 background: transparent !important;
               }
+              .print-page-break {
+                display: block !important;
+                page-break-before: always !important;
+                break-before: page !important;
+                clear: both !important;
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                visibility: hidden !important;
+              }
               .voucher-print-item {
                 display: block !important;
                 width: 100% !important;
                 page-break-after: always !important;
                 break-after: page !important;
                 clear: both !important;
-              }
-              .voucher-print-item + .voucher-print-item {
-                page-break-before: always !important;
-                break-before: page !important;
               }
               .voucher-print-item:last-child {
                 page-break-after: auto !important;
@@ -526,27 +533,41 @@ export function VoucherPrintDialog({
             className="w-full flex flex-col items-center"
           >
             {voucherList.map((vData, idx) => (
-              <div key={idx} className="voucher-print-item w-full max-w-3xl mb-8 print:mb-0">
-                {isMulti && (
-                  <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 text-[10px]">
-                        ใบที่ {idx + 1} / {voucherList.length}
-                      </Badge>
-                      <span>เลขที่ {vData.doc_no} — {vData.payee_name}</span>
-                    </div>
-                    <span className="font-mono text-indigo-900 dark:text-indigo-400 font-bold">
-                      {formatCurrency(vData.net_amount)} บาท
-                    </span>
-                  </div>
+              <React.Fragment key={idx}>
+                {idx > 0 && (
+                  <div
+                    className="print-page-break print:block hidden"
+                    style={{
+                      pageBreakBefore: "always",
+                      breakBefore: "page",
+                      clear: "both",
+                      height: "0px",
+                      lineHeight: "0px"
+                    }}
+                  />
                 )}
-                <SingleVoucherSheet
-                  data={vData}
-                  isMulti={isMulti}
-                  index={idx + 1}
-                  total={voucherList.length}
-                />
-              </div>
+                <div className="voucher-print-item w-full max-w-3xl mb-8 print:mb-0">
+                  {isMulti && (
+                    <div className="print:hidden mb-2 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 text-[10px]">
+                          ใบที่ {idx + 1} / {voucherList.length}
+                        </Badge>
+                        <span>เลขที่ {vData.doc_no} — {vData.payee_name}</span>
+                      </div>
+                      <span className="font-mono text-indigo-900 dark:text-indigo-400 font-bold">
+                        {formatCurrency(vData.net_amount)} บาท
+                      </span>
+                    </div>
+                  )}
+                  <SingleVoucherSheet
+                    data={vData}
+                    isMulti={isMulti}
+                    index={idx + 1}
+                    total={voucherList.length}
+                  />
+                </div>
+              </React.Fragment>
             ))}
           </div>
         </div>
