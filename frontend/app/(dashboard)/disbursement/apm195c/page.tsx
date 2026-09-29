@@ -1076,31 +1076,22 @@ export default function APM195CPage() {
             type="button"
             size="sm"
             onClick={handleOpenConfirmModal}
+            disabled={stats.selectedPendingCount === 0}
             className={cn(
               "text-xs h-8 px-3.5 flex items-center gap-1.5 font-medium shadow-sm transition-all",
               stats.selectedPendingCount > 0
-                ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : stats.selectedCount > 0
-                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 cursor-pointer"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-60"
+                ? "bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-50 shadow-none"
             )}
             title={
-              stats.selectedCount === 0
-                ? "เลือกรายการรอโอน แล้วกดยืนยันการโอนเงิน (F9)"
-                : stats.selectedPendingCount === 0
-                ? "รายการที่เลือกมีสถานะ 'โอนแล้ว' ทั้งหมด (คลิกเพื่อดูคำแนะนำ หรือใช้ปุ่ม F4 ยกเลิกสถานะ)"
-                : `คลิกเพื่อยืนยันการโอนเงิน ${stats.selectedPendingCount} รายการ`
+              stats.selectedPendingCount === 0
+                ? "กรุณาเลือกรายการที่มีสถานะ 'รอโอนธนาคาร' เพื่อยืนยันการโอนเงิน (F9)"
+                : `คลิกเพื่อยืนยันการโอนเงิน ${stats.selectedPendingCount} รายการ (F9)`
             }
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>
-              ยืนยันการโอนเงิน{" "}
-              {stats.selectedPendingCount > 0
-                ? `(${stats.selectedPendingCount} ใบ)`
-                : stats.selectedCount > 0
-                ? `(โอนแล้วทั้งหมด)`
-                : ""}{" "}
-              (F9)
+              ยืนยันการโอนเงิน {stats.selectedPendingCount > 0 ? `(${stats.selectedPendingCount} ใบ)` : ""} (F9)
             </span>
           </Button>
 
