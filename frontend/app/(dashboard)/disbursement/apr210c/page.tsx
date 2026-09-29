@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, Printer, Download, ArrowLeft,
+  Search, RefreshCw, Printer, Download,
   ChevronLeft, ChevronRight, Filter, Calendar, DollarSign
 } from "lucide-react"
 import { Button } from "@/components/ui/button"

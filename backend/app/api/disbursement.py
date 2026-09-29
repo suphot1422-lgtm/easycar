@@ -13,6 +13,7 @@ Programs:
   - APM240C: ทำการเปลี่ยนหรือแลกเช็ค (Process Debit Note Cheque Return)
 Database: PostgreSQL schema iszdta (BIKRT1, BIKRT3, BIKRT9, BIKVM1, BIKCDE, BIKYM1, BIKYM2, GSKGT2, GSKAC1)
 """
+import re
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -21,6 +22,23 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 
 router = APIRouter()
+
+
+def _split_narrative_payee(raw_name: str) -> tuple[str, str]:
+    """
+    If raw_name is like 'PASQT26000013 คุณเฉลิมชัย ศรีสุข' or 'SVQU25003982 คุณสำรวย สังข์สุุทธ' or 'กอ626รย คุณ ชัยวัฒน์ สมมุติ',
+    extract ref 'PASQT26000013' and clean name 'คุณเฉลิมชัย ศรีสุข'.
+    """
+    if not raw_name:
+        return "", ""
+    s = raw_name.strip()
+    parts = s.split(maxsplit=1)
+    if len(parts) == 2:
+        token = parts[0].strip()
+        rest = parts[1].strip()
+        if re.search(r'[A-Za-z0-9]', token) and len(token) >= 3:
+            return token, rest
+    return "", s
 
 
 def _format_as400_dmy(num_date: Optional[Any]) -> str:
@@ -96,10 +114,10 @@ class APM260VoucherSaveRequest(BaseModel):
     branch_code: str = "00"
     doc_code: str = "176"
     voucher_no: Optional[int] = None
-    approval_date: str  # DD/MM/YY
+    approval_date: Optional[str] = None  # DD/MM/YY
     due_date: Optional[str] = None  # DD/MM/YY
-    vendor_code: str
-    payee_name: str
+    vendor_code: Optional[str] = ""
+    payee_name: Optional[str] = ""
     tax_id: Optional[str] = ""
     payee_address1: Optional[str] = ""
     payee_address2: Optional[str] = ""
@@ -113,6 +131,8 @@ class APM260VoucherSaveRequest(BaseModel):
     status: str = "A"
     invoices: Optional[List[APM260InvoiceLine]] = []
     gl_entries: Optional[List[APM260GLEntry]] = []
+    header: Optional[Dict[str, Any]] = None
+    payee: Optional[Dict[str, Any]] = None
 
 
 class APM180BatchSendRequest(BaseModel):
@@ -411,6 +431,9 @@ def get_apm260c_vouchers(
         p_type = r["payin_type"]
         p_label = "โอนในเขต (Local)" if p_type == "L" else ("โอนข้ามเขต (Upcountry)" if p_type == "U" else p_type)
 
+        raw_name = r["payee_name"] or r["vendor_name"] or ""
+        doc_ref, clean_name = _split_narrative_payee(raw_name)
+
         items.append({
             "status": r["status"] or "A",
             "fiscal_year": int(r["fiscal_year"]),
@@ -428,7 +451,9 @@ def get_apm260c_vouchers(
             "vendor_code": r["vendor_code"] or "",
             "payee_code": r["vendor_code"] or "",
             "vendor_name": r["vendor_name"] or "",
-            "payee_name": r["payee_name"] or r["vendor_name"] or "",
+            "payee_name": clean_name or r["vendor_name"] or "",
+            "doc_ref": doc_ref,
+            "raw_payee_name": raw_name,
             "tax_id": r["tax_id"] or "",
             "payee_address1": r["payee_address1"] or "",
             "payee_address2": r["payee_address2"] or "",
@@ -649,7 +674,28 @@ def get_apm260c_voucher_detail(voucher_no: int, db: Session = Depends(get_db)):
 @router.post("/apm260c")
 def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(get_db)):
     """Create a new Payment Approval Voucher in BIKRT3 & BIKRT9"""
-    v_no = req.voucher_no
+    h = req.header or {}
+    p = req.payee or {}
+    v_no = h.get("voucher_no") or req.voucher_no
+    app_date_str = h.get("voucher_date_formatted") or h.get("approval_date") or req.approval_date
+    due_date_str = h.get("due_date_formatted") or h.get("due_date") or req.due_date or app_date_str
+    v_code = h.get("payee_code") or h.get("vendor_code") or req.vendor_code or ""
+    p_name = p.get("payee_name") or h.get("payee_name") or req.payee_name or ""
+    t_id = p.get("tax_id") or h.get("tax_id") or req.tax_id or ""
+    addr1 = p.get("address1") or h.get("payee_address1") or req.payee_address1 or ""
+    addr2 = p.get("address2") or h.get("payee_address2") or req.payee_address2 or ""
+    b_code = h.get("bank_code") or req.bank_code or ""
+    p_type = h.get("payin_type") or req.payin_type or "L"
+    wht_flag = h.get("withholding_tax_flag") or req.withholding_tax_flag or "Y"
+    t_model = h.get("tax_model") or req.tax_model or "B"
+    tot_amt = float(h.get("total_amount") if h.get("total_amount") is not None else req.approved_amount)
+    tot_wht = float(h.get("total_tax") if h.get("total_tax") is not None else req.wht_amount)
+    narr = h.get("remark") or h.get("narrative") or req.narrative or ""
+    cmp_code = h.get("company_code") or req.company_code or "99"
+    brn_code = h.get("branch_code") or req.branch_code or "00"
+    doc_c = h.get("doc_code") or req.doc_code or "176"
+    sts = h.get("status") or req.status or "A"
+
     if not v_no or v_no == 0:
         max_sql = text("""
             SELECT COALESCE(MAX("DNORT3"), 10000) AS max_no 
@@ -659,8 +705,8 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
         m_row = db.execute(max_sql).mappings().fetchone()
         v_no = int(m_row["max_no"]) + 1
 
-    app_dt_num = _parse_dmy_to_yymmdd(req.approval_date) or 260101
-    due_dt_num = _parse_dmy_to_yymmdd(req.due_date) if req.due_date else app_dt_num
+    app_dt_num = _parse_dmy_to_yymmdd(app_date_str) or 260101
+    due_dt_num = _parse_dmy_to_yymmdd(due_date_str) if due_date_str else app_dt_num
 
     insert_header_sql = text("""
         INSERT INTO iszdta."BIKRT3" (
@@ -674,22 +720,22 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
         )
     """)
     db.execute(insert_header_sql, {
-        "status": req.status or "A",
+        "status": sts,
         "year": req.fiscal_year,
-        "cmp": req.company_code,
-        "brn": req.branch_code,
-        "doc_code": req.doc_code or "176",
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "doc_code": doc_c,
         "v_no": v_no,
         "app_dt": app_dt_num,
         "due_dt": due_dt_num,
-        "vno": req.vendor_code,
-        "bank": req.bank_code,
-        "pin": req.payin_type,
-        "amt": req.approved_amount,
-        "wht": req.wht_amount,
-        "vat": req.withholding_tax_flag,
-        "wht_type": req.tax_model,
-        "narrative": req.narrative or "",
+        "vno": v_code,
+        "bank": b_code,
+        "pin": p_type,
+        "amt": tot_amt,
+        "wht": tot_wht,
+        "vat": wht_flag,
+        "wht_type": t_model,
+        "narrative": narr,
     })
 
     insert_payee_sql = text("""
@@ -704,14 +750,14 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
     """)
     db.execute(insert_payee_sql, {
         "year": req.fiscal_year,
-        "cmp": req.company_code,
-        "brn": req.branch_code,
-        "doc_code": req.doc_code or "176",
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "doc_code": doc_c,
         "v_no": v_no,
-        "payee": req.payee_name,
-        "tax_id": req.tax_id or "",
-        "addr1": req.payee_address1 or "",
-        "addr2": req.payee_address2 or "",
+        "payee": p_name,
+        "tax_id": t_id,
+        "addr1": addr1,
+        "addr2": addr2,
     })
 
     if req.invoices:
@@ -729,21 +775,21 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 )
             """)
             db.execute(insert_line_sql, {
-                "status": req.status or "A",
+                "status": sts,
                 "year": req.fiscal_year,
-                "cmp": req.company_code,
-                "brn": req.branch_code,
+                "cmp": cmp_code,
+                "brn": brn_code,
                 "v_no": v_no,
                 "seq": idx,
                 "inv_no": inv.invoice_no,
                 "inv_dt": inv_dt_num,
                 "dep": inv.department or "00",
-                "vno": req.vendor_code,
+                "vno": v_code,
                 "amt": inv.invoice_amount,
                 "wht": inv.wht_amount,
                 "vat": inv.vat_flag or "Y",
                 "vat_rate": inv.vat_rate,
-                "narrative": inv.narrative or req.narrative or "",
+                "narrative": inv.narrative or narr,
             })
 
     db.commit()
@@ -754,8 +800,29 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
 @router.put("/apm260c/{voucher_no}")
 def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: Session = Depends(get_db)):
     """Update existing Payment Approval Voucher"""
-    app_dt_num = _parse_dmy_to_yymmdd(req.approval_date)
-    due_dt_num = _parse_dmy_to_yymmdd(req.due_date) if req.due_date else app_dt_num
+    h = req.header or {}
+    p = req.payee or {}
+    app_date_str = h.get("voucher_date_formatted") or h.get("approval_date") or req.approval_date
+    due_date_str = h.get("due_date_formatted") or h.get("due_date") or req.due_date or app_date_str
+    v_code = h.get("payee_code") or h.get("vendor_code") or req.vendor_code or ""
+    p_name = p.get("payee_name") or h.get("payee_name") or req.payee_name or ""
+    t_id = p.get("tax_id") or h.get("tax_id") or req.tax_id or ""
+    addr1 = p.get("address1") or h.get("payee_address1") or req.payee_address1 or ""
+    addr2 = p.get("address2") or h.get("payee_address2") or req.payee_address2 or ""
+    b_code = h.get("bank_code") or req.bank_code or ""
+    p_type = h.get("payin_type") or req.payin_type or "L"
+    wht_flag = h.get("withholding_tax_flag") or req.withholding_tax_flag or "Y"
+    t_model = h.get("tax_model") or req.tax_model or "B"
+    tot_amt = float(h.get("total_amount") if h.get("total_amount") is not None else req.approved_amount)
+    tot_wht = float(h.get("total_tax") if h.get("total_tax") is not None else req.wht_amount)
+    narr = h.get("remark") or h.get("narrative") or req.narrative or ""
+    cmp_code = h.get("company_code") or req.company_code or "99"
+    brn_code = h.get("branch_code") or req.branch_code or "00"
+    doc_c = h.get("doc_code") or req.doc_code or "176"
+    sts = h.get("status") or req.status or "A"
+
+    app_dt_num = _parse_dmy_to_yymmdd(app_date_str)
+    due_dt_num = _parse_dmy_to_yymmdd(due_date_str) if due_date_str else app_dt_num
 
     upd_header_sql = text("""
         UPDATE iszdta."BIKRT3"
@@ -773,17 +840,17 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
         WHERE "DNORT3" = :v_no AND "DCDRT3" IN ('176', '177')
     """)
     db.execute(upd_header_sql, {
-        "status": req.status or "A",
+        "status": sts,
         "app_dt": app_dt_num,
         "due_dt": due_dt_num,
-        "vno": req.vendor_code,
-        "bank": req.bank_code,
-        "pin": req.payin_type,
-        "amt": req.approved_amount,
-        "wht": req.wht_amount,
-        "vat": req.withholding_tax_flag,
-        "wht_type": req.tax_model,
-        "narrative": req.narrative or "",
+        "vno": v_code,
+        "bank": b_code,
+        "pin": p_type,
+        "amt": tot_amt,
+        "wht": tot_wht,
+        "vat": wht_flag,
+        "wht_type": t_model,
+        "narrative": narr,
         "v_no": voucher_no,
     })
 
@@ -796,10 +863,10 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
         WHERE "DNORT9" = :v_no
     """)
     res = db.execute(upd_payee_sql, {
-        "payee": req.payee_name,
-        "tax_id": req.tax_id or "",
-        "addr1": req.payee_address1 or "",
-        "addr2": req.payee_address2 or "",
+        "payee": p_name,
+        "tax_id": t_id,
+        "addr1": addr1,
+        "addr2": addr2,
         "v_no": voucher_no,
     })
     if res.rowcount == 0:
@@ -814,14 +881,14 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
         """)
         db.execute(insert_payee_sql, {
             "year": req.fiscal_year,
-            "cmp": req.company_code,
-            "brn": req.branch_code,
-            "doc_code": req.doc_code or "176",
+            "cmp": cmp_code,
+            "brn": brn_code,
+            "doc_code": doc_c,
             "v_no": voucher_no,
-            "payee": req.payee_name,
-            "tax_id": req.tax_id or "",
-            "addr1": req.payee_address1 or "",
-            "addr2": req.payee_address2 or "",
+            "payee": p_name,
+            "tax_id": t_id,
+            "addr1": addr1,
+            "addr2": addr2,
         })
 
     if req.invoices is not None and len(req.invoices) > 0:

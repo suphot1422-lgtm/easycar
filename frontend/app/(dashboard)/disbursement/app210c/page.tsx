@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, CheckCircle2, ArrowLeft,
+  Search, RefreshCw, CheckCircle2,
   ChevronLeft, ChevronRight, CheckSquare, Square,
   Clock, DollarSign, Filter
 } from "lucide-react"
@@ -188,19 +188,9 @@ export default function APP210CPage() {
   return (
     <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0">
 
-      {/* Section 1: Title Header Bar */}
+      {/* Section 1: Title Header Bar (Rule 10: No top-left back button) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>กลับเมนูหลัก</span>
-          </Button>
           <div className="flex items-center gap-2">
             <Clock className="w-5 h-5 text-rose-600" />
             <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">

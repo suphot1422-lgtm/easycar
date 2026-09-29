@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search, RefreshCw, Plus, ArrowLeft, ArrowRightLeft,
+  Search, RefreshCw, Plus, ArrowRightLeft,
   ChevronLeft, ChevronRight, Eye, Printer, AlertCircle, CheckCircle2, Trash2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -360,19 +360,11 @@ export default function APM280CPage() {
   const isGLBalanced = Math.abs(totalDr - totalCr) < 0.01
 
   return (
-    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0 text-xs font-sans">
-      {/* ── Top Header Bar ── */}
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-20">
+      <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-3 flex flex-col">
+      {/* ── Top Header Bar (Rule 10: No top-left back button) ── */}
       <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="h-8 px-2 text-slate-600 hover:text-slate-900 dark:text-slate-300 border-slate-300 text-xs"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            <span>กลับเมนูหลัก</span>
-          </Button>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded text-xs">
@@ -430,9 +422,9 @@ export default function APM280CPage() {
       </div>
 
       {/* ── Transfers Master Table Card (Rule 12: Viewport Bounded & Inner Scroll) ── */}
-      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
-        <div className="flex-1 min-h-0 overflow-auto">
-          <Table>
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+        <div className="overflow-auto max-h-[calc(100vh-390px)] min-h-[260px] relative scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+          <Table className="text-xs w-full border-collapse">
             <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shadow-sm text-xs">
               <TableRow>
                 <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
@@ -524,52 +516,81 @@ export default function APM280CPage() {
           </Table>
         </div>
 
-        {/* ── Pagination (shrink-0) ── */}
-        <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 shrink-0">
+        {/* ── Pagination Controls inside Card (Rule 7) ── */}
+        <div className="p-2.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 mt-auto z-10">
           <div>
-            <span>หน้า {page} จาก {totalPages} หน้า</span>
-            <span className="mx-2">•</span>
-            <span>แสดงแถว {paginatedTransfers.length} รายการ (จากทั้งหมด {filteredTransfers.length})</span>
+            แสดง {paginatedTransfers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
+            {Math.min(page * PAGE_SIZE, filteredTransfers.length)} จากทั้งหมด{" "}
+            {filteredTransfers.length.toLocaleString()} รายการ (หน้าละ {PAGE_SIZE} แถว)
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <Button
-              size="sm"
               variant="outline"
+              size="sm"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 w-7 p-0"
+              className="h-7 px-2 text-xs"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5 mr-1" /> ก่อนหน้า
             </Button>
+            <span className="px-2 font-medium text-slate-700 dark:text-slate-300">
+              หน้า {page} / {totalPages}
+            </span>
             <Button
-              size="sm"
               variant="outline"
+              size="sm"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 w-7 p-0"
+              className="h-7 px-2 text-xs"
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </div>
         </div>
       </div>
+    </div>
 
-      {/* ── Pinned Footer Bar (AS/400 Blueprint Standard - shrink-0) ── */}
-      <div className="bg-slate-800 dark:bg-slate-950 text-slate-200 px-4 py-2 rounded-lg flex items-center justify-between text-xs shrink-0 shadow-md">
-        <div className="flex items-center gap-4">
-          <span className="font-medium text-slate-300">[F1] จัดทำใบโอนเงิน</span>
-          <span className="font-medium text-slate-300">[F12] รีเฟรช</span>
-          <span className="font-medium text-slate-300">[Enter] ดูข้อมูล/พิมพ์ใบสำคัญ</span>
-        </div>
-        <div>
-          <button
-            onClick={() => router.push("/disbursement")}
-            className="flex items-center gap-1 text-red-400 hover:text-red-300 font-bold transition-colors"
-          >
-            <span>ออก (F3)</span>
-          </button>
-        </div>
+    {/* Fixed Bottom Footer Bar (APM130 Standard) */}
+    <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
+      <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+        <span>
+          แสดง <strong>{filteredTransfers.length}</strong> รายการ จาก AS/400
+        </span>
       </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          onClick={handleOpenAdd}
+          className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>+ จัดทำใบโอนเงิน (F1)</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={fetchTransfers}
+          disabled={loading}
+          className="h-8 text-xs gap-1 text-slate-600 border-slate-300"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          <span>รีเฟรช (F12)</span>
+        </Button>
+      </div>
+
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => router.push("/disbursement")}
+          className="h-8 text-xs text-slate-600 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+        >
+          ออก (F3)
+        </Button>
+      </div>
+    </footer>
 
       {/* ── 3-STEP WIZARD (SCRN01 Header -> SCRN02 GL Distribution -> SCRN03 Summary) ── */}
       <Dialog open={entryModalOpen} onOpenChange={setEntryModalOpen}>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, Send, CheckCircle2, Clock,
-  ArrowLeft, CheckSquare, Square, ChevronLeft, ChevronRight,
+  CheckSquare, Square, ChevronLeft, ChevronRight,
   Filter, FileText, AlertCircle, RotateCcw
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -193,21 +193,12 @@ export default function APM180CPage() {
   }, [vouchers, selectedVouchers])
 
   return (
-    <div className="h-full flex flex-col gap-2.5 max-w-[1600px] mx-auto w-full min-h-0">
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-20">
+      <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-3 flex flex-col">
 
-      {/* Section 1: Title Header Bar */}
+      {/* Section 1: Title Header Bar (Rule 10: No top-left back button) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/disbursement")}
-            className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300 font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>กลับเมนูหลัก</span>
-          </Button>
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-rose-600" />
             <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -272,9 +263,9 @@ export default function APM180CPage() {
       </div>
 
       {/* Section 3: Data Table Card (Rule 12: Viewport Bounded & Inner Scroll) */}
-      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
-        <div className="flex-1 min-h-0 overflow-auto">
-          <Table>
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+        <div className="overflow-auto max-h-[calc(100vh-390px)] min-h-[260px] relative scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+          <Table className="text-xs w-full border-collapse">
             <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 backdrop-blur-sm border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10 shadow-sm">
               <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                   <TableHead className="w-12 text-center">
@@ -393,99 +384,111 @@ export default function APM180CPage() {
             </Table>
           </div>
 
-          {/* Pagination Controls */}
-          <div className="px-4 py-2.5 bg-slate-50/50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
-            <div className="text-slate-600 dark:text-slate-400">
-              แสดง {paginatedVouchers.length} จากทั้งหมด{" "}
-              <span className="font-bold text-slate-900 dark:text-slate-100">{filteredVouchers.length}</span> รายการ
+          {/* Pagination Controls inside Card (Rule 7) */}
+          <div className="p-2.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 mt-auto z-10">
+            <div>
+              แสดง {paginatedVouchers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
+              {Math.min(page * PAGE_SIZE, filteredVouchers.length)} จากทั้งหมด{" "}
+              {filteredVouchers.length.toLocaleString()} รายการ (หน้าละ {PAGE_SIZE} แถว)
             </div>
-
             <div className="flex items-center gap-1.5">
               <Button
-                size="sm"
                 variant="outline"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="h-7 text-xs border-slate-300"
+                className="h-7 px-2 text-xs"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>ก่อนหน้า</span>
+                <ChevronLeft className="h-3.5 w-3.5 mr-1" /> ก่อนหน้า
               </Button>
-              <span className="px-2 font-medium font-mono text-slate-700 dark:text-slate-300">
+              <span className="px-2 font-medium text-slate-700 dark:text-slate-300">
                 หน้า {page} / {totalPages}
               </span>
               <Button
-                size="sm"
                 variant="outline"
+                size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                className="h-7 text-xs border-slate-300"
+                className="h-7 px-2 text-xs"
               >
-                <span>ถัดไป</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                ถัดไป <ChevronRight className="h-3.5 w-3.5 ml-1" />
               </Button>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Section 4: Locked Pinned Footer Bar (ตามกฎ AGENTS.md Rule 10 & Rule 12) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
-          <div className="flex items-center gap-4">
-            <span className="text-slate-600 dark:text-slate-400">
-              เลือกแล้ว:{" "}
-              <span className="font-mono font-bold text-rose-700 dark:text-rose-400 text-sm">
-                {stats.selectedCount}
-              </span>{" "}
-              รายการ
-              {stats.selectedCount > 0 && (
-                <span className="ml-1 text-slate-700 dark:text-slate-300 font-bold font-mono">
-                  ({formatCurrency(stats.selectedTotal)} บาท)
-                </span>
-              )}
-            </span>
-            <span className="text-slate-400">|</span>
-            <span className="text-slate-500 text-[11px] font-mono">
-              [Space/คลิก] เลือก | [F9] {statusFilter === "Y" ? "ยกเลิกส่ง" : "ส่ง สนง.ใหญ่"} | [F12] รีเฟรช
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {statusFilter === "Y" ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleBatchAction("cancel")}
-                disabled={processing || selectedVouchers.length === 0}
-                className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>ยกเลิกการส่ง ({selectedVouchers.length}) (F9)</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleBatchAction("send")}
-                disabled={processing || selectedVouchers.length === 0}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>ส่งสำนักงานใหญ่ ({selectedVouchers.length}) (F9)</span>
-              </Button>
+      {/* Section 4: Fixed Bottom Footer Bar (APM130 Standard) */}
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
+        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+          <span>
+            เลือกแล้ว:{" "}
+            <strong className="font-mono font-bold text-rose-700 dark:text-rose-400 text-sm">
+              {stats.selectedCount}
+            </strong>{" "}
+            รายการ
+            {stats.selectedCount > 0 && (
+              <span className="ml-1 text-slate-700 dark:text-slate-300 font-bold font-mono">
+                ({formatCurrency(stats.selectedTotal)} บาท)
+              </span>
             )}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/disbursement")}
-              className="text-xs h-8 px-3 border-slate-300 text-slate-700 dark:text-slate-200"
-            >
-              <span>ออก (F3)</span>
-            </Button>
-          </div>
+          </span>
+          <span className="text-slate-400">|</span>
+          <span>
+            แสดง <strong>{filteredVouchers.length}</strong> รายการ จาก AS/400
+          </span>
         </div>
 
-      </div>
+        <div className="flex items-center gap-2">
+          {statusFilter === "Y" ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleBatchAction("cancel")}
+              disabled={processing || selectedVouchers.length === 0}
+              className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>ยกเลิกการส่ง ({selectedVouchers.length}) (F9)</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleBatchAction("send")}
+              disabled={processing || selectedVouchers.length === 0}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 font-medium shadow-sm"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>ส่งสำนักงานใหญ่ ({selectedVouchers.length}) (F9)</span>
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={fetchVouchers}
+            disabled={loading}
+            className="h-8 text-xs gap-1 text-slate-600 border-slate-300"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+            <span>รีเฟรช (F12)</span>
+          </Button>
+        </div>
+
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/disbursement")}
+            className="h-8 text-xs text-slate-600 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+          >
+            ออก (F3)
+          </Button>
+        </div>
+      </footer>
+    </div>
   )
 }
