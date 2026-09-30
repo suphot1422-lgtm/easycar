@@ -2938,50 +2938,106 @@ def get_apm280c_transfers(
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List inter-bank transfers (from BIKRT1 where RGCRT1 = '403')"""
-    conditions = ["(r.\"RGCRT1\" = '403' OR r.\"BAKRT1\" ILIKE '%TRF%')"]
+    """List inter-bank / inter-book transfers (from GSKGT1 where DCDGT1 IN ('C00', 'C01', 'C02') and BIKRT1 where RGCRT1 = '403' or DCDRT1 = '403')"""
+    page_num = int(page) if isinstance(page, int) else 1
+    page_size_num = int(page_size) if isinstance(page_size, int) else 20
+    cte_sql = """
+        WITH gsk_transfers AS (
+            SELECT 
+                COALESCE(g."STSGT1", 'A') AS status,
+                TRIM(g."CMPGT1") AS company_code,
+                TRIM(g."BRNGT1") AS branch_code,
+                g."DNOGT1" AS transfer_no,
+                g."DDTGT1" AS transfer_date_num,
+                COALESCE(
+                    NULLIF(STRING_AGG(DISTINCT TRIM(a."TNMAC1"), ' / ') FILTER (WHERE g."DCRGT1" = 'C' AND g."AGPGT1" = '0' AND g."ASGGT1" = '2'), ''),
+                    NULLIF(STRING_AGG(DISTINCT TRIM(a."TNMAC1"), ' / ') FILTER (WHERE g."DCRGT1" = 'C'), ''),
+                    '-'
+                ) AS from_bank,
+                COALESCE(
+                    NULLIF(STRING_AGG(DISTINCT TRIM(a."TNMAC1"), ' / ') FILTER (WHERE g."DCRGT1" = 'D' AND g."AGPGT1" = '0' AND g."ASGGT1" = '2'), ''),
+                    NULLIF(STRING_AGG(DISTINCT TRIM(a."TNMAC1"), ' / ') FILTER (WHERE g."DCRGT1" = 'D'), ''),
+                    '-'
+                ) AS to_bank,
+                COALESCE(SUM(CASE WHEN g."DCRGT1" = 'D' THEN g."AMTGT1" ELSE 0 END), 0) AS amount,
+                COALESCE(MAX(TRIM(g."CHQGT1")), '') AS cheque_no,
+                COALESCE(MAX(TRIM(g."NARGT1")), '') AS narrative
+            FROM iszdta."GSKGT1" g
+            LEFT JOIN iszdta."GSKAC1" a ON TRIM(a."CMPAC1") = TRIM(g."CMPGT1")
+                                          AND a."AGPAC1" = g."AGPGT1" AND a."ASGAC1" = g."ASGGT1" 
+                                          AND a."ATPAC1" = g."ATPGT1" AND a."ARNAC1" = g."ARNGT1"
+            WHERE g."DCDGT1" IN ('C00', 'C01', 'C02')
+            GROUP BY g."STSGT1", g."CMPGT1", g."BRNGT1", g."DNOGT1", g."DDTGT1"
+        ),
+        rt1_transfers AS (
+            SELECT 
+                COALESCE(r."STSRT1", 'A') AS status,
+                TRIM(r."CMPRT1") AS company_code,
+                TRIM(r."BRNRT1") AS branch_code,
+                r."DNORT1" AS transfer_no,
+                r."IDTRT1" AS transfer_date_num,
+                COALESCE(TRIM(r."BAKRT1"), '-') AS from_bank,
+                COALESCE(TRIM(r."VNORT1"), '-') AS to_bank,
+                COALESCE(r."AMTRT1", 0) AS amount,
+                COALESCE(CAST(r."RGDRT1" AS TEXT), '') AS cheque_no,
+                COALESCE(TRIM(r."NARRT1"), '') AS narrative
+            FROM iszdta."BIKRT1" r
+            WHERE r."RGCRT1" = '403' OR r."DCDRT1" = '403'
+        ),
+        all_transfers AS (
+            SELECT * FROM gsk_transfers
+            UNION ALL
+            SELECT * FROM rt1_transfers
+            WHERE transfer_no NOT IN (SELECT transfer_no FROM gsk_transfers)
+        )
+    """
+
+    conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
     if search:
         conditions.append("""(
-            CAST(r."DNORT1" AS TEXT) ILIKE :search
-            OR TRIM(r."RDNRT1") ILIKE :search
-            OR TRIM(r."VNORT1") ILIKE :search
-            OR TRIM(r."NARRT1") ILIKE :search
+            CAST(transfer_no AS TEXT) ILIKE :search
+            OR from_bank ILIKE :search
+            OR to_bank ILIKE :search
+            OR narrative ILIKE :search
+            OR cheque_no ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(conditions)
 
     count_sql = text(f"""
+        {cte_sql}
         SELECT COUNT(*) AS total_count,
-               COALESCE(SUM(COALESCE(r."AMTRT1", 0)), 0) AS total_amt
-        FROM iszdta."BIKRT1" r
+               COALESCE(SUM(amount), 0) AS total_amt
+        FROM all_transfers
         WHERE {where_clause}
     """)
     totals = db.execute(count_sql, params).mappings().fetchone()
     total_count = int(totals["total_count"] if totals else 0)
     total_amt = float(totals["total_amt"] if totals else 0)
 
-    offset = (page - 1) * page_size
-    params["limit"] = page_size
+    offset = (page_num - 1) * page_size_num
+    params["limit"] = page_size_num
     params["offset"] = offset
 
     data_sql = text(f"""
+        {cte_sql}
         SELECT 
-            COALESCE(r."STSRT1", 'A') AS status,
-            TRIM(r."CMPRT1") AS company_code,
-            TRIM(r."BRNRT1") AS branch_code,
-            r."DNORT1" AS transfer_no,
-            r."IDTRT1" AS transfer_date_num,
-            TRIM(r."BAKRT1") AS from_bank,
-            TRIM(r."VNORT1") AS to_bank,
-            COALESCE(r."AMTRT1", 0) AS amount,
-            CAST(r."RGDRT1" AS TEXT) AS cheque_no,
-            TRIM(r."NARRT1") AS narrative
-        FROM iszdta."BIKRT1" r
+            status,
+            company_code,
+            branch_code,
+            transfer_no,
+            transfer_date_num,
+            from_bank,
+            to_bank,
+            amount,
+            cheque_no,
+            narrative
+        FROM all_transfers
         WHERE {where_clause}
-        ORDER BY r."DNORT1" DESC NULLS LAST
+        ORDER BY transfer_no DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(data_sql, params).mappings().fetchall()
@@ -2992,9 +3048,9 @@ def get_apm280c_transfers(
             "transfer_no": int(r["transfer_no"]) if r["transfer_no"] is not None else 0,
             "transfer_date": _format_as400_dmy(r["transfer_date_num"]),
             "transfer_date_formatted": _format_as400_dmy(r["transfer_date_num"]),
-            "from_bank": r["from_bank"] or "",
-            "to_bank": r["to_bank"] or "",
-            "amount": float(r["amount"]),
+            "from_bank": r["from_bank"] or "-",
+            "to_bank": r["to_bank"] or "-",
+            "amount": float(r["amount"] or 0),
             "cheque_no": r["cheque_no"] or "",
             "narrative": r["narrative"] or "",
         })
@@ -3002,22 +3058,96 @@ def get_apm280c_transfers(
     return {
         "items": items,
         "total": total_count,
-        "page": page,
-        "page_size": page_size,
-        "total_pages": (total_count + page_size - 1) // page_size if page_size > 0 else 1,
+        "page": page_num,
+        "page_size": page_size_num,
+        "total_pages": (total_count + page_size_num - 1) // page_size_num if page_size_num > 0 else 1,
         "total_amount_sum": total_amt,
     }
 
 
 @router.get("/apm280c/transfers/{transfer_no}")
 def get_apm280c_transfer_detail(transfer_no: int, db: Session = Depends(get_db)):
-    """Fetch transfer voucher detail with GL entries"""
-    return get_apm270c_payment_detail(payment_no=transfer_no, db=db)
+    """Fetch transfer voucher detail with GL entries from GSKGT1 or BIKRT1"""
+    sql = text("""
+        SELECT 
+            COALESCE(g."STSGT1", 'A') AS status,
+            TRIM(g."CMPGT1") AS company_code,
+            TRIM(g."BRNGT1") AS branch_code,
+            TRIM(g."DCDGT1") AS doc_type,
+            g."DNOGT1" AS transfer_no,
+            g."DDTGT1" AS transfer_date_num,
+            g."SEQGT1" AS seq_no,
+            TRIM(g."PFXGT1") AS prefix_code,
+            CONCAT(TRIM(g."AGPGT1"), '-', TRIM(g."ASGGT1"), '-', TRIM(g."ATPGT1"), '-', TRIM(g."ARNGT1")) AS account_code,
+            TRIM(a."TNMAC1") AS account_name,
+            TRIM(g."DCRGT1") AS debit_credit,
+            COALESCE(g."AMTGT1", 0) AS amount,
+            TRIM(g."CHQGT1") AS cheque_no,
+            TRIM(g."NARGT1") AS narrative
+        FROM iszdta."GSKGT1" g
+        LEFT JOIN iszdta."GSKAC1" a ON TRIM(a."CMPAC1") = TRIM(g."CMPGT1")
+                                      AND a."AGPAC1" = g."AGPGT1" AND a."ASGAC1" = g."ASGGT1" 
+                                      AND a."ATPAC1" = g."ATPGT1" AND a."ARNAC1" = g."ARNGT1"
+        WHERE g."DNOGT1" = :t_no AND g."DCDGT1" IN ('C00', 'C01', 'C02')
+        ORDER BY g."SEQGT1" ASC
+    """)
+    rows = db.execute(sql, {"t_no": transfer_no}).mappings().fetchall()
+
+    if rows:
+        first = rows[0]
+        gl_entries = []
+        from_banks = []
+        to_banks = []
+        tot_amt = 0.0
+        for r in rows:
+            dcr = (r["debit_credit"] or "D").upper()
+            amt = float(r["amount"] or 0)
+            acc_nm = r["account_name"] or ""
+            gl_entries.append({
+                "seq_no": int(r["seq_no"]),
+                "prefix_code": r["prefix_code"] or "0000",
+                "account_code": r["account_code"],
+                "account_name": acc_nm,
+                "debit_credit": dcr,
+                "amount": amt,
+                "narrative": r["narrative"] or "",
+            })
+            if dcr == "D":
+                tot_amt += amt
+                if acc_nm and acc_nm not in to_banks:
+                    to_banks.append(acc_nm)
+            else:
+                if acc_nm and acc_nm not in from_banks:
+                    from_banks.append(acc_nm)
+
+        header = {
+            "status": first["status"] or "A",
+            "transfer_no": transfer_no,
+            "payment_no": transfer_no,
+            "doc_no": transfer_no,
+            "transfer_date": _format_as400_dmy(first["transfer_date_num"]),
+            "transfer_date_formatted": _format_as400_dmy(first["transfer_date_num"]),
+            "company_code": first["company_code"] or "",
+            "branch_code": first["branch_code"] or "",
+            "from_bank": " / ".join(from_banks) if from_banks else "-",
+            "to_bank": " / ".join(to_banks) if to_banks else "-",
+            "amount": tot_amt,
+            "total_amount": tot_amt,
+            "cheque_no": first["cheque_no"] or "",
+            "narrative": first["narrative"] or "",
+        }
+        return {"header": header, "gl_entries": gl_entries}
+
+    # 2. Fallback to BIKRT1 / GSKGT2
+    try:
+        return get_apm270c_payment_detail(payment_no=transfer_no, db=db)
+    except Exception:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบสำคัญโอนเงินเลขที่ {transfer_no}")
 
 
 @router.post("/apm280c/transfers")
 def create_apm280c_transfer(req: APM280TransferRequest, db: Session = Depends(get_db)):
-    """Create a new Inter-bank Transfer Voucher in BIKRT1 and GSKGT2"""
+    """Create a new Inter-bank Transfer Voucher in BIKRT1, GSKGT1, and GSKGT2"""
     t_no = req.transfer_no
     if not t_no or t_no == 0:
         max_sql = text("SELECT COALESCE(MAX(\"DNORT1\"), 10000) AS max_no FROM iszdta.\"BIKRT1\"")
