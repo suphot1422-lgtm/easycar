@@ -2154,6 +2154,76 @@ export async function cancelICM110Voucher(docCode: string, docNo: number): Promi
   })
 }
 
+export interface ICR110VoucherItem {
+  status: string | null
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_code_name: string
+  doc_no: number
+  seq_no: number
+  doc_date: number
+  doc_date_formatted: string
+  ref_doc: string
+  total_amount: number
+  vat_amount: number
+  from_wh: string
+  from_wh_name: string
+  to_wh: string
+  to_wh_name: string
+  movement_code: string
+  movement_name?: string
+  line_count: number
+  total_qty: number
+  items_summary: string
+  serials_summary: string
+}
+
+export interface ICR110ListResponse {
+  total: number
+  total_amount: number
+  items: ICR110VoucherItem[]
+}
+
+export interface ICR110FilterParams {
+  company_code?: string
+  branch_code?: string
+  year?: string
+  doc_code?: string
+  doc_no_from?: number
+  doc_no_to?: number
+  doc_no?: number
+  date_from?: number
+  date_to?: number
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+export async function getICR110Vouchers(params: ICR110FilterParams = {}): Promise<ICR110ListResponse> {
+  const query = new URLSearchParams()
+  if (params.company_code) query.set("company_code", params.company_code)
+  if (params.branch_code && params.branch_code !== "ALL") query.set("branch_code", params.branch_code)
+  if (params.year) query.set("year", params.year)
+  if (params.doc_code && params.doc_code !== "ALL") query.set("doc_code", params.doc_code)
+  if (params.doc_no_from !== undefined && !isNaN(params.doc_no_from)) query.set("doc_no_from", params.doc_no_from.toString())
+  if (params.doc_no_to !== undefined && !isNaN(params.doc_no_to)) query.set("doc_no_to", params.doc_no_to.toString())
+  if (params.doc_no !== undefined && !isNaN(params.doc_no)) query.set("doc_no", params.doc_no.toString())
+  if (params.search) query.set("search", params.search)
+  if (params.limit) query.set("limit", params.limit.toString())
+  if (params.offset) query.set("offset", params.offset.toString())
+  return fetchAPI(`/inv/icr110?${query.toString()}`)
+}
+
+export async function getICR110BatchVouchers(
+  vouchers: Array<{ doc_code: string; doc_no: number; company_code?: string; branch_code?: string }>
+): Promise<{ count: number; vouchers: ICM110VoucherDetailResponse[] }> {
+  return fetchAPI(`/inv/icr110/batch-vouchers`, {
+    method: "POST",
+    body: JSON.stringify({ vouchers }),
+  })
+}
+
 export async function getMovementLookups(docCode?: string): Promise<Array<{ code: string; name: string }>> {
   const q = docCode ? `?doc_code=${encodeURIComponent(docCode)}` : ""
   return fetchAPI(`/inv/lookups/movements${q}`)

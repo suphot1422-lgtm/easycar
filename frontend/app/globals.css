@@ -219,7 +219,11 @@ body {
   }
 
   /* 3. Main Printable Area fills page */
-  #printable-area {
+  #printable-area,
+  #print-single-voucher-area,
+  #print-batch-vouchers-area,
+  #print-daily-report-area,
+  .print-page {
     display: block !important;
     position: static !important;
     width: 100% !important;
@@ -228,6 +232,11 @@ body {
     border: none !important;
     box-shadow: none !important;
     background: transparent !important;
+  }
+
+  .print-page {
+    page-break-after: always !important;
+    break-after: page !important;
   }
 
   /* 4. Tabular styling for printed report */

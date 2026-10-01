@@ -3509,7 +3509,17 @@ def get_icm110_voucher_detail(
     Get full ICM110 voucher details with all line items
     """
     clean_dcd = doc_code.strip()
-    sql = text("""
+    conditions = ['TRIM(t."DCDIT2") = :dcd', 't."DNOIT2" = :dno']
+    params = {"dcd": clean_dcd, "dno": doc_no}
+    if company_code and company_code.strip():
+        conditions.append('TRIM(t."CMPIT2") = :cmp')
+        params["cmp"] = company_code.strip()
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        conditions.append('TRIM(t."BRNIT2") = :brn')
+        params["brn"] = branch_code.strip()
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
             t."STSIT2" AS status,
             TRIM(t."CMPIT2") AS company_code,
@@ -3546,30 +3556,128 @@ def get_icm110_voucher_detail(
         LEFT JOIN iszdta."BIKCDE" c ON TRIM(t."COLIT2") = TRIM(c."CNOCDE") AND c."CIDCDE" = 'IC'
         LEFT JOIN iszdta."BIKCDE" fw ON TRIM(t."FWHIT2") = TRIM(fw."CNOCDE") AND fw."CIDCDE" = 'WH'
         LEFT JOIN iszdta."BIKCDE" tw ON TRIM(t."TWHIT2") = TRIM(tw."CNOCDE") AND tw."CIDCDE" = 'WH'
-        WHERE TRIM(t."DCDIT2") = :dcd AND t."DNOIT2" = :dno
-          AND (:cmp IS NULL OR TRIM(t."CMPIT2") = :cmp)
-          AND (:brn IS NULL OR TRIM(t."BRNIT2") = :brn)
+        WHERE {where_clause}
         ORDER BY t."SEQIT2" ASC
     """)
 
-    rows = db.execute(sql, {
-        "dcd": clean_dcd,
-        "dno": doc_no,
-        "cmp": company_code.strip() if company_code else None,
-        "brn": branch_code.strip() if branch_code else None,
-    }).mappings().fetchall()
-
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร {clean_dcd}/{doc_no}")
+    rows = db.execute(sql, params).mappings().fetchall()
 
     doc_titles = {
-        "211": "ใบเบิกสินค้า/อะไหล่",
-        "212": "ใบส่งคืนสินค้า/อะไหล่",
-        "213": "ใบปรับปรุงยอดเพิ่ม",
-        "214": "ใบปรับปรุงยอดลด",
-        "221": "ใบโอนย้ายคลังภายใน",
-        "222": "ใบรับโอนย้ายคลังภายใน",
+        "211": "ใบรับสินค้า/อะไหล่ (Stock Issue In)",
+        "212": "ใบส่งคืนสินค้า/อะไหล่ (Stock Issue Out)",
+        "213": "ใบปรับปรุงยอดเพิ่ม (Stock Adjust In)",
+        "214": "ใบปรับปรุงยอดลด (Stock Adjust Out)",
+        "220": "ใบรับโอนย้ายคลังสินค้า (Transfer W/h : Rec.)",
+        "221": "ใบโอนย้ายคลังสินค้า (Transfer W/h : Issue)",
+        "222": "ใบรับโอนย้ายคลังภายใน (Transfer Job Number)",
+        "112": "ใบขาย (Sales Voucher)",
+        "611": "ใบรับสินค้าทั่วไป (Stock Receiving)",
+        "614": "ใบรับสินค้าเข้าคลัง (Goods Receipt)",
+        "115": "ใบโอนย้ายคลังสินค้า (Warehouse Transfer)",
     }
+
+    if not rows:
+        # Fallback to BIKIT1 if available
+        c1 = ['TRIM(h."DCDIT1") = :dcd', 'h."DNOIT1" = :dno']
+        p1 = {"dcd": clean_dcd, "dno": doc_no}
+        if company_code and company_code.strip():
+            c1.append('TRIM(h."CMPIT1") = :cmp')
+            p1["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+            c1.append('TRIM(h."BRNIT1") = :brn')
+            p1["brn"] = branch_code.strip()
+        w1 = " AND ".join(c1)
+
+        sql_it1 = text(f"""
+            SELECT 
+                h."STSIT1" AS status,
+                TRIM(h."CMPIT1") AS company_code,
+                TRIM(h."BRNIT1") AS branch_code,
+                TRIM(h."DCDIT1") AS doc_code,
+                h."DNOIT1" AS doc_no,
+                h."SEQIT1" AS seq_no,
+                h."IDTIT1" AS doc_date,
+                TRIM(h."RDNIT1") AS ref_doc,
+                COALESCE(h."AT1IT1", 0) AS total_amount,
+                COALESCE(h."VAMIT1", 0) AS vat_amount
+            FROM iszdta."BIKIT1" h
+            WHERE {w1}
+            LIMIT 1
+        """)
+        row1 = db.execute(sql_it1, p1).mappings().first()
+
+        if not row1:
+            raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร {clean_dcd}/{doc_no}")
+
+        r1 = dict(row1)
+        d_val = int(r1["doc_date"] or 0)
+        d_str = str(d_val).zfill(6)
+        period = f"{d_str[2:4]}/{d_str[0:2]}"
+        tot_amt = float(r1["total_amount"])
+
+        fallback_line = {
+            "status": r1["status"],
+            "company_code": r1["company_code"],
+            "branch_code": r1["branch_code"],
+            "doc_code": r1["doc_code"],
+            "doc_no": int(r1["doc_no"]),
+            "seq_no": int(r1["seq_no"] or 1),
+            "doc_date": d_val,
+            "doc_date_formatted": format_as400_date(d_val),
+            "movement_code": "01",
+            "movement_name": "โอน/รับเข้าคลัง",
+            "from_whs": "W00",
+            "from_whs_name": "ระยอง",
+            "to_whs": "",
+            "to_whs_name": "",
+            "item_code": "-",
+            "item_name": r1["ref_doc"] or "รายการสินค้า",
+            "color_code": "",
+            "color_name": "",
+            "serial_no": "",
+            "engine_no": "",
+            "qty": 1.0,
+            "qty2": 0.0,
+            "unit": "ชุด",
+            "unit_cost": tot_amt,
+            "total_amount": tot_amt,
+            "description": r1["ref_doc"] or "",
+            "remarks_1": "",
+            "remarks_2": "",
+            "user_id": "SYS",
+        }
+
+        header = {
+            "status": r1["status"],
+            "company_code": r1["company_code"],
+            "company_name": "บ.ระยองอีซูซุเซลส์ จก." if r1["company_code"] == "99" else r1["company_code"],
+            "branch_code": r1["branch_code"],
+            "branch_name": "สำนักงานใหญ่" if r1["branch_code"] == "00" else f"สาขา {r1['branch_code']}",
+            "doc_code": r1["doc_code"],
+            "doc_code_name": doc_titles.get(clean_dcd, f"เอกสาร {clean_dcd}"),
+            "doc_no": int(r1["doc_no"]),
+            "doc_date": d_val,
+            "doc_date_formatted": format_as400_date(d_val),
+            "period": period,
+            "movement_code": "01",
+            "movement_name": "โอน/รับเข้าคลัง",
+            "from_whs": "W00",
+            "from_whs_name": "ระยอง",
+            "to_whs": "",
+            "to_whs_name": "",
+            "description": r1["ref_doc"] or "",
+            "remarks_1": "",
+            "remarks_2": "",
+            "user_id": "SYS",
+            "total_items": 1,
+            "total_qty": 1.0,
+            "total_amount": round(tot_amt, 2),
+        }
+
+        return {
+            "header": header,
+            "items": [fallback_line],
+        }
 
     first = dict(rows[0])
     lines = []
@@ -3831,53 +3939,153 @@ def cancel_icm110_stock_voucher(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 9. ICR110C: พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า (Print Stock Voucher)
+# 9. ICR110C: พิมพ์แบบฟอร์ม รับ เบิก โอนสินค้า (Print Stock Voucher - ICM111P)
 # ─────────────────────────────────────────────────────────────────────────────
+class BatchVoucherItemReq(BaseModel):
+    doc_code: str
+    doc_no: int
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+
+class BatchVouchersRequest(BaseModel):
+    vouchers: List[BatchVoucherItemReq]
+
+
 @router.get("/icr110")
 def list_icr110_vouchers_to_print(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    year: Optional[str] = Query(None),
     doc_code: Optional[str] = Query(None),
+    doc_no_from: Optional[int] = Query(None),
+    doc_no_to: Optional[int] = Query(None),
     doc_no: Optional[int] = Query(None),
+    date_from: Optional[int] = Query(None),
+    date_to: Optional[int] = Query(None),
     search: Optional[str] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    List Stock Vouchers for Print Confirmation (ICR110C - BIKIT1 ⨝ BIKIT2)
+    List Stock Vouchers for Print Confirmation (ICR110C - BIKIT2 ⨝ BIKIT1 ⨝ BIKCDE)
+    Matches DSPF ICR11001 & PRTF ICM111P parameters.
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if doc_code:
-        conditions.append('TRIM(h."DCDIT1") = :dcd')
+    if company_code and company_code.strip():
+        conditions.append('c.company_code = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        conditions.append('c.branch_code = :brn')
+        params["brn"] = branch_code.strip()
+
+    if doc_code and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions.append('c.doc_code = :dcd')
         params["dcd"] = doc_code.strip()
 
-    if doc_no:
-        conditions.append('h."DNOIT1" = :dno')
+    if doc_no_from is not None:
+        conditions.append('c.doc_no >= :dno_from')
+        params["dno_from"] = doc_no_from
+
+    if doc_no_to is not None:
+        conditions.append('c.doc_no <= :dno_to')
+        params["dno_to"] = doc_no_to
+
+    if doc_no is not None:
+        conditions.append('c.doc_no = :dno')
         params["dno"] = doc_no
 
-    if search:
+    if year and year.strip():
+        yr_clean = year.strip()
+        # year is 2-digit AS/400 year (e.g. '26')
+        conditions.append('CAST(c.doc_date AS TEXT) LIKE :yr_pat')
+        params["yr_pat"] = f"{yr_clean}%"
+
+    if date_from is not None:
+        conditions.append('c.doc_date >= :dt_from')
+        params["dt_from"] = date_from
+
+    if date_to is not None:
+        conditions.append('c.doc_date <= :dt_to')
+        params["dt_to"] = date_to
+
+    if search and search.strip():
         s = f"%{search.strip()}%"
-        conditions.append('(CAST(h."DNOIT1" AS TEXT) ILIKE :s OR TRIM(h."RDNIT1") ILIKE :s)')
+        conditions.append('(CAST(c.doc_no AS TEXT) ILIKE :s OR c.ref_doc ILIKE :s OR c.items_summary ILIKE :s OR c.serials_summary ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql = text(f"""
+        WITH v_it2 AS (
+            SELECT 
+                MAX(TRIM(t."STSIT2")) AS status,
+                TRIM(t."CMPIT2") AS company_code,
+                TRIM(t."BRNIT2") AS branch_code,
+                TRIM(t."DCDIT2") AS doc_code,
+                t."DNOIT2" AS doc_no,
+                1 AS seq_no,
+                MIN(t."IDTIT2") AS doc_date,
+                COALESCE(MIN(TRIM(t."DESIT2")), '') AS ref_doc,
+                SUM(COALESCE(t."AT1IT2", 0)) AS total_amount,
+                0.0 AS vat_amount,
+                COALESCE(MIN(TRIM(t."FWHIT2")), 'W00') AS from_wh,
+                COALESCE(MIN(TRIM(t."TWHIT2")), '') AS to_wh,
+                COALESCE(MIN(TRIM(t."MOVIT2")), '01') AS movement_code,
+                COUNT(*) AS line_count,
+                SUM(COALESCE(t."QT1IT2", 0)) AS total_qty,
+                COALESCE(STRING_AGG(DISTINCT TRIM(t."ITNIT2"), ', '), '') AS items_summary,
+                COALESCE(STRING_AGG(DISTINCT TRIM(t."SERIT2"), ', '), '') AS serials_summary
+            FROM iszdta."BIKIT2" t
+            GROUP BY t."CMPIT2", t."BRNIT2", t."DCDIT2", t."DNOIT2"
+        ),
+        v_it1 AS (
+            SELECT 
+                h."STSIT1" AS status,
+                TRIM(h."CMPIT1") AS company_code,
+                TRIM(h."BRNIT1") AS branch_code,
+                TRIM(h."DCDIT1") AS doc_code,
+                h."DNOIT1" AS doc_no,
+                h."SEQIT1" AS seq_no,
+                h."IDTIT1" AS doc_date,
+                COALESCE(TRIM(h."RDNIT1"), '') AS ref_doc,
+                COALESCE(h."AT1IT1", 0) AS total_amount,
+                COALESCE(h."VAMIT1", 0) AS vat_amount,
+                'W00' AS from_wh,
+                '' AS to_wh,
+                '01' AS movement_code,
+                1 AS line_count,
+                1.0 AS total_qty,
+                '' AS items_summary,
+                '' AS serials_summary
+            FROM iszdta."BIKIT1" h
+            WHERE NOT EXISTS (
+                SELECT 1 FROM v_it2 
+                WHERE v_it2.company_code = TRIM(h."CMPIT1")
+                  AND v_it2.branch_code = TRIM(h."BRNIT1")
+                  AND v_it2.doc_code = TRIM(h."DCDIT1")
+                  AND v_it2.doc_no = h."DNOIT1"
+            )
+        ),
+        combined AS (
+            SELECT * FROM v_it2
+            UNION ALL
+            SELECT * FROM v_it1
+        )
         SELECT 
-            h."STSIT1" AS status,
-            TRIM(h."CMPIT1") AS company_code,
-            TRIM(h."BRNIT1") AS branch_code,
-            TRIM(h."DCDIT1") AS doc_code,
-            h."DNOIT1" AS doc_no,
-            h."SEQIT1" AS seq_no,
-            h."IDTIT1" AS doc_date,
-            TRIM(h."RDNIT1") AS ref_doc,
-            COALESCE(h."AT1IT1", 0) AS total_amount,
-            COALESCE(h."VAMIT1", 0) AS vat_amount
-        FROM iszdta."BIKIT1" h
+            c.*,
+            COALESCE(TRIM(fw."TNMCDE"), c.from_wh) AS from_wh_name,
+            COALESCE(TRIM(tw."TNMCDE"), c.to_wh) AS to_wh_name,
+            COALESCE(TRIM(mv."TNMCDE"), c.movement_code) AS movement_name
+        FROM combined c
+        LEFT JOIN iszdta."BIKCDE" fw ON c.from_wh = TRIM(fw."CNOCDE") AND fw."CIDCDE" = 'WH'
+        LEFT JOIN iszdta."BIKCDE" tw ON c.to_wh = TRIM(tw."CNOCDE") AND tw."CIDCDE" = 'WH'
+        LEFT JOIN iszdta."BIKCDE" mv ON c.movement_code = TRIM(mv."CNOCDE") AND mv."CIDCDE" = 'MV'
         WHERE {where_clause}
-        ORDER BY h."IDTIT1" DESC, h."DNOIT1" DESC
+        ORDER BY c.doc_date DESC, c.doc_no DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -3885,12 +4093,30 @@ def list_icr110_vouchers_to_print(
     items = []
     total_amount = 0.0
 
+    doc_titles = {
+        "211": "ใบรับสินค้า/อะไหล่ (Stock Issue In)",
+        "212": "ใบส่งคืนสินค้า/อะไหล่ (Stock Issue Out)",
+        "213": "ใบปรับปรุงยอดเพิ่ม (Stock Adjust In)",
+        "214": "ใบปรับปรุงยอดลด (Stock Adjust Out)",
+        "220": "ใบรับโอนย้ายคลังสินค้า (Transfer W/h : Rec.)",
+        "221": "ใบโอนย้ายคลังสินค้า (Transfer W/h : Issue)",
+        "222": "ใบรับโอนย้ายคลังภายใน (Transfer Job Number)",
+        "112": "ใบขาย (Sales Voucher)",
+        "611": "ใบรับสินค้าทั่วไป (Stock Receiving)",
+        "614": "ใบรับสินค้าเข้าคลัง (Goods Receipt)",
+        "115": "ใบโอนย้ายคลังสินค้า (Warehouse Transfer)",
+    }
+
     for r in rows:
         item = dict(r)
-        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        d_val = int(item["doc_date"]) if item["doc_date"] is not None else 0
+        item["doc_date_formatted"] = format_as400_date(d_val)
         item["doc_no"] = int(item["doc_no"]) if item["doc_no"] is not None else 0
         item["total_amount"] = float(item["total_amount"])
         item["vat_amount"] = float(item["vat_amount"])
+        item["line_count"] = int(item["line_count"]) if item["line_count"] is not None else 1
+        item["total_qty"] = float(item["total_qty"]) if item["total_qty"] is not None else 0.0
+        item["doc_code_name"] = doc_titles.get(item["doc_code"], f"เอกสาร {item['doc_code']}")
         total_amount += item["total_amount"]
         items.append(item)
 
@@ -3898,6 +4124,34 @@ def list_icr110_vouchers_to_print(
         "total": len(items),
         "total_amount": round(total_amount, 2),
         "items": items,
+    }
+
+
+@router.post("/icr110/batch-vouchers")
+def get_icr110_batch_vouchers(
+    payload: BatchVouchersRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Fetch full voucher details for batch printing multiple vouchers (ICM111P batch layout)
+    """
+    vouchers = []
+    for v in payload.vouchers:
+        try:
+            detail = get_icm110_voucher_detail(
+                doc_code=v.doc_code,
+                doc_no=v.doc_no,
+                company_code=v.company_code or "99",
+                branch_code=v.branch_code or "00",
+                db=db
+            )
+            vouchers.append(detail)
+        except Exception:
+            continue
+
+    return {
+        "count": len(vouchers),
+        "vouchers": vouchers,
     }
 
 
