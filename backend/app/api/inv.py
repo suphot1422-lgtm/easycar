@@ -4423,7 +4423,7 @@ def list_icr210_stock_on_hand(
     elif select_type == "3":
         order_clause = 'i."SERIM1" ASC, i."ITNIM1" ASC'
     elif select_type == "4":
-        order_clause = 'i."WHSIM1" ASC, i."LOTIM1" ASC, i."ITNIM1" ASC'
+        order_clause = 'i."WHSIM1" ASC, i."ITNIM1" ASC'
 
     sql_count = text(f"""
         SELECT COUNT(*) AS total, 
@@ -4444,8 +4444,8 @@ def list_icr210_stock_on_hand(
             TRIM(p."TN1PM1") AS item_name,
             TRIM(i."WHSIM1") AS warehouse,
             TRIM(i."SERIM1") AS frame_no,
-            TRIM(i."ENGIM1") AS engine_no,
-            TRIM(i."LOTIM1") AS lot_no,
+            '' AS engine_no,
+            '' AS lot_no,
             COALESCE(i."QT1IM1", 0) AS on_hand_qty,
             COALESCE(i."CT1IM1", 0) AS unit_cost,
             (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_amount,
@@ -4531,11 +4531,11 @@ def list_icr220_monthly_movement(
         LEFT JOIN (
             SELECT 
                 TRIM("ITNIM2") AS item_code,
-                TRIM("WHSIM2") AS warehouse,
+                TRIM("FWHIM2") AS warehouse,
                 SUM(CASE WHEN TRIM("MOVIM2") IN ('00', '02', '10', '11', '12', '13', '14', '19') THEN COALESCE("QT1IM2", 0) ELSE 0 END) AS in_qty,
                 SUM(CASE WHEN TRIM("MOVIM2") IN ('01', '21', '22', '23', '24', '25', '26', '27', '28', '29') THEN COALESCE("QT1IM2", 0) ELSE 0 END) AS out_qty
             FROM iszdta."BIKIM2"
-            GROUP BY TRIM("ITNIM2"), TRIM("WHSIM2")
+            GROUP BY TRIM("ITNIM2"), TRIM("FWHIM2")
         ) m ON TRIM(i."ITNIM1") = m.item_code AND TRIM(i."WHSIM1") = m.warehouse
         WHERE {where_clause}
         ORDER BY i."ITNIM1" ASC, i."WHSIM1" ASC
@@ -4616,7 +4616,7 @@ def list_icr230_stock_card(
     params: Dict[str, Any] = {"itn": item_code.strip(), "limit": limit}
 
     if warehouse and warehouse != "ALL":
-        conditions.append('TRIM(m."WHSIM2") = :whs')
+        conditions.append('(TRIM(m."FWHIM2") = :whs OR TRIM(m."TWHIM2") = :whs)')
         params["whs"] = warehouse.strip()
 
     where_clause = " AND ".join(conditions)
@@ -4627,12 +4627,13 @@ def list_icr230_stock_card(
             TRIM(m."DCDIM2") AS doc_code,
             m."DNOIM2" AS doc_no,
             TRIM(m."MOVIM2") AS mov_code,
-            TRIM(m."WHSIM2") AS warehouse,
+            TRIM(m."FWHIM2") AS warehouse,
+            TRIM(m."TWHIM2") AS to_warehouse,
             TRIM(m."SERIM2") AS chassis_no,
             COALESCE(m."QT1IM2", 0) AS qty,
             COALESCE(m."CT1IM2", 0) AS unit_cost,
             (COALESCE(m."QT1IM2", 0) * COALESCE(m."CT1IM2", 0)) AS total_amount,
-            TRIM(m."REFIM2") AS reference
+            TRIM(m."DESIM2") AS reference
         FROM iszdta."BIKIM2" m
         WHERE {where_clause}
         ORDER BY m."IDTIM2" ASC, m."DNOIM2" ASC
@@ -4654,7 +4655,7 @@ def list_icr230_stock_card(
         item["mov_type"] = item["mov_code"]
         item["frame_no"] = item.get("chassis_no") or ""
         item["from_whs"] = item.get("warehouse") or ""
-        item["to_whs"] = ""
+        item["to_whs"] = item.get("to_warehouse") or ""
         item["item_code"] = item_code.strip()
         item["item_name"] = item_name
         qty = float(item["qty"])
@@ -5035,11 +5036,11 @@ def inquiry_inventory_stock_hub(
                 TRIM(p."ITNPM1") AS item_code,
                 TRIM(p."TN1PM1") AS thai_name,
                 TRIM(p."TN2PM1") AS eng_name,
-                TRIM(p."UNTUM1") AS unit_thai,
-                COALESCE(p."CSTPM1", 0) AS standard_cost,
-                COALESCE(p."RPRPM1", 0) AS retail_price,
+                TRIM(p."UT1PM1") AS unit_thai,
+                COALESCE(p."UC1PM1", 0) AS standard_cost,
+                COALESCE(p."UP1PM1", 0) AS retail_price,
                 COALESCE(stk.on_hand_qty, 0) AS on_hand_qty,
-                (COALESCE(stk.on_hand_qty, 0) * COALESCE(p."CSTPM1", 0)) AS total_cost
+                (COALESCE(stk.on_hand_qty, 0) * COALESCE(p."UC1PM1", 0)) AS total_cost
             FROM iszdta."BIKPM1" p
             LEFT JOIN (
                 SELECT TRIM("ITNIM1") AS item_code, SUM(COALESCE("QT1IM1", 0)) AS on_hand_qty
@@ -5078,11 +5079,11 @@ def inquiry_inventory_stock_hub(
             SELECT 
                 TRIM(p."ITNPM1") AS item_code,
                 TRIM(p."TN1PM1") AS thai_name,
-                TRIM(p."UNTUM1") AS unit_thai,
-                COALESCE(p."CSTPM1", 0) AS unit_cost_1,
-                COALESCE(p."CSTPM1", 0) AS unit_cost_2,
-                COALESCE(p."WPRPM1", 0) AS unit_price_1,
-                COALESCE(p."RPRPM1", 0) AS unit_price_2
+                TRIM(p."UT1PM1") AS unit_thai,
+                COALESCE(p."UC1PM1", 0) AS unit_cost_1,
+                COALESCE(p."UC2PM1", 0) AS unit_cost_2,
+                COALESCE(p."UP1PM1", 0) AS unit_price_1,
+                COALESCE(p."UP2PM1", 0) AS unit_price_2
             FROM iszdta."BIKPM1" p
             WHERE {where_clause}
             ORDER BY p."ITNPM1" ASC
@@ -5101,27 +5102,26 @@ def inquiry_inventory_stock_hub(
 
     # Mode 3: f3_engine (SFL03 - เครื่องยนต์และลูกค้า)
     elif inquiry_type == "f3_engine":
-        conditions = ['(TRIM(i."SERIM1") != '' OR TRIM(i."ENGIM1") != '')']
+        conditions = ["TRIM(i.\"SERIM1\") != ''"]
         params: Dict[str, Any] = {"limit": limit, "offset": offset}
         if frame_no:
-            conditions.append('(TRIM(i."SERIM1") ILIKE :frm OR TRIM(i."ENGIM1") ILIKE :frm)')
+            conditions.append('TRIM(i."SERIM1") ILIKE :frm')
             params["frm"] = f"%{frame_no.strip()}%"
         if search:
             s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."SERIM1") ILIKE :s OR TRIM(i."ENGIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s)')
+            conditions.append('(TRIM(i."SERIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(i."ITNIM1") ILIKE :s)')
             params["s"] = s
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
                 TRIM(i."SERIM1") AS frame_no,
-                TRIM(i."ENGIM1") AS engine_no,
-                TRIM(i."CUSIM1") AS customer_code,
-                COALESCE(TRIM(c."CUSNAM"), TRIM(i."CUSIM1")) AS customer_name,
+                '' AS engine_no,
+                '' AS customer_code,
+                '' AS customer_name,
                 TRIM(p."TN1PM1") AS model_desc
             FROM iszdta."BIKIM1" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(i."CUSIM1") = TRIM(c."CNOCM1")
             WHERE {where_clause}
             ORDER BY i."SERIM1" ASC
             LIMIT :limit OFFSET :offset
@@ -5141,7 +5141,7 @@ def inquiry_inventory_stock_hub(
             conditions.append('TRIM(i."ITNIM1") ILIKE :itn')
             params["itn"] = f"%{item_code.strip()}%"
         if frame_no:
-            conditions.append('(TRIM(i."SERIM1") ILIKE :frm OR TRIM(i."ENGIM1") ILIKE :frm)')
+            conditions.append('TRIM(i."SERIM1") ILIKE :frm')
             params["frm"] = f"%{frame_no.strip()}%"
         if search:
             s = f"%{search.strip()}%"
@@ -5158,7 +5158,7 @@ def inquiry_inventory_stock_hub(
                 TRIM(i."WHSIM1") AS warehouse,
                 TRIM(i."COLIM1") AS color_code,
                 TRIM(i."SERIM1") AS chassis_no,
-                TRIM(i."ENGIM1") AS engine_no,
+                '' AS engine_no,
                 COALESCE(i."QT1IM1", 0) AS qty1,
                 COALESCE(i."CT1IM1", 0) AS unit_cost,
                 (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_cost,
@@ -5238,7 +5238,7 @@ def inquiry_inventory_stock_hub(
             params["whs"] = warehouse.strip()
         if search:
             s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."LOTIM1") ILIKE :s OR TRIM(i."ITNIM1") ILIKE :s OR TRIM(i."SERIM1") ILIKE :s)')
+            conditions.append('(TRIM(i."ITNIM1") ILIKE :s OR TRIM(i."SERIM1") ILIKE :s)')
             params["s"] = s
         where_clause = " AND ".join(conditions)
 
@@ -5249,14 +5249,14 @@ def inquiry_inventory_stock_hub(
                 TRIM(p."TN1PM1") AS item_name,
                 TRIM(i."COLIM1") AS color_code,
                 TRIM(i."SERIM1") AS chassis_no,
-                TRIM(i."LOTIM1") AS lot_no,
+                '' AS lot_no,
                 COALESCE(i."QT1IM1", 0) AS qty1,
                 COALESCE(i."CT1IM1", 0) AS unit_cost,
                 (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_cost
             FROM iszdta."BIKIM1" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            ORDER BY i."WHSIM1" ASC, i."LOTIM1" ASC, i."ITNIM1" ASC
+            ORDER BY i."WHSIM1" ASC, i."ITNIM1" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
