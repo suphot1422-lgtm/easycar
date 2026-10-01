@@ -187,6 +187,56 @@ class ICM230CreateRequest(BaseModel):
     ref_date: Optional[str] = None
 
 
+class ICM270ItemLine(BaseModel):
+    chassis_no: str
+    engine_no: Optional[str] = ""
+    item_code: Optional[str] = ""
+    item_name: Optional[str] = ""
+    color_code: Optional[str] = ""
+    color_name: Optional[str] = ""
+    warehouse: Optional[str] = "GD1"
+    qty: float = 1.0
+    unit_cost: float = 0.0
+    total_amount: Optional[float] = 0.0
+    vat_percent: Optional[float] = 7.0
+    vat_amount: Optional[float] = 0.0
+    ref_delivery_no: Optional[str] = ""
+    ref_doc_no: Optional[str] = ""
+    remarks_1: Optional[str] = ""
+    remarks_2: Optional[str] = ""
+    description: Optional[str] = ""
+
+
+class ICM270CreateRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    doc_code: str = "611"
+    doc_date: str
+    receipt_date: Optional[str] = None
+    vendor_code: str = "30001"
+    vendor_name: Optional[str] = ""
+    warehouse: str = "GD1"
+    warehouse_name: Optional[str] = ""
+    ref_delivery_no: Optional[str] = ""
+    ref_doc_no: Optional[str] = ""
+    period: Optional[str] = ""
+    remarks_1: Optional[str] = ""
+    remarks_2: Optional[str] = ""
+    description: Optional[str] = ""
+    items: List[ICM270ItemLine] = []
+    # Flat single-item fallback support (per Rule 18 in AGENTS.md)
+    chassis_no: Optional[str] = None
+    engine_no: Optional[str] = None
+    item_code: Optional[str] = None
+    item_name: Optional[str] = None
+    color_code: Optional[str] = None
+    color_name: Optional[str] = None
+    qty: Optional[float] = 1.0
+    unit_cost: Optional[float] = 0.0
+    total_amount: Optional[float] = 0.0
+
+
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 1. ICM110: ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (Inventory Item Master Catalog)
@@ -397,7 +447,36 @@ def get_color_lookups(db: Session = Depends(get_db)):
     return [{"code": r["code"], "name": r["name"]} for r in rows]
 
 
+@router.get("/lookups/vendors")
+def get_vendor_lookups(
+    search: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """List vendors from BIKVM1 sorted by AS/400 standard (Tri Petch 30001 first)"""
+    conditions = ['"VNOVM1" IS NOT NULL', 'TRIM("VNOVM1") != \'\'']
+    params: Dict[str, Any] = {"limit": limit}
+    if search and isinstance(search, str) and search.strip():
+        conditions.append('(TRIM("VNOVM1") ILIKE :s OR TRIM("TNMVM1") ILIKE :s OR TRIM("ENMVM1") ILIKE :s)')
+        params["s"] = f"%{search.strip()}%"
+    where_clause = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            TRIM("VNOVM1") AS code,
+            COALESCE(TRIM("TNMVM1"), TRIM("ENMVM1"), TRIM("VNOVM1")) AS name,
+            COALESCE(TRIM("TA1VM1"), '') AS address1,
+            COALESCE(TRIM("TA2VM1"), '') AS address2
+        FROM iszdta."BIKVM1"
+        WHERE {where_clause}
+        ORDER BY (CASE WHEN TRIM("VNOVM1") = '30001' THEN 0 WHEN TRIM("VNOVM1") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM("VNOVM1") ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"], "address1": r["address1"], "address2": r["address2"]} for r in rows]
+
+
 @router.get("/lookups/chassis")
+
 def get_chassis_lookups(
     search: Optional[str] = Query(None),
     whs: Optional[str] = Query(None),
@@ -1668,6 +1747,7 @@ def list_icm260_interbranch_transfer_in(
 @router.get("/icm270")
 def list_icm270_carrier_receipts(
     search: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query("611"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -1678,14 +1758,19 @@ def list_icm270_carrier_receipts(
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if search:
+    if doc_code and isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions.append('TRIM(m."DCDMP3") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if search and isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""
             (TRIM(m."SERMP3") ILIKE :s 
-             OR TRIM(m."ITNMP3") ILIKE :s 
+             OR TRIM(m."PRDMP3") ILIKE :s 
              OR CAST(m."DNOMP3" AS TEXT) ILIKE :s 
              OR TRIM(p."TN1PM1") ILIKE :s 
-             OR TRIM(v."VN1VM1") ILIKE :s)
+             OR TRIM(v."TNMVM1") ILIKE :s
+             OR TRIM(m."RNOMP3") ILIKE :s)
         """)
         params["s"] = s
 
@@ -1696,22 +1781,34 @@ def list_icm270_carrier_receipts(
             m."STSMP3" AS status,
             TRIM(m."DCDMP3") AS doc_code,
             m."DNOMP3" AS doc_no,
-            m."IDTMP3" AS doc_date,
-            TRIM(m."SERMP3") AS frame_no,
-            TRIM(m."ITNMP3") AS item_code,
+            m."SEQMP3" AS seq_no,
+            m."DODMP3" AS doc_date,
+            m."RDTMP3" AS receipt_date,
+            TRIM(m."SERMP3") AS chassis_no,
+            TRIM(s."SNOSTY") AS engine_no,
+            TRIM(m."PRDMP3") AS item_code,
             TRIM(p."TN1PM1") AS item_name,
             TRIM(m."VNOMP3") AS vendor_code,
-            TRIM(v."VN1VM1") AS vendor_name,
-            TRIM(m."WHSMP3") AS warehouse,
-            COALESCE(m."RC1MP3", 0) AS received_qty,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(m."VNOMP3")) AS vendor_name,
+            TRIM(m."TWHMP3") AS warehouse,
+            COALESCE(TRIM(w."TNMCDE"), TRIM(m."TWHMP3")) AS warehouse_name,
+            TRIM(m."COLMP3") AS color_code,
+            COALESCE(TRIM(c."TNMCDE"), TRIM(m."COLMP3")) AS color_name,
+            COALESCE(m."QT1MP3", 1) AS received_qty,
             COALESCE(m."UC1MP3", 0) AS unit_cost,
             COALESCE(m."AT1MP3", 0) AS total_amount,
-            TRIM(m."IVNMP3") AS invoice_ref
+            COALESCE(m."VPCMP3", 7) AS vat_percent,
+            COALESCE(m."VAMMP3", 0) AS vat_amount,
+            TRIM(m."RNOMP3") AS ref_delivery_no,
+            m."RDNMP3" AS ref_doc_no
         FROM iszdta."BIKMP3" m
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP3") = TRIM(s."SERSTY")
+        LEFT JOIN iszdta."BIKCDE" w ON w."CIDCDE" = 'WH' AND TRIM(w."CNOCDE") = TRIM(m."TWHMP3")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'IC' AND TRIM(c."CNOCDE") = TRIM(m."COLMP3")
         WHERE {where_clause}
-        ORDER BY m."IDTMP3" DESC, m."DNOMP3" DESC
+        ORDER BY m."DNOMP3" DESC, m."SEQMP3" ASC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -1723,10 +1820,14 @@ def list_icm270_carrier_receipts(
     for r in rows:
         item = dict(r)
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["receipt_date_formatted"] = format_as400_date(item["receipt_date"] or item["doc_date"])
         item["doc_no"] = int(item["doc_no"]) if item["doc_no"] is not None else 0
+        item["frame_no"] = item["chassis_no"]
         item["received_qty"] = float(item["received_qty"])
         item["unit_cost"] = float(item["unit_cost"])
         item["total_amount"] = float(item["total_amount"])
+        item["vat_percent"] = float(item["vat_percent"]) if item.get("vat_percent") is not None else 7.0
+        item["vat_amount"] = float(item["vat_amount"]) if item.get("vat_amount") is not None else 0.0
         total_qty += item["received_qty"]
         total_amount += item["total_amount"]
         items.append(item)
@@ -1737,6 +1838,279 @@ def list_icm270_carrier_receipts(
         "total_amount": round(total_amount, 2),
         "items": items,
     }
+
+
+@router.get("/icm270/{doc_code}/{doc_no}")
+def get_icm270_voucher_detail(
+    doc_code: str,
+    doc_no: int,
+    db: Session = Depends(get_db),
+):
+    """
+    Get full voucher detail for Carrier Inward Receipt (ICM270 - BIKMP3)
+    """
+    clean_dcd = doc_code.strip()
+    sql = text("""
+        SELECT 
+            m."STSMP3" AS status,
+            TRIM(m."DCDMP3") AS doc_code,
+            m."DNOMP3" AS doc_no,
+            m."SEQMP3" AS seq_no,
+            m."DODMP3" AS doc_date,
+            m."RDTMP3" AS receipt_date,
+            TRIM(m."SERMP3") AS chassis_no,
+            TRIM(s."SNOSTY") AS engine_no,
+            TRIM(m."PRDMP3") AS item_code,
+            TRIM(p."TN1PM1") AS item_name,
+            TRIM(m."VNOMP3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), TRIM(m."VNOMP3")) AS vendor_name,
+            TRIM(m."TWHMP3") AS warehouse,
+            COALESCE(TRIM(w."TNMCDE"), TRIM(m."TWHMP3")) AS warehouse_name,
+            TRIM(m."COLMP3") AS color_code,
+            COALESCE(TRIM(c."TNMCDE"), TRIM(m."COLMP3")) AS color_name,
+            COALESCE(m."QT1MP3", 1) AS received_qty,
+            COALESCE(m."UC1MP3", 0) AS unit_cost,
+            COALESCE(m."AT1MP3", 0) AS total_amount,
+            COALESCE(m."VPCMP3", 7) AS vat_percent,
+            COALESCE(m."VAMMP3", 0) AS vat_amount,
+            TRIM(m."RNOMP3") AS ref_delivery_no,
+            m."RDNMP3" AS ref_doc_no,
+            TRIM(m."DEPMP3") AS dept,
+            m."CRTMP3" AS credit_term
+        FROM iszdta."BIKMP3" m
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP3") = TRIM(s."SERSTY")
+        LEFT JOIN iszdta."BIKCDE" w ON w."CIDCDE" = 'WH' AND TRIM(w."CNOCDE") = TRIM(m."TWHMP3")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'IC' AND TRIM(c."CNOCDE") = TRIM(m."COLMP3")
+        WHERE TRIM(m."DCDMP3") = :dcd AND m."DNOMP3" = :dno
+        ORDER BY m."SEQMP3" ASC
+    """)
+    rows = db.execute(sql, {"dcd": clean_dcd, "dno": doc_no}).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail="ไม่พบใบรับรถจากขนส่งนี้")
+
+    first = dict(rows[0])
+    items = []
+    total_qty = 0.0
+    total_net = 0.0
+    total_vat = 0.0
+    total_gross = 0.0
+
+    for r in rows:
+        it = dict(r)
+        q = float(it["received_qty"] or 1)
+        uc = float(it["unit_cost"] or 0)
+        net = float(it["total_amount"] or 0)
+        vat = float(it["vat_amount"] or 0)
+        total_qty += q
+        total_gross += (uc * q)
+        total_net += net
+        total_vat += vat
+        it["frame_no"] = it["chassis_no"]
+        it["received_qty"] = q
+        it["unit_cost"] = uc
+        it["total_amount"] = net
+        it["vat_percent"] = float(it["vat_percent"] or 7)
+        it["vat_amount"] = vat
+        items.append(it)
+
+    return {
+        "doc_code": first["doc_code"],
+        "doc_code_name": "รับรถยนต์จากขนส่ง ลงโกดังบริษัท",
+        "doc_no": int(first["doc_no"]),
+        "company_code": "99",
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "branch_code": "00",
+        "branch_name": "สำนักงานใหญ่",
+        "doc_date": int(first["doc_date"]) if first["doc_date"] else None,
+        "doc_date_formatted": format_as400_date(first["doc_date"]),
+        "receipt_date": int(first["receipt_date"]) if first["receipt_date"] else None,
+        "receipt_date_formatted": format_as400_date(first["receipt_date"] or first["doc_date"]),
+        "vendor_code": first["vendor_code"],
+        "vendor_name": first["vendor_name"],
+        "warehouse": first["warehouse"],
+        "warehouse_name": first["warehouse_name"],
+        "ref_delivery_no": first["ref_delivery_no"],
+        "ref_doc_no": str(first["ref_doc_no"]) if first["ref_doc_no"] else "",
+        "total_qty": total_qty,
+        "total_net_amount": round(total_net, 2),
+        "total_vat_amount": round(total_vat, 2),
+        "grand_total_amount": round(total_gross, 2),
+        "items": items,
+        "signatures": [
+            {"role": "พนักงานขับรถขนส่ง (ผู้ส่งมอบ)", "name": "..................................................", "date": "....../....../......"},
+            {"role": "เจ้าหน้าที่ตรวจรับสภาพรถ", "name": "..................................................", "date": "....../....../......"},
+            {"role": "เจ้าหน้าที่คลังสินค้า (ผู้รับมอบ)", "name": "..................................................", "date": "....../....../......"},
+            {"role": "ผู้จัดการฝ่ายตรวจรับ/ผู้มีอำนาจอนุมัติ", "name": "..................................................", "date": "....../....../......"}
+        ]
+    }
+
+
+@router.post("/icm270")
+def create_icm270_carrier_receipt(
+    req: ICM270CreateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Create a new Carrier Inward Receipt Voucher (ICM270 - BIKMP3 / BIKIT1 / BIKSTY)
+    """
+    company_code = (req.company_code or "99").strip()
+    branch_code = (req.branch_code or "00").strip()
+    doc_code = (req.doc_code or "611").strip()
+
+    doc_date_num = parse_date_to_as400(req.doc_date)
+    if not doc_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่เอกสารไม่ถูกต้อง (ต้องเป็น DD/MM/YY)")
+
+    rcv_date_num = parse_date_to_as400(req.receipt_date) if req.receipt_date else doc_date_num
+
+    lines = req.items
+    if not lines and req.chassis_no:
+        lines = [
+            ICM270ItemLine(
+                chassis_no=req.chassis_no,
+                engine_no=req.engine_no or "",
+                item_code=req.item_code or "",
+                item_name=req.item_name or "",
+                color_code=req.color_code or "",
+                color_name=req.color_name or "",
+                warehouse=req.warehouse or "GD1",
+                qty=req.qty or 1.0,
+                unit_cost=req.unit_cost or 0.0,
+                total_amount=req.total_amount or 0.0,
+                ref_delivery_no=req.ref_delivery_no or "",
+                ref_doc_no=req.ref_doc_no or "",
+                remarks_1=req.remarks_1 or "",
+                remarks_2=req.remarks_2 or "",
+                description=req.description or "",
+            )
+        ]
+
+    if not lines:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการรถยนต์อย่างน้อย 1 คัน")
+
+    try:
+        # Get next running doc_no for 611
+        sql_max = text("""
+            SELECT COALESCE(MAX("DNOMP3"), 10042)
+            FROM iszdta."BIKMP3"
+            WHERE TRIM("DCDMP3") = :dcd
+        """)
+        max_dno = db.execute(sql_max, {"dcd": doc_code}).scalar() or 10042
+        new_doc_no = int(max_dno) + 1
+
+        ref_doc_int = int(req.ref_doc_no) if (req.ref_doc_no and req.ref_doc_no.isdigit()) else 0
+
+        for idx, line in enumerate(lines):
+            seq = idx + 1
+            uc = float(line.unit_cost or 0.0)
+            net_amt = round(uc / 1.07, 2) if uc > 0 else 0.0
+            vat_amt = round(uc - net_amt, 2)
+
+            # 1. Insert into BIKMP3
+            sql_mp3 = text("""
+                INSERT INTO iszdta."BIKMP3" (
+                    "STSMP3", "YARMP3", "CMPMP3", "BRNMP3", "DCDMP3", "DNOMP3", "SEQMP3",
+                    "DODMP3", "DEPMP3", "RCDMP3", "RNOMP3", "RSQMP3", "RDVMP3", "RATMP3",
+                    "SERMP3", "VNOMP3", "AGPMP3", "ASGMP3", "ATPMP3", "ARNMP3", "ORTMP3",
+                    "SDTMP3", "CRTMP3", "TTPMP3", "RDCMP3", "RDNMP3", "RSEMP3", "RDTMP3",
+                    "DDTMP3", "SHPMP3", "SBNMP3", "PRDMP3", "COLMP3", "PURMP3", "QTPMP3",
+                    "QT1MP3", "QT2MP3", "QR1MP3", "QR2MP3", "CYTMP3", "CYRMP3", "UC1MP3",
+                    "UC2MP3", "AC1MP3", "AC2MP3", "AT1MP3", "AT2MP3", "MOVMP3", "FWHMP3",
+                    "TWHMP3", "VATMP3", "VTEMP3", "VPCMP3", "VAMMP3", "VDNMP3", "PRTMP3",
+                    "CQTMP3", "LOTMP3", "ABBMP3"
+                ) VALUES (
+                    'A', 26, :cmp, :brn, :dcd, :dno, :seq,
+                    :dod, '01', '602', :rno, 1, :dod, :rat,
+                    :ser, :vno, '9', '1', '11', '01 ', 'P',
+                    :dod, 30, 'C', '501', :rdn, 1, :rdt,
+                    :dod, :cmp, :brn, :prd, :col, 'B', 'Y',
+                    :qt1, 0, :qt1, 0, 'BHT', 1.0000, :uc1,
+                    0, :net, 0, :net, 0, '11', :whs,
+                    :whs, 'Y', '1', 7, :vat, :dod, 'Y',
+                    0, 0, 'REC'
+                )
+            """)
+            db.execute(sql_mp3, {
+                "cmp": company_code,
+                "brn": branch_code,
+                "dcd": doc_code,
+                "dno": new_doc_no,
+                "seq": seq,
+                "dod": doc_date_num,
+                "rno": (line.ref_delivery_no or req.ref_delivery_no or "").strip()[:15],
+                "rat": uc,
+                "ser": (line.chassis_no or "").strip()[:20],
+                "vno": (req.vendor_code or "30001").strip()[:5],
+                "rdn": ref_doc_int,
+                "rdt": rcv_date_num,
+                "prd": (line.item_code or "").strip()[:8],
+                "col": (line.color_code or "").strip()[:3],
+                "qt1": float(line.qty or 1.0),
+                "uc1": uc,
+                "net": net_amt,
+                "whs": (line.warehouse or req.warehouse or "GD1").strip()[:3],
+                "vat": vat_amt,
+            })
+
+            # 2. Insert into BIKIT1
+            sql_it1 = text("""
+                INSERT INTO iszdta."BIKIT1" (
+                    "STSIT1", "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
+                    "IDTIT1", "RDCIT1", "RDNIT1", "RDSIT1", "RDDIT1", "RATIT1",
+                    "DEPIT1", "ITNIT1", "COLIT1", "SERIT1", "MOVIT1", "TWHIT1",
+                    "STKIT1", "QT1IT1", "QT2IT1", "CYTIT1", "CYRIT1", "CC1IT1",
+                    "CC2IT1", "CT1IT1", "CT2IT1", "UC1IT1", "VNOIT1", "VCRIT1"
+                ) VALUES (
+                    'A', :cmp, :brn, :dcd, :dno, :seq,
+                    :dod, '602', :rno, 1, :dod, 0.00,
+                    '01', :prd, :col, :ser, '11', :whs,
+                    'B', :qt1, 0, 'BHT', 1.0000, :net,
+                    0, :net, 0, :uc1, :vno, 30
+                )
+            """)
+            db.execute(sql_it1, {
+                "cmp": company_code,
+                "brn": branch_code,
+                "dcd": doc_code,
+                "dno": new_doc_no,
+                "seq": seq,
+                "dod": doc_date_num,
+                "rno": (line.ref_delivery_no or req.ref_delivery_no or "").strip()[:15],
+                "prd": (line.item_code or "").strip()[:8],
+                "col": (line.color_code or "").strip()[:3],
+                "ser": (line.chassis_no or "").strip()[:20],
+                "whs": (line.warehouse or req.warehouse or "GD1").strip()[:3],
+                "qt1": float(line.qty or 1.0),
+                "net": net_amt,
+                "uc1": uc,
+                "vno": (req.vendor_code or "30001").strip()[:5],
+            })
+
+            # 3. Update BIKSTY engine no if provided
+            if line.engine_no and line.engine_no.strip():
+                sql_sty = text("""
+                    UPDATE iszdta."BIKSTY"
+                    SET "SNOSTY" = :eng
+                    WHERE TRIM("SERSTY") = :ser
+                """)
+                db.execute(sql_sty, {
+                    "eng": line.engine_no.strip()[:10],
+                    "ser": (line.chassis_no or "").strip()
+                })
+
+        db.commit()
+        return {
+            "success": True,
+            "doc_code": doc_code,
+            "doc_no": new_doc_no,
+            "message": f"บันทึกรับรถจากขนส่งเลขที่ {doc_code}-{new_doc_no} เรียบร้อยแล้ว",
+        }
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการบันทึก: {str(e)}")
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────

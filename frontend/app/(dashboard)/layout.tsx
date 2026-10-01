@@ -47,12 +47,12 @@ export default function DashboardLayout({
           {/* Brand/System Title */}
           <div className="flex items-center gap-2">
             <span className="font-sans font-bold text-xs tracking-wider uppercase text-red-600 bg-red-500/10 px-2 py-0.5 rounded">
-              TOYOTA
+              ISUZU
             </span>
             <div className="h-4 w-[1px] bg-border" />
             <div>
               <span className="text-xs font-semibold text-foreground">Application Center</span>
-              <span className="text-[10px] text-muted-foreground ml-1.5 hidden sm:inline">กำหนดค่าเริ่มต้นระบบ</span>
+              <span className="text-[10px] text-muted-foreground ml-1.5 hidden sm:inline">ระบบบัญชีและการผลิต</span>
             </div>
           </div>
 
@@ -75,7 +75,7 @@ export default function DashboardLayout({
             <div className="hidden lg:flex items-center gap-1.5 text-foreground/80 font-medium">
               <Building2 className="h-3.5 w-3.5 text-slate-400" />
               <span className="text-muted-foreground">บริษัท:</span>
-              <span className="bg-white dark:bg-white text-slate-900 dark:text-slate-900 px-2 py-0.5 rounded border border-border shadow-sm">99,99 สำนักงานใหญ่</span>
+              <span className="bg-white dark:bg-white text-slate-900 dark:text-slate-900 px-2 py-0.5 rounded border border-border shadow-sm font-semibold">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
             </div>
 
             <div className="h-4 w-[1px] bg-border" />
