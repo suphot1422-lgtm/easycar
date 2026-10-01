@@ -169,6 +169,11 @@ export default function ICM110Page() {
   const [wizardLines, setWizardLines] = useState<WizardLineItem[]>([])
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
 
+  // ─── Edit Mode State (SCRN06 / F5) ───
+  const [isEditMode, setIsEditMode] = useState<boolean>(false)
+  const [editDocNo, setEditDocNo] = useState<number | null>(null)
+  const [editVoucherStatus, setEditVoucherStatus] = useState<string>("A")
+
   // Line Input Form
   const [lineMovCode, setLineMovCode] = useState<string>("29")
   const [lineFromWhs, setLineFromWhs] = useState<string>("W00")
@@ -274,7 +279,7 @@ export default function ICM110Page() {
 
   const totalPages = Math.ceil(totalCount / PAGE_SIZE) || 1
 
-  // ─── Open Print Preview (F8 or Double-click) ───
+  // ─── Open Print Preview (F8 or Print Icon) ───
   const handleOpenPrintPreview = useCallback(async (voucher?: ICM110VoucherItem) => {
     const target = voucher || selectedRow
     if (!target) return
@@ -289,6 +294,68 @@ export default function ICM110Page() {
       setPrintModalOpen(false)
     } finally {
       setPrintLoading(false)
+    }
+  }, [selectedRow])
+
+  // ─── Open Wizard in View/Edit Mode (SCRN06 / F5 or Double-click) ───
+  const handleOpenEditWizard = useCallback(async (voucher?: ICM110VoucherItem) => {
+    const target = voucher || selectedRow
+    if (!target) return
+    setLoading(true)
+    try {
+      const detail = await getICM110VoucherDetail(target.doc_code, target.doc_no, target.company_code, target.branch_code)
+      if (!detail || !detail.header) {
+        alert("ไม่สามารถดึงข้อมูลเอกสารได้")
+        return
+      }
+      const h = detail.header
+      setHeaderCompanyCode(h.company_code || "99")
+      setHeaderBranchCode(h.branch_code || "00")
+      setHeaderDocCode(h.doc_code)
+      setHeaderDocDate(h.doc_date_formatted)
+      setHeaderPeriod(h.period)
+      setHeaderFromWhs(h.from_whs || "W00")
+      setHeaderToWhs(h.to_whs || "")
+      setHeaderDescription(h.description || "")
+      setHeaderRemarks1(h.remarks_1 || "")
+      setHeaderRemarks2(h.remarks_2 || "")
+
+      const lines: WizardLineItem[] = (detail.items || []).map((it, idx) => ({
+        id: `edit-${idx + 1}`,
+        seq_no: it.seq_no,
+        movement_code: it.movement_code,
+        movement_name: it.movement_name || it.movement_code,
+        from_whs: it.from_whs,
+        from_whs_name: it.from_whs_name || it.from_whs,
+        to_whs: it.to_whs,
+        to_whs_name: it.to_whs_name || it.to_whs,
+        item_code: it.item_code,
+        item_name: it.item_name,
+        color_code: it.color_code || "",
+        color_name: it.color_name || "",
+        serial_no: it.serial_no || "",
+        engine_no: it.engine_no || "",
+        qty: it.qty,
+        qty2: it.qty2 || 0,
+        unit: it.unit || "ชิ้น",
+        unit_cost: it.unit_cost || 0,
+        total_amount: it.total_amount || 0,
+        description: it.description || "",
+        remarks_1: it.remarks_1 || "",
+        remarks_2: it.remarks_2 || "",
+      }))
+      setWizardLines(lines)
+      setIsEditMode(true)
+      setEditDocNo(target.doc_no)
+      setEditVoucherStatus(target.status || "A")
+      resetLineForm(h.movement_code || "29", h.from_whs || "W00", h.to_whs || "")
+      setWizardStep(3) // Jump directly to Review Subfile Grid (Step 3) so user sees all items!
+      setWizardOpen(true)
+    } catch (err) {
+      console.error("Failed to load voucher for edit:", err)
+      alert("เกิดข้อผิดพลาดในการดึงข้อมูลเอกสาร")
+    } finally {
+      setLoading(false)
     }
   }, [selectedRow])
 
@@ -327,7 +394,7 @@ export default function ICM110Page() {
         router.back()
       } else if (e.key === "F5" || e.key === "Enter") {
         e.preventDefault()
-        if (selectedRow) handleOpenPrintPreview(selectedRow)
+        if (selectedRow) handleOpenEditWizard(selectedRow)
       } else if (e.key === "F8") {
         e.preventDefault()
         if (selectedRow) handleOpenPrintPreview(selectedRow)
@@ -339,10 +406,14 @@ export default function ICM110Page() {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [items, selectedRowIdx, selectedRow, wizardOpen, printModalOpen, f4ProductOpen, f4SerialOpen, fetchVouchers, handleOpenPrintPreview, router])
+  }, [items, selectedRowIdx, selectedRow, wizardOpen, printModalOpen, f4ProductOpen, f4SerialOpen, fetchVouchers, handleOpenEditWizard, handleOpenPrintPreview, router])
 
   // ─── Open Wizard for Add Mode ───
   const handleOpenNewWizard = () => {
+    setIsEditMode(false)
+    setEditDocNo(null)
+    setEditVoucherStatus("A")
+
     setHeaderCompanyCode("99")
     setHeaderBranchCode("00")
     setHeaderDocCode("211")
@@ -615,6 +686,73 @@ export default function ICM110Page() {
   const handleDeleteLine = (id: string) => {
     if (confirm("ต้องการลบรายการนี้ใช่หรือไม่?")) {
       setWizardLines(prev => prev.filter(l => l.id !== id))
+    }
+  }
+
+  // ─── Auto-Add Line Item if Filled when clicking "Next" ───
+  const autoAddCurrentLineIfFilled = (): boolean => {
+    if (!lineItemCode.trim()) return false
+    if (lineQty <= 0) {
+      alert("จำนวนสินค้าต้องมากกว่า 0")
+      return false
+    }
+
+    const movObj = movements.find(m => m.code === lineMovCode)
+    const fwObj = warehouses.find(w => w.code === lineFromWhs)
+    const twObj = warehouses.find(w => w.code === lineToWhs)
+
+    const newLine: WizardLineItem = {
+      id: editingLineId || Math.random().toString(36).substring(2, 9),
+      seq_no: editingLineId
+        ? (wizardLines.find(l => l.id === editingLineId)?.seq_no || (wizardLines.length + 1) * 10)
+        : (wizardLines.length + 1) * 10,
+      movement_code: lineMovCode,
+      movement_name: movObj ? movObj.name : lineMovCode,
+      from_whs: lineFromWhs,
+      from_whs_name: fwObj ? fwObj.name : lineFromWhs,
+      to_whs: lineToWhs,
+      to_whs_name: twObj ? twObj.name : lineToWhs,
+      item_code: lineItemCode.trim(),
+      item_name: lineItemName.trim() || lineItemCode.trim(),
+      color_code: lineColorCode.trim(),
+      color_name: lineColorName.trim(),
+      serial_no: lineSerialNo.trim(),
+      engine_no: lineEngineNo.trim(),
+      qty: Number(lineQty),
+      qty2: Number(lineQty2 || 0),
+      unit: lineUnit || "ชิ้น",
+      unit_cost: Number(lineUnitCost || 0),
+      total_amount: Number(lineQty) * Number(lineUnitCost || 0),
+      description: lineDescription.trim(),
+      remarks_1: lineRemarks1.trim(),
+      remarks_2: lineRemarks2.trim(),
+    }
+
+    if (editingLineId) {
+      setWizardLines(prev => prev.map(l => l.id === editingLineId ? newLine : l))
+    } else {
+      setWizardLines(prev => [...prev, newLine])
+    }
+    resetLineForm(lineMovCode, lineFromWhs, lineToWhs)
+    return true
+  }
+
+  // ─── Void Voucher (for Edit Mode) ───
+  const handleVoidVoucher = async () => {
+    if (!editDocNo) return
+    const confirmed = confirm(`ยืนยันการยกเลิกเอกสารใบสำคัญ ${headerDocCode}/${editDocNo} หรือไม่?\n\nเมื่อยืนยันแล้ว สถานะเอกสารจะถูกเปลี่ยนเป็น Void`)
+    if (!confirmed) return
+    setSubmitting(true)
+    try {
+      await cancelICM110Voucher(headerDocCode, editDocNo)
+      alert(`ยกเลิกเอกสาร ${headerDocCode}/${editDocNo} เรียบร้อยแล้ว`)
+      setWizardOpen(false)
+      fetchVouchers()
+    } catch (err: any) {
+      console.error("Failed to cancel voucher:", err)
+      alert(`เกิดข้อผิดพลาดในการยกเลิกเอกสาร: ${err.message || err}`)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -1022,14 +1160,14 @@ export default function ICM110Page() {
                       setSelectedRowIdx(idx)
                       setSelectedRow(row)
                     }}
-                    onDoubleClick={() => handleOpenPrintPreview(row)}
+                    onDoubleClick={() => handleOpenEditWizard(row)}
                     className={cn(
                       "cursor-pointer text-xs border-b transition-colors select-none",
                       isSelected
                         ? "bg-blue-50/80 dark:bg-blue-950/40 font-medium shadow-[inset_3px_0_0_0_#2563eb]"
                         : "hover:bg-muted/40"
                     )}
-                    title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์แบบฟอร์มเอกสาร"
+                    title="ดับเบิลคลิกเพื่อดู/แก้ไขรายละเอียดเอกสาร (Enter / F5)"
                   >
                     <TableCell className="text-center px-1 font-mono text-[10px] text-muted-foreground">
                       {isSelected ? "▶" : ""}
@@ -1115,10 +1253,10 @@ export default function ICM110Page() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleOpenPrintPreview(row)
+                            handleOpenEditWizard(row)
                           }}
-                          className="p-1 hover:bg-slate-200 rounded text-slate-600"
-                          title="ดูรายละเอียดเอกสาร (Enter / F5)"
+                          className="p-1 hover:bg-slate-200 rounded text-slate-700"
+                          title="ดู/แก้ไขรายละเอียดเอกสาร (Enter / F5)"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -1187,7 +1325,7 @@ export default function ICM110Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs"
-              onClick={() => handleOpenPrintPreview()}
+              onClick={() => handleOpenEditWizard()}
               disabled={!selectedRow}
             >
               <Eye className="mr-1.5 h-3.5 w-3.5 text-slate-600" />
@@ -1235,7 +1373,9 @@ export default function ICM110Page() {
                   ICM110C
                 </span>
                 <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  บันทึกเอกสารรับ/เบิก/โอน สินค้าเข้าคลัง — {activeDocName}
+                  {isEditMode
+                    ? `ตรวจสอบ/แก้ไขเอกสาร — ${activeDocName} เลขที่ ${editDocNo}`
+                    : `บันทึกเอกสารรับ/เบิก/โอน สินค้าเข้าคลัง — ${activeDocName}`}
                 </DialogTitle>
               </div>
               <Badge variant="outline" className="text-xs bg-white text-slate-700">
@@ -1317,11 +1457,16 @@ export default function ICM110Page() {
                     {DOC_TYPES.map(d => (
                       <div
                         key={d.code}
-                        onClick={() => handleDocCodeChange(d.code)}
+                        onClick={() => {
+                          if (!isEditMode) handleDocCodeChange(d.code)
+                        }}
                         className={cn(
-                          "cursor-pointer border rounded-md p-2.5 transition-all text-xs",
+                          "border rounded-md p-2.5 transition-all text-xs",
+                          !isEditMode && "cursor-pointer",
                           headerDocCode === d.code
                             ? "border-blue-600 bg-blue-50/70 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200 ring-1 ring-blue-500"
+                            : isEditMode
+                            ? "border-slate-200 bg-slate-50 opacity-50 dark:border-slate-800"
                             : "border-slate-200 hover:bg-slate-50 dark:border-slate-800"
                         )}
                       >
@@ -1345,6 +1490,7 @@ export default function ICM110Page() {
                     <AS400DatePicker
                       value={headerDocDate}
                       onChange={setHeaderDocDate}
+                      disabled={isEditMode}
                     />
                   </div>
 
@@ -1358,18 +1504,24 @@ export default function ICM110Page() {
                       onChange={(e) => setHeaderPeriod(e.target.value)}
                       className="font-mono text-center"
                       maxLength={5}
+                      disabled={isEditMode}
                     />
                   </div>
 
-                  {/* Document Number (Auto) */}
+                  {/* Document Number (Auto or Edit) */}
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                       เลขที่เอกสาร
                     </label>
                     <Input
                       disabled
-                      value="รันอัตโนมัติ (BIKNB1)"
-                      className="text-slate-500 italic bg-slate-50"
+                      value={isEditMode ? String(editDocNo) : "รันอัตโนมัติ (BIKNB1)"}
+                      className={cn(
+                        "bg-slate-50",
+                        isEditMode
+                          ? "font-mono font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          : "text-slate-500 italic"
+                      )}
                     />
                   </div>
                 </div>
@@ -1381,12 +1533,13 @@ export default function ICM110Page() {
                       คลังต้นทาง (From Warehouse)
                     </label>
                     <select
+                      disabled={isEditMode}
                       value={headerFromWhs}
                       onChange={(e) => {
                         setHeaderFromWhs(e.target.value)
                         setLineFromWhs(e.target.value)
                       }}
-                      className="w-full h-9 rounded border border-input bg-background px-3 py-1 text-xs font-semibold focus:ring-1 focus:ring-blue-500"
+                      className="w-full h-9 rounded border border-input bg-background px-3 py-1 text-xs font-semibold focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:opacity-60"
                     >
                       {warehouses.map(w => (
                         <option key={w.code} value={w.code}>{w.code} — {w.name}</option>
@@ -1397,10 +1550,15 @@ export default function ICM110Page() {
                   {/* To Warehouse (Required for transfers / returns) */}
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                      คลังปลายทาง (To Warehouse) {headerDocCode === "211" || headerDocCode === "214" ? "(ไม่ใช้)" : ""}
+                      คลังปลายทาง (To Warehouse)
+                      {headerDocCode === "211" || headerDocCode === "214" ? (
+                        <span className="ml-1.5 text-[10px] font-normal text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border">
+                          ไม่ต้องระบุ (ใช้เฉพาะใบโอนย้าย 221/222)
+                        </span>
+                      ) : null}
                     </label>
                     <select
-                      disabled={headerDocCode === "211" || headerDocCode === "214"}
+                      disabled={isEditMode || headerDocCode === "211" || headerDocCode === "214"}
                       value={headerToWhs}
                       onChange={(e) => {
                         setHeaderToWhs(e.target.value)
@@ -1408,7 +1566,11 @@ export default function ICM110Page() {
                       }}
                       className="w-full h-9 rounded border border-input bg-background px-3 py-1 text-xs font-semibold focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:opacity-60"
                     >
-                      <option value="">-- ไม่ระบุ --</option>
+                      <option value="">
+                        {headerDocCode === "211" || headerDocCode === "214"
+                          ? "— ไม่ต้องระบุ (สำหรับใบเบิก / ปรับปรุงยอด) —"
+                          : "-- ไม่ระบุ --"}
+                      </option>
                       {warehouses.map(w => (
                         <option key={w.code} value={w.code}>{w.code} — {w.name}</option>
                       ))}
@@ -1512,7 +1674,11 @@ export default function ICM110Page() {
                           onChange={(e) => setLineToWhs(e.target.value)}
                           className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-semibold focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:opacity-60"
                         >
-                          <option value="">-- ไม่ระบุ --</option>
+                          <option value="">
+                            {headerDocCode === "211" || headerDocCode === "214"
+                              ? "— ไม่ต้องระบุ —"
+                              : "-- ไม่ระบุ --"}
+                          </option>
                           {warehouses.map(w => (
                             <option key={w.code} value={w.code}>{w.code} — {w.name}</option>
                           ))}
@@ -1564,7 +1730,7 @@ export default function ICM110Page() {
                       {/* Serial / Chassis with F4 Serial button */}
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                          เลขแชสซี / ซีเรียล (ถ้ามี)
+                          เลขแชสซี / ซีเรียล <span className="text-[10px] font-normal text-muted-foreground">(ถ้ามี / F4 ค้นหา)</span>
                         </label>
                         <div className="flex items-center gap-1">
                           <Input
@@ -1590,7 +1756,7 @@ export default function ICM110Page() {
                       {/* Engine No */}
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                          เลขเครื่องยนต์
+                          เลขเครื่องยนต์ <span className="text-[10px] font-normal text-muted-foreground">(ถ้ามี / ไม่บังคับ)</span>
                         </label>
                         <Input
                           value={lineEngineNo}
@@ -1696,7 +1862,14 @@ export default function ICM110Page() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t">
+                    <div className="flex items-center justify-between pt-2 border-t">
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        <span>💡 กรอกเสร็จแล้วกด</span>
+                        <strong className="text-blue-700 dark:text-blue-400 font-mono">Enter</strong>
+                        <span>หรือคลิกปุ่ม</span>
+                        <strong className="text-blue-700 dark:text-blue-400">"ถัดไป"</strong>
+                        <span>ด้านล่าง เพื่อนำรายการลงเอกสาร</span>
+                      </div>
                       <Button
                         type="submit"
                         size="sm"
@@ -1992,17 +2165,59 @@ export default function ICM110Page() {
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                  className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium"
                   onClick={() => {
-                    if (wizardStep === 2 && wizardLines.length === 0) {
-                      alert("กรุณากรอกรายการสินค้าอย่างน้อย 1 รายการ")
-                      return
+                    if (wizardStep === 2) {
+                      // If user entered product info in inputs, auto-save it to lines!
+                      if (lineItemCode.trim()) {
+                        const ok = autoAddCurrentLineIfFilled()
+                        if (!ok) return
+                        setWizardStep(3)
+                        return
+                      }
+                      if (wizardLines.length === 0) {
+                        alert("กรุณาเลือกรหัสสินค้าและเพิ่มรายการสินค้าอย่างน้อย 1 รายการ")
+                        return
+                      }
                     }
                     setWizardStep(prev => prev + 1)
                   }}
                 >
                   ถัดไป (ขั้นตอนที่ {wizardStep + 1}) ➔
                 </Button>
+              ) : isEditMode ? (
+                <div className="flex items-center gap-2">
+                  {editVoucherStatus === "A" && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      className="h-8 text-xs font-semibold"
+                      disabled={submitting}
+                      onClick={handleVoidVoucher}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
+                      ยกเลิกเอกสารนี้ (Void)
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                    onClick={() => {
+                      setWizardOpen(false)
+                      handleOpenPrintPreview({
+                        doc_code: headerDocCode,
+                        doc_no: editDocNo!,
+                        company_code: headerCompanyCode,
+                        branch_code: headerBranchCode,
+                      } as any)
+                    }}
+                  >
+                    <Printer className="w-3.5 h-3.5 mr-1" />
+                    พิมพ์แบบฟอร์ม (F8)
+                  </Button>
+                </div>
               ) : (
                 <Button
                   type="button"
