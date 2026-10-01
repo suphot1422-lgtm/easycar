@@ -236,7 +236,51 @@ class ICM270CreateRequest(BaseModel):
     total_amount: Optional[float] = 0.0
 
 
+class ICM250ItemLine(BaseModel):
+    frame_no: str
+    engine_no: Optional[str] = ""
+    item_code: Optional[str] = ""
+    item_name: Optional[str] = ""
+    color_code: Optional[str] = ""
+    color_name: Optional[str] = ""
+    from_whs: Optional[str] = "GD1"
+    to_whs: Optional[str] = "W00"
+    dest_branch: Optional[str] = "W01"
+    qty: float = 1.0
+    unit_cost: float = 0.0
+    total_amount: Optional[float] = 0.0
+    freight_amount: Optional[float] = 0.0
+    description: Optional[str] = ""
+    remarks_1: Optional[str] = ""
+    remarks_2: Optional[str] = ""
 
+
+class ICM250CreateRequest(BaseModel):
+    company_code: str = "99"
+    company_name: Optional[str] = "บ.ระยองอีซูซุเซลส์ จก."
+    branch_code: str = "00"
+    branch_name: Optional[str] = "สำนักงานใหญ่"
+    doc_code: str = "221"
+    doc_date: str
+    period: Optional[str] = ""
+    from_whs: Optional[str] = "GD1"
+    from_whs_name: Optional[str] = ""
+    to_whs: Optional[str] = "W00"
+    to_whs_name: Optional[str] = ""
+    dest_branch: Optional[str] = "W01"
+    freight_amount: Optional[float] = 0.0
+    remarks_1: Optional[str] = ""
+    remarks_2: Optional[str] = ""
+    description: Optional[str] = ""
+    items: List[ICM250ItemLine] = []
+    # Flat single-item fallback support
+    frame_no: Optional[str] = None
+    engine_no: Optional[str] = None
+    item_code: Optional[str] = None
+    item_name: Optional[str] = None
+    color_code: Optional[str] = None
+    qty: Optional[float] = 1.0
+    unit_cost: Optional[float] = 0.0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 1. ICM110: ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง (Inventory Item Master Catalog)
@@ -445,6 +489,37 @@ def get_color_lookups(db: Session = Depends(get_db)):
     """)
     rows = db.execute(sql).mappings().fetchall()
     return [{"code": r["code"], "name": r["name"]} for r in rows]
+
+
+@router.get("/lookups/branches")
+def get_branch_lookups(company: Optional[str] = "99", db: Session = Depends(get_db)):
+    """List branches from BIKCDE (CIDCDE = 'BN') matching company"""
+    sql = text("""
+        SELECT 
+            TRIM("CNOCDE") AS full_code,
+            RIGHT(TRIM("CNOCDE"), 2) AS code,
+            COALESCE(TRIM("TNMCDE"), TRIM("ENMCDE"), TRIM("CNOCDE")) AS name
+        FROM iszdta."BIKCDE" 
+        WHERE "CIDCDE" = 'BN' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM("CNOCDE") ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    items = []
+    for r in rows:
+        fc = r["full_code"] or ""
+        code = r["code"] or fc
+        name = r["name"]
+        if company and fc.startswith(company):
+            items.append({"code": code, "name": name, "full_code": fc})
+        elif not company:
+            items.append({"code": code, "name": name, "full_code": fc})
+    if not items:
+        items = [
+            {"code": "00", "name": "สำนักงานใหญ่", "full_code": "9900"},
+            {"code": "01", "name": "สาขาปลวกแดง", "full_code": "9901"},
+            {"code": "02", "name": "ศูนย์บริการซ่อมสี", "full_code": "9902"},
+        ]
+    return items
 
 
 @router.get("/lookups/vendors")
@@ -1663,20 +1738,50 @@ def cancel_icm230_voucher(
 # ─────────────────────────────────────────────────────────────────────────────
 @router.get("/icm250")
 def list_icm250_interbranch_transfer_out(
+    doc_code: Optional[str] = Query("221"),
+    from_whs: Optional[str] = Query(None),
+    to_whs: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    List Inter-branch Transfer Out records (ICM250C)
+    List Inter-branch Transfer Out records (ICM250C - BIKIT2)
+    Filters by MOVIT2 = '01' (Transfer Out) and doc_code (default 221).
     """
-    conditions = ["1=1"]
+    conditions = ["t.\"MOVIT2\" = '01'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if search:
+    if doc_code and isinstance(doc_code, str) and doc_code.strip() != "ALL":
+        conditions.append('TRIM(t."DCDIT2") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if from_whs and isinstance(from_whs, str) and from_whs.strip() and from_whs.strip() != "ALL":
+        conditions.append('TRIM(t."FWHIT2") = :fwh')
+        params["fwh"] = from_whs.strip()
+
+    if to_whs and isinstance(to_whs, str) and to_whs.strip() and to_whs.strip() != "ALL":
+        conditions.append('TRIM(t."TWHIT2") = :twh')
+        params["twh"] = to_whs.strip()
+
+    if date_from and isinstance(date_from, str) and date_from.strip():
+        d_from = parse_date_to_as400(date_from)
+        if d_from:
+            conditions.append('t."IDTIT2" >= :d_from')
+            params["d_from"] = d_from
+
+    if date_to and isinstance(date_to, str) and date_to.strip():
+        d_to = parse_date_to_as400(date_to)
+        if d_to:
+            conditions.append('t."IDTIT2" <= :d_to')
+            params["d_to"] = d_to
+
+    if search and isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
-        conditions.append('(TRIM(t."SERIT2") ILIKE :s OR TRIM(t."ITNIT2") ILIKE :s)')
+        conditions.append('(TRIM(t."SERIT2") ILIKE :s OR TRIM(s."SNOSTY") ILIKE :s OR TRIM(t."ITNIT2") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR CAST(t."DNOIT2" AS TEXT) ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
@@ -1684,47 +1789,434 @@ def list_icm250_interbranch_transfer_out(
     sql = text(f"""
         SELECT 
             t."STSIT2" AS status,
+            t."CMPIT2" AS company_code,
+            t."BRNIT2" AS branch_code,
             TRIM(t."DCDIT2") AS doc_code,
             t."DNOIT2" AS doc_no,
+            t."SEQIT2" AS seq_no,
             t."IDTIT2" AS doc_date,
             TRIM(t."SERIT2") AS frame_no,
+            COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
             TRIM(t."ITNIT2") AS item_code,
-            TRIM(p."TN1PM1") AS item_name,
+            COALESCE(TRIM(p."TN1PM1"), '') AS item_name,
+            TRIM(t."COLIT2") AS color_code,
+            COALESCE(TRIM(c."TNMCDE"), '') AS color_name,
             TRIM(t."FWHIT2") AS from_whs,
+            COALESCE(TRIM(wf."TNMCDE"), TRIM(t."FWHIT2")) AS from_whs_name,
             TRIM(t."TWHIT2") AS to_whs,
+            COALESCE(TRIM(wt."TNMCDE"), TRIM(t."TWHIT2")) AS to_whs_name,
+            COALESCE(TRIM(t."ABBIT2"), '') AS dest_branch,
             COALESCE(t."QT1IT2", 0) AS qty,
             COALESCE(t."CT1IT2", 0) AS unit_cost,
             (COALESCE(t."QT1IT2", 0) * COALESCE(t."CT1IT2", 0)) AS total_amount,
-            TRIM(t."DESIT2") AS description
+            COALESCE(t."TRAIT2", 0) AS freight_amount,
+            COALESCE(TRIM(t."DESIT2"), '') AS description,
+            COALESCE(TRIM(t."NA1IT2"), '') AS remarks_1,
+            COALESCE(TRIM(t."NA2IT2"), '') AS remarks_2
         FROM iszdta."BIKIT2" t
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(t."SERIT2") = TRIM(s."SERSTY")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(t."ITNIT2") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'IC' AND TRIM(t."COLIT2") = TRIM(c."CNOCDE")
+        LEFT JOIN iszdta."BIKCDE" wf ON wf."CIDCDE" = 'WH' AND TRIM(t."FWHIT2") = TRIM(wf."CNOCDE")
+        LEFT JOIN iszdta."BIKCDE" wt ON wt."CIDCDE" = 'WH' AND TRIM(t."TWHIT2") = TRIM(wt."CNOCDE")
         WHERE {where_clause}
-        ORDER BY t."IDTIT2" DESC
+        ORDER BY t."DNOIT2" DESC, t."SEQIT2" ASC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    total_qty = 0
+    total_qty = 0.0
     total_amount = 0.0
+    total_freight = 0.0
 
     for r in rows:
         item = dict(r)
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["doc_no"] = int(item["doc_no"]) if item["doc_no"] is not None else 0
+        item["seq_no"] = int(item["seq_no"]) if item["seq_no"] is not None else 0
         item["qty"] = float(item["qty"])
         item["unit_cost"] = float(item["unit_cost"])
         item["total_amount"] = float(item["total_amount"])
+        item["freight_amount"] = float(item["freight_amount"])
         total_qty += item["qty"]
         total_amount += item["total_amount"]
+        total_freight += item["freight_amount"]
         items.append(item)
 
     return {
         "total": len(items),
         "total_qty": total_qty,
         "total_amount": round(total_amount, 2),
+        "total_freight": round(total_freight, 2),
         "items": items,
+        "limit": limit,
+        "offset": offset,
     }
+
+
+# ─── Get ICM250 Voucher Detail for Preview & Print ───
+@router.get("/icm250/{doc_code}/{doc_no}")
+def get_icm250_voucher_detail(
+    doc_code: str,
+    doc_no: int,
+    db: Session = Depends(get_db),
+):
+    """
+    Get full voucher detail for Inter-branch Transfer Out (ICM250 - BIKIT2)
+    Returns header, line items, totals, and 4 horizontal signatures.
+    """
+    clean_dcd = doc_code.strip()
+    sql = text("""
+        SELECT 
+            t."STSIT2" AS status,
+            t."CMPIT2" AS company_code,
+            t."BRNIT2" AS branch_code,
+            TRIM(t."DCDIT2") AS doc_code,
+            t."DNOIT2" AS doc_no,
+            t."SEQIT2" AS seq_no,
+            t."IDTIT2" AS doc_date,
+            TRIM(t."SERIT2") AS frame_no,
+            COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
+            TRIM(t."ITNIT2") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), '') AS item_name,
+            TRIM(t."COLIT2") AS color_code,
+            COALESCE(TRIM(c."TNMCDE"), '') AS color_name,
+            TRIM(t."FWHIT2") AS from_whs,
+            COALESCE(TRIM(wf."TNMCDE"), TRIM(t."FWHIT2")) AS from_whs_name,
+            TRIM(t."TWHIT2") AS to_whs,
+            COALESCE(TRIM(wt."TNMCDE"), TRIM(t."TWHIT2")) AS to_whs_name,
+            COALESCE(TRIM(t."ABBIT2"), '') AS dest_branch,
+            COALESCE(t."QT1IT2", 0) AS qty,
+            COALESCE(t."CT1IT2", 0) AS unit_cost,
+            (COALESCE(t."QT1IT2", 0) * COALESCE(t."CT1IT2", 0)) AS total_amount,
+            COALESCE(t."TRAIT2", 0) AS freight_amount,
+            COALESCE(TRIM(t."DESIT2"), '') AS description,
+            COALESCE(TRIM(t."NA1IT2"), '') AS remarks_1,
+            COALESCE(TRIM(t."NA2IT2"), '') AS remarks_2
+        FROM iszdta."BIKIT2" t
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(t."SERIT2") = TRIM(s."SERSTY")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(t."ITNIT2") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'IC' AND TRIM(t."COLIT2") = TRIM(c."CNOCDE")
+        LEFT JOIN iszdta."BIKCDE" wf ON wf."CIDCDE" = 'WH' AND TRIM(t."FWHIT2") = TRIM(wf."CNOCDE")
+        LEFT JOIN iszdta."BIKCDE" wt ON wt."CIDCDE" = 'WH' AND TRIM(t."TWHIT2") = TRIM(wt."CNOCDE")
+        WHERE TRIM(t."DCDIT2") = :dcd AND t."DNOIT2" = :dno AND t."MOVIT2" = '01'
+        ORDER BY t."SEQIT2" ASC
+    """)
+    rows = db.execute(sql, {"dcd": clean_dcd, "dno": doc_no}).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail="ไม่พบใบโอนออกสินค้าระหว่างสาขาเลขที่นี้")
+
+    first = dict(rows[0])
+    items = []
+    total_qty = 0.0
+    total_cost = 0.0
+    total_freight = 0.0
+
+    for r in rows:
+        it = dict(r)
+        q = float(it["qty"] or 1)
+        c = float(it["unit_cost"] or 0)
+        tra = float(it["freight_amount"] or 0)
+        tot = float(it["total_amount"] or (q * c))
+        total_qty += q
+        total_cost += tot
+        total_freight += tra
+        it["doc_date_formatted"] = format_as400_date(it["doc_date"])
+        it["qty"] = q
+        it["unit_cost"] = c
+        it["total_amount"] = tot
+        it["freight_amount"] = tra
+        items.append(it)
+
+    return {
+        "doc_code": first["doc_code"],
+        "doc_code_name": "โอนออกสินค้าระหว่างสาขา / คลังสินค้า",
+        "doc_no": int(first["doc_no"]),
+        "company_code": first["company_code"] or "99",
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "branch_code": first["branch_code"] or "00",
+        "branch_name": "สำนักงานใหญ่",
+        "doc_date": int(first["doc_date"]) if first["doc_date"] else None,
+        "doc_date_formatted": format_as400_date(first["doc_date"]),
+        "from_whs": first["from_whs"],
+        "from_whs_name": first["from_whs_name"],
+        "to_whs": first["to_whs"],
+        "to_whs_name": first["to_whs_name"],
+        "dest_branch": first["dest_branch"],
+        "description": first["description"],
+        "remarks_1": first["remarks_1"],
+        "remarks_2": first["remarks_2"],
+        "total_qty": total_qty,
+        "total_goods_cost": round(total_cost, 2),
+        "total_freight_amount": round(total_freight, 2),
+        "grand_total_amount": round(total_cost + total_freight, 2),
+        "items": items,
+        "signatures": [
+            {"role": "พนักงานผู้ขอโอน / เบิกสินค้า (ผู้ส่งมอบ)", "name": "..................................................", "date": "....../....../......"},
+            {"role": "พนักงานขับรถ / ขนส่ง (ผู้ควบคุมการขนย้าย)", "name": "..................................................", "date": "....../....../......"},
+            {"role": "เจ้าหน้าที่ตรวจนับคลังสินค้าต้นทาง", "name": "..................................................", "date": "....../....../......"},
+            {"role": "ผู้จัดการฝ่ายคลังสินค้า / ผู้มีอำนาจอนุมัติ", "name": "..................................................", "date": "....../....../......"}
+        ]
+    }
+
+
+# ─── Create ICM250 Inter-branch Transfer Out ───
+@router.post("/icm250")
+def create_icm250_interbranch_transfer_out(
+    req: ICM250CreateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Create a new Inter-branch Transfer Out voucher (ICM250 - BIKIT2 / BIKNB1 / BIKSTY)
+    Inserts both MOVIT2 = '01' (Outward) and MOVIT2 = '02' (Inward mirror) per AS/400 RPG lines 1207-1387!
+    """
+    company_code = (req.company_code or "99").strip()
+    branch_code = (req.branch_code or "00").strip()
+    doc_code = (req.doc_code or "221").strip()
+
+    doc_date_num = parse_date_to_as400(req.doc_date)
+    if not doc_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น DD/MM/YY)")
+
+    # Extract month for BIKNB1 (e.g. 261001 -> month 10)
+    date_str = str(doc_date_num).zfill(6)
+    month = int(date_str[2:4]) if 1 <= int(date_str[2:4]) <= 12 else 1
+    month_col = f"N{str(month).zfill(2)}NB1"
+
+    # Normalize items list (supports both multi-item list and flat single-item payload)
+    lines_to_insert = req.items
+    if not lines_to_insert and req.frame_no:
+        lines_to_insert = [
+            ICM250ItemLine(
+                frame_no=req.frame_no,
+                engine_no=req.engine_no or "",
+                item_code=req.item_code or "",
+                item_name=req.item_name or "",
+                color_code=req.color_code or "",
+                from_whs=req.from_whs or "GD1",
+                to_whs=req.to_whs or "W00",
+                dest_branch=req.dest_branch or "W01",
+                qty=req.qty or 1.0,
+                unit_cost=req.unit_cost or 0.0,
+                freight_amount=req.freight_amount or 0.0,
+                description=req.description or "",
+                remarks_1=req.remarks_1 or "",
+                remarks_2=req.remarks_2 or "",
+            )
+        ]
+
+    if not lines_to_insert:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการรถยนต์อย่างน้อย 1 รายการ")
+
+    try:
+        # 1. Get next running number from BIKNB1 with row lock
+        base_no = month * 10000
+        sql_nb = text(f"""
+            SELECT "{month_col}"
+            FROM iszdta."BIKNB1"
+            WHERE TRIM("CMPNB1") = :c AND TRIM("BRNNB1") = :b AND TRIM("DCDNB1") = :d AND "YARNB1" = :y
+            FOR UPDATE
+        """)
+        nb_val = db.execute(sql_nb, {"c": company_code, "b": branch_code, "d": doc_code, "y": 26}).scalar()
+
+        sql_max = text("""
+            SELECT COALESCE(MAX("DNOIT2"), :base)
+            FROM iszdta."BIKIT2"
+            WHERE TRIM("CMPIT2") = :c AND TRIM("BRNIT2") = :b AND TRIM("DCDIT2") = :d
+              AND "DNOIT2" >= :base AND "DNOIT2" < :next_base
+        """)
+        max_dno = db.execute(sql_max, {
+            "c": company_code, "b": branch_code, "d": doc_code,
+            "base": base_no, "next_base": (month + 1) * 10000
+        }).scalar() or base_no
+
+        new_doc_no = int(max(int(nb_val or base_no), int(max_dno)) + 1)
+
+        # 2. Update BIKNB1
+        db.execute(text(f"""
+            UPDATE iszdta."BIKNB1"
+            SET "{month_col}" = :new_no
+            WHERE TRIM("CMPNB1") = :c AND TRIM("BRNNB1") = :b AND TRIM("DCDNB1") = :d AND "YARNB1" = :y
+        """), {"new_no": new_doc_no, "c": company_code, "b": branch_code, "d": doc_code, "y": 26})
+
+        # 3. Insert each item into BIKIT2 (both MOV 01 Outward and MOV 02 Inward Contra)
+        inserted_items = []
+        for idx, it in enumerate(lines_to_insert):
+            seq_out = (idx + 1) * 10
+            seq_in = seq_out + 1
+            f_wh = (it.from_whs or req.from_whs or "GD1").strip()[:3]
+            t_wh = (it.to_whs or req.to_whs or "W00").strip()[:3]
+            dest_brn = (it.dest_branch or req.dest_branch or "W01").strip()[:3]
+            desc = (it.description or req.description or f"{t_wh} Rec. From {f_wh}").strip()[:30]
+            na1 = (it.remarks_1 or req.remarks_1 or "").strip()[:30]
+            na2 = (it.remarks_2 or req.remarks_2 or "").strip()[:30]
+            tra_amt = float(it.freight_amount or req.freight_amount or 0.0)
+            u_cost = float(it.unit_cost or 0.0)
+            q = float(it.qty or 1.0)
+
+            # Record 1: MOVIT2 = '01' (Transfer Out)
+            sql_insert_out = text("""
+                INSERT INTO iszdta."BIKIT2" (
+                    "STSIT2", "CMPIT2", "BRNIT2", "ITNIT2", "COLIT2", "SERIT2",
+                    "IDTIT2", "MOVIT2", "DCDIT2", "DNOIT2", "SEQIT2", "DEPIT2",
+                    "NA1IT2", "NA2IT2", "TRAIT2", "DESIT2", "FWHIT2", "TWHIT2",
+                    "QT1IT2", "QT2IT2", "CT1IT2", "CT2IT2", "AT1IT2", "AT2IT2",
+                    "UC1IT2", "UC2IT2", "UP1IT2", "UP2IT2", "ABBIT2", "FURIT2",
+                    "RVDIT2", "RDNIT2", "RDTIT2", "RLTIT2", "PRTIT2", "USRIT2",
+                    "WSTIT2", "FOMIT2"
+                ) VALUES (
+                    'A', :cmp, :brn, :itn, :col, :ser,
+                    :idt, '01', :dcd, :dno, :seq, '00',
+                    :na1, :na2, :tra, :des, :fwh, :twh,
+                    :qt1, 0, :ct1, 0, 0, 0,
+                    0, 0, 0, 0, :abb, NULL,
+                    NULL, NULL, :idt, 0, 'Y', 'Admin',
+                    'WEB-APP', '1'
+                )
+            """)
+            db.execute(sql_insert_out, {
+                "cmp": company_code[:2],
+                "brn": branch_code[:2],
+                "itn": (it.item_code or "").strip()[:20],
+                "col": (it.color_code or "").strip()[:4],
+                "ser": it.frame_no.strip()[:20],
+                "idt": doc_date_num,
+                "dcd": doc_code[:3],
+                "dno": new_doc_no,
+                "seq": seq_out,
+                "na1": na1,
+                "na2": na2,
+                "tra": tra_amt,
+                "des": desc,
+                "fwh": f_wh,
+                "twh": t_wh,
+                "qt1": q,
+                "ct1": u_cost,
+                "abb": dest_brn,
+            })
+
+            # Record 2: MOVIT2 = '02' (Transfer In contra - reversed warehouses per AS/400 lines 1341-1386)
+            sql_insert_in = text("""
+                INSERT INTO iszdta."BIKIT2" (
+                    "STSIT2", "CMPIT2", "BRNIT2", "ITNIT2", "COLIT2", "SERIT2",
+                    "IDTIT2", "MOVIT2", "DCDIT2", "DNOIT2", "SEQIT2", "DEPIT2",
+                    "NA1IT2", "NA2IT2", "TRAIT2", "DESIT2", "FWHIT2", "TWHIT2",
+                    "QT1IT2", "QT2IT2", "CT1IT2", "CT2IT2", "AT1IT2", "AT2IT2",
+                    "UC1IT2", "UC2IT2", "UP1IT2", "UP2IT2", "ABBIT2", "FURIT2",
+                    "RVDIT2", "RDNIT2", "RDTIT2", "RLTIT2", "PRTIT2", "USRIT2",
+                    "WSTIT2", "FOMIT2"
+                ) VALUES (
+                    'A', :cmp, :brn, :itn, :col, :ser,
+                    :idt, '02', :dcd, :dno, :seq, '00',
+                    :na1, :na2, :tra, :des, :twh, :fwh,
+                    :qt1, 0, :ct1, 0, 0, 0,
+                    0, 0, 0, 0, :abb, NULL,
+                    NULL, NULL, :idt, 0, 'Y', 'Admin',
+                    'WEB-APP', '1'
+                )
+            """)
+            db.execute(sql_insert_in, {
+                "cmp": company_code[:2],
+                "brn": branch_code[:2],
+                "itn": (it.item_code or "").strip()[:20],
+                "col": (it.color_code or "").strip()[:4],
+                "ser": it.frame_no.strip()[:20],
+                "idt": doc_date_num,
+                "dcd": doc_code[:3],
+                "dno": new_doc_no,
+                "seq": seq_in,
+                "na1": na1,
+                "na2": na2,
+                "tra": tra_amt,
+                "des": desc,
+                "fwh": f_wh,
+                "twh": t_wh,
+                "qt1": q,
+                "ct1": u_cost,
+                "abb": dest_brn,
+            })
+
+            inserted_items.append({
+                "doc_no": new_doc_no,
+                "seq_no": seq_out,
+                "frame_no": it.frame_no.strip(),
+                "engine_no": (it.engine_no or "").strip(),
+                "item_code": it.item_code,
+                "qty": q,
+                "unit_cost": u_cost,
+                "total_amount": round(q * u_cost, 2),
+                "freight_amount": tra_amt,
+            })
+
+            # 4. Update BIKSTY
+            sql_sty = text("""
+                INSERT INTO iszdta."BIKSTY" ("STSSTY", "SERSTY", "SNOSTY", "TATSTY")
+                VALUES ('A', :ser, :eng, :item_name)
+                ON CONFLICT ("SERSTY") DO UPDATE
+                SET "STSSTY" = 'A',
+                    "SNOSTY" = CASE WHEN :eng != '' THEN :eng ELSE iszdta."BIKSTY"."SNOSTY" END
+            """)
+            try:
+                db.execute(sql_sty, {
+                    "ser": it.frame_no.strip(),
+                    "eng": (it.engine_no or "").strip(),
+                    "item_name": (it.item_name or "").strip()
+                })
+            except Exception:
+                pass
+
+        db.commit()
+
+        return {
+            "success": True,
+            "message": f"บันทึกใบโอนออกสินค้าระหว่างสาขา เลขที่ {doc_code}/{new_doc_no} เรียบร้อยแล้ว",
+            "doc_code": doc_code,
+            "doc_no": new_doc_no,
+            "doc_date": doc_date_num,
+            "items": inserted_items,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการบันทึกเอกสาร: {str(e)}")
+
+
+# ─── Cancel ICM250 Inter-branch Transfer Out ───
+@router.delete("/icm250/{doc_code}/{doc_no}")
+@router.post("/icm250/{doc_code}/{doc_no}/cancel")
+def cancel_icm250_interbranch_transfer_out(
+    doc_code: str,
+    doc_no: int,
+    company: str = Query("99"),
+    branch: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel/Void Inter-branch Transfer Out voucher (mark STSIT2 = 'I' in BIKIT2)
+    """
+    clean_dcd = doc_code.strip()
+    try:
+        sql = text("""
+            UPDATE iszdta."BIKIT2"
+            SET "STSIT2" = 'I'
+            WHERE TRIM("CMPIT2") = :cmp AND TRIM("BRNIT2") = :brn
+              AND TRIM("DCDIT2") = :dcd AND "DNOIT2" = :dno
+        """)
+        cmp_val = company.strip() if isinstance(company, str) else "99"
+        brn_val = branch.strip() if isinstance(branch, str) else "00"
+        res = db.execute(sql, {"cmp": cmp_val, "brn": brn_val, "dcd": clean_dcd, "dno": doc_no})
+        if res.rowcount == 0:
+            raise HTTPException(status_code=404, detail="ไม่พบเอกสารที่ต้องการยกเลิก")
+        db.commit()
+        return {"success": True, "message": f"ยกเลิกเอกสาร {clean_dcd}/{doc_no} เรียบร้อยแล้ว"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการยกเลิกเอกสาร: {str(e)}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
