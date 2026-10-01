@@ -268,6 +268,162 @@ export default function ICR110CPage() {
     }
   }
 
+  // ─── Isolated Hidden Iframe Printing (Rule 23 in AGENTS.md) ───
+  const printViaIsolatedIframe = (
+    elementId: string,
+    title: string,
+    orientation: "portrait" | "landscape" = "portrait"
+  ) => {
+    const printArea = document.getElementById(elementId)
+    if (!printArea) {
+      alert("ไม่พบส่วนที่ต้องการพิมพ์")
+      return
+    }
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = orientation === "landscape" ? "1123px" : "794px"
+    iframe.style.height = orientation === "landscape" ? "794px" : "1123px"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${title}</title>
+          <style>
+            @page {
+              size: A4 ${orientation};
+              margin: 8mm 10mm;
+            }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            }
+            body {
+              margin: 0;
+              padding: 0;
+              background: #fff;
+              color: #000;
+              font-size: 11px;
+            }
+            #print-single-voucher-area,
+            .print-page,
+            #print-daily-report-area {
+              width: 100% !important;
+              min-height: ${orientation === "landscape" ? "185mm" : "270mm"} !important;
+              padding: 0 !important;
+              border: none !important;
+              box-shadow: none !important;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .print-page {
+              page-break-after: always !important;
+              break-after: page !important;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+            }
+            th, td {
+              border: 1px solid #475569;
+              padding: 4px 6px;
+            }
+            th {
+              background-color: #f1f5f9 !important;
+              font-weight: bold;
+            }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .font-mono { font-family: monospace, Courier, monospace; }
+            .font-bold { font-weight: bold; }
+            .font-semibold { font-weight: 600; }
+            .signatures { margin-top: 16px; page-break-inside: avoid; }
+            .border { border: 1px solid #475569; }
+            .border-2 { border: 2px solid #0f172a; }
+            .border-b { border-bottom: 1px solid #475569; }
+            .border-b-2 { border-bottom: 2px solid #0f172a; }
+            .border-t { border-top: 1px solid #475569; }
+            .border-t-2 { border-top: 2px solid #475569; }
+            .border-dashed { border-style: dashed; }
+            .bg-slate-50 { background-color: #f8fafc !important; }
+            .bg-slate-100 { background-color: #f1f5f9 !important; }
+            .text-slate-500 { color: #64748b; }
+            .text-slate-600 { color: #475569; }
+            .text-slate-700 { color: #334155; }
+            .text-slate-800 { color: #1e293b; }
+            .text-slate-900 { color: #0f172a; }
+            .text-blue-700 { color: #1d4ed8; }
+            .text-blue-800 { color: #1e40af; }
+            .text-rose-700 { color: #be123c; }
+            .text-rose-800 { color: #9f1239; }
+            .grid { display: grid; }
+            .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .gap-3 { gap: 12px; }
+            .gap-4 { gap: 16px; }
+            .space-y-1 > * + * { margin-top: 4px; }
+            .p-1 { padding: 4px; }
+            .p-1\\.5 { padding: 6px; }
+            .p-2 { padding: 8px; }
+            .p-3 { padding: 12px; }
+            .pb-2 { padding-bottom: 8px; }
+            .pb-3 { padding-bottom: 12px; }
+            .pt-2 { padding-top: 8px; }
+            .pt-4 { padding-top: 16px; }
+            .mb-3 { margin-bottom: 12px; }
+            .mb-4 { margin-bottom: 16px; }
+            .mb-6 { margin-bottom: 24px; }
+            .mt-0\\.5 { margin-top: 2px; }
+            .mt-1 { margin-top: 4px; }
+            .mt-3 { margin-top: 12px; }
+            .my-3 { margin-top: 12px; margin-bottom: 12px; }
+            .h-10 { height: 40px; }
+            .flex { display: flex; }
+            .justify-between { justify-content: space-between; }
+            .items-start { align-items: flex-start; }
+            .items-center { align-items: center; }
+            .text-xs { font-size: 11px; }
+            .text-sm { font-size: 13px; }
+            .text-base { font-size: 15px; }
+            .text-\\[10px\\] { font-size: 10px; }
+            .text-\\[11px\\] { font-size: 11px; }
+            .text-\\[9px\\] { font-size: 9px; }
+            .rounded { border-radius: 4px; }
+            .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .w-full { width: 100%; }
+            .leading-tight { line-height: 1.25; }
+          </style>
+        </head>
+        <body>
+          ${printArea.innerHTML}
+        </body>
+      </html>
+    `)
+    doc.close()
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe)
+        }
+      }, 1500)
+    }, 400)
+  }
+
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -811,7 +967,12 @@ export default function ICR110CPage() {
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
-                onClick={() => window.print()}
+                onClick={() =>
+                  printViaIsolatedIframe(
+                    "print-single-voucher-area",
+                    `พิมพ์เอกสาร ${singleVoucherDetail?.header.doc_code || ""}-${singleVoucherDetail?.header.doc_no || ""}`
+                  )
+                }
                 className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 mr-1.5" />
@@ -1023,7 +1184,13 @@ export default function ICR110CPage() {
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
-                onClick={() => window.print()}
+                onClick={() =>
+                  printViaIsolatedIframe(
+                    "print-batch-vouchers-container",
+                    `พิมพ์แบบฟอร์มเอกสารเป็นชุด (${batchVouchersList.length} ใบ)`,
+                    "portrait"
+                  )
+                }
                 className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 mr-1.5" />
@@ -1040,7 +1207,7 @@ export default function ICR110CPage() {
             </div>
           </DialogHeader>
 
-          <div className="flex-1 overflow-auto p-4 flex flex-col items-center gap-6">
+          <div id="print-batch-vouchers-container" className="flex-1 overflow-auto p-4 flex flex-col items-center gap-6">
             {batchLoading ? (
               <div className="p-16 text-center text-slate-500">
                 <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-3 text-blue-500" />
@@ -1242,7 +1409,13 @@ export default function ICR110CPage() {
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
-                onClick={() => window.print()}
+                onClick={() =>
+                  printViaIsolatedIframe(
+                    "print-daily-report-area",
+                    "สมุดรายวันการเคลื่อนไหวสินค้าคงคลัง (ICR110PT)",
+                    "landscape"
+                  )
+                }
                 className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 mr-1.5" />
