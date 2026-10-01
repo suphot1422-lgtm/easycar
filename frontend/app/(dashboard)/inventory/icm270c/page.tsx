@@ -16,6 +16,7 @@ import {
   Plus, Trash2, CheckCircle2, AlertCircle, Eye, Calendar, Sparkles, Building2, Truck, ShieldCheck, Car
 } from "lucide-react"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
@@ -1405,11 +1406,9 @@ export default function ICM270CPage() {
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       ราคาทุนรวมภาษี / ต่อคัน (บาท)
                     </label>
-                    <Input
-                      type="number"
+                    <AS400AmountInput
                       value={lineUnitCost}
-                      onChange={(e) => setLineUnitCost(parseFloat(e.target.value) || 0)}
-                      onFocus={(e) => e.target.select()}
+                      onChange={setLineUnitCost}
                       className="h-8 text-xs bg-white border-slate-300 font-mono font-bold text-right"
                     />
                   </div>
@@ -1685,6 +1684,7 @@ export default function ICM270CPage() {
                           <div>
                             <span className="text-slate-400 mr-2">{i + 1}.</span>
                             <span className="font-bold text-slate-900 mr-2">{w.chassis_no}</span>
+                            {w.engine_no && <span className="text-blue-700 mr-2 font-semibold">[เครื่อง: {w.engine_no}]</span>}
                             <span className="text-slate-600 mr-2">[{w.item_code}]</span>
                             <span className="text-slate-500">{w.color_name}</span>
                           </div>
@@ -1805,6 +1805,7 @@ export default function ICM270CPage() {
                 <TableHeader className="bg-slate-50 sticky top-0">
                   <TableRow className="text-xs">
                     <TableHead className="font-bold">เลขคัสซี / ตัวถัง</TableHead>
+                    <TableHead className="font-bold">เลขเครื่องยนต์</TableHead>
                     <TableHead className="font-bold">รหัสสินค้า/รุ่น</TableHead>
                     <TableHead className="font-bold">สี</TableHead>
                     <TableHead className="text-right font-bold">ราคาทุน</TableHead>
@@ -1818,6 +1819,7 @@ export default function ICM270CPage() {
                       const q = chassisSearchQuery.toLowerCase()
                       return (
                         c.frame_no.toLowerCase().includes(q) ||
+                        (c.engine_no && c.engine_no.toLowerCase().includes(q)) ||
                         c.item_code.toLowerCase().includes(q) ||
                         c.item_name.toLowerCase().includes(q)
                       )
@@ -1831,6 +1833,9 @@ export default function ICM270CPage() {
                       >
                         <TableCell className="font-mono font-bold text-blue-700">
                           {opt.frame_no}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-600">
+                          {opt.engine_no || "-"}
                         </TableCell>
                         <TableCell className="text-slate-800">
                           <span className="font-mono font-semibold mr-1">{opt.item_code}</span>

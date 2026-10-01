@@ -501,6 +501,7 @@ def get_chassis_lookups(
         SELECT * FROM (
             SELECT DISTINCT
                 TRIM(COALESCE(s."SERSTY", t."SERIT2")) AS frame_no,
+                COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
                 COALESCE(TRIM(t."ITNIT2"), '') AS item_code,
                 COALESCE(TRIM(p."TN1PM1"), TRIM(s."TATSTY"), '') AS item_name,
                 COALESCE(TRIM(t."COLIT2"), '') AS color_code,
@@ -522,6 +523,7 @@ def get_chassis_lookups(
     for r in rows:
         items.append({
             "frame_no": r["frame_no"],
+            "engine_no": r["engine_no"],
             "item_code": r["item_code"],
             "item_name": r["item_name"],
             "color_code": r["color_code"],
@@ -2088,17 +2090,24 @@ def create_icm270_carrier_receipt(
                 "vno": (req.vendor_code or "30001").strip()[:5],
             })
 
-            # 3. Update BIKSTY engine no if provided
-            if line.engine_no and line.engine_no.strip():
-                sql_sty = text("""
-                    UPDATE iszdta."BIKSTY"
-                    SET "SNOSTY" = :eng
-                    WHERE TRIM("SERSTY") = :ser
-                """)
-                db.execute(sql_sty, {
-                    "eng": line.engine_no.strip()[:10],
-                    "ser": (line.chassis_no or "").strip()
-                })
+            # 3. Update or Insert BIKSTY engine no & vehicle master if provided
+            ser_clean = (line.chassis_no or "").strip()
+            eng_clean = (line.engine_no or "").strip()[:20]
+            desc_clean = (line.item_name or line.item_code or "").strip()[:40]
+            if ser_clean:
+                ch_exists = db.execute(text('SELECT 1 FROM iszdta."BIKSTY" WHERE TRIM("SERSTY") = :ser'), {"ser": ser_clean}).scalar()
+                if ch_exists:
+                    if eng_clean:
+                        db.execute(text("""
+                            UPDATE iszdta."BIKSTY"
+                            SET "SNOSTY" = :eng
+                            WHERE TRIM("SERSTY") = :ser
+                        """), {"eng": eng_clean, "ser": ser_clean})
+                else:
+                    db.execute(text("""
+                        INSERT INTO iszdta."BIKSTY" ("STSSTY", "SERSTY", "SNOSTY", "TATSTY")
+                        VALUES ('A', :ser, :eng, :tat)
+                    """), {"ser": ser_clean, "eng": eng_clean, "tat": desc_clean})
 
         db.commit()
         return {
