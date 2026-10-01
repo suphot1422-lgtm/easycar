@@ -18,6 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
 } from "@/components/ui/dialog"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
@@ -452,9 +453,116 @@ export default function ICM230CPage() {
     setIsWizardOpen(true)
   }
 
-  // Keyboard Shortcuts (F1, F3, F5, F6)
+  // Isolated Iframe A4 Print Execution (Rule 23)
+  const handleExecutePrint = (elemId: string, titleDoc: string) => {
+    const elem = document.getElementById(elemId)
+    if (!elem) return
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = "794px"
+    iframe.style.height = "1123px"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${titleDoc}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+            body { margin: 0; padding: 12px; font-size: 11px; color: #0f172a; line-height: 1.4; }
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            th, td { border: 1px solid #cbd5e1; padding: 5px 7px; font-size: 11px; }
+            th { background-color: #f8fafc; font-weight: bold; }
+            .flex { display: flex !important; }
+            .justify-between { justify-content: space-between !important; }
+            .items-start { align-items: flex-start !important; }
+            .items-center { align-items: center !important; }
+            .grid { display: grid !important; }
+            .grid-cols-2 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .grid-cols-3 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+            .grid-cols-4 { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+            .gap-4 { gap: 16px !important; }
+            .space-y-1 > * + * { margin-top: 4px; }
+            .space-y-4 > * + * { margin-top: 16px; }
+            .p-1\\.5 { padding: 5px 7px !important; }
+            .p-2 { padding: 6px 8px !important; }
+            .p-3 { padding: 10px 12px !important; }
+            .p-6 { padding: 16px !important; }
+            .pb-3 { padding-bottom: 10px !important; }
+            .pt-2 { padding-top: 6px !important; }
+            .pt-8 { padding-top: 28px !important; }
+            .mt-1 { margin-top: 4px !important; }
+            .mt-6 { margin-top: 24px !important; }
+            .mt-8 { margin-top: 30px !important; }
+            .rounded { border-radius: 4px !important; }
+            .border { border: 1px solid #cbd5e1 !important; }
+            .border-b { border-bottom: 1px solid #cbd5e1 !important; }
+            .border-t { border-top: 1px solid #cbd5e1 !important; }
+            .bg-white { background-color: #ffffff !important; }
+            .bg-slate-50 { background-color: #f8fafc !important; }
+            .bg-slate-100 { background-color: #f1f5f9 !important; }
+            .bg-blue-50 { background-color: #eff6ff !important; }
+            .text-blue-700 { color: #1d4ed8 !important; }
+            .text-blue-800 { color: #1e40af !important; }
+            .text-blue-900 { color: #1e3a8a !important; }
+            .text-amber-700 { color: #b45309 !important; }
+            .text-amber-800 { color: #92400e !important; }
+            .text-emerald-700 { color: #047857 !important; }
+            .text-slate-400 { color: #94a3b8 !important; }
+            .text-slate-500 { color: #64748b !important; }
+            .text-slate-600 { color: #475569 !important; }
+            .text-slate-700 { color: #334155 !important; }
+            .text-slate-800 { color: #1e293b !important; }
+            .text-slate-900 { color: #0f172a !important; }
+            .text-right { text-align: right !important; }
+            .text-center { text-align: center !important; }
+            .text-left { text-align: left !important; }
+            .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+            .font-bold { font-weight: 700 !important; }
+            .font-semibold { font-weight: 600 !important; }
+            .text-sm { font-size: 13px !important; }
+            .text-xs { font-size: 11px !important; }
+            .signature-table { width: 100% !important; border: none !important; border-collapse: collapse !important; margin-top: 36px !important; }
+            .signature-table td { border: none !important; width: 25% !important; text-align: center !important; vertical-align: top !important; padding: 0 10px !important; }
+            .signature-table th { border: none !important; }
+          </style>
+        </head>
+        <body>
+          ${elem.innerHTML}
+        </body>
+      </html>
+    `)
+    doc.close()
+    iframe.contentWindow?.focus()
+    setTimeout(() => {
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        document.body.removeChild(iframe)
+      }, 500)
+    }, 300)
+  }
+
+  // Keyboard Shortcuts (F1, F3, F5, F6, F8, Enter, ArrowUp, ArrowDown)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isWizardOpen || isChassisModalOpen || isPrintOpen) {
+        if (e.key === "Escape") {
+          setIsWizardOpen(false)
+          setIsChassisModalOpen(false)
+          setIsPrintOpen(false)
+        }
+        return
+      }
+
       if (e.key === "F1") {
         e.preventDefault()
         handleOpenNewWizard()
@@ -467,11 +575,33 @@ export default function ICM230CPage() {
       } else if (e.key === "F6") {
         e.preventDefault()
         handleExportExcel()
+      } else if (e.key === "F8" || e.key === "Enter") {
+        e.preventDefault()
+        const base = (page - 1) * PAGE_SIZE
+        const localIdx = selectedRowIndex !== null ? selectedRowIndex - base : 0
+        const selected = currentPageItems[localIdx] || currentPageItems[0]
+        if (selected) handleOpenPrintPreview(selected)
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault()
+        setSelectedRowIndex((prev) => {
+          const base = (page - 1) * PAGE_SIZE
+          const currentLocal = prev !== null ? prev - base : 0
+          const nextLocal = Math.min(currentLocal + 1, currentPageItems.length - 1)
+          return base + nextLocal
+        })
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault()
+        setSelectedRowIndex((prev) => {
+          const base = (page - 1) * PAGE_SIZE
+          const currentLocal = prev !== null ? prev - base : 0
+          const prevLocal = Math.max(currentLocal - 1, 0)
+          return base + prevLocal
+        })
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [isWizardOpen, isChassisModalOpen, isPrintOpen, currentPageItems, selectedRowIndex, page, router, fetchData])
 
   // Export Excel
   const handleExportExcel = () => {
@@ -698,8 +828,13 @@ export default function ICM230CPage() {
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-500 font-mono">
-              แสดง {currentPageItems.length} รายการ (พบ {filteredItems.length} ทั้งหมด)
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded font-medium">
+                💡 ดับเบิลคลิกแถว หรือกด Enter เพื่อพิมพ์ใบรับรถ (Voucher)
+              </span>
+              <div className="text-[11px] text-slate-500 font-mono">
+                แสดง {currentPageItems.length} รายการ (พบ {filteredItems.length} ทั้งหมด)
+              </div>
             </div>
           </div>
         </div>
@@ -714,15 +849,15 @@ export default function ICM230CPage() {
                 <TableHead className="w-10 text-center font-bold">ลำดับ</TableHead>
                 <TableHead className="w-20 font-bold">วันที่</TableHead>
                 <TableHead className="w-24 font-bold">เลขที่เอกสาร</TableHead>
-                <TableHead className="w-40 font-bold">เลขคัสซี/ตัวถัง</TableHead>
+                <TableHead className="w-36 font-bold">เลขคัสซี/ตัวถัง</TableHead>
                 <TableHead className="w-20 font-bold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[170px] font-bold">รายละเอียดสินค้า</TableHead>
-                <TableHead className="w-24 font-bold">สี</TableHead>
-                <TableHead className="w-16 text-center font-bold">จากอู่</TableHead>
-                <TableHead className="w-16 text-center font-bold">เข้าคลัง</TableHead>
-                <TableHead className="w-14 text-right font-bold">จำนวน</TableHead>
+                <TableHead className="min-w-[140px] font-bold">รายละเอียดสินค้า</TableHead>
+                <TableHead className="w-32 min-w-[120px] font-bold">สี</TableHead>
+                <TableHead className="w-20 text-center font-bold">จากอู่</TableHead>
+                <TableHead className="w-20 text-center font-bold">เข้าคลัง</TableHead>
+                <TableHead className="w-12 text-right font-bold">จำนวน</TableHead>
                 <TableHead className="w-24 text-right font-bold">ต้นทุน/หน่วย</TableHead>
-                <TableHead className="w-20 text-right font-bold">ค่าขนส่ง</TableHead>
+                <TableHead className="w-20 text-right font-bold text-amber-700">ค่าขนส่ง</TableHead>
                 <TableHead className="w-28 text-right font-bold">มูลค่ารวม (บาท)</TableHead>
                 <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                 <TableHead className="w-16 text-center font-bold">จัดการ</TableHead>
@@ -752,8 +887,10 @@ export default function ICM230CPage() {
                     <TableRow
                       key={`row-${r.doc_code}-${r.doc_no}-${r.seq_no}-${idx}`}
                       onClick={() => setSelectedRowIndex(actualIdx)}
+                      onDoubleClick={() => handleOpenPrintPreview(r)}
+                      title="คลิกเพื่อเลือก / ดับเบิลคลิกเพื่อพิมพ์ใบรับรถ (Voucher) / กด Enter"
                       className={cn(
-                        "h-8 py-1 px-2.5 cursor-pointer transition-colors",
+                        "h-8 py-1 px-2.5 cursor-pointer transition-colors select-none",
                         isCancelled
                           ? "bg-slate-50/60 opacity-60 line-through text-slate-400"
                           : isSelected
@@ -779,14 +916,16 @@ export default function ICM230CPage() {
                       <TableCell className="font-bold text-blue-800 truncate py-1">
                         {r.item_name || "-"}
                       </TableCell>
-                      <TableCell className="text-[11px] text-slate-600 py-1">
+                      <TableCell className="w-32 min-w-[120px] py-1 text-slate-700 text-[11px] leading-tight break-words">
                         {r.color_name || r.color_code || "-"}
                       </TableCell>
-                      <TableCell className="text-center font-mono text-[11px] text-amber-700 font-semibold py-1">
-                        {r.from_whs}
+                      <TableCell className="text-center font-mono text-[11px] text-amber-700 font-semibold py-1" title={r.from_whs_name ? `${r.from_whs} — ${r.from_whs_name}` : r.from_whs}>
+                        <span>{r.from_whs}</span>
+                        {r.from_whs_name && <span className="block text-[10px] text-slate-500 font-sans truncate max-w-[80px] mx-auto">{r.from_whs_name}</span>}
                       </TableCell>
-                      <TableCell className="text-center font-mono text-[11px] text-blue-700 font-semibold py-1">
-                        {r.to_whs}
+                      <TableCell className="text-center font-mono text-[11px] text-blue-700 font-semibold py-1" title={r.to_whs_name ? `${r.to_whs} — ${r.to_whs_name}` : r.to_whs}>
+                        <span>{r.to_whs}</span>
+                        {r.to_whs_name && <span className="block text-[10px] text-slate-500 font-sans truncate max-w-[80px] mx-auto">{r.to_whs_name}</span>}
                       </TableCell>
                       <TableCell className="text-right font-mono text-[11px] text-blue-900 font-bold py-1">
                         {r.qty}
@@ -993,16 +1132,16 @@ export default function ICM230CPage() {
               <div className="space-y-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 mb-1 block">รหัสบริษัท</label>
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">บริษัท</label>
                     <input
                       disabled
-                      value={`${wizCompany} — สำนักงานใหญ่`}
+                      value={`${wizCompany} — บ.ระยองอีซูซุเซลส์ จก.`}
                       className="w-full h-8 px-2 text-xs bg-slate-200/80 rounded border border-slate-300 text-red-700 font-bold [&&]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 mb-1 block">รหัสสาขา</label>
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">สาขา</label>
                     <input
                       disabled
                       value={`${wizBranch} — สำนักงานใหญ่`}
@@ -1024,7 +1163,7 @@ export default function ICM230CPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 mb-1 block">วันที่เอกสาร (DD/MM/YY)</label>
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">วันที่เอกสาร</label>
                     <AS400DatePicker
                       value={wizDocDate}
                       onChange={setWizDocDate}
@@ -1038,11 +1177,11 @@ export default function ICM230CPage() {
                   <div className="bg-white p-3.5 rounded-lg border border-slate-200 space-y-3">
                     <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
                       <Warehouse className="h-4 w-4 text-blue-600" />
-                      เส้นทางโอนย้ายสินค้า (From/To Warehouse)
+                      เส้นทางโอนย้ายสินค้า
                     </h4>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">จากอู่ต่อเติมต้นทาง (From WH)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">จากอู่ต่อเติมต้นทาง</label>
                       <select
                         value={wizFromWhs}
                         onChange={(e) => setWizFromWhs(e.target.value)}
@@ -1057,7 +1196,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">ไปยังคลังสินค้าปลายทาง (To WH)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">ไปยังคลังสินค้าปลายทาง</label>
                       <select
                         value={wizToWhs}
                         onChange={(e) => setWizToWhs(e.target.value)}
@@ -1072,7 +1211,15 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">คำอธิบายรายการ (Description)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">ค่าขนส่งรวม / ค่าบริการโอนย้าย (บาท)</label>
+                      <AS400AmountInput
+                        value={wizDefaultTransport}
+                        onChange={setWizDefaultTransport}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">คำอธิบายรายการ</label>
                       <Input
                         maxLength={30}
                         value={wizDescription}
@@ -1096,7 +1243,6 @@ export default function ICM230CPage() {
                           maxLength={15}
                           value={lineRefDoc}
                           onChange={(e) => setLineRefDoc(e.target.value)}
-                          placeholder="เช่น 221/100001 หรือ 222/100001"
                           className="h-8 text-xs bg-white"
                         />
                       </div>
@@ -1111,7 +1257,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">บันทึกเพิ่มเติม 1 (Remarks 1)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">บันทึกเพิ่มเติม 1</label>
                       <Input
                         maxLength={30}
                         value={wizHeaderRemarks1}
@@ -1121,7 +1267,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">บันทึกเพิ่มเติม 2 (Remarks 2)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">บันทึกเพิ่มเติม 2</label>
                       <Input
                         maxLength={30}
                         value={wizHeaderRemarks2}
@@ -1159,14 +1305,13 @@ export default function ICM230CPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="text-xs font-semibold text-slate-700 mb-1 block">
-                        เลขคัสซี / เลขตัวถัง (Frame No) <span className="text-red-500">*</span>
+                        เลขคัสซี / เลขตัวถัง <span className="text-red-500">*</span>
                       </label>
                       <div className="flex gap-1.5">
                         <Input
                           maxLength={20}
                           value={lineFrameNo}
                           onChange={(e) => setLineFrameNo(e.target.value)}
-                          placeholder="พิมพ์หรือกด F4 ค้นหา"
                           className="h-8 text-xs font-mono font-bold bg-white"
                         />
                         <Button
@@ -1181,7 +1326,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">รหัสรุ่นสินค้า (Item Code)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">รหัสสินค้า</label>
                       <Input
                         maxLength={20}
                         value={lineItemCode}
@@ -1191,7 +1336,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">ชื่อรุ่น / รายละเอียดสินค้า</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">รายละเอียดสินค้า</label>
                       <Input
                         maxLength={30}
                         value={lineItemName}
@@ -1201,7 +1346,7 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">สีรถยนต์ (Color)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 block">สีรถยนต์</label>
                       <select
                         value={lineColorCode}
                         onChange={(e) => setLineColorCode(e.target.value)}
@@ -1229,13 +1374,18 @@ export default function ICM230CPage() {
 
                     <div>
                       <label className="text-xs font-semibold text-slate-700 mb-1 block">ต้นทุนต่อหน่วย (บาท)</label>
-                      <Input
-                        type="number"
-                        step="0.01"
+                      <AS400AmountInput
                         value={lineUnitCost}
-                        onChange={(e) => setLineUnitCost(Number(e.target.value) || 0)}
-                        onFocus={(e) => e.target.select()}
-                        className="h-8 text-xs text-right font-mono font-bold bg-white"
+                        onChange={setLineUnitCost}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 text-amber-700 mb-1 block">ค่าขนส่ง/ค่าบริการ (บาท)</label>
+                      <AS400AmountInput
+                        value={lineTransferAmount}
+                        onChange={setLineTransferAmount}
+                        className="border-amber-300 font-semibold text-amber-800"
                       />
                     </div>
                   </div>
@@ -1418,7 +1568,7 @@ export default function ICM230CPage() {
 
                   <Button
                     size="sm"
-                    onClick={() => window.print()}
+                    onClick={() => handleExecutePrint("step4-printable-voucher", `ใบสำคัญรับรถจากอู่ต่อเติม - ${printDoc.header.doc_code}/${printDoc.header.doc_no}`)}
                     className="h-7 px-3 text-xs bg-blue-700 hover:bg-blue-800 text-white font-semibold"
                   >
                     <Printer className="h-3.5 w-3.5 mr-1" />
@@ -1427,86 +1577,111 @@ export default function ICM230CPage() {
                 </div>
 
                 {/* Printable Voucher Paper */}
-                <div className="bg-white p-6 rounded-lg border border-slate-300 shadow-md text-xs font-mono text-slate-900 space-y-4">
-                  <div className="text-center pb-3 border-b-2 border-slate-800">
-                    <h2 className="text-sm font-bold tracking-wider">บริษัท โตโยต้า จำกัด (สำนักงานใหญ่)</h2>
-                    <h3 className="text-xs font-bold mt-0.5">ใบสำคัญรับรถจากอู่ต่อเติม / RECEIVE RETURN FROM WORKSHOP (ICM113)</h3>
-                    <div className="text-[10px] text-slate-500 mt-1">
-                      เอกสารอ้างอิง AS/400 Library: ISZDTA / Physical File: BIKIT2
+                <div id="step4-printable-voucher" className="bg-white p-6 rounded-lg border border-slate-300 shadow-md text-xs font-mono text-slate-900 space-y-4">
+                  <div className="border-b pb-3 flex justify-between items-start">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
+                      <p className="text-[11px] text-slate-600 font-sans">
+                        สาขา {printDoc.header.branch_code} — สำนักงานใหญ่ | เลขประจำตัวผู้เสียภาษี 0105524005128
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                        ICM113 / ICM230
+                      </span>
+                      <h1 className="text-sm font-bold text-slate-900 mt-1">
+                        ใบสำคัญรับรถจากอู่ต่อเติม
+                      </h1>
+                      <p className="text-[10px] text-slate-500 font-mono">
+                        (RECEIVE RETURN FROM WORKSHOP VOUCHER)
+                      </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 text-xs pb-3 border-b border-slate-200">
-                    <div>
-                      <div>เลขที่เอกสาร: <span className="font-bold text-blue-800">{printDoc.header.doc_code}/{printDoc.header.doc_no}</span></div>
-                      <div>วันที่เอกสาร: <span className="font-bold">{printDoc.header.doc_date_formatted}</span></div>
-                      <div>จากอู่ต่อเติม: <span className="font-bold">{printDoc.header.from_whs} — {printDoc.header.from_whs_name}</span></div>
-                      <div>ไปยังคลังสินค้า: <span className="font-bold">{printDoc.header.to_whs} — {printDoc.header.to_whs_name}</span></div>
+                  <div className="grid grid-cols-2 gap-4 text-xs pb-3 border-b border-slate-200 bg-slate-50 p-3 rounded">
+                    <div className="space-y-1">
+                      <div>เลขที่เอกสาร: <strong className="text-blue-800">{printDoc.header.doc_code}/{printDoc.header.doc_no}</strong></div>
+                      <div>วันที่เอกสาร: <strong>{printDoc.header.doc_date_formatted}</strong></div>
+                      <div>จากอู่ต่อเติม: <strong className="text-amber-700">{printDoc.header.from_whs} — {printDoc.header.from_whs_name || "อู่ต่อเติม"}</strong></div>
+                      <div>ไปยังคลังสินค้า: <strong className="text-blue-700">{printDoc.header.to_whs} — {printDoc.header.to_whs_name || "คลังสินค้า"}</strong></div>
                     </div>
-                    <div className="text-right">
-                      <div>บริษัท: <span className="font-bold">{printDoc.header.company_code} สำนักงานใหญ่</span></div>
-                      <div>สาขา: <span className="font-bold">{printDoc.header.branch_code} สำนักงานใหญ่</span></div>
-                      <div>คำอธิบาย: <span>{printDoc.header.description}</span></div>
-                      <div>บันทึก: <span>{printDoc.header.remarks_1}</span></div>
+                    <div className="text-right space-y-1">
+                      <div>บริษัท: <strong>{printDoc.header.company_code} (บ.ระยองอีซูซุเซลส์ จก.)</strong></div>
+                      <div>สาขา: <strong>{printDoc.header.branch_code} (สำนักงานใหญ่)</strong></div>
+                      <div>คำอธิบาย: <span>{printDoc.header.description || "-"}</span></div>
+                      <div>บันทึก: <span>{printDoc.header.remarks_1 || "-"}</span></div>
                     </div>
                   </div>
 
                   {/* Voucher Items Table */}
-                  <table className="w-full text-xs border border-slate-400 border-collapse">
+                  <table className="w-full text-xs border border-slate-300 border-collapse">
                     <thead>
-                      <tr className="bg-slate-100 border-b border-slate-400">
-                        <th className="p-1.5 border-r border-slate-400 text-center w-8">ลำดับ</th>
-                        <th className="p-1.5 border-r border-slate-400 text-left w-36">เลขคัสซี/ตัวถัง</th>
-                        <th className="p-1.5 border-r border-slate-400 text-left w-20">รหัสสินค้า</th>
-                        <th className="p-1.5 border-r border-slate-400 text-left">รายละเอียดสินค้า</th>
-                        <th className="p-1.5 border-r border-slate-400 text-center w-16">สี</th>
-                        <th className="p-1.5 border-r border-slate-400 text-right w-12">จำนวน</th>
-                        <th className="p-1.5 border-r border-slate-400 text-right w-24">ต้นทุน/คัน</th>
+                      <tr className="bg-slate-100 border-b border-slate-300">
+                        <th className="p-1.5 border-r border-slate-300 text-center w-8">ลำดับ</th>
+                        <th className="p-1.5 border-r border-slate-300 text-left w-36">เลขคัสซี/ตัวถัง</th>
+                        <th className="p-1.5 border-r border-slate-300 text-left w-20">รหัสสินค้า</th>
+                        <th className="p-1.5 border-r border-slate-300 text-left">รายละเอียดสินค้า</th>
+                        <th className="p-1.5 border-r border-slate-300 text-center w-24">สี</th>
+                        <th className="p-1.5 border-r border-slate-300 text-right w-12">จำนวน</th>
+                        <th className="p-1.5 border-r border-slate-300 text-right w-24">ต้นทุน/คัน</th>
                         <th className="p-1.5 text-right w-28">มูลค่ารวม</th>
                       </tr>
                     </thead>
                     <tbody>
                       {printDoc.items.map((it: any, idx: number) => (
                         <tr key={`prt-${idx}`} className="border-b border-slate-200">
-                          <td className="p-1.5 border-r border-slate-400 text-center">{idx + 1}</td>
-                          <td className="p-1.5 border-r border-slate-400 font-bold">{it.frame_no}</td>
-                          <td className="p-1.5 border-r border-slate-400">{it.item_code}</td>
-                          <td className="p-1.5 border-r border-slate-400 font-bold">{it.item_name || "-"}</td>
-                          <td className="p-1.5 border-r border-slate-400 text-center">{it.color_name || it.color_code}</td>
-                          <td className="p-1.5 border-r border-slate-400 text-right font-bold">{it.qty}</td>
-                          <td className="p-1.5 border-r border-slate-400 text-right">{formatCurrency(it.unit_cost)}</td>
+                          <td className="p-1.5 border-r border-slate-300 text-center">{idx + 1}</td>
+                          <td className="p-1.5 border-r border-slate-300 font-bold">{it.frame_no}</td>
+                          <td className="p-1.5 border-r border-slate-300">{it.item_code}</td>
+                          <td className="p-1.5 border-r border-slate-300 font-bold">{it.item_name || "-"}</td>
+                          <td className="p-1.5 border-r border-slate-300 text-center">{it.color_name || it.color_code || "-"}</td>
+                          <td className="p-1.5 border-r border-slate-300 text-right font-bold">{it.qty}</td>
+                          <td className="p-1.5 border-r border-slate-300 text-right">{formatCurrency(it.unit_cost)}</td>
                           <td className="p-1.5 text-right font-bold">{formatCurrency(it.qty * it.unit_cost)}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr className="bg-slate-50 border-t-2 border-slate-400 font-bold">
-                        <td colSpan={5} className="p-1.5 text-right border-r border-slate-400">รวมยอดสุทธิ:</td>
-                        <td className="p-1.5 text-right border-r border-slate-400 font-bold">{printDoc.header.total_qty}</td>
-                        <td className="p-1.5 border-r border-slate-400"></td>
+                        <td colSpan={5} className="p-1.5 text-right border-r border-slate-300">รวมยอดสุทธิ:</td>
+                        <td className="p-1.5 text-right border-r border-slate-300 font-bold">{printDoc.header.total_qty}</td>
+                        <td className="p-1.5 border-r border-slate-300"></td>
                         <td className="p-1.5 text-right font-bold text-blue-900">{formatCurrency(printDoc.header.total_amount)}</td>
                       </tr>
                     </tfoot>
                   </table>
 
-                  {/* Signatures */}
-                  <div className="grid grid-cols-3 gap-8 pt-8 text-center text-xs">
-                    <div>
-                      <div className="border-b border-slate-400 pb-8"></div>
-                      <div className="mt-1 font-bold">ผู้ส่งมอบรถ (อู่ต่อเติม)</div>
-                      <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                    </div>
-                    <div>
-                      <div className="border-b border-slate-400 pb-8"></div>
-                      <div className="mt-1 font-bold">ผู้ตรวจรับเข้าคลังสินค้า</div>
-                      <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                    </div>
-                    <div>
-                      <div className="border-b border-slate-400 pb-8"></div>
-                      <div className="mt-1 font-bold">ผู้จัดการแผนกสินค้าคงคลัง</div>
-                      <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                    </div>
-                  </div>
+                  {/* Signatures: 4-Column Clean Table for Perfect Screen & Print Layout */}
+                  <table className="signature-table" style={{ width: '100%', border: 'none', borderCollapse: 'collapse', marginTop: '36px' }}>
+                    <tbody>
+                      <tr>
+                        <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                          <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                            <p className="font-semibold text-slate-800 text-[10px]">ผู้ส่งมอบรถ (อู่ต่อเติม)</p>
+                            <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                          </div>
+                        </td>
+                        <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                          <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                            <p className="font-semibold text-slate-800 text-[10px]">ผู้ตรวจรับเข้าคลังสินค้า</p>
+                            <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                          </div>
+                        </td>
+                        <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                          <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                            <p className="font-semibold text-slate-800 text-[10px]">ผู้ตรวจสอบสภาพรถ</p>
+                            <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                          </div>
+                        </td>
+                        <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                          <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                            <p className="font-semibold text-slate-800 text-[10px]">ผู้อนุมัติรับโอนย้าย</p>
+                            <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
@@ -1716,96 +1891,124 @@ export default function ICM230CPage() {
             <div className="flex items-center gap-2">
               <Printer className="h-4 w-4 text-blue-300" />
               <DialogTitle className="text-sm font-bold text-white">
-                แบบฟอร์มใบสำคัญรับรถจากอู่ต่อเติม (ICM113)
+                แบบฟอร์มใบสำคัญรับรถจากอู่ต่อเติม (ICM113 / ICM230)
               </DialogTitle>
             </div>
             <Button
               size="sm"
-              onClick={() => window.print()}
-              className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+              onClick={() => handleExecutePrint("dialog-printable-voucher", `ใบสำคัญรับรถจากอู่ต่อเติม - ${printDoc?.header?.doc_code}/${printDoc?.header?.doc_no}`)}
+              className="h-7 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium"
             >
               พิมพ์เอกสาร
             </Button>
           </DialogHeader>
 
           {printDoc && (
-            <div className="flex-1 overflow-y-auto p-6 font-mono text-xs text-slate-900 space-y-4">
-              <div className="text-center pb-3 border-b-2 border-slate-800">
-                <h2 className="text-sm font-bold tracking-wider">บริษัท โตโยต้า จำกัด (สำนักงานใหญ่)</h2>
-                <h3 className="text-xs font-bold mt-0.5">ใบสำคัญรับรถจากอู่ต่อเติม / RECEIVE RETURN FROM WORKSHOP (ICM113)</h3>
-                <div className="text-[10px] text-slate-500 mt-1">
-                  พิมพ์จากระบบ OpSoft ERP AS/400 Cloud Edition
+            <div className="flex-1 overflow-y-auto p-6 text-xs text-slate-900 space-y-4">
+              <div id="dialog-printable-voucher" className="bg-white border border-slate-300 p-6 rounded shadow-xs text-xs space-y-4">
+                <div className="border-b pb-3 flex justify-between items-start">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
+                    <p className="text-[11px] text-slate-600">
+                      สาขา {printDoc.header.branch_code} — สำนักงานใหญ่ | เลขประจำตัวผู้เสียภาษี 0105524005128
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                      ICM113 / ICM230
+                    </span>
+                    <h1 className="text-sm font-bold text-slate-900 mt-1">
+                      ใบสำคัญรับรถจากอู่ต่อเติม
+                    </h1>
+                    <p className="text-[10px] text-slate-500 font-mono">
+                      (RECEIVE RETURN FROM WORKSHOP VOUCHER)
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-4 text-xs pb-3 border-b border-slate-200">
-                <div>
-                  <div>เลขที่เอกสาร: <span className="font-bold text-blue-800">{printDoc.header.doc_code}/{printDoc.header.doc_no}</span></div>
-                  <div>วันที่เอกสาร: <span className="font-bold">{printDoc.header.doc_date_formatted}</span></div>
-                  <div>จากอู่ต่อเติม: <span className="font-bold">{printDoc.header.from_whs} — {printDoc.header.from_whs_name}</span></div>
-                  <div>ไปยังคลังสินค้า: <span className="font-bold">{printDoc.header.to_whs} — {printDoc.header.to_whs_name}</span></div>
+                <div className="grid grid-cols-2 gap-4 text-xs pb-3 border-b border-slate-200 bg-slate-50 p-3 rounded">
+                  <div className="space-y-1">
+                    <div>เลขที่เอกสาร: <strong className="font-mono text-blue-800">{printDoc.header.doc_code}/{printDoc.header.doc_no}</strong></div>
+                    <div>วันที่เอกสาร: <strong className="font-mono">{printDoc.header.doc_date_formatted}</strong></div>
+                    <div>จากอู่ต่อเติม: <strong className="font-mono text-amber-700">{printDoc.header.from_whs} — {printDoc.header.from_whs_name || "อู่ต่อเติม"}</strong></div>
+                    <div>ไปยังคลังสินค้า: <strong className="font-mono text-blue-700">{printDoc.header.to_whs} — {printDoc.header.to_whs_name || "คลังสินค้า"}</strong></div>
+                  </div>
+                  <div className="text-right space-y-1">
+                    <div>บริษัท: <strong className="font-mono">{printDoc.header.company_code} (บ.ระยองอีซูซุเซลส์ จก.)</strong></div>
+                    <div>สาขา: <strong className="font-mono">{printDoc.header.branch_code} (สำนักงานใหญ่)</strong></div>
+                    <div>คำอธิบาย: <span>{printDoc.header.description || "-"}</span></div>
+                    <div>บันทึก: <span>{printDoc.header.remarks_1 || "-"}</span></div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <div>บริษัท: <span className="font-bold">{printDoc.header.company_code} สำนักงานใหญ่</span></div>
-                  <div>สาขา: <span className="font-bold">{printDoc.header.branch_code} สำนักงานใหญ่</span></div>
-                  <div>คำอธิบาย: <span>{printDoc.header.description}</span></div>
-                  <div>บันทึก: <span>{printDoc.header.remarks_1}</span></div>
-                </div>
-              </div>
 
-              <table className="w-full text-xs border border-slate-400 border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-400">
-                    <th className="p-1.5 border-r border-slate-400 text-center w-8">ลำดับ</th>
-                    <th className="p-1.5 border-r border-slate-400 text-left w-36">เลขคัสซี/ตัวถัง</th>
-                    <th className="p-1.5 border-r border-slate-400 text-left w-20">รหัสสินค้า</th>
-                    <th className="p-1.5 border-r border-slate-400 text-left">รายละเอียดสินค้า</th>
-                    <th className="p-1.5 border-r border-slate-400 text-center w-16">สี</th>
-                    <th className="p-1.5 border-r border-slate-400 text-right w-12">จำนวน</th>
-                    <th className="p-1.5 border-r border-slate-400 text-right w-24">ต้นทุน/คัน</th>
-                    <th className="p-1.5 text-right w-28">มูลค่ารวม</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {printDoc.items.map((it: any, idx: number) => (
-                    <tr key={`print-row-${idx}`} className="border-b border-slate-200">
-                      <td className="p-1.5 border-r border-slate-400 text-center">{idx + 1}</td>
-                      <td className="p-1.5 border-r border-slate-400 font-bold">{it.frame_no}</td>
-                      <td className="p-1.5 border-r border-slate-400">{it.item_code}</td>
-                      <td className="p-1.5 border-r border-slate-400 font-bold">{it.item_name || "-"}</td>
-                      <td className="p-1.5 border-r border-slate-400 text-center">{it.color_name || it.color_code}</td>
-                      <td className="p-1.5 border-r border-slate-400 text-right font-bold">{it.qty}</td>
-                      <td className="p-1.5 border-r border-slate-400 text-right">{formatCurrency(it.unit_cost)}</td>
-                      <td className="p-1.5 text-right font-bold">{formatCurrency(it.qty * it.unit_cost)}</td>
+                <table className="w-full text-xs border border-slate-300 border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-300">
+                      <th className="p-1.5 border-r border-slate-300 text-center w-8">ลำดับ</th>
+                      <th className="p-1.5 border-r border-slate-300 text-left w-36">เลขคัสซี/ตัวถัง</th>
+                      <th className="p-1.5 border-r border-slate-300 text-left w-20">รหัสสินค้า</th>
+                      <th className="p-1.5 border-r border-slate-300 text-left">รายละเอียดสินค้า</th>
+                      <th className="p-1.5 border-r border-slate-300 text-center w-24">สี</th>
+                      <th className="p-1.5 border-r border-slate-300 text-right w-12">จำนวน</th>
+                      <th className="p-1.5 border-r border-slate-300 text-right w-24">ต้นทุน/คัน</th>
+                      <th className="p-1.5 text-right w-28">มูลค่ารวม</th>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-slate-50 border-t-2 border-slate-400 font-bold">
-                    <td colSpan={5} className="p-1.5 text-right border-r border-slate-400">รวมยอดสุทธิ:</td>
-                    <td className="p-1.5 text-right border-r border-slate-400 font-bold">{printDoc.header.total_qty}</td>
-                    <td className="p-1.5 border-r border-slate-400"></td>
-                    <td className="p-1.5 text-right font-bold text-blue-900">{formatCurrency(printDoc.header.total_amount)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+                  </thead>
+                  <tbody>
+                    {printDoc.items.map((it: any, idx: number) => (
+                      <tr key={`print-row-${idx}`} className="border-b border-slate-200">
+                        <td className="p-1.5 border-r border-slate-300 text-center">{idx + 1}</td>
+                        <td className="p-1.5 border-r border-slate-300 font-bold">{it.frame_no}</td>
+                        <td className="p-1.5 border-r border-slate-300">{it.item_code}</td>
+                        <td className="p-1.5 border-r border-slate-300 font-bold">{it.item_name || "-"}</td>
+                        <td className="p-1.5 border-r border-slate-300 text-center">{it.color_name || it.color_code || "-"}</td>
+                        <td className="p-1.5 border-r border-slate-300 text-right font-bold">{it.qty}</td>
+                        <td className="p-1.5 border-r border-slate-300 text-right">{formatCurrency(it.unit_cost)}</td>
+                        <td className="p-1.5 text-right font-bold">{formatCurrency(it.qty * it.unit_cost)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-50 border-t-2 border-slate-400 font-bold">
+                      <td colSpan={5} className="p-1.5 text-right border-r border-slate-300">รวมยอดสุทธิ:</td>
+                      <td className="p-1.5 text-right border-r border-slate-300 font-bold">{printDoc.header.total_qty}</td>
+                      <td className="p-1.5 border-r border-slate-300"></td>
+                      <td className="p-1.5 text-right font-bold text-blue-900">{formatCurrency(printDoc.header.total_amount)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
 
-              <div className="grid grid-cols-3 gap-8 pt-8 text-center text-xs">
-                <div>
-                  <div className="border-b border-slate-400 pb-8"></div>
-                  <div className="mt-1 font-bold">ผู้ส่งมอบรถ (อู่ต่อเติม)</div>
-                  <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                </div>
-                <div>
-                  <div className="border-b border-slate-400 pb-8"></div>
-                  <div className="mt-1 font-bold">ผู้ตรวจรับเข้าคลังสินค้า</div>
-                  <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                </div>
-                <div>
-                  <div className="border-b border-slate-400 pb-8"></div>
-                  <div className="mt-1 font-bold">ผู้จัดการแผนกสินค้าคงคลัง</div>
-                  <div className="text-[10px] text-slate-500">วันที่ ____/____/____</div>
-                </div>
+                {/* Signatures: 4-Column Clean Table for Perfect Screen & Print Layout */}
+                <table className="signature-table" style={{ width: '100%', border: 'none', borderCollapse: 'collapse', marginTop: '36px' }}>
+                  <tbody>
+                    <tr>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้ส่งมอบรถ (อู่ต่อเติม)</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้ตรวจรับเข้าคลังสินค้า</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้ตรวจสอบสภาพรถ</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้อนุมัติรับโอนย้าย</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

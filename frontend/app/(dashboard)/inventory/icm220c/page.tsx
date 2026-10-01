@@ -18,6 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
 } from "@/components/ui/dialog"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
@@ -305,7 +306,9 @@ export default function ICM220CPage() {
         fetchData()
       } else if (e.key === "F8") {
         e.preventDefault()
-        const selected = currentPageItems[selectedRowIndex ?? 0]
+        const base = (page - 1) * PAGE_SIZE
+        const localIdx = selectedRowIndex !== null ? selectedRowIndex - base : 0
+        const selected = currentPageItems[localIdx] || currentPageItems[0]
         if (selected) handleOpenPrint(selected)
       } else if (e.key === "F12") {
         e.preventDefault()
@@ -313,24 +316,30 @@ export default function ICM220CPage() {
       } else if (e.key === "ArrowDown") {
         e.preventDefault()
         setSelectedRowIndex((prev) => {
-          const next = (prev ?? 0) + 1
-          return next < currentPageItems.length ? next : prev
+          const base = (page - 1) * PAGE_SIZE
+          const currentLocal = prev !== null ? prev - base : 0
+          const nextLocal = Math.min(currentLocal + 1, currentPageItems.length - 1)
+          return base + nextLocal
         })
       } else if (e.key === "ArrowUp") {
         e.preventDefault()
         setSelectedRowIndex((prev) => {
-          const next = (prev ?? 0) - 1
-          return next >= 0 ? next : 0
+          const base = (page - 1) * PAGE_SIZE
+          const currentLocal = prev !== null ? prev - base : 0
+          const prevLocal = Math.max(currentLocal - 1, 0)
+          return base + prevLocal
         })
       } else if (e.key === "Enter") {
         e.preventDefault()
-        const selected = currentPageItems[selectedRowIndex ?? 0]
+        const base = (page - 1) * PAGE_SIZE
+        const localIdx = selectedRowIndex !== null ? selectedRowIndex - base : 0
+        const selected = currentPageItems[localIdx] || currentPageItems[0]
         if (selected) handleOpenPrint(selected)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isWizardOpen, isChassisModalOpen, isPrintOpen, currentPageItems, selectedRowIndex, router, fetchData])
+  }, [isWizardOpen, isChassisModalOpen, isPrintOpen, currentPageItems, selectedRowIndex, page, router, fetchData])
 
   // ── 5. Wizard Flow Handlers ──
   const handleOpenNewWizard = () => {
@@ -524,15 +533,58 @@ export default function ICM220CPage() {
           <title>ใบโอนรถออกจากอู่ต่อเติม - ${selectedVoucherForPrint?.doc_code}/${selectedVoucherForPrint?.doc_no}</title>
           <style>
             @page { size: A4 portrait; margin: 10mm; }
-            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: sans-serif, monospace; }
-            body { margin: 0; padding: 12px; font-size: 11px; color: #0f172a; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+            body { margin: 0; padding: 12px; font-size: 11px; color: #0f172a; line-height: 1.4; }
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            th, td { border: 1px solid #cbd5e1; padding: 5px 7px; }
+            th, td { border: 1px solid #cbd5e1; padding: 5px 7px; font-size: 11px; }
             th { background-color: #f8fafc; font-weight: bold; }
-            .text-right { text-align: right; }
-            .text-center { text-align: center; }
-            .font-mono { font-family: monospace; }
-            .font-bold { font-weight: bold; }
+            .flex { display: flex !important; }
+            .justify-between { justify-content: space-between !important; }
+            .items-start { align-items: flex-start !important; }
+            .items-center { align-items: center !important; }
+            .grid { display: grid !important; }
+            .grid-cols-2 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .grid-cols-4 { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+            .gap-4 { gap: 16px !important; }
+            .space-y-1 > * + * { margin-top: 4px; }
+            .space-y-4 > * + * { margin-top: 16px; }
+            .p-2 { padding: 6px 8px !important; }
+            .p-3 { padding: 10px 12px !important; }
+            .p-6 { padding: 16px !important; }
+            .pb-3 { padding-bottom: 10px !important; }
+            .pt-2 { padding-top: 6px !important; }
+            .pt-8 { padding-top: 28px !important; }
+            .mt-1 { margin-top: 4px !important; }
+            .mt-6 { margin-top: 24px !important; }
+            .mt-8 { margin-top: 30px !important; }
+            .rounded { border-radius: 4px !important; }
+            .border { border: 1px solid #cbd5e1 !important; }
+            .border-b { border-bottom: 1px solid #cbd5e1 !important; }
+            .border-t { border-top: 1px solid #cbd5e1 !important; }
+            .bg-white { background-color: #ffffff !important; }
+            .bg-slate-50 { background-color: #f8fafc !important; }
+            .bg-slate-100 { background-color: #f1f5f9 !important; }
+            .bg-blue-50 { background-color: #eff6ff !important; }
+            .text-blue-700 { color: #1d4ed8 !important; }
+            .text-amber-700 { color: #b45309 !important; }
+            .text-emerald-700 { color: #047857 !important; }
+            .text-slate-400 { color: #94a3b8 !important; }
+            .text-slate-500 { color: #64748b !important; }
+            .text-slate-600 { color: #475569 !important; }
+            .text-slate-700 { color: #334155 !important; }
+            .text-slate-800 { color: #1e293b !important; }
+            .text-slate-900 { color: #0f172a !important; }
+            .text-right { text-align: right !important; }
+            .text-center { text-align: center !important; }
+            .text-left { text-align: left !important; }
+            .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+            .font-bold { font-weight: 700 !important; }
+            .font-semibold { font-weight: 600 !important; }
+            .text-sm { font-size: 13px !important; }
+            .text-xs { font-size: 11px !important; }
+            .signature-table { width: 100% !important; border: none !important; border-collapse: collapse !important; margin-top: 36px !important; }
+            .signature-table td { border: none !important; width: 25% !important; text-align: center !important; vertical-align: top !important; padding: 0 10px !important; }
+            .signature-table th { border: none !important; }
           </style>
         </head>
         <body>
@@ -775,8 +827,13 @@ export default function ICM220CPage() {
             </div>
           </div>
 
-          <div className="text-xs text-slate-500 font-mono">
-            แสดง {filteredItems.length} รายการ (พบ {items.length} ทั้งหมด)
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded font-medium">
+              💡 ดับเบิลคลิกแถว หรือกด Enter เพื่อพิมพ์ใบโอน (Voucher)
+            </span>
+            <div className="text-xs text-slate-500 font-mono">
+              แสดง {filteredItems.length} รายการ (พบ {items.length} ทั้งหมด)
+            </div>
           </div>
         </div>
       </div>
@@ -791,17 +848,17 @@ export default function ICM220CPage() {
                   <TableHead className="w-10 text-center font-bold">ลำดับ</TableHead>
                   <TableHead className="w-20 font-bold">วันที่</TableHead>
                   <TableHead className="w-24 font-bold">เลขที่เอกสาร</TableHead>
-                  <TableHead className="w-44 font-bold">เลขคัสซี/ตัวถัง</TableHead>
+                  <TableHead className="w-40 font-bold">เลขคัสซี/ตัวถัง</TableHead>
                   <TableHead className="w-20 font-bold">รหัสสินค้า</TableHead>
-                  <TableHead className="min-w-[180px] font-bold">รายละเอียดสินค้า</TableHead>
-                  <TableHead className="w-20 font-bold">สี</TableHead>
-                  <TableHead className="w-16 text-center font-bold">จากคลัง</TableHead>
-                  <TableHead className="w-16 text-center font-bold">ไปคลัง</TableHead>
-                  <TableHead className="w-14 text-right font-bold">จำนวน</TableHead>
+                  <TableHead className="min-w-[140px] font-bold">รายละเอียดสินค้า</TableHead>
+                  <TableHead className="w-32 min-w-[120px] font-bold">สี</TableHead>
+                  <TableHead className="w-20 text-center font-bold">จากคลัง</TableHead>
+                  <TableHead className="w-20 text-center font-bold">ไปคลัง</TableHead>
+                  <TableHead className="w-12 text-right font-bold">จำนวน</TableHead>
                   <TableHead className="w-24 text-right font-bold">ต้นทุน/หน่วย</TableHead>
                   <TableHead className="w-24 text-right font-bold text-amber-700">ค่าขนส่ง</TableHead>
                   <TableHead className="w-28 text-right font-bold">มูลค่ารวม (บาท)</TableHead>
-                  <TableHead className="w-20 text-center font-bold">จัดการ</TableHead>
+                  <TableHead className="w-16 text-center font-bold">จัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-[12px] divide-y divide-slate-100">
@@ -826,8 +883,10 @@ export default function ICM220CPage() {
                       <TableRow
                         key={`row-${actualIdx}`}
                         onClick={() => setSelectedRowIndex(actualIdx)}
+                        onDoubleClick={() => handleOpenPrint(r)}
+                        title="คลิกเพื่อเลือก / ดับเบิลคลิกเพื่อพิมพ์ใบโอน (Voucher) / กด Enter"
                         className={cn(
-                          "h-8 py-1 px-2.5 cursor-pointer transition-colors",
+                          "h-8 py-1 px-2.5 cursor-pointer transition-colors select-none",
                           isSelected
                             ? "bg-blue-50 text-blue-900 border-l-2 border-l-blue-600 font-semibold"
                             : "hover:bg-slate-50 text-slate-700"
@@ -848,17 +907,19 @@ export default function ICM220CPage() {
                         <TableCell className="font-mono text-[11px] text-slate-600 py-1">
                           {r.item_code}
                         </TableCell>
-                        <TableCell className="py-1 max-w-[200px] truncate" title={r.item_name || ""}>
+                        <TableCell className="py-1 max-w-[180px] truncate" title={r.item_name || ""}>
                           {r.item_name || "-"}
                         </TableCell>
-                        <TableCell className="py-1 text-slate-600 text-[11px]">
+                        <TableCell className="w-32 min-w-[120px] py-1 text-slate-700 text-[11px] leading-tight break-words">
                           {r.color_name || r.color_code || "-"}
                         </TableCell>
-                        <TableCell className="text-center py-1 font-mono text-[11px] text-amber-700 font-medium">
-                          {r.from_whs}
+                        <TableCell className="text-center py-1 font-mono text-[11px] text-amber-700 font-medium" title={r.from_whs_name ? `${r.from_whs} — ${r.from_whs_name}` : r.from_whs}>
+                          <span>{r.from_whs}</span>
+                          {r.from_whs_name && <span className="block text-[10px] text-slate-500 font-sans truncate max-w-[80px] mx-auto">{r.from_whs_name}</span>}
                         </TableCell>
-                        <TableCell className="text-center py-1 font-mono text-[11px] text-emerald-700 font-medium">
-                          {r.to_whs}
+                        <TableCell className="text-center py-1 font-mono text-[11px] text-emerald-700 font-medium" title={r.to_whs_name ? `${r.to_whs} — ${r.to_whs_name}` : r.to_whs}>
+                          <span>{r.to_whs}</span>
+                          {r.to_whs_name && <span className="block text-[10px] text-slate-500 font-sans truncate max-w-[80px] mx-auto">{r.to_whs_name}</span>}
                         </TableCell>
                         <TableCell className="text-right py-1 font-mono">
                           {r.qty}
@@ -1028,29 +1089,41 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">บริษัท (Company)</label>
-                  <Input value={wizCompany} disabled className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold" />
+                  <label className="text-xs font-semibold text-slate-700">บริษัท</label>
+                  <Input
+                    value={`${wizCompany} — บ.ระยองอีซูซุเซลส์ จก.`}
+                    disabled
+                    className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">สาขา (Branch)</label>
-                  <Input value={wizBranch} disabled className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold" />
+                  <label className="text-xs font-semibold text-slate-700">สาขา</label>
+                  <Input
+                    value={`${wizBranch} — สำนักงานใหญ่`}
+                    disabled
+                    className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">รหัสเอกสาร (Doc Code)</label>
-                  <Input value={wizDocCode} disabled className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold" />
+                  <label className="text-xs font-semibold text-slate-700">รหัสประเภทเอกสาร</label>
+                  <Input
+                    value={`${wizDocCode} (ใบโอนรถออกจากอู่ต่อเติม)`}
+                    disabled
+                    className="h-8 text-xs bg-slate-100 font-mono text-red-700 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">วันที่เอกสาร (Doc Date)</label>
+                  <label className="text-xs font-semibold text-slate-700">วันที่เอกสาร</label>
                   <AS400DatePicker value={wizDocDate} onChange={setWizDocDate} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">จากคลัง (From Warehouse)</label>
+                  <label className="text-xs font-semibold text-slate-700">จากคลังต้นทาง</label>
                   <select
                     value={wizFromWhs}
                     onChange={(e) => setWizFromWhs(e.target.value)}
@@ -1064,7 +1137,7 @@ export default function ICM220CPage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">ไปคลัง (To Warehouse)</label>
+                  <label className="text-xs font-semibold text-slate-700">ไปคลังปลายทาง</label>
                   <select
                     value={wizToWhs}
                     onChange={(e) => {
@@ -1085,16 +1158,13 @@ export default function ICM220CPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">ค่าขนส่งรวม / ค่าบริการโอนย้าย (บาท)</label>
-                  <Input
-                    type="number"
+                  <AS400AmountInput
                     value={wizDefaultTransport}
-                    onChange={(e) => setWizDefaultTransport(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs bg-white border-slate-300 font-mono"
+                    onChange={setWizDefaultTransport}
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">คำอธิบายรายการ (Description)</label>
+                  <label className="text-xs font-semibold text-slate-700">คำอธิบายรายการ</label>
                   <Input
                     value={wizDescription}
                     onChange={(e) => setWizDescription(e.target.value)}
@@ -1105,7 +1175,7 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 1 (NAR#1)</label>
+                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 1</label>
                   <Input
                     value={wizHeaderRemarks1}
                     onChange={(e) => setWizHeaderRemarks1(e.target.value)}
@@ -1113,7 +1183,7 @@ export default function ICM220CPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 2 (NAR#2)</label>
+                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 2</label>
                   <Input
                     value={wizHeaderRemarks2}
                     onChange={(e) => setWizHeaderRemarks2(e.target.value)}
@@ -1147,12 +1217,11 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-700">เลขคัสซี/ตัวถัง (Frame No)</label>
+                  <label className="text-xs font-semibold text-slate-700">เลขคัสซี/ตัวถัง</label>
                   <div className="flex gap-2">
                     <Input
                       value={lineFrameNo}
                       onChange={(e) => setLineFrameNo(e.target.value)}
-                      placeholder="เช่น MP1FTR..."
                       className="h-8 text-xs bg-white border-slate-300 font-mono font-semibold"
                     />
                     <Button
@@ -1168,7 +1237,7 @@ export default function ICM220CPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">รหัสสินค้า (Item Code)</label>
+                  <label className="text-xs font-semibold text-slate-700">รหัสสินค้า</label>
                   <Input
                     value={lineItemCode}
                     onChange={(e) => setLineItemCode(e.target.value)}
@@ -1179,7 +1248,7 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">รายละเอียดสินค้า (Model / Description)</label>
+                  <label className="text-xs font-semibold text-slate-700">รายละเอียดสินค้า</label>
                   <Input
                     value={lineItemName}
                     onChange={(e) => setLineItemName(e.target.value)}
@@ -1187,7 +1256,7 @@ export default function ICM220CPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">สีรถยนต์ (Color)</label>
+                  <label className="text-xs font-semibold text-slate-700">สีรถยนต์</label>
                   <select
                     value={lineColorCode}
                     onChange={(e) => {
@@ -1208,7 +1277,7 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">จำนวนโอน (Quantity)</label>
+                  <label className="text-xs font-semibold text-slate-700">จำนวนโอน</label>
                   <Input
                     type="number"
                     value={lineQty}
@@ -1218,46 +1287,40 @@ export default function ICM220CPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">ต้นทุนต่อหน่วย (Unit Cost)</label>
-                  <Input
-                    type="number"
+                  <label className="text-xs font-semibold text-slate-700">ต้นทุนต่อหน่วย (บาท)</label>
+                  <AS400AmountInput
                     value={lineUnitCost}
-                    onChange={(e) => setLineUnitCost(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs bg-white border-slate-300 font-mono"
+                    onChange={setLineUnitCost}
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 text-amber-700">ค่าขนส่ง/ค่าใช้จ่ายโอนย้าย (บาท)</label>
-                  <Input
-                    type="number"
+                  <AS400AmountInput
                     value={lineTransferAmount}
-                    onChange={(e) => setLineTransferAmount(parseFloat(e.target.value) || 0)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs bg-white border-amber-300 font-mono font-semibold text-amber-800"
+                    onChange={setLineTransferAmount}
+                    className="border-amber-300 font-semibold text-amber-800"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">เลขที่เอกสารอ้างอิง (Ref Doc No)</label>
+                  <label className="text-xs font-semibold text-slate-700">เลขที่เอกสารอ้างอิง</label>
                   <Input
                     value={lineRefDoc}
                     onChange={(e) => setLineRefDoc(e.target.value)}
-                    placeholder="เช่น 221/100001"
                     className="h-8 text-xs bg-white border-slate-300 font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">วันที่เอกสารอ้างอิง (Ref Date)</label>
+                  <label className="text-xs font-semibold text-slate-700">วันที่เอกสารอ้างอิง</label>
                   <AS400DatePicker value={lineRefDate} onChange={setLineRefDate} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 1 (NAR#1)</label>
+                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 1</label>
                   <Input
                     value={lineRemarks1}
                     onChange={(e) => setLineRemarks1(e.target.value)}
@@ -1265,7 +1328,7 @@ export default function ICM220CPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 2 (NAR#2)</label>
+                  <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 2</label>
                   <Input
                     value={lineRemarks2}
                     onChange={(e) => setLineRemarks2(e.target.value)}
@@ -1414,7 +1477,8 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded border border-slate-200">
                 <div className="space-y-1">
-                  <div>บริษัท/สาขา: <strong className="font-mono">{wizCompany} / {wizBranch}</strong></div>
+                  <div>บริษัท: <strong className="font-mono">{wizCompany} — บ.ระยองอีซูซุเซลส์ จก.</strong></div>
+                  <div>สาขา: <strong className="font-mono">{wizBranch} — สำนักงานใหญ่</strong></div>
                   <div>ประเภทเอกสาร: <strong className="font-mono text-blue-700">{wizDocCode} (ใบโอนรถออกจากอู่ต่อเติม)</strong></div>
                   <div>วันที่เอกสาร: <strong className="font-mono">{wizDocDate}</strong></div>
                 </div>
@@ -1708,9 +1772,9 @@ export default function ICM220CPage() {
                 {/* Header */}
                 <div className="border-b pb-3 flex justify-between items-start">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900">บริษัท อีซูซุ อึ้งง่วนไต๋ออโตเซลส์ จำกัด</h2>
+                    <h2 className="text-sm font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
                     <p className="text-[11px] text-slate-600">
-                      สาขา {selectedVoucherForPrint.branch_code} | เลขประจำตัวผู้เสียภาษี 0105524005128
+                      สาขา {selectedVoucherForPrint.branch_code} — สำนักงานใหญ่ | เลขประจำตัวผู้เสียภาษี 0105524005128
                     </p>
                   </div>
                   <div className="text-right">
@@ -1734,7 +1798,7 @@ export default function ICM220CPage() {
                     <div>จากคลัง: <strong className="font-mono text-amber-700">{selectedVoucherForPrint.from_whs} {selectedVoucherForPrint.from_whs_name ? `(${selectedVoucherForPrint.from_whs_name})` : "(อู่ต่อเติม)"}</strong></div>
                   </div>
                   <div className="space-y-1 text-right">
-                    <div>รหัสบริษัท: <strong className="font-mono">{selectedVoucherForPrint.company_code}</strong> | สาขา: <strong className="font-mono">{selectedVoucherForPrint.branch_code}</strong></div>
+                    <div>รหัสบริษัท: <strong className="font-mono">{selectedVoucherForPrint.company_code} (ระยองอีซูซุเซลส์)</strong> | สาขา: <strong className="font-mono">{selectedVoucherForPrint.branch_code}</strong></div>
                     <div>ไปคลัง: <strong className="font-mono text-emerald-700">{selectedVoucherForPrint.to_whs} {selectedVoucherForPrint.to_whs_name ? `(${selectedVoucherForPrint.to_whs_name})` : "(คลังหลัก)"}</strong></div>
                     <div>สถานะ: <strong className="text-emerald-700">สมบูรณ์ (Active)</strong></div>
                   </div>
@@ -1749,7 +1813,7 @@ export default function ICM220CPage() {
                         <th className="p-2 text-left w-40">เลขคัสซี/ตัวถัง</th>
                         <th className="p-2 text-left w-24">รหัสสินค้า</th>
                         <th className="p-2 text-left">รายละเอียดสินค้า</th>
-                        <th className="p-2 text-center w-16">สี</th>
+                        <th className="p-2 text-center w-24">สี</th>
                         <th className="p-2 text-right w-14">จำนวน</th>
                         <th className="p-2 text-right w-24">ต้นทุน/หน่วย</th>
                         <th className="p-2 text-right w-24 text-amber-700">ค่าขนส่ง</th>
@@ -1787,25 +1851,37 @@ export default function ICM220CPage() {
                   </table>
                 </div>
 
-                {/* Signatures */}
-                <div className="grid grid-cols-4 gap-4 pt-8 text-center text-[10px] text-slate-600">
-                  <div className="border-t border-slate-300 pt-2">
-                    <p className="font-semibold text-slate-800">ผู้จ่ายโอน (อู่ต่อเติม)</p>
-                    <p className="mt-6 text-slate-400">วันที่ ...../...../.....</p>
-                  </div>
-                  <div className="border-t border-slate-300 pt-2">
-                    <p className="font-semibold text-slate-800">ผู้รับโอน (คลังปลายทาง)</p>
-                    <p className="mt-6 text-slate-400">วันที่ ...../...../.....</p>
-                  </div>
-                  <div className="border-t border-slate-300 pt-2">
-                    <p className="font-semibold text-slate-800">ผู้ตรวจสอบสภาพรถ</p>
-                    <p className="mt-6 text-slate-400">วันที่ ...../...../.....</p>
-                  </div>
-                  <div className="border-t border-slate-300 pt-2">
-                    <p className="font-semibold text-slate-800">ผู้อนุมัติโอนย้าย</p>
-                    <p className="mt-6 text-slate-400">วันที่ ...../...../.....</p>
-                  </div>
-                </div>
+                {/* Signatures: 4-Column Clean Table for Perfect Screen & Print Layout */}
+                <table className="signature-table" style={{ width: '100%', border: 'none', borderCollapse: 'collapse', marginTop: '36px' }}>
+                  <tbody>
+                    <tr>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้จ่ายโอน (อู่ต่อเติม)</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้รับโอน (คลังปลายทาง)</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้ตรวจสอบสภาพรถ</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                      <td style={{ width: '25%', textAlign: 'center', border: 'none', verticalAlign: 'top', padding: '0 8px' }}>
+                        <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '6px' }}>
+                          <p className="font-semibold text-slate-800 text-[10px]">ผู้อนุมัติโอนย้าย</p>
+                          <p className="mt-8 text-slate-400 text-[10px]">วันที่ ...../...../.....</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             ) : null}
           </div>
