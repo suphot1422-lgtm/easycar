@@ -24,6 +24,14 @@ import { exportReportToExcel } from "@/lib/report-exporter"
 
 const PAGE_SIZE = 10
 
+const getTodayDateFormatted = () => {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
 interface WorkshopTransferItem {
   status: string | null
   company_code: string
@@ -118,28 +126,30 @@ export default function ICM220CPage() {
   const [wizCompany, setWizCompany] = useState("99")
   const [wizBranch, setWizBranch] = useState("00")
   const [wizDocCode, setWizDocCode] = useState("222")
-  const [wizDocDate, setWizDocDate] = useState("01/10/26")
+  const [wizDocDate, setWizDocDate] = useState(getTodayDateFormatted())
   const [wizFromWhs, setWizFromWhs] = useState("W00")
   const [wizToWhs, setWizToWhs] = useState("GD1")
-  const [wizDescription, setWizDescription] = useState("GD1 Rec. From W00")
+  const [wizDescription, setWizDescription] = useState("")
   const [wizDefaultTransport, setWizDefaultTransport] = useState(0)
-  const [wizHeaderRemarks1, setWizHeaderRemarks1] = useState("ตรวจสภาพเรียบร้อย ต่อเติมกระบะสำเร็จ")
-  const [wizHeaderRemarks2, setWizHeaderRemarks2] = useState("ส่งมอบคลังสินค้า")
+  const [wizHeaderRemarks1, setWizHeaderRemarks1] = useState("")
+  const [wizHeaderRemarks2, setWizHeaderRemarks2] = useState("")
 
   // Wizard Current Line Input State (Step 2 - SCRN02)
   const [lineFrameNo, setLineFrameNo] = useState("")
   const [lineItemCode, setLineItemCode] = useState("")
   const [lineItemName, setLineItemName] = useState("")
   const [lineEngineNo, setLineEngineNo] = useState("")
-  const [lineColorCode, setLineColorCode] = useState("DWP")
+  const [lineColorCode, setLineColorCode] = useState("")
   const [lineColorName, setLineColorName] = useState("")
   const [lineQty, setLineQty] = useState(1)
-  const [lineUnitCost, setLineUnitCost] = useState(815887.85)
+  const [lineUnitCost, setLineUnitCost] = useState(0)
   const [lineTransferAmount, setLineTransferAmount] = useState(0)
   const [lineRefDoc, setLineRefDoc] = useState("")
-  const [lineRefDate, setLineRefDate] = useState("01/10/26")
-  const [lineRemarks1, setLineRemarks1] = useState("ตรวจสภาพเรียบร้อย ต่อเติมกระบะสำเร็จ")
-  const [lineRemarks2, setLineRemarks2] = useState("ส่งมอบคลังสินค้า")
+  const [lineRefDate, setLineRefDate] = useState(getTodayDateFormatted())
+  const [lineRemarks1, setLineRemarks1] = useState("")
+  const [lineRemarks2, setLineRemarks2] = useState("")
+  const [chassisLookupWarning, setChassisLookupWarning] = useState("")
+  const [isLookingUpChassis, setIsLookingUpChassis] = useState(false)
 
   // Wizard Lines List (Step 3 - SFL03 Subfile)
   const [wizardItems, setWizardItems] = useState<ItemLineForm[]>([])
@@ -347,13 +357,13 @@ export default function ICM220CPage() {
     setWizCompany("99")
     setWizBranch("00")
     setWizDocCode("222")
-    setWizDocDate("01/10/26")
+    setWizDocDate(getTodayDateFormatted())
     setWizFromWhs("W00")
     setWizToWhs("GD1")
-    setWizDescription("GD1 Rec. From W00")
+    setWizDescription("")
     setWizDefaultTransport(0)
-    setWizHeaderRemarks1("ตรวจสภาพเรียบร้อย ต่อเติมกระบะสำเร็จ")
-    setWizHeaderRemarks2("ส่งมอบคลังสินค้า")
+    setWizHeaderRemarks1("")
+    setWizHeaderRemarks2("")
     setWizardItems([])
     resetLineForm()
     setIsWizardOpen(true)
@@ -364,25 +374,71 @@ export default function ICM220CPage() {
     setLineItemCode("")
     setLineItemName("")
     setLineEngineNo("")
-    setLineColorCode("DWP")
+    setLineColorCode("")
     setLineColorName("")
     setLineQty(1)
-    setLineUnitCost(815887.85)
-    setLineTransferAmount(0)
+    setLineUnitCost(0)
+    setLineTransferAmount(wizDefaultTransport || 0)
     setLineRefDoc("")
-    setLineRefDate("01/10/26")
-    setLineRemarks1("ตรวจสภาพเรียบร้อย ต่อเติมกระบะสำเร็จ")
-    setLineRemarks2("ส่งมอบคลังสินค้า")
+    setLineRefDate(getTodayDateFormatted())
+    setLineRemarks1("")
+    setLineRemarks2("")
+    setChassisLookupWarning("")
+    setIsLookingUpChassis(false)
   }
 
   const handleSelectChassis = (ch: ChassisOption) => {
     setLineFrameNo(ch.frame_no)
     setLineItemCode(ch.item_code)
     setLineItemName(ch.item_name)
-    setLineColorCode(ch.color_code || "DWP")
-    setLineColorName(ch.color_name || "")
-    if (ch.unit_cost > 0) setLineUnitCost(ch.unit_cost)
+    const matchedColor = colors.find((c) => c.code === ch.color_code)
+    setLineColorCode(ch.color_code || (matchedColor ? matchedColor.code : ""))
+    setLineColorName(ch.color_name || (matchedColor ? matchedColor.name : ""))
+    setLineUnitCost(ch.unit_cost || 0)
+    setChassisLookupWarning("")
     setIsChassisModalOpen(false)
+  }
+
+  const handleFrameNoLookup = async (frameNoToSearch: string) => {
+    const clean = frameNoToSearch.trim()
+    if (!clean) {
+      setChassisLookupWarning("")
+      return
+    }
+    // If user already picked this chassis and it is filled, skip
+    if (lineItemCode && lineFrameNo === clean) return
+
+    setIsLookingUpChassis(true)
+    setChassisLookupWarning("")
+    try {
+      const url = new URL("/api/v1/inv/lookups/chassis", window.location.origin)
+      url.searchParams.set("search", clean)
+      if (wizFromWhs && wizFromWhs !== "ALL") {
+        url.searchParams.set("whs", wizFromWhs)
+      }
+      url.searchParams.set("limit", "10")
+      const res = await fetch(url.toString())
+      if (res.ok) {
+        const data: ChassisOption[] = await res.json()
+        const exact = data.find((c) => c.frame_no.toUpperCase() === clean.toUpperCase()) || (data.length === 1 ? data[0] : null)
+        if (exact) {
+          handleSelectChassis(exact)
+          setChassisLookupWarning("")
+        } else if (data.length > 1) {
+          setChassisSearchQuery(clean)
+          setIsChassisModalOpen(true)
+          setChassisLookupWarning(`พบ ${data.length} รายการที่ใกล้เคียง กรุณาเลือกจากหน้าต่างค้นหา`)
+        } else {
+          setChassisLookupWarning(`⚠️ ไม่พบเลขคัสซี "${clean}" ในคลัง ${wizFromWhs || "W00"}`)
+        }
+      } else {
+        setChassisLookupWarning("⚠️ เกิดข้อผิดพลาดในการตรวจสอบเลขคัสซี")
+      }
+    } catch (err) {
+      console.error("Frame lookup error:", err)
+    } finally {
+      setIsLookingUpChassis(false)
+    }
   }
 
   const handleAddLineToVoucher = () => {
@@ -1217,11 +1273,28 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-700">เลขคัสซี/ตัวถัง</label>
+                  <label className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>เลขคัสซี/ตัวถัง <span className="text-red-500">*</span></span>
+                    {isLookingUpChassis && (
+                      <span className="text-[11px] text-blue-600 flex items-center gap-1 font-normal">
+                        <RefreshCw className="h-3 w-3 animate-spin" /> กำลังตรวจสอบข้อมูลรถ...
+                      </span>
+                    )}
+                  </label>
                   <div className="flex gap-2">
                     <Input
                       value={lineFrameNo}
-                      onChange={(e) => setLineFrameNo(e.target.value)}
+                      onChange={(e) => {
+                        setLineFrameNo(e.target.value)
+                        setChassisLookupWarning("")
+                      }}
+                      onBlur={() => handleFrameNoLookup(lineFrameNo)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          handleFrameNoLookup(lineFrameNo)
+                        }
+                      }}
                       className="h-8 text-xs bg-white border-slate-300 font-mono font-semibold"
                     />
                     <Button
@@ -1229,19 +1302,29 @@ export default function ICM220CPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => setIsChassisModalOpen(true)}
-                      className="h-8 text-xs border-slate-300 whitespace-nowrap text-blue-700"
+                      className="h-8 text-xs border-blue-300 whitespace-nowrap text-blue-700 hover:bg-blue-50 gap-1 font-medium"
                     >
+                      <Search className="h-3.5 w-3.5" />
                       F4 ค้นหา
                     </Button>
                   </div>
+                  {chassisLookupWarning && (
+                    <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded mt-1">
+                      {chassisLookupWarning}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">รหัสสินค้า</label>
+                  <label className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>รหัสสินค้า</span>
+                    <span className="text-[10px] text-slate-500 font-normal">ล็อกตามคัสซี</span>
+                  </label>
                   <Input
                     value={lineItemCode}
-                    onChange={(e) => setLineItemCode(e.target.value)}
-                    className="h-8 text-xs bg-white border-slate-300 font-mono"
+                    readOnly
+                    disabled
+                    className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 border-slate-200 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1252,11 +1335,15 @@ export default function ICM220CPage() {
                   <Input
                     value={lineItemName}
                     onChange={(e) => setLineItemName(e.target.value)}
+                    maxLength={30}
                     className="h-8 text-xs bg-white border-slate-300"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">สีรถยนต์</label>
+                  <label className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>สีรถยนต์</span>
+                    {lineColorCode && <span className="text-[10px] text-blue-600 font-normal">ดึงจากสต็อก (เปลี่ยนได้)</span>}
+                  </label>
                   <select
                     value={lineColorCode}
                     onChange={(e) => {
@@ -1266,6 +1353,7 @@ export default function ICM220CPage() {
                     }}
                     className="h-8 text-xs bg-white border border-slate-300 rounded px-2 w-full text-slate-800 font-medium"
                   >
+                    <option value="">-- เลือกสีรถยนต์ --</option>
                     {colors.map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.code} — {c.name}
@@ -1277,20 +1365,27 @@ export default function ICM220CPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">จำนวนโอน</label>
+                  <label className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>จำนวนโอน</span>
+                    <span className="text-[10px] text-slate-500 font-normal">1 คัน/คัสซี</span>
+                  </label>
                   <Input
-                    type="number"
-                    value={lineQty}
-                    onChange={(e) => setLineQty(parseFloat(e.target.value) || 1)}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs bg-white border-slate-300 font-mono"
+                    value={1}
+                    readOnly
+                    disabled
+                    className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 border-slate-200 text-center cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">ต้นทุนต่อหน่วย (บาท)</label>
+                  <label className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>ต้นทุนต่อหน่วย (บาท)</span>
+                    <span className="text-[10px] text-slate-500 font-normal">จากสต็อกจริง</span>
+                  </label>
                   <AS400AmountInput
                     value={lineUnitCost}
-                    onChange={setLineUnitCost}
+                    disabled
+                    readOnly
+                    className="border-slate-200 bg-slate-50 font-mono font-bold text-red-700 dark:text-red-400 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1309,6 +1404,7 @@ export default function ICM220CPage() {
                   <Input
                     value={lineRefDoc}
                     onChange={(e) => setLineRefDoc(e.target.value)}
+                    maxLength={15}
                     className="h-8 text-xs bg-white border-slate-300 font-mono"
                   />
                 </div>
@@ -1324,16 +1420,42 @@ export default function ICM220CPage() {
                   <Input
                     value={lineRemarks1}
                     onChange={(e) => setLineRemarks1(e.target.value)}
+                    maxLength={30}
                     className="h-8 text-xs bg-white border-slate-300"
                   />
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {["ตรวจสภาพเรียบร้อย", "ต่อเติมกระบะสำเร็จ", "ติดตั้งตู้ทึบ", "ทำสีใหม่รอบคัน"].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setLineRemarks1(chip)}
+                        className="text-[10px] px-1.5 py-0.5 bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-800 rounded border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        +{chip}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">บันทึกเพิ่มเติม 2</label>
                   <Input
                     value={lineRemarks2}
                     onChange={(e) => setLineRemarks2(e.target.value)}
+                    maxLength={30}
                     className="h-8 text-xs bg-white border-slate-300"
                   />
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {["ส่งมอบคลังสินค้า", "พร้อมจำหน่าย", "รอตรวจสอบเอกสาร", "ส่งมอบโชว์รูม"].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setLineRemarks2(chip)}
+                        className="text-[10px] px-1.5 py-0.5 bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-800 rounded border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        +{chip}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

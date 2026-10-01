@@ -24,6 +24,14 @@ import { exportReportToExcel } from "@/lib/report-exporter"
 
 const PAGE_SIZE = 10
 
+const getTodayDateFormatted = () => {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
 interface ReceiveReturnItem {
   status: string | null
   company_code: string
@@ -118,28 +126,30 @@ export default function ICM230CPage() {
   const [wizCompany, setWizCompany] = useState("99")
   const [wizBranch, setWizBranch] = useState("00")
   const [wizDocCode, setWizDocCode] = useState("220")
-  const [wizDocDate, setWizDocDate] = useState("01/10/26")
+  const [wizDocDate, setWizDocDate] = useState(getTodayDateFormatted())
   const [wizFromWhs, setWizFromWhs] = useState("W00")
   const [wizToWhs, setWizToWhs] = useState("GD1")
-  const [wizDescription, setWizDescription] = useState("GD1 Rec. From W00")
+  const [wizDescription, setWizDescription] = useState("")
   const [wizDefaultTransport, setWizDefaultTransport] = useState(0)
-  const [wizHeaderRemarks1, setWizHeaderRemarks1] = useState("ตรวจสภาพเรียบร้อย รับมอบรถจากอู่ต่อเติม")
-  const [wizHeaderRemarks2, setWizHeaderRemarks2] = useState("นำรถเข้าเก็บสต็อกคลังสินค้าพร้อมขาย")
+  const [wizHeaderRemarks1, setWizHeaderRemarks1] = useState("")
+  const [wizHeaderRemarks2, setWizHeaderRemarks2] = useState("")
 
   // Wizard Current Line Input State (Step 2 - SCRN02)
   const [lineFrameNo, setLineFrameNo] = useState("")
   const [lineItemCode, setLineItemCode] = useState("")
   const [lineItemName, setLineItemName] = useState("")
   const [lineEngineNo, setLineEngineNo] = useState("")
-  const [lineColorCode, setLineColorCode] = useState("DWP")
+  const [lineColorCode, setLineColorCode] = useState("")
   const [lineColorName, setLineColorName] = useState("")
   const [lineQty, setLineQty] = useState(1)
-  const [lineUnitCost, setLineUnitCost] = useState(815887.85)
+  const [lineUnitCost, setLineUnitCost] = useState(0)
   const [lineTransferAmount, setLineTransferAmount] = useState(0)
   const [lineRefDoc, setLineRefDoc] = useState("")
-  const [lineRefDate, setLineRefDate] = useState("01/10/26")
-  const [lineRemarks1, setLineRemarks1] = useState("ตรวจสภาพเรียบร้อย รับมอบรถจากอู่ต่อเติม")
-  const [lineRemarks2, setLineRemarks2] = useState("นำรถเข้าเก็บสต็อกคลังสินค้าพร้อมขาย")
+  const [lineRefDate, setLineRefDate] = useState(getTodayDateFormatted())
+  const [lineRemarks1, setLineRemarks1] = useState("")
+  const [lineRemarks2, setLineRemarks2] = useState("")
+  const [chassisLookupWarning, setChassisLookupWarning] = useState("")
+  const [isLookingUpChassis, setIsLookingUpChassis] = useState(false)
 
   // Wizard Lines List (Step 3 - SFL03 Subfile)
   const [wizardItems, setWizardItems] = useState<ItemLineForm[]>([])
@@ -233,10 +243,54 @@ export default function ICM230CPage() {
     setLineFrameNo(c.frame_no)
     setLineItemCode(c.item_code)
     setLineItemName(c.item_name)
-    setLineColorCode(c.color_code || "DWP")
-    setLineColorName(c.color_name || "")
-    setLineUnitCost(c.unit_cost > 0 ? c.unit_cost : 815887.85)
+    const matchedColor = colors.find((x) => x.code === c.color_code)
+    setLineColorCode(c.color_code || (matchedColor ? matchedColor.code : ""))
+    setLineColorName(c.color_name || (matchedColor ? matchedColor.name : ""))
+    setLineUnitCost(c.unit_cost || 0)
+    setChassisLookupWarning("")
     setIsChassisModalOpen(false)
+  }
+
+  // Direct 2-Way Frame No Lookup (Auto-fill on blur or Enter)
+  const handleFrameNoLookup = async (frameNoToSearch: string) => {
+    const clean = frameNoToSearch.trim()
+    if (!clean) {
+      setChassisLookupWarning("")
+      return
+    }
+    if (lineItemCode && lineFrameNo === clean) return
+
+    setIsLookingUpChassis(true)
+    setChassisLookupWarning("")
+    try {
+      const url = new URL("/api/v1/inv/lookups/chassis", window.location.origin)
+      url.searchParams.set("search", clean)
+      if (wizFromWhs && wizFromWhs !== "ALL") {
+        url.searchParams.set("whs", wizFromWhs)
+      }
+      url.searchParams.set("limit", "10")
+      const res = await fetch(url.toString())
+      if (res.ok) {
+        const data: ChassisOption[] = await res.json()
+        const exact = data.find((c) => c.frame_no.toUpperCase() === clean.toUpperCase()) || (data.length === 1 ? data[0] : null)
+        if (exact) {
+          handleSelectChassis(exact)
+          setChassisLookupWarning("")
+        } else if (data.length > 1) {
+          setChassisSearchQuery(clean)
+          setIsChassisModalOpen(true)
+          setChassisLookupWarning(`พบ ${data.length} รายการที่ใกล้เคียง กรุณาเลือกจากหน้าต่างค้นหา`)
+        } else {
+          setChassisLookupWarning(`⚠️ ไม่พบเลขคัสซี "${clean}" ในคลัง ${wizFromWhs || "W00"}`)
+        }
+      } else {
+        setChassisLookupWarning("⚠️ เกิดข้อผิดพลาดในการตรวจสอบเลขคัสซี")
+      }
+    } catch (err) {
+      console.error("Frame lookup error:", err)
+    } finally {
+      setIsLookingUpChassis(false)
+    }
   }
 
   // Auto-fill color name when color code changes
@@ -275,6 +329,24 @@ export default function ICM230CPage() {
     return filteredItems.reduce((acc, cur) => acc + (cur.transfer_amount || 0), 0)
   }, [filteredItems])
 
+  const resetLineForm = () => {
+    setLineFrameNo("")
+    setLineItemCode("")
+    setLineItemName("")
+    setLineEngineNo("")
+    setLineColorCode("")
+    setLineColorName("")
+    setLineQty(1)
+    setLineUnitCost(0)
+    setLineTransferAmount(wizDefaultTransport || 0)
+    setLineRefDoc("")
+    setLineRefDate(getTodayDateFormatted())
+    setLineRemarks1("")
+    setLineRemarks2("")
+    setChassisLookupWarning("")
+    setIsLookingUpChassis(false)
+  }
+
   // Add Item to Wizard Subfile List (Step 2 -> Step 3)
   const handleAddLineToWizard = () => {
     if (!lineFrameNo.trim()) {
@@ -301,13 +373,7 @@ export default function ICM230CPage() {
     }
 
     setWizardItems((prev) => [...prev, newLine])
-    // Reset Line Form for next item
-    setLineFrameNo("")
-    setLineItemCode("")
-    setLineItemName("")
-    setLineEngineNo("")
-    setLineQty(1)
-    setLineTransferAmount(0)
+    resetLineForm()
   }
 
   const handleRemoveLineFromWizard = (index: number) => {
@@ -441,14 +507,15 @@ export default function ICM230CPage() {
     setWizCompany("99")
     setWizBranch("00")
     setWizDocCode("220")
-    setWizDocDate("01/10/26")
+    setWizDocDate(getTodayDateFormatted())
     setWizFromWhs("W00")
     setWizToWhs("GD1")
-    setWizDescription("GD1 Rec. From W00")
+    setWizDescription("")
     setWizDefaultTransport(0)
-    setWizHeaderRemarks1("ตรวจสภาพเรียบร้อย รับมอบรถจากอู่ต่อเติม")
-    setWizHeaderRemarks2("นำรถเข้าเก็บสต็อกคลังสินค้าพร้อมขาย")
+    setWizHeaderRemarks1("")
+    setWizHeaderRemarks2("")
     setWizardItems([])
+    resetLineForm()
     setWizardStep(1)
     setIsWizardOpen(true)
   }
@@ -1262,8 +1329,20 @@ export default function ICM230CPage() {
                         maxLength={30}
                         value={wizHeaderRemarks1}
                         onChange={(e) => setWizHeaderRemarks1(e.target.value)}
-                        className="h-8 text-xs bg-white"
+                        className="h-8 text-xs bg-white border-slate-300"
                       />
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {["ตรวจสภาพเรียบร้อย", "รับมอบรถจากอู่ต่อเติม", "ติดตั้งกระบะเรียบร้อย", "ทำสีใหม่เรียบร้อย"].map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => setWizHeaderRemarks1(chip)}
+                            className="text-[10px] px-1.5 py-0.5 bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-800 rounded border border-slate-200 transition-colors cursor-pointer"
+                          >
+                            +{chip}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     <div>
@@ -1272,8 +1351,20 @@ export default function ICM230CPage() {
                         maxLength={30}
                         value={wizHeaderRemarks2}
                         onChange={(e) => setWizHeaderRemarks2(e.target.value)}
-                        className="h-8 text-xs bg-white"
+                        className="h-8 text-xs bg-white border-slate-300"
                       />
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {["นำรถเข้าเก็บสต็อกพร้อมขาย", "พร้อมส่งมอบลูกค้า", "รอตรวจสอบเอกสาร", "ส่งมอบโชว์รูม"].map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => setWizHeaderRemarks2(chip)}
+                            className="text-[10px] px-1.5 py-0.5 bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-800 rounded border border-slate-200 transition-colors cursor-pointer"
+                          >
+                            +{chip}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1304,34 +1395,57 @@ export default function ICM230CPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">
-                        เลขคัสซี / เลขตัวถัง <span className="text-red-500">*</span>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                        <span>เลขคัสซี / เลขตัวถัง <span className="text-red-500">*</span></span>
+                        {isLookingUpChassis && (
+                          <span className="text-[11px] text-blue-600 flex items-center gap-1 font-normal">
+                            <RefreshCw className="h-3 w-3 animate-spin" /> กำลังตรวจ...
+                          </span>
+                        )}
                       </label>
                       <div className="flex gap-1.5">
                         <Input
                           maxLength={20}
                           value={lineFrameNo}
-                          onChange={(e) => setLineFrameNo(e.target.value)}
+                          onChange={(e) => {
+                            setLineFrameNo(e.target.value)
+                            setChassisLookupWarning("")
+                          }}
+                          onBlur={() => handleFrameNoLookup(lineFrameNo)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault()
+                              handleFrameNoLookup(lineFrameNo)
+                            }
+                          }}
                           className="h-8 text-xs font-mono font-bold bg-white"
                         />
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={handleOpenChassisLookup}
-                          className="h-8 px-2 text-xs bg-white text-blue-700 border-slate-300"
+                          className="h-8 px-2 text-xs bg-white text-blue-700 border-slate-300 hover:bg-blue-50"
                         >
                           F4
                         </Button>
                       </div>
+                      {chassisLookupWarning && (
+                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded mt-1">
+                          {chassisLookupWarning}
+                        </p>
+                      )}
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">รหัสสินค้า</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                        <span>รหัสสินค้า</span>
+                        <span className="text-[10px] text-slate-500 font-normal">ล็อกตามคัสซี</span>
+                      </label>
                       <Input
-                        maxLength={20}
                         value={lineItemCode}
-                        onChange={(e) => setLineItemCode(e.target.value)}
-                        className="h-8 text-xs font-mono bg-white"
+                        readOnly
+                        disabled
+                        className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 border-slate-200 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       />
                     </div>
 
@@ -1341,17 +1455,21 @@ export default function ICM230CPage() {
                         maxLength={30}
                         value={lineItemName}
                         onChange={(e) => setLineItemName(e.target.value)}
-                        className="h-8 text-xs font-bold text-blue-900 bg-white"
+                        className="h-8 text-xs bg-white border-slate-300"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">สีรถยนต์</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                        <span>สีรถยนต์</span>
+                        {lineColorCode && <span className="text-[10px] text-blue-600 font-normal">ดึงจากสต็อก</span>}
+                      </label>
                       <select
                         value={lineColorCode}
                         onChange={(e) => setLineColorCode(e.target.value)}
                         className="w-full h-8 px-2 text-xs bg-white rounded border border-slate-300 text-slate-800"
                       >
+                        <option value="">-- เลือกสีรถยนต์ --</option>
                         {colors.map((c) => (
                           <option key={`col-${c.code}`} value={c.code}>
                             {c.code} — {c.name}
@@ -1361,22 +1479,28 @@ export default function ICM230CPage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">จำนวน (คัน)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                        <span>จำนวน (คัน)</span>
+                        <span className="text-[10px] text-slate-500 font-normal">1 คัน/คัสซี</span>
+                      </label>
                       <Input
-                        type="number"
-                        min="1"
-                        value={lineQty}
-                        onChange={(e) => setLineQty(Number(e.target.value) || 1)}
-                        onFocus={(e) => e.target.select()}
-                        className="h-8 text-xs text-right font-mono font-bold bg-white"
+                        value={1}
+                        readOnly
+                        disabled
+                        className="h-8 text-xs text-center font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 border-slate-200 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold text-slate-700 mb-1 block">ต้นทุนต่อหน่วย (บาท)</label>
+                      <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                        <span>ต้นทุนต่อหน่วย (บาท)</span>
+                        <span className="text-[10px] text-slate-500 font-normal">จากสต็อกจริง</span>
+                      </label>
                       <AS400AmountInput
                         value={lineUnitCost}
-                        onChange={setLineUnitCost}
+                        disabled
+                        readOnly
+                        className="border-slate-200 bg-slate-50 font-mono font-bold text-red-700 dark:text-red-400 cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       />
                     </div>
 
