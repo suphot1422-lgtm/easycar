@@ -1987,6 +1987,215 @@ export async function transferStockUnit(itemCode: string, serialNo: string, from
   })
 }
 
+// ─── ICM110C: ขั้นตอนการรับ/เบิก/โอน สินค้าเข้าคลัง ─────────────
+
+export interface ICM110VoucherItem {
+  status: string
+  company_code: string
+  branch_code: string
+  doc_code: string
+  doc_code_name: string
+  doc_no: number
+  doc_date: number
+  doc_date_formatted: string
+  period: string
+  movement_code: string
+  movement_name: string
+  from_whs: string
+  from_whs_name: string
+  to_whs: string
+  to_whs_name: string
+  item_count: number
+  total_qty: number
+  total_amount: number
+  description: string
+  remarks_1: string
+  remarks_2: string
+  user_id: string
+}
+
+export interface ICM110LineItem {
+  seq_no: number
+  status: string
+  movement_code: string
+  movement_name: string
+  from_whs: string
+  from_whs_name: string
+  to_whs: string
+  to_whs_name: string
+  item_code: string
+  item_name: string
+  color_code: string
+  color_name: string
+  serial_no: string
+  engine_no: string
+  qty: number
+  qty2: number
+  unit: string
+  unit_cost: number
+  total_amount: number
+  description: string
+  remarks_1: string
+  remarks_2: string
+}
+
+export interface ICM110VoucherDetailResponse {
+  header: {
+    status: string
+    company_code: string
+    company_name: string
+    branch_code: string
+    branch_name: string
+    doc_code: string
+    doc_code_name: string
+    doc_no: number
+    doc_date: number
+    doc_date_formatted: string
+    period: string
+    movement_code: string
+    movement_name: string
+    from_whs: string
+    from_whs_name: string
+    to_whs: string
+    to_whs_name: string
+    description: string
+    remarks_1: string
+    remarks_2: string
+    user_id: string
+    total_items: number
+    total_qty: number
+    total_amount: number
+  }
+  items: ICM110LineItem[]
+}
+
+export interface ICM110ListResponse {
+  total: number
+  items: ICM110VoucherItem[]
+  limit: number
+  offset: number
+}
+
+export interface ICM110SavePayload {
+  company_code?: string
+  branch_code?: string
+  doc_code: string
+  period?: string
+  doc_date: string
+  doc_no?: number
+  description?: string
+  from_whs?: string
+  to_whs?: string
+  remarks_1?: string
+  remarks_2?: string
+  items: Array<{
+    seq_no?: number
+    movement_code?: string
+    from_whs?: string
+    to_whs?: string
+    item_code: string
+    item_name?: string
+    color_code?: string
+    color_name?: string
+    serial_no?: string
+    engine_no?: string
+    qty: number
+    qty2?: number
+    unit_cost: number
+    total_amount?: number
+    description?: string
+    remarks_1?: string
+    remarks_2?: string
+  }>
+  header?: Record<string, any>
+}
+
+export async function listICM110Vouchers(params?: {
+  doc_code?: string
+  warehouse?: string
+  date_from?: string
+  date_to?: string
+  period?: string
+  search?: string
+  limit?: number
+  offset?: number
+}): Promise<ICM110ListResponse> {
+  const q = new URLSearchParams()
+  if (params?.doc_code) q.set("doc_code", params.doc_code)
+  if (params?.warehouse) q.set("warehouse", params.warehouse)
+  if (params?.date_from) q.set("date_from", params.date_from)
+  if (params?.date_to) q.set("date_to", params.date_to)
+  if (params?.period) q.set("period", params.period)
+  if (params?.search) q.set("search", params.search)
+  if (params?.limit) q.set("limit", params.limit.toString())
+  if (params?.offset) q.set("offset", params.offset.toString())
+  return fetchAPI(`/inv/icm110?${q.toString()}`)
+}
+
+export async function getICM110VoucherDetail(
+  docCode: string,
+  docNo: number,
+  companyCode: string = "99",
+  branchCode: string = "00"
+): Promise<ICM110VoucherDetailResponse> {
+  return fetchAPI(`/inv/icm110/${encodeURIComponent(docCode)}/${docNo}?company_code=${companyCode}&branch_code=${branchCode}`)
+}
+
+export async function createICM110Voucher(data: ICM110SavePayload): Promise<any> {
+  return fetchAPI(`/inv/icm110`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function cancelICM110Voucher(docCode: string, docNo: number): Promise<any> {
+  return fetchAPI(`/inv/icm110/${encodeURIComponent(docCode)}/${docNo}/cancel`, {
+    method: "POST",
+  })
+}
+
+export async function getMovementLookups(docCode?: string): Promise<Array<{ code: string; name: string }>> {
+  const q = docCode ? `?doc_code=${encodeURIComponent(docCode)}` : ""
+  return fetchAPI(`/inv/lookups/movements${q}`)
+}
+
+export async function getProductLookups(search?: string, whs?: string, limit: number = 100): Promise<Array<{
+  item_code: string
+  item_name: string
+  unit: string
+  standard_cost: number
+  retail_price: number
+  on_hand_qty: number
+  total_cost: number
+}>> {
+  const q = new URLSearchParams()
+  if (search) q.set("search", search)
+  if (whs) q.set("whs", whs)
+  q.set("limit", limit.toString())
+  return fetchAPI(`/inv/lookups/products?${q.toString()}`)
+}
+
+export async function getSerialLookups(search?: string, whs?: string, limit: number = 100): Promise<Array<{
+  serial_no: string
+  frame_no: string
+  engine_no: string
+  item_code: string
+  item_name: string
+  color_code: string
+  color_name: string
+  current_whs: string
+  whs_name: string
+  on_hand_qty: number
+  unit_cost: number
+}>> {
+  const q = new URLSearchParams()
+  if (search) q.set("search", search)
+  if (whs) q.set("whs", whs)
+  q.set("limit", limit.toString())
+  return fetchAPI(`/inv/lookups/serials?${q.toString()}`)
+}
+
+
 // ─── Kick Back Control (KBSRC / KBM110, KBM210, KBR110) ──────
 
 export interface KickBackItem {
