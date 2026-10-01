@@ -4115,49 +4115,87 @@ def get_icr110_batch_vouchers(
 # ─────────────────────────────────────────────────────────────────────────────
 @router.get("/icr120")
 def list_icr120_cross_file_comparison(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    check_type: Optional[str] = Query("1"),  # 1: IM1/IM2, 2: IM3/IM4, 3: IM1/IM3, 4: IM2/IM4, ALL
     warehouse: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None),  # VARIANCE vs ALL
+    search: Optional[str] = Query(None),
+    limit: int = Query(300, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
     Cross-file stock reconciliation between BIKIM1 and BIKIM2 (ICR120C)
+    Matches DSPF ICR12001 & PRTF ICR120PT.
     """
     conditions = ["1=1"]
-    params: Dict[str, Any] = {}
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if warehouse:
+    if company_code and company_code.strip():
+        conditions.append('i."CMPIM1" = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if warehouse and warehouse.strip() and warehouse.strip() != "ALL":
         conditions.append('TRIM(i."WHSIM1") = :whs')
         params["whs"] = warehouse.strip()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(i."ITNIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(i."WHSIM1") ILIKE :s)')
+        params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql = text(f"""
+        WITH im2_summary AS (
+            SELECT 
+                TRIM("ITNIM2") AS itn,
+                TRIM("FWHIM2") AS whs,
+                SUM(
+                    CASE 
+                        WHEN TRIM("MOVIM2") IN ('00', '02', '10', '11', '12', '13', '14', '19') THEN COALESCE("QT1IM2", 0)
+                        WHEN TRIM("MOVIM2") IN ('01', '21', '22', '23', '24', '25', '26', '27', '28', '29') THEN -COALESCE("QT1IM2", 0)
+                        ELSE COALESCE("QT1IM2", 0)
+                    END
+                ) AS movement_qty,
+                SUM(
+                    CASE 
+                        WHEN TRIM("MOVIM2") IN ('00', '02', '10', '11', '12', '13', '14', '19') THEN COALESCE("CT1IM2", 0)
+                        WHEN TRIM("MOVIM2") IN ('01', '21', '22', '23', '24', '25', '26', '27', '28', '29') THEN -COALESCE("CT1IM2", 0)
+                        ELSE COALESCE("CT1IM2", 0)
+                    END
+                ) AS movement_cost
+            FROM iszdta."BIKIM2"
+            GROUP BY TRIM("ITNIM2"), TRIM("FWHIM2")
+        )
         SELECT 
+            TRIM(i."CMPIM1") AS company_code,
             TRIM(i."ITNIM1") AS item_code,
-            TRIM(p."TN1PM1") AS item_name,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), TRIM(i."ITNIM1")) AS item_name,
             TRIM(i."WHSIM1") AS warehouse,
+            COALESCE(TRIM(w."TNMCDE"), TRIM(i."WHSIM1")) AS warehouse_name,
             COALESCE(i."QT1IM1", 0) AS master_qty,
             COALESCE(i."CT1IM1", 0) AS master_cost,
             COALESCE(m.movement_qty, 0) AS movement_qty,
+            COALESCE(m.movement_cost, 0) AS movement_cost,
             (COALESCE(i."QT1IM1", 0) - COALESCE(m.movement_qty, 0)) AS diff_qty,
+            (COALESCE(i."CT1IM1", 0) - COALESCE(m.movement_cost, 0)) AS diff_cost,
             CASE 
-                WHEN (COALESCE(i."QT1IM1", 0) - COALESCE(m.movement_qty, 0)) = 0 THEN 'BALANCED'
+                WHEN (COALESCE(i."QT1IM1", 0) - COALESCE(m.movement_qty, 0)) = 0 
+                 AND ABS(COALESCE(i."CT1IM1", 0) - COALESCE(m.movement_cost, 0)) < 0.01 
+                THEN 'BALANCED'
                 ELSE 'VARIANCE'
             END AS audit_status
         FROM iszdta."BIKIM1" i
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
-        LEFT JOIN (
-            SELECT 
-                TRIM("ITNIM2") AS itn,
-                TRIM("FWHIM2") AS whs,
-                SUM(COALESCE("QT1IM2", 0)) AS movement_qty
-            FROM iszdta."BIKIM2"
-            GROUP BY TRIM("ITNIM2"), TRIM("FWHIM2")
-        ) m ON TRIM(i."ITNIM1") = m.itn AND TRIM(i."WHSIM1") = m.whs
+        LEFT JOIN iszdta."BIKCDE" w ON TRIM(i."WHSIM1") = TRIM(w."CNOCDE") AND w."CIDCDE" = 'WH'
+        LEFT JOIN im2_summary m ON TRIM(i."ITNIM1") = m.itn AND TRIM(i."WHSIM1") = m.whs
         WHERE {where_clause}
         ORDER BY 
             (CASE WHEN (COALESCE(i."QT1IM1", 0) - COALESCE(m.movement_qty, 0)) != 0 THEN 0 ELSE 1 END),
             TRIM(i."ITNIM1") ASC
-        LIMIT 200
+        LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
@@ -4168,8 +4206,15 @@ def list_icr120_cross_file_comparison(
     for r in rows:
         item = dict(r)
         item["master_qty"] = float(item["master_qty"])
+        item["master_cost"] = float(item["master_cost"])
         item["movement_qty"] = float(item["movement_qty"])
+        item["movement_cost"] = float(item["movement_cost"])
         item["diff_qty"] = float(item["diff_qty"])
+        item["diff_cost"] = float(item["diff_cost"])
+        
+        if status_filter == "VARIANCE" and item["audit_status"] != "VARIANCE":
+            continue
+
         total_master_qty += item["master_qty"]
         total_diff_qty += item["diff_qty"]
         items.append(item)
@@ -4187,33 +4232,75 @@ def list_icr120_cross_file_comparison(
 # ─────────────────────────────────────────────────────────────────────────────
 @router.get("/icr130")
 def list_icr130_daily_movements(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query(None),
     doc_date: Optional[int] = Query(None, description="YYMMDD e.g. 260101"),
+    date_from: Optional[int] = Query(None),
+    date_to: Optional[int] = Query(None),
+    from_wh: Optional[str] = Query(None),
+    to_wh: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query("1"),  # 1: By Warehouse, 2: By Document No
     search: Optional[str] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
     List Daily Inventory Movements (ICR130C - BIKIM2)
+    Matches DSPF ICR13001 & PRTF ICR130PT.
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code.strip():
+        conditions.append('m."CMPIM2" = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        conditions.append('m."BRNIM2" = :brn')
+        params["brn"] = branch_code.strip()
 
     if doc_date:
         conditions.append('m."IDTIM2" = :dd')
         params["dd"] = doc_date
 
-    if search:
+    if date_from:
+        conditions.append('m."IDTIM2" >= :dt_from')
+        params["dt_from"] = date_from
+
+    if date_to:
+        conditions.append('m."IDTIM2" <= :dt_to')
+        params["dt_to"] = date_to
+
+    if doc_code and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions.append('TRIM(m."DCDIM2") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if from_wh and from_wh.strip() and from_wh.strip() != "ALL":
+        conditions.append('TRIM(m."FWHIM2") = :fwh')
+        params["fwh"] = from_wh.strip()
+
+    if to_wh and to_wh.strip() and to_wh.strip() != "ALL":
+        conditions.append('TRIM(m."TWHIM2") = :twh')
+        params["twh"] = to_wh.strip()
+
+    if search and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""
             (TRIM(m."ITNIM2") ILIKE :s 
              OR TRIM(m."SERIM2") ILIKE :s 
              OR CAST(m."DNOIM2" AS TEXT) ILIKE :s 
-             OR TRIM(p."TN1PM1") ILIKE :s)
+             OR TRIM(p."TN1PM1") ILIKE :s
+             OR TRIM(m."DESIM2") ILIKE :s)
         """)
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
+
+    order_by = 'm."FWHIM2" ASC, m."IDTIM2" DESC, m."DNOIM2" DESC'
+    if sort_by == "2":
+        order_by = 'm."IDTIM2" DESC, m."DNOIM2" DESC, m."SEQIM2" ASC'
 
     sql = text(f"""
         SELECT 
@@ -4222,22 +4309,35 @@ def list_icr130_daily_movements(
             TRIM(m."BRNIM2") AS branch_code,
             m."IDTIM2" AS doc_date,
             TRIM(m."MOVIM2") AS mov_type,
+            COALESCE(TRIM(mv."TNMCDE"), TRIM(m."MOVIM2"), '01') AS mov_name,
             TRIM(m."DCDIM2") AS doc_code,
             m."DNOIM2" AS doc_no,
             m."SEQIM2" AS seq_no,
             TRIM(m."ITNIM2") AS item_code,
-            TRIM(p."TN1PM1") AS item_name,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), TRIM(m."ITNIM2")) AS item_name,
+            TRIM(m."COLIM2") AS color_code,
+            COALESCE(TRIM(c."TNMCDE"), TRIM(m."COLIM2"), '') AS color_name,
             TRIM(m."SERIM2") AS frame_no,
+            COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
             TRIM(m."FWHIM2") AS from_whs,
+            COALESCE(TRIM(fw."TNMCDE"), TRIM(m."FWHIM2"), '') AS from_wh_name,
             TRIM(m."TWHIM2") AS to_whs,
+            COALESCE(TRIM(tw."TNMCDE"), TRIM(m."TWHIM2"), '') AS to_wh_name,
             COALESCE(m."QT1IM2", 0) AS qty,
+            COALESCE(m."QT2IM2", 0) AS qty2,
+            COALESCE(TRIM(p."UT1PM1"), 'คัน') AS unit,
             COALESCE(m."CT1IM2", 0) AS cost,
-            (COALESCE(m."QT1IM2", 0) * COALESCE(m."CT1IM2", 0)) AS total_amount,
-            TRIM(m."DESIM2") AS description
+            COALESCE(m."AT1IM2", (COALESCE(m."QT1IM2", 0) * COALESCE(m."CT1IM2", 0))) AS total_amount,
+            COALESCE(TRIM(m."DESIM2"), '') AS description
         FROM iszdta."BIKIM2" m
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNIM2") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERIM2") = TRIM(s."SERSTY")
+        LEFT JOIN iszdta."BIKCDE" mv ON TRIM(m."MOVIM2") = TRIM(mv."CNOCDE") AND mv."CIDCDE" = 'MV'
+        LEFT JOIN iszdta."BIKCDE" c ON TRIM(m."COLIM2") = TRIM(c."CNOCDE") AND c."CIDCDE" = 'IC'
+        LEFT JOIN iszdta."BIKCDE" fw ON TRIM(m."FWHIM2") = TRIM(fw."CNOCDE") AND fw."CIDCDE" = 'WH'
+        LEFT JOIN iszdta."BIKCDE" tw ON TRIM(m."TWHIM2") = TRIM(tw."CNOCDE") AND tw."CIDCDE" = 'WH'
         WHERE {where_clause}
-        ORDER BY m."IDTIM2" DESC, m."DNOIM2" DESC
+        ORDER BY {order_by}
         LIMIT :limit OFFSET :offset
     """)
 
@@ -4248,9 +4348,11 @@ def list_icr130_daily_movements(
 
     for r in rows:
         item = dict(r)
-        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        d_val = int(item["doc_date"]) if item["doc_date"] is not None else 0
+        item["doc_date_formatted"] = format_as400_date(d_val)
         item["doc_no"] = int(item["doc_no"]) if item["doc_no"] is not None else 0
         item["qty"] = float(item["qty"])
+        item["qty2"] = float(item["qty2"])
         item["cost"] = float(item["cost"])
         item["total_amount"] = float(item["total_amount"])
         total_qty += item["qty"]
