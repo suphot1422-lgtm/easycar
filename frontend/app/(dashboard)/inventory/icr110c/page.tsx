@@ -188,11 +188,17 @@ export default function ICR110CPage() {
     return result
   }, [items, docCodeFilter, searchQuery])
 
-  const totalPages = Math.ceil(filteredItems.length / PAGE_SIZE) || 1
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
   const currentPageItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
     return filteredItems.slice(start, start + PAGE_SIZE)
   }, [filteredItems, page])
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages)
+    }
+  }, [page, totalPages])
 
   const totalAmount = useMemo(() => {
     return filteredItems.reduce((acc, cur) => acc + (cur.total_amount || 0), 0)
@@ -211,8 +217,13 @@ export default function ICR110CPage() {
     })
   }
 
+  const isAllSelected = useMemo(() => {
+    if (filteredItems.length === 0) return false
+    return filteredItems.every((i) => selectedVoucherKeys.has(`${i.doc_code}/${i.doc_no}`))
+  }, [filteredItems, selectedVoucherKeys])
+
   const handleToggleSelectAll = () => {
-    if (selectedVoucherKeys.size === filteredItems.length && filteredItems.length > 0) {
+    if (isAllSelected) {
       setSelectedVoucherKeys(new Set())
     } else {
       const allKeys = new Set(filteredItems.map((i) => `${i.doc_code}/${i.doc_no}`))
@@ -603,12 +614,13 @@ export default function ICR110CPage() {
               onValueChange={(val) => {
                 setDocCodeFilter(val)
                 setPage(1)
+                setSelectedRowIndex(null)
               }}
             >
               <SelectTrigger className="h-7 text-xs bg-slate-50 border-slate-200">
                 <SelectValue placeholder="ประเภทเอกสาร" />
               </SelectTrigger>
-              <SelectContent className="max-h-72">
+              <SelectContent className="max-h-72 !bg-white dark:!bg-slate-900 border border-slate-300 shadow-2xl z-[9999]">
                 {DOC_TYPES.map((dt) => (
                   <SelectItem key={dt.code} value={dt.code} className="text-xs">
                     {dt.name}
@@ -694,13 +706,10 @@ export default function ICR110CPage() {
                   <div className="flex items-center justify-center">
                     <input
                       type="checkbox"
-                      checked={
-                        filteredItems.length > 0 &&
-                        selectedVoucherKeys.size === filteredItems.length
-                      }
+                      checked={isAllSelected}
                       onChange={handleToggleSelectAll}
                       className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                      title="เลือกทั้งหมด"
+                      title={isAllSelected ? "ยกเลิกเลือกทั้งหมด" : "เลือกทั้งหมด"}
                     />
                   </div>
                 </TableHead>
@@ -741,7 +750,7 @@ export default function ICR110CPage() {
 
                   return (
                     <TableRow
-                      key={`row-${docKey}`}
+                      key={`row-${r.company_code}-${r.branch_code}-${r.doc_code}-${r.doc_no}-${actualIdx}`}
                       onClick={() => setSelectedRowIndex(actualIdx)}
                       onDoubleClick={() => handleOpenSinglePrint(r.doc_code, r.doc_no)}
                       className={cn(

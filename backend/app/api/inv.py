@@ -3597,87 +3597,41 @@ def get_icm110_voucher_detail(
                 h."DNOIT1" AS doc_no,
                 h."SEQIT1" AS seq_no,
                 h."IDTIT1" AS doc_date,
-                TRIM(h."RDNIT1") AS ref_doc,
+                TRIM(h."MOVIT1") AS movement_code,
+                COALESCE(TRIM(m."TNMCDE"), TRIM(h."MOVIT1"), '01') AS movement_name,
+                TRIM(h."FWHIT1") AS from_whs,
+                COALESCE(TRIM(fw."TNMCDE"), TRIM(h."FWHIT1"), 'ระยอง') AS from_whs_name,
+                TRIM(h."TWHIT1") AS to_whs,
+                COALESCE(TRIM(tw."TNMCDE"), TRIM(h."TWHIT1"), '') AS to_whs_name,
+                TRIM(h."ITNIT1") AS item_code,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), TRIM(h."ITNIT1"), 'รายการสินค้า') AS item_name,
+                TRIM(h."COLIT1") AS color_code,
+                COALESCE(TRIM(c."TNMCDE"), TRIM(h."COLIT1"), '') AS color_name,
+                TRIM(h."SERIT1") AS serial_no,
+                COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
+                COALESCE(h."QT1IT1", 0) AS qty,
+                COALESCE(h."QT2IT1", 0) AS qty2,
+                COALESCE(TRIM(p."UT1PM1"), 'คัน') AS unit,
+                COALESCE(h."UC1IT1", 0) AS unit_cost,
                 COALESCE(h."AT1IT1", 0) AS total_amount,
-                COALESCE(h."VAMIT1", 0) AS vat_amount
+                COALESCE(TRIM(h."RDNIT1"), TRIM(h."DESIT1"), '') AS description,
+                '' AS remarks_1,
+                '' AS remarks_2,
+                'SYS' AS user_id
             FROM iszdta."BIKIT1" h
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(h."ITNIT1") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKSTY" s ON TRIM(h."SERIT1") = TRIM(s."SERSTY")
+            LEFT JOIN iszdta."BIKCDE" m ON TRIM(h."MOVIT1") = TRIM(m."CNOCDE") AND m."CIDCDE" = 'MV'
+            LEFT JOIN iszdta."BIKCDE" c ON TRIM(h."COLIT1") = TRIM(c."CNOCDE") AND c."CIDCDE" = 'IC'
+            LEFT JOIN iszdta."BIKCDE" fw ON TRIM(h."FWHIT1") = TRIM(fw."CNOCDE") AND fw."CIDCDE" = 'WH'
+            LEFT JOIN iszdta."BIKCDE" tw ON TRIM(h."TWHIT1") = TRIM(tw."CNOCDE") AND tw."CIDCDE" = 'WH'
             WHERE {w1}
-            LIMIT 1
+            ORDER BY h."SEQIT1" ASC
         """)
-        row1 = db.execute(sql_it1, p1).mappings().first()
+        rows = db.execute(sql_it1, p1).mappings().fetchall()
 
-        if not row1:
+        if not rows:
             raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร {clean_dcd}/{doc_no}")
-
-        r1 = dict(row1)
-        d_val = int(r1["doc_date"] or 0)
-        d_str = str(d_val).zfill(6)
-        period = f"{d_str[2:4]}/{d_str[0:2]}"
-        tot_amt = float(r1["total_amount"])
-
-        fallback_line = {
-            "status": r1["status"],
-            "company_code": r1["company_code"],
-            "branch_code": r1["branch_code"],
-            "doc_code": r1["doc_code"],
-            "doc_no": int(r1["doc_no"]),
-            "seq_no": int(r1["seq_no"] or 1),
-            "doc_date": d_val,
-            "doc_date_formatted": format_as400_date(d_val),
-            "movement_code": "01",
-            "movement_name": "โอน/รับเข้าคลัง",
-            "from_whs": "W00",
-            "from_whs_name": "ระยอง",
-            "to_whs": "",
-            "to_whs_name": "",
-            "item_code": "-",
-            "item_name": r1["ref_doc"] or "รายการสินค้า",
-            "color_code": "",
-            "color_name": "",
-            "serial_no": "",
-            "engine_no": "",
-            "qty": 1.0,
-            "qty2": 0.0,
-            "unit": "ชุด",
-            "unit_cost": tot_amt,
-            "total_amount": tot_amt,
-            "description": r1["ref_doc"] or "",
-            "remarks_1": "",
-            "remarks_2": "",
-            "user_id": "SYS",
-        }
-
-        header = {
-            "status": r1["status"],
-            "company_code": r1["company_code"],
-            "company_name": "บ.ระยองอีซูซุเซลส์ จก." if r1["company_code"] == "99" else r1["company_code"],
-            "branch_code": r1["branch_code"],
-            "branch_name": "สำนักงานใหญ่" if r1["branch_code"] == "00" else f"สาขา {r1['branch_code']}",
-            "doc_code": r1["doc_code"],
-            "doc_code_name": doc_titles.get(clean_dcd, f"เอกสาร {clean_dcd}"),
-            "doc_no": int(r1["doc_no"]),
-            "doc_date": d_val,
-            "doc_date_formatted": format_as400_date(d_val),
-            "period": period,
-            "movement_code": "01",
-            "movement_name": "โอน/รับเข้าคลัง",
-            "from_whs": "W00",
-            "from_whs_name": "ระยอง",
-            "to_whs": "",
-            "to_whs_name": "",
-            "description": r1["ref_doc"] or "",
-            "remarks_1": "",
-            "remarks_2": "",
-            "user_id": "SYS",
-            "total_items": 1,
-            "total_qty": 1.0,
-            "total_amount": round(tot_amt, 2),
-        }
-
-        return {
-            "header": header,
-            "items": [fallback_line],
-        }
 
     first = dict(rows[0])
     lines = []
@@ -4029,38 +3983,38 @@ def list_icr110_vouchers_to_print(
                 t."DNOIT2" AS doc_no,
                 1 AS seq_no,
                 MIN(t."IDTIT2") AS doc_date,
-                COALESCE(MIN(TRIM(t."DESIT2")), '') AS ref_doc,
+                COALESCE(MIN(NULLIF(TRIM(t."RDNIT2"), '')), MIN(NULLIF(TRIM(t."DESIT2"), '')), '') AS ref_doc,
                 SUM(COALESCE(t."AT1IT2", 0)) AS total_amount,
                 0.0 AS vat_amount,
-                COALESCE(MIN(TRIM(t."FWHIT2")), 'W00') AS from_wh,
-                COALESCE(MIN(TRIM(t."TWHIT2")), '') AS to_wh,
-                COALESCE(MIN(TRIM(t."MOVIT2")), '01') AS movement_code,
+                COALESCE(MIN(NULLIF(TRIM(t."FWHIT2"), '')), 'W00') AS from_wh,
+                COALESCE(MIN(NULLIF(TRIM(t."TWHIT2"), '')), '') AS to_wh,
+                COALESCE(MIN(NULLIF(TRIM(t."MOVIT2"), '')), '01') AS movement_code,
                 COUNT(*) AS line_count,
                 SUM(COALESCE(t."QT1IT2", 0)) AS total_qty,
-                COALESCE(STRING_AGG(DISTINCT TRIM(t."ITNIT2"), ', '), '') AS items_summary,
-                COALESCE(STRING_AGG(DISTINCT TRIM(t."SERIT2"), ', '), '') AS serials_summary
+                COALESCE(STRING_AGG(DISTINCT TRIM(t."ITNIT2"), ', ') FILTER (WHERE TRIM(t."ITNIT2") != ''), '') AS items_summary,
+                COALESCE(STRING_AGG(DISTINCT TRIM(t."SERIT2"), ', ') FILTER (WHERE TRIM(t."SERIT2") != ''), '') AS serials_summary
             FROM iszdta."BIKIT2" t
             GROUP BY t."CMPIT2", t."BRNIT2", t."DCDIT2", t."DNOIT2"
         ),
         v_it1 AS (
             SELECT 
-                h."STSIT1" AS status,
+                MAX(TRIM(h."STSIT1")) AS status,
                 TRIM(h."CMPIT1") AS company_code,
                 TRIM(h."BRNIT1") AS branch_code,
                 TRIM(h."DCDIT1") AS doc_code,
                 h."DNOIT1" AS doc_no,
-                h."SEQIT1" AS seq_no,
-                h."IDTIT1" AS doc_date,
-                COALESCE(TRIM(h."RDNIT1"), '') AS ref_doc,
-                COALESCE(h."AT1IT1", 0) AS total_amount,
-                COALESCE(h."VAMIT1", 0) AS vat_amount,
-                'W00' AS from_wh,
-                '' AS to_wh,
-                '01' AS movement_code,
-                1 AS line_count,
-                1.0 AS total_qty,
-                '' AS items_summary,
-                '' AS serials_summary
+                1 AS seq_no,
+                MIN(h."IDTIT1") AS doc_date,
+                COALESCE(MIN(NULLIF(TRIM(h."RDNIT1"), '')), MIN(NULLIF(TRIM(h."DESIT1"), '')), '') AS ref_doc,
+                SUM(COALESCE(h."AT1IT1", 0)) AS total_amount,
+                SUM(COALESCE(h."VAMIT1", 0)) AS vat_amount,
+                COALESCE(MIN(NULLIF(TRIM(h."FWHIT1"), '')), 'W00') AS from_wh,
+                COALESCE(MIN(NULLIF(TRIM(h."TWHIT1"), '')), '') AS to_wh,
+                COALESCE(MIN(NULLIF(TRIM(h."MOVIT1"), '')), '01') AS movement_code,
+                COUNT(*) AS line_count,
+                SUM(COALESCE(h."QT1IT1", 0)) AS total_qty,
+                COALESCE(STRING_AGG(DISTINCT TRIM(h."ITNIT1"), ', ') FILTER (WHERE TRIM(h."ITNIT1") != ''), '') AS items_summary,
+                COALESCE(STRING_AGG(DISTINCT TRIM(h."SERIT1"), ', ') FILTER (WHERE TRIM(h."SERIT1") != ''), '') AS serials_summary
             FROM iszdta."BIKIT1" h
             WHERE NOT EXISTS (
                 SELECT 1 FROM v_it2 
@@ -4069,6 +4023,7 @@ def list_icr110_vouchers_to_print(
                   AND v_it2.doc_code = TRIM(h."DCDIT1")
                   AND v_it2.doc_no = h."DNOIT1"
             )
+            GROUP BY h."CMPIT1", h."BRNIT1", h."DCDIT1", h."DNOIT1"
         ),
         combined AS (
             SELECT * FROM v_it2
