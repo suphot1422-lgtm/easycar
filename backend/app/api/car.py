@@ -1,8 +1,8 @@
 """
 Car Sales (CAR) API Router - System 7: ระบบขายรถยนต์
-Blueprint: AS/400 Library ISZLIB/CARSRC
-Database: PostgreSQL schema iszdta (BIKOM5, BIKRT4, BIKAM4, BIKAM5, BIKIM1, BIKCM1, BIKCM3, BIKCDE, BIKPM1)
-Clean, high-performance, standardized API per AGENTS.md Gold Standard.
+Blueprint: AS/400 Library ISZLIB/CARSRC (CRM210, CRM211P, CRM220, CRM230, CRM250, CRM280, CRM290)
+Database: PostgreSQL schema iszdta (BIKOT5, BIKOM5, BIKSTY, BIKNB1, BIKCM1, BIKPM1, BIKCDE, PAYMAS, BIKRT4, BIKAM4)
+Adheres strictly to AGENTS.md Gold Standards (Rules 2, 5, 12, 13, 14, 15, 23, 25, 27, 28).
 """
 from typing import Any, Dict, List, Optional
 import datetime
@@ -33,7 +33,92 @@ def format_as400_date(num_date: Optional[Any]) -> str:
         return str(num_date)
 
 
+def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
+    """Parse date string (DD/MM/YY, DD/MM/YYYY, or YYYY-MM-DD) into AS/400 numeric YYMMDD."""
+    if not d_str:
+        now = datetime.datetime.now()
+        return int(now.strftime("%y%m%d"))
+    if isinstance(d_str, (int, float, Decimal)):
+        return int(d_str)
+    s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        if len(parts[0]) == 4:  # YYYY/MM/DD
+            yy = parts[0][2:4]
+            mm = parts[1].zfill(2)
+            dd = parts[2].zfill(2)
+            return int(f"{yy}{mm}{dd}")
+        else:  # DD/MM/YY or DD/MM/YYYY
+            dd = parts[0].zfill(2)
+            mm = parts[1].zfill(2)
+            yy = parts[2][-2:]
+            return int(f"{yy}{mm}{dd}")
+    now = datetime.datetime.now()
+    return int(now.strftime("%y%m%d"))
+
+
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
+
+class AccessoryItem(BaseModel):
+    item_code: Optional[str] = None
+    item_name: str
+    quantity: int = 1
+    unit_price: float = 0.0
+    total_amount: float = 0.0
+    is_free: bool = True
+    warehouse: str = "GD1"
+    note: Optional[str] = None
+
+
+class CarBookingCreateRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    department_code: str = "01"
+    order_no: Optional[int] = None
+    order_date: Optional[str] = None
+    customer_code: str
+    customer_name: Optional[str] = None
+    customer_type: str = "1"  # 1: บุคคลทั่วไป, 2: นิติบุคคล
+    salesman_code: Optional[int] = None
+    broker_code: Optional[str] = None
+
+    # Vehicle Specifications
+    model_code: str
+    color_code: Optional[str] = None
+    chassis_no: Optional[str] = None
+    engine_no: Optional[str] = None
+    product_type: str = "N"  # N: New, O: Old
+    warehouse: str = "GD1"
+    delivery_date: Optional[str] = None
+
+    # Financial Terms
+    car_price: float = 0.0
+    discount_pct: float = 0.0
+    discount_amount: float = 0.0
+    net_price: float = 0.0
+    tax_amount: float = 0.0
+    sale_type: str = "S"  # S: Cash, F: Finance
+
+    # Finance Details (If sale_type == 'F')
+    finance_code: Optional[str] = None
+    down_payment: float = 0.0
+    finance_amount: float = 0.0
+    terms_months: int = 0
+    interest_rate: float = 0.0
+    monthly_payment: float = 0.0
+
+    # Additional Fees & Deposits
+    red_plate_deposit: float = 0.0
+    reg_fee: float = 0.0
+    booking_deposit: float = 0.0
+    insurance_fee: float = 0.0
+    other_expenses: float = 0.0
+
+    # Notes & Remarks
+    notes: Optional[str] = None
+    accessories: List[AccessoryItem] = []
+
+
 class ApprovalRequest(BaseModel):
     approved_by: str = "Admin"
     is_override: bool = False
@@ -47,134 +132,339 @@ class FinanceCalcRequest(BaseModel):
     terms_months: int     # e.g. 48, 60, 72, 84
 
 
-# ─── 1. CRM210 / CRM230 / CRR210-260: Car Orders & Approvals ────────────────
+# ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
+
+def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
+    """Retrieve and increment the monthly partitioned running number from BIKNB1 (Doc Code 102)."""
+    now = datetime.datetime.now()
+    year_2d = int(now.strftime("%y"))  # e.g. 26
+    month = now.month  # 1 to 12
+    col_name = f"N{str(month).zfill(2)}NB1"
+
+    sql = text(f"""
+        SELECT "{col_name}"
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = '102'
+          AND "YARNB1" = :yar
+    """)
+    row = db.execute(sql, {"cmp": company, "brn": branch, "yar": year_2d}).fetchone()
+    base_val = month * 10000
+    if not row or row[0] is None or row[0] < base_val:
+        current_num = base_val
+    else:
+        current_num = int(row[0])
+
+    next_num = current_num + 1
+
+    if row:
+        update_sql = text(f"""
+            UPDATE iszdta."BIKNB1"
+            SET "{col_name}" = :next_num
+            WHERE TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = '102'
+              AND "YARNB1" = :yar
+        """)
+        db.execute(update_sql, {"next_num": next_num, "cmp": company, "brn": branch, "yar": year_2d})
+    else:
+        insert_sql = text(f"""
+            INSERT INTO iszdta."BIKNB1" ("STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", "{col_name}")
+            VALUES ('A', :cmp, :brn, '102', :yar, :next_num)
+        """)
+        db.execute(insert_sql, {"cmp": company, "brn": branch, "yar": year_2d, "next_num": next_num})
+
+    db.commit()
+    return next_num
+
+
+# ─── 1. CRM210C: Car Booking Orders Hub ─────────────────────────────────────
+
 @router.get("/orders")
 def list_car_orders(
-    search: Optional[str] = Query(None, description="Search Order No, Customer, Model, Chassis"),
-    status: Optional[str] = Query(None, description="Approval Status (ALL, Y=Approved, N=Pending)"),
+    search: Optional[str] = Query(None, description="Search Order No, Customer, Model, Chassis, Salesman"),
+    status: Optional[str] = Query(None, description="Status filter (ALL, A=Active, C=Cancelled)"),
     salesman: Optional[str] = Query(None, description="Salesman code"),
-    limit: int = Query(200, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    company_code: str = Query("99", description="Company code"),
+    branch_code: str = Query("00", description="Branch code"),
+    date_from: Optional[str] = Query(None, description="Date from (DD/MM/YY or YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="Date to (DD/MM/YY or YYYY-MM-DD)"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    List Car Sales Orders / Quotations (CRM210, CRM230, CRR210, CRR240, CRR250, CRR260)
+    List Car Booking Orders (CRM210 / BIKOT5 where SEQOT5 = 0) with comprehensive joins
     """
-    conditions = ["1=1"]
+    offset = (page - 1) * limit
+    conditions = ['o."SEQOT5" = 0']
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(o."CMPOT5") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(o."BRNOT5") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if status and status.upper() != "ALL":
+        if status.upper() == "A":
+            conditions.append('(o."STSOT5" IS NULL OR o."STSOT5" = \'A\' OR o."STSOT5" = \' \')')
+        elif status.upper() == "C":
+            conditions.append('o."STSOT5" = \'C\'')
+
+    if salesman:
+        conditions.append('CAST(o."SMNOT5" AS TEXT) = :salesman')
+        params["salesman"] = salesman.strip()
+
+    if date_from:
+        num_from = parse_date_to_as400_yymmdd(date_from)
+        conditions.append('o."ODTOT5" >= :date_from')
+        params["date_from"] = num_from
+
+    if date_to:
+        num_to = parse_date_to_as400_yymmdd(date_to)
+        conditions.append('o."ODTOT5" <= :date_to')
+        params["date_to"] = num_to
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(o."ORDOM5" AS TEXT) ILIKE :s 
-             OR o."CNOOM5" ILIKE :s 
-             OR o."PRDOM5" ILIKE :s 
-             OR o."SEROM5" ILIKE :s 
+            (CAST(o."ORDOT5" AS TEXT) ILIKE :s 
+             OR o."CNOOT5" ILIKE :s 
+             OR o."PRDOT5" ILIKE :s 
+             OR o."SEROT5" ILIKE :s 
+             OR o."STYOT5" ILIKE :s
              OR c."TNMCM1" ILIKE :s
-             OR p."TN1PM1" ILIKE :s)
+             OR p."TN1PM1" ILIKE :s
+             OR sm."MASFNM" ILIKE :s
+             OR sm."MASLNM" ILIKE :s)
         """)
         params["s"] = s
-
-    if status and status.upper() != "ALL":
-        if status.upper() == "Y":
-            conditions.append('o."APPOM5" = \'Y\'')
-        elif status.upper() == "N":
-            conditions.append('(o."APPOM5" IS NULL OR o."APPOM5" != \'Y\')')
-
-    if salesman:
-        conditions.append('CAST(o."SMNOM5" AS TEXT) = :salesman')
-        params["salesman"] = salesman.strip()
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
-        SELECT COUNT(DISTINCT o."ORDOM5") 
-        FROM iszdta."BIKOM5" o
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
+        SELECT COUNT(*)
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
 
-    sql = text(f"""
-        SELECT DISTINCT ON (o."ORDOM5")
-            o."STSOM5" AS status,
-            o."ORDOM5" AS order_no,
-            o."ODTOM5" AS order_date,
-            TRIM(o."CMPOM5") AS company_code,
-            TRIM(o."BRNOM5") AS branch_code,
-            TRIM(o."DEPOM5") AS department_code,
-            TRIM(o."CNOOM5") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOM5")) AS customer_name,
-            TRIM(o."PRDOM5") AS model_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOM5")) AS model_name,
-            TRIM(o."COLOM5") AS color_code,
-            TRIM(o."SEROM5") AS chassis_no,
-            COALESCE(o."UP1OM5", 0) AS unit_price,
-            COALESCE(o."NETOM5", 0) AS net_amount,
-            COALESCE(o."TAXOM5", 0) AS tax_amount,
-            COALESCE(o."DWTOM5", 0) AS down_payment,
-            TRIM(o."FCDOM5") AS finance_code,
-            COALESCE(o."NLEOM5", 0) AS terms_months,
-            COALESCE(o."RATOM5", 0) AS interest_rate,
-            COALESCE(o."PMMOM5", 0) AS monthly_payment,
-            TRIM(o."APPOM5") AS is_approved,
-            o."APDOM5" AS approved_date,
-            o."SMNOM5" AS salesman_code
-        FROM iszdta."BIKOM5" o
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
+    sql_sum = text(f"""
+        SELECT COALESCE(SUM(o."NETOT5"), 0)
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE {where_clause}
-        ORDER BY o."ORDOM5" DESC, o."ODTOM5" DESC
+    """)
+    total_net = float(db.execute(sql_sum, params).scalar() or 0)
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(o."STSOT5", 'A') AS status,
+            o."ORDOT5" AS order_no,
+            o."ODTOT5" AS order_date,
+            TRIM(o."CMPOT5") AS company_code,
+            TRIM(o."BRNOT5") AS branch_code,
+            TRIM(o."DEPOT5") AS department_code,
+            TRIM(o."CNOOT5") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOT5")) AS customer_name,
+            TRIM(o."PRDOT5") AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
+            TRIM(o."COLOT5") AS color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            TRIM(o."SEROT5") AS chassis_no,
+            TRIM(o."STYOT5") AS engine_no,
+            COALESCE(o."UP1OT5", 0) AS unit_price,
+            COALESCE(o."PDCOT5", 0) AS discount_pct,
+            COALESCE(o."PDAOT5", 0) AS discount_amount,
+            COALESCE(o."NETOT5", 0) AS net_amount,
+            COALESCE(o."TAXOT5", 0) AS tax_amount,
+            COALESCE(o."DWTOT5", 0) AS down_payment,
+            TRIM(o."STPOT5") AS sale_type,
+            TRIM(o."FCDOT5") AS finance_code,
+            COALESCE(TRIM(fc."TNMCM1"), '') AS finance_name,
+            COALESCE(o."NLEOT5", 0) AS terms_months,
+            COALESCE(o."RATOT5", 0) AS interest_rate,
+            COALESCE(o."PMMOT5", 0) AS monthly_payment,
+            COALESCE(o."CM1OT5", 0) AS other_expenses,
+            COALESCE(o."CM2OT5", 0) AS red_plate_deposit,
+            COALESCE(o."CM3OT5", 0) AS reg_fee,
+            COALESCE(o."CM4OT5", 0) AS booking_deposit,
+            COALESCE(o."CM5OT5", 0) AS insurance_fee,
+            o."SMNOT5" AS salesman_code,
+            COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
+            o."RDTOT5" AS delivery_date,
+            TRIM(o."APPOT5") AS is_approved,
+            o."APDOM5" AS approved_date,
+            TRIM(o."PRTOT5") AS print_status,
+            TRIM(o."NT1OT5") AS note1,
+            TRIM(o."NT2OT5") AS note2,
+            (SELECT COUNT(*) FROM iszdta."BIKOT5" acc WHERE acc."ORDOT5" = o."ORDOT5" AND acc."SEQOT5" > 0) AS accessories_count
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOT5") = TRIM(fc."CNOCM1")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
+        WHERE {where_clause}
+        ORDER BY o."ORDOT5" DESC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    total_net = 0.0
 
     for r in rows:
         item = dict(r)
+        item["order_no"] = int(item["order_no"] or 0)
         item["order_date_formatted"] = format_as400_date(item["order_date"])
+        item["delivery_date_formatted"] = format_as400_date(item["delivery_date"])
         item["approved_date_formatted"] = format_as400_date(item["approved_date"])
         item["unit_price"] = float(item["unit_price"])
+        item["discount_pct"] = float(item["discount_pct"])
+        item["discount_amount"] = float(item["discount_amount"])
         item["net_amount"] = float(item["net_amount"])
         item["tax_amount"] = float(item["tax_amount"])
         item["down_payment"] = float(item["down_payment"])
         item["monthly_payment"] = float(item["monthly_payment"])
         item["interest_rate"] = float(item["interest_rate"])
         item["terms_months"] = int(item["terms_months"])
+        item["other_expenses"] = float(item["other_expenses"])
+        item["red_plate_deposit"] = float(item["red_plate_deposit"])
+        item["reg_fee"] = float(item["reg_fee"])
+        item["booking_deposit"] = float(item["booking_deposit"])
+        item["insurance_fee"] = float(item["insurance_fee"])
         item["is_approved"] = item["is_approved"] == "Y"
-        total_net += item["net_amount"]
+        item["is_printed"] = item["print_status"] == "Y"
+        item["accessories_count"] = int(item["accessories_count"] or 0)
         items.append(item)
 
     return {
         "total": total,
         "total_net_amount": round(total_net, 2),
         "items": items,
+        "page": page,
         "limit": limit,
-        "offset": offset,
     }
 
 
-# ─── 2. CRM210 Details: Single Order with Lines, Deposits, and Accessories ───
+# ─── 2. CRM210C: Next Available Order Number ────────────────────────────────
+
+@router.get("/orders/next-no")
+def get_next_order_number(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """
+    Get the next available order number from BIKNB1 for Car Sales Orders (Doc Code 102).
+    """
+    now = datetime.datetime.now()
+    year_2d = int(now.strftime("%y"))
+    month = now.month
+    col_name = f"N{str(month).zfill(2)}NB1"
+
+    sql = text(f"""
+        SELECT "{col_name}"
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = '102'
+          AND "YARNB1" = :yar
+    """)
+    row = db.execute(sql, {"cmp": company_code, "brn": branch_code, "yar": year_2d}).fetchone()
+    base_val = month * 10000
+    if not row or row[0] is None or row[0] < base_val:
+        current_num = base_val
+    else:
+        current_num = int(row[0])
+
+    next_num = current_num + 1
+
+    return {
+        "company_code": company_code,
+        "branch_code": branch_code,
+        "year": year_2d,
+        "month": month,
+        "current_no": current_num,
+        "next_order_no": next_num,
+    }
+
+
+# ─── 3. CRM210C: Order Details with Accessories & Deposits ──────────────────
+
 @router.get("/orders/{order_no}")
 def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
     """
-    Get detailed car sales order (CRM210) with Customer, Deposits, and Accessories
+    Get full car sales order (CRM210) with Customer, Accessories, and Deposits
     """
     sql = text("""
         SELECT 
-            o.*,
-            TRIM(c."TNMCM1") AS customer_name,
+            COALESCE(o."STSOT5", 'A') AS status,
+            o."ORDOT5" AS order_no,
+            o."ODTOT5" AS order_date,
+            TRIM(o."CMPOT5") AS company_code,
+            TRIM(o."BRNOT5") AS branch_code,
+            TRIM(o."DEPOT5") AS department_code,
+            TRIM(o."CNOOT5") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOT5")) AS customer_name,
             TRIM(c."TA1CM1") AS customer_address1,
             TRIM(c."TA2CM1") AS customer_address2,
-            TRIM(p."TN1PM1") AS model_name
-        FROM iszdta."BIKOM5" o
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
-        WHERE o."ORDOM5" = :ord
-        ORDER BY o."SEQOM5" ASC
+            TRIM(c."TELCM1") AS customer_phone,
+            TRIM(c."IDCCM1") AS customer_tax_id,
+            TRIM(o."PRDOT5") AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
+            TRIM(o."COLOT5") AS color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            TRIM(o."SEROT5") AS chassis_no,
+            TRIM(o."STYOT5") AS engine_no,
+            TRIM(o."WHSOT5") AS warehouse,
+            TRIM(o."PTYOT5") AS product_type,
+            COALESCE(o."UP1OT5", 0) AS unit_price,
+            COALESCE(o."PDCOT5", 0) AS discount_pct,
+            COALESCE(o."PDAOT5", 0) AS discount_amount,
+            COALESCE(o."NETOT5", 0) AS net_amount,
+            COALESCE(o."TAXOT5", 0) AS tax_amount,
+            COALESCE(o."DWTOT5", 0) AS down_payment,
+            COALESCE(o."PPYOT5", 0) AS finance_amount,
+            TRIM(o."STPOT5") AS sale_type,
+            TRIM(o."FCDOT5") AS finance_code,
+            COALESCE(TRIM(fc."TNMCM1"), '') AS finance_name,
+            COALESCE(o."NLEOT5", 0) AS terms_months,
+            COALESCE(o."RATOT5", 0) AS interest_rate,
+            COALESCE(o."PMMOT5", 0) AS monthly_payment,
+            COALESCE(o."CM1OT5", 0) AS other_expenses,
+            COALESCE(o."CM2OT5", 0) AS red_plate_deposit,
+            COALESCE(o."CM3OT5", 0) AS reg_fee,
+            COALESCE(o."CM4OT5", 0) AS booking_deposit,
+            COALESCE(o."CM5OT5", 0) AS insurance_fee,
+            o."SMNOT5" AS salesman_code,
+            COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
+            TRIM(o."BRKOT5") AS broker_code,
+            o."RDTOT5" AS delivery_date,
+            TRIM(o."APPOT5") AS is_approved,
+            o."APDOM5" AS approved_date,
+            TRIM(o."PRTOT5") AS print_status,
+            TRIM(o."NT1OT5") AS note1,
+            TRIM(o."NT2OT5") AS note2,
+            TRIM(o."NT3OT5") AS note3,
+            TRIM(o."NT4OT5") AS note4,
+            TRIM(o."USROT5") AS user_code
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOT5") = TRIM(fc."CNOCM1")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
+        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
         LIMIT 1
     """)
     row = db.execute(sql, {"ord": order_no}).mappings().fetchone()
@@ -182,19 +472,58 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
 
     data = dict(row)
-    data["order_date_formatted"] = format_as400_date(data.get("ODTOM5"))
-    data["approved_date_formatted"] = format_as400_date(data.get("APDOM5"))
-    data["unit_price"] = float(data.get("UP1OM5") or 0)
-    data["net_amount"] = float(data.get("NETOM5") or 0)
-    data["tax_amount"] = float(data.get("TAXOM5") or 0)
-    data["down_payment"] = float(data.get("DWTOM5") or 0)
-    data["monthly_payment"] = float(data.get("PMMOM5") or 0)
-    data["interest_rate"] = float(data.get("RATOM5") or 0)
-    data["terms_months"] = int(data.get("NLEOM5") or 0)
-    data["is_approved"] = (data.get("APPOM5") or "").strip() == "Y"
+    data["order_no"] = int(data["order_no"] or 0)
+    data["order_date_formatted"] = format_as400_date(data.get("order_date"))
+    data["delivery_date_formatted"] = format_as400_date(data.get("delivery_date"))
+    data["approved_date_formatted"] = format_as400_date(data.get("approved_date"))
+    data["unit_price"] = float(data.get("unit_price") or 0)
+    data["discount_pct"] = float(data.get("discount_pct") or 0)
+    data["discount_amount"] = float(data.get("discount_amount") or 0)
+    data["net_amount"] = float(data.get("net_amount") or 0)
+    data["tax_amount"] = float(data.get("tax_amount") or 0)
+    data["down_payment"] = float(data.get("down_payment") or 0)
+    data["finance_amount"] = float(data.get("finance_amount") or 0)
+    data["monthly_payment"] = float(data.get("monthly_payment") or 0)
+    data["interest_rate"] = float(data.get("interest_rate") or 0)
+    data["terms_months"] = int(data.get("terms_months") or 0)
+    data["other_expenses"] = float(data.get("other_expenses") or 0)
+    data["red_plate_deposit"] = float(data.get("red_plate_deposit") or 0)
+    data["reg_fee"] = float(data.get("reg_fee") or 0)
+    data["booking_deposit"] = float(data.get("booking_deposit") or 0)
+    data["insurance_fee"] = float(data.get("insurance_fee") or 0)
+    data["is_approved"] = (data.get("is_approved") or "").strip() == "Y"
+    data["is_printed"] = (data.get("print_status") or "").strip() == "Y"
 
-    # 1. Deposit receipts linked to this customer from BIKRT4
-    cno = (data.get("CNOOM5") or "").strip()
+    # Query accessories & free goods from BIKOT5 where SEQOT5 > 0
+    acc_sql = text("""
+        SELECT 
+            "SEQOT5" AS seq_no,
+            TRIM("FPDOT5") AS item_name,
+            COALESCE("FQ1OT5", 1) AS quantity,
+            COALESCE("FU1OT5", 0) AS unit_price,
+            COALESCE("FPAOT5", 0) AS total_amount,
+            TRIM("FGDOT5") AS is_free_raw,
+            TRIM("FWHOT5") AS warehouse
+        FROM iszdta."BIKOT5"
+        WHERE "ORDOT5" = :ord AND "SEQOT5" > 0
+        ORDER BY "SEQOT5" ASC
+    """)
+    acc_rows = db.execute(acc_sql, {"ord": order_no}).mappings().fetchall()
+    data["accessories"] = [
+        {
+            "seq_no": int(a["seq_no"]),
+            "item_name": a["item_name"] or "",
+            "quantity": int(a["quantity"]),
+            "unit_price": float(a["unit_price"]),
+            "total_amount": float(a["total_amount"]),
+            "is_free": a["is_free_raw"] in ("1", "Y", "0", None),
+            "warehouse": a["warehouse"] or "GD1",
+        }
+        for a in acc_rows
+    ]
+
+    # Query linked deposits from BIKRT4
+    cno = data.get("customer_code") or ""
     if cno:
         dep_sql = text("""
             SELECT 
@@ -225,97 +554,677 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
     else:
         data["deposits"] = []
 
-    # 2. Accessories & Options linked from BIKAM4
-    acc_sql = text("""
-        SELECT 
-            "ORDAM4" AS order_no,
-            COALESCE("AMTAM4", 0) AS amount,
-            COALESCE("BALAM4", 0) AS balance,
-            TRIM("SERAM4") AS chassis_no,
-            TRIM("DTLAM4") AS detail
-        FROM iszdta."BIKAM4"
-        WHERE "ORDAM4" = :ord OR TRIM("CNOAM4") = :cno
-        LIMIT 50
-    """)
-    acc_rows = db.execute(acc_sql, {"ord": order_no, "cno": cno}).mappings().fetchall()
-    data["accessories"] = [
-        {
-            "order_no": int(a["order_no"] or 0),
-            "amount": float(a["amount"]),
-            "balance": float(a["balance"]),
-            "chassis_no": a["chassis_no"] or "-",
-            "detail": a["detail"] or "อุปกรณ์ตกแต่ง",
-        }
-        for a in acc_rows
-    ]
-
     return data
 
 
-# ─── 3. CRM230: Approve Car Sales Order ──────────────────────────────────────
+# ─── 4. CRM210C: Create Car Booking Order (POST) ────────────────────────────
+
+@router.post("/orders")
+def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends(get_db)):
+    """
+    Create a new Car Booking Order (CRM210C):
+    Writes header (SEQ=0) & accessories (SEQ>0) to BIKOT5 and BIKOM5,
+    reserves chassis in BIKSTY, and updates BIKNB1 running number.
+    """
+    company = req.company_code.strip() or "99"
+    branch = req.branch_code.strip() or "00"
+    dept = req.department_code.strip() or "01"
+    now = datetime.datetime.now()
+    year_2d = int(now.strftime("%y"))
+
+    # Determine order number
+    if req.order_no and req.order_no > 0:
+        order_no = req.order_no
+    else:
+        order_no = get_next_car_order_no(db, company, branch)
+
+    order_date_num = parse_date_to_as400_yymmdd(req.order_date)
+    delivery_date_num = parse_date_to_as400_yymmdd(req.delivery_date) if req.delivery_date else 0
+    cno = req.customer_code.strip()
+    ser = req.chassis_no.strip() if req.chassis_no else ""
+    eng = req.engine_no.strip() if req.engine_no else ""
+    prd = req.model_code.strip()
+    col = req.color_code.strip() if req.color_code else ""
+
+    # 1. Insert Header into BIKOT5 (SEQOT5 = 0)
+    sql_header = text("""
+        INSERT INTO iszdta."BIKOT5" (
+            "STSOT5", "YAROT5", "CMPOT5", "BRNOT5", "DCDOT5", "ORDOT5", "SEQOT5",
+            "ODTOT5", "DEPOT5", "CNOOT5", "ETYOT5", "SMNOT5", "BRKOT5", "GN1OT5",
+            "SEROT5", "STYOT5", "WHSOT5", "PRCOT5", "PTYOT5", "PRDOT5", "COLOT5",
+            "QO1OT5", "UP1OT5", "PDCOT5", "PDAOT5", "NETOT5", "TAXOT5", "STPOT5",
+            "FCDOT5", "DWTOT5", "PPYOT5", "NLEOT5", "RATOT5", "PMMOT5",
+            "CM1OT5", "CM2OT5", "CM3OT5", "CM4OT5", "CM5OT5",
+            "APPOT5", "RDTOT5", "NT1OT5", "PRTOT5", "USROT5"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, '102', :ord, 0,
+            :odte, :dep, :cno, :cno, :smn, :brk, :brk,
+            :ser, :eng, :whs, 'U', :pty, :prd, :col,
+            1, :price, :dpct, :damt, :net, :tax, :styp,
+            :fcd, :dwat, :famt, :nle, :rat, :pmm,
+            :cm1, :cm2, :cm3, :cm4, :cm5,
+            'N', :rdte, :note, 'N', 'WEB'
+        )
+    """)
+    db.execute(sql_header, {
+        "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no,
+        "odte": order_date_num, "dep": dept, "cno": cno,
+        "smn": req.salesman_code or 0, "brk": req.broker_code or "",
+        "ser": ser, "eng": eng, "whs": req.warehouse or "GD1", "pty": req.product_type,
+        "prd": prd, "col": col, "price": req.car_price, "dpct": req.discount_pct,
+        "damt": req.discount_amount, "net": req.net_price, "tax": req.tax_amount,
+        "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
+        "famt": req.finance_amount, "nle": req.terms_months, "rat": req.interest_rate,
+        "pmm": req.monthly_payment, "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
+        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
+        "rdte": delivery_date_num, "note": (req.notes or "")[:30],
+    })
+
+    # Mirror to BIKOM5 header (SEQOM5 = 0)
+    sql_om5_hdr = text("""
+        INSERT INTO iszdta."BIKOM5" (
+            "STSOM5", "YAROM5", "CMPOM5", "BRNOM5", "DCDOM5", "ORDOM5", "SEQOM5",
+            "ODTOM5", "DEPOM5", "CNOOM5", "SMNOM5", "SEROM5", "PRDOM5", "COLOM5",
+            "QO1OM5", "UP1OM5", "NETOM5", "TAXOM5", "STPOM5", "FCDOM5", "DWTOM5",
+            "NLEOM5", "RATOM5", "PMMOM5", "APPOM5", "USROM5"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, '102', :ord, 0,
+            :odte, :dep, :cno, :smn, :ser, :prd, :col,
+            1, :price, :net, :tax, :styp, :fcd, :dwat,
+            :nle, :rat, :pmm, 'N', 'WEB'
+        )
+    """)
+    db.execute(sql_om5_hdr, {
+        "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no,
+        "odte": order_date_num, "dep": dept, "cno": cno,
+        "smn": req.salesman_code or 0, "ser": ser, "prd": prd, "col": col,
+        "price": req.car_price, "net": req.net_price, "tax": req.tax_amount,
+        "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
+        "nle": req.terms_months, "rat": req.interest_rate, "pmm": req.monthly_payment,
+    })
+
+    # 2. Insert Accessories into BIKOT5 & BIKOM5 (SEQ > 0)
+    for idx, acc in enumerate(req.accessories, start=1):
+        is_free_val = "1" if acc.is_free else "0"
+        sql_acc = text("""
+            INSERT INTO iszdta."BIKOT5" (
+                "STSOT5", "YAROT5", "CMPOT5", "BRNOT5", "DCDOT5", "ORDOT5", "SEQOT5",
+                "ODTOT5", "DEPOT5", "CNOOT5", "SEROT5", "FPDOT5", "FQ1OT5",
+                "FU1OT5", "FPAOT5", "FGDOT5", "FWHOT5", "USROT5"
+            ) VALUES (
+                'A', :yar, :cmp, :brn, '102', :ord, :seq,
+                :odte, :dep, :cno, :ser, :fpd, :fqty,
+                :funt, :fpa, :fgd, :fwh, 'WEB'
+            )
+        """)
+        db.execute(sql_acc, {
+            "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
+            "odte": order_date_num, "dep": dept, "cno": cno, "ser": ser,
+            "fpd": (acc.item_name or acc.item_code or "")[:20],
+            "fqty": acc.quantity, "funt": acc.unit_price, "fpa": acc.total_amount,
+            "fgd": is_free_val, "fwh": acc.warehouse or "GD1",
+        })
+
+        sql_om5_acc = text("""
+            INSERT INTO iszdta."BIKOM5" (
+                "STSOM5", "YAROM5", "CMPOM5", "BRNOM5", "DCDOM5", "ORDOM5", "SEQOM5",
+                "ODTOM5", "DEPOM5", "CNOOM5", "SEROM5", "PRDOM5", "QO1OM5",
+                "UP1OM5", "NETOM5", "FGDOM5", "USROM5"
+            ) VALUES (
+                'A', :yar, :cmp, :brn, '102', :ord, :seq,
+                :odte, :dep, :cno, :ser, :fpd, :fqty,
+                :funt, :fpa, :fgd, 'WEB'
+            )
+        """)
+        db.execute(sql_om5_acc, {
+            "yar": year_2d, "cmp": company, "brn": branch, "ord": order_no, "seq": idx,
+            "odte": order_date_num, "dep": dept, "cno": cno, "ser": ser,
+            "fpd": (acc.item_name or acc.item_code or "")[:20],
+            "fqty": acc.quantity, "funt": acc.unit_price, "fpa": acc.total_amount,
+            "fgd": is_free_val,
+        })
+
+    # 3. Reserve chassis in BIKSTY if selected
+    if ser:
+        sql_sty = text("""
+            UPDATE iszdta."BIKSTY"
+            SET "STSSTY" = 'A',
+                "CNOSTY" = :cno
+            WHERE TRIM("SERSTY") = :ser
+        """)
+        db.execute(sql_sty, {"cno": cno, "ser": ser})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"บันทึกใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+        "order_date_formatted": format_as400_date(order_date_num),
+        "customer_code": cno,
+        "chassis_no": ser,
+        "net_price": req.net_price,
+    }
+
+
+# ─── 5. CRM210C: Update Car Booking Order (PUT) ────────────────────────────
+
+@router.put("/orders/{order_no}")
+def update_car_booking_order(order_no: int, req: CarBookingCreateRequest, db: Session = Depends(get_db)):
+    """
+    Update an existing Car Booking Order (CRM210C):
+    Updates BIKOT5 & BIKOM5 header and re-synchronizes accessory lines.
+    """
+    sql_check = text('SELECT "SEROT5", "CNOOT5" FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
+    existing = db.execute(sql_check, {"ord": order_no}).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
+
+    old_ser = (existing[0] or "").strip()
+    order_date_num = parse_date_to_as400_yymmdd(req.order_date)
+    delivery_date_num = parse_date_to_as400_yymmdd(req.delivery_date) if req.delivery_date else 0
+    cno = req.customer_code.strip()
+    ser = req.chassis_no.strip() if req.chassis_no else ""
+    eng = req.engine_no.strip() if req.engine_no else ""
+    prd = req.model_code.strip()
+    col = req.color_code.strip() if req.color_code else ""
+    year_2d = int(datetime.datetime.now().strftime("%y"))
+
+    # Update Header in BIKOT5
+    sql_update_hdr = text("""
+        UPDATE iszdta."BIKOT5"
+        SET "ODTOT5" = :odte,
+            "DEPOT5" = :dep,
+            "CNOOT5" = :cno,
+            "ETYOT5" = :cno,
+            "SMNOT5" = :smn,
+            "BRKOT5" = :brk,
+            "SEROT5" = :ser,
+            "STYOT5" = :eng,
+            "WHSOT5" = :whs,
+            "PTYOT5" = :pty,
+            "PRDOT5" = :prd,
+            "COLOT5" = :col,
+            "UP1OT5" = :price,
+            "PDCOT5" = :dpct,
+            "PDAOT5" = :damt,
+            "NETOT5" = :net,
+            "TAXOT5" = :tax,
+            "STPOT5" = :styp,
+            "FCDOT5" = :fcd,
+            "DWTOT5" = :dwat,
+            "PPYOT5" = :famt,
+            "NLEOT5" = :nle,
+            "RATOT5" = :rat,
+            "PMMOT5" = :pmm,
+            "CM1OT5" = :cm1,
+            "CM2OT5" = :cm2,
+            "CM3OT5" = :cm3,
+            "CM4OT5" = :cm4,
+            "CM5OT5" = :cm5,
+            "RDTOT5" = :rdte,
+            "NT1OT5" = :note,
+            "USROT5" = 'WEB'
+        WHERE "ORDOT5" = :ord AND "SEQOT5" = 0
+    """)
+    db.execute(sql_update_hdr, {
+        "ord": order_no, "odte": order_date_num, "dep": req.department_code,
+        "cno": cno, "smn": req.salesman_code or 0, "brk": req.broker_code or "",
+        "ser": ser, "eng": eng, "whs": req.warehouse or "GD1", "pty": req.product_type,
+        "prd": prd, "col": col, "price": req.car_price, "dpct": req.discount_pct,
+        "damt": req.discount_amount, "net": req.net_price, "tax": req.tax_amount,
+        "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
+        "famt": req.finance_amount, "nle": req.terms_months, "rat": req.interest_rate,
+        "pmm": req.monthly_payment, "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
+        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
+        "rdte": delivery_date_num, "note": (req.notes or "")[:30],
+    })
+
+    # Update BIKOM5 Header
+    sql_om5_update = text("""
+        UPDATE iszdta."BIKOM5"
+        SET "ODTOM5" = :odte,
+            "CNOOM5" = :cno,
+            "SMNOM5" = :smn,
+            "SEROM5" = :ser,
+            "PRDOM5" = :prd,
+            "COLOM5" = :col,
+            "UP1OM5" = :price,
+            "NETOM5" = :net,
+            "TAXOM5" = :tax,
+            "STPOM5" = :styp,
+            "FCDOM5" = :fcd,
+            "DWTOM5" = :dwat,
+            "NLEOM5" = :nle,
+            "RATOM5" = :rat,
+            "PMMOM5" = :pmm
+        WHERE "ORDOM5" = :ord AND "SEQOM5" = 0
+    """)
+    db.execute(sql_om5_update, {
+        "ord": order_no, "odte": order_date_num, "cno": cno,
+        "smn": req.salesman_code or 0, "ser": ser, "prd": prd, "col": col,
+        "price": req.car_price, "net": req.net_price, "tax": req.tax_amount,
+        "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
+        "nle": req.terms_months, "rat": req.interest_rate, "pmm": req.monthly_payment,
+    })
+
+    # Delete existing accessory lines
+    db.execute(text('DELETE FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" > 0'), {"ord": order_no})
+    db.execute(text('DELETE FROM iszdta."BIKOM5" WHERE "ORDOT5" = :ord AND "SEQOM5" > 0'), {"ord": order_no})
+
+    # Insert updated accessory lines
+    for idx, acc in enumerate(req.accessories, start=1):
+        is_free_val = "1" if acc.is_free else "0"
+        sql_acc = text("""
+            INSERT INTO iszdta."BIKOT5" (
+                "STSOT5", "YAROT5", "CMPOT5", "BRNOT5", "DCDOT5", "ORDOT5", "SEQOT5",
+                "ODTOT5", "DEPOT5", "CNOOT5", "SEROT5", "FPDOT5", "FQ1OT5",
+                "FU1OT5", "FPAOT5", "FGDOT5", "FWHOT5", "USROT5"
+            ) VALUES (
+                'A', :yar, :cmp, :brn, '102', :ord, :seq,
+                :odte, :dep, :cno, :ser, :fpd, :fqty,
+                :funt, :fpa, :fgd, :fwh, 'WEB'
+            )
+        """)
+        db.execute(sql_acc, {
+            "yar": year_2d, "cmp": req.company_code, "brn": req.branch_code, "ord": order_no, "seq": idx,
+            "odte": order_date_num, "dep": req.department_code, "cno": cno, "ser": ser,
+            "fpd": (acc.item_name or acc.item_code or "")[:20],
+            "fqty": acc.quantity, "funt": acc.unit_price, "fpa": acc.total_amount,
+            "fgd": is_free_val, "fwh": acc.warehouse or "GD1",
+        })
+
+    # Handle chassis reservation change
+    if old_ser and old_ser != ser:
+        db.execute(text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \' \', "CNOSTY" = \'\' WHERE TRIM("SERSTY") = :ser'), {"ser": old_ser})
+    if ser:
+        db.execute(text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \'A\', "CNOSTY" = :cno WHERE TRIM("SERSTY") = :ser'), {"cno": cno, "ser": ser})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"แก้ไขข้อมูลใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+    }
+
+
+# ─── 6. CRM220C: Cancel Car Booking Order ───────────────────────────────────
+
+@router.post("/orders/{order_no}/cancel")
+def cancel_car_order(order_no: int, db: Session = Depends(get_db)):
+    """
+    Cancel Car Sales Order (CRM220 / CRM210):
+    Sets STSOT5 = 'C', STSOM5 = 'C', and releases chassis in BIKSTY.
+    """
+    sql_check = text('SELECT "SEROT5" FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
+    row = db.execute(sql_check, {"ord": order_no}).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
+
+    chassis_no = (row[0] or "").strip()
+
+    # Update status to Cancelled
+    db.execute(text('UPDATE iszdta."BIKOT5" SET "STSOT5" = \'C\' WHERE "ORDOT5" = :ord'), {"ord": order_no})
+    db.execute(text('UPDATE iszdta."BIKOM5" SET "STSOM5" = \'C\' WHERE "ORDOT5" = :ord'), {"ord": order_no})
+
+    # Release chassis if allocated
+    if chassis_no:
+        db.execute(text('UPDATE iszdta."BIKSTY" SET "STSSTY" = \' \', "CNOSTY" = \'\' WHERE TRIM("SERSTY") = :ser'), {"ser": chassis_no})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ยกเลิกใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+    }
+
+
+# ─── 7. F4 Search Lookups for Car Sales (CRM210S / SFL Lookups) ──────────────
+
+@router.get("/lookups/salesmen")
+def get_salesmen_lookups(
+    search: Optional[str] = Query(None),
+    company: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    List Salesmen / Consultants from PAYMAS (CRM210S SFLSER)
+    """
+    conditions = ['sm."MASEPN" IS NOT NULL']
+    params: Dict[str, Any] = {}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(CAST(sm."MASEPN" AS TEXT) ILIKE :s OR sm."MASFNM" ILIKE :s OR sm."MASLNM" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            sm."MASEPN" AS code,
+            TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM") AS name,
+            TRIM(COALESCE(sm."MASDPT", '')) AS department,
+            TRIM(COALESCE(sm."MASCMP", '99')) AS company,
+            TRIM(COALESCE(sm."MASBRN", '00')) AS branch
+        FROM iszdta."PAYMAS" sm
+        WHERE {where_cond}
+        ORDER BY sm."MASFNM" ASC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [
+        {
+            "code": int(r["code"]),
+            "name": r["name"],
+            "department": r["department"],
+            "company": r["company"],
+            "branch": r["branch"],
+        }
+        for r in rows
+    ]
+
+
+@router.get("/lookups/models")
+def get_models_lookups(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    List Vehicle Models from BIKPM1 (CRM210S SFLPRD)
+    """
+    conditions = ['p."ITNPM1" IS NOT NULL']
+    params: Dict[str, Any] = {}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(p."ITNPM1" ILIKE :s OR p."TN1PM1" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(p."ITNPM1") AS code,
+            TRIM(p."TN1PM1") AS name,
+            TRIM(COALESCE(p."CVTPM1", '')) AS category
+        FROM iszdta."BIKPM1" p
+        WHERE {where_cond}
+        ORDER BY p."ITNPM1" ASC
+        LIMIT 150
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"], "category": r["category"]} for r in rows]
+
+
+@router.get("/lookups/colors")
+def get_colors_lookups(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    List Vehicle Colors from BIKCDE where CIDCDE = 'IC' (CRM210S SFLCOL)
+    """
+    conditions = ['col."CIDCDE" = \'IC\'', 'col."CNOCDE" IS NOT NULL']
+    params: Dict[str, Any] = {}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(col."CNOCDE" ILIKE :s OR col."TNMCDE" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(col."CNOCDE") AS code,
+            TRIM(col."TNMCDE") AS name,
+            TRIM(COALESCE(col."ENMCDE", '')) AS eng_name
+        FROM iszdta."BIKCDE" col
+        WHERE {where_cond}
+        ORDER BY col."CNOCDE" ASC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"], "eng_name": r["eng_name"]} for r in rows]
+
+
+@router.get("/lookups/finance-companies")
+def get_finance_companies_lookups(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    List Finance Companies from BIKCM1 (CRM210S SFLFNO)
+    """
+    conditions = ['(c."CNOCM1" LIKE \'24%\' OR c."CNOCM1" LIKE \'2%\')']
+    params: Dict[str, Any] = {}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(c."CNOCM1" ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(c."CNOCM1") AS code,
+            TRIM(c."TNMCM1") AS name,
+            TRIM(COALESCE(c."TA1CM1", '')) AS address
+        FROM iszdta."BIKCM1" c
+        WHERE {where_cond}
+        ORDER BY c."TNMCM1" ASC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"], "address": r["address"]} for r in rows]
+
+
+@router.get("/lookups/departments")
+def get_departments_lookups(db: Session = Depends(get_db)):
+    """
+    List Departments from BIKCDE where CIDCDE = 'DP' (CRM210S SFLDEP)
+    """
+    sql = text("""
+        SELECT 
+            TRIM(d."CNOCDE") AS code,
+            TRIM(d."TNMCDE") AS name
+        FROM iszdta."BIKCDE" d
+        WHERE d."CIDCDE" = 'DP' AND d."CNOCDE" IS NOT NULL
+        ORDER BY d."CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows]
+
+
+@router.get("/lookups/chassis")
+def get_car_chassis_lookups(
+    search: Optional[str] = Query(None),
+    whs: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """
+    Search available vehicle chassis (Frame No) from BIKSTY & BIKIT2 (CRM210S SFLSER)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if search and isinstance(search, str):
+        conditions.append("(sub.frame_no ILIKE :s OR sub.item_code ILIKE :s OR sub.item_name ILIKE :s)")
+        params["s"] = f"%{search.strip()}%"
+
+    if whs and isinstance(whs, str) and whs.strip() and whs.strip() != "ALL":
+        conditions.append("sub.current_whs = :whs")
+        params["whs"] = whs.strip()
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT * FROM (
+            SELECT DISTINCT
+                TRIM(COALESCE(s."SERSTY", t."SERIT2")) AS frame_no,
+                COALESCE(TRIM(s."SNOSTY"), '') AS engine_no,
+                COALESCE(TRIM(t."ITNIT2"), '') AS item_code,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(s."TATSTY"), '') AS item_name,
+                COALESCE(TRIM(t."COLIT2"), '') AS color_code,
+                COALESCE(TRIM(c."TNMCDE"), '') AS color_name,
+                COALESCE(TRIM(t."TWHIT2"), 'GD1') AS current_whs,
+                COALESCE(t."CT1IT2", 0) AS unit_cost
+            FROM iszdta."BIKIT2" t
+            FULL OUTER JOIN iszdta."BIKSTY" s ON TRIM(s."SERSTY") = TRIM(t."SERIT2")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(t."ITNIT2") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'IC' AND TRIM(c."CNOCDE") = TRIM(t."COLIT2")
+            WHERE COALESCE(s."SERSTY", t."SERIT2") IS NOT NULL AND TRIM(COALESCE(s."SERSTY", t."SERIT2")) != ''
+        ) sub
+        WHERE {where_cond}
+        ORDER BY (CASE WHEN sub.frame_no ~ '^[0-9]' THEN 2 ELSE 1 END), sub.frame_no ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [
+        {
+            "frame_no": r["frame_no"],
+            "engine_no": r["engine_no"],
+            "item_code": r["item_code"],
+            "item_name": r["item_name"],
+            "color_code": r["color_code"],
+            "color_name": r["color_name"],
+            "current_whs": r["current_whs"],
+            "unit_cost": float(r["unit_cost"] or 0),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/lookups/customers")
+def get_customers_quick_lookups(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Search Customers for Car Sales (CRM210S SFLCNO)
+    """
+    conditions = ['c."CNOCM1" IS NOT NULL']
+    params: Dict[str, Any] = {"limit": limit}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(c."CNOCM1" ILIKE :s OR c."TNMCM1" ILIKE :s OR c."TELCM1" ILIKE :s OR c."IDCCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(c."CNOCM1") AS code,
+            TRIM(c."TNMCM1") AS name,
+            TRIM(COALESCE(c."TA1CM1", '')) AS address1,
+            TRIM(COALESCE(c."TA2CM1", '')) AS address2,
+            TRIM(COALESCE(c."TELCM1", '')) AS tel,
+            TRIM(COALESCE(c."IDCCM1", '')) AS tax_id,
+            SUBSTRING(c."CNOCM1", 1, 1) AS customer_type
+        FROM iszdta."BIKCM1" c
+        WHERE {where_cond}
+        ORDER BY c."CNOCM1" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [
+        {
+            "code": r["code"],
+            "name": r["name"],
+            "address1": r["address1"],
+            "address2": r["address2"],
+            "tel": r["tel"],
+            "tax_id": r["tax_id"],
+            "customer_type": r["customer_type"],
+            "customer_type_label": "บุคคลทั่วไป" if r["customer_type"] == "1" else "นิติบุคคล" if r["customer_type"] == "2" else "ทั่วไป",
+        }
+        for r in rows
+    ]
+
+
+# ─── 8. Retained CRM Actions: Approve / Override / Deposits / Customers ─────
+
 @router.post("/orders/{order_no}/approve")
 def approve_car_order(order_no: int, req: ApprovalRequest, db: Session = Depends(get_db)):
-    """
-    Approve Car Sales Order (CRM230)
-    """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM5" WHERE "ORDOM5" = :ord')
+    """Approve Car Sales Order (CRM230)"""
+    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
 
     today_int = int(datetime.datetime.now().strftime("%y%m%d"))
-    sql_update = text("""
+    db.execute(text("""
+        UPDATE iszdta."BIKOT5"
+        SET "APPOT5" = 'Y',
+            "APDOT5" = :today,
+            "USROT5" = :user
+        WHERE "ORDOT5" = :ord
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+
+    db.execute(text("""
         UPDATE iszdta."BIKOM5"
         SET "APPOM5" = 'Y',
             "APDOM5" = :today,
             "USROM5" = :user
         WHERE "ORDOM5" = :ord
-    """)
-    db.execute(sql_update, {"ord": order_no, "today": today_int, "user": req.approved_by})
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+
     db.commit()
 
     return {
         "success": True,
-        "message": f"อนุมัติใบขอซื้อรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "message": f"อนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
         "order_no": order_no,
         "approved_by": req.approved_by,
         "approval_date": format_as400_date(today_int),
     }
 
 
-# ─── 4. CRM290: Override Car Sales Order Approval ────────────────────────────
 @router.post("/orders/{order_no}/override")
 def override_car_order(order_no: int, req: ApprovalRequest, db: Session = Depends(get_db)):
-    """
-    Approve Unqualified Car Sales Order / Override (CRM290)
-    """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM5" WHERE "ORDOM5" = :ord')
+    """Approve Unqualified Car Sales Order / Override (CRM290)"""
+    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
 
     today_int = int(datetime.datetime.now().strftime("%y%m%d"))
-    sql_update = text("""
+    db.execute(text("""
+        UPDATE iszdta."BIKOT5"
+        SET "APPOT5" = 'Y',
+            "APDOT5" = :today,
+            "USROT5" = :user,
+            "REJOT5" = 'O'
+        WHERE "ORDOT5" = :ord
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+
+    db.execute(text("""
         UPDATE iszdta."BIKOM5"
         SET "APPOM5" = 'Y',
             "APDOM5" = :today,
             "USROM5" = :user,
             "REJOM5" = 'O'
         WHERE "ORDOM5" = :ord
-    """)
-    db.execute(sql_update, {"ord": order_no, "today": today_int, "user": req.approved_by})
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+
     db.commit()
 
     return {
         "success": True,
-        "message": f"ปล่อยอนุมัติพิเศษ (Override) ใบขอซื้อรถยนต์ {order_no} สำเร็จ",
+        "message": f"ปล่อยอนุมัติพิเศษ (Override) ใบสั่งจองรถยนต์ {order_no} สำเร็จ",
         "order_no": order_no,
         "approved_by": req.approved_by,
         "approval_date": format_as400_date(today_int),
     }
 
 
-# ─── 5. CRM220 / CRM280 / CRR220 / CRR280: Deposit & Advance Receipts ────────
 @router.get("/deposits")
 def list_car_deposits(
     search: Optional[str] = Query(None, description="Search Doc No, Customer, Bank, Cheque"),
@@ -323,9 +1232,7 @@ def list_car_deposits(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    List Car Deposits & Advance Payments (CRM220, CRM280, CRR220, CRR280, CRR281 - BIKRT4)
-    """
+    """List Car Deposits & Advance Payments (CRM220, CRM280, CRR220, CRR280, CRR281 - BIKRT4)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -392,7 +1299,6 @@ def list_car_deposits(
     }
 
 
-# ─── 6. CRM110 / CRR110 / CRR130: Customer Master for Car Sales ──────────────
 @router.get("/customers")
 def list_car_customers(
     search: Optional[str] = Query(None, description="Search Customer Code, Name, Tax ID, Phone"),
@@ -401,9 +1307,7 @@ def list_car_customers(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    List Customers for Car Sales (CRM110, CRR110, CRR130 - BIKCM1)
-    """
+    """List Customers for Car Sales (CRM110, CRR110, CRR130 - BIKCM1)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -461,7 +1365,6 @@ def list_car_customers(
     }
 
 
-# ─── 7. CRM120 / CRR120: Customer Guarantor Master ───────────────────────────
 @router.get("/guarantors")
 def list_car_guarantors(
     search: Optional[str] = Query(None, description="Search Guarantor Name, Address, Tax ID"),
@@ -469,9 +1372,7 @@ def list_car_guarantors(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    List Guarantors (CRM120, CRR120 - BIKCM3)
-    """
+    """List Guarantors (CRM120, CRR120 - BIKCM3)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -515,7 +1416,6 @@ def list_car_guarantors(
     }
 
 
-# ─── 8. CRM130 / CRM250 / CRM260 / CRR330: Accessories & Gifts ───────────────
 @router.get("/accessories")
 def list_car_accessories(
     search: Optional[str] = Query(None, description="Search Order No, Customer, Chassis"),
@@ -523,9 +1423,7 @@ def list_car_accessories(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    List Car Accessories, Options & Free Gifts (CRM130, CRM250, CRM260, CRR330 - BIKAM4)
-    """
+    """List Car Accessories, Options & Free Gifts (CRM130, CRM250, CRM260, CRR330 - BIKAM4)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -587,7 +1485,6 @@ def list_car_accessories(
     }
 
 
-# ─── 9. CRR270: Sales Commissions ───────────────────────────────────────────
 @router.get("/commissions")
 def list_sales_commissions(
     salesman: Optional[str] = Query(None, description="Salesman code"),
@@ -595,9 +1492,7 @@ def list_sales_commissions(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    Sales Commission Report (CRR270 - BIKOM5 grouped by Salesman)
-    """
+    """Sales Commission Report (CRR270 - BIKOM5 grouped by Salesman)"""
     sql = text("""
         SELECT 
             o."SMNOM5" AS salesman_code,
@@ -626,7 +1521,6 @@ def list_sales_commissions(
     }
 
 
-# ─── 10. CRR310: Daily Service Center Invoices ───────────────────────────────
 @router.get("/service-invoices")
 def list_service_invoices(
     search: Optional[str] = Query(None, description="Search Invoice, Customer, Chassis"),
@@ -634,9 +1528,7 @@ def list_service_invoices(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """
-    Daily Service Center Invoices (CRR310)
-    """
+    """Daily Service Center Invoices (CRR310)"""
     conditions = ['a."INVAM4" IS NOT NULL AND a."INVAM4" > 0']
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -687,12 +1579,9 @@ def list_service_invoices(
     }
 
 
-# ─── 11. CRM220: Finance Calculator ─────────────────────────────────────────
 @router.post("/finance-calculate")
 def calculate_finance(req: FinanceCalcRequest):
-    """
-    Calculate installments, flat interest, and monthly payment (CRM220)
-    """
+    """Calculate installments, flat interest, and monthly payment (CRM220)"""
     car_price = req.car_price
     down = req.down_payment
     financed_amt = max(0.0, car_price - down)
