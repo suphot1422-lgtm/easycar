@@ -236,6 +236,23 @@ class CarGuarantorSaveRequest(BaseModel):
     status: str = "A"
 
 
+class CarFreeGiftSaveRequest(BaseModel):
+    model_code: str
+    seq_no: Optional[int] = None
+    item_code: str
+    qty1: float = 1.0
+    qty2: float = 0.0
+    unit_price1: float = 0.0
+    unit_price2: float = 0.0
+    status: str = "A"
+
+
+class CarFreeGiftCopyRequest(BaseModel):
+    source_model_code: str
+    target_model_code: str
+    overwrite: bool = True
+
+
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
 def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
@@ -1063,7 +1080,7 @@ def get_models_lookups(
         SELECT 
             TRIM(p."ITNPM1") AS code,
             TRIM(p."TN1PM1") AS name,
-            TRIM(COALESCE(p."CVTPM1", '')) AS category
+            TRIM(COALESCE(CAST(p."CVTPM1" AS TEXT), '')) AS category
         FROM iszdta."BIKPM1" p
         WHERE {where_cond}
         ORDER BY p."ITNPM1" ASC
@@ -1071,6 +1088,42 @@ def get_models_lookups(
     """)
     rows = db.execute(sql, params).mappings().fetchall()
     return [{"code": r["code"], "name": r["name"], "category": r["category"]} for r in rows]
+
+
+@router.get("/lookups/accessories-items")
+def get_accessories_items_lookup(
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Lookup accessory items from BIKPM1 (CRM130 SFLPR@)"""
+    conditions = ['p."ITNPM1" IS NOT NULL']
+    params: Dict[str, Any] = {}
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(p."ITNPM1" ILIKE :s OR p."TN1PM1" ILIKE :s OR p."EN1PM1" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            TRIM(p."ITNPM1") AS item_code,
+            TRIM(COALESCE(p."TN1PM1", '')) AS item_name_thai,
+            TRIM(COALESCE(p."EN1PM1", '')) AS item_name_eng,
+            COALESCE(p."UP1PM1", 0) AS unit_price,
+            TRIM(COALESCE(p."UT1PM1", '')) AS unit_label
+        FROM iszdta."BIKPM1" p
+        WHERE {where_cond}
+        ORDER BY p."ITNPM1" ASC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{
+        "item_code": r["item_code"],
+        "item_name_thai": r["item_name_thai"],
+        "item_name_eng": r["item_name_eng"],
+        "unit_price": float(r["unit_price"]),
+        "unit_label": r["unit_label"],
+    } for r in rows]
 
 
 @router.get("/lookups/colors")
@@ -2302,3 +2355,225 @@ def calculate_finance(req: FinanceCalcRequest):
         "total_payable": round(total_payable, 2),
         "monthly_payment": round(monthly_payment, 2),
     }
+
+
+# ─── CRM130C: Standard Free Gifts & Accessories per Model (BIKFQT + BIKPM1) ──
+
+@router.get("/free-gifts/models")
+def list_free_gifts_models(db: Session = Depends(get_db)):
+    """List vehicle models that have free gifts configured in BIKFQT"""
+    sql = text("""
+        SELECT 
+            TRIM(f."PRDFQT") AS model_code,
+            COUNT(*) AS items_count,
+            COALESCE(SUM(f."FQ1FQT" * f."FU1FQT"), 0) AS total_standard_amount,
+            MAX(TRIM(p."TN1PM1")) AS model_name_thai,
+            MAX(TRIM(p."EN1PM1")) AS model_name_eng
+        FROM iszdta."BIKFQT" f
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(f."PRDFQT")
+        GROUP BY f."PRDFQT"
+        ORDER BY f."PRDFQT" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [{
+        "model_code": r["model_code"],
+        "items_count": int(r["items_count"]),
+        "total_standard_amount": float(r["total_standard_amount"]),
+        "model_name_thai": r["model_name_thai"] or f"รุ่นมาตรฐาน {r['model_code']}",
+        "model_name_eng": r["model_name_eng"] or f"Model {r['model_code']}",
+    } for r in rows]
+
+
+@router.get("/free-gifts")
+def get_free_gifts_by_model(
+    model_code: str = Query("001", description="Car Model Code e.g. 001, 002"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """List free gifts / accessories standards for a car model (CRM130 - BIKFQT + BIKPM1)"""
+    conditions = ['TRIM(f."PRDFQT") = :model']
+    params: Dict[str, Any] = {"model": model_code.strip()}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(f."FPDFQT" ILIKE :s OR p."TN1PM1" ILIKE :s OR p."EN1PM1" ILIKE :s)')
+        params["s"] = s
+
+    where_cond = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            COALESCE(NULLIF(TRIM(f."STSFQT"), ''), 'A') AS status,
+            f."FMTFQT" AS format_type,
+            TRIM(f."PRDFQT") AS model_code,
+            COALESCE(f."SEQFQT", 0) AS seq_no,
+            TRIM(f."FPDFQT") AS item_code,
+            COALESCE(f."FQ1FQT", 1) AS qty1,
+            COALESCE(f."FQ2FQT", 0) AS qty2,
+            COALESCE(f."FU1FQT", 0) AS unit_price1,
+            COALESCE(f."FU2FQT", 0) AS unit_price2,
+            COALESCE(f."FQ1FQT" * f."FU1FQT", 0) AS line_amount,
+            TRIM(COALESCE(p."TN1PM1", f."FPDFQT")) AS item_name_thai,
+            TRIM(COALESCE(p."EN1PM1", '')) AS item_name_eng
+        FROM iszdta."BIKFQT" f
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(f."FPDFQT")
+        WHERE {where_cond}
+        ORDER BY f."SEQFQT" ASC
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    total_val = 0.0
+    for r in rows:
+        it = dict(r)
+        it["seq_no"] = int(it["seq_no"])
+        it["qty1"] = float(it["qty1"])
+        it["qty2"] = float(it["qty2"])
+        it["unit_price1"] = float(it["unit_price1"])
+        it["unit_price2"] = float(it["unit_price2"])
+        it["line_amount"] = float(it["line_amount"])
+        total_val += it["line_amount"]
+        items.append(it)
+
+    return {
+        "model_code": model_code.strip(),
+        "total_items": len(items),
+        "total_standard_amount": round(total_val, 2),
+        "items": items,
+    }
+
+
+@router.post("/free-gifts")
+def save_free_gift_item(
+    req: CarFreeGiftSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """Add or update Free Gift line (CRM130 - BIKFQT)"""
+    model = req.model_code.strip()
+    item = req.item_code.strip()
+    if not model:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสรุ่นรถ")
+    if not item:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสของแถม/อุปกรณ์")
+
+    if req.seq_no and req.seq_no > 0:
+        # Update existing
+        db.execute(text("""
+            UPDATE iszdta."BIKFQT"
+            SET "FPDFQT" = :item,
+                "FQ1FQT" = :qty1,
+                "FQ2FQT" = :qty2,
+                "FU1FQT" = :price1,
+                "FU2FQT" = :price2,
+                "STSFQT" = :status
+            WHERE TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
+        """), {
+            "item": item,
+            "qty1": req.qty1,
+            "qty2": req.qty2,
+            "price1": req.unit_price1,
+            "price2": req.unit_price2,
+            "status": req.status,
+            "model": model,
+            "seq": req.seq_no,
+        })
+    else:
+        # Insert new
+        max_seq = db.execute(text("""
+            SELECT COALESCE(MAX("SEQFQT"), 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :model
+        """), {"model": model}).scalar() or 0
+        next_seq = int(max_seq) + 1
+
+        db.execute(text("""
+            INSERT INTO iszdta."BIKFQT" (
+                "STSFQT", "FMTFQT", "PRDFQT", "SEQFQT", "FPDFQT",
+                "FQ1FQT", "FQ2FQT", "FU1FQT", "FU2FQT"
+            ) VALUES (
+                :status, '1', :model, :seq, :item,
+                :qty1, :qty2, :price1, :price2
+            )
+        """), {
+            "status": req.status,
+            "model": model,
+            "seq": next_seq,
+            "item": item,
+            "qty1": req.qty1,
+            "qty2": req.qty2,
+            "price1": req.unit_price1,
+            "price2": req.unit_price2,
+        })
+
+    db.commit()
+    return {"success": True, "message": f"บันทึกรายการ {item} ของรุ่น {model} สำเร็จ"}
+
+
+@router.delete("/free-gifts/{model_code}/{seq_no}")
+def delete_free_gift_item(
+    model_code: str,
+    seq_no: int,
+    db: Session = Depends(get_db),
+):
+    """Delete a free gift line (CRM130 - BIKFQT)"""
+    db.execute(text("""
+        DELETE FROM iszdta."BIKFQT"
+        WHERE TRIM("PRDFQT") = :model AND "SEQFQT" = :seq
+    """), {"model": model_code.strip(), "seq": seq_no})
+    db.commit()
+    return {"success": True, "message": "ลบรายการเรียบร้อยแล้ว"}
+
+
+@router.post("/free-gifts/copy")
+def copy_free_gifts(
+    req: CarFreeGiftCopyRequest,
+    db: Session = Depends(get_db),
+):
+    """Copy free gift standards from source model to target model (F5 in AS/400 CRM130)"""
+    src = req.source_model_code.strip()
+    tgt = req.target_model_code.strip()
+    if not src or not tgt:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรุ่นต้นทางและรุ่นปลายทาง")
+    if src == tgt:
+        raise HTTPException(status_code=400, detail="รุ่นต้นทางและปลายทางต้องไม่ซ้ำกัน")
+
+    # Fetch source rows
+    src_rows = db.execute(text("""
+        SELECT "STSFQT", "FMTFQT", "SEQFQT", "FPDFQT", "FQ1FQT", "FQ2FQT", "FU1FQT", "FU2FQT"
+        FROM iszdta."BIKFQT"
+        WHERE TRIM("PRDFQT") = :src
+        ORDER BY "SEQFQT" ASC
+    """), {"src": src}).mappings().fetchall()
+
+    if not src_rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบรายการของแถมในรุ่นต้นทาง {src}")
+
+    if req.overwrite:
+        db.execute(text('DELETE FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt'), {"tgt": tgt})
+
+    max_seq = 0
+    if not req.overwrite:
+        max_seq = db.execute(text('SELECT COALESCE(MAX("SEQFQT"), 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt'), {"tgt": tgt}).scalar() or 0
+
+    cur_seq = int(max_seq)
+    for r in src_rows:
+        cur_seq += 1
+        db.execute(text("""
+            INSERT INTO iszdta."BIKFQT" (
+                "STSFQT", "FMTFQT", "PRDFQT", "SEQFQT", "FPDFQT",
+                "FQ1FQT", "FQ2FQT", "FU1FQT", "FU2FQT"
+            ) VALUES (
+                :status, :fmt, :tgt, :seq, :item,
+                :qty1, :qty2, :price1, :price2
+            )
+        """), {
+            "status": r["STSFQT"] or "A",
+            "fmt": r["FMTFQT"] or "1",
+            "tgt": tgt,
+            "seq": cur_seq,
+            "item": r["FPDFQT"],
+            "qty1": r["FQ1FQT"],
+            "qty2": r["FQ2FQT"],
+            "price1": r["FU1FQT"],
+            "price2": r["FU2FQT"],
+        })
+
+    db.commit()
+    return {"success": True, "message": f"คัดลอกรายการของแถมจาก {src} ไปยัง {tgt} จำนวน {len(src_rows)} รายการสำเร็จ"}
