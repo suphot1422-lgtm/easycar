@@ -76,6 +76,84 @@ interface PendingAdvanceItem {
 
 const PAGE_SIZE = 10
 
+// Isolated iframe print helper that guarantees NO blank pages and NO clipped content
+const printHtmlContent = (htmlContent: string, title: string = "พิมพ์รายงาน") => {
+  const iframe = document.createElement("iframe")
+  iframe.style.position = "fixed"
+  iframe.style.right = "0"
+  iframe.style.bottom = "0"
+  iframe.style.width = "0"
+  iframe.style.height = "0"
+  iframe.style.border = "0"
+  document.body.appendChild(iframe)
+
+  const doc = iframe.contentWindow?.document
+  if (!doc) return
+
+  doc.open()
+  doc.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>${title}</title>
+        <meta charset="utf-8" />
+        <style>
+          @page {
+            size: A4 landscape;
+            margin: 10mm;
+          }
+          * {
+            box-sizing: border-box;
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #1e293b;
+            margin: 0;
+            padding: 10px;
+            font-size: 11px;
+            background: #fff;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+          }
+          th, td {
+            border: 1px solid #cbd5e1;
+            padding: 5px 8px;
+          }
+          th {
+            background-color: #f1f5f9;
+            font-weight: 600;
+          }
+          .text-center { text-align: center; }
+          .text-right { text-align: right; }
+          .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+          .font-bold { font-weight: bold; }
+          .header-box { text-align: center; margin-bottom: 12px; }
+          .header-title { font-size: 16px; font-weight: bold; margin: 0; }
+          .header-sub { font-size: 13px; font-weight: 600; margin: 3px 0; color: #334155; }
+          .header-meta { font-size: 11px; color: #64748b; }
+          .signatures { margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; }
+          .sig-line { border-bottom: 1px solid #94a3b8; height: 35px; margin-bottom: 5px; }
+        </style>
+      </head>
+      <body>
+        ${htmlContent}
+      </body>
+    </html>
+  `)
+  doc.close()
+
+  setTimeout(() => {
+    iframe.contentWindow?.focus()
+    iframe.contentWindow?.print()
+    setTimeout(() => {
+      document.body.removeChild(iframe)
+    }, 1500)
+  }, 350)
+}
+
 export default function RPM230CPage() {
   const router = useRouter()
 
@@ -116,6 +194,9 @@ export default function RPM230CPage() {
   // Voucher Preview Modal state
   const [openVoucherModal, setOpenVoucherModal] = useState(false)
   const [voucherData, setVoucherData] = useState<RefundItem | null>(null)
+
+  // Report Print Preview Modal state
+  const [openReportModal, setOpenReportModal] = useState(false)
 
   // Fetch Refunds
   const fetchRefunds = useCallback(async () => {
@@ -212,7 +293,7 @@ export default function RPM230CPage() {
       setEngineNo(found.engine_no)
       setAmount(found.amount || 3000)
       setDepositRefNo(found.deposit_ref_no || "")
-      setRedPlateNo("ข-0350") // Default / suggested red plate
+      setRedPlateNo("ข-0350")
     }
   }
 
@@ -265,6 +346,175 @@ export default function RPM230CPage() {
     setOpenVoucherModal(true)
   }
 
+  // Generate Report HTML for Clean Printing
+  const generateReportHtml = () => {
+    return `
+      <div class="header-box">
+        <h2 class="header-title">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+        <h3 class="header-sub">รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230 / RPR230P)</h3>
+        <div class="header-meta">
+          <span>ช่วงวันที่: ${fromDate || "ทั้งหมด"} ถึง ${toDate || "ปัจจุบัน"}</span>
+          <span style="margin-left: 20px;">วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
+          <span style="margin-left: 20px;">จำนวนรวม: ${filteredItems.length} คัน</span>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 40px;" class="text-center">#</th>
+            <th style="width: 80px;" class="text-center">เลขที่ใบคืน</th>
+            <th style="width: 80px;" class="text-center">รหัสลูกค้า</th>
+            <th>ชื่อลูกค้า</th>
+            <th style="width: 150px;" class="text-center">เลขตัวถัง (คัสซี)</th>
+            <th style="width: 80px;" class="text-center">เลขเครื่อง</th>
+            <th style="width: 80px;" class="text-center">ป้ายแดง</th>
+            <th style="width: 80px;" class="text-center">วันที่คืน</th>
+            <th style="width: 90px;" class="text-right">จำนวนเงินคืน</th>
+            <th style="width: 60px;" class="text-center">วิธีชำระ</th>
+            <th style="width: 60px;" class="text-center">ธนาคาร</th>
+            <th style="width: 90px;" class="text-center">สถานะ</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filteredItems
+            .map(
+              (item, idx) => `
+            <tr>
+              <td class="text-center font-mono">${idx + 1}</td>
+              <td class="text-center font-mono font-bold">${item.doc_no}</td>
+              <td class="text-center font-mono">${item.customer_code}</td>
+              <td>${item.customer_name}</td>
+              <td class="text-center font-mono">${item.chassis_no}</td>
+              <td class="text-center font-mono">${item.engine_no}</td>
+              <td class="text-center font-mono font-bold">${item.red_plate_no}</td>
+              <td class="text-center font-mono">${item.refund_date}</td>
+              <td class="text-right font-mono font-bold">${formatCurrency(item.amount)}</td>
+              <td class="text-center">${item.payment_type}</td>
+              <td class="text-center font-mono">${item.bank_code}</td>
+              <td class="text-center">${item.status}</td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+        <tfoot>
+          <tr style="background-color: #f8fafc; font-weight: bold;">
+            <td colspan="8" class="text-right">ยอดรวมสุทธิทั้งสิ้น (${filteredItems.length} คัน):</td>
+            <td class="text-right font-mono font-bold" style="color: #b91c1c;">฿${formatCurrency(totalAmount)}</td>
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="signatures">
+        <div>
+          <div class="sig-line"></div>
+          <p>ผู้จัดทำรายงาน</p>
+        </div>
+        <div>
+          <div class="sig-line"></div>
+          <p>ผู้ตรวจสอบ</p>
+        </div>
+        <div>
+          <div class="sig-line"></div>
+          <p>สมุห์บัญชี</p>
+        </div>
+        <div>
+          <div class="sig-line"></div>
+          <p>ผู้จัดการฝ่ายการเงิน</p>
+        </div>
+      </div>
+    `
+  }
+
+  // Trigger Print Report Directly via isolated iframe
+  const handlePrintReport = () => {
+    printHtmlContent(generateReportHtml(), "รายงานการคืนเงินทดรองจ่าย_เงินมัดจำป้ายแดง")
+  }
+
+  // Generate Voucher HTML for Clean Printing
+  const generateVoucherHtml = (voucher: RefundItem) => {
+    return `
+      <div style="max-width: 700px; margin: 0 auto;">
+        <div class="header-box">
+          <h2 class="header-title">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+          <h3 class="header-sub">ใบสำคัญจ่ายคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง</h3>
+          <div class="header-meta">REFUND OF RED PLATE ADVANCE PAYMENT VOUCHER (RPM231 / RPR230P)</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; background: #f8fafc; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 12px;">
+          <div>
+            <p style="margin: 3px 0;"><strong>เลขที่ใบสำคัญ:</strong> <span class="font-mono font-bold" style="color: #1d4ed8;">${voucher.doc_no}</span></p>
+            <p style="margin: 3px 0;"><strong>วันที่ทำรายการ:</strong> <span class="font-mono">${voucher.refund_date}</span></p>
+            <p style="margin: 3px 0;"><strong>อ้างอิงใบเบิกทดรอง:</strong> <span class="font-mono">#${voucher.adv_pay_no}</span></p>
+          </div>
+          <div style="text-align: right;">
+            <p style="margin: 3px 0;"><strong>วิธีชำระ:</strong> <span>${voucher.payment_type === "L" ? "เงินสด" : voucher.payment_type === "C" ? "เช็คธนาคาร" : "เงินโอน"}</span></p>
+            <p style="margin: 3px 0;"><strong>ธนาคาร:</strong> <span class="font-mono">${voucher.bank_code}</span></p>
+            <p style="margin: 3px 0;"><strong>สถานะ:</strong> <span style="color: #047857; font-weight: bold;">${voucher.status}</span></p>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 40px;" class="text-center">#</th>
+              <th>รายการคืนเงินมัดจำป้ายแดง</th>
+              <th style="width: 150px;" class="text-center">เลขตัวถัง (คัสซี)</th>
+              <th style="width: 80px;" class="text-center">เลขเครื่อง</th>
+              <th style="width: 80px;" class="text-center">ป้ายแดง</th>
+              <th style="width: 100px;" class="text-right">จำนวนเงิน (บาท)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-center font-mono">1</td>
+              <td>
+                <div class="font-bold">${voucher.customer_name}</div>
+                <div style="font-size: 10px; color: #64748b;">รหัสลูกค้า: ${voucher.customer_code}</div>
+              </td>
+              <td class="text-center font-mono">${voucher.chassis_no}</td>
+              <td class="text-center font-mono">${voucher.engine_no}</td>
+              <td class="text-center font-mono font-bold" style="color: #b91c1c;">${voucher.red_plate_no}</td>
+              <td class="text-right font-mono font-bold">${formatCurrency(voucher.amount)}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr style="background: #f8fafc; font-weight: bold;">
+              <td colspan="5" class="text-right">ยอดเงินรวมสุทธิทั้งสิ้น:</td>
+              <td class="text-right font-mono" style="color: #b91c1c; font-size: 13px;">฿${formatCurrency(voucher.amount)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div style="margin-top: 15px; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 10px; font-family: monospace;">
+          <strong>การบันทึกบัญชีแยกประเภท (GL Journal 424):</strong><br/>
+          Dr. ลูกหนี้เงินทดรองจ่ายมัดจำป้ายแดง (113-200) ${formatCurrency(voucher.amount)} บาท<br/>
+          Cr. เงินสด / เงินฝากธนาคาร (${voucher.bank_code}) (111-100) ${formatCurrency(voucher.amount)} บาท
+        </div>
+        <div class="signatures">
+          <div>
+            <div class="sig-line"></div>
+            <p>ผู้จัดทำเอกสาร</p>
+          </div>
+          <div>
+            <div class="sig-line"></div>
+            <p>ผู้ตรวจสอบ</p>
+          </div>
+          <div>
+            <div class="sig-line"></div>
+            <p>ผู้มีอำนาจลงนาม</p>
+          </div>
+          <div>
+            <div class="sig-line"></div>
+            <p>ผู้รับเงิน / ผู้รับมอบ</p>
+          </div>
+        </div>
+      </div>
+    `
+  }
+
+  // Trigger Print Voucher Directly via isolated iframe
+  const handlePrintVoucher = (voucher: RefundItem) => {
+    printHtmlContent(generateVoucherHtml(voucher), `ใบสำคัญจ่าย_${voucher.doc_no}`)
+  }
+
   // Export Excel
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return
@@ -315,7 +565,7 @@ export default function RPM230CPage() {
         router.push("/red-plates")
       } else if (e.key === "F8") {
         e.preventDefault()
-        window.print()
+        setOpenReportModal(true)
       } else if (e.key === "F12") {
         e.preventDefault()
         fetchRefunds()
@@ -641,7 +891,7 @@ export default function RPM230CPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
+            onClick={() => setOpenReportModal(true)}
             className="h-8 text-xs border-slate-300 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5"
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
@@ -917,7 +1167,7 @@ export default function RPM230CPage() {
           </DialogHeader>
 
           {voucherData && (
-            <div className="p-6 space-y-5 bg-white text-xs text-slate-800 font-sans print:p-0">
+            <div className="p-6 space-y-5 bg-white text-xs text-slate-800 font-sans">
               {/* Official Header */}
               <div className="text-center border-b pb-4 border-slate-300 space-y-1">
                 <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
@@ -1037,7 +1287,7 @@ export default function RPM230CPage() {
 
           <DialogFooter className="p-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
             <span className="text-[11px] text-slate-500 font-mono">
-              กดพิมพ์เพื่อสั่งพิมพ์ลงเครื่องพิมพ์หรือบันทึกเป็น PDF
+              กดพิมพ์เพื่อสั่งพิมพ์ลงเครื่องพิมพ์หรือบันทึกเป็น PDF ผ่านระบบ Isolated Print Engine
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -1050,11 +1300,143 @@ export default function RPM230CPage() {
               </Button>
               <Button
                 size="sm"
-                onClick={() => window.print()}
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5"
+                onClick={() => voucherData && handlePrintVoucher(voucherData)}
+                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์เอกสาร (Print)</span>
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── 7. Report Print Preview Modal (RPM230 / RPR230P Full Tabular Report) ── */}
+      <Dialog open={openReportModal} onOpenChange={setOpenReportModal}>
+        <DialogContent className="max-w-5xl bg-white text-slate-900 border border-slate-300 shadow-2xl p-0 overflow-hidden">
+          <DialogHeader className="p-4 bg-slate-100 border-b border-slate-200 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Printer className="h-5 w-5 text-blue-600" />
+              <DialogTitle className="text-base font-bold text-slate-800">
+                ตัวอย่างก่อนพิมพ์: รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230)
+              </DialogTitle>
+            </div>
+            <Badge variant="outline" className="font-mono text-xs">
+              Total {filteredItems.length} Records
+            </Badge>
+          </DialogHeader>
+
+          <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto bg-white text-xs">
+            {/* Header info */}
+            <div className="text-center border-b pb-3 border-slate-300">
+              <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+              <h3 className="text-sm font-semibold text-slate-700">
+                รายงานการคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230 / RPR230P)
+              </h3>
+              <p className="text-[11px] text-slate-500 font-mono mt-1">
+                ช่วงวันที่: {fromDate || "ทั้งหมด"} ถึง {toDate || "ปัจจุบัน"} | วันที่ออกรายงาน: {new Date().toLocaleDateString("th-TH")}
+              </p>
+            </div>
+
+            {/* Table */}
+            <div className="border border-slate-300 rounded overflow-hidden">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-100 border-b border-slate-300 font-semibold text-slate-700">
+                  <tr>
+                    <th className="p-2 text-center w-10">#</th>
+                    <th className="p-2 text-center w-24">เลขที่ใบคืน</th>
+                    <th className="p-2 text-center w-24">รหัสลูกค้า</th>
+                    <th className="p-2 min-w-[160px]">ชื่อลูกค้า</th>
+                    <th className="p-2 text-center w-36">เลขตัวถัง (คัสซี)</th>
+                    <th className="p-2 text-center w-20">เลขเครื่อง</th>
+                    <th className="p-2 text-center w-20">ป้ายแดง</th>
+                    <th className="p-2 text-center w-24">วันที่คืน</th>
+                    <th className="p-2 text-right w-24">จำนวนเงิน</th>
+                    <th className="p-2 text-center w-16">วิธีชำระ</th>
+                    <th className="p-2 text-center w-16">ธนาคาร</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.map((item, idx) => (
+                    <tr key={idx} className="border-b border-slate-200">
+                      <td className="p-2 text-center font-mono text-slate-500">{idx + 1}</td>
+                      <td className="p-2 text-center font-mono font-bold text-blue-700">{item.doc_no}</td>
+                      <td className="p-2 text-center font-mono text-red-700">{item.customer_code}</td>
+                      <td className="p-2 text-slate-800">{item.customer_name}</td>
+                      <td className="p-2 text-center font-mono text-slate-700">{item.chassis_no}</td>
+                      <td className="p-2 text-center font-mono text-slate-600">{item.engine_no}</td>
+                      <td className="p-2 text-center font-mono font-bold text-slate-800">{item.red_plate_no}</td>
+                      <td className="p-2 text-center font-mono text-slate-600">{item.refund_date}</td>
+                      <td className="p-2 text-right font-mono font-bold text-red-700">{formatCurrency(item.amount)}</td>
+                      <td className="p-2 text-center">{item.payment_type}</td>
+                      <td className="p-2 text-center font-mono">{item.bank_code}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-50 font-bold border-t border-slate-300">
+                  <tr>
+                    <td colSpan={8} className="p-2.5 text-right text-slate-700">
+                      ยอดรวมสุทธิทั้งสิ้น ({filteredItems.length} คัน):
+                    </td>
+                    <td className="p-2.5 text-right font-mono text-red-700 text-sm">
+                      ฿{formatCurrency(totalAmount)}
+                    </td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Signatures */}
+            <div className="grid grid-cols-4 gap-4 pt-6 text-center text-[11px] text-slate-600">
+              <div className="space-y-8">
+                <div className="border-b border-slate-400 mx-4"></div>
+                <p>ผู้จัดทำรายงาน</p>
+              </div>
+              <div className="space-y-8">
+                <div className="border-b border-slate-400 mx-4"></div>
+                <p>ผู้ตรวจสอบ</p>
+              </div>
+              <div className="space-y-8">
+                <div className="border-b border-slate-400 mx-4"></div>
+                <p>สมุห์บัญชี</p>
+              </div>
+              <div className="space-y-8">
+                <div className="border-b border-slate-400 mx-4"></div>
+                <p>ผู้จัดการฝ่ายการเงิน</p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="p-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 font-mono">
+              กดพิมพ์ออกเครื่องพิมพ์เพื่อส่งเข้า Print Spooler ของระบบ
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenReportModal(false)}
+                className="h-8 text-xs border-slate-300"
+              >
+                ปิดหน้าต่าง
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportExcel}
+                className="h-8 text-xs border-slate-300 text-slate-700 flex items-center gap-1.5"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                <span>ส่งออก Excel</span>
+              </Button>
+              <Button
+                size="sm"
+                onClick={handlePrintReport}
+                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>พิมพ์ออกเครื่องพิมพ์ (Print)</span>
               </Button>
             </div>
           </DialogFooter>
