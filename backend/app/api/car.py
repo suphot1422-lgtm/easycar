@@ -319,6 +319,30 @@ class AccessoryBatchActionRequest(BaseModel):
     reason: Optional[str] = None
 
 
+class DepositLineItem(BaseModel):
+    seq: int = 1
+    item_name: str
+    amount: float = 0.0
+    chassis_no: Optional[str] = ""
+
+
+class DepositCreateRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    deposit_date: str  # DD/MM/YY or YYYY-MM-DD
+    customer_code: str
+    customer_name: Optional[str] = ""
+    booking_order_no: Optional[int] = None
+    chassis_no: Optional[str] = ""
+    payment_type: str = "C"  # C = Cash, Q = Cheque, T = Transfer
+    bank_code: Optional[str] = ""
+    cheque_no: Optional[str] = ""
+    due_date: Optional[str] = ""  # DD/MM/YY or YYYY-MM-DD
+    amount: float = 0.0
+    narration: Optional[str] = ""
+    items: List[DepositLineItem] = []
+
+
 
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
@@ -1487,6 +1511,9 @@ def override_car_order(order_no: int, req: ApprovalRequest, db: Session = Depend
 @router.get("/deposits")
 def list_car_deposits(
     search: Optional[str] = Query(None, description="Search Doc No, Customer, Bank, Cheque"),
+    payment_type: Optional[str] = Query(None, description="Filter Payment Type: ALL, C, Q, T"),
+    from_date: Optional[str] = Query(None, description="Filter from date (DD/MM/YY or YYYY-MM-DD)"),
+    to_date: Optional[str] = Query(None, description="Filter to date (DD/MM/YY or YYYY-MM-DD)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -1495,6 +1522,25 @@ def list_car_deposits(
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
+    if payment_type and payment_type != "ALL":
+        pt = payment_type.strip().upper()
+        if pt == "C":
+            conditions.append('TRIM(r."PTPRT4") = \'C\'')
+        elif pt in ["Q", "P"]:
+            conditions.append('TRIM(r."PTPRT4") IN (\'Q\', \'P\')')
+        elif pt == "T":
+            conditions.append('TRIM(r."PTPRT4") = \'T\'')
+
+    f_date = parse_date_to_as400(from_date)
+    if f_date:
+        conditions.append('r."RDTRT4" >= :f_date')
+        params["f_date"] = f_date
+
+    t_date = parse_date_to_as400(to_date)
+    if t_date:
+        conditions.append('r."RDTRT4" <= :t_date')
+        params["t_date"] = t_date
+
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
@@ -1502,35 +1548,40 @@ def list_car_deposits(
              OR r."CNORT4" ILIKE :s 
              OR r."NOTRT4" ILIKE :s 
              OR r."BAKRT4" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s)
+             OR c."TNMCM1" ILIKE :s
+             OR r."NARRT4" ILIKE :s)
         """)
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
-        SELECT COUNT(*) 
+        SELECT COUNT(*) as total_count, COALESCE(SUM(r."AMTRT4"), 0) as total_amount
         FROM iszdta."BIKRT4" r
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
         WHERE {where_clause}
     """)
-    total = db.execute(sql_count, params).scalar() or 0
+    totals = db.execute(sql_count, params).mappings().first()
+    total = totals["total_count"] if totals else 0
+    total_amount = float(totals["total_amount"]) if totals else 0.0
 
     sql = text(f"""
         SELECT 
-            r."STSRT4" AS status,
+            COALESCE(r."STSRT4", 'A') AS status,
             r."RDNRT4" AS deposit_doc_no,
             r."RDTRT4" AS deposit_date,
             TRIM(r."CNORT4") AS customer_code,
             COALESCE(TRIM(c."TNMCM1"), TRIM(r."CNORT4")) AS customer_name,
-            TRIM(r."PTPRT4") AS payment_type,
-            TRIM(r."BAKRT4") AS bank_code,
-            TRIM(r."NOTRT4") AS cheque_no,
+            TRIM(COALESCE(r."PTPRT4", 'C')) AS payment_type,
+            TRIM(COALESCE(r."BAKRT4", '')) AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), '') AS bank_name,
+            TRIM(COALESCE(r."NOTRT4", '')) AS cheque_no,
             r."DDTRT4" AS due_date,
             COALESCE(r."AMTRT4", 0) AS deposit_amount,
-            TRIM(r."NARRT4") AS narration
+            TRIM(COALESCE(r."NARRT4", '')) AS narration
         FROM iszdta."BIKRT4" r
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
         WHERE {where_clause}
         ORDER BY r."RDTRT4" DESC, r."RDNRT4" DESC
         LIMIT :limit OFFSET :offset
@@ -1538,7 +1589,6 @@ def list_car_deposits(
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    total_amount = 0.0
 
     for r in rows:
         item = dict(r)
@@ -1546,7 +1596,25 @@ def list_car_deposits(
         item["deposit_date_formatted"] = format_as400_date(item["deposit_date"])
         item["due_date_formatted"] = format_as400_date(item["due_date"])
         item["deposit_amount"] = float(item["deposit_amount"])
-        total_amount += item["deposit_amount"]
+
+        # Payment type name
+        pt = item["payment_type"]
+        if pt == "C":
+            item["payment_type_name"] = "เงินสด (Cash)"
+        elif pt in ["Q", "P"]:
+            item["payment_type_name"] = "เช็ค (Cheque)"
+        elif pt == "T":
+            item["payment_type_name"] = "โอนเงิน (Transfer)"
+        else:
+            item["payment_type_name"] = pt
+
+        # Status name
+        st = item["status"]
+        if st == "C":
+            item["status_name"] = "ยกเลิก"
+        else:
+            item["status_name"] = "ปกติ"
+
         items.append(item)
 
     return {
@@ -1556,6 +1624,328 @@ def list_car_deposits(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/deposits/{doc_no}")
+def get_car_deposit_detail(doc_no: int, db: Session = Depends(get_db)):
+    """
+    Get detailed advance deposit voucher for review, edit, and printing (CRM220 / CRM220P)
+    """
+    sql_head = text("""
+        SELECT 
+            COALESCE(r."STSRT4", 'A') AS status,
+            r."RDNRT4" AS deposit_doc_no,
+            r."RDTRT4" AS deposit_date,
+            TRIM(r."CNORT4") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), TRIM(r."CNORT4")) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') AS customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') AS customer_address2,
+            TRIM(r."CMPRT4") AS company_code,
+            TRIM(r."BRNRT4") AS branch_code,
+            TRIM(COALESCE(r."PTPRT4", 'C')) AS payment_type,
+            TRIM(COALESCE(r."BAKRT4", '')) AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), '') AS bank_name,
+            TRIM(COALESCE(r."NOTRT4", '')) AS cheque_no,
+            r."DDTRT4" AS due_date,
+            COALESCE(r."AMTRT4", 0) AS deposit_amount,
+            TRIM(COALESCE(r."NARRT4", '')) AS narration
+        FROM iszdta."BIKRT4" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
+        WHERE r."RDNRT4" = :dno
+        LIMIT 1
+    """)
+    head = db.execute(sql_head, {"dno": doc_no}).mappings().fetchone()
+    if not head:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับเงินเลขที่ {doc_no}")
+
+    data = dict(head)
+    data["deposit_doc_no"] = int(data["deposit_doc_no"] or 0)
+    data["deposit_date_formatted"] = format_as400_date(data.get("deposit_date"))
+    data["due_date_formatted"] = format_as400_date(data.get("due_date"))
+    data["deposit_amount"] = float(data["deposit_amount"])
+
+    pt = data["payment_type"]
+    if pt == "C":
+        data["payment_type_name"] = "เงินสด (Cash)"
+    elif pt in ["Q", "P"]:
+        data["payment_type_name"] = "เช็ค (Cheque)"
+    elif pt == "T":
+        data["payment_type_name"] = "โอนเงิน (Transfer)"
+    else:
+        data["payment_type_name"] = pt
+
+    data["status_name"] = "ยกเลิก" if data["status"] == "C" else "ปกติ"
+
+    # Query items from BIKAM5
+    sql_items = text("""
+        SELECT 
+            m."SEQAM5" AS seq,
+            COALESCE(TRIM(m."DTLAM5"), '') AS item_name,
+            COALESCE(m."AMTAM5", 0) AS amount,
+            TRIM(COALESCE(m."SERAM5", '')) AS chassis_no
+        FROM iszdta."BIKAM5" m
+        WHERE m."DNOAM5" = :dno OR TRIM(m."RDNAM5") LIKE :dno_str
+        ORDER BY m."SEQAM5" ASC
+    """)
+    item_rows = db.execute(sql_items, {"dno": doc_no, "dno_str": f"%{doc_no}%"}).mappings().fetchall()
+
+    items = []
+    chassis_no = ""
+    for r in item_rows:
+        it = dict(r)
+        it["seq"] = int(it.get("seq") or len(items) + 1)
+        it["amount"] = float(it.get("amount") or 0)
+        if not chassis_no and it.get("chassis_no"):
+            chassis_no = it["chassis_no"]
+        items.append(it)
+
+    # Fallback default item if BIKAM5 is empty
+    if not items:
+        desc = data.get("narration") or "เงินรับมัดจำ/รับแทนล่วงหน้า"
+        items.append({
+            "seq": 1,
+            "item_name": desc,
+            "amount": data["deposit_amount"],
+            "chassis_no": chassis_no,
+        })
+
+    data["items"] = items
+    data["chassis_no"] = chassis_no
+
+    # Vehicle info from BIKOT5
+    sql_car = text("""
+        SELECT 
+            TRIM(o."SEROT5") AS chassis_no,
+            TRIM(o."PRDOT5") AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            o."ORDOT5" AS booking_order_no
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        WHERE TRIM(o."CNOOT5") = :cno AND o."SEQOT5" = 0
+        ORDER BY o."ORDOT5" DESC
+        LIMIT 1
+    """)
+    car = db.execute(sql_car, {"cno": data["customer_code"]}).mappings().fetchone()
+    if car:
+        data["chassis_no"] = data["chassis_no"] or car["chassis_no"] or "-"
+        data["model_name"] = car["model_name"] or "-"
+        data["color_name"] = car["color_name"] or "-"
+        data["booking_order_no"] = int(car["booking_order_no"] or 0)
+    else:
+        data["chassis_no"] = data["chassis_no"] or "-"
+        data["model_name"] = "-"
+        data["color_name"] = "-"
+        data["booking_order_no"] = 0
+
+    return data
+
+
+@router.post("/deposits")
+def create_car_deposit(req: DepositCreateRequest, db: Session = Depends(get_db)):
+    """Create Advance Deposit Voucher (AS/400 CRM220 - BIKRT4 + BIKAM5)"""
+    next_dno = db.execute(text('SELECT COALESCE(MAX("RDNRT4"), 10000) + 1 FROM iszdta."BIKRT4"')).scalar()
+    new_doc_no = int(next_dno)
+
+    dep_date = parse_date_to_as400(req.deposit_date)
+    if not dep_date:
+        dep_date = int(datetime.datetime.now().strftime("%y%m%d"))
+
+    due_date = parse_date_to_as400(req.due_date) if req.due_date else dep_date
+    total_amt = req.amount
+    if total_amt <= 0 and req.items:
+        total_amt = sum(it.amount for it in req.items)
+
+    narr = req.narration or (f"รับเงินมัดจำ {req.customer_name}" if req.customer_name else "รับเงินมัดจำ/รับแทนล่วงหน้า")
+
+    sql_ins_rt4 = text("""
+        INSERT INTO iszdta."BIKRT4" (
+            "CMPRT4", "BRNRT4", "RDNRT4", "RDTRT4", "CNORT4",
+            "PTPRT4", "BAKRT4", "NOTRT4", "DDTRT4", "AMTRT4",
+            "NARRT4", "STSRT4", "YARRT4"
+        ) VALUES (
+            :cmp, :brn, :dno, :rdt, :cno,
+            :ptp, :bak, :not, :ddt, :amt,
+            :nar, 'A', :yar
+        )
+    """)
+    db.execute(sql_ins_rt4, {
+        "cmp": req.company_code[:2],
+        "brn": req.branch_code[:2],
+        "dno": new_doc_no,
+        "rdt": dep_date,
+        "cno": req.customer_code[:7],
+        "ptp": req.payment_type[:1],
+        "bak": (req.bank_code or "")[:5],
+        "not": (req.cheque_no or "")[:20],
+        "ddt": due_date,
+        "amt": total_amt,
+        "nar": narr[:50],
+        "yar": int(str(dep_date)[:2]),
+    })
+
+    # Line items in BIKAM5
+    seq = 1
+    items_to_save = req.items or [DepositLineItem(seq=1, item_name=narr[:30], amount=total_amt, chassis_no=req.chassis_no)]
+    for it in items_to_save:
+        sql_ins_am5 = text("""
+            INSERT INTO iszdta."BIKAM5" (
+                "CMPAM5", "BRNAM5", "RDNAM5", "DNOAM5", "SEQAM5",
+                "DTLAM5", "AMTAM5", "SERAM5", "CNOAM5", "RDTAM5", "STSAM5"
+            ) VALUES (
+                :cmp, :brn, :rdn, :dno, :seq,
+                :dtl, :amt, :ser, :cno, :rdt, 'A'
+            )
+        """)
+        db.execute(sql_ins_am5, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "rdn": str(new_doc_no).rjust(6, '0'),
+            "dno": new_doc_no,
+            "seq": seq,
+            "dtl": it.item_name[:30],
+            "amt": it.amount,
+            "ser": (it.chassis_no or req.chassis_no or "")[:20],
+            "cno": req.customer_code[:7],
+            "rdt": dep_date,
+        })
+        seq += 1
+
+    db.commit()
+    return {
+        "success": True,
+        "doc_no": new_doc_no,
+        "amount": total_amt,
+        "message": f"บันทึกใบรับเงินเลขที่ {new_doc_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.put("/deposits/{doc_no}")
+def update_car_deposit(doc_no: int, req: DepositCreateRequest, db: Session = Depends(get_db)):
+    """Update Advance Deposit Voucher (CRM220 - BIKRT4 + BIKAM5)"""
+    sql_check = text('SELECT "RDNRT4" FROM iszdta."BIKRT4" WHERE "RDNRT4" = :dno LIMIT 1')
+    existing = db.execute(sql_check, {"dno": doc_no}).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับเงินเลขที่ {doc_no}")
+
+    dep_date = parse_date_to_as400(req.deposit_date)
+    if not dep_date:
+        dep_date = int(datetime.datetime.now().strftime("%y%m%d"))
+
+    due_date = parse_date_to_as400(req.due_date) if req.due_date else dep_date
+    total_amt = req.amount
+    if total_amt <= 0 and req.items:
+        total_amt = sum(it.amount for it in req.items)
+
+    narr = req.narration or (f"รับเงินมัดจำ {req.customer_name}" if req.customer_name else "รับเงินมัดจำ/รับแทนล่วงหน้า")
+
+    sql_upd_rt4 = text("""
+        UPDATE iszdta."BIKRT4"
+        SET "RDTRT4" = :rdt,
+            "CNORT4" = :cno,
+            "PTPRT4" = :ptp,
+            "BAKRT4" = :bak,
+            "NOTRT4" = :not,
+            "DDTRT4" = :ddt,
+            "AMTRT4" = :amt,
+            "NARRT4" = :nar
+        WHERE "RDNRT4" = :dno
+    """)
+    db.execute(sql_upd_rt4, {
+        "rdt": dep_date,
+        "cno": req.customer_code[:7],
+        "ptp": req.payment_type[:1],
+        "bak": (req.bank_code or "")[:5],
+        "not": (req.cheque_no or "")[:20],
+        "ddt": due_date,
+        "amt": total_amt,
+        "nar": narr[:50],
+        "dno": doc_no,
+    })
+
+    # Replace BIKAM5 items
+    db.execute(text('DELETE FROM iszdta."BIKAM5" WHERE "DNOAM5" = :dno OR TRIM("RDNAM5") LIKE :dno_str'), {"dno": doc_no, "dno_str": f"%{doc_no}%"})
+
+    seq = 1
+    items_to_save = req.items or [DepositLineItem(seq=1, item_name=narr[:30], amount=total_amt, chassis_no=req.chassis_no)]
+    for it in items_to_save:
+        sql_ins_am5 = text("""
+            INSERT INTO iszdta."BIKAM5" (
+                "CMPAM5", "BRNAM5", "RDNAM5", "DNOAM5", "SEQAM5",
+                "DTLAM5", "AMTAM5", "SERAM5", "CNOAM5", "RDTAM5", "STSAM5"
+            ) VALUES (
+                :cmp, :brn, :rdn, :dno, :seq,
+                :dtl, :amt, :ser, :cno, :rdt, 'A'
+            )
+        """)
+        db.execute(sql_ins_am5, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "rdn": str(doc_no).rjust(6, '0'),
+            "dno": doc_no,
+            "seq": seq,
+            "dtl": it.item_name[:30],
+            "amt": it.amount,
+            "ser": (it.chassis_no or req.chassis_no or "")[:20],
+            "cno": req.customer_code[:7],
+            "rdt": dep_date,
+        })
+        seq += 1
+
+    db.commit()
+    return {
+        "success": True,
+        "doc_no": doc_no,
+        "amount": total_amt,
+        "message": f"แก้ไขใบรับเงินเลขที่ {doc_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.post("/deposits/{doc_no}/cancel")
+def cancel_car_deposit(doc_no: int, db: Session = Depends(get_db)):
+    """Cancel Advance Deposit Voucher (CRM220 / SCRN01 F4 - BIKRT4 + BIKAM5)"""
+    sql_check = text('SELECT "RDNRT4" FROM iszdta."BIKRT4" WHERE "RDNRT4" = :dno LIMIT 1')
+    existing = db.execute(sql_check, {"dno": doc_no}).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับเงินเลขที่ {doc_no}")
+
+    db.execute(text('UPDATE iszdta."BIKRT4" SET "STSRT4" = \'C\' WHERE "RDNRT4" = :dno'), {"dno": doc_no})
+    db.execute(text('UPDATE iszdta."BIKAM5" SET "STSAM5" = \'C\' WHERE "DNOAM5" = :dno OR TRIM("RDNAM5") LIKE :dno_str'), {"dno": doc_no, "dno_str": f"%{doc_no}%"})
+    db.commit()
+
+    return {"success": True, "doc_no": doc_no, "message": f"ยกเลิกใบรับเงินเลขที่ {doc_no} เรียบร้อยแล้ว"}
+
+
+@router.get("/lookups/banks")
+def list_banks(db: Session = Depends(get_db)):
+    """Lookup banks from BIKCDE where CIDCDE = 'BK' (CRM220 SCRN04 / SFLBNK)"""
+    sql = text("""
+        SELECT 
+            TRIM(c."CNOCDE") AS code,
+            TRIM(c."TNMCDE") AS name
+        FROM iszdta."BIKCDE" c
+        WHERE c."CIDCDE" = 'BK'
+        ORDER BY c."CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows if r["code"]]
+
+
+@router.get("/lookups/deposit-types")
+def list_deposit_types(db: Session = Depends(get_db)):
+    """Lookup advance deposit types from BIKCDE where CIDCDE = 'TR' (CRM220 SFLTYP)"""
+    sql = text("""
+        SELECT 
+            TRIM(c."CNOCDE") AS code,
+            TRIM(c."TNMCDE") AS name
+        FROM iszdta."BIKCDE" c
+        WHERE c."CIDCDE" = 'TR'
+        ORDER BY c."CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows if r["code"]]
 
 
 @router.get("/customers")
