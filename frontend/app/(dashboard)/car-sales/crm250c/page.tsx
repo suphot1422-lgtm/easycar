@@ -527,7 +527,7 @@ export default function CRM250CPage() {
     }
   }
 
-  // Robust isolated iframe printing (zero blank pages)
+  // Robust isolated iframe printing for Voucher (zero blank pages)
   const handleExecutePrint = () => {
     const printableArea = document.getElementById("printable-area")
     if (!printableArea) {
@@ -537,13 +537,11 @@ export default function CRM250CPage() {
 
     const iframe = document.createElement("iframe")
     iframe.style.position = "fixed"
-    iframe.style.right = "0"
-    iframe.style.bottom = "0"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
     iframe.style.width = "794px" // A4 portrait width
     iframe.style.height = "1123px" // A4 portrait height
-    iframe.style.border = "none"
-    iframe.style.zIndex = "-1"
-    iframe.style.visibility = "hidden"
+    iframe.style.border = "0"
     document.body.appendChild(iframe)
 
     const doc = iframe.contentWindow?.document
@@ -553,32 +551,63 @@ export default function CRM250CPage() {
       return
     }
 
+    // Collect all stylesheets from parent document for high-fidelity styling
+    const styles = Array.from(document.querySelectorAll("style, link[rel='stylesheet']"))
+      .map((el) => el.outerHTML)
+      .join("\n")
+
     doc.open()
     doc.write(`
       <!DOCTYPE html>
       <html>
         <head>
           <title>${printDoc?.doc_type_name || "ใบสั่งติดตั้งอุปกรณ์ตกแต่ง (CRM251P)"} - #${printDoc?.doc_no || ""}</title>
-          <script src="https://cdn.tailwindcss.com"></script>
+          <meta charset="utf-8" />
+          ${styles}
           <style>
             @page {
               size: A4 portrait;
-              margin: 10mm;
+              margin: 8mm 10mm;
+            }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
             }
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
               color: #0f172a;
               background: #ffffff;
-              -webkit-print-color-adjust: exact;
-              print-color-adjust: exact;
+              margin: 0;
+              padding: 10px;
             }
             table {
               border-collapse: collapse;
               width: 100%;
             }
+            .grid { display: grid; }
+            .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .flex { display: flex; }
+            .justify-between { justify-content: space-between; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            .font-mono { font-family: monospace; }
+            .font-bold { font-weight: bold; }
+            .border { border: 1px solid #cbd5e1; }
+            .border-b { border-bottom: 1px solid #cbd5e1; }
+            .border-b-2 { border-bottom: 2px solid #0f172a; }
+            .border-t { border-top: 1px solid #cbd5e1; }
+            .rounded { border-radius: 4px; }
+            .bg-slate-50 { background-color: #f8fafc; }
+            .bg-slate-100 { background-color: #f1f5f9; }
+            .text-red-700 { color: #b91c1c; }
+            .text-blue-800 { color: #1e40af; }
+            .text-blue-900 { color: #1e3a8a; }
           </style>
         </head>
-        <body class="p-4 bg-white text-slate-900">
+        <body>
           ${printableArea.innerHTML}
         </body>
       </html>
@@ -592,8 +621,127 @@ export default function CRM250CPage() {
         if (document.body.contains(iframe)) {
           document.body.removeChild(iframe)
         }
-      }, 2000)
-    }, 400)
+      }, 1500)
+    }, 300)
+  }
+
+  // Print Summary Report Table (CRM250 Report via Isolated Iframe)
+  const handlePrintReport = () => {
+    if (items.length === 0) {
+      alert("ไม่มีข้อมูลสำหรับพิมพ์รายงาน")
+      return
+    }
+
+    const rowsHtml = items
+      .map(
+        (it, idx) => `
+      <tr>
+        <td style="text-align: center; font-family: monospace;">${idx + 1}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: bold;">${it.doc_no}</td>
+        <td style="text-align: center; font-family: monospace;">${it.install_date_formatted || "-"}</td>
+        <td style="text-align: left;">${it.doc_type_name || "-"}</td>
+        <td style="text-align: center; font-family: monospace;">${it.booking_order_no || "-"}</td>
+        <td style="text-align: center; font-family: monospace; color: #b91c1c; font-weight: bold;">${it.customer_code || "-"}</td>
+        <td style="text-align: left;">${it.customer_name || "-"}</td>
+        <td style="text-align: left; font-family: monospace;">${it.chassis_no || "-"}</td>
+        <td style="text-align: left;">${it.detail || "-"}</td>
+        <td style="text-align: right; font-family: monospace; font-weight: bold;">${formatCurrency(it.amount || 0)}</td>
+        <td style="text-align: center;">${it.status_name || "-"}</td>
+      </tr>
+    `
+      )
+      .join("")
+
+    const html = `
+      <div style="text-align: center; margin-bottom: 14px;">
+        <h2 style="font-size: 16px; font-weight: bold; margin: 0; color: #000;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+        <h3 style="font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b;">รายงานใบติดตั้งและใบสั่งซื้ออุปกรณ์ตกแต่ง (CRM250)</h3>
+        <div style="font-size: 11px; color: #64748b;">
+          <span>วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
+          <span style="margin-left: 20px;">จำนวนรวม: ${items.length} รายการ</span>
+          <span style="margin-left: 20px; font-weight: bold; color: #b91c1c;">ยอดรวมทั้งสิ้น: ฿${formatCurrency(grandTotalAmount)}</span>
+        </div>
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
+        <thead>
+          <tr style="background-color: #f1f5f9;">
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 30px;">#</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 60px;">เลขที่เอกสาร</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 65px;">วันที่ติดตั้ง</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: left; width: 85px;">ประเภทใบสั่ง</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 65px;">ใบขอซื้อ</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 65px;">รหัสลูกค้า</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: left; width: 140px;">ชื่อลูกค้า</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: left; width: 110px;">เลขคัสซี</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: left;">รายการอุปกรณ์</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: right; width: 80px;">มูลค่า (บาท)</th>
+            <th style="border: 1px solid #475569; padding: 4px; text-align: center; width: 55px;">สถานะ</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+        <tfoot>
+          <tr style="background-color: #f8fafc; font-weight: bold;">
+            <td colspan="9" style="border: 1px solid #475569; padding: 5px; text-align: right;">ยอดรวมสุทธิทั้งสิ้น:</td>
+            <td style="border: 1px solid #475569; padding: 5px; text-align: right; font-family: monospace; color: #b91c1c;">฿${formatCurrency(grandTotalAmount)}</td>
+            <td style="border: 1px solid #475569; padding: 5px; text-align: center;">-</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div style="margin-top: 30px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; font-size: 10.5px; page-break-inside: avoid;">
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดทำรายงาน</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้ตรวจสอบ</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>สมุห์บัญชี</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดการฝ่ายขาย</p></div>
+      </div>
+    `
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = "1123px"
+    iframe.style.height = "794px"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>CRM250C - รายงานใบติดตั้งและใบสั่งซื้ออุปกรณ์ตกแต่ง</title>
+          <meta charset="utf-8" />
+          <style>
+            @page { size: A4 landscape; margin: 8mm 10mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+            table { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            thead { display: table-header-group; }
+            tfoot { display: table-footer-group; }
+            th, td { border: 1px solid #94a3b8; padding: 4px 5px; }
+          </style>
+        </head>
+        <body>
+          ${html}
+        </body>
+      </html>
+    `)
+    doc.close()
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe)
+        }
+      }, 1500)
+    }, 300)
   }
 
   // Export to Excel
@@ -1874,6 +2022,15 @@ export default function CRM250CPage() {
           >
             <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
             พิมพ์ใบสั่ง (F8)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrintReport}
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+          >
+            <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
+            พิมพ์รายงาน
           </Button>
           <Button
             variant="outline"

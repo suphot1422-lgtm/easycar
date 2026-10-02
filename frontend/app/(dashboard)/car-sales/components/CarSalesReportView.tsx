@@ -172,42 +172,171 @@ export function CarSalesReportView({
     })
   }
 
+  // Print via Isolated Iframe Engine (Guarantees no blank pages)
+  const handlePrint = () => {
+    const title = `${reportCode} - ${reportTitle}`
+    const rowsHtml = sortedItems
+      .map(
+        (item, idx) => `
+      <tr>
+        <td style="text-align: center; font-family: monospace;">${idx + 1}</td>
+        ${columns
+          .map((col) => {
+            const val = item[col.key]
+            let displayVal = val !== null && val !== undefined ? String(val) : "-"
+            if (col.format === "currency") displayVal = formatCurrency(Number(val) || 0)
+            const align = col.align === "right" ? "right" : col.align === "center" ? "center" : "left"
+            const isMono =
+              col.format === "currency" ||
+              col.key.includes("code") ||
+              col.key.includes("no") ||
+              col.key.includes("date")
+            return `<td style="text-align: ${align}; ${isMono ? "font-family: monospace;" : ""}">${displayVal}</td>`
+          })
+          .join("")}
+      </tr>
+    `
+      )
+      .join("")
+
+    const html = `
+      <div style="text-align: center; margin-bottom: 14px;">
+        <h2 style="font-size: 16px; font-weight: bold; margin: 0; color: #000;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+        <h3 style="font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b;">${reportTitle} (${reportCode})</h3>
+        <div style="font-size: 11px; color: #64748b;">
+          <span>วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
+          <span style="margin-left: 20px;">จำนวนรวม: ${sortedItems.length} รายการ</span>
+          ${totalAmount > 0 ? `<span style="margin-left: 20px; font-weight: bold; color: #b91c1c;">ยอดรวม: ฿${formatCurrency(totalAmount)}</span>` : ""}
+        </div>
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+        <thead>
+          <tr style="background-color: #f1f5f9;">
+            <th style="border: 1px solid #475569; padding: 5px 6px; text-align: center; width: 35px;">#</th>
+            ${columns
+              .map(
+                (col) =>
+                  `<th style="border: 1px solid #475569; padding: 5px 6px; text-align: ${col.align || "left"}; font-weight: bold;">${col.header}</th>`
+              )
+              .join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+        ${
+          totalAmount > 0
+            ? `
+          <tfoot>
+            <tr style="background-color: #f8fafc; font-weight: bold;">
+              <td colspan="${columns.length}" style="border: 1px solid #475569; padding: 6px; text-align: right;">ยอดรวมสุทธิทั้งสิ้น:</td>
+              <td style="border: 1px solid #475569; padding: 6px; text-align: right; font-family: monospace; color: #b91c1c;">฿${formatCurrency(totalAmount)}</td>
+            </tr>
+          </tfoot>
+        `
+            : ""
+        }
+      </table>
+      <div style="margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; font-size: 11px; page-break-inside: avoid;">
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดทำรายงาน</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้ตรวจสอบ</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>สมุห์บัญชี</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดการฝ่ายขาย</p></div>
+      </div>
+    `
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = "1123px"
+    iframe.style.height = "794px"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${title}</title>
+          <meta charset="utf-8" />
+          <style>
+            @page { size: A4 landscape; margin: 8mm 10mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+            table { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            thead { display: table-header-group; }
+            tfoot { display: table-footer-group; }
+            th, td { border: 1px solid #94a3b8; padding: 4px 6px; }
+          </style>
+        </head>
+        <body>
+          ${html}
+        </body>
+      </html>
+    `)
+    doc.close()
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe)
+        }
+      }, 2000)
+    }, 400)
+  }
+
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
-      {/* Header Banner */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
-        <div className="flex items-center gap-2">
-          <Badge className="font-mono text-xs bg-slate-800 text-white hover:bg-slate-700">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Header Banner - Pure White */}
+      <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
+        <div className="flex items-center gap-3">
+          <Badge className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
             {reportCode}
           </Badge>
-          <span className="font-semibold text-sm">{reportTitle}</span>
-          <span className="text-xs text-muted-foreground hidden sm:inline">
-            [{as400Source}]
-          </span>
+          <h1 className="font-bold text-base text-slate-900 dark:text-slate-100">{reportTitle}</h1>
+          <Badge
+            variant="outline"
+            className="text-[11px] font-mono border-slate-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400"
+          >
+            {as400Source}
+          </Badge>
+          <Badge
+            variant="secondary"
+            className="text-[11px] font-mono bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          >
+            {items.length} rows
+          </Badge>
         </div>
         <Button
           size="sm"
           variant="outline"
-          className="h-7 text-xs px-2 text-slate-600"
+          className="h-8 text-xs px-2.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200"
           onClick={fetchData}
-          title="รีเฟรช (F10)"
+          title="รีเฟรช (F12)"
         >
-          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          <RefreshCw className={cn("h-3.5 w-3.5 mr-1.5", loading && "animate-spin")} />
+          รีเฟรช (F12)
         </Button>
       </div>
 
       {/* Filter Row */}
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs">
+      <div className="flex items-center gap-2 px-6 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 text-xs">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            placeholder="ค้นหาข้อมูล (เลขที่, รหัสลูกค้า, รุ่น, คัสซี)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") fetchData()
             }}
-            className="h-7 pl-8 text-xs bg-background"
+            className="h-8 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700"
           />
         </div>
 
@@ -346,32 +475,41 @@ export function CarSalesReportView({
         </div>
       </div>
 
-      {/* APM120 Single-line Sticky Footer */}
-      <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-border/80 px-3 py-1.5 flex items-center justify-between shadow-sm shrink-0">
+      {/* Sticky Bottom Summary Footer (Gold Standard Image 1 ICM210C) */}
+      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-6 py-2.5 flex items-center justify-between text-xs gap-4 z-20">
         {/* Left: Summary */}
         <div className="flex items-center gap-4 text-xs font-mono">
-          <span className="text-slate-600">
+          <span className="text-slate-600 dark:text-slate-400">
             จำนวน: <strong className="text-slate-900 dark:text-slate-100">{sortedItems.length}</strong> รายการ
           </span>
           {totalAmount > 0 && (
-            <span className="text-slate-600">
-              มูลค่ารวม: <strong className="text-emerald-700 dark:text-emerald-400">{formatCurrency(totalAmount)}</strong> บาท
+            <span className="text-slate-600 dark:text-slate-400">
+              มูลค่ารวม: <strong className="text-red-700 dark:text-red-400 font-bold">฿{formatCurrency(totalAmount)}</strong> บาท
             </span>
           )}
         </div>
 
-        {/* Middle: Pagination */}
+        {/* Center: Function Key Hints */}
+        <div className="hidden lg:flex items-center text-slate-500 dark:text-slate-400 text-[11px] font-mono gap-1.5">
+          <span>[F8] พิมพ์รายงาน</span>
+          <span>|</span>
+          <span>[F12] รีเฟรช</span>
+          <span>|</span>
+          <span>[F3] ออก</span>
+        </div>
+
+        {/* Center-Right: Pagination */}
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="h-7 w-7 p-0 text-slate-600"
+            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
-          <span className="text-xs font-mono text-slate-600 px-2">
+          <span className="text-xs font-mono text-slate-600 dark:text-slate-400 px-2">
             {page} / {totalPages}
           </span>
           <Button
@@ -379,42 +517,44 @@ export function CarSalesReportView({
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="h-7 w-7 p-0 text-slate-600"
+            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
 
-        {/* Right: Actions */}
+        {/* Right: Actions with Exit (F3) on Far Right */}
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
-            className="h-7 px-3 text-xs text-slate-700 border-slate-300"
+            onClick={handlePrint}
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
-            <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
-            พิมพ์รายงาน
+            <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
+            พิมพ์รายงาน (F8)
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="h-7 px-3 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            ส่งออก Excel (.xlsx)
+            ส่งออก Excel
           </Button>
           <Button
+            variant="outline"
             size="sm"
             onClick={() => router.push("/car-sales")}
-            className="h-7 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white"
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
           >
-            <LogOut className="h-3.5 w-3.5 mr-1" />
+            <LogOut className="h-3.5 w-3.5 mr-1 text-slate-600" />
             ออก (F3)
           </Button>
         </div>
       </div>
+
     </div>
   )
 }
