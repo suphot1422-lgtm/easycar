@@ -353,6 +353,28 @@ class DepositCreateRequest(BaseModel):
     items: List[DepositLineItem] = []
 
 
+class OtherReceiptCreateRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    doc_no: Optional[int] = None
+    receipt_date: str  # DD/MM/YY or YYYY-MM-DD
+    order_year: Optional[int] = None  # RYAR#
+    order_no: Optional[int] = None  # RRNO#
+    customer_category: str = "1"  # PAYTP# ('1': ลูกค้าทั่วไป, '2': รถในเครือ, '3': อื่นๆ)
+    customer_type: str = "1"  # CTYP# ('1': บุคคลทั่วไป, '2': นิติบุคคล)
+    customer_code: Optional[str] = ""  # PVNO#
+    customer_name: Optional[str] = ""  # VDNM1$
+    customer_address: Optional[str] = ""  # VDAD1$
+    payment_type: str = "1"  # PTP# ('1': เงินสด, '2': โอนเงิน, '3': เช็ค, '4': บัตรเครดิต)
+    amount: float = 0.0  # PAMT#
+    clearing_type: Optional[str] = "L"  # PINTP# ('L': Local, 'U': Upcountry)
+    bank_code: Optional[str] = ""  # BKCD#
+    cheque_no: Optional[str] = ""  # CQNO#
+    cheque_date: Optional[str] = ""  # CQDTE#
+    narration: Optional[str] = ""  # NTE# / NARRT4
+    chassis_no: Optional[str] = ""  # CHAS$
+
+
 
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
@@ -3828,3 +3850,477 @@ def copy_free_gifts(
 
     db.commit()
     return {"success": True, "message": f"คัดลอกรายการของแถมจาก {src} ไปยัง {tgt} จำนวน {len(src_rows)} รายการสำเร็จ"}
+
+
+# ─── 8. CRM280C: Other Receipts Hub (บันทึก/แก้ไข รับเงินอื่นๆ) ──────────────────────
+
+def get_next_other_receipt_no(db: Session, receipt_date_str: Optional[Any] = None) -> int:
+    """Generate next running number for Other Receipts (CRM280 - BIKRT4 DCD 176/171) partitioned by month."""
+    month = datetime.datetime.now().month
+    if receipt_date_str and not hasattr(receipt_date_str, "default"):
+        s = str(receipt_date_str).strip().replace("-", "/").replace(".", "/")
+        parts = s.split("/")
+        if len(parts) == 3:
+            if len(parts[0]) == 4:  # YYYY/MM/DD
+                try:
+                    month = int(parts[1])
+                except ValueError:
+                    pass
+            else:  # DD/MM/YY
+                try:
+                    month = int(parts[1])
+                except ValueError:
+                    pass
+        elif len(s) == 6 and s.isdigit():  # YYMMDD
+            try:
+                month = int(s[2:4])
+            except ValueError:
+                pass
+        elif len(s) == 8 and s.isdigit():  # YYYYMMDD
+            try:
+                month = int(s[4:6])
+            except ValueError:
+                pass
+
+    if month < 1 or month > 12:
+        month = datetime.datetime.now().month
+
+    min_val = month * 10000
+    max_val = (month + 1) * 10000 - 1
+
+    sql = text("""
+        SELECT COALESCE(MAX("DNORT4"), :min_val)
+        FROM iszdta."BIKRT4"
+        WHERE "DCDRT4" IN ('176', '171')
+          AND "DNORT4" BETWEEN :min_val AND :max_val
+    """)
+    current_max = db.execute(sql, {"min_val": min_val, "max_val": max_val}).scalar() or min_val
+    return int(current_max) + 1
+
+
+@router.get("/other-receipts")
+def list_other_receipts(
+    search: Optional[str] = Query(None, description="Search Doc No, Customer Code, Name, Narration, Cheque No"),
+    payment_type: Optional[str] = Query("ALL", description="Payment Type filter (ALL, 1=Cash, 2=Transfer, 3=Cheque, 4=Credit Card)"),
+    status: Optional[str] = Query("ALL", description="Status filter (ALL, A=Active, C=Cancelled)"),
+    from_date: Optional[str] = Query(None, description="Date from (DD/MM/YY or YYYY-MM-DD)"),
+    to_date: Optional[str] = Query(None, description="Date to (DD/MM/YY or YYYY-MM-DD)"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """List Other Receipts (AS/400 CRM280 - BIKRT4 where DCDRT4 = '176')"""
+    p_num = page if isinstance(page, int) else 1
+    l_num = limit if isinstance(limit, int) else 50
+    offset = (p_num - 1) * l_num
+    conditions = ["r.\"DCDRT4\" = '176'"]
+    params: Dict[str, Any] = {"limit": l_num, "offset": offset}
+
+    status_str = status if isinstance(status, str) else "ALL"
+    if status_str and status_str.upper() != "ALL":
+        if status_str.upper() == "A":
+            conditions.append("(r.\"STSRT4\" IS NULL OR TRIM(r.\"STSRT4\") NOT IN ('C', 'I', 'X'))")
+        elif status_str.upper() == "C":
+            conditions.append("TRIM(r.\"STSRT4\") IN ('C', 'I', 'X')")
+
+    ptype_str = payment_type if isinstance(payment_type, str) else "ALL"
+    if ptype_str and ptype_str.upper() != "ALL":
+        conditions.append("TRIM(r.\"NTYRT4\") = :ptype")
+        params["ptype"] = ptype_str.strip()
+
+    if from_date and isinstance(from_date, str):
+        num_from = parse_date_to_as400_yymmdd(from_date)
+        conditions.append("r.\"IDTRT4\" >= :from_date")
+        params["from_date"] = num_from
+
+    if to_date and isinstance(to_date, str):
+        num_to = parse_date_to_as400_yymmdd(to_date)
+        conditions.append("r.\"IDTRT4\" <= :to_date")
+        params["to_date"] = num_to
+
+    if search and isinstance(search, str) and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(r."DNORT4" AS TEXT) ILIKE :s
+             OR r."CNORT4" ILIKE :s
+             OR r."REFRT4" ILIKE :s
+             OR r."NARRT4" ILIKE :s
+             OR r."NOTRT4" ILIKE :s
+             OR CAST(r."RDNRT4" AS TEXT) ILIKE :s
+             OR c."TNMCM1" ILIKE :s
+             OR o."SEROT5" ILIKE :s
+             OR b."TNMCDE" ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    # Stats summary
+    stats_sql = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COUNT(*) FILTER (WHERE r."STSRT4" IS NULL OR TRIM(r."STSRT4") NOT IN ('C', 'I', 'X')) AS active_count,
+            COUNT(*) FILTER (WHERE TRIM(r."STSRT4") IN ('C', 'I', 'X')) AS cancelled_count,
+            COALESCE(SUM(r."AMTRT4") FILTER (WHERE r."STSRT4" IS NULL OR TRIM(r."STSRT4") NOT IN ('C', 'I', 'X')), 0) AS total_amount
+        FROM iszdta."BIKRT4" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
+        WHERE {where_clause}
+    """)
+    stats_row = db.execute(stats_sql, params).mappings().fetchone()
+    total_count = stats_row["total_count"] if stats_row else 0
+    active_count = stats_row["active_count"] if stats_row else 0
+    cancelled_count = stats_row["cancelled_count"] if stats_row else 0
+    total_amount = float(stats_row["total_amount"] or 0) if stats_row else 0.0
+
+    # Data rows
+    data_sql = text(f"""
+        SELECT 
+            r."DNORT4" AS doc_no,
+            r."IDTRT4" AS receipt_date_raw,
+            r."YARRT4" AS doc_year,
+            TRIM(r."CMPRT4") AS company_code,
+            TRIM(r."BRNRT4") AS branch_code,
+            TRIM(r."CNORT4") AS customer_code,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
+                         WHEN m."PREMAS" = '2' THEN 'นาง' 
+                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    m."FNMMAS", ' ', m."LNMMAS"
+                )), ''),
+                NULLIF(TRIM(r."REFRT4"), ''),
+                TRIM(r."CNORT4")
+            ) AS customer_name,
+            r."RDNRT4" AS booking_order_no,
+            TRIM(r."RDCRT4") AS order_year_code,
+            COALESCE(TRIM(o."SEROT5"), '') AS chassis_no,
+            COALESCE(TRIM(o."PRDOT5"), '') AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), '') AS model_name,
+            COALESCE(r."AMTRT4", 0) AS amount,
+            COALESCE(TRIM(r."NTYRT4"), '1') AS payment_type,
+            COALESCE(TRIM(r."BAKRT4"), '') AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), '') AS bank_name,
+            COALESCE(TRIM(r."NOTRT4"), '') AS cheque_no,
+            r."DDTRT4" AS cheque_date_raw,
+            COALESCE(TRIM(r."PINRT4"), 'L') AS clearing_type,
+            COALESCE(TRIM(r."TCFRT4"), '1') AS customer_category,
+            COALESCE(TRIM(r."NARRT4"), '') AS narration,
+            CASE 
+                WHEN TRIM(r."STSRT4") IN ('C', 'I', 'X') THEN 'C'
+                ELSE 'A'
+            END AS status
+        FROM iszdta."BIKRT4" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
+        WHERE {where_clause}
+        ORDER BY r."DNORT4" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(data_sql, params).mappings().fetchall()
+
+    def format_yymmdd(num: Optional[int]) -> str:
+        if not num:
+            return ""
+        s = str(num).zfill(6)
+        return f"{s[4:6]}/{s[2:4]}/{s[0:2]}"
+
+    def payment_name(pt: str) -> str:
+        mapping = {"1": "เงินสด", "2": "โอนเงิน", "3": "เช็ค", "4": "บัตรเครดิต"}
+        return mapping.get(pt, "อื่นๆ")
+
+    items = []
+    for r in rows:
+        pt = r["payment_type"] or "1"
+        st = r["status"]
+        items.append({
+            "doc_no": int(r["doc_no"]),
+            "receipt_date": format_yymmdd(r["receipt_date_raw"]),
+            "receipt_date_raw": r["receipt_date_raw"],
+            "company_code": r["company_code"] or "99",
+            "branch_code": r["branch_code"] or "00",
+            "customer_code": r["customer_code"] or "",
+            "customer_name": r["customer_name"] or "",
+            "booking_order_no": int(r["booking_order_no"]) if r["booking_order_no"] else None,
+            "order_year_code": r["order_year_code"] or "",
+            "chassis_no": r["chassis_no"] or "",
+            "model_code": r["model_code"] or "",
+            "model_name": r["model_name"] or "",
+            "amount": float(r["amount"] or 0),
+            "payment_type": pt,
+            "payment_type_name": payment_name(pt),
+            "bank_code": r["bank_code"] or "",
+            "bank_name": r["bank_name"] or "",
+            "cheque_no": r["cheque_no"] or "",
+            "cheque_date": format_yymmdd(r["cheque_date_raw"]),
+            "clearing_type": r["clearing_type"] or "L",
+            "clearing_type_name": "ในเขต (Local)" if (r["clearing_type"] or "L") == "L" else "นอกเขต (Upcountry)",
+            "customer_category": r["customer_category"] or "1",
+            "narration": r["narration"] or "",
+            "status": st,
+            "status_name": "ยกเลิก" if st == "C" else "ปกติ",
+        })
+
+    return {
+        "items": items,
+        "total_count": total_count,
+        "active_count": active_count,
+        "cancelled_count": cancelled_count,
+        "total_amount": total_amount,
+        "page": page,
+        "limit": limit,
+        "total_pages": (total_count + limit - 1) // limit if total_count > 0 else 1,
+    }
+
+
+@router.get("/other-receipts/next-no")
+def get_next_other_receipt_no_endpoint(
+    receipt_date: Optional[str] = Query(None, description="Receipt Date (DD/MM/YY or YYYY-MM-DD)"),
+    db: Session = Depends(get_db),
+):
+    next_no = get_next_other_receipt_no(db, receipt_date)
+    return {"next_doc_no": next_no}
+
+
+@router.get("/other-receipts/{doc_no}")
+def get_other_receipt_details(doc_no: int, db: Session = Depends(get_db)):
+    sql = text("""
+        SELECT 
+            r."DNORT4" AS doc_no,
+            r."IDTRT4" AS receipt_date_raw,
+            r."YARRT4" AS doc_year,
+            TRIM(r."CMPRT4") AS company_code,
+            TRIM(r."BRNRT4") AS branch_code,
+            TRIM(r."CNORT4") AS customer_code,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
+                         WHEN m."PREMAS" = '2' THEN 'นาง' 
+                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    m."FNMMAS", ' ', m."LNMMAS"
+                )), ''),
+                NULLIF(TRIM(r."REFRT4"), ''),
+                TRIM(r."CNORT4")
+            ) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), TRIM(m."AD1MAS"), '') AS customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), TRIM(m."AD2MAS"), '') AS customer_address2,
+            r."RDNRT4" AS booking_order_no,
+            TRIM(r."RDCRT4") AS order_year_code,
+            COALESCE(TRIM(o."SEROT5"), '') AS chassis_no,
+            COALESCE(TRIM(o."STYOT5"), '') AS engine_no,
+            COALESCE(TRIM(o."PRDOT5"), '') AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), '') AS model_name,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            COALESCE(r."AMTRT4", 0) AS amount,
+            COALESCE(TRIM(r."NTYRT4"), '1') AS payment_type,
+            COALESCE(TRIM(r."BAKRT4"), '') AS bank_code,
+            COALESCE(TRIM(b."TNMCDE"), '') AS bank_name,
+            COALESCE(TRIM(r."NOTRT4"), '') AS cheque_no,
+            r."DDTRT4" AS cheque_date_raw,
+            COALESCE(TRIM(r."PINRT4"), 'L') AS clearing_type,
+            COALESCE(TRIM(r."TCFRT4"), '1') AS customer_category,
+            COALESCE(TRIM(r."NARRT4"), '') AS narration,
+            CASE 
+                WHEN TRIM(r."STSRT4") IN ('C', 'I', 'X') THEN 'C'
+                ELSE 'A'
+            END AS status
+        FROM iszdta."BIKRT4" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
+        WHERE r."DCDRT4" = '176' AND r."DNORT4" = :doc_no
+    """)
+    r = db.execute(sql, {"doc_no": doc_no}).mappings().fetchone()
+    if not r:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no}")
+
+    def format_yymmdd(num: Optional[int]) -> str:
+        if not num:
+            return ""
+        s = str(num).zfill(6)
+        return f"{s[4:6]}/{s[2:4]}/{s[0:2]}"
+
+    def payment_name(pt: str) -> str:
+        mapping = {"1": "เงินสด", "2": "โอนเงิน", "3": "เช็ค", "4": "บัตรเครดิต"}
+        return mapping.get(pt, "อื่นๆ")
+
+    pt = r["payment_type"] or "1"
+    st = r["status"]
+    return {
+        "doc_no": int(r["doc_no"]),
+        "receipt_date": format_yymmdd(r["receipt_date_raw"]),
+        "receipt_date_raw": r["receipt_date_raw"],
+        "company_code": r["company_code"] or "99",
+        "branch_code": r["branch_code"] or "00",
+        "customer_code": r["customer_code"] or "",
+        "customer_name": r["customer_name"] or "",
+        "customer_address1": r["customer_address1"] or "",
+        "customer_address2": r["customer_address2"] or "",
+        "booking_order_no": int(r["booking_order_no"]) if r["booking_order_no"] else None,
+        "order_year_code": r["order_year_code"] or "",
+        "chassis_no": r["chassis_no"] or "",
+        "engine_no": r["engine_no"] or "",
+        "model_code": r["model_code"] or "",
+        "model_name": r["model_name"] or "",
+        "color_name": r["color_name"] or "",
+        "amount": float(r["amount"] or 0),
+        "payment_type": pt,
+        "payment_type_name": payment_name(pt),
+        "bank_code": r["bank_code"] or "",
+        "bank_name": r["bank_name"] or "",
+        "cheque_no": r["cheque_no"] or "",
+        "cheque_date": format_yymmdd(r["cheque_date_raw"]),
+        "clearing_type": r["clearing_type"] or "L",
+        "clearing_type_name": "ในเขต (Local)" if (r["clearing_type"] or "L") == "L" else "นอกเขต (Upcountry)",
+        "customer_category": r["customer_category"] or "1",
+        "narration": r["narration"] or "",
+        "status": st,
+        "status_name": "ยกเลิก" if st == "C" else "ปกติ",
+    }
+
+
+@router.post("/other-receipts")
+def create_other_receipt(req: OtherReceiptCreateRequest, db: Session = Depends(get_db)):
+    rec_date_num = parse_date_to_as400_yymmdd(req.receipt_date)
+    year_2d = int(str(rec_date_num).zfill(6)[:2])
+
+    doc_no = req.doc_no
+    if not doc_no or doc_no <= 0:
+        doc_no = get_next_other_receipt_no(db, req.receipt_date)
+
+    chk = db.execute(text('SELECT 1 FROM iszdta."BIKRT4" WHERE "DCDRT4" = \'176\' AND "DNORT4" = :doc_no'), {"doc_no": doc_no}).scalar()
+    if chk:
+        raise HTTPException(status_code=400, detail=f"เลขที่ใบเสร็จรับเงิน {doc_no} มีอยู่ในระบบแล้ว")
+
+    cheque_date_num = parse_date_to_as400_yymmdd(req.cheque_date) if req.cheque_date else rec_date_num
+    cust_code = (req.customer_code or "").strip()
+    cust_name = (req.customer_name or "").strip()
+    narr = (req.narration or "").strip()
+    if not narr:
+        narr = f"รับเงิน {cust_name}".strip()
+
+    sql_ins = text("""
+        INSERT INTO iszdta."BIKRT4" (
+            "STSRT4", "YARRT4", "CMPRT4", "BRNRT4", "CNORT4",
+            "RDCRT4", "RDNRT4", "RSQRT4", "RDTRT4", "DEPRT4",
+            "PTPRT4", "IDTRT4", "DCDRT4", "DNORT4", "SEQRT4",
+            "CYTRT4", "CYRRT4", "TYPRT4", "ATPRT4", "CATRT4",
+            "AMTRT4", "CTPRT4", "CPSRT4", "DDTRT4", "PINRT4",
+            "BAKRT4", "NOTRT4", "NTYRT4", "TGLRT4", "RGCRT4",
+            "RGDRT4", "RGSRT4", "RADRT4", "TCFRT4", "PTYRT4",
+            "REFRT4", "NARRT4"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :cno,
+            :rdc, :rdn, 0, :rec_date, '01',
+            'P', :rec_date, '176', :dno, 1,
+            'BHT', 1.0000, '27', 'C', :amt,
+            :amt, '', '', :cq_date, :pin,
+            :bak, :cq_no, :nty, 'N', '421',
+            :dno, 1, '', :tcf, '2',
+            :ref, :narr
+        )
+    """)
+    db.execute(sql_ins, {
+        "yar": year_2d,
+        "cmp": req.company_code or "99",
+        "brn": req.branch_code or "00",
+        "cno": cust_code,
+        "rdc": str(req.order_year or year_2d),
+        "rdn": req.order_no or 0,
+        "rec_date": rec_date_num,
+        "dno": doc_no,
+        "amt": req.amount,
+        "cq_date": cheque_date_num,
+        "pin": req.clearing_type or "L",
+        "bak": (req.bank_code or "").strip(),
+        "cq_no": (req.cheque_no or "").strip(),
+        "nty": req.payment_type or "1",
+        "tcf": req.customer_category or "1",
+        "ref": cust_name[:20],
+        "narr": narr[:60],
+    })
+    db.commit()
+    return {"success": True, "message": f"บันทึกใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no} สำเร็จ", "doc_no": doc_no}
+
+
+@router.put("/other-receipts/{doc_no}")
+def update_other_receipt(doc_no: int, req: OtherReceiptCreateRequest, db: Session = Depends(get_db)):
+    chk = db.execute(text('SELECT 1 FROM iszdta."BIKRT4" WHERE "DCDRT4" = \'176\' AND "DNORT4" = :doc_no'), {"doc_no": doc_no}).scalar()
+    if not chk:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no}")
+
+    rec_date_num = parse_date_to_as400_yymmdd(req.receipt_date)
+    cheque_date_num = parse_date_to_as400_yymmdd(req.cheque_date) if req.cheque_date else rec_date_num
+    cust_code = (req.customer_code or "").strip()
+    cust_name = (req.customer_name or "").strip()
+    narr = (req.narration or "").strip()
+    if not narr:
+        narr = f"รับเงิน {cust_name}".strip()
+
+    sql_upd = text("""
+        UPDATE iszdta."BIKRT4" SET
+            "CNORT4" = :cno,
+            "RDCRT4" = :rdc,
+            "RDNRT4" = :rdn,
+            "IDTRT4" = :rec_date,
+            "AMTRT4" = :amt,
+            "CATRT4" = :amt,
+            "DDTRT4" = :cq_date,
+            "PINRT4" = :pin,
+            "BAKRT4" = :bak,
+            "NOTRT4" = :cq_no,
+            "NTYRT4" = :nty,
+            "TCFRT4" = :tcf,
+            "REFRT4" = :ref,
+            "NARRT4" = :narr
+        WHERE "DCDRT4" = '176' AND "DNORT4" = :doc_no
+    """)
+    db.execute(sql_upd, {
+        "cno": cust_code,
+        "rdc": str(req.order_year or 26),
+        "rdn": req.order_no or 0,
+        "rec_date": rec_date_num,
+        "amt": req.amount,
+        "cq_date": cheque_date_num,
+        "pin": req.clearing_type or "L",
+        "bak": (req.bank_code or "").strip(),
+        "cq_no": (req.cheque_no or "").strip(),
+        "nty": req.payment_type or "1",
+        "tcf": req.customer_category or "1",
+        "ref": cust_name[:20],
+        "narr": narr[:60],
+        "doc_no": doc_no,
+    })
+    db.commit()
+    return {"success": True, "message": f"แก้ไขใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no} สำเร็จ", "doc_no": doc_no}
+
+
+@router.post("/other-receipts/{doc_no}/cancel")
+def cancel_other_receipt(doc_no: int, db: Session = Depends(get_db)):
+    chk = db.execute(text('SELECT "STSRT4" FROM iszdta."BIKRT4" WHERE "DCDRT4" = \'176\' AND "DNORT4" = :doc_no'), {"doc_no": doc_no}).fetchone()
+    if not chk:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no}")
+
+    current_status = chk[0] or ""
+    if current_status.strip() in ['C', 'I', 'X']:
+        raise HTTPException(status_code=400, detail=f"ใบเสร็จรับเงินเลขที่ {doc_no} ถูกยกเลิกไปแล้ว")
+
+    db.execute(text("""
+        UPDATE iszdta."BIKRT4" SET
+            "STSRT4" = 'C'
+        WHERE "DCDRT4" = '176' AND "DNORT4" = :doc_no
+    """), {"doc_no": doc_no})
+    db.commit()
+    return {"success": True, "message": f"ยกเลิกใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no} เรียบร้อยแล้ว"}
+
