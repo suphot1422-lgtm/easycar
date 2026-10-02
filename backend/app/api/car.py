@@ -253,6 +253,33 @@ class CarFreeGiftCopyRequest(BaseModel):
     overwrite: bool = True
 
 
+class AccessoryLineItem(BaseModel):
+    item_code: str
+    item_name: Optional[str] = ""
+    qty: float = 1.0
+    unit_cost: float = 0.0
+    amount: float = 0.0
+    vendor_code: Optional[str] = ""
+
+
+class AccessoryOrderCreateRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    issue_type: str = "1"  # 1 = P.O. (503), 2 = Installation (502), 3 = TIS Campaign (504)
+    booking_order_no: int
+    booking_year: Optional[int] = 26
+    install_date: str  # DD/MM/YY or YYYY-MM-DD
+    vendor_code: Optional[str] = ""
+    cost_amount_1: float = 0.0
+    cost_amount_2: float = 0.0
+    has_vat: str = "N"
+    vat_amount: float = 0.0
+    total_amount: float = 0.0
+    remarks: Optional[str] = ""
+    items: List[AccessoryLineItem] = []
+
+
+
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
 def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
@@ -2174,19 +2201,38 @@ def delete_car_guarantor(
 @router.get("/accessories")
 def list_car_accessories(
     search: Optional[str] = Query(None, description="Search Order No, Customer, Chassis"),
+    doc_type: Optional[str] = Query(None, description="Filter by Document Type: ALL, 503, 502, 504"),
+    from_date: Optional[str] = Query(None, description="Filter from date (DD/MM/YY or YYYY-MM-DD)"),
+    to_date: Optional[str] = Query(None, description="Filter to date (DD/MM/YY or YYYY-MM-DD)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """List Car Accessories, Options & Free Gifts (CRM130, CRM250, CRM260, CRR330 - BIKAM4)"""
+    """List Car Accessories, Installation Orders & P.O. (CRM250 / BIKAM4)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if doc_type and doc_type != "ALL":
+        conditions.append('TRIM(a."DCDAM4") = :doc_type')
+        params["doc_type"] = doc_type.strip()
+
+    f_date = parse_date_to_as400(from_date)
+    if f_date:
+        conditions.append('a."IDTAM4" >= :f_date')
+        params["f_date"] = f_date
+
+    t_date = parse_date_to_as400(to_date)
+    if t_date:
+        conditions.append('a."IDTAM4" <= :t_date')
+        params["t_date"] = t_date
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(a."ORDAM4" AS TEXT) ILIKE :s 
+            (CAST(a."DNOAM4" AS TEXT) ILIKE :s 
+             OR CAST(a."ORDAM4" AS TEXT) ILIKE :s 
              OR a."CNOAM4" ILIKE :s 
+             OR c."TNMCM1" ILIKE :s 
              OR a."SERAM4" ILIKE :s 
              OR a."DTLAM4" ILIKE :s)
         """)
@@ -2194,14 +2240,24 @@ def list_car_accessories(
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKAM4" a WHERE {where_clause}')
-    total = db.execute(sql_count, params).scalar() or 0
+    sql_count = text(f"""
+        SELECT COUNT(*) as total_count, COALESCE(SUM(a."AMTAM4"), 0) as total_amount
+        FROM iszdta."BIKAM4" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM4") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_count, params).mappings().first()
+    total = totals["total_count"] if totals else 0
+    total_amount = float(totals["total_amount"]) if totals else 0.0
 
     sql = text(f"""
         SELECT 
-            a."STSAM4" AS status,
-            a."ORDAM4" AS order_no,
+            COALESCE(a."STSAM4", 'A') AS status,
+            a."DNOAM4" AS doc_no,
+            a."DCDAM4" AS doc_code,
+            a."ORDAM4" AS booking_order_no,
             TRIM(a."CNOAM4") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(a."CNOAM4") || ')') AS customer_name,
             TRIM(a."CMPAM4") AS company_code,
             TRIM(a."BRNAM4") AS branch_code,
             TRIM(a."DEPAM4") AS department_code,
@@ -2212,23 +2268,46 @@ def list_car_accessories(
             COALESCE(a."BALAM4", 0) AS balance,
             TRIM(a."DTLAM4") AS detail
         FROM iszdta."BIKAM4" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM4") = TRIM(c."CNOCM1")
         WHERE {where_clause}
-        ORDER BY a."ORDAM4" DESC, a."IDTAM4" DESC
+        ORDER BY a."DNOAM4" DESC, a."IDTAM4" DESC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    total_amount = 0.0
 
     for r in rows:
         item = dict(r)
-        item["order_no"] = int(item["order_no"] or 0)
+        dno = int(item["doc_no"] or 0)
+        item["doc_no"] = dno
+        item["order_no"] = dno  # Compatibility with existing interface
+        item["booking_order_no"] = int(item["booking_order_no"] or 0)
         item["invoice_no"] = int(item["invoice_no"] or 0)
         item["install_date_formatted"] = format_as400_date(item["install_date"])
         item["amount"] = float(item["amount"])
         item["balance"] = float(item["balance"])
-        total_amount += item["amount"]
+        
+        # Document Type Name
+        dcd = (item.get("doc_code") or "").strip()
+        if dcd == "503":
+            item["doc_type_name"] = "ใบสั่งซื้อ (P.O.)"
+        elif dcd == "502":
+            item["doc_type_name"] = "ใบสั่งติดตั้ง"
+        elif dcd == "504":
+            item["doc_type_name"] = "ของแถม TIS"
+        else:
+            item["doc_type_name"] = "ใบสั่งซื้อ/ติดตั้ง"
+
+        # Status Name
+        st = item.get("status")
+        if st == "C":
+            item["status_name"] = "ยกเลิก"
+        elif st == "P":
+            item["status_name"] = "อนุมัติแล้ว"
+        else:
+            item["status_name"] = "พร้อมดำเนินการ"
+
         items.append(item)
 
     return {
@@ -2238,6 +2317,329 @@ def list_car_accessories(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/accessories/{order_no}")
+def get_car_accessory_order_detail(order_no: int, db: Session = Depends(get_db)):
+    """
+    Get detailed accessory order for preview & printing (CRM250 / CRM251P)
+    """
+    sql_head = text("""
+        SELECT 
+            COALESCE(a."STSAM4", 'A') AS status,
+            a."DNOAM4" AS doc_no,
+            a."DCDAM4" AS doc_code,
+            a."ORDAM4" AS booking_order_no,
+            TRIM(a."CNOAM4") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(a."CNOAM4") || ')') AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') AS customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') AS customer_address2,
+            TRIM(a."CMPAM4") AS company_code,
+            TRIM(a."BRNAM4") AS branch_code,
+            TRIM(a."DEPAM4") AS department_code,
+            a."IDTAM4" AS install_date,
+            a."INVAM4" AS invoice_no,
+            TRIM(a."SERAM4") AS chassis_no,
+            COALESCE(a."AMTAM4", 0) AS amount,
+            COALESCE(a."BALAM4", 0) AS balance,
+            TRIM(a."DTLAM4") AS detail
+        FROM iszdta."BIKAM4" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM4") = TRIM(c."CNOCM1")
+        WHERE a."DNOAM4" = :ord OR a."ORDAM4" = :ord
+        ORDER BY a."DNOAM4" DESC
+        LIMIT 1
+    """)
+    head = db.execute(sql_head, {"ord": order_no}).mappings().fetchone()
+    if not head:
+        raise HTTPException(status_code=404, detail=f"Accessory Order {order_no} not found")
+
+    data = dict(head)
+    data["doc_no"] = int(data["doc_no"] or 0)
+    data["booking_order_no"] = int(data["booking_order_no"] or 0)
+    data["install_date_formatted"] = format_as400_date(data.get("install_date"))
+    data["amount"] = float(data["amount"])
+
+    # Document type label
+    dcd = (data.get("doc_code") or "").strip()
+    if dcd == "503":
+        data["doc_type_name"] = "PURCHASE ORDER (ใบสั่งซื้ออุปกรณ์ตกแต่ง)"
+    elif dcd == "502":
+        data["doc_type_name"] = "INSTALLATION ORDER (ใบสั่งติดตั้งอุปกรณ์ตกแต่ง)"
+    elif dcd == "504":
+        data["doc_type_name"] = "CAMPAIGN TIS ORDER (ใบสั่งของแถม TIS)"
+    else:
+        data["doc_type_name"] = "ACCESSORY ORDER (ใบสั่งอุปกรณ์ตกแต่ง)"
+
+    # Get car model from booking order if available
+    booking_no = data["booking_order_no"]
+    sql_car = text("""
+        SELECT 
+            TRIM(o."PRDOT5") AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
+            TRIM(o."COLOT5") AS color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            TRIM(o."STYOT5") AS engine_no
+        FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
+        LIMIT 1
+    """)
+    car_info = db.execute(sql_car, {"ord": booking_no}).mappings().fetchone()
+    if car_info:
+        data["model_code"] = car_info["model_code"]
+        data["model_name"] = car_info["model_name"]
+        data["color_code"] = car_info["color_code"]
+        data["color_name"] = car_info["color_name"]
+        data["engine_no"] = car_info["engine_no"]
+    else:
+        data["model_code"] = "-"
+        data["model_name"] = "-"
+        data["color_code"] = "-"
+        data["color_name"] = "-"
+        data["engine_no"] = "-"
+
+    # Get items from BIKOM3
+    sql_items = text("""
+        SELECT 
+            m."SEQOM3" AS seq,
+            TRIM(m."PRDOM3") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(m."PRDOM3")) AS item_name,
+            COALESCE(m."QO1OM3", 1) AS qty,
+            COALESCE(m."UC1OM3", 0) AS unit_cost,
+            (COALESCE(m."QO1OM3", 1) * COALESCE(m."UC1OM3", 0)) AS line_amount,
+            TRIM(m."VNOOM3") AS vendor_code,
+            COALESCE(TRIM(v."TNMVM1"), '') AS vendor_name,
+            COALESCE(TRIM(v."TA1VM1"), '') AS vendor_address
+        FROM iszdta."BIKOM3" m
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOOM3") = TRIM(v."VNOVM1")
+        WHERE m."ORDOM3" = :ord
+        ORDER BY m."SEQOM3" ASC
+    """)
+    item_rows = db.execute(sql_items, {"ord": data["doc_no"]}).mappings().fetchall()
+    
+    items = []
+    vendor_code = ""
+    vendor_name = ""
+    vendor_address = ""
+    
+    for r in item_rows:
+        it = dict(r)
+        it["qty"] = float(it["qty"])
+        it["unit_cost"] = float(it["unit_cost"])
+        it["line_amount"] = float(it["line_amount"])
+        if not vendor_code and it.get("vendor_code"):
+            vendor_code = it["vendor_code"]
+            vendor_name = it["vendor_name"]
+            vendor_address = it["vendor_address"]
+        items.append(it)
+
+    # Fallback to booking accessories from BIKOT5 if BIKOM3 is empty
+    if not items and booking_no > 0:
+        sql_ot5_items = text("""
+            SELECT 
+                o."SEQOT5" AS seq,
+                TRIM(o."PRDOT5") AS item_code,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS item_name,
+                COALESCE(o."QO1OT5", 1) AS qty,
+                COALESCE(o."UP1OT5", 0) AS unit_cost,
+                (COALESCE(o."QO1OT5", 1) * COALESCE(o."UP1OT5", 0)) AS line_amount,
+                '' AS vendor_code,
+                '' AS vendor_name,
+                '' AS vendor_address
+            FROM iszdta."BIKOT5" o
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+            WHERE o."ORDOT5" = :ord AND o."SEQOT5" > 0
+            ORDER BY o."SEQOT5" ASC
+        """)
+        fallback_rows = db.execute(sql_ot5_items, {"ord": booking_no}).mappings().fetchall()
+        for r in fallback_rows:
+            it = dict(r)
+            it["qty"] = float(it["qty"])
+            it["unit_cost"] = float(it["unit_cost"])
+            it["line_amount"] = float(it["line_amount"])
+            items.append(it)
+
+    # If still empty, add default detail as item
+    if not items:
+        items.append({
+            "seq": 1,
+            "item_code": "ACC-01",
+            "item_name": data.get("detail") or "อุปกรณ์ตกแต่งตามใบสั่งซื้อ",
+            "qty": 1.0,
+            "unit_cost": data["amount"],
+            "line_amount": data["amount"],
+            "vendor_code": vendor_code,
+            "vendor_name": vendor_name,
+            "vendor_address": vendor_address,
+        })
+
+    data["items"] = items
+    data["vendor_code"] = vendor_code or "70001"
+    data["vendor_name"] = vendor_name or "ไทยรุ่งยูเนี่ยนคาร์ บมจ."
+    data["vendor_address"] = vendor_address or "28/6 ถ.เพชรเกษม 81 แขวงหนองค้างพลู กทม."
+
+    # Subtotal and VAT calculations
+    subtotal = sum(i["line_amount"] for i in items) if items else data["amount"]
+    vat_amt = round(subtotal * 0.07, 2)
+    grand_total = subtotal + vat_amt
+
+    data["subtotal"] = subtotal
+    data["vat_amount"] = vat_amt
+    data["grand_total"] = grand_total
+
+    return data
+
+
+@router.post("/accessories")
+def create_car_accessory_order(req: AccessoryOrderCreateRequest, db: Session = Depends(get_db)):
+    """
+    Create a new Car Accessory Installation / Purchase Order (CRM250)
+    Writes to BIKAM4 and BIKOM3
+    """
+    # 1. Fetch booking order header for customer & chassis
+    sql_check = text("""
+        SELECT "CNOOT5", "SEROT5" 
+        FROM iszdta."BIKOT5" 
+        WHERE "ORDOT5" = :ord AND "SEQOT5" = 0
+    """)
+    booking_header = db.execute(sql_check, {"ord": req.booking_order_no}).mappings().fetchone()
+    if not booking_header:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบขอซื้อรถยนต์เลขที่ {req.booking_order_no}")
+
+    customer_code = (booking_header["CNOOT5"] or "").strip()
+    chassis_no = (booking_header["SEROT5"] or "").strip()
+
+    # 2. Compute next Voucher No (DNOAM4)
+    next_dno = db.execute(text('SELECT COALESCE(MAX("DNOAM4"), 10000) + 1 FROM iszdta."BIKAM4"')).scalar()
+    new_doc_no = int(next_dno)
+
+    # 3. Document code from issue_type
+    doc_code = "503"
+    if req.issue_type == "2":
+        doc_code = "502"
+    elif req.issue_type == "3":
+        doc_code = "504"
+
+    # 4. Parse install date
+    id_date = parse_date_to_as400(req.install_date)
+    if not id_date:
+        id_date = int(datetime.datetime.now().strftime("%y%m%d"))
+    year_2d = int(str(id_date)[:2])
+
+    total_amt = req.total_amount
+    if total_amt <= 0 and req.items:
+        total_amt = sum(it.amount for it in req.items)
+
+    detail_str = req.remarks or (req.items[0].item_name if req.items else "อุปกรณ์ตกแต่ง")
+
+    # 5. Insert into BIKAM4
+    sql_ins_am4 = text("""
+        INSERT INTO iszdta."BIKAM4" (
+            "CMPAM4", "BRNAM4", "YARAM4", "DCDAM4", "DNOAM4",
+            "SEQAM4", "ORDAM4", "CNOAM4", "SERAM4", "DEPAM4",
+            "IDTAM4", "SDTAM4", "AMTAM4", "ACYAM4", "BCYAM4",
+            "BALAM4", "CYTAM4", "CYRAM4", "ATPAM4", "CTPAM4",
+            "ITPAM4", "PRTAM4", "PRCAM4", "FLGAM4", "ABBAM4",
+            "DTLAM4", "STSAM4"
+        ) VALUES (
+            :cmp, :brn, :yar, :dcd, :dno,
+            1, :ord, :cno, :ser, '01',
+            :idt, :idt, :amt, :amt, 0.0,
+            0.0, 'BHT', 1.0, 'D', '61',
+            'X', 'N', 'P', 'Y', 'PPO',
+            :dtl, 'A'
+        )
+    """)
+    db.execute(sql_ins_am4, {
+        "cmp": req.company_code[:2],
+        "brn": req.branch_code[:2],
+        "yar": year_2d,
+        "dcd": doc_code,
+        "dno": new_doc_no,
+        "ord": req.booking_order_no,
+        "cno": customer_code[:7],
+        "ser": chassis_no[:20],
+        "idt": id_date,
+        "amt": total_amt,
+        "dtl": detail_str[:30],
+    })
+
+    # 6. Insert items into BIKOM3
+    seq = 1
+    for it in req.items:
+        sql_ins_om3 = text("""
+            INSERT INTO iszdta."BIKOM3" (
+                "CMPOM3", "BRNOM3", "YAROM3", "DCDOM3", "ORDOM3",
+                "SEQOM3", "PRDOM3", "SEROM3", "QO1OM3", "UC1OM3",
+                "ODTOM3", "VNOOM3", "STSOM3", "PRTOM3", "NTEOM3"
+            ) VALUES (
+                :cmp, :brn, :yar, :dcd, :dno,
+                :seq, :prd, :ser, :qty, :cost,
+                :idt, :vno, 'A', 'N', :nte
+            )
+        """)
+        db.execute(sql_ins_om3, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "yar": year_2d,
+            "dcd": doc_code,
+            "dno": new_doc_no,
+            "seq": seq,
+            "prd": it.item_code[:20],
+            "ser": chassis_no[:20],
+            "qty": it.qty,
+            "cost": it.unit_cost,
+            "idt": id_date,
+            "vno": (it.vendor_code or req.vendor_code or "")[:5],
+            "nte": (it.item_name or "")[:30],
+        })
+        seq += 1
+
+    db.commit()
+
+    type_label = "ใบสั่งซื้ออุปกรณ์ตกแต่ง" if doc_code == "503" else "ใบสั่งติดตั้งอุปกรณ์ตกแต่ง"
+    return {
+        "success": True,
+        "doc_no": new_doc_no,
+        "booking_order_no": req.booking_order_no,
+        "amount": total_amt,
+        "message": f"บันทึก{type_label} เลขที่ {new_doc_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.get("/lookups/vendors")
+def list_vendors(
+    search: Optional[str] = Query(None, description="Search Vendor code or name"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """Lookup Vendors / Contractors from BIKVM1"""
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(v."VNOVM1" ILIKE :s OR v."TNMVM1" ILIKE :s OR v."TA1VM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(v."VNOVM1") AS code,
+            TRIM(v."TNMVM1") AS name,
+            TRIM(COALESCE(v."TA1VM1", '')) AS address,
+            TRIM(COALESCE(v."TELVM1", '')) AS phone
+        FROM iszdta."BIKVM1" v
+        WHERE {where_clause}
+        ORDER BY v."VNOVM1" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"], "address": r["address"], "phone": r["phone"]} for r in rows]
+
 
 
 @router.get("/commissions")
