@@ -1262,20 +1262,20 @@ export default function CRM210CPage() {
                   <TableRow
                     key={o.order_no}
                     onClick={() => setSelectedRowIndex(idx)}
-                    onDoubleClick={() => handleOpenPrintPreview(o.order_no)}
+                    onDoubleClick={() => handleOpenEditWizard(o.order_no)}
                     className={cn(
                       "h-8 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800",
                       isSelected
-                        ? "bg-blue-50/80 dark:bg-blue-950/40 text-blue-950 dark:text-blue-100 font-medium"
+                        ? "bg-amber-100/90 dark:bg-amber-950/50 text-slate-950 dark:text-amber-100 font-semibold border-l-4 border-l-red-600 shadow-xs"
                         : idx % 2 === 0
                         ? "bg-white dark:bg-slate-900"
-                        : "bg-slate-50/50 dark:bg-slate-800/20",
-                      "hover:bg-blue-50/40 dark:hover:bg-blue-900/20"
+                        : "bg-slate-50/60 dark:bg-slate-800/30",
+                      "hover:bg-amber-50/60 dark:hover:bg-amber-900/30"
                     )}
-                    title="ดับเบิลคลิกเพื่อดูตัวอย่าง/พิมพ์ใบจอง (CRM211P)"
+                    title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูลใบสั่งจองรถยนต์"
                   >
-                    <TableCell className="text-center text-slate-500 font-mono text-[11px]">
-                      {(page - 1) * PAGE_SIZE + idx + 1}
+                    <TableCell className="text-center font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                      {isSelected ? <span className="text-red-600 font-bold">▶</span> : (page - 1) * PAGE_SIZE + idx + 1}
                     </TableCell>
                     <TableCell className="text-center">
                       {o.status === "C" ? (
@@ -1397,14 +1397,15 @@ export default function CRM210CPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              if (selectedRowIndex !== null && orders[selectedRowIndex]) {
-                handleOpenEditWizard(orders[selectedRowIndex].order_no)
+              const idx = selectedRowIndex !== null && orders[selectedRowIndex] ? selectedRowIndex : 0
+              if (orders[idx]) {
+                handleOpenEditWizard(orders[idx].order_no)
               }
             }}
-            disabled={selectedRowIndex === null || !orders[selectedRowIndex]}
-            className="h-7 px-2.5 text-xs text-slate-700 border-slate-300"
+            disabled={orders.length === 0}
+            className="h-7 px-2.5 text-xs text-amber-800 dark:text-amber-300 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950 font-medium"
           >
-            <Edit3 className="h-3.5 w-3.5 mr-1 text-slate-500" />
+            <Edit3 className="h-3.5 w-3.5 mr-1 text-amber-600" />
             แก้ไข (F5)
           </Button>
 
@@ -1412,12 +1413,13 @@ export default function CRM210CPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              if (selectedRowIndex !== null && orders[selectedRowIndex]) {
-                handleOpenPrintPreview(orders[selectedRowIndex].order_no)
+              const idx = selectedRowIndex !== null && orders[selectedRowIndex] ? selectedRowIndex : 0
+              if (orders[idx]) {
+                handleOpenPrintPreview(orders[idx].order_no)
               }
             }}
-            disabled={selectedRowIndex === null || !orders[selectedRowIndex]}
-            className="h-7 px-2.5 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
+            disabled={orders.length === 0}
+            className="h-7 px-2.5 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 font-medium"
           >
             <Printer className="h-3.5 w-3.5 mr-1 text-blue-600" />
             พิมพ์ใบจอง (F8)
