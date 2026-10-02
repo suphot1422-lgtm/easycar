@@ -1616,7 +1616,6 @@ export default function CRM210CPage() {
                           onBlur={(e) => handleCustomerCodeBlur(e.target.value)}
                           onKeyDown={(e) => e.key === "Enter" && handleCustomerCodeBlur(formData.customer_code)}
                           className="h-8 font-mono font-bold text-red-700 dark:text-red-400 w-36"
-                          placeholder="พิมพ์รหัส 7 หลัก"
                         />
                         <Button
                           type="button"
@@ -1632,10 +1631,10 @@ export default function CRM210CPage() {
                           ค้นหาลูกค้า (F4)
                         </Button>
                         <Input
+                          maxLength={30}
                           value={formData.customer_name}
                           onChange={(e) => setFormData((prev) => ({ ...prev, customer_name: e.target.value }))}
                           className="h-8 flex-1 font-semibold"
-                          placeholder="ชื่อ-นามสกุล / ชื่อบริษัทผู้สั่งจอง"
                         />
                       </div>
                     </div>
@@ -1647,10 +1646,10 @@ export default function CRM210CPage() {
                         ที่อยู่ผู้สั่งจอง บรรทัด 1
                       </label>
                       <Input
+                        maxLength={35}
                         value={formData.customer_address1}
                         onChange={(e) => setFormData((prev) => ({ ...prev, customer_address1: e.target.value }))}
                         className="h-8"
-                        placeholder="เลขที่, หมู่บ้าน, ถนน, ตำบล"
                       />
                     </div>
                     <div>
@@ -1658,10 +1657,10 @@ export default function CRM210CPage() {
                         ที่อยู่ผู้สั่งจอง บรรทัด 2
                       </label>
                       <Input
+                        maxLength={35}
                         value={formData.customer_address2}
                         onChange={(e) => setFormData((prev) => ({ ...prev, customer_address2: e.target.value }))}
                         className="h-8"
-                        placeholder="อำเภอ, จังหวัด, รหัสไปรษณีย์"
                       />
                     </div>
                   </div>
@@ -1672,10 +1671,10 @@ export default function CRM210CPage() {
                         เบอร์โทรศัพท์ติดต่อ
                       </label>
                       <Input
+                        maxLength={15}
                         value={formData.customer_phone}
                         onChange={(e) => setFormData((prev) => ({ ...prev, customer_phone: e.target.value }))}
                         className="h-8 font-mono"
-                        placeholder="08X-XXX-XXXX"
                       />
                     </div>
                     <div>
@@ -1683,10 +1682,10 @@ export default function CRM210CPage() {
                         เลขประจำตัวประชาชน / ผู้เสียภาษี
                       </label>
                       <Input
+                        maxLength={13}
                         value={formData.customer_tax_id}
                         onChange={(e) => setFormData((prev) => ({ ...prev, customer_tax_id: e.target.value }))}
                         className="h-8 font-mono"
-                        placeholder="เลข 13 หลัก"
                       />
                     </div>
                   </div>
@@ -1730,10 +1729,10 @@ export default function CRM210CPage() {
                         ผู้แนะนำ / นายหน้า (Broker)
                       </label>
                       <Input
+                        maxLength={30}
                         value={formData.broker_code}
                         onChange={(e) => setFormData((prev) => ({ ...prev, broker_code: e.target.value }))}
                         className="h-8"
-                        placeholder="ระบุรหัสหรือชื่อผู้แนะนำ (ถ้ามี)"
                       />
                     </div>
                   </div>
@@ -1772,12 +1771,12 @@ export default function CRM210CPage() {
                       </label>
                       <div className="relative">
                         <Input
+                          maxLength={20}
                           value={formData.chassis_no}
                           onChange={(e) => setFormData((prev) => ({ ...prev, chassis_no: e.target.value }))}
                           onBlur={(e) => handleChassisBlurOrEnter(e.target.value)}
                           onKeyDown={(e) => e.key === "Enter" && handleChassisBlurOrEnter(formData.chassis_no)}
                           className="h-8 font-mono font-bold text-red-700 dark:text-red-400"
-                          placeholder="พิมพ์เลขคัสซี แล้วกด Enter"
                         />
                         {isLookingUpChassis && (
                           <RefreshCw className="h-3.5 w-3.5 animate-spin text-slate-400 absolute right-2 top-2" />
@@ -1882,7 +1881,6 @@ export default function CRM210CPage() {
                       <AS400DatePicker
                         value={formData.delivery_date}
                         onChange={(v) => setFormData((prev) => ({ ...prev, delivery_date: v }))}
-                        placeholder="ระบุวันนัดส่งมอบรถ"
                       />
                     </div>
                   </div>
@@ -2195,11 +2193,11 @@ export default function CRM210CPage() {
                       ชื่อรายการอุปกรณ์ / ของแถม
                     </label>
                     <Input
+                      maxLength={40}
                       value={newAccName}
                       onChange={(e) => setNewAccName(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleAddAccessory()}
                       className="h-8"
-                      placeholder="พิมพ์รายการของแถม หรืออุปกรณ์ตกแต่ง"
                     />
                   </div>
 
@@ -2423,10 +2421,10 @@ export default function CRM210CPage() {
                     </div>
                   </div>
                   <Input
+                    maxLength={60}
                     value={formData.notes}
                     onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
                     className="h-8"
-                    placeholder="หมายเหตุเพิ่มเติมบนสัญญาจองรถยนต์"
                   />
                   <div className="flex items-center gap-2 pt-1">
                     <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
